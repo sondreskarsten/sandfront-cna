@@ -1,0 +1,56 @@
+# Checking the captioned campaign against Sandfront
+
+Open the [searchable report](../audit.html) or [CSV](../audit.csv). The HTML runs offline. Timestamp links open [Valefisk’s video](https://www.youtube.com/watch?v=1FnyNfSdzEE) online. The creator’s [follow-up notes](https://docs.google.com/document/d/e/2PACX-1vQH5CTMboN5vgIyFM82dY8ZCrOuql1uDGY3XefA3p_7QxDRGpQ1eljKoSAJ_qXun7xB7fC4ccObPjhi/pub) have a separate filter. Use **Which differences affect play?** to start with the most consequential examples.
+
+The implementation and the video disagree in several places. Of 918 grouped video entries, 525 match, 203 partly match, 72 conflict, 32 describe interactions we could not find, 12 are unclear and 74 are context. Of the 29 separate correction entries, 15 match, 5 partly match, 3 conflict, 2 are unclear and 4 are context. Counts describe rows, including worked examples and repeated topics. They cannot be interpreted as a fraction of rules implemented or a count of independent defects.
+
+## What was checked
+
+A subagent retrieved YouTube’s English automatic captions using the official Show transcript panel in Chrome. The captured track runs from 0:00:04 through the final cue at 7:05:08 of 7:05:13. It contains 3,320 nonempty cues in chronological order, with 83,624 whitespace-separated words. The longest interval between successive cue starts is 46 seconds. [Coverage](coverage.json) records 17 chapter intervals. [Timing](timing.json) retains the cue start seconds and the SHA-256 of the captured JSON. The local review used the full text. This package contains original summaries, timings and evidence, without reproducing the subtitle text.
+
+| Cue numbers, inclusive | Subject | Findings |
+|---|---|---|
+| 1–999 | Setup, turn sequence, strategic air, convoys and rations | [Opening](opening.md) |
+| 1000–1800 | Initiative, weather, organization, production, objectives and fleet | [Organization](organization.md) |
+| 1801–2136 | Air planning, engagements, flak, bombing and refit | [Air](air.md) |
+| 2137–3030 | Movement, reserves, transport, combat and retreats | [Ground operations](land.md) |
+| 3031–3320 | Patrols, decoys, turn closure, raids and player coordination | [Closing stages](air.md) |
+| Separate follow-up | Author corrections and interpretation notes | [Corrections](creator-corrections.md) |
+
+The review compares distinct spoken mechanisms, interactions and numerical examples we could identify. It consolidates repetitions and skips unrelated stories and production material. Automatic transcription can distort names and numbers. The review does not verify silent demonstrations, graphics without narration, or the historical accuracy of external anecdotes. Each video timestamp is checked against the cue list. Some creator-note times fall inside a cue or refer to an approximate example. Full cue coverage cannot prove that every implicit rule was recognized.
+
+## How to interpret a finding
+
+The reference is the deployed Combined game. The full campaign inherits group 1 for its opening. The reviewed software uses the supplied JSON, native engine, side-specific JavaScript modules, original views, and local rulings. Some checks use the short scenario, Crusader or Rommel’s arrival to exercise a specific example. The film also stages arrangements that cannot be selected as an opening.
+
+- **Match** covers the stated claim at the granularity shown.
+- **Partial** includes different timing, limits, available choices or incomplete evidence.
+- **Conflict** records an actual disagreement. For example, the creator’s two months at 1:38:05 conflicts with the supplied 1979 correction to §20.72. The software follows the correction. Conversely, patrols, dummy costs and the tested retreat disagree with the supplied §§16.16, 16.42 and 15.82.
+- **Missing** means no corresponding interaction was found in the reviewed paths. This includes optional staff conventions and unofficial training exercises where identified.
+- **Unclear** means the transcript or comparison is insufficient to choose a result.
+- **Context** identifies a demonstration convention, a planning observation or discussion with no independent procedure.
+
+A source citation records inspection. A named probe or test records an executed example unless explicitly marked as source only. The report embeds selected code excerpts for 703 entries. For other evidence, consult the files in the archive. Bare native references start in [cna-game](native/crates/cna-game/src) or [cna-rules](native/crates/cna-rules/src). These are the reviewed source snapshots from [the pinned engine](https://github.com/basmith7/cna-engine/tree/e6f2de4428b294604a456695cd4c7d6ed56231e1) with the [local build patches](../BUILD.md). See [native license](native/LICENSE). Chart references use the supplied files or [data snapshot](../vendor/cna/data).
+
+## Reproduce the checks
+
+Run these commands in the extracted game root. Node runs the bundled runtime. The report builder uses Python’s standard library. The visual test also uses Playwright and Chrome.
+
+```powershell
+node --test --test-concurrency=2 (Get-ChildItem audit -Filter 'check-*.mjs').FullName
+python audit/build-report.py
+python audit/test-report.py
+```
+
+[18 focused checks](probes.log) passed. They include controlled dice, isolated positions and ordinary play. Several assertions preserve evidence of discrepancies and should change if the implementation changes. Additional source comparisons were not individually simulated. The review did not modify the game, rerun the Rust build, or reconstruct the entire filmed battle.
+
+The [228-test regression log](regression.log) was produced by the following commands. This run covers the original game and includes the optional long campaigns. The [graphics tests](../theatre3d/README.md) separately compare the rendering layer with the base game.
+
+```powershell
+$env:CAMPAIGN_LONG_TEST='1'
+$env:LAND_LONG_TEST='1'
+$env:LAND_BRIDGE_LONG_TEST='1'
+$env:COMBINED_BRIDGE_LONG_TEST='1'
+node --test --test-concurrency=2 (Get-ChildItem -Filter 'test-*.mjs').Name
+```
+

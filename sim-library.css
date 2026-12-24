@@ -1,0 +1,95 @@
+/* Local styles for the searchable field reference. */
+#sim-reference{width:min(1110px,95vw);height:min(826px,92dvh);font:16px var(--body);color:var(--ink);background:#f7f2e4;overflow:hidden}
+#sim-reference :where(aside,article,div){min-width:0}
+#sim-reference .sr-bar{display:flex;align-items:center;gap:13px;padding:12px 19px 12px 23px;background:var(--coal);color:#fff8e4}
+#sim-reference .sr-bar>svg{color:#ebbd6a;width:23px;height:23px}
+#sim-reference .sr-bar h2{font-size:21px}
+#sim-reference .sr-bar small{color:#ecc986;letter-spacing:1.7px;border-left:1px solid #aaa68b63;padding-left:17px;margin-left:4px}
+#sim-reference .sr-bar button{width:36px;height:36px;margin-left:auto;border-radius:3px}
+#sim-reference .sr-bar button:hover{background:#ffffff18}
+#sim-reference .sr-filters{display:flex;gap:10px;padding:14px 18px;background:#eae2cd;border-bottom:1px solid #c2b99e}
+#sim-reference :is(.sr-filters label,select){display:flex;align-items:center;gap:9px;border:1px solid #b9ae90;border-radius:4px;padding:0 12px;height:42px;background:#fffcf3;color:#444738;min-width:0}
+#sim-reference .sr-filters label{flex:1}
+#sim-reference .sr-filters label:focus-within{border-color:#a2722b;box-shadow:0 0 0 2px #e4af5155}
+#sim-reference .sr-filters input{flex:1;min-width:0;padding:0;border:none;background:transparent;outline:none;height:100%;color:#232820}
+#sim-reference .sr-filters input::placeholder{color:#787768}
+#sim-reference .sr-filters select{min-width:200px;font-weight:500;cursor:pointer}
+#sim-reference .sr-body{display:grid;grid-template-columns:clamp(257px,31%,345px) minmax(0,1fr);flex:1;min-height:0}
+#sim-reference :is(.sr-left,.sr-right){display:flex;flex-direction:column;min-height:0}
+#sim-reference .sr-left{border-right:1px solid var(--hair);background:#efe9d6}
+#sim-reference .sr-total{font:600 12px var(--body);letter-spacing:1.3px;text-transform:uppercase;color:#5c604f;padding:10px 20px;background:#e3dbc3;border-bottom:1px solid var(--hair)}
+#sim-reference :is(.sr-list,article,.sr-grid){overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8d80678c transparent}
+#sim-reference .sr-list{flex:1}
+#sim-reference .sr-list button{display:block;text-align:left;width:100%;padding:12px 20px;border-bottom:1px solid #d5cbb3;font-weight:500;line-height:1.3;overflow-wrap:anywhere;outline-offset:-3px}
+#sim-reference .sr-list button:hover{background:#f7efdc}
+#sim-reference .sr-list button[aria-current]{box-shadow:inset 4px 0 0 var(--brick);background:#fff9e9}
+#sim-reference .sr-list small{display:block;font-weight:600;font-size:11px;color:#676956;margin-bottom:4px}
+#sim-reference .sr-list button[aria-current] small{color:#a03517}
+#sim-reference .sr-list b{font-weight:600;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#sim-reference article{flex:1;padding:clamp(18px,3vw,36px);line-height:1.48;overflow-wrap:anywhere;outline-offset:-3px;background:linear-gradient(106deg,#ddd1ae1c,transparent 55%)}
+#sim-reference h4{margin:0 0 8px;letter-spacing:.8px;font:600 13px var(--body);color:#615b48;text-transform:uppercase}
+#sim-reference .sr-title{border-bottom:1px solid var(--hair);padding-bottom:18px;margin-bottom:19px}
+#sim-reference .sr-title h2{font-size:clamp(25px,2.4vw,35px);margin:5px 0 3px;line-height:1.15}
+#sim-reference .sr-title small{color:#a83d1f;letter-spacing:1.6px}
+#sim-reference .sr-dim{color:#696954}
+#sim-reference .sr-text{font-size:18px;line-height:1.5;text-wrap:pretty}
+#sim-reference :is(.sr-links,.sr-block){margin-top:18px}
+#sim-reference :is(.sr-links,.sr-actions,.sr-empty) button{border:1px solid #beb398;background:#fffaf0;padding:7px 11px;border-radius:4px;font-size:15px;text-align:left;max-width:100%}
+#sim-reference .sr-links button{margin:0 6px 6px 0;color:#344d41}
+#sim-reference :is(.sr-links,.sr-actions,.sr-empty) button:hover:enabled{background:#f6dfaa;border-color:#aa7c2f}
+#sim-reference .sr-actions{display:flex;align-items:center;justify-content:flex-end;padding:11px 17px;background:#ece4cf;border-top:1px solid var(--hair);gap:8px}
+#sim-reference .sr-actions button{height:36px;min-width:38px}
+#sim-reference .sr-actions span{margin-left:auto;font-weight:600;color:#68624e;padding:0 10px}
+#sim-reference :is(.sr-correction,.sr-flag){margin:15px 0;padding:12px 16px 13px;border-left:3px solid #b15c2a;border-radius:2px;background:#f7e4bc}
+#sim-reference .sr-flag{border-color:#576f76;background:#e0e8e3}
+#sim-reference :is(.sr-correction,.sr-flag) button{color:#86411e;text-align:left;font-size:14px;text-transform:uppercase;letter-spacing:.65px;margin-bottom:3px}
+#sim-reference :is(.sr-provenance,.sr-flag) button,#sim-reference a{color:#335959;text-align:left;max-width:100%;overflow-wrap:anywhere}
+#sim-reference :is(.sr-correction,.sr-flag,.sr-provenance) button:hover{text-decoration:underline}
+#sim-reference .sr-provenance{display:flex;align-items:center;gap:9px;border-top:1px solid var(--hair);padding-top:15px;margin-top:28px;color:#486154;font-size:14px}
+#sim-reference .sr-provenance button{font-weight:500;text-decoration:underline;text-underline-offset:3px}
+#sim-reference dl{display:grid;grid-template-columns:minmax(100px,31%) 1fr;font-size:16px;margin:11px 0 13px;padding:0;border-top:1px solid var(--hair)}
+#sim-reference :is(dt,dd){margin:0;padding:7px 10px;border-bottom:1px solid var(--hair)}
+#sim-reference dt{background:#dfd4b84d;color:#56543e;font-weight:600}
+#sim-reference details{margin:7px 0;border:1px solid var(--hair);padding:0 14px;border-radius:3px}
+#sim-reference summary{font-weight:600;padding:8px 0;cursor:pointer}
+#sim-reference details[open]{padding-bottom:12px}
+#sim-reference .sr-grid{max-height:49vh;margin:10px 0 15px;border:1px solid var(--hair);border-radius:4px}
+#sim-reference table{font-size:15px;line-height:1.3;text-align:left;border-collapse:collapse;width:100%;overflow-wrap:normal}
+#sim-reference :is(th,td){padding:8px 10px;border-bottom:1px solid #d4c8ad;vertical-align:top;min-width:55px}
+#sim-reference th{background:var(--pine);color:white;position:sticky;top:0;font-weight:500}
+#sim-reference tbody tr:nth-child(even){background:#e8dfc985}
+#sim-reference tbody tr:hover{background:#f7e6bc}
+#sim-reference tr>:first-child{position:sticky;left:0;box-shadow:1px 0 0 #75674535}
+#sim-reference tr>th:first-child{z-index:2}
+#sim-reference tr>td:first-child{background:#eee6d2;font-weight:600}
+#sim-reference tr:hover>td:first-child{background:#f2d898}
+#sim-reference .sr-numeric :is(th,td){min-width:48px;padding:7px 6px;text-align:center;font-variant-numeric:tabular-nums}
+#sim-reference .sr-numeric td{white-space:nowrap}
+#sim-reference .sr-empty{display:grid;gap:12px;text-align:center;justify-items:center;margin:10% auto}
+#sim-reference .sr-empty svg{width:38px;height:38px;color:#9b7542}
+@media(max-width:720px){
+  #sim-reference{width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0}
+  #sim-reference .sr-bar{padding:8px 12px;gap:9px}
+  #sim-reference .sr-bar h2{font-size:19px}
+  #sim-reference .sr-bar small{display:none}
+  #sim-reference .sr-filters{padding:9px 10px;gap:7px}
+  #sim-reference .sr-filters label{padding:0 8px;gap:5px}
+  #sim-reference .sr-filters select{width:36%;min-width:0;padding:0 6px;font-size:14px}
+  #sim-reference .sr-body{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  #sim-reference .sr-left{border:0;position:relative;border-bottom:1px solid var(--hair)}
+  #sim-reference .sr-total{position:absolute;clip-path:inset(100%)}
+  #sim-reference .sr-list{display:flex;flex:0 0 auto}
+  #sim-reference .sr-list button{flex:0 0 164px;border-right:1px solid var(--hair);padding:8px 11px;font-size:14px;border-bottom:none}
+  #sim-reference .sr-list button[aria-current]{box-shadow:inset 0 -3px 0 var(--brick)}
+  #sim-reference .sr-list small{font-size:10px}
+  #sim-reference .sr-actions{padding:8px 10px}
+  #sim-reference .sr-title{margin-bottom:12px;padding-bottom:12px}
+  #sim-reference .sr-text{font-size:17px}
+  #sim-reference :is(td,th,dt,dd){padding:6px}
+  #sim-reference details{padding:0 6px}
+}
+@media(max-height:530px) and (orientation:landscape){
+  #sim-reference{width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0}
+  #sim-reference .sr-bar,#sim-reference .sr-actions{padding:3px 10px}
+  #sim-reference .sr-filters{padding:6px 10px}
+}

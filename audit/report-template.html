@@ -1,0 +1,123 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sandfront • Campaign rules review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f4eb;color:#1e322b;font:16px/1.5 system-ui,sans-serif}
+a{color:#166057;text-decoration-thickness:1px;text-underline-offset:3px}
+header{background:linear-gradient(118deg,#192e29,#22443b);color:#faf4df;border-bottom:4px solid #dfac52}
+.wrap{width:min(94%,1280px);margin:auto}header .wrap{padding:26px 0 29px}
+.top{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.brand{font-size:13px;color:#ffcd75;font-weight:800;letter-spacing:.19em;margin-right:auto;display:flex;align-items:center;gap:12px}
+header svg{width:28px;height:30px}header a{color:#f4deb1;font-size:14px}
+h1{font:normal clamp(32px,4.15vw,58px)/1.12 Georgia,serif;margin:20px 0 9px;letter-spacing:-.025em}
+header p{font-size:16px;margin:0;color:#d6e5da}main{padding:24px 0 100px}
+details{border:1px solid #cfcac0;background:#fffdf7;color:#32483f;border-radius:5px;padding:12px 16px;margin-bottom:18px;font-size:14px}
+details p{max-width:1000px}summary{cursor:pointer;font-weight:650}details ol{columns:2}li{break-inside:avoid;margin-bottom:5px}
+bar-tools{display:block;position:sticky;top:0;background:#f7f4eb;z-index:2;padding:10px 0;box-shadow:0 2px #b6b7ab}
+.row{display:flex;gap:12px;align-items:stretch;flex-wrap:wrap}
+button,select,input{font:inherit;background:#fffdf8;border:1px solid #c8c6b9;border-radius:5px;color:#18342c;padding:8px 12px;min-width:0}button,select{cursor:pointer}
+button:hover,select:hover{border-color:#42645c;background:#efeadd}
+:focus-visible{outline:3px solid #b05817;outline-offset:2px}
+input{flex:1 1 210px}select{max-width:320px;font-size:15px}button{font-weight:600;font-size:14px}
+#tabs{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px}#tabs button{flex:1 1 100px;display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid var(--ink,#566);padding:8px 10px;color:var(--ink,#1c4136)}
+#tabs button strong{font-size:21px;font-weight:650;margin-left:8px}
+#tabs button[aria-pressed=true]{color:white;background:var(--ink,#23463b);border-color:transparent}
+.Conflict{--ink:#94361f;--bg:#ffe1d2}.Missing{--ink:#82364f;--bg:#f9e2eb}.Partial{--ink:#7d5210;--bg:#fcebc3}.Match{--ink:#14664e;--bg:#dceee3}.Context{--ink:#505d5f;--bg:#e8e9e4}.Unclear{--ink:#534986;--bg:#ebe6f8}
+.list-info{display:flex;color:#56685e;font-size:14px;align-items:center;justify-content:space-between;margin:17px 0 9px}
+.titles{font-size:12px;font-weight:650;color:#596557;letter-spacing:.06em;text-transform:uppercase;display:grid;grid-template-columns:93px 98px minmax(200px,32%) 1fr;gap:16px;padding:0 14px}article{background:#fffefa;border-top:1px solid #d7d6c7;display:grid;grid-template-columns:93px 98px minmax(200px,32%) 1fr;gap:16px;padding:18px 14px;align-items:start;overflow-wrap:anywhere}
+article:target{background:#fff5d6}article>a{font:600 14px/1.8 ui-monospace,monospace;white-space:nowrap}
+.tag{font-size:13px;border-radius:4px;color:var(--ink);background:var(--bg);padding:4px 7px;justify-self:start;font-weight:700}
+.note{font-size:15px;color:#32453e}.topic{font-weight:550;font-size:15px}
+h2{font-size:14px;background:#e8e6d9;padding:9px 14px;margin:15px 0 0;letter-spacing:.035em}
+.snip{font:500 12px/1.35 ui-monospace,monospace;padding:4px 7px;margin:8px 5px 0 0;color:#215a64;background:#eff6f2;border-color:#d6dfd9;overflow-wrap:anywhere;text-align:left}
+dialog{border:0;box-shadow:0 10px 80px #0004;width:min(95%,980px);max-height:85vh;background:#fffaf0;color:#192e29;border-radius:9px;padding:20px}
+dialog::backdrop{background:#0a201b99}dialog strong{overflow-wrap:anywhere}pre{padding:18px;font:14px/1.6 ui-monospace,monospace;overflow:auto;max-height:63vh;background:#152f28;color:#ebf1e3}
+#rights{white-space:pre-wrap;font-size:12px;padding:12px}footer{margin-top:24px}
+@media(max-width:850px){.titles{display:none}.note:before{content:"Implementation  ·  ";font-weight:700;color:#196457}article{grid-template-columns:85px 1fr;gap:8px 12px}.topic,.note{grid-column:1/-1}select{flex:1;max-width:none}.row{gap:6px}input{flex-basis:65%}#tabs button{padding:6px 8px;flex-basis:22%}#tabs button strong{font-size:16px}#tabs{gap:4px}details ol{columns:1}bar-tools{position:static}.brand{width:100%}}
+@media(max-width:490px){#tabs button{font-size:13px;flex-basis:30%}select{flex-basis:100%}article{padding:14px}.list-info{font-size:13px;gap:8px}header .wrap{padding:18px 0}.wrap{width:93%}}
+@media print{bar-tools,dialog,.snip,details,.list-info{display:none}article{break-inside:avoid;grid-template-columns:65px 72px 30% 1fr}.topic,.note{font-size:11px}article>a{font-size:11px}header{background:white;color:#123}}
+</style></head>
+<body><header><div class="wrap"><div class="top"><div class="brand"><svg viewBox="0 0 36 40" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 2 34 11V29L18 38 2 29V11Z"/><path d="M18 9 22 24 18 21 14 24Z" fill="currentColor"/><path d="M7 20H11M25 20H29M18 24V31"/></svg>SANDFRONT &nbsp; / &nbsp; COMBINED</div><a id="video" target="_blank" rel="noopener">Watch the video ↗</a><a id="errata" target="_blank" rel="noopener">Creator’s notes ↗</a></div>
+<h1>Campaign rules review</h1>
+<p>Valefisk’s <i>The 1,500 Hour Board Game</i> &nbsp;·&nbsp; 7h 05m &nbsp;·&nbsp; 17 chapters &nbsp;·&nbsp; 3,320 English caption cues</p></div></header>
+<main class="wrap">
+<details><summary>How to read the findings and check the evidence</summary>
+<p>Each timestamp opens the video at the relevant discussion. The left column paraphrases a claim or example. The right column describes Sandfront’s behavior. Select a file reference below a finding to inspect the corresponding code excerpt. The CSV and full source are in the accompanying package.</p>
+<p><b>Match</b> means the specific statement agrees. <b>Partial</b> indicates different limits, granularity, timing or incomplete proof. <b>Conflict</b> means a concrete discrepancy. <b>Missing</b> marks an interaction we could not find. <b>Unclear</b> flags uncertain language or evidence. <b>Context</b> covers a table convention, a demonstration choice or another observation outside the simulation.</p>
+<p>The review covers the English automatic transcript, including examples and subsequent clarifications. Repeated explanations are grouped. Travel, banter, production anecdotes and unrelated history are omitted. Speech recognition can mishear names, signs and numbers. On-screen-only text and silent actions are outside this check. Caption coverage counts the material read, and entry counts measure claims grouped for comparison. Neither measures the percentage of the full rules implemented.</p>
+<p>Choose <b>Creator’s corrections</b> to check the official follow-up separately. A discrepancy can come from a house rule, a speaker’s slip, an ambiguous table, or the implementation. Findings compare the deployed Combined game, using the full campaign for campaign claims and the named scenario for examples. The optional Land mode and Classic are distinct. The review did not change play or the map.</p>
+<p>Evidence combines source inspection with specific tests. The native files come from the locally patched cna-engine at e6f2de4428b294604a456695cd4c7d6ed56231e1. A reference alone means inspection. Probe and test names identify exercised cases. The separate regression run passed all 228 tests. The new comparison scripts are under audit/ in the package.</p>
+<ol id="chapters"></ol></details>
+<details><summary>Which differences affect play?</summary>
+<p><b>Resource costs.</b> <a href="https://www.youtube.com/watch?v=1FnyNfSdzEE&amp;t=23441s" target="_blank" rel="noopener">Patrols at 6:30:41</a> should cost one ammunition and two fuel per point under the supplied §16.16. Probe P9 saw the same inventory before and after. <a href="https://www.youtube.com/watch?v=1FnyNfSdzEE&amp;t=23652s" target="_blank" rel="noopener">Dummy tanks at 6:34:12</a> should cost ten stores each under §16.42. Probe P10 placed three for free, then a fourth was correctly refused.</p>
+<p><b>Combat orders.</b> Probe C found that a player could pass a one-hex retreat order without losing additional strength in the tested battle. Supplied §15.82 charges for unmet distance outside the city exception. Probe P11 found that a raid on Rommel had to start next door. The supplied §27.62 describes entering the target hex. Search for “retreat” or “Rommel” to review each step.</p>
+<p><b>Where the narration differs from the supplied files.</b> The four-turn Commonwealth production delay agrees with the one-month correction in errata_1979.json §20.72. For an Axis automatic win, §64.71 and the engine require the objectives in both Cairo and Alexandria. The speaker describes either city.</p>
+<p><b>Worked examples.</b> Four scouts succeed on 32 and fail on 41. A successful search reports a size category. The illustration’s 143 Commonwealth aircraft exclude the 31 on Malta. Two separately rounded heat and storage deductions leave 87 of 100 early Commonwealth fuel points after one hot stage.</p>
+</details>
+<bar-tools><div id="tabs" role="group" aria-label="Filter by verdict"></div>
+<div class="row"><select id="track" aria-label="Source"><option value="Video">Video claims</option><option value="Correction">Creator’s corrections</option></select>
+<select id="chapter" aria-label="Chapter"><option value="">All chapters</option></select><input id="search" type="search" placeholder="Search topics, times, code or rules…" aria-label="Search findings">
+<button id="reset">Reset</button></div></bar-tools>
+<div class="list-info"><span id="total" aria-live="polite"></span><button id="download">Export selection ↓</button></div>
+<div class="titles"><span>Video</span><span>Finding</span><span>Claim or example</span><span>Sandfront behavior and evidence</span></div>
+<section id="list" aria-label="Findings"></section>
+<footer><details><summary>Source licenses</summary><div id="rights"></div></details></footer>
+</main>
+<dialog id="drawer"><div class="top"><strong id="file" style="margin-right:auto"></strong><button id="close">Close ×</button></div><pre id="source"></pre></dialog>
+<script>
+const {meta,rows,excerpts,license}=/*DATA*/
+const $=id=>document.getElementById(id)
+const el=(tag,txt='',cls='')=>{const n=document.createElement(tag);n.className=cls;n.textContent=txt;return n}
+const video='https://www.youtube.com/watch?v='+meta.video
+$('video').href=video;$('errata').href=meta.errata;$('rights').textContent=license
+for(const [i,ch] of meta.chapters.entries()){
+ $('chapter').add(new Option((i+1)+' · '+ch.name,ch.name))
+ const item=el('li'),a=el('a',ch.name)
+ a.href=video+'&t='+ch.start+'s';a.target='_blank';a.rel='noopener'
+ item.append(a,' · cues '+ch.lines.join('–')+' · '+ch.entries+' entries');$('chapters').append(item)
+}
+const opts=['All','Conflict','Missing','Partial','Unclear','Match','Context']
+let status='All',filtered=[]
+for(const key of opts){
+ const b=el('button',key,key);b.append(el('strong'))
+ b.onclick=()=>{status=key;render();b.focus()};$('tabs').append(b)
+}
+function render(){
+ const terms=$('search').value.toLowerCase().trim().split(/\s+/)
+ const all=rows.filter(r=>r.track===$('track').value&&(!$('chapter').value||r.chapter===$('chapter').value)&&terms.every(s=>(r.timestamp+' '+r.chapter+' '+r.section+' '+r.claim+' '+r.evidence).toLowerCase().includes(s)))
+ for(const [i,b] of [...$('tabs').children].entries()){
+   b.setAttribute('aria-pressed',status===opts[i])
+   b.lastChild.textContent=i?all.filter(r=>r.result===opts[i]).length:all.length
+ }
+ filtered=all.filter(r=>status==='All'||r.result===status)
+ $('total').textContent=filtered.length+' entries shown  ·  '+(status==='All'?'All findings':status)
+ $('download').disabled=!filtered.length
+ const out=document.createDocumentFragment()
+ if(!filtered.length)out.append(el('p','No entries match. Reset the filters to see the complete review.'))
+ let heading=''
+ for(const r of filtered){
+   const h=r.track==='Correction'?r.chapter:r.section
+   if(h!==heading){out.append(el('h2',h));heading=h}
+   const a=el('article'),t=el('a',r.timestamp+' ↗'),n=el('div',r.evidence,'note')
+   t.target='_blank';t.rel='noopener';t.href=r.video;t.title=r.chapter+(r.cue?' · cue '+r.cue:'')
+   a.append(t,el('span',r.result,'tag '+r.result),el('div',r.claim,'topic'),n)
+   if(r.code.length)n.append(el('br'))
+   for(const ref of r.code){
+     const b=el('button',ref,'snip')
+     b.onclick=()=>{const [file,lines]=excerpts[ref];$('file').textContent=file;$('source').textContent=lines;$('drawer').showModal()}
+     n.append(b)
+   }
+   out.append(a)
+ }
+ $('list').replaceChildren(out)
+ if(scrollY>$('list').offsetTop)scrollTo(0,$('list').offsetTop-$('tabs').parentElement.offsetHeight-48)
+}
+$('search').oninput=render;$('chapter').onchange=render;$('track').onchange=()=>{status='All';render()}
+$('reset').onclick=()=>{status='All';$('search').value=$('chapter').value='';$('track').value='Video';render()}
+$('close').onclick=()=>$('drawer').close()
+$('download').onclick=()=>{
+ const cols=Object.keys(rows[0]).filter(k=>k!=='code')
+ const quote=v=>'"'+String(v).replaceAll('"','""')+'"'
+ const data=[cols.join(','),...filtered.map(r=>cols.map(k=>quote(r[k])).join(','))].join('\r\n')
+ const a=el('a');a.href=URL.createObjectURL(new Blob(['\ufeff',data],{type:'text/csv;charset=utf-8'}));a.download='Sandfront-findings.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+render()
+</script></body></html>

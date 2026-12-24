@@ -1,0 +1,98 @@
+Subject: [PATCH] Filter Italian Campaign place holders by close assault rating
+
+Base: https://github.com/basmith7/cna-engine/tree/e6f2de4428b294604a456695cd4c7d6ed56231e1
+Prerequisite: apply land/victory.patch first
+Data: https://github.com/basmith7/cna/tree/d4fae30aba400ea3a199aa20569b94c628dbb413
+
+SPI 60.82 in rules/scenarios/10-the-italians.md and the victory notes in
+data/scenarios/italian-campaign.json require a non-parenthesised close
+assault rating to score a place. Follow the rating test in the engine's
+crates/cna-game/src/combat/plots.rs (is_target, lines 49-57). Any surviving
+part with positive plain offence or defence qualifies a combat unit.
+Keep the R-185 cut-off and R-110 route rules unchanged.
+---
+diff --git a/crates/cna-game/src/victory.rs b/crates/cna-game/src/victory.rs
+index 7b4d23b37c2a1aeb33137026ed039579dd1e7003..970df4a94f2b5b1961843bafd7e730006658f988 100644
+--- a/crates/cna-game/src/victory.rs
++++ b/crates/cna-game/src/victory.rs
+@@ -41,7 +41,7 @@ pub struct Scored {
+     /// The place id, or the hexes, as the scenario names them.
+     pub objective: String,
+     pub hexes: Vec<HexId>,
+-    /// The side whose combat units alone occupy any of its hexes.
++    /// The only side with eligible holding units in the place.
+     pub holder: Option<Side>,
+     pub points: i32,
+     /// The units whose failed supply tests kept this place from scoring.
+@@ -261,12 +261,24 @@ fn points(data: &Data, state: &GameState, victory: &Victory, report: &mut Victor
+             .flat_map(|p| p.hexes.iter().cloned())
+             .chain(o.hexes.iter().cloned())
+             .collect();
+-        let sides: BTreeSet<Side> = state
++        // 60.82: a holding combat unit must have a non-parenthesised
++        // close-assault rating. As in combat/plots.rs, either offence or
++        // defence on a surviving part qualifies. This narrows the holders
++        // and their supply checks, but not the separate R-185 cut-off test.
++        let occupants: Vec<_> = state
+             .pieces
+             .values()
+             .filter(|p| state.is_combatant(p) && p.hex().is_some_and(|h| hexes.contains(h)))
+-            .map(|p| p.side)
++            .filter(|p| {
++                use crate::combat::strength::Kind;
++                data.slug() != "italian-campaign"
++                    || state
++                        .parts(data, p)
++                        .iter()
++                        .any(|part| part.plain(Kind::Offence) || part.plain(Kind::Defence))
++            })
+             .collect();
++        let sides: BTreeSet<Side> = occupants.iter().map(|p| p.side).collect();
+         let holder = (sides.len() == 1).then(|| *sides.first().unwrap());
+         let mut unsupplied = Vec::new();
+         // R-186: under abstract supply a scenario's own end-of-game test.
+@@ -276,12 +288,7 @@ fn points(data: &Data, state: &GameState, victory: &Victory, report: &mut Victor
+         if let Some(side) = holder
+             && (campaign || test.is_some())
+         {
+-            let ids: Vec<&PieceId> = state
+-                .pieces
+-                .values()
+-                .filter(|p| state.is_combatant(p) && p.hex().is_some_and(|h| hexes.contains(h)))
+-                .map(|p| &p.id)
+-                .collect();
++            let ids: Vec<&PieceId> = occupants.iter().map(|p| &p.id).collect();
+             let tracer = Tracer::new(data, state, side);
+             let passes = |id: &PieceId| match test {
+                 Some(t) => {
+@@ -1181,6 +1188,30 @@ mod tests {
+         assert_eq!(r.points, Some(Points { axis: 0, cw: 0 }));
+     }
+ 
++    #[test]
++    fn italian_campaign_holders_need_a_plain_close_assault_rating_60_82() {
++        let data = Data::load("italian-campaign").unwrap();
++        let mut state = crusader_set_up(&data);
++        for p in state.pieces.values_mut() {
++            p.location = Location::Eliminated;
++        }
++        // The engineers have 0/(1), the howitzers 0/0. Neither scores.
++        // The engineers can still reach Nofilia, so R-185 is not triggered.
++        put(&mut state, "unit:it:64th-engineer-bn", "A4827");
++        put(&mut state, "unit:cw:25-fld", "C4807");
++        let r = evaluate(&data, &state);
++        assert!(r.scored.iter().all(|s| s.holder.is_none()));
++        assert_eq!(r.points, Some(Points { axis: 0, cw: 0 }));
++        assert_eq!((r.axis, r.cw), (None, None));
++        // The infantry have 1/1 and 31 Field's 18-pounders have 0/1.
++        // A plain defence rating alone suffices, even in a mixed stack.
++        put(&mut state, "unit:it:ii-libyan-bn", "A4827");
++        put(&mut state, "unit:cw:31-fld", "C4807");
++        let r = evaluate(&data, &state);
++        assert_eq!(r.points, Some(Points { axis: 10, cw: 25 }));
++        assert_eq!((r.axis, r.cw), (None, Some(VictoryLevel::Tactical)));
++    }
++
+     #[test]
+     fn italians_cut_off_from_nofilia_lose_the_italian_campaign_r_185() {
+         let data = Data::load("italian-campaign").unwrap();

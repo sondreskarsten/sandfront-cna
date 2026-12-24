@@ -1,0 +1,7 @@
+# Preserve the byte-identical release inputs, including mixed line endings.
+* -text
+*.png binary
+*.jpg binary
+*.zip binary
+*.woff2 binary
+*.wasm binary

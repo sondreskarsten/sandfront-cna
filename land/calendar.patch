@@ -1,0 +1,52 @@
+diff --git a/crates/cna-data/src/weather.rs b/crates/cna-data/src/weather.rs
+index 3eaa743..54b84fe 100644
+--- a/crates/cna-data/src/weather.rs
++++ b/crates/cna-data/src/weather.rs
+@@ -83,6 +83,9 @@ impl Weather {
+                     .iter()
+                     .any(|b| b.from <= game_turn && game_turn <= b.to)
+             })
++            // E-025's final band ends at 110. The three campaigns continue
++            // to 111 (January I 1943), winter on the 29.1 calendar.
++            .or_else(|| self.table.rows.iter().find(|r| game_turn == 111 && r.season == "winter"))
+             .with_context(|| format!("Game-Turn {game_turn}: no season band"))
+     }
+ 
+@@ -132,6 +135,15 @@ mod tests {
+         assert_eq!(w.season(25).unwrap().season, "spring");
+         assert_eq!(w.season(37).unwrap().season, "summer");
+         assert_eq!(w.season(110).unwrap().season, "winter");
++        assert_eq!(w.season(111).unwrap().season, "winter");
++        assert!(w.season(112).is_err());
++        for turn in 1..=111 {
++            for a in 1..=6 {
++                for b in 1..=6 {
++                    w.roll(turn, 10 * a + b).unwrap();
++                }
++            }
++        }
+     }
+ 
+     #[test]
+diff --git a/crates/cna-web/src/lib.rs b/crates/cna-web/src/lib.rs
+index cbc2014..7822a78 100644
+--- a/crates/cna-web/src/lib.rs
++++ b/crates/cna-web/src/lib.rs
+@@ -7,6 +7,17 @@ pub mod api;
+ 
+ use wasm_bindgen::prelude::*;
+ 
++#[wasm_bindgen]
++extern "C" {
++    #[wasm_bindgen(js_namespace = console, js_name = error)]
++    fn report_panic(message: &str);
++}
++
++#[wasm_bindgen(start)]
++pub fn init_diagnostics() {
++    std::panic::set_hook(Box::new(|info| report_panic(&info.to_string())));
++}
++
+ /// An `anyhow` error with its full context chain, as JS sees it.
+ fn js(e: anyhow::Error) -> JsError {
+     JsError::new(&format!("{e:#}"))

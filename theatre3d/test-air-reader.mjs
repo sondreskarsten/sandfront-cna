@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict'
+import {readdirSync} from 'node:fs'
+import {Game,LandOrders} from '../land-runtime.mjs'
+import {airReader} from './air-reader.js'
+
+function inspect(game){
+  const save=game.save(),view=JSON.parse(game.view()),report=game.situation()
+  const source=JSON.stringify([view,report])
+  const rows=airReader(view,report)
+  assert.equal(JSON.stringify([view,report]),source)
+  assert.ok(save===game.save())
+  assert.equal(rows.length,report.pages.air.length)
+  assert.equal(new Set(rows.map(r=>r.id)).size,rows.length)
+  for(const row of rows){
+    assert.equal(row.side,view.to_act)
+    assert.deepEqual(row.metrics.map(m=>m.icon),['fuel','ammo','flight','readiness'])
+    assert.ok(row.location&&row.name&&row.note)
+    for(const m of row.metrics){
+      assert.ok(m.ratio>=0&&m.ratio<=1&&m.title.length<=10&&m.label.length<=10&&m.detail)
+      assert.notEqual(m.level,'unknown')
+    }
+  }
+  return {view,report,rows}
+}
+
+function replay(game,opening){
+  const {view,report,rows}=opening
+  const bomber=rows.find(r=>r.id==='A22')
+  assert.equal(bomber.hex,'B4933')
+  assert.equal(bomber.variant,'triple')
+  assert.deepEqual(bomber.metrics.map(m=>m.level),['full','full','info','empty'])
+  assert.deepEqual(bomber.metrics.map(m=>m.ratio),[1,1,0,0])
+  assert.match(bomber.metrics[3].detail,/0 of 12/)
+  assert.equal(rows.find(r=>r.id==='A7').biplane,true)
+  for(const patch of [{side:'cw'},{turn:10},{stage:3},{pages:null}]){
+    assert.deepEqual(airReader(view,{...report,...patch}),[])
+  }
+  assert.deepEqual(airReader({...view,combined:false},report),[])
+  assert.deepEqual(airReader({...view,over:true},report),[])
+  assert.deepEqual(airReader({...view,clock:{game_turn:2,stage:1},support:{turn:1,stage:3}},
+    {...report,stage:3}),rows)
+  const sample=patch=>airReader(view,{...report,pages:{air:[{...report.pages.air[0],...patch}]}})[0]
+  assert.equal(sample({id:'C8'}),undefined)
+  assert.equal(sample({hex:'Sicily'}).hex,null)
+  assert.equal(sample({hex:'Sicily'}).location,'Sicily')
+  assert.equal(sample({title:'A22 · Sunderland'}).variant,'quad')
+  assert.equal(sample({title:'A22 · Cant Z. 506B Airone/35'}).floats,true)
+  assert.deepEqual(sample({detail:'fuel missing · 0 armed · 0 flying'}).metrics.map(m=>m.level),
+    ['unknown','empty','info','empty'])
+  assert.ok(sample({label:'No report'}).metrics.every(m=>m.level==='unknown'))
+
+  // Follow the same orders offered to a player through flight sealing, handover
+  // and resolution. Flying aircraft are committed, even before combat rolls.
+  for(let i=1;i<=31;i++){
+    const v=JSON.parse(game.view()),action=LandOrders.candidates(game,v)[0]
+    assert.ok(JSON.parse(game.apply(v.to_act,JSON.stringify(action.order))).ok)
+    if(i===19||i===31){
+      const row=inspect(game).rows.find(r=>r.id==='A7')
+      assert.equal(row.location,'Gambut · C4414')
+      assert.deepEqual(row.metrics.map(m=>m.ratio),i===19?[1,1,9/12,0]:[3/11,3/11,0,3/11])
+      assert.deepEqual(row.metrics.map(m=>m.level),i===19?
+        ['full','full','info','empty']:['low','low','info','low'])
+    }
+    if(i===24){
+      const current=inspect(game)
+      assert.deepEqual(airReader(current.view,report),[])
+      assert.ok(current.rows.every(r=>r.side==='cw'&&r.id.startsWith('C')))
+      assert.equal(current.rows.find(r=>r.id==='C8').variant,'twin')
+      assert.ok(current.rows.some(r=>r.hex==='M0604'))
+    }
+  }
+}
+const files=readdirSync(new URL('../vendor/cna/data/scenarios/',import.meta.url)).filter(f=>f.endsWith('.json'))
+for(const file of files){
+  const game=Game.combinedGame(file.slice(0,-5),7n)
+  try{
+    LandOrders.deploy(game)
+    const opening=inspect(game)
+    if(file==='grazianis-offensive.json')replay(game,opening)
+  }finally{game.free()}
+}
+console.log('PASS',files.length,'air rosters, 31 orders, assignment, handover, depletion, incomplete reports and save integrity')

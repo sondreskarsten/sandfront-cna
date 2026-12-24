@@ -1,0 +1,40 @@
+✔ P1 Crusader opening rosters, pilot counts and the cap transition (17.8969ms)
+✔ P2 Individual duel, order of fire and d66 limits (9.2292ms)
+✔ P3 Fighter screen and bomber formation bonuses (10.0198ms)
+✔ P4 Failed scramble with no enemy still spends readiness and fuel (11.0712ms)
+✔ P5 Six Bofors points across two mission groups and independent abort roll (10.0319ms)
+✔ P6 Twenty or twenty-one Ju 88D and pin costs (11.3624ms)
+✔ P7 Air recon uses one modified die for eight survivors and prioritises tanks (9.225ms)
+✔ P8 Recovery and the German squadron refit example (8.0619ms)
+✔ P9 Actual Aresca and CV33 eligibility, a 4/4/6 patrol, disclosure, stock and exclusions (1103.8136ms)
+✔ P10 Three dummy formations with no stores debit and a fourth refused (646.6776ms)
+✔ P11 Adjacent LRDG raid on guarded Rommel, all two-dice totals and short-game cap (816.9531ms)
+✔ O · actual order of battle, example hexes and table arithmetic (932.5401ms)
+✔ R · designate, release, flip and reopen movement (6021.7733ms)
+✔ C · live combined moves, breakdown, combat and prisoners (6376.9518ms)
+✔ B · combat roster, ammo, illustrative rolls and raw strengths (594.6441ms)
+✔ D · opening morale, default rulings and close assault at +2 (638.1327ms)
+Opening · 5 deployment sites, clock and initiative verified
+axis squadrons, total, ready, Malta 36 / 394 / 127 / 0
+cw squadrons, total, ready, Malta 19 / 174 / 130 / 31
+CW production opened GT1 for GT5
+GT1 and GT2 · B × roll 2 gives 10,000 t. C4807 → lane 6 costs 59 via Derna.
+4 scouts · d66 41 limit 32 missed
+4 scouts · d66 32 limit 32 small
+cw GT46 100 each after stores and one hot stage 87 87
+cw GT47 100 each after stores and one hot stage 90 90
+axis GT1 100 each after stores and one hot stage 90 90
+✔ audit\check-opening.mjs (2019.9292ms)
+EF.1, EG.1, EK.3 · identical opening squadrons, Cairo inland, abort roll independent
+B3406 village · 3 birs · 14 CCNN pieces · both I(M) links to CCNN · Tobruk 5 less 3
+Production · earliest German infantry turn 38, Italian infantry turn 5, opening Axis score component 2493
+Actual orders · weather 41 hot, training before logistics, 219th detached for 1 CP, 11 fleet entries
+✔ audit\check-organization.mjs (2009.7995ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14986.5123

@@ -1,0 +1,339 @@
+//! Air and logistics effects applied through normal land-game loss handling.
+use crate::{data::Data, event::Event, piece::PieceId, state::{GameState, Modules}};
+use cna_data::{cp::Cp, map::HexId};
+use serde::{Deserialize,Serialize};
+use crate::piece::{PieceKind,Location};
+use std::collections::BTreeMap;
+#[derive(Debug,Clone,Default,PartialEq,Eq,Deserialize,Serialize)]
+pub struct Upgrade {
+    pub infantry: bool,
+    pub recce: u32,
+}
+#[derive(Debug,Clone,Default,PartialEq,Eq,Deserialize,Serialize)]
+#[serde(default)]
+pub struct Theatre {
+    pub upgrades: BTreeMap<PieceId,Upgrade>,
+    pub roads: BTreeSet<HexId>,
+    pub rails: BTreeSet<HexId>,
+    pub new_roads: BTreeSet<HexId>,
+    pub new_rails: BTreeSet<(HexId,HexId)>,
+    pub rested: BTreeSet<PieceId>,
+    pub motor_cpa: BTreeMap<PieceId,u32>,
+    pub flights: BTreeMap<PieceId,(u8,u8,bool)>,
+}
+impl Theatre {
+    pub fn empty(&self)->bool{self==&Self::default()}
+}
+use std::collections::BTreeSet;
+use anyhow::{ensure,Result};
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Support {
+    pub aims: BTreeMap<cna_data::scenario::Side,BTreeMap<HexId,Vec<String>>>,
+    pub temporary_sites: BTreeSet<(cna_data::scenario::Side,HexId)>,
+    pub closed_sites: BTreeSet<(cna_data::scenario::Side,HexId)>,
+    pub truck_repairs: BTreeSet<cna_data::scenario::Side>,
+    pub workers: BTreeSet<PieceId>,
+    pub pinned: BTreeSet<PieceId>,
+    pub immobile: BTreeSet<PieceId>,
+    pub rationed: BTreeSet<PieceId>,
+    pub no_entry: BTreeSet<PieceId>,
+    pub pasta: BTreeSet<PieceId>,
+    pub armed_dumps: BTreeSet<(cna_data::scenario::Side,HexId)>,
+    pub unarmed: BTreeSet<PieceId>,
+    pub half_defence: BTreeSet<PieceId>,
+    pub no_fuel: BTreeSet<PieceId>,
+    pub supplied: BTreeSet<PieceId>,
+    pub unused_axis: i32,
+    pub unused_cw: i32,
+    pub dumps: BTreeSet<HexId>,
+}
+
+#[derive(Deserialize)]
+struct Effect { piece: Option<PieceId>, kind: String, amount: u32, hex: Option<HexId>, weapon: Option<String>, cpa: Option<u32>, side: Option<cna_data::scenario::Side> }
+
+pub(crate) fn initial_morale(data:&Data,p:&mut crate::piece::Piece){
+    if p.side==cna_data::scenario::Side::Cw
+        && let Some(u)=p.id.unit() && data.oa.untrained(&u) {
+        p.morale=data.oa.formation_of(&u).basic_morale_alt;
+    }
+}
+impl GameState {
+    pub fn combined_game(data: &Data, seed: u64) -> Result<Self> {
+        let modules=Modules {abstract_supply:false,pre_play_convoys:false, ..Modules::ALL};
+        let mut state = Self::with_modules(data,seed,modules)?;
+        // The scenario data also contains §32 counters. No abstract loads,
+        // dummies, movement payments or naval convoy rolls in this game.
+        state.pieces.retain(|_,p| !p.kind.is_supply());
+        state.combined=true;
+        for p in state.pieces.values_mut(){initial_morale(data,p)}
+        state.theatre.rails=data.built.railroad_destroyed.clone();
+        state.pending=state.next_set_up_with(data);
+        if state.pending.is_none() {state.start_play(data);}
+        Ok(state)
+    }
+
+    pub fn production_room(&self, data:&Data) -> std::collections::BTreeMap<PieceId,u32> {
+        if !matches!(self.clock.phase,crate::clock::Phase::Organisation|crate::clock::Phase::InitiativeDeclaration){return Default::default()}
+        self.pieces.iter().filter(|(_,p)| p.hex().is_some() && matches!(p.kind,crate::piece::PieceKind::Combat|crate::piece::PieceKind::Hq))
+          .map(|(id,p)| (id.clone(), self.toe_ceiling(data,p).saturating_sub(p.toe+self.held_for(id)))).collect()
+    }
+
+    /// Unknown enemy declarations count against a drop. A landing at
+    /// a friendly field may take place under enemy control (§42.34).
+    pub fn air_landable(&self,data:&Data,id:&PieceId,to:&HexId,drop:bool)->bool{
+        let Some(p)=self.pieces.get(id) else{return false};
+        let Some(h)=data.map.hex(to) else{return false};
+        if !self.combined || p.kind!=PieceKind::Combat || p.toe==0 || p.motorised>0 ||
+            p.hex().is_none_or(|here|here==to) || p.attached_to.is_some() ||
+            self.holder(to)==Some(p.side.other()) || h.terrain.name()=="sea" ||
+            self.theatre.flights.get(id).is_some_and(|&(t,s,_)| (t,s)==(self.clock.game_turn,self.clock.stage)){
+            return false;
+        }
+        if let Some(u)=p.id.unit() && self.pieces.values().any(|x|x.attached_to.as_ref()==Some(&u)){return false}
+        if drop && (!matches!(h.terrain.name(),"clear"|"gravel"|"desert") ||
+            self.zoc_at(data,to,p.side)!=crate::zoc::Zoc::Clear){return false}
+        let sp=cna_rules::stacking::points(&data.stacking,p.equivalent);
+        let limit=data.terrain.ceiling(h.terrain.name()).unwrap_or(0).max(self.stack_allowance.get(to).copied().unwrap_or(0));
+        self.stacked(data,to)+sp<=limit
+    }
+
+    pub fn logistics_traits(&self, data:&Data, p:&crate::piece::Piece)->(Option<&'static str>,bool) {
+        let cargo=crate::organisation::carriable(p).map(|k|match k {
+            cna_rules::supply::Carrying::Gun=>"gun", _=>"infantry"
+        });
+        (cargo,self.engineer_capable(data,p))
+    }
+    pub fn raid_allowed(&self,data:&Data,id:&PieceId,cp:u32)->bool{
+        use crate::clock::{Phase,Segment};
+        let Some(p)=self.pieces.get(id) else{return false};
+        if !self.combined||self.pending.is_some()||self.clock.phase!=Phase::MovementCombat||
+            self.clock.segment!=Some(Segment::Movement)||self.phasing()!=Some(p.side)||p.hex().is_none()||
+            self.support.immobile.contains(id)||self.support.pinned.contains(id)||
+            self.combat.pinned.contains(id)||p.reserve.is_some()||p.cohesion.collapsed(&self.ruleset){return false}
+        if id.as_str()=="unit:cw:sas"{
+            return cp==3 && p.toe>0 && p.cp_own_half()+Cp::whole(cp)<=Cp::whole(self.cpa(p).unwrap_or(0))
+        }
+        let _=data;
+        p.kind==PieceKind::Raider && matches!(cp,5|10) &&
+            self.raider_cap(std::slice::from_ref(id),Cp::whole(cp)).is_ok()
+    }
+    pub fn raid_guard(&self,data:&Data,h:&HexId,side:cna_data::scenario::Side)->i32{
+        let guards:Vec<_>=self.pieces_at(h).into_iter().filter(|p|p.side==side&&self.is_combatant(p)).collect();
+        if guards.is_empty(){-1}else{self.raw_defence(data,&guards) as i32}
+    }
+    pub fn works_allowed(&self,data:&Data,hex:&HexId,side:cna_data::scenario::Side)->bool{
+        data.map.hex(hex).is_some() && self.holder(hex)!=Some(side.other())
+            && self.zoc_at(data,hex,side)==crate::zoc::Zoc::Clear
+    }
+    /// Project each source once, using the movement code's strength,
+    /// terrain, hexside and weather tests. Keys name the affected army.
+    pub fn campaign_zones(&self,data:&Data,side:cna_data::scenario::Side)->(BTreeSet<HexId>,BTreeSet<HexId>){
+        let mut declared=BTreeSet::new();
+        let mut potential=BTreeSet::new();
+        let enemy=side.other();
+        let phasing=self.phasing()==Some(enemy);
+        let mut stacks=BTreeMap::new();
+        for p in self.pieces.values(){
+            if p.side==enemy && let Some(h)=p.hex() {stacks.entry(h).or_insert_with(Vec::new).push(p);}
+        }
+        for (src,stack) in stacks {
+            if !phasing&&self.zoc.get(src)==Some(&false){continue}
+            if !self.could_exert_with(data,&stack){continue}
+            let area=if phasing||self.zoc.get(src)==Some(&true){&mut declared}else{&mut potential};
+            for dest in data.map.neighbours(src){
+                if self.reaches_with(data,&stack,src,&dest){area.insert(dest);}
+            }
+        }
+        potential.retain(|h|!declared.contains(h));
+        (declared,potential)
+    }
+    /// For a revealed hit, resolve which formation's transport was exposed.
+    pub fn barrage_unit(&self,side:cna_data::scenario::Side,target:&PieceId)->Option<PieceId>{
+        use crate::blind::Named;
+        if !self.combined{return None}
+        match self.named(side,target) {
+            Named::Unit(id)=>Some(id),
+            Named::Blind{unit,..}=>unit,
+        }
+    }
+    pub fn rail_line(&self,data:&Data)->Vec<HexId>{self.railway(data)}
+    /// First unfinished edge, tracing the printed path from Alexandria,
+    /// including the shared C/D seam. A cut must be restored first.
+    pub fn rail_extension(&self,data:&Data)->Option<(HexId,HexId)> {
+        use cna_data::map::HexsideFeature::{Railroad,UnfinishedRailroad};
+        let route=crate::rail::railway_from(data,&data.map.place("tobruk")?.hex,true);
+        for edge in route.windows(2).rev() {
+            let (west,east)=(&edge[0],&edge[1]);
+            if self.theatre.rails.contains(west)||self.theatre.rails.contains(east){return None}
+            let hs=self.hexside(data,west,east)?;
+            if hs.has(Railroad){continue}
+            if hs.has(UnfinishedRailroad){return Some((west.clone(),east.clone()))}
+            return None
+        }
+        None
+    }
+    pub fn training_toe(&self,data:&Data,p:&crate::piece::Piece)->u32{self.toe_ceiling(data,p)}
+    pub fn infantry_work(&self,data:&Data,p:&crate::piece::Piece)->bool{self.infantry_battalion(data,p)}
+    /// Real facilities and routes eligible as named targets in step 2.
+    pub(crate) fn site_target(&self,side:cna_data::scenario::Side,id:&PieceId)->Option<(HexId,String)> {
+        let (hex,kind)=id.as_str().strip_prefix("site:")?.split_once(':')?;
+        let h=HexId::parse(hex).ok()?;
+        self.support.aims.get(&side)?.get(&h)?.iter().find(|k|k.as_str()==kind)?;
+        Some((h,kind.to_string()))
+    }
+    pub fn ledger(&mut self, raw:&str) -> Result<()> {
+        ensure!(self.combined && !self.modules.abstract_supply,"not a combined campaign");
+        self.support=serde_json::from_str(raw)?;
+        Ok(())
+    }
+
+    pub fn resolve_support(&mut self, data:&Data, raw:&str) -> Result<Vec<Event>> {
+        ensure!(self.combined && self.over.is_none(),"campaign is not active");
+        let effects:Vec<Effect>=serde_json::from_str(raw)?;
+        for e in &effects {
+            ensure!(e.amount<=100000,"bad campaign effect");
+            if matches!(e.kind.as_str(),"fortification"|"dummy"|"road"|"railroad"|"road-repair"|"rail-repair"|"road-build"|"rail-build"){
+                ensure!(e.kind!="dummy" || e.side.is_some(),"dummy side needed");
+                ensure!(e.hex.as_ref().is_some_and(|h|data.map.hex(h).is_some()), "bad works hex");
+                continue
+            }
+            ensure!(e.piece.as_ref().is_some_and(|id|self.pieces.contains_key(id)), "bad campaign target");
+            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"lose-raider"|"weapon"|"ship"|"replacement"|"motorise"|"airlift"|"airdrop"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"),"unknown effect");
+        }
+        let mut events=Vec::new();
+        for e in effects {
+            if e.kind=="dummy" {
+                self.expose_dummy_tank(e.side.unwrap(),&e.hex.unwrap(),&mut events);
+                continue
+            }
+            if e.kind=="fortification" {
+                let h=e.hex.unwrap();
+                let level=self.fortification_level(data,&h);
+                if level>0{ self.fortifications.insert(h,level.saturating_sub(e.amount.min(255) as u8)); }
+                continue
+            }
+            if let Some(h)=&e.hex {
+                match e.kind.as_str(){
+                    "road"=>{self.theatre.roads.insert(h.clone()); continue},
+                    "railroad"=>{self.theatre.rails.insert(h.clone()); continue},
+                    "road-repair"=>{self.theatre.roads.remove(h); continue},
+                    "rail-repair"=>{self.theatre.rails.remove(h); continue},
+                    "road-build"=>{self.theatre.new_roads.insert(h.clone()); continue},
+                    "rail-build"=>{
+                        let (west,east)=self.rail_extension(data).ok_or_else(||anyhow::anyhow!("No open railway head"))?;
+                        ensure!(h==&west,"Extend the railway in sequence");
+                        self.theatre.new_rails.insert(if west<east {(west,east)} else {(east,west)});
+                        continue
+                    },
+                    _=>{}
+                }
+            }
+            let id=e.piece.unwrap();
+            if e.kind=="ship" {
+                if let (Some(row),Some(record))=(crate::fleet::ship_row(data,&id),self.fleet.get_mut(&id)){
+                    record.damage=record.damage.saturating_add(e.amount).min(row.gun_rating);
+                    if record.damage>=row.gun_rating{
+                        self.fleet.remove(&id);
+                        self.pieces.get_mut(&id).unwrap().location=crate::piece::Location::Eliminated;
+                    }
+                }
+                continue
+            }
+            if self.pieces[&id].hex().is_none(){continue}
+            match e.kind.as_str(){
+                "airlift"|"airdrop"=>{
+                    let Some(h)=e.hex else {anyhow::bail!("No landing hex")};
+                    let drop=e.kind=="airdrop";
+                    if !self.air_landable(data,&id,&h,drop){continue}
+                    let allowance=self.cpa(&self.pieces[&id]).unwrap_or(0);
+                    let p=self.pieces.get_mut(&id).unwrap();
+                    p.location=Location::Hex(h);
+                    p.contact=false;p.engaged=false;
+                    if !drop {p.cp_spent=p.cp_spent.max(Cp::whole(allowance));}
+                    self.theatre.flights.insert(id,(self.clock.game_turn,self.clock.stage,drop));
+                },
+                "motorise"=>{
+                    let p=self.pieces.get_mut(&id).unwrap();
+                    ensure!(crate::organisation::carriable(p).is_some() &&
+                        (e.amount<=p.motorised || (self.clock.phase==crate::clock::Phase::Organisation && e.amount<=p.toe)),
+                        "Ineligible motorisation");
+                    p.motorised=e.amount;
+                    if e.amount==0{self.theatre.motor_cpa.remove(&id);}
+                    else if let Some(cpa)=e.cpa {
+                        ensure!(matches!(cpa,15|20|25),"Invalid truck CPA");
+                        self.theatre.motor_cpa.insert(id,cpa);
+                    }
+                },
+                "recce-upgrade"|"infantry-upgrade"=>{
+                    let p=&self.pieces[&id];
+                    ensure!(self.clock.phase==crate::clock::Phase::Organisation && p.kind==PieceKind::Combat && p.toe>0,
+                        "Upgrades require a deployed formation during organisation.");
+                    let room=self.toe_ceiling(data,p).saturating_sub(p.toe+self.held_for(&id));
+                    let parent=p.parent.as_ref().map(PieceId::from)
+                        .filter(|hq| self.pieces.get(hq).is_some_and(|q|q.hex()==p.hex()));
+                    let u=self.theatre.upgrades.entry(id.clone()).or_default();
+                    if e.kind=="infantry-upgrade" {
+                        ensure!(e.amount==p.toe && !u.infantry && u.recce==0,"Upgrade the whole infantry unit at once.");
+                        u.infantry=true;
+                    }else{
+                        ensure!(e.amount==1 && !u.infantry && u.recce<p.toe+room,"Invalid upgraded point.");
+                        u.recce+=1;
+                        if room>0 {self.pieces.get_mut(&id).unwrap().toe+=1;}
+                    }
+                    for i in std::iter::once(id).chain(parent){
+                        self.charge(&i,Cp::whole(e.amount.div_ceil(2)),false,&mut events);
+                    }
+                },
+                "morale"|"release-training"=>{
+                    use cna_data::scenario::{Status,Side};
+                    let p=self.pieces.get_mut(&id).unwrap();
+                    ensure!(p.side==Side::Cw,"Only Commonwealth formations train under 17.3");
+                    if e.kind=="morale" {
+                        let max=id.unit().and_then(|u|data.oa.morale(&u));
+                        ensure!(e.amount==1 && p.morale.zip(max).is_some_and(|(value,limit)|value<limit),"Already at assigned morale");
+                        p.morale=p.morale.map(|v|v+1);
+                    }
+                    if p.status==Some(Status::InTraining) && (e.kind=="release-training" || p.morale==id.unit().and_then(|u|data.oa.morale(&u))){
+                        p.status=None;
+                    }
+                },
+                "replacement"=>{
+                    let side=self.pieces[&id].side;
+                    let weapon=e.weapon.as_deref().unwrap_or("Personnel");
+                    events.extend(self.absorb_points(data,side,&id,weapon,e.amount,true)?);
+                },
+                "weapon"=>{
+                    let mut n=0;
+                    while n<e.amount && self.take_loss_entry(&id,e.weapon.as_deref()){n+=1;}
+                    self.note_losses(&id,n,&mut events);
+                    if n<e.amount{self.take_loss(&id,e.amount-n,&mut events);}
+                },
+                "loss"=>{self.take_loss(&id,e.amount,&mut events);},
+                "cohesion"=>{self.pieces.get_mut(&id).unwrap().cohesion.earn_dp(e.amount);},
+                "cp"=>{self.pieces.get_mut(&id).unwrap().cp_spent+=Cp::whole(e.amount);},
+                "raid"=>{
+                    ensure!(self.raid_allowed(data,&id,e.amount),"Ineligible raid or insufficient CP");
+                    self.charge(&id,Cp::whole(e.amount),false,&mut events);
+                    self.pieces.get_mut(&id).unwrap().hidden=false;
+                }
+                "lose-raider"=>{
+                    ensure!(self.pieces[&id].kind==PieceKind::Raider,"Not a raider");
+                    self.lose_raider(&id);
+                }
+                "surrender"=>{
+                    let p=&self.pieces[&id];
+                    let (Some(h),toe,side)=(p.hex().cloned(),p.toe,p.side.other()) else {continue};
+                    let ids=vec![id.clone()];
+                    let prisoners=self.prisoner_points(data,&ids);
+                    self.take_loss(&id,toe,&mut events);
+                    events.push(Event::Surrendered{pieces:ids});
+                    self.capture_prisoners(data,side,&h,prisoners,&mut events);
+                }
+                _=>unreachable!()
+            }
+        }
+        Ok(events)
+    }
+}

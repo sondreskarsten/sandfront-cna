@@ -1,0 +1,71 @@
+<script lang="ts">
+  import type {TheatrePhase,FieldReport} from './types'
+  import {isHex} from './map'
+  let {phase,hex,field,execute,locate}:{
+    phase:TheatrePhase;hex:string|null;field:FieldReport|undefined
+    execute:(id:string)=>Promise<boolean>;locate:(hex:string|null)=>void
+  }=$props()
+  let expanded=$state(false)
+  let filter=$state(''),section=$state(''),limit=$state(10)
+  const marker=$derived(field?.markers.find(m=>m.hex===hex))
+  const matches=$derived(phase.commands.filter(o=>!hex||o.hex===hex||o.title.includes(hex)||o.detail?.includes(hex)))
+  const sections=$derived(Array.from(new Set(phase.commands.map(x=>x.section).filter(Boolean))))
+  const options=$derived((matches.length?matches:phase.commands).filter(o=>{
+    if(section && sections.includes(section)&&o.section!==section)return false
+    const text=[o.hex,o.title,o.detail,o.section].join(' ').toLowerCase()
+    return filter.toLowerCase().trim().split(/\s+/).every(part=>text.includes(part))
+  }))
+  function clear(){section='';filter='';limit=10;locate(null)}
+  async function pick(id:string){if(await execute(id))clear()}
+</script>
+<section class="sf-dispatch" data-testid="support">
+  <div class="sf-status">
+    <div class="sf-status-title"><small>{phase.key==='air'?'Air command':phase.key==='convoys'?'Naval command':phase.key==='production'?'Replacements':phase.key==='training'?'Training command':phase.key==='works'?'Engineer command':'Quartermaster'}</small>
+      <span>{phase.commands.length} {phase.commands.length===1?'option':'options'}</span></div>
+    {#each phase.lines.slice(0,expanded?undefined:4) as line}
+      <p>{line}</p>
+    {/each}
+    {#if phase.lines.length>4}
+      <button class="sf-deselect" aria-expanded={expanded} onclick={()=>expanded=!expanded}>
+        {expanded?'Show less ↑':'Full report · '+(phase.lines.length-4)+' more ↓'}
+      </button>
+    {/if}
+    {#if hex}
+      <button class="sf-deselect" onclick={clear}>{hex} {#if marker?.air} · {marker.air} ready{/if}{#if marker?.dump} · {marker.dump} stock{/if}{#if marker?.truck} · {marker.truck} trucks{/if} ×</button>
+      {#if marker?.dump}
+        <p class="sf-stock">{marker.stores||0} stores · {marker.ammo||0} ammo · {marker.fuel||0} fuel · {marker.water||0} water</p>
+      {/if}
+      {#if !matches.length}<p>No local orders. Showing all locations.</p>{/if}
+    {/if}
+  </div>
+  {#if phase.commands.length>6}
+    <input type="search" placeholder="Find order or hex…" aria-label="Find order or hex" bind:value={filter} oninput={()=>limit=10}/>
+  {/if}
+  {#if sections.length>1}
+    <select aria-label="Order type" bind:value={section} onchange={()=>limit=10}>
+      <option value="">All order types</option>
+      {#each sections as s}<option value={s}>{s}</option>{/each}
+    </select>
+  {/if}
+  {#each options.slice(0,limit) as item (item.id)}
+    <div class="sf-command-row">
+      <button class="sf-issue" data-campaign={item.id} onclick={()=>pick(item.id)}>
+        <strong>{item.title}</strong>
+        {#if item.detail}<span>{item.detail}</span>{/if}
+      </button>
+      {#if item.hex&&isHex(item.hex)}
+        <button class="sf-locate" aria-label={'Locate '+item.hex} title="Show on map" onclick={()=>locate(item.hex!)}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/>
+            <path d="M12 1v6M12 17v6M1 12h6M17 12h6"/>
+          </svg>{item.hex}
+        </button>
+      {/if}
+    </div>
+  {:else}
+    <button class="sf-link" onclick={clear}>Show all orders</button>
+  {/each}
+  {#if options.length>limit}
+    <button class="sf-secondary" onclick={()=>limit+=15}>More orders · {options.length-limit} left ↓</button>
+  {/if}
+</section>

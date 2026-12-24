@@ -1,0 +1,1871 @@
+{
+ "source": "Air & Logistics rulebook pages 26-38 (scan images n76-n88), checked on the scans",
+ "notation": {
+  "start/end": "[game-turn, operations stage]",
+  "units": "unit (type, parent; det = detached, listed elsewhere; less = without; assg = assigned in addition; att = attached)",
+  "types": "I infantry, R recce, T tank, Ar artillery, AT anti-tank, AA anti-air, HQ headquarters counter only",
+  "planes_total_refitted": "[total, refitted]",
+  "ID in brackets": "parent formation as on the counter"
+ },
+ "see": {"rules": "sandfront_rules_59-65.json", "errata": "errata_1979.json", "flags": "sandfront_rules_59-65.json"},
+ "groups": [
+  {
+   "group": 1,
+   "case": "60.0",
+   "title": "The Italians",
+   "scenarios": [
+    {
+     "case": "60.22",
+     "name": "Graziani's Offensive",
+     "start": [1, 1],
+     "end": [6, 3],
+     "hours": "25-50",
+     "victory": "60.81"
+    },
+    {
+     "case": "60.23",
+     "name": "The Italian Campaign",
+     "start": [1, 1],
+     "end": [20, 3],
+     "hours": "90-150",
+     "victory": "60.82"
+    }
+   ],
+   "axis": {
+    "land": [
+     {
+      "at": "C4218",
+      "units": [
+       "1 CCNN Div (I; att I(M) [T, Ar/LTC])"
+      ],
+      "first_line_trucks": {"light": 10, "medium": 25, "heavy": 10}
+     },
+     {
+      "at": "C4120",
+      "units": [
+       "63 Cirene Div (I; att LXIII(L) [T, Ar/LTC])"
+      ],
+      "first_line_trucks": {"light": 0, "medium": 45, "heavy": 5}
+     },
+     {
+      "at": "C4020",
+      "units": ["1 Libyan Div (I)"],
+      "first_line_trucks": {"light": 10, "medium": 15, "heavy": 0}
+     },
+     {
+      "at": "C3920",
+      "units": [
+       "2 Libyan Div (I; att IX(L) [T, Tvl/LTC])"
+      ],
+      "first_line_trucks": {"light": 15, "medium": 15, "heavy": 0}
+     },
+     {
+      "at": "C3919",
+      "units": ["Aresca Regt (T, LTC; det all except XXI)"],
+      "first_line_trucks": {"light": 0, "medium": 5, "heavy": 5}
+     },
+     {
+      "at": "C3918",
+      "units": [
+       "62 Marmarica Div (I; att LXII(L) [T, Ar/LTC])"
+      ],
+      "first_line_trucks": {"light": 0, "medium": 40, "heavy": 5}
+     },
+     {
+      "at": "C3617",
+      "units": [
+       "Maletti Div (I; att II(M) [T, Tvl/LTC])"
+      ],
+      "first_line_trucks": {"light": 5, "medium": 30, "heavy": 5}
+     },
+     {
+      "at": "C4707",
+      "units": ["64 Catanzaro Div (I)"],
+      "first_line_trucks": {"light": 0, "medium": 30, "heavy": 5}
+     },
+     {
+      "at": "C4507",
+      "units": ["4 CCNN Div (I)"],
+      "first_line_trucks": {"light": 10, "medium": 25, "heavy": 10}
+     },
+     {
+      "at": "Bardia C4321",
+      "units": ["Trivoli Regt (T, LTC; det II(M) and IX(L))", "Bardia Garrison"],
+      "first_line_trucks": {"light": 0, "medium": 20, "heavy": 0}
+     },
+     {
+      "at": "Tobruk C4807",
+      "units": ["HQ Libyan Tank Command", "Tobruk Garrison"],
+      "first_line_trucks": {"light": 0, "medium": 5, "heavy": 0}
+     },
+     {
+      "at": "Benghazi, printed B4827",
+      "units": ["Benghazi Garrison"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "Barce B5504",
+      "units": ["Libyan Parachute Regt (I)"],
+      "first_line_trucks": {"light": 0, "medium": 5, "heavy": 0}
+     },
+     {
+      "at": "Derna B5925",
+      "units": ["Derna Garrison"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "Mechili B4921",
+      "units": ["Mechili Garrison"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "Giarabub C1014",
+      "units": ["Giarabub Garrison"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "Bir Scheferzen C3419",
+      "units": ["Scheferzen Garrison"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "Fort Maddalena C3019",
+      "units": ["Fort Maddalena Garrison"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "El Grein C1715",
+      "units": ["El Grein Garrison"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "Benina A4829",
+      "units": ["Benina Garrison"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "Soluch A4130",
+      "units": ["Soluch Garrison", "X Cp (Ar)"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "anywhere in Libya",
+      "units": ["1/1AR", "2/1AR", "3/1AR", "4/1AR", "XXI Cp (Ar)", "XXVI Cp", "4/1AR (printed twice)", "XXI Cp (printed twice)"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "within 3 hexes of C0716",
+      "units": ["Saharan Det (I)"],
+      "first_line_trucks": {"light": 5, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "anywhere on map A or B",
+      "units": [
+       "XVIII Lib (I, no parent)",
+       "XXXII Lib (I, no parent)",
+       "147 (Ar)",
+       "131 (Ar)",
+       "2/24 (Ar)",
+       "5/1 (Ar)",
+       "6 GaF (Ar)",
+       "16 GaF (Ar)",
+       "22 GaF (Ar)",
+       "42 GaF (Ar)",
+       "350 GaF (Ar)"
+      ],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "Tripoli",
+      "units": ["2 CCNN Div (I)", "3 CCNN Div (I)", "XXII Cp (Ar)", "XXIII Cp (Ar)"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "Tripolitania",
+      "units": ["4/10 Army (I)"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     }
+    ],
+    "land_notes": ["Two TOE points of Autoblinda 40 (recce, ID code WW): each may be attached to any unit, not both to one, ignoring composition limits, or start in Tobruk as trained, fuelled replacement points."],
+    "air": {
+     "note": "Any Italian facility within capacity. None start in Italy/Sicily, and Crete is not available. No refitting before game-turn 1, stage 2.",
+     "planes_total_refitted": {
+      "CR.42": [65, 25],
+      "CR.32": [70, 28],
+      "Ba.65": [10, 2],
+      "Ba.88": [24, 6],
+      "SM.79": [133, 35],
+      "SM.81": [17, 4],
+      "Ca.309": [56, 12],
+      "Ro.37bis": [10, 6],
+      "Z.501 (printed 2S01)": [9, 9]
+     },
+     "pilots": {"3": 3, "2": 10, "1": 15},
+     "sgsu": 39
+    },
+    "trucks_2nd_3rd_line": {
+     "Tripoli": {"light": 25, "medium": 140, "heavy": 40},
+     "anywhere in Libya": {"light": 30, "medium": 100, "heavy": 25},
+     "any air facility": {"light": 10, "medium": 50, "heavy": 0}
+    },
+    "repair_facilities": {
+     "major": ["Tripoli"],
+     "temporary": ["Tobruk", "Benghazi"]
+    },
+    "supply": {
+     "dumps": [
+      {"at": "Tobruk C4807", "ammo": 200, "fuel": 2000, "stores": 500, "water": 0},
+      {"at": "Bardia C4321", "ammo": 100, "fuel": 1000, "stores": 200, "water": 0},
+      {"at": "Benghazi", "ammo": 100, "fuel": 250, "stores": 100, "water": 0},
+      {"at": "Derna B5925", "ammo": 0, "fuel": 250, "stores": 50, "water": 0},
+      {"at": "Tripoli box", "ammo": 250, "fuel": 5000, "stores": 250, "water": 0},
+      {"at": "Dump 1", "ammo": 1000, "fuel": 1500, "stores": 1500, "water": 200},
+      {"at": "Dump 2", "ammo": 1000, "fuel": 1500, "stores": 1000, "water": 200},
+      {"at": "C0716", "ammo": 100, "fuel": 50, "stores": 50, "water": 0}
+     ],
+     "notes": ["Dumps 1 and 2 and two dummies: any hex of map C in Libya not within four hexes of a Commonwealth unit."],
+     "airfields_total": {"ammo": 1200, "fuel": 850, "stores": 100, "water": 100}
+    },
+    "abstract_supply": {
+     "units": [
+      {"at": "Tobruk C4807", "supply_units": 3, "ammo_each": 15, "fuel_each": 50},
+      {"at": "Bardia C4321", "supply_units": 2, "ammo_each": 10, "fuel_each": 40},
+      {"at": "Benghazi, printed B4827", "supply_units": 1, "ammo_each": 10, "fuel_each": 10},
+      {"at": "Derna B5925", "supply_units": 1, "ammo_each": 0, "fuel_each": 10},
+      {"at": "Tripoli box", "supply_units": 8, "ammo_each": 5, "fuel_each": 60},
+      {"at": "Dump 1", "supply_units": 3, "ammo_each": 40, "fuel_each": 50},
+      {"at": "Dump 2", "supply_units": 3, "ammo_each": 40, "fuel_each": 50},
+      {"at": "C0716", "supply_units": 1, "ammo_each": 20, "fuel_each": 6}
+     ],
+     "dummies": "two groups of three, placed like dumps 1 and 2",
+     "notes": ["Dumps 1 and 2: each in one hex of map C in Libya, not within four hexes of a Commonwealth unit."],
+     "air_game_extra": {"supply_units": 5, "ammo_each": 40, "fuel_each": 15, "at": "any Axis airfields"}
+    }
+   },
+   "commonwealth": {
+    "land": [
+     {
+      "at": "C4131",
+      "units": ["2 Scots Guards (I)", "31 Field Arty Regt (4 In)"],
+      "first_line_trucks": {"light": 0, "medium": 10, "heavy": 0}
+     },
+     {
+      "at": "C3926",
+      "units": ["1 Coy French Motor Marines"],
+      "first_line_trucks": {"light": 0, "medium": 2, "heavy": 0}
+     },
+     {
+      "at": "C3922",
+      "units": ["3 Coldstream Gds (I)", "1 KRRC (I, 7 Spt/7)", "4 RHA (7 Spt/7)", "7 Medium Arty Regt"],
+      "first_line_trucks": {"light": 0, "medium": 15, "heavy": 5}
+     },
+     {
+      "at": "C3721",
+      "units": ["1 Royal Northumberland Fusiliers (I)", "3 RHA (AT, 7 Spt/7)"],
+      "first_line_trucks": {"light": 5, "medium": 5, "heavy": 0}
+     },
+     {
+      "at": "C3520",
+      "units": ["1 RTR (7/7)"],
+      "first_line_trucks": {"light": 0, "medium": 5, "heavy": 0}
+     },
+     {
+      "at": "C3320",
+      "units": ["2 Rifle Bde (I, 7 Spt/7)"],
+      "first_line_trucks": {"light": 0, "medium": 10, "heavy": 0}
+     },
+     {
+      "at": "C3020",
+      "units": ["11 Hus (R, 7 Spt/7)"],
+      "first_line_trucks": {"light": 0, "medium": 3, "heavy": 0}
+     },
+     {
+      "at": "D3714",
+      "units": ["Matruh Garrison (I; att 1 Essex 23/70, 1 Durham Lt Inf 23/70, 1 South Staffordshires)"],
+      "first_line_trucks": {"light": 5, "medium": 15, "heavy": 5}
+     },
+     {
+      "at": "D3612",
+      "units": ["7 Armored Div (det all its units listed above)"],
+      "first_line_trucks": {"light": 5, "medium": 5, "heavy": 5}
+     },
+     {
+      "at": "D3615",
+      "units": ["4 Indian Div (det 31 Field Arty, 7 In Bde)"],
+      "first_line_trucks": {"light": 5, "medium": 20, "heavy": 2}
+     },
+     {
+      "at": "E1829",
+      "units": ["16 Inf Bde (70)"],
+      "first_line_trucks": {"light": 0, "medium": 20, "heavy": 0}
+     },
+     {
+      "at": "Alexandria E3613 and/or E3714",
+      "units": ["HQ 2 New Zealand Div", "4 NZ Bde", "27 NZ MG Bn", "2 NZ Cavalry", "4 NZ Field Arty Regt"],
+      "first_line_trucks": {"light": 10, "medium": 15, "heavy": 5}
+     },
+     {
+      "at": "Cairo and/or Helwan E1430",
+      "units": ["6 Australian Div, in training (less 19 Aus Bde, 2/1 A Field Arty, 2/2 A Field Arty)"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "Cairo",
+      "units": ["8 Field Arty Regt", "1 Welch (I)", "1 Cheshire MG Bn", "2 King's Own Royal Regt (I)"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "anywhere on map D or E",
+      "units": ["8 Medium Arty Regt", "65 AT Regt", "149 AT Regt", "9 Heavy AA", "15 Light AA", "57 Light AA"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     }
+    ],
+    "land_notes": ["The 1 Welch counter has the colour of Indian units."],
+    "broken_down": {
+     "Alexandria": {"A9": 2, "A10": 1}
+    },
+    "air": {
+     "note": "Any Commonwealth African facility within capacity.",
+     "planes_total_refitted": {
+      "Lysander": [12, 8],
+      "Bombay": [15, 12],
+      "Sunderland": [18, 11],
+      "Blenheim I": [26, 18],
+      "Blenheim IV": [12, 12],
+      "Blenheim IVF": [9, 5],
+      "Gladiator": [36, 30],
+      "Hurricane I": [6, 4],
+      "Morane 406": [4, 2],
+      "Potez 63/11": [2, 2],
+      "Valentia": [3, 1]
+     },
+     "notes": ["Morane 406 and Potez 63/11 (Free French) may share a squadron."],
+     "pilots": {"3": 1, "2": 5, "1": 8},
+     "sgsu": 14
+    },
+    "trucks_2nd_3rd_line": {
+     "any Cairo hex": {"light": 0, "medium": 40, "heavy": 10},
+     "Alexandria": {"light": 10, "medium": 20, "heavy": 0},
+     "anywhere (map letters missing in print)": {"light": 15, "medium": 40, "heavy": 5},
+     "any air facility": {"light": 5, "medium": 30, "heavy": 20}
+    },
+    "repair_facilities": {
+     "major": ["Alexandria"],
+     "temporary": ["Mersa Matruh"]
+    },
+    "supply": {
+     "dumps": [
+      {"at": "Mersa Matruh D3714", "ammo": 1000, "fuel": 3000, "stores": 4000},
+      {"at": "Sidi Barrani C4131", "ammo": 250, "fuel": 500, "stores": 100},
+      {"at": "Dump I", "ammo": 500, "fuel": 750, "stores": 500}
+     ],
+     "notes": ["Dump I and one dummy: anywhere in Egypt on map C or D.", "Unlimited in Cairo and Alexandria."],
+     "air_facilities_total": {"ammo": 200, "fuel": 250, "stores": 50}
+    },
+    "abstract_supply": {
+     "units": [
+      {"at": "Mersa Matruh D3714", "supply_units": 5, "ammo_each": 40, "fuel_each": 60},
+      {"at": "Sidi Barrani C4131", "supply_units": 1, "ammo_each": 40, "fuel_each": 60},
+      {"at": "Dump 1", "supply_units": 3, "ammo_each": 40, "fuel_each": 30},
+      {"at": "Alexandria", "supply_units": 3, "ammo_each": 40, "fuel_each": 60},
+      {"at": "Cairo", "supply_units": 3, "ammo_each": 40, "fuel_each": 60}
+     ],
+     "dummies": "one group of three, placed like dump 1",
+     "notes": ["Dump 1: all in one hex of map D west of Mersa Matruh."],
+     "air_game_extra": {"supply_units": 2, "ammo_each": 20, "fuel_each": 12, "at": "any Commonwealth air facilities"}
+    },
+    "fleet": {
+     "total_first_paragraph": {"battleships": 1, "cruisers": 3, "destroyers": 7},
+     "listed_alexandria": {"battleships": 2, "cruisers": 2, "aa_cruisers": 4, "destroyers": 6},
+     "listed_valetta": {"cruisers": 1, "aa_cruisers": 1, "destroyers": 2},
+     "note": "The erratum to 60.45 keeps only the first paragraph."
+    },
+    "malta": {
+     "planes_total_refitted": {
+      "Hurricane I": [15, 12],
+      "Swordfish": [12, 9],
+      "Gladiator": [3, 3],
+      "Sea Gladiator": [1, 1]
+     },
+     "sgsu": {"Hurricane I": 2, "Swordfish": 1, "Gladiator": 1, "Sea Gladiator": 1},
+     "pilots": {"2": 4, "1": 6},
+     "aa_points": 17,
+     "capacity_sgsu": 5,
+     "construction_from": "October 1940"
+    }
+   },
+   "air_facilities": {
+    "airfields": [
+     "Abbassia E2132",
+     "Aboukir E3815",
+     "Abu Seier off-map (E3433)",
+     "Alexandria E3613",
+     "Alexandria E3714",
+     "Almaza E2133",
+     "Amiriya E2212",
+     "Barce B5504",
+     "Benina A4829",
+     "Dekheila E3512",
+     "Deversoir off-map (E1833)",
+     "El Adem C4507",
+     "El Berca A4728",
+     "Fayid off-map",
+     "Fort Maddalena C3019",
+     "Ismailia off-map",
+     "Kabrit off-map (E1833)",
+     "Martuba B5526",
+     "Mersa Matruh D3714",
+     "Soluch A4130",
+     "unnamed B5825",
+     "the four Tripoli/Tunisia boxes"
+    ],
+    "landing_strips": [
+     "Augila B0707",
+     "Bardia C4321",
+     "Bir el Gubi C4108",
+     "Burg el Arab E3109",
+     "Buq Buq C3926",
+     "El Agheila A1816",
+     "El Hamman E3007",
+     "Fort Capuzzo C4020",
+     "Fuka D3323",
+     "Gambut C4414",
+     "Gazala B4933",
+     "Giarabub C1014",
+     "Maraua B5410",
+     "Maaten Baggush D3520",
+     "Mechili B4921",
+     "Menastir C4419",
+     "Qotifiya D3227",
+     "Sidi Azeiz C4218",
+     "Sidi Barrani C4131",
+     "Sidi Haneish D3418",
+     "Sidi Omar C3618",
+     "Sollum C4021",
+     "Siwa C0127",
+     "Tmimi B5229",
+     "Tobruk C4807",
+     "Ztert B5917",
+     "unnamed C4119",
+     "unnamed D3231",
+     "unnamed D3416",
+     "unnamed D3516",
+     "unnamed D3903"
+    ],
+    "flying_boat_basins": ["Alexandria E3614", "Bomba B5331", "Port Said off-map (E4033)"],
+    "alighting_areas": ["Derna B5925"],
+    "owner": "Egypt Commonwealth, Libya Italian"
+   },
+   "victory_points": {
+    "case": "60.82",
+    "columns": ["italian", "commonwealth"],
+    "Mersa Matruh": [100, 0],
+    "Tobruk": [50, 25],
+    "Derna": [20, 30],
+    "Giarabub": [10, 10],
+    "Siwa C0127": [10, 10],
+    "Benghazi": [10, 50],
+    "Agedabia A2629": [10, 50],
+    "Mersa Brega A2021": [0, 50]
+   }
+  },
+  {
+   "group": 2,
+   "case": "61.0",
+   "title": "The Desert Fox",
+   "scenarios": [
+    {
+     "case": "61.2",
+     "name": "The Race for Tobruk",
+     "start": [26, 3],
+     "end": [38, 3],
+     "hours": "75-125",
+     "victory": "61.8"
+    },
+    {
+     "case": "64.2",
+     "name": "Short campaign",
+     "start": [26, 3],
+     "end": [111, 3],
+     "victory": "64.7"
+    }
+   ],
+   "axis": {
+    "land": [
+     {
+      "at": "within one hex of El Agheila A1816, not east of it",
+      "units": ["all German land units due before game-turn 26, stage 3"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "within two hexes of El Agheila, not east of it",
+      "units": ["Ariete Div"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "between Ras el Ali A2010 and Nofilia A2703, at least two hexes apart",
+      "units": ["Pavia Div", "Bologna Div", "Brescia Div", "Savona Div"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "Tripoli",
+      "units": ["Trento Div", "XXI Corps Arty", "350 GaF Arty Regt", "2 Arty Raggruppamento", "Sabratha Div (without its 6 infantry battalions; HQs 85 and 86 remain; MG Bn and Arty Regt at 1 TOE each)"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "Maaten Groter A1318",
+      "units": ["Oasis Coy (German)"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "Magadah A0817",
+      "units": ["Oasis Coy (German)"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     }
+    ],
+    "land_notes": [
+     "All units but Sabratha as on the OA sheets, tanks included.",
+     "Sabratha's six infantry battalions and two support units may be rebuilt with replacements.",
+     "First line trucks are pooled, see below; those of arrived German units are in the reinforcement schedule."
+    ],
+    "trucks_first_line_italian_pool": {"light": 45, "medium": 220, "heavy": 50},
+    "air": {
+     "note": "All German planes due before game-turn 26, stage 3, refitted. German pilots 1 to 4: the March 1941 die roll. German SGSUs by the air rules.",
+     "planes_total_refitted": {
+      "CR.42": [61, 27],
+      "G.50": [62, 33],
+      "BR.20": [1, 0],
+      "SM.79": [30, 14],
+      "Z.1007bis": [1, 1]
+     },
+     "pilots_italian": {"3": 3, "2": 11, "1": 12},
+     "sgsu_italian": 13
+    },
+    "air_facilities": ["Italy/Sicily within 43.1; Crete is not available", "one airfield and one landing strip in any hex west of El Agheila"],
+    "trucks_2nd_3rd_line": {
+     "any purpose": {"light": 95, "medium": 280, "heavy": 50},
+     "air facilities": {"light": 0, "medium": 10, "heavy": 0}
+    },
+    "trucks_air_abstracted": {"light": 90, "medium": 270, "heavy": 40},
+    "supply": {
+     "dumps": [
+      {"at": "Tripoli", "ammo": 1500, "fuel": 3000, "stores": 500}
+     ],
+     "pool": {
+      "active_dumps": 3,
+      "dummies": 2,
+      "at": "any hex between El Agheila and Nofilia",
+      "ammo": 2500,
+      "fuel": 9600,
+      "stores": 950,
+      "water": 1100,
+      "max_pct_per_dump": 50
+     },
+     "air_facilities_total": {"ammo": 50, "fuel": 50},
+     "convoys": "none in the first game-turn; plan the second and third"
+    },
+    "abstract_supply": {
+     "units": [
+      {"at": "road hexes El Agheila to Nofilia, not the road to Maaten Groter", "supply_units": 10, "ammo_each": 40, "fuel_each": 60},
+      {"at": "Tripoli box", "supply_units": 8, "ammo_each": 40, "fuel_each": 25}
+     ],
+     "dummies": "three, placed like the first group",
+     "unattached_motorization_points": 290,
+     "air_game_extra": {"supply_units": 1, "ammo_each": 20, "fuel_each": 30, "at": "any one Axis air facility"}
+    }
+   },
+   "commonwealth": {
+    "land": [
+     {
+      "at": "A2022",
+      "units": [
+       "3 Armored Bde (2 Arm; assg 6 RTR [4/7], 3 Hus)",
+       "HQ 2 Armored Div"
+      ],
+      "first_line_trucks": {"light": 0, "medium": 20, "heavy": 0}
+     },
+     {
+      "at": "A2021",
+      "units": ["2 Support Group (2 Arm)"],
+      "first_line_trucks": {"light": 0, "medium": 25, "heavy": 5}
+     },
+     {
+      "at": "C4507",
+      "units": ["3 In Motor Bde"],
+      "first_line_trucks": {"light": 5, "medium": 25, "heavy": 0}
+     },
+     {
+      "at": "Msus B4004",
+      "units": ["1 Coy French Motor Marines"],
+      "first_line_trucks": {"light": 0, "medium": 3, "heavy": 0}
+     },
+     {
+      "at": "any hex in the triangle Tocra B5501, Er Regima A4830, Benghazi",
+      "units": ["24 Aus Bde (9 Aus; less 2/32 Bn)", "20 Aus Bde (9 Aus)", "2/3 Aus AT Regt (9 Aus)", "51 Field Arty Regt"],
+      "first_line_trucks": {"light": 5, "medium": 35, "heavy": 0}
+     },
+     {
+      "at": "Jalo B0513",
+      "units": ["one LRDG unit"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "Tobruk C4807",
+      "units": [
+       "HQ 9 Aus Div",
+       "26 Aus Bde (9 Aus)",
+       "1 RHA",
+       "8 Field Arty Regt",
+       "104 RHA",
+       "65 AT Regt",
+       "2 Heavy AA Regt",
+       "9 Heavy AA Regt",
+       "15 Light AA Regt",
+       "57 Light AA Regt"
+      ],
+      "first_line_trucks": {"light": 5, "medium": 5, "heavy": 0}
+     },
+     {
+      "at": "within one hex of Alexandria",
+      "units": ["7 Armored Div (see 61.38)", "HQ 70 Inf Div", "22 Gds Bde (I; att 1 Buffs, 2 Scots Gds, 3 Coldstream Gds)", "107 RHA", "149 AT Regt", "13 Light AA Regt", "Layforce (I)"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "within one hex of Mersa Matruh D3714",
+      "units": ["1 Royal Northumberland Fusiliers MG Bn", "7 Medium Arty Regt"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "any Cairo hex",
+      "units": [
+       "Polish Bde",
+       "11 Czech Bn",
+       "1 Cheshire MG Bn",
+       "1 South Staffordshires (I)",
+       "2 King's Own Royal Regt (I)",
+       "8 Medium Field Arty",
+       "64 Medium Field Arty",
+       "106 AT Regt",
+       "74 Heavy AA Regt",
+       "52 Light AA Regt",
+       "1 Essex (23/70)"
+      ],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     }
+    ],
+    "tanks": {
+     "3 Hus": {"Mk VI Light": 3},
+     "5 RTR (3 Arm Bde)": {"A9": 1, "A13": 4},
+     "6 RTR (3 Arm Bde)": {"M13/40 captured": 5},
+     "7 Armored Div": "full strength, all broken down"
+    },
+    "air": {
+     "note": "One SGSU per squadron, all refitted.",
+     "squadrons": [
+      {
+       "at": "Benina A4829",
+       "planes": {"Hurricane I": 15}
+      },
+      {
+       "at": "Agedabia A2629",
+       "planes": {"Lysander": 3}
+      },
+      {
+       "at": "Maraua B5410",
+       "planes": {"Blenheim IV": 15}
+      },
+      {
+       "at": "Barce B5504",
+       "planes": {"Lysander": 9}
+      },
+      {
+       "at": "Tobruk, printed C4907",
+       "planes": {"Hurricane I": 16}
+      }
+     ],
+     "pilots": {"2": 1, "1": 4}
+    },
+    "air_facilities": {
+     "flying_boat_basins": ["Alexandria E3614", "Port Said off-map (E4033)"],
+     "alighting_areas": [],
+     "airfields": [
+      "Benina A4829",
+      "Barce B5504",
+      "Derna B5925",
+      "Martuba B5526",
+      "El Adem C4507",
+      "Mersa Matruh D3714",
+      "Amiriya E3212",
+      "Dekheila E3512",
+      "Alexandria E3613",
+      "Alexandria E3714",
+      "Abbassia E2132",
+      "Aboukir E3815",
+      "Almaza E2133",
+      "the four eastern off-map fields, not Ethiopia"
+     ],
+     "landing_strips": [
+      "Agedabia A2629",
+      "Antelat A3233",
+      "Msus B4004",
+      "El Abiar B4901",
+      "Maraua B5410",
+      "Gazala B4933",
+      "Tobruk C4807",
+      "Gambut C4414",
+      "Sidi Barrani C4131",
+      "Gerawla D3516",
+      "Sidi Haneish D3418",
+      "Maaten Baggush D3520",
+      "Fuka D3323",
+      "three more anywhere on the map"
+     ]
+    },
+    "malta": {
+     "capacity": 8,
+     "aa_points": 26,
+     "pilots": {"2": 2, "1": 4},
+     "planes_refitted": {"Hurricane I": 24, "Wellington I": 12, "Swordfish": 10, "Sunderland": 5, "Maryland": 4},
+     "construction_from": "second game-turn of the scenario"
+    },
+    "trucks_2nd_3rd_line": {
+     "maps A to D": {"light": 45, "medium": 100, "heavy": 25},
+     "Alexandria or Cairo": {"light": 25, "medium": 175, "heavy": 35}
+    },
+    "trucks_air_abstracted": {
+     "Alexandria or Cairo": {"light": 25, "medium": 150, "heavy": 25},
+     "other": {"light": 40, "medium": 90, "heavy": 20}
+    },
+    "supply": {
+     "dumps": [
+      {"at": "Benghazi", "ammo": 50, "fuel": 100, "stores": 150},
+      {"at": "Tobruk", "ammo": 1500, "fuel": 500, "stores": 1000}
+     ],
+     "pool": {
+      "active_dumps": 9,
+      "dummies": 3,
+      "at": [
+       "Msus B4004",
+       "Tecnis B5407",
+       "Martuba B5526",
+       "Mechili B4921",
+       "Timimi B5229",
+       "El Magrun A3729",
+       "Barce B5504",
+       "Mersa Brega A2021",
+       "Derna B5925",
+       "Agedabia A2629",
+       "Tocra B5501",
+       "Sceledima A3933"
+      ],
+      "ammo": 1700,
+      "fuel": 2550,
+      "stores": 1600,
+      "max_pct_per_dump": 25,
+      "min_each_per_active_dump": 50
+     },
+     "air_facilities_total": {"ammo": 250, "fuel": 180, "stores": 50},
+     "notes": ["Benghazi also has 10 Italian prisoner points, a POW camp and one guard point.", "First line trucks not carrying men or equipment may start loaded, in addition.", "Unlimited in Cairo and Alexandria."]
+    },
+    "abstract_supply": {
+     "units": [
+      {"at": "Benghazi A4827", "supply_units": 1, "ammo_each": 20, "fuel_each": 30},
+      {"at": "Tobruk C4807", "supply_units": 5, "ammo_each": 40, "fuel_each": 15},
+      {"at": "the 12 dump locations, at most 2 each", "supply_units": 9, "ammo_each": 40, "fuel_each": 25},
+      {"at": "Cairo", "supply_units": 2, "ammo_each": 40, "fuel_each": 60},
+      {"at": "Alexandria", "supply_units": 2, "ammo_each": 40, "fuel_each": 60}
+     ],
+     "dummies": "four, at the dump locations",
+     "unattached_motorization_points": {"Alexandria/Cairo": 150, "elsewhere": 90},
+     "air_game_extra": {"supply_units": 1, "ammo_each": 40, "fuel_each": 60, "at": "any one Commonwealth air facility"}
+    },
+    "repair_facilities": {
+     "major": ["Alexandria", "Cairo"],
+     "temporary": ["Tobruk", "Mersa Matruh"]
+    },
+    "fleet": "all ships at Alexandria, armed and undamaged; no movement before game-turn 27, stage 1"
+   }
+  },
+  {
+   "group": 3,
+   "case": "62.0",
+   "title": "Operation Crusader",
+   "scenarios": [
+    {
+     "case": "62.2",
+     "name": "Operation Crusader",
+     "start": [57, 3],
+     "end": [65, 1],
+     "hours": "200-250",
+     "victory": "62.8"
+    }
+   ],
+   "commonwealth": {
+    "land": [
+     {
+      "at": "within one hex of Tobruk C4807",
+      "units": [
+       "32 Army Tank Bde (assg 1 RTR [7/7], 4 RTR, 7 RTR)",
+       "Polish Bde",
+       "70 Inf Div (less 1 Argyll & Sutherland; assg 2 King's Own Rifles in its place, 1 Royal Northumberland Fusiliers MG Bn, 1 RHA, 104 RHA, 107 RHA; att 144 Field Arty, 2/13 Aus Inf Bn [20/9], 12/15 Aus Inf Bn [TOE 4, 0/9], 13 Light AA, 14 Light AA, 2 Light AA, 89 Heavy AA)"
+      ],
+      "first_line_trucks": {"light": 20, "medium": 135, "heavy": 53}
+     },
+     {
+      "at": "C4111",
+      "units": [
+       "7 Armored Bde (7; assg 7 Hus [4/7], 6 RTR [4/7], 2 RTR; less 1 RTR, 8 Hus; att 4 RHA [7 Spt/7])"
+      ],
+      "first_line_trucks": {"light": 0, "medium": 30, "heavy": 15}
+     },
+     {
+      "at": "C4131",
+      "units": ["King's Dragoon Gds (R, 2 Spt/2)", "67 Medium Arty", "16 Light AA"],
+      "first_line_trucks": {"light": 6, "medium": 10, "heavy": 3}
+     },
+     {
+      "at": "C3814",
+      "units": ["4 South African Armored Car Bn"],
+      "first_line_trucks": {"light": 2, "medium": 3, "heavy": 1}
+     },
+     {
+      "at": "C3814",
+      "units": [
+       "4 Armored Bde (independent; less 6 RTR, 7 Hus; assg 8 Hus [7/7], 3 RTR [1/2], 5 RTR [3/2]; att 102 AT Regt, 2 RHA [2 Spt/2])"
+      ],
+      "first_line_trucks": {"light": 0, "medium": 45, "heavy": 15}
+     },
+     {
+      "at": "C3823",
+      "units": ["11 In Bde (4 In; less 4/7 Rajp; assg 2/5 Mahratta Light Inf in its place)"],
+      "first_line_trucks": {"light": 5, "medium": 20, "heavy": 5}
+     },
+     {
+      "at": "C3721",
+      "units": ["Central India Horse Regt (R, TOE 3, 4 In)"],
+      "first_line_trucks": {"light": 3, "medium": 3, "heavy": 0}
+     },
+     {
+      "at": "C3714",
+      "units": ["1 South African Div (det its three Inf Bdes, 4 SA Field Arty)"],
+      "first_line_trucks": {"light": 5, "medium": 22, "heavy": 6}
+     },
+     {
+      "at": "C3614",
+      "units": [
+       "7 Support Group (7; det 11 Hus [R], 4 RHA; assg 1 Light AA, 60 Field Arty)"
+      ],
+      "first_line_trucks": {"light": 0, "medium": 30, "heavy": 15}
+     },
+     {
+      "at": "C3621",
+      "units": ["4 In Div (det its three Inf Bdes and Recce Regt)", "8 Field Arty", "65 AT Regt", "57 Light AA"],
+      "first_line_trucks": {"light": 5, "medium": 20, "heavy": 8}
+     },
+     {
+      "at": "C3532",
+      "units": ["2 South African Div (det 7 SA Armored Car, 2 SA Field Arty, 2 SA AT Regt)"],
+      "first_line_trucks": {"light": 12, "medium": 70, "heavy": 14}
+     },
+     {
+      "at": "C3521",
+      "units": ["1 Army Tank Bde"],
+      "first_line_trucks": {"light": 0, "medium": 30, "heavy": 17}
+     },
+     {
+      "at": "C3530",
+      "units": ["73 AT Regt", "7 Medium Arty", "64 Medium Arty", "68 Medium Arty"],
+      "first_line_trucks": {"light": 3, "medium": 25, "heavy": 5}
+     },
+     {
+      "at": "C3419",
+      "units": ["7 In Bde (4 In)"],
+      "first_line_trucks": {"light": 5, "medium": 22, "heavy": 5}
+     },
+     {
+      "at": "C3426",
+      "units": ["5 In Bde (4 In; less 1 Royal Fusilier; assg 1 Buffs in its place)", "2 South African AT Regt (2 SA)"],
+      "first_line_trucks": {"light": 5, "medium": 20, "heavy": 5}
+     },
+     {
+      "at": "C3410",
+      "units": ["11 Hus (7 Spt/7)"],
+      "first_line_trucks": {"light": 0, "medium": 10, "heavy": 3}
+     },
+     {
+      "at": "C3414",
+      "units": ["HQ 7 Armored Div"],
+      "first_line_trucks": {"light": 2, "medium": 2, "heavy": 0}
+     },
+     {
+      "at": "C3318",
+      "units": ["2 New Zealand Div"],
+      "first_line_trucks": {"light": 15, "medium": 75, "heavy": 21}
+     },
+     {
+      "at": "C3212",
+      "units": ["22 Armored Bde (now assg to 7 Armored Div)"],
+      "first_line_trucks": {"light": 0, "medium": 15, "heavy": 10}
+     },
+     {
+      "at": "C3111",
+      "units": ["1 South African Bde (1 SA)"],
+      "first_line_trucks": {"light": 5, "medium": 20, "heavy": 3}
+     },
+     {
+      "at": "C3015",
+      "units": [
+       "22 Gds Bde (I; assg 1 Tower Hamlet Rifles [Spt/2], 3 Coldstream Gds; att 51 Field Arty)"
+      ],
+      "first_line_trucks": {"light": 0, "medium": 20, "heavy": 10}
+     },
+     {
+      "at": "C2712",
+      "units": ["5 South African Bde (1 SA)"],
+      "first_line_trucks": {"light": 5, "medium": 20, "heavy": 3}
+     },
+     {
+      "at": "C1014",
+      "units": [
+       "6 South African Armored Car Bn",
+       "7 SA Recce Bn (2 SA)",
+       "29 In Bde (5 In; less 6/13 FFR; assg 1 Royal Fusiliers [5/4 In] in its place; att 2 South African Field Arty Regt [2 SA])"
+      ],
+      "first_line_trucks": {"light": 7, "medium": 25, "heavy": 6}
+     },
+     {
+      "at": "D3714",
+      "units": ["2 South African Bde (1 SA)", "4 SA Field Arty (1 SA)"],
+      "first_line_trucks": {"light": 5, "medium": 22, "heavy": 6}
+     },
+     {
+      "at": "D2001",
+      "units": ["1 South African Road Construction Bn"],
+      "first_line_trucks": {"light": 3, "medium": 0, "heavy": 0}
+     }
+    ],
+    "tanks": {
+     "1 RTR (32 Army Tank Bde)": {"Mk VI Light": 4},
+     "4 RTR (32 Army Tank Bde)": {"Matilda": 10},
+     "7 RTR (32 Army Tank Bde)": {"Matilda": 4},
+     "8 RTR (1 Army Tank Bde)": {"Valentine": 10},
+     "42 RTR (1 Army Tank Bde)": {"Matilda": 3, "note": "7 more Matilda in game-turn 58, stage 1 if it does not move, otherwise stage 2"},
+     "8 Hus (4/7)": {"Stuart": 10},
+     "3 RTR (4/7)": {"Stuart": 10},
+     "5 RTR (4/7)": {"Stuart": 10},
+     "7 Hus (7/7)": {"Crusader I": 4, "A13": 3, "A10": 4},
+     "6 RTR (7/7)": {"Crusader I": 10},
+     "2 Hus (22 Armored Bde)": {"Crusader I": 9, "A10": 1},
+     "4 CLY (22 Armored Bde)": {"Crusader I": 9, "A10": 1}
+    },
+    "broken_down": {
+     "Alexandria": {"Crusader I": 3, "Crusader II": 15, "Stuart": 18, "Matilda": 7, "Valentine": 8},
+     "note": "Repair from the second stage of the scenario."
+    },
+    "air": {
+     "note": "Any available facility. SGSUs by the air rules.",
+     "planes_total_refitted": {
+      "Hurricane I": [82, 64],
+      "Hurricane IIA": [66, 60],
+      "Hurricane IIB": [42, 36],
+      "Blenheim IVF": [24, 16],
+      "Tomahawk": [88, 64],
+      "Beaufighter": [22, 16],
+      "Blenheim IV (printed IVF)": [142, 100],
+      "Wellington IC": [110, 80],
+      "Boston": [20, 16],
+      "Maryland": [32, 12]
+     },
+     "pilots": {"4": 1, "3": 5, "2": 15, "1": 20}
+    },
+    "air_facilities": {
+     "flying_boat_basins": ["one anywhere on map D or E", "Port Said off-map"],
+     "alighting_areas": [],
+     "airfields": ["Maaten Baggush D3520", "Fuka D3323", "Amiriya E3212", "Kabrit off-map", "Tobruk C4807"],
+     "landing_strips": ["any two hexes of the Giarabub oasis C1014", "Gerawla D3516", "Sidi Haneish D3418", "El Daba D3329", "Qotafiya D3227", "Abu Seier off-map, one squadron", "Fayid off-map, one squadron"]
+    },
+    "trucks_2nd_3rd_line": {
+     "maps C to E": {"light": 150, "medium": 400, "heavy": 150},
+     "any air facility but Tobruk": {"light": 0, "medium": 80, "heavy": 20},
+     "max_within_5_hexes_of_Tobruk": {"light": 10, "medium": 20, "heavy": 10}
+    },
+    "supply": {
+     "dumps": [
+      {"at": "Tobruk", "ammo": 800, "fuel": 1500, "stores": 550, "water": 0},
+      {"at": "Sidi Barrani", "ammo": 500, "fuel": 1000, "stores": 300, "water": 700},
+      {"at": "Giarabub oasis", "ammo": 200, "fuel": 400, "stores": 300, "water": 0},
+      {"at": "Mersa Matruh", "ammo": 1000, "fuel": 2000, "stores": 400, "water": 800},
+      {"at": "Bir Khamsa C3029", "ammo": 200, "fuel": 600, "stores": 50, "water": 300}
+     ],
+     "pool": {
+      "dumps": 6,
+      "active_dumps": 4,
+      "at": ["Oxford Circus C3532", "Bir al Sheferzen C3419", "Sidi Suleiman C3721", "two places on map D", "one place on map C"],
+      "ammo": 400,
+      "fuel": 400,
+      "stores": 200,
+      "water": 700,
+      "min_pct_per_active_dump": 20
+     },
+     "each_airfield": {"ammo": 150, "fuel": 350, "stores": 25, "water": 50},
+     "each_strip_basin_area": {"ammo": 10, "fuel": 150, "stores": 10, "water": 20},
+     "notes": ["Not at off-map facilities."]
+    },
+    "abstract_supply": {
+     "units": [
+      {"at": "Tobruk C4807", "supply_units": 4, "ammo_each": 40, "fuel_each": 40},
+      {"at": "Sidi Barrani C4131", "supply_units": 3, "ammo_each": 30, "fuel_each": 50},
+      {"at": "Mersa Matruh D3714", "supply_units": 5, "ammo_each": 40, "fuel_each": 30},
+      {"at": "Giarabub oasis C1014", "supply_units": 1, "ammo_each": 40, "fuel_each": 50},
+      {"at": "Bir Khamsa C3029", "supply_units": 1, "ammo_each": 30, "fuel_each": 60},
+      {"at": "Group 1", "supply_units": 4, "ammo_each": 20, "fuel_each": 15},
+      {"at": "Cairo", "supply_units": 2, "ammo_each": 40, "fuel_each": 60},
+      {"at": "Alexandria", "supply_units": 2, "ammo_each": 40, "fuel_each": 60}
+     ],
+     "dummies": 2,
+     "notes": ["Group 1 and the dummies: Oxford Circus C3532, Bir al Scheferzen C3419, Sidi Suleiman C3721 and any two map D hexes but Mersa Matruh, at most one regular unit per hex."],
+     "air_game_extra": "one supply unit of 30 ammunition and 40 fuel at each airfield but Kabrit, and one of 5 and 15 at each other facility not off-map"
+    },
+    "malta": {
+     "planes_total_refitted": {
+      "Swordfish": [3, 3],
+      "Hurricane IIB": [28, 24],
+      "Beaufighter IC": [8, 6],
+      "Hurricane I": [10, 9],
+      "Hurricane IIA": [12, 11],
+      "Wellington IC": [13, 13]
+     },
+     "capacity_squadrons": 14,
+     "aa_points": 24,
+     "pilots": {"3": 1, "2": 4, "1": 5}
+    },
+    "repair_facilities": {
+     "major": ["Alexandria", "Cairo"],
+     "temporary": ["Tobruk", "one village or city of choice"]
+    },
+    "fleet": "all ships may start at Alexandria"
+   },
+   "axis": {
+    "land": [
+     {
+      "at": "C4014",
+      "units": ["33 Aufklarungs Bn (R, 15)"],
+      "first_line_trucks": {"light": 2, "medium": 5, "heavy": 0}
+     },
+     {
+      "at": "C4015",
+      "units": ["3 Aufklarungs Bn (R, 5 Le)"],
+      "first_line_trucks": {"light": 2, "medium": 5, "heavy": 0}
+     },
+     {
+      "at": "C4108",
+      "units": ["132 Ariete Div (printed 32)"],
+      "first_line_trucks": {"light": 20, "medium": 42, "heavy": 11}
+     },
+     {
+      "at": "C4216",
+      "units": [
+       "21 Panzer Div (consists of 5 Panzer Regt [5 Le], 104 Rifle Regt [15; 2nd Bn 104 Inf Regt (15), 8 MG Inf Bn (5 Le), 708 Heavy Weapons Coy], 39 Panzerjager Bn [AT, 5 Le], 155 Arty Regt, 200 Pioneer Bn)"
+      ],
+      "first_line_trucks": {"light": 12, "medium": 45, "heavy": 12}
+     },
+     {
+      "at": "C4306",
+      "units": ["26 Arty Regt (17 Pav, printed 12)", "57 Arty Regt (27 Bre)"],
+      "first_line_trucks": {"light": 4, "medium": 4, "heavy": 4}
+     },
+     {
+      "at": "C4406",
+      "units": ["RECAM (Italian Armored Car Regt)"],
+      "first_line_trucks": {"light": 5, "medium": 15, "heavy": 0}
+     },
+     {
+      "at": "C4407",
+      "units": ["17 Pavia Div (det 26 Arty Regt)"],
+      "first_line_trucks": {"light": 8, "medium": 30, "heavy": 4}
+     },
+     {
+      "at": "C4408",
+      "units": ["155 Rifle Regt (90 Le)"],
+      "first_line_trucks": {"light": 5, "medium": 18, "heavy": 5}
+     },
+     {
+      "at": "C4411",
+      "units": ["361 Afrika Regt (90 Le)"],
+      "first_line_trucks": {"light": 5, "medium": 6, "heavy": 3}
+     },
+     {
+      "at": "C4507",
+      "units": ["XXI Corps Arty", "1/2AR", "2/2AR", "3/2AR", "4/2AR", "1 and 2 Articelere Regts (Ar)"],
+      "first_line_trucks": {"light": 5, "medium": 20, "heavy": 6}
+     },
+     {
+      "at": "C4606 and/or C4706",
+      "units": ["102 Trento Div (I)"],
+      "first_line_trucks": {"light": 25, "medium": 55, "heavy": 15}
+     },
+     {
+      "at": "C4608",
+      "units": ["25 Bologna Div (I)"],
+      "first_line_trucks": {"light": 8, "medium": 25, "heavy": 7}
+     },
+     {
+      "at": "C4610",
+      "units": [
+       "90 Light Div (det 361 Afrika Regt, 155 Regt, III/255, III/347; less 190 Arty, 580 Recce, 190 AT, so HQ and 613 Flak Bn)",
+       "200 Rifle Regt (15; consists of 2 MG Bn [5 Le], 15/200 Kradschutzen Bn [15])"
+      ],
+      "first_line_trucks": {"light": 5, "medium": 21, "heavy": 1}
+     },
+     {
+      "at": "C4613",
+      "units": ["15 Panzer Div (det 33 Recce; less 200 Rifle Regt, 104 Rifle Regt, 140 Arty Regt; 33 Arty Regt at TOE 6)"],
+      "first_line_trucks": {"light": 15, "medium": 50, "heavy": 16}
+     },
+     {
+      "at": "C4804",
+      "units": ["27 Brescia Div (I; det 57 Arty)"],
+      "first_line_trucks": {"light": 8, "medium": 30, "heavy": 4}
+     },
+     {
+      "at": "about equally over B4432, C4303 and C4102",
+      "units": ["101 Trieste Div (I)"],
+      "first_line_trucks": {"light": 20, "medium": 50, "heavy": 15}
+     },
+     {
+      "at": "triangle C3916, Sidi Omar C3618, C3922",
+      "units": ["55 Savona Div (det II/15, III/16 Inf Bns)", "I/104 Rifle Bn (15 Panzer)"],
+      "first_line_trucks": {"light": 10, "medium": 25, "heavy": 5}
+     },
+     {
+      "at": "within one hex of Bardia C4321",
+      "units": ["2, 5, 6, 12 and 13 Coys of the Oasis Bn", "III/255 Rifle Bn (90 Le)", "III/347 Rifle Bn (90 Le)", "IV Genova MG Bn (Italian)", "350 GaF Arty Regt", "II/15 and III/16 Inf Bns (55 Sav)"],
+      "first_line_trucks": {"light": 5, "medium": 7, "heavy": 10}
+     },
+     {
+      "at": "attached to any Italian Inf Div",
+      "units": ["III(M) tank Bn", "LII(M) tank Bn"],
+      "first_line_trucks": {"light": 4, "medium": 12, "heavy": 0}
+     }
+    ],
+    "land_notes": ["The trucks for III(M) and LII(M) are 2 light and 6 medium each."],
+    "tanks": {
+     "I/8": {"PzII": 4, "PzIIIE": 2, "PzIIIH": 5, "PzIVD": 2},
+     "II/8": {"PzII": 4, "PzIIIE": 3, "PzIIIH": 5, "PzIVE": 4},
+     "I/5": {"PzII": 3, "PzIIIH": 7, "PzIVD": 1},
+     "II/5": {"PzII": 3, "PzIIIH": 6, "PzIVE": 2},
+     "VII(M)": {"M13/40": 6},
+     "VIII(M)": {"M13/40": 6},
+     "IX(M)": {"M13/40": 6},
+     "LII(M)": {"M13/40": 6},
+     "III(M)": {"M13/40": 5},
+     "I(L)": {"CV33": 5},
+     "II(L)": {"CV33": 5}
+    },
+    "air": {
+     "italian": {
+      "planes_total_refitted": {
+       "MC.200": [35, 20],
+       "CR.42": [23, 8],
+       "G.50": [28, 20],
+       "BR.20": [29, 15],
+       "Ju87D": [9, 5],
+       "SM.79": [21, 10]
+      },
+      "pilots": {"2": 5, "1": 11},
+      "sgsu": 23
+     },
+     "german": {
+      "planes_total_refitted": {
+       "Ju88D": [83, 45],
+       "He111": [27, 15],
+       "Ju87D": [94, 90],
+       "Bf109E": [19, 13],
+       "Bf109F": [40, 27],
+       "Bf110C": [23, 13]
+      },
+      "pilots": {"6": 1, "4": 2, "3": 3, "2": 6, "1": 12},
+      "sgsu": 33
+     }
+    },
+    "air_facilities": {
+     "airfields": ["Benina A4829", "Derna B5925", "Timimi B5229", "Gazala B4933", "Gambut C4414", "Martuba B5526", "Benghazi A4827", "Barce B5504", "Maraua B5410"],
+     "landing_strips": "three anywhere on maps A to C",
+     "flying_boat_basins": "one anywhere on map A or B",
+     "mediterranean": "Crete/Italy/Sicily within 43.1"
+    },
+    "trucks_2nd_3rd_line": {
+     "maps A and B": {"light": 45, "medium": 120, "heavy": 20},
+     "Tripoli": {"light": 20, "medium": 35, "heavy": 10},
+     "Nofilia": {"light": 20, "medium": 25, "heavy": 10},
+     "Derna": {"light": 15, "medium": 20, "heavy": 10},
+     "air facilities": {"light": 30, "medium": 60, "heavy": 0}
+    },
+    "supply": {
+     "dumps": [
+      {"at": "Tripoli", "ammo": 200, "fuel": 1300, "stores": 350, "water": 0},
+      {"at": "Nofilia", "ammo": 500, "fuel": 800, "stores": 500, "water": 250},
+      {"at": "El Agheila", "ammo": 150, "fuel": 450, "stores": 350, "water": 400},
+      {"at": "Benghazi", "ammo": 650, "fuel": 2200, "stores": 700, "water": 0},
+      {"at": "Mechili", "ammo": 500, "fuel": 1700, "stores": 150, "water": 600},
+      {"at": "Derna", "ammo": 300, "fuel": 2500, "stores": 100, "water": 300}
+     ],
+     "pool": {
+      "dumps": 5,
+      "active_dumps": 3,
+      "at": ["Gazala B4933", "Rotunda Segnali B4432", "three places on map B"],
+      "ammo": 700,
+      "fuel": 1350,
+      "stores": 150,
+      "water": 400,
+      "min_pct_per_active_dump": 20
+     },
+     "each_airfield": {"ammo": 150, "fuel": 350, "stores": 25, "water": 50},
+     "notes": ["Not at Tripoli/Tunisia airfields."]
+    },
+    "abstract_supply": {
+     "units": [
+      {"at": "Tripoli box", "supply_units": 2, "ammo_each": 20, "fuel_each": 60},
+      {"at": "Nofilia A2703", "supply_units": 3, "ammo_each": 30, "fuel_each": 25},
+      {"at": "El Agheila A1816", "supply_units": 1, "ammo_each": 30, "fuel_each": 50},
+      {"at": "Benghazi A4827", "supply_units": 4, "ammo_each": 30, "fuel_each": 60},
+      {"at": "Mechili B4921", "supply_units": 3, "ammo_each": 30, "fuel_each": 60},
+      {"at": "Derna B5925", "supply_units": 4, "ammo_each": 15, "fuel_each": 60},
+      {"at": "Group 1", "supply_units": 3, "ammo_each": 30, "fuel_each": 50}
+     ],
+     "dummies": 2,
+     "notes": ["Group 1 and the dummies: Gazala B4933, Rotunda Segnali B4432 and any places on map B."],
+     "air_game_extra": "one supply unit of 30 ammunition and 40 fuel at each airfield not off-map"
+    },
+    "repair_facilities": {
+     "major": ["Benghazi"],
+     "temporary": ["Derna", "one village or city of choice"]
+    },
+    "coastal_shipping": "all, at ports on maps A, B and C"
+   },
+   "victory_points": {
+    "case": "62.8",
+    "columns": ["axis", "commonwealth"],
+    "Tobruk": [6, 4],
+    "Bardia": [2, 3],
+    "Sollum": [2, 2],
+    "Halfaya Pass, both hexes": [1, 1],
+    "Fort Maddalena": [1, 2],
+    "Sidi Barrani": [3, 0],
+    "Giarabub": [1, 1],
+    "Siwa": [2, 1],
+    "Fort Capuzzo": [1, 1]
+   }
+  },
+  {
+   "group": 4,
+   "case": "63.0",
+   "title": "El Alamein",
+   "scenarios": [
+    {
+     "case": "63.2",
+     "name": "The Last Chance",
+     "start": [102, 1],
+     "end": [102, 3],
+     "hours": "10",
+     "victory": "63.91"
+    },
+    {
+     "case": "63.2",
+     "name": "The Long Retreat",
+     "start": [102, 1],
+     "end": "December 3/IV 1942 game-turn",
+     "hours": "50-100",
+     "victory": "63.92"
+    }
+   ],
+   "commonwealth": {
+    "land": [
+     {
+      "at": "E3101",
+      "units": ["9 Aus Div (det 24 Aus Bde; att 40 RTR 23/8)"],
+      "first_line_trucks": {"light": 30, "medium": 55, "heavy": 15}
+     },
+     {
+      "at": "E3001",
+      "units": ["24 Aus Bde (9 Aus)"],
+      "first_line_trucks": {"light": 5, "medium": 25, "heavy": 6}
+     },
+     {
+      "at": "D3033",
+      "units": ["51 Inf Div (att 50 RTR 23/8)"],
+      "first_line_trucks": {"light": 40, "medium": 70, "heavy": 21}
+     },
+     {
+      "at": "E2901",
+      "units": [
+       "2 New Zealand Div (2 NZ Cav: 5 recce and 6 Stuart TOE; less 4 NZ Bde; att 9 Armored Bde [10; att 3 Hus, 14 Sherwood Foresters])"
+      ],
+      "first_line_trucks": {"light": 30, "medium": 90, "heavy": 20}
+     },
+     {
+      "at": "E2801",
+      "units": [
+       "1 South African Div (less 5 SA Bde, printed 50; assg 3 SA Bde in its place; att 8 RTR [1 Army], 1 SA Field Arty [2 SA], Die Middelandse MG Regt [SA], 2 Botha [5/1 SA])"
+      ],
+      "first_line_trucks": {"light": 35, "medium": 85, "heavy": 25}
+     },
+     {
+      "at": "E2701",
+      "units": [
+       "5 In Bde (4 In; less 1 Royal Fusilier, 4/6 Rajp Rifles; assg 1/4 Essex, 3/10 Baluchis in their places)",
+       "6 Rajput Rifles MG Bn",
+       "1 Field Arty Regt (4 In)",
+       "149 AT Regt",
+       "11 Field Arty Regt",
+       "32 Field Arty Regt",
+       "57 Light AA Regt",
+       "HQ 4 In Div (less 11 In Bde, 31 Field Arty, Central India Horse; det 5 and 7 In Bdes, 1 Field Arty)"
+      ],
+      "first_line_trucks": {"light": 10, "medium": 25, "heavy": 10}
+     },
+     {
+      "at": "E2601",
+      "units": [
+       "7 In Bde (4 In; less 4/11 Sikh; assg 1/2 Gurkha Rifles in its place)",
+       "161 In Motor Bde (consists of 1 Argyll & Sutherland [16/17], 1/1 Punjab Regt, 4/7 Rajputanis [11/4 In])"
+      ],
+      "first_line_trucks": {"light": 5, "medium": 25, "heavy": 5}
+     },
+     {
+      "at": "2501, printed without a map letter",
+      "units": [
+       "50 Inf Div (less 150 Bde, 2 Cheshire MG Bn, 72 Field Arty; assg Greek Bde, 111 Field Arty Regt for the bde and arty; att 154 Field Arty Regt, 102 AT Regt [2 Spt/2], 34 Light AA Regt)"
+      ],
+      "first_line_trucks": {"light": 35, "medium": 65, "heavy": 21}
+     },
+     {
+      "at": "E2302",
+      "units": [
+       "7 Armored Div (consists of 4 Armored Bde [4/8 Hus, Royal Scots Greys (8/10), 1 KRRC (7 Spt/7)], 22 Armored Bde [1 RTR (7/7), 5 RTR (3/2), 4 CLY, 1 Rifle Bde (2/1)], 11 Hus [R, TOE 8], 3 RHA [artillery, 6 TOE 25-pdr], 4 Field Arty Regt, 97 Field Arty Regt [20/10 In], 65 AT Regt, 15 Light AA Regt; att 2 Derby Yeomanry [R, 8, TOE 6], 44 Recce Regt [44])"
+      ],
+      "first_line_trucks": {"light": 0, "medium": 75, "heavy": 40}
+     },
+     {
+      "at": "E3005",
+      "units": [
+       "1 Armored Div (consists of 2 Armored Bde [less 1 Rifle Bde], 7 Motor Bde [2 Rifle Bde (7 Spt/7), 7 Rifle Bde (23/8), 2 KRRC (1 Spt/1)], 2 RHA [Spt/2], 4 RHA [7 Spt/7], 11 RHA [SP], 78 Field Arty, 76 AT Regt [Spt/1], 1 Royal Northumberland Fusiliers MG Bn, 42 Light AA, 12 Lancers [R, 1 Spt/1]; att Hammerforce: 4/6 SA Armored Car Regt [TOE 7], 146 Field Arty, 73 AT Regt, 56 Light AA Regt)"
+      ],
+      "first_line_trucks": {"light": 10, "medium": 90, "heavy": 30}
+     },
+     {
+      "at": "E3007",
+      "units": ["8 Armored Div (det 40 and 50 RTR of 23 Armored Bde, 2 Derby Yeomanry; less 24 Armored Bde, 7 Rifle Bde of 23 Armored Bde)", "121 Field Arty"],
+      "first_line_trucks": {"light": 0, "medium": 5, "heavy": 0}
+     },
+     {
+      "at": "E2805",
+      "units": [
+       "10 Armored Div (consists of 8 Armored Bde [10; less Scots Greys; assg 3 RTR (1/2) in its place, 1 Buffs (I)], 24 Armored Bde [8], 133 Inf Bde [44], 1 Royal Dragoons [R], 1 RHA, 104 RHA, 98 Field Arty, 5 RHA [SP], 84 AT, 53 Light AA)"
+      ],
+      "first_line_trucks": {"light": 0, "medium": 75, "heavy": 40}
+     },
+     {
+      "at": "E2904",
+      "units": ["1 Army Tank Bde (det 8 RTR)"],
+      "first_line_trucks": {"light": 0, "medium": 5, "heavy": 0}
+     },
+     {
+      "at": "E2401",
+      "units": ["44 Inf Div (det 44 Recce; less 133 Inf Bde; att 53 Field Arty)"],
+      "first_line_trucks": {"light": 20, "medium": 55, "heavy": 6}
+     },
+     {
+      "at": "within one hex of E2403",
+      "units": ["1 Free French Bde"],
+      "first_line_trucks": {"light": 10, "medium": 35, "heavy": 5}
+     },
+     {
+      "at": "within one hex of E2403",
+      "units": ["2 Free French Bde"],
+      "first_line_trucks": {"light": 5, "medium": 12, "heavy": 1}
+     },
+     {
+      "at": "within two hexes of El Alamein E3002",
+      "units": ["14 Light AA", "16 Light AA", "27 Light AA", "88 Heavy AA", "94 Heavy AA"],
+      "first_line_trucks": {"light": 0, "medium": 5, "heavy": 0}
+     },
+     {
+      "at": "within two hexes of El Alamein E3002",
+      "units": [
+       "21 In Bde (10 In; consists of 1/6 Rajput Rifles [11/4 In], 3/7 Rajputana Regt [61 In Motor Bde], 2/8 Gurkha Rifles)",
+       "7 Medium Arty Regt",
+       "64 Medium Arty",
+       "69 Medium Arty"
+      ],
+      "first_line_trucks": {"light": 10, "medium": 25, "heavy": 7}
+     }
+    ],
+    "land_notes": [
+     "1/4 Essex is British although its counter has the Indian colour.",
+     "4/8 Hussars: use the 8 Hus counter, maximum TOE 10.",
+     "4/6 SA Armored Car: use either counter, maximum TOE 8.",
+     "Upgrades: each non-motorized infantry battalion (CPA 10) may add 1 TOE of 6-pdr AT, each motorized one (CPA 10+) 2; 40% of AT units, rounded up, may swap 2-pdr for 6-pdr; armored cars, not armored recce, may be upgraded without replacement points; 18-pdr and 18/25-pdr may become 25-pdr."
+    ],
+    "tanks": {
+     "40 RTR (23/8)": {"Valentine": 8},
+     "46 RTR (23/8)": {"Valentine": 10},
+     "50 RTR (23/8)": {"Valentine": 9},
+     "8 RTR (1 Army, starts with 1 SA Div)": {"Valentine": 10},
+     "3 Hus (starts with 2 NZ Div)": {"Grant": 2, "Sherman": 2, "Crusader I": 3},
+     "Royal Wiltshire Yeomanry (9)": {"Grant": 3, "Sherman": 2, "Crusader I": 3},
+     "Warwick Yeomanry": {"Grant": 3, "Sherman": 3, "Crusader II": 3},
+     "9 Aus Div Cav (9 Aus, ID code 11, a tank battalion here)": {"Crusader II": 3, "Stuart 6": 1},
+     "Royal Scots Greys (4/7)": {"Stuart": 4, "Grant": 3},
+     "4/8 Hus (4/7)": {"Stuart": 9},
+     "1 RTR (22/7)": {"Stuart": 4, "Grant": 5},
+     "5 RTR (22/7)": {"Crusader II": 4, "Grant": 5},
+     "4 CLY (22/7)": {"Crusader II": 6, "Grant": 2},
+     "Queen's Bays": {"Sherman": 7, "Crusader II": 3},
+     "9 Lancers (2/1)": {"Sherman": 6, "Crusader II": 4},
+     "10 Hus (2/1)": {"Sherman": 5, "Crusader II": 5},
+     "7 Motor Bde HQ": {"Churchill": 1},
+     "3 RTR (8/10)": {"Crusader III": 3, "Sherman": 2, "Grant": 3},
+     "Nottingham Yeomanry (8/10)": {"Crusader III": 3, "Sherman": 2, "Grant": 4},
+     "Staffordshire Yeomanry (8/10)": {"Crusader III": 3, "Sherman": 2, "Grant": 4},
+     "41 RTR (24/10)": {"Crusader III": 3, "Sherman": 6},
+     "45 RTR (24/10)": {"Crusader III": 3, "Sherman": 6},
+     "47 RTR (24/10)": {"Crusader III": 3, "Sherman": 7},
+     "42 RTR (1 Army)": {"Scorpion": 10},
+     "44 RTR (1 Army)": {"Scorpion": 10}
+    },
+    "air": {
+     "note": "All refitted. No SGSU needed off-map.",
+     "bases": [
+      {
+       "at": "Burg el Arab E3109",
+       "sgsu": 3,
+       "planes": {"Spitfire VB": 18, "Hurricane IIA": 12, "Tomahawk": 6, "Maryland": 4, "Baltimore": 4}
+      },
+      {
+       "at": "Wadi Natrun E2418",
+       "sgsu": 1,
+       "planes": {"Maryland": 12}
+      },
+      {
+       "at": "Deversoir",
+       "off_map": true,
+       "planes": {"Mitchell II": 39}
+      },
+      {
+       "at": "Amiriya complex",
+       "sgsu": 28,
+       "planes": {
+        "Boston III": 48,
+        "Baltimore II": 24,
+        "Baltimore III": 24,
+        "Tomahawk": 16,
+        "Kittyhawk I": 56,
+        "Kittyhawk II": 91,
+        "Kittyhawk III": 39,
+        "Hurricane IIB": 48,
+        "Hurricane IIC": 64,
+        "Hurricane IID": 32,
+        "Hurricane IIE": 16,
+        "Spitfire VB": 48
+       }
+      },
+      {
+       "at": "Idku E3817",
+       "sgsu": 2,
+       "planes": {"Beaufighter IC": 16, "Beaufighter VIF": 16}
+      },
+      {
+       "at": "Abu Seier",
+       "off_map": true,
+       "planes": {"Wellington IC": 32}
+      },
+      {
+       "at": "Jebel Hamzi E2024",
+       "sgsu": 2,
+       "planes": {"Wellington IC": 32}
+      },
+      {
+       "at": "Kabrit",
+       "off_map": true,
+       "planes": {"Wellington IC": 16, "Wellington II": 16}
+      },
+      {
+       "at": "Dekheila E3512",
+       "sgsu": 2,
+       "planes": {"Albacore": 24}
+      },
+      {
+       "at": "Ismailia",
+       "off_map": true,
+       "planes": {"Hudson": 32, "Bombay": 22}
+      }
+     ],
+     "pilots": {"4": 1, "3": 5, "2": 22, "1": 31}
+    },
+    "air_facilities": [
+     "six airfields within one hex of Amiriya",
+     "airfields at Burg el Arab E3109, Alexandria and Cairo",
+     "landing strip at Wadi Natrun E2418",
+     "one airfield, three strips, one flying boat basin and one alighting area anywhere on map E, not within five hexes of an enemy unit or in the Qattara Depression",
+     "seven off-map facilities, undamaged"
+    ],
+    "trucks_2nd_3rd_line": {
+     "maps D and E": {"light": 200, "medium": 725, "heavy": 225},
+     "air facilities": {"light": 0, "medium": 100, "heavy": 60}
+    },
+    "supply": {
+     "dumps": 10,
+     "dummies": 3,
+     "placement": ["at most five within one hex of the front line (any hex east of and adjacent to an Axis unit)", "one each at El Alamein, E2805 and E2403", "the rest anywhere on map E, not within one hex of the front"],
+     "front_line_total": {"ammo": 2500, "fuel": 2000, "stores": 1500, "water": 1500},
+     "other_total": {"ammo": 1000, "fuel": 3000, "stores": 500, "water": 2000},
+     "air_abstracted": {
+      "front_line_total": {"ammo": 2250, "fuel": 1750, "stores": 1500, "water": 1250},
+      "other_total": {"ammo": 500, "fuel": 2000, "stores": 400, "water": 1600}
+     },
+     "notes": ["Trucks not carrying men may start loaded.", "Unlimited in Alexandria and Cairo."]
+    },
+    "abstract_supply": {
+     "units": [
+      {"at": "front line, at least one each at E3002, E2805 and E2403", "supply_units": 13, "ammo_each": 40, "fuel_each": 20},
+      {"at": "map E, not within two hexes of the front line", "supply_units": 2, "ammo_each": 40, "fuel_each": 60}
+     ],
+     "air_game_extra": "two depots of 40 ammunition and 180 fuel, one each at air facilities not within three hexes of the front line"
+    },
+    "repair_facilities": {
+     "major": ["Alexandria", "Cairo"],
+     "temporary": []
+    },
+    "fleet": {"at": "Alexandria", "heavy_cruisers": 2, "light_cruisers": 3, "destroyers": 4},
+    "malta": {
+     "capacity": "full",
+     "planes_total_refitted": {
+      "Wellington V": [5, 5],
+      "Baltimore I": [4, 4],
+      "Baltimore II": [3, 3],
+      "Beaufighter IC": [12, 5],
+      "Beaufighter VIF": [8, 6],
+      "Spitfire VB": [54, 33],
+      "Spitfire VC": [18, 10],
+      "Hurricane IIC": [8, 8],
+      "Albacore": [3, 3],
+      "Swordfish": [3, 3]
+     },
+     "aa_points": 48,
+     "pilots": {"3": 1, "2": 5, "1": 5}
+    }
+   },
+   "axis": {
+    "land": [
+     {
+      "at": "D3328",
+      "units": ["90 Light Div (det 580 Aufklarungs Bn)"],
+      "first_line_trucks": {"light": 10, "medium": 40, "heavy": 7}
+     },
+     {
+      "at": "D3132",
+      "units": [
+       "15 Panzer Div (less 200 and 104 Regts; det 33 Recce; assg 2 MG Bn [5 Le])"
+      ],
+      "first_line_trucks": {"light": 15, "medium": 40, "heavy": 10}
+     },
+     {
+      "at": "D3032",
+      "units": ["164 Light Div"],
+      "first_line_trucks": {"light": 5, "medium": 45, "heavy": 5}
+     },
+     {
+      "at": "D2931",
+      "units": ["3 Aufklarungs Bn (R, 21)"],
+      "first_line_trucks": {"light": 2, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "D2831",
+      "units": [
+       "21 Panzer Div (less 2 MG Bn; assg 200 Rifle Regt [15], which starts detached)"
+      ],
+      "first_line_trucks": {"light": 7, "medium": 20, "heavy": 10}
+     },
+     {
+      "at": "D2733",
+      "units": ["Ramcke Bde"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "D2630",
+      "units": ["104 Rifle Regt (now assg to 21 Panzer)"],
+      "first_line_trucks": {"light": 5, "medium": 25, "heavy": 0}
+     },
+     {
+      "at": "D2532",
+      "units": ["33 Aufklarungs Bn (R, 15)"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "D2431",
+      "units": ["580 Aufklarungs Bn (R, 90 Le)"],
+      "first_line_trucks": {"light": 5, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "D3327",
+      "units": ["136 GGFF Div (I)"],
+      "first_line_trucks": {"light": 25, "medium": 15, "heavy": 0}
+     },
+     {
+      "at": "D3326",
+      "units": ["101 Trieste Div (I; det 21 Arty Regt; att III(M))"],
+      "first_line_trucks": {"light": 5, "medium": 55, "heavy": 5}
+     },
+     {
+      "at": "D3325",
+      "units": ["16 Pistoia Div (I)"],
+      "first_line_trucks": {"light": 30, "medium": 30, "heavy": 0}
+     },
+     {
+      "at": "D3232",
+      "units": ["133 Littorio Div (T; det 12 Bersaglieri Regt; less X(M), XII(M), V and VI SP Arty Bns; assg IV(M), LI(M), DLIV and DLVI SP Arty Bns in their places)"],
+      "first_line_trucks": {"light": 25, "medium": 25, "heavy": 6}
+     },
+     {
+      "at": "printed E3133",
+      "units": ["12 Bersaglieri Regt (I, Littorio)"],
+      "first_line_trucks": {"light": 6, "medium": 20, "heavy": 0}
+     },
+     {
+      "at": "D2933",
+      "units": ["102 Trento Div (I; det 7 Bersaglieri Regt)"],
+      "first_line_trucks": {"light": 0, "medium": 68, "heavy": 7}
+     },
+     {
+      "at": "D2932",
+      "units": ["7 Bersaglieri Regt (102 Trn)"],
+      "first_line_trucks": {"light": 0, "medium": 20, "heavy": 0}
+     },
+     {
+      "at": "D2833",
+      "units": ["25 Bologna Div (I)", "21 Arty Regt (101 Tst)"],
+      "first_line_trucks": {"light": 12, "medium": 60, "heavy": 10}
+     },
+     {
+      "at": "D2732",
+      "units": ["27 Brescia Div (I)"],
+      "first_line_trucks": {"light": 10, "medium": 65, "heavy": 7}
+     },
+     {
+      "at": "D2632",
+      "units": [
+       "132 Ariete Div (T; less VII(M); assg LII(M) in its place, V and VI SP Arty Bns [Littorio]; att XIII(M); 132 Arty Regt has 3 TOE 105/28 and 2 TOE 90mm heavy AA)"
+      ],
+      "first_line_trucks": {"light": 25, "medium": 45, "heavy": 10}
+     },
+     {
+      "at": "D2533",
+      "units": ["185 Folgore Div (I)"],
+      "first_line_trucks": {"light": 30, "medium": 30, "heavy": 0}
+     },
+     {
+      "at": "D2432",
+      "units": ["17 Pavia Div (I)"],
+      "first_line_trucks": {"light": 10, "medium": 65, "heavy": 7}
+     },
+     {
+      "at": "anywhere on map D",
+      "units": [
+       "XXIV Cp Arty",
+       "XXVI Cp Arty",
+       "1/2AR",
+       "2/2AR",
+       "3/2AR",
+       "4/2AR",
+       "RECAM (R)",
+       "III/133 Fanterie Inf Bn",
+       "I(L) and II(L) tank Bns",
+       "Sonderverband 288 Regt (I)",
+       "707 and 708 Heavy Weapons Coys",
+       "13 Coy Brandenburg Regt (I)"
+      ],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "anywhere on maps A to D",
+      "units": ["any four Oasis Coys", "778 Naval Engineers", "all other unassigned German artillery and AA units without a parent, with the 1 and 2 African, 155 and Arko 104 Arty HQs and their units"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     }
+    ],
+    "land_notes": ["All infantry-type units are at 2/3 of maximum TOE, rounded up."],
+    "tanks": {
+     "I/5": {"PzII": 2, "PzIIIH": 4, "PzIIIE": 1, "PzIIIJ Special": 4},
+     "II/5": {"PzII": 2, "PzIIIE": 2, "PzIIIH": 4, "PzIIIJ Special": 4, "PzIVE": 1},
+     "I/8": {"PzII": 1, "PzIIIH": 4, "PzIIIJ Special": 5, "PzIVF2 Special": 3},
+     "II/8": {"PzII": 1, "PzIIIH": 3, "printed PzIII6": 1, "PzIIIJ Special": 5, "printed PzIV6": 1, "PzIVF2": 3},
+     "LII(M)": {"M13/40": 6},
+     "VIII(M)": {"M13/40": 6},
+     "I(L)": {"L6": 6},
+     "II(L)": {"L6": 4}
+    },
+    "broken_down": {
+     "Tobruk": {"PzIIIH": 3, "PzIVD": 1}
+    },
+    "air": {
+     "german": {
+      "note": "Any facility in Africa. Planes not refitted cannot be readied before the second stage.",
+      "planes_total_refitted": {
+       "Ju87D": [70, 44],
+       "Bf109F": [83, 40],
+       "Bf109G": [90, 50],
+       "Bf109E": [16, 6],
+       "Bf110C": [16, 10]
+      },
+      "sgsu": 21,
+      "pilots": {"4": 4, "3": 4, "2": 11, "1": 16},
+      "crete_total_refitted": {
+       "Ju88": [75, 60],
+       "He111": [15, 10]
+      }
+     },
+     "italian": {
+      "planes_total_refitted": {
+       "Z.1007": [14, 14],
+       "CR.42": [125, 75],
+       "G.50": [12, 0],
+       "MC.200": [58, 40],
+       "MC.202": [139, 84],
+       "SM.79": [34, 24]
+      },
+      "sgsu": 27,
+      "pilots": {"4": 1, "3": 3, "2": 20, "1": 18}
+     }
+    },
+    "air_facilities": ["nine airfields", "eight of an unnamed kind (words missing in print)", "one flying boat basin", "one alighting area", "anywhere on maps A to D"],
+    "trucks_2nd_3rd_line": {
+     "maps A to D": {"light": 115, "medium": 350, "heavy": 75},
+     "air facilities": {"light": 50, "medium": 100, "heavy": 0}
+    },
+    "supply": {
+     "dumps": [
+      {"at": "map D dumps", "ammo": 2700, "fuel": 4000, "stores": 1500, "water": 800},
+      {"at": "other dumps", "ammo": 500, "fuel": 500, "stores": 500, "water": 500},
+      {"at": "Ghazal D3328", "ammo": 200, "fuel": 500, "stores": 0, "water": 500},
+      {"at": "Mersa Matruh", "ammo": 500, "fuel": 1500, "stores": 250, "water": 500},
+      {"at": "Sidi Barrani", "ammo": 200, "fuel": 500, "stores": 0, "water": 500},
+      {"at": "Bardia", "ammo": 300, "fuel": 1000, "stores": 250, "water": 0},
+      {"at": "Tobruk", "ammo": 800, "fuel": 3000, "stores": 250, "water": 0},
+      {"at": "Derna", "ammo": 200, "fuel": 500, "stores": 0, "water": 500},
+      {"at": "Benghazi", "ammo": 300, "fuel": 1000, "stores": 250, "water": 0},
+      {"at": "Marble Arch", "ammo": 200, "fuel": 500, "stores": 250, "water": 500}
+     ],
+     "pool": {"dumps": 10, "dummies": 3, "placement": "at least five on maps A to C, the rest on map D or A to C", "max_pct_per_dump": 33},
+     "each_airfield": {"ammo": 150, "fuel": 350, "stores": 25, "water": 50},
+     "each_strip_basin_area": {"ammo": 20, "fuel": 25, "stores": 10, "water": 10},
+     "notes": ["Not at Tripoli/Tunisia airfields."]
+    },
+    "abstract_supply": {
+     "units": [
+      {
+       "at": "labelled other dumps, maps A to D with at most four units and dummies on A to C",
+       "supply_units": 14,
+       "ammo_each": 40,
+       "fuel_each": 20
+      },
+      {"at": "labelled map D dumps, maps A to C", "supply_units": 2, "ammo_each": 40, "fuel_each": 25},
+      {"at": "Ghazal D3328", "supply_units": 1, "ammo_each": 40, "fuel_each": 60},
+      {"at": "Mersa Matruh D3714", "supply_units": 1, "ammo_each": 40, "fuel_each": 60},
+      {"at": "Sidi Barrani C4131", "supply_units": 1, "ammo_each": 40, "fuel_each": 60},
+      {"at": "Bardia C4321", "supply_units": 2, "ammo_each": 20, "fuel_each": 60},
+      {"at": "Tobruk C4807", "supply_units": 3, "ammo_each": 40, "fuel_each": 60},
+      {"at": "Derna B5925", "supply_units": 1, "ammo_each": 40, "fuel_each": 60},
+      {"at": "Benghazi A4827", "supply_units": 2, "ammo_each": 25, "fuel_each": 60},
+      {"at": "Marble Arch A2109", "supply_units": 1, "ammo_each": 40, "fuel_each": 60}
+     ],
+     "dummies": "two with the first group, one with the second",
+     "air_game_extra": "depots of 180 fuel and 40 ammunition at Mersa Matruh and Tobruk, and nine supply units of 30 ammunition and 50 fuel at other Axis air facilities"
+    },
+    "repair_facilities": {
+     "major": ["Tobruk"],
+     "temporary": ["Bardia", "Mersa Matruh"]
+    },
+    "coastal_shipping": "all, at any port from Tobruk to Tripoli"
+   },
+   "minefields": {
+    "commonwealth": {
+     "hexes": ["D3033", "E3101", "E2901", "E2801", "E2701", "E2702", "E2601", "E2501", "E2401", "E2302", "five more on map E"],
+     "real": 10,
+     "dummy": 5
+    },
+    "axis": {
+     "hexes": ["D3233", "D3133", "D3032", "D2933", "D2833", "D2733", "D2632", "D2633", "D2533", "D2429", "D2433", "D2831", "D2832", "D2731"],
+     "real": 11,
+     "dummy": 3,
+     "extra": [
+      {"at": "within three hexes of Tobruk", "real_max": 5, "dummy_max": 2},
+      {"at": "maps A to C, not within five hexes of Tobruk", "real_max": 2, "dummy_max": 2}
+     ]
+    }
+   },
+   "victory_points": {
+    "case": "63.92",
+    "columns": ["axis"],
+    "Mersa Matruh": [1],
+    "Bardia": [3],
+    "Tobruk": [5],
+    "Derna": [2],
+    "Benghazi": [3],
+    "El Agheila": [1],
+    "Marble Arch": [1]
+   }
+  },
+  {
+   "group": 5,
+   "case": "64.0",
+   "title": "The Campaign for North Africa",
+   "scenarios": [
+    {
+     "case": "64.2",
+     "name": "Full campaign",
+     "start": [1, 1],
+     "end": [111, 3],
+     "setup_group": 1,
+     "victory": "64.7"
+    },
+    {
+     "case": "64.2",
+     "name": "Short campaign",
+     "start": [26, 3],
+     "end": [111, 3],
+     "setup_group": 2,
+     "victory": "64.7"
+    }
+   ],
+   "short_campaign_adjustments": {
+    "axis_trucks": {"light": 800, "medium": 2400, "heavy": 500},
+    "italian_replacements_to_turn_24": "halved, rounded up; 60 CV L.3 and CV 33/35 points stay",
+    "commonwealth_production_reduced_to": {
+     "Armored Car/Armored Recce": 75,
+     "Light AA": 70,
+     "25-pdr": 230,
+     "2-pdr AT": 50,
+     "Mk VI Light": 5,
+     "A9": 3,
+     "A10": 3,
+     "A13": 5,
+     "Matilda": 20
+    }
+   },
+   "victory_points": {
+    "case": "64.73",
+    "columns": ["axis", "commonwealth"],
+    "Mersa Matruh": [100, 10],
+    "Sidi Barrani": [50, 10],
+    "Siwa": [20, 10],
+    "Jalo": [10, 20],
+    "Giarabub": [15, 10],
+    "Bardia": [100, 50],
+    "Sollum": [25, 10],
+    "Tobruk": [200, 100],
+    "Derna": [25, 50],
+    "Benghazi": [75, 100]
+   }
+  }
+ ]
+}

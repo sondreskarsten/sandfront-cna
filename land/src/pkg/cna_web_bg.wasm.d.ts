@@ -1,0 +1,33 @@
+/* tslint:disable */
+/* eslint-disable */
+export const memory: WebAssembly.Memory;
+export const __wbg_game_free: (a: number, b: number) => void;
+export const game_airLandable: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+export const game_apply: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+export const game_barrageUnit: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+export const game_combinedGame: (a: number, b: number, c: bigint) => [number, number, number];
+export const game_fork: (a: number) => number;
+export const game_fuelSources: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+export const game_ledger: (a: number, b: number, c: number) => [number, number];
+export const game_load: (a: number, b: number) => [number, number, number];
+export const game_logSize: (a: number) => number;
+export const game_newGame: (a: number, b: number, c: bigint) => [number, number, number];
+export const game_placements: (a: number, b: number, c: number) => [number, number, number, number];
+export const game_preview: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+export const game_raidAllowed: (a: number, b: number, c: number, d: number) => number;
+export const game_raidGuard: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+export const game_reachable: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
+export const game_resolveSupport: (a: number, b: number, c: number) => [number, number, number, number];
+export const game_rulesCommit: () => [number, number];
+export const game_save: (a: number) => [number, number, number, number];
+export const game_scenarios: () => [number, number, number, number];
+export const game_sealedOptions: (a: number, b: number, c: number) => [number, number, number, number];
+export const game_view: (a: number) => [number, number, number, number];
+export const game_worksAllowed: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+export const init_diagnostics: () => void;
+export const __wbindgen_externrefs: WebAssembly.Table;
+export const __wbindgen_malloc: (a: number, b: number) => number;
+export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+export const __wbindgen_free: (a: number, b: number, c: number) => void;
+export const __externref_table_dealloc: (a: number) => void;
+export const __wbindgen_start: () => void;

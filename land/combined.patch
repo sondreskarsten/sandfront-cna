@@ -1,0 +1,1321 @@
+diff --git a/crates/cna-data/src/weapons.rs b/crates/cna-data/src/weapons.rs
+index 09a2252..a250383 100644
+--- a/crates/cna-data/src/weapons.rs
++++ b/crates/cna-data/src/weapons.rs
+@@ -129,8 +129,9 @@ impl WeaponSystems {
+ 
+     /// The row an OA sheet's `weapon` name stands for, for a nation.
+     pub fn resolve(&self, nation: Nation, name: &str) -> Option<&WeaponRow> {
+-        let id = self.oa_names.get(&nation)?.get(name)?;
+-        self.rows.get(id)
++        // Production can introduce chart models never named on a starting OA sheet.
++        self.oa_names.get(&nation).and_then(|m| m.get(name)).and_then(|id|self.rows.get(id))
++            .or_else(||self.rows.values().find(|row|row.nation==nation && row.weapon==name))
+     }
+ 
+     /// The first OA sheet name (in name order) that stands for row `id`,
+diff --git a/crates/cna-game/src/arrival.rs b/crates/cna-game/src/arrival.rs
+index 2b62cd0..ca04cd9 100644
+--- a/crates/cna-game/src/arrival.rs
++++ b/crates/cna-game/src/arrival.rs
+@@ -117,6 +117,7 @@ impl GameState {
+                     {
+                         continue;
+                     }
++                    if self.combined {crate::operations::initial_morale(data,&mut p);}
+                     // A withdrawn unit comes back as it left (R-157).
+                     if let Some(back) = self.withdrawn.remove(&p.id) {
+                         p = back;
+diff --git a/crates/cna-game/src/built.rs b/crates/cna-game/src/built.rs
+index 9ee08c0..f42c0e8 100644
+--- a/crates/cna-game/src/built.rs
++++ b/crates/cna-game/src/built.rs
+@@ -92,13 +92,17 @@ impl GameState {
+         }
+         let unfinished_road = hs.has(HexsideFeature::UnfinishedRoad);
+         let unfinished_rail = hs.has(HexsideFeature::UnfinishedRailroad);
+-        if !unfinished_road && !unfinished_rail {
++        let damaged=self.combined && (self.theatre.roads.contains(a)||self.theatre.roads.contains(b));
++        let severed=self.combined && (self.theatre.rails.contains(a)||self.theatre.rails.contains(b));
++        if !unfinished_road && !unfinished_rail && !damaged && !severed {
+             return Some(Cow::Borrowed(hs));
+         }
+         let k = key(a, b);
+-        let road = unfinished_road && data.built.roads.contains(&k);
+-        let rail = unfinished_rail && data.built.railroads.contains(&k);
+-        if !road && !rail {
++        let road = unfinished_road && (data.built.roads.contains(&k) ||
++            self.theatre.new_roads.contains(a) || self.theatre.new_roads.contains(b));
++        let rail = unfinished_rail && (data.built.railroads.contains(&k) ||
++            self.theatre.new_rails.contains(&k));
++        if !road && !rail && !damaged && !severed {
+             return Some(Cow::Borrowed(hs));
+         }
+         let mut hs = hs.clone();
+@@ -109,6 +113,10 @@ impl GameState {
+                 _ => {}
+             }
+         }
++        if damaged {
++            for f in &mut hs.features { if *f==HexsideFeature::Road {*f=HexsideFeature::Track;} }
++        }
++        if severed {hs.features.retain(|f| *f!=HexsideFeature::Railroad);}
+         Some(Cow::Owned(hs))
+     }
+ }
+diff --git a/crates/cna-game/src/campaign.rs b/crates/cna-game/src/campaign.rs
+index 1bd0259..3d87017 100644
+--- a/crates/cna-game/src/campaign.rs
++++ b/crates/cna-game/src/campaign.rs
+@@ -47,7 +47,7 @@ impl GameState {
+     /// Whether 64.71–64.73 are judged in this game: the module, §32's
+     /// supply units to trace to, and a campaign game.
+     pub(crate) fn campaign_rules(&self, data: &Data) -> bool {
+-        self.modules.campaign_victory && self.modules.abstract_supply && campaign(data).is_some()
++        self.modules.campaign_victory && (self.modules.abstract_supply || self.combined) && campaign(data).is_some()
+     }
+ 
+     /// The hexes of `side`'s supply units with ammunition or fuel left
+@@ -85,6 +85,9 @@ impl GameState {
+                 }
+             }
+         }
++        if self.combined {
++            return self.support.dumps.intersection(&seen).cloned().collect();
++        }
+         self.pieces
+             .values()
+             .filter(|q| q.side == side && q.kind == PieceKind::SupplyUnit)
+@@ -243,6 +246,7 @@ impl GameState {
+         let Some(p) = self.pieces.get(piece).filter(|p| p.toe >= 1) else {
+             return false;
+         };
++        if self.combined {return self.support.supplied.contains(piece);}
+         let fed_here = p.hex().is_some_and(|hex| {
+             self.pieces.values().any(|q| {
+                 q.side == p.side
+diff --git a/crates/cna-game/src/combat/assault.rs b/crates/cna-game/src/combat/assault.rs
+index 0827df1..6177dc8 100644
+--- a/crates/cna-game/src/combat/assault.rs
++++ b/crates/cna-game/src/combat/assault.rs
+@@ -249,7 +249,7 @@ impl GameState {
+     fn can_fight(&self, p: &Piece) -> bool {
+         matches!(p.kind, PieceKind::Combat | PieceKind::Hq)
+             && p.toe > 0
+-            && !p.cohesion.collapsed(&self.ruleset)
++            && !(p.cohesion.collapsed(&self.ruleset) || (self.support.pasta.contains(&p.id) && p.cohesion.level <= -10))
+     }
+ 
+     fn raw_sum(&self, data: &Data, commits: &[Commit], kind: Kind) -> u32 {
+@@ -454,6 +454,24 @@ impl GameState {
+                     .filter_map(|s| self.pieces[&s.piece].hex().cloned())
+                     .collect()
+             };
++            // §50.12 (1979 correction). A barrage alone never causes surrender.
++            if a.side == phasing && !self.support.unarmed.is_empty() {
++                let surrendering: Vec<_> = self.pieces.values().filter(|p|
++                    p.side==other && p.hex()==Some(&a.target) && p.toe>0
++                    && self.support.unarmed.contains(&p.id)
++                    && self.parts(data,p).iter().any(Part::armoured)
++                ).map(|p|p.id.clone()).collect();
++                if !surrendering.is_empty() {
++                    let captor=a.from.iter().next().unwrap_or(&a.target);
++                    let prisoners=self.prisoner_points(data,&surrendering);
++                    let spoils=self.spoils(data,&surrendering);
++                    for id in &surrendering {self.take_loss(id,self.pieces[id].toe,events);}
++                    a.shares.retain(|s|!surrendering.contains(&s.piece));
++                    events.push(Event::Surrendered{pieces:surrendering});
++                    self.capture_prisoners(data,phasing,captor,prisoners,events);
++                    self.capture_spoils(phasing,captor,spoils,events);
++                }
++            }
+             self.anti_armour_losses(data, &mut a.shares, damage, &mut halftracks_lost, events);
+             if a.side == phasing {
+                 for h in &a.from {
+@@ -714,7 +732,7 @@ impl GameState {
+                 format!("{id} fired no anti-armour at {target}"),
+             ));
+         }
+-        if p.cohesion.collapsed(&self.ruleset) || p.toe == 0 {
++        if (p.cohesion.collapsed(&self.ruleset) || (self.support.pasta.contains(&p.id) && p.cohesion.level <= -10)) || p.toe == 0 {
+             return Err(Illegal::new("6.26", format!("{id} cannot attack now")));
+         }
+         let mut targets: BTreeSet<&HexId> = a
+@@ -959,7 +977,7 @@ impl GameState {
+                 p.side == other
+                     && p.hex() == Some(target)
+                     && matches!(p.kind, PieceKind::Combat | PieceKind::Hq)
+-                    && p.cohesion.level <= SURRENDER_LEVEL
++                    && (p.cohesion.level <= SURRENDER_LEVEL || self.support.unarmed.contains(&p.id) || (self.support.pasta.contains(&p.id) && p.cohesion.level <= -10))
+             })
+             .map(|p| p.id.clone())
+             .collect();
+@@ -1104,7 +1122,7 @@ impl GameState {
+         let a_act = a_act.saturating_sub(self.unsupported_tanks(data, &attackers));
+         let d_act = d_act.saturating_sub(self.unsupported_tanks(data, &defenders));
+         let basic = a_act as i32 - d_act as i32;
+-        let mut shifts = 0;
++        let mut shifts = if defenders.iter().any(|c|self.support.no_fuel.contains(&c.piece)) {2} else {0};
+         // Terrain: the hex, and the hexsides crossed (15.3x).
+         shifts += self
+             .in_hex_shift(data, target, Kind::Defence, false)
+diff --git a/crates/cna-game/src/combat/barrage.rs b/crates/cna-game/src/combat/barrage.rs
+index eda54d6..3a6b116 100644
+--- a/crates/cna-game/src/combat/barrage.rs
++++ b/crates/cna-game/src/combat/barrage.rs
+@@ -81,6 +81,17 @@ impl GameState {
+             let mut firing_hexes = BTreeSet::new();
+             let mut target_hexes = BTreeSet::new();
+             for ((target, ..), pool) in pools {
++                if let Some((hex,kind))=self.site_target(side,&target) {
++                    let points=actual(pool.raw)+pool.ship;
++                    let shift=terrain_shift(&self.ruleset,self.in_hex_shift(data,&hex,Kind::Barrage,false).unwrap_or(0),side==phasing);
++                    *self.combat.barraged.entry(hex.clone()).or_default()+=points;
++                    self.combat.barrage_involved.extend(pool.firers.iter().cloned());
++                    self.combat.barrage_involved.extend(self.pieces.values().filter(|p|p.hex()==Some(&hex)).map(|p|p.id.clone()));
++                    events.push(Event::FacilityBarrage{side,hex:hex.clone(),kind,points,shift});
++                    firing_hexes.extend(pool.hexes);
++                    target_hexes.insert(hex);
++                    continue;
++                }
+                 // R-182: a number stands for the unit behind it, or for a
+                 // dummy tank formation, which is rolled for and loses
+                 // nothing; the event keeps the name fired at.
+diff --git a/crates/cna-game/src/combat/losses.rs b/crates/cna-game/src/combat/losses.rs
+index a58d475..1cbcd2d 100644
+--- a/crates/cna-game/src/combat/losses.rs
++++ b/crates/cna-game/src/combat/losses.rs
+@@ -114,6 +114,7 @@ impl GameState {
+             }
+         }
+         piece.toe -= 1;
++        if let Some(u)=self.theatre.upgrades.get_mut(id){u.recce=u.recce.min(piece.toe);}
+         true
+     }
+ 
+@@ -273,7 +274,7 @@ impl GameState {
+             if capped && let Some(left) = halftracks.as_deref_mut() {
+                 *left -= 1;
+                 let p = self.pieces.get_mut(&id).expect("a piece");
+-                carried = p.motorised.min(1);
++                carried = if self.combined {0} else {p.motorised.min(1)};
+                 p.motorised -= carried;
+             }
+             if tank {
+diff --git a/crates/cna-game/src/combat/options.rs b/crates/cna-game/src/combat/options.rs
+index 912eeb1..7c80376 100644
+--- a/crates/cna-game/src/combat/options.rs
++++ b/crates/cna-game/src/combat/options.rs
+@@ -135,6 +135,13 @@ impl GameState {
+                 }
+             }
+         }
++        if let Some(aims)=self.support.aims.get(&side) {
++            for (h,kinds) in aims {
++                if let Some(n)=reach(h) {
++                    for k in kinds {ship_points.insert(PieceId::from(format!("site:{h}:{k}")),n);}
++                }
++            }
++        }
+         let points = *ship_points.values().max()?;
+         Some(Firer {
+             piece: id.clone(),
+@@ -205,6 +212,13 @@ impl GameState {
+                                 targets.extend(self.blind_targets(side, &hex));
+                             }
+                         }
++                        if let Some(aims)=self.support.aims.get(&side) {
++                            for h in data.map.neighbours(p.hex().expect("a firer is on the map")) {
++                                if let Some(kinds)=aims.get(&h) {
++                                    targets.extend(kinds.iter().map(|k|PieceId::from(format!("site:{h}:{k}"))));
++                                }
++                            }
++                        }
+                         // A firer with nobody in reach is no choice.
+                         if targets.is_empty() {
+                             return None;
+diff --git a/crates/cna-game/src/combat/plots.rs b/crates/cna-game/src/combat/plots.rs
+index 7038b98..84f1c82 100644
+--- a/crates/cna-game/src/combat/plots.rs
++++ b/crates/cna-game/src/combat/plots.rs
+@@ -154,7 +154,11 @@ impl GameState {
+             let p = self.own_piece(player, &f.piece, "12.2x")?;
+             // R-182: a numbered target is checked by its hex alone, and
+             // every refusal names the number, never the unit behind it.
+-            let blind = match self.named(player, &f.target) {
++            let blind = if let Some((h,_))=self.site_target(player,&f.target) {
++                if p.hex().is_none(){return Err(Illegal::new("12.51","firer is off the map"))}
++                self.check_blind_target(data,p,&h,f)?;
++                true
++            } else { match self.named(player, &f.target) {
+                 Named::Unit(id) => {
+                     if self.pieces.get(&id).is_some_and(|t| t.side != player)
+                         && !self.may_name(player, &id)
+@@ -178,7 +182,7 @@ impl GameState {
+                     self.check_blind_target(data, p, &hex, f)?;
+                     true
+                 }
+-            };
++            }};
+             if p.kind.is_vessel() {
+                 if !ships.insert(&f.piece) {
+                     return Err(Illegal::new(
+@@ -486,7 +490,7 @@ impl GameState {
+                 format!("{id} retreated before assault: it adds nothing this segment"),
+             ));
+         }
+-        if p.cohesion.collapsed(&self.ruleset) {
++        if p.cohesion.collapsed(&self.ruleset) || (self.support.pasta.contains(&p.id) && p.cohesion.level <= -10) {
+             return Err(Illegal::new(
+                 "6.26",
+                 format!(
+diff --git a/crates/cna-game/src/combat/retreat.rs b/crates/cna-game/src/combat/retreat.rs
+index 5d7f478..ebf8992 100644
+--- a/crates/cna-game/src/combat/retreat.rs
++++ b/crates/cna-game/src/combat/retreat.rs
+@@ -133,7 +133,7 @@ impl GameState {
+                     format!("{id} has retreated before assault this segment"),
+                 ));
+             }
+-            if p.cohesion.collapsed(&self.ruleset) {
++            if p.cohesion.collapsed(&self.ruleset) || (self.support.pasta.contains(&p.id) && p.cohesion.level <= -10) {
+                 return Err(Illegal::new(
+                     "13.1",
+                     format!("{id} has collapsed: it cannot move"),
+diff --git a/crates/cna-game/src/combat/strength.rs b/crates/cna-game/src/combat/strength.rs
+index 0ccac5f..365170f 100644
+--- a/crates/cna-game/src/combat/strength.rs
++++ b/crates/cna-game/src/combat/strength.rs
+@@ -208,6 +208,25 @@ impl GameState {
+     /// rides its motorisation points (R-177).
+     pub fn parts(&self, data: &Data, piece: &Piece) -> Vec<Part> {
+         let mut out = parts(data, piece, self.clock.game_turn).unwrap_or_default();
++        if let Some(u)=self.theatre.upgrades.get(&piece.id) {
++            let rating=|v:i32|Some(Rating{value:Some(v),mark:None,raw:v.to_string()});
++            if u.infantry {
++                for p in &mut out {if p.class==Class::Infantry {p.offence=rating(2);}}
++            }
++            if u.recce>0 {
++                let mut to_rate=u.recce;
++                let mut upgraded=Vec::new();
++                for p in &mut out {
++                    let n=p.points.min(to_rate);
++                    if n==0{continue}
++                    let mut part=p.clone();
++                    part.points=n;part.anti_armour=rating(1);part.offence=rating(3);
++                    p.points-=n;to_rate-=n;upgraded.push(part);
++                }
++                upgraded.extend(out.into_iter().filter(|p|p.points>0));
++                out=upgraded;
++            }
++        }
+         if self.modules.halftracks {
+             let riding = crate::organisation::riding(piece).is_some();
+             for p in out.iter_mut().filter(|p| p.halftrack) {
+@@ -237,14 +256,16 @@ impl GameState {
+         let paren_ok = piece
+             .hex()
+             .is_some_and(|h| !self.plain_in_hex(data, h, kind));
+-        raw(&self.parts(data, piece), kind, points, paren_ok)
++        let value=raw(&self.parts(data, piece), kind, points, paren_ok);
++        if kind==Kind::Defence && self.support.half_defence.contains(&piece.id) {value/2} else {value}
+     }
+ 
+     pub fn raw_of(&self, data: &Data, piece: &Piece, kind: Kind) -> u32 {
+         let paren_ok = piece
+             .hex()
+             .is_some_and(|h| !self.plain_in_hex(data, h, kind));
+-        raw(&self.parts(data, piece), kind, piece.toe, paren_ok)
++        let value=raw(&self.parts(data, piece), kind, piece.toe, paren_ok);
++        if kind==Kind::Defence && self.support.half_defence.contains(&piece.id) {value/2} else {value}
+     }
+ 
+     /// The class a barrage against this piece reads (12.4x): armour if
+diff --git a/crates/cna-game/src/construction.rs b/crates/cna-game/src/construction.rs
+index ab81a71..8ad570b 100644
+--- a/crates/cna-game/src/construction.rs
++++ b/crates/cna-game/src/construction.rs
+@@ -92,7 +92,7 @@ impl GameState {
+     }
+ 
+     /// A combat unit with at least three infantry TOE points (24.41).
+-    fn infantry_battalion(&self, data: &Data, piece: &Piece) -> bool {
++    pub(crate) fn infantry_battalion(&self, data: &Data, piece: &Piece) -> bool {
+         piece.kind == PieceKind::Combat
+             && self
+                 .parts(data, piece)
+@@ -420,6 +420,12 @@ impl GameState {
+     /// stage; with every stage counted the item is built. A project whose
+     /// builders left or are gone is lost.
+     pub(crate) fn count_construction(&mut self, data: &Data, events: &mut Vec<Event>) {
++        if self.combined {
++            self.theatre.rested = self.support.workers.iter().filter(|id|
++                !self.support.pinned.contains(*id) && self.pieces.get(*id).is_some_and(|p|
++                    p.cp_spent==Cp::ZERO && p.hex().is_some_and(|h|self.weather_at(h)==StepWeather::Normal)
++                )).cloned().collect();
++        }
+         let hexes: Vec<HexId> = self.projects.keys().cloned().collect();
+         for hex in hexes {
+             let project = &self.projects[&hex];
+@@ -439,7 +445,7 @@ impl GameState {
+             let idle = project
+                 .builders
+                 .iter()
+-                .all(|id| self.pieces[id].cp_spent == Cp::ZERO);
++                .all(|id| self.pieces[id].cp_spent == Cp::ZERO && !self.support.pinned.contains(id));
+             if !idle || self.weather_at(&hex) != StepWeather::Normal {
+                 continue;
+             }
+diff --git a/crates/cna-game/src/event.rs b/crates/cna-game/src/event.rs
+index 6f7a7d6..d328964 100644
+--- a/crates/cna-game/src/event.rs
++++ b/crates/cna-game/src/event.rs
+@@ -192,6 +192,8 @@ pub enum Event {
+         side: Side,
+         fires: Vec<Fire>,
+     },
++    /// A facility barrage, resolved on the air bombardment table after both plots open.
++    FacilityBarrage {side:Side,hex:HexId,kind:String,points:u32,shift:i32},
+     /// One barrage rolled (12.4x): the firers' points pooled against one
+     /// target, after the terrain shift.
+     Barrage {
+diff --git a/crates/cna-game/src/facility.rs b/crates/cna-game/src/facility.rs
+index 737c85f..ad2d14f 100644
+--- a/crates/cna-game/src/facility.rs
++++ b/crates/cna-game/src/facility.rs
+@@ -58,6 +58,18 @@ impl GameState {
+                 .unwrap_or_default()
+         };
+         let listed = &data.scenario.side(side).repair;
++        if self.combined {
++            for (owner,h) in &self.support.temporary_sites {
++                if *owner==side {add(h, FacilityKind::Temporary);}
++            }
++        }
++        let apply_closures = |out:&mut BTreeMap<HexId, FacilityKind>| {
++            if self.combined {
++                for (owner,h) in &self.support.closed_sites {
++                    if *owner==side {out.remove(h);}
++                }
++            }
++        };
+         if listed.is_empty() {
+             if side == Side::Cw {
+                 for id in ["alexandria-east", "alexandria-west", "cairo"] {
+@@ -78,6 +90,7 @@ impl GameState {
+                     add(&h, FacilityKind::Major);
+                 }
+             }
++            apply_closures(&mut out);
+             return out;
+         }
+         for block in listed {
+@@ -97,6 +110,7 @@ impl GameState {
+                 _ => {}
+             }
+         }
++        apply_closures(&mut out);
+         out
+     }
+ 
+diff --git a/crates/cna-game/src/fleet.rs b/crates/cna-game/src/fleet.rs
+index 5e961de..97acf47 100644
+--- a/crates/cna-game/src/fleet.rs
++++ b/crates/cna-game/src/fleet.rs
+@@ -136,7 +136,7 @@ pub fn ship_id(name: &str) -> PieceId {
+ }
+ 
+ /// The schedule's row for a ship's piece.
+-fn ship_row<'a>(data: &'a Data, id: &PieceId) -> Option<&'a cna_data::fleet::Ship> {
++pub fn ship_row<'a>(data: &'a Data, id: &PieceId) -> Option<&'a cna_data::fleet::Ship> {
+     data.fleet.rows.iter().find(|r| ship_id(&r.ship) == *id)
+ }
+ 
+@@ -344,7 +344,7 @@ impl GameState {
+     /// The first phase E with the fleet in play: the Axis rolls one die,
+     /// +2 in a campaign game, for its strikes on the fleet (32.72).
+     fn roll_for_strikes(&mut self, data: &Data, events: &mut Vec<Event>) {
+-        if self.fleet_strikes.contains_key(&Side::Axis) || self.fleet.is_empty() {
++        if self.combined || self.fleet_strikes.contains_key(&Side::Axis) || self.fleet.is_empty() {
+             return;
+         }
+         let mut dice = fleet_dice(self.rng.seed(), self.clock.game_turn, self.clock.stage, 1);
+@@ -368,7 +368,7 @@ impl GameState {
+         let left = self.fleet_strikes.get(&Side::Axis).copied().unwrap_or(0);
+         let storm = self.weather_at(&HexId::parse(STRIKE_SHEET).expect("a hex id"))
+             != cna_rules::movement::Weather::Normal;
+-        if left == 0 || storm || self.in_harbour().is_empty() {
++        if self.combined || left == 0 || storm || self.in_harbour().is_empty() {
+             return;
+         }
+         self.fleet_strikes.insert(Side::Axis, left - 1);
+diff --git a/crates/cna-game/src/lib.rs b/crates/cna-game/src/lib.rs
+index aa7689d..7862b5a 100644
+--- a/crates/cna-game/src/lib.rs
++++ b/crates/cna-game/src/lib.rs
+@@ -67,3 +67,5 @@ pub mod view;
+ pub mod voluntary;
+ pub mod withdraw;
+ pub mod zoc;
++
++pub mod operations;
+diff --git a/crates/cna-game/src/log.rs b/crates/cna-game/src/log.rs
+index 81a3fd3..ef17484 100644
+--- a/crates/cna-game/src/log.rs
++++ b/crates/cna-game/src/log.rs
+@@ -174,6 +174,12 @@ impl GameState {
+         c.assaults.keys().try_for_each(|h| ids.hex("assaults", h))?;
+         for fire in c.plots.values().flatten() {
+             ids.piece("a barrage plot", &fire.piece)?;
++            if self.combined && let Some(site)=fire.target.as_str().strip_prefix("site:") {
++                let (h,kind)=site.split_once(':').ok_or_else(||anyhow::anyhow!("Missing facility type"))?;
++                if !matches!(kind,"fort"|"road"|"railroad"|"dump"|"base"|"workshop"){bail!("Invalid barrage facility")}
++                ids.hex("a barrage plot",&cna_data::map::HexId::parse(h)?)?;
++                continue;
++            }
+             // A blind target (R-182) names its hex, not a piece.
+             match crate::blind::parse_blind(&fire.target) {
+                 Some((h, _, _)) => ids.hex("a barrage plot", &h)?,
+diff --git a/crates/cna-game/src/movement.rs b/crates/cna-game/src/movement.rs
+index bd034c9..cbbd671 100644
+--- a/crates/cna-game/src/movement.rs
++++ b/crates/cna-game/src/movement.rs
+@@ -36,6 +36,7 @@ pub(crate) struct Plan {
+ /// whether it breaks off first.
+ #[derive(Debug)]
+ pub(crate) struct Mover {
++    voluntary: bool,
+     pub(crate) side: Side,
+     /// A combat unit is in it, so it may enter an enemy ZOC (10.29).
+     pub(crate) combat: bool,
+@@ -147,7 +148,7 @@ impl GameState {
+             .filter(|p| {
+                 p.side != side
+                     && matches!(p.kind, PieceKind::Combat | PieceKind::Hq)
+-                    && p.cohesion.collapsed(&self.ruleset)
++                    && (p.cohesion.collapsed(&self.ruleset) || (self.support.pasta.contains(&p.id) && p.cohesion.level <= -10))
+                     && p.hex().is_some_and(|h| near.contains(h))
+             })
+             .map(|p| p.id.clone())
+@@ -169,10 +170,11 @@ impl GameState {
+     /// A foot unit on its motorisation points moves as medium trucks:
+     /// 20 carrying infantry, 15 a gun (R-123).
+     fn riding_cpa(&self, piece: &Piece) -> Option<u32> {
+-        if !self.modules.abstract_supply {
++        if !self.modules.abstract_supply && !self.combined {
+             return None;
+         }
+         crate::organisation::riding(piece).map(|c| {
++            if let Some(cpa)=self.theatre.motor_cpa.get(&piece.id){return *cpa;}
+             if c == cna_rules::supply::Carrying::Gun {
+                 15
+             } else {
+@@ -326,7 +328,7 @@ impl GameState {
+                 format!("{}: a CPA of 0 cannot move on its own", p.id),
+             ));
+         }
+-        if p.cohesion.collapsed(&self.ruleset) {
++        if p.cohesion.collapsed(&self.ruleset) || (self.support.pasta.contains(&p.id) && p.cohesion.level <= -10) {
+             return Err(Illegal::new(
+                 "6.26",
+                 format!(
+@@ -456,6 +458,7 @@ impl GameState {
+                 .iter()
+                 .all(|id| self.pieces[id].kind == PieceKind::Raider);
+         Mover {
++            voluntary: matches!(purpose, Purpose::Move | Purpose::React),
+             side: self.pieces[&pieces[0]].side,
+             combat: pieces.iter().any(|id| self.is_combatant(&self.pieces[id])),
+             // A stack in contact or engaged breaks off before it moves
+@@ -555,6 +558,28 @@ impl GameState {
+         } else {
+             self.zoc_at(data, to, mover.side)
+         };
++        if self.combined && mover.voluntary {
++            for id in &mover.pieces {
++                if self.support.immobile.contains(id) {
++                    return Err(Illegal::new("52.5",format!("{id} cannot move while out of water or pinned.")));
++                }
++                if self.support.pinned.contains(id) && (at_in_zoc || zoc == Zoc::Exerts) {
++                    return Err(Illegal::new("41.9",format!("{id} is pinned and cannot enter or leave an enemy zone.")));
++                }
++                // §50.12 allows an escort in the stack or at the destination.
++                if zoc == Zoc::Exerts && self.support.unarmed.contains(id)
++                    && !self.support.armed_dumps.contains(&(mover.side,to.clone()))
++                    && !mover.pieces.iter().chain(self.pieces_at(to).iter().map(|p| &p.id)).any(|escort|{
++                        let p=&self.pieces[escort];
++                        p.side==mover.side && self.is_combatant(p) && !self.support.unarmed.contains(escort)
++                    }) {
++                    return Err(Illegal::new("50.12",format!("{id} needs an armed escort or ammunition at the destination.")));
++                }
++                if zoc == Zoc::Exerts && self.support.no_entry.contains(id) {
++                    return Err(Illegal::new("51.23",format!("{id} cannot enter an enemy zone on short supply.")));
++                }
++            }
++        }
+         if zoc == Zoc::Exerts {
+             if at_in_zoc {
+                 return Err(Illegal::new(
+diff --git a/crates/cna-game/src/operations.rs b/crates/cna-game/src/operations.rs
+new file mode 100644
+index 0000000..23c7b04
+--- /dev/null
++++ b/crates/cna-game/src/operations.rs
+@@ -0,0 +1,339 @@
++//! Air and logistics effects applied through normal land-game loss handling.
++use crate::{data::Data, event::Event, piece::PieceId, state::{GameState, Modules}};
++use cna_data::{cp::Cp, map::HexId};
++use serde::{Deserialize,Serialize};
++use crate::piece::{PieceKind,Location};
++use std::collections::BTreeMap;
++#[derive(Debug,Clone,Default,PartialEq,Eq,Deserialize,Serialize)]
++pub struct Upgrade {
++    pub infantry: bool,
++    pub recce: u32,
++}
++#[derive(Debug,Clone,Default,PartialEq,Eq,Deserialize,Serialize)]
++#[serde(default)]
++pub struct Theatre {
++    pub upgrades: BTreeMap<PieceId,Upgrade>,
++    pub roads: BTreeSet<HexId>,
++    pub rails: BTreeSet<HexId>,
++    pub new_roads: BTreeSet<HexId>,
++    pub new_rails: BTreeSet<(HexId,HexId)>,
++    pub rested: BTreeSet<PieceId>,
++    pub motor_cpa: BTreeMap<PieceId,u32>,
++    pub flights: BTreeMap<PieceId,(u8,u8,bool)>,
++}
++impl Theatre {
++    pub fn empty(&self)->bool{self==&Self::default()}
++}
++use std::collections::BTreeSet;
++use anyhow::{ensure,Result};
++
++#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
++#[serde(default, deny_unknown_fields)]
++pub struct Support {
++    pub aims: BTreeMap<cna_data::scenario::Side,BTreeMap<HexId,Vec<String>>>,
++    pub temporary_sites: BTreeSet<(cna_data::scenario::Side,HexId)>,
++    pub closed_sites: BTreeSet<(cna_data::scenario::Side,HexId)>,
++    pub truck_repairs: BTreeSet<cna_data::scenario::Side>,
++    pub workers: BTreeSet<PieceId>,
++    pub pinned: BTreeSet<PieceId>,
++    pub immobile: BTreeSet<PieceId>,
++    pub rationed: BTreeSet<PieceId>,
++    pub no_entry: BTreeSet<PieceId>,
++    pub pasta: BTreeSet<PieceId>,
++    pub armed_dumps: BTreeSet<(cna_data::scenario::Side,HexId)>,
++    pub unarmed: BTreeSet<PieceId>,
++    pub half_defence: BTreeSet<PieceId>,
++    pub no_fuel: BTreeSet<PieceId>,
++    pub supplied: BTreeSet<PieceId>,
++    pub unused_axis: i32,
++    pub unused_cw: i32,
++    pub dumps: BTreeSet<HexId>,
++}
++
++#[derive(Deserialize)]
++struct Effect { piece: Option<PieceId>, kind: String, amount: u32, hex: Option<HexId>, weapon: Option<String>, cpa: Option<u32>, side: Option<cna_data::scenario::Side> }
++
++pub(crate) fn initial_morale(data:&Data,p:&mut crate::piece::Piece){
++    if p.side==cna_data::scenario::Side::Cw
++        && let Some(u)=p.id.unit() && data.oa.untrained(&u) {
++        p.morale=data.oa.formation_of(&u).basic_morale_alt;
++    }
++}
++impl GameState {
++    pub fn combined_game(data: &Data, seed: u64) -> Result<Self> {
++        let modules=Modules {abstract_supply:false,pre_play_convoys:false, ..Modules::ALL};
++        let mut state = Self::with_modules(data,seed,modules)?;
++        // The scenario data also contains §32 counters. No abstract loads,
++        // dummies, movement payments or naval convoy rolls in this game.
++        state.pieces.retain(|_,p| !p.kind.is_supply());
++        state.combined=true;
++        for p in state.pieces.values_mut(){initial_morale(data,p)}
++        state.theatre.rails=data.built.railroad_destroyed.clone();
++        state.pending=state.next_set_up_with(data);
++        if state.pending.is_none() {state.start_play(data);}
++        Ok(state)
++    }
++
++    pub fn production_room(&self, data:&Data) -> std::collections::BTreeMap<PieceId,u32> {
++        if !matches!(self.clock.phase,crate::clock::Phase::Organisation|crate::clock::Phase::InitiativeDeclaration){return Default::default()}
++        self.pieces.iter().filter(|(_,p)| p.hex().is_some() && matches!(p.kind,crate::piece::PieceKind::Combat|crate::piece::PieceKind::Hq))
++          .map(|(id,p)| (id.clone(), self.toe_ceiling(data,p).saturating_sub(p.toe+self.held_for(id)))).collect()
++    }
++
++    /// Unknown enemy declarations count against a drop. A landing at
++    /// a friendly field may take place under enemy control (§42.34).
++    pub fn air_landable(&self,data:&Data,id:&PieceId,to:&HexId,drop:bool)->bool{
++        let Some(p)=self.pieces.get(id) else{return false};
++        let Some(h)=data.map.hex(to) else{return false};
++        if !self.combined || p.kind!=PieceKind::Combat || p.toe==0 || p.motorised>0 ||
++            p.hex().is_none_or(|here|here==to) || p.attached_to.is_some() ||
++            self.holder(to)==Some(p.side.other()) || h.terrain.name()=="sea" ||
++            self.theatre.flights.get(id).is_some_and(|&(t,s,_)| (t,s)==(self.clock.game_turn,self.clock.stage)){
++            return false;
++        }
++        if let Some(u)=p.id.unit() && self.pieces.values().any(|x|x.attached_to.as_ref()==Some(&u)){return false}
++        if drop && (!matches!(h.terrain.name(),"clear"|"gravel"|"desert") ||
++            self.zoc_at(data,to,p.side)!=crate::zoc::Zoc::Clear){return false}
++        let sp=cna_rules::stacking::points(&data.stacking,p.equivalent);
++        let limit=data.terrain.ceiling(h.terrain.name()).unwrap_or(0).max(self.stack_allowance.get(to).copied().unwrap_or(0));
++        self.stacked(data,to)+sp<=limit
++    }
++
++    pub fn logistics_traits(&self, data:&Data, p:&crate::piece::Piece)->(Option<&'static str>,bool) {
++        let cargo=crate::organisation::carriable(p).map(|k|match k {
++            cna_rules::supply::Carrying::Gun=>"gun", _=>"infantry"
++        });
++        (cargo,self.engineer_capable(data,p))
++    }
++    pub fn raid_allowed(&self,data:&Data,id:&PieceId,cp:u32)->bool{
++        use crate::clock::{Phase,Segment};
++        let Some(p)=self.pieces.get(id) else{return false};
++        if !self.combined||self.pending.is_some()||self.clock.phase!=Phase::MovementCombat||
++            self.clock.segment!=Some(Segment::Movement)||self.phasing()!=Some(p.side)||p.hex().is_none()||
++            self.support.immobile.contains(id)||self.support.pinned.contains(id)||
++            self.combat.pinned.contains(id)||p.reserve.is_some()||p.cohesion.collapsed(&self.ruleset){return false}
++        if id.as_str()=="unit:cw:sas"{
++            return cp==3 && p.toe>0 && p.cp_own_half()+Cp::whole(cp)<=Cp::whole(self.cpa(p).unwrap_or(0))
++        }
++        let _=data;
++        p.kind==PieceKind::Raider && matches!(cp,5|10) &&
++            self.raider_cap(std::slice::from_ref(id),Cp::whole(cp)).is_ok()
++    }
++    pub fn raid_guard(&self,data:&Data,h:&HexId,side:cna_data::scenario::Side)->i32{
++        let guards:Vec<_>=self.pieces_at(h).into_iter().filter(|p|p.side==side&&self.is_combatant(p)).collect();
++        if guards.is_empty(){-1}else{self.raw_defence(data,&guards) as i32}
++    }
++    pub fn works_allowed(&self,data:&Data,hex:&HexId,side:cna_data::scenario::Side)->bool{
++        data.map.hex(hex).is_some() && self.holder(hex)!=Some(side.other())
++            && self.zoc_at(data,hex,side)==crate::zoc::Zoc::Clear
++    }
++    /// Project each source once, using the movement code's strength,
++    /// terrain, hexside and weather tests. Keys name the affected army.
++    pub fn campaign_zones(&self,data:&Data,side:cna_data::scenario::Side)->(BTreeSet<HexId>,BTreeSet<HexId>){
++        let mut declared=BTreeSet::new();
++        let mut potential=BTreeSet::new();
++        let enemy=side.other();
++        let phasing=self.phasing()==Some(enemy);
++        let mut stacks=BTreeMap::new();
++        for p in self.pieces.values(){
++            if p.side==enemy && let Some(h)=p.hex() {stacks.entry(h).or_insert_with(Vec::new).push(p);}
++        }
++        for (src,stack) in stacks {
++            if !phasing&&self.zoc.get(src)==Some(&false){continue}
++            if !self.could_exert_with(data,&stack){continue}
++            let area=if phasing||self.zoc.get(src)==Some(&true){&mut declared}else{&mut potential};
++            for dest in data.map.neighbours(src){
++                if self.reaches_with(data,&stack,src,&dest){area.insert(dest);}
++            }
++        }
++        potential.retain(|h|!declared.contains(h));
++        (declared,potential)
++    }
++    /// For a revealed hit, resolve which formation's transport was exposed.
++    pub fn barrage_unit(&self,side:cna_data::scenario::Side,target:&PieceId)->Option<PieceId>{
++        use crate::blind::Named;
++        if !self.combined{return None}
++        match self.named(side,target) {
++            Named::Unit(id)=>Some(id),
++            Named::Blind{unit,..}=>unit,
++        }
++    }
++    pub fn rail_line(&self,data:&Data)->Vec<HexId>{self.railway(data)}
++    /// First unfinished edge, tracing the printed path from Alexandria,
++    /// including the shared C/D seam. A cut must be restored first.
++    pub fn rail_extension(&self,data:&Data)->Option<(HexId,HexId)> {
++        use cna_data::map::HexsideFeature::{Railroad,UnfinishedRailroad};
++        let route=crate::rail::railway_from(data,&data.map.place("tobruk")?.hex,true);
++        for edge in route.windows(2).rev() {
++            let (west,east)=(&edge[0],&edge[1]);
++            if self.theatre.rails.contains(west)||self.theatre.rails.contains(east){return None}
++            let hs=self.hexside(data,west,east)?;
++            if hs.has(Railroad){continue}
++            if hs.has(UnfinishedRailroad){return Some((west.clone(),east.clone()))}
++            return None
++        }
++        None
++    }
++    pub fn training_toe(&self,data:&Data,p:&crate::piece::Piece)->u32{self.toe_ceiling(data,p)}
++    pub fn infantry_work(&self,data:&Data,p:&crate::piece::Piece)->bool{self.infantry_battalion(data,p)}
++    /// Real facilities and routes eligible as named targets in step 2.
++    pub(crate) fn site_target(&self,side:cna_data::scenario::Side,id:&PieceId)->Option<(HexId,String)> {
++        let (hex,kind)=id.as_str().strip_prefix("site:")?.split_once(':')?;
++        let h=HexId::parse(hex).ok()?;
++        self.support.aims.get(&side)?.get(&h)?.iter().find(|k|k.as_str()==kind)?;
++        Some((h,kind.to_string()))
++    }
++    pub fn ledger(&mut self, raw:&str) -> Result<()> {
++        ensure!(self.combined && !self.modules.abstract_supply,"not a combined campaign");
++        self.support=serde_json::from_str(raw)?;
++        Ok(())
++    }
++
++    pub fn resolve_support(&mut self, data:&Data, raw:&str) -> Result<Vec<Event>> {
++        ensure!(self.combined && self.over.is_none(),"campaign is not active");
++        let effects:Vec<Effect>=serde_json::from_str(raw)?;
++        for e in &effects {
++            ensure!(e.amount<=100000,"bad campaign effect");
++            if matches!(e.kind.as_str(),"fortification"|"dummy"|"road"|"railroad"|"road-repair"|"rail-repair"|"road-build"|"rail-build"){
++                ensure!(e.kind!="dummy" || e.side.is_some(),"dummy side needed");
++                ensure!(e.hex.as_ref().is_some_and(|h|data.map.hex(h).is_some()), "bad works hex");
++                continue
++            }
++            ensure!(e.piece.as_ref().is_some_and(|id|self.pieces.contains_key(id)), "bad campaign target");
++            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"lose-raider"|"weapon"|"ship"|"replacement"|"motorise"|"airlift"|"airdrop"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"),"unknown effect");
++        }
++        let mut events=Vec::new();
++        for e in effects {
++            if e.kind=="dummy" {
++                self.expose_dummy_tank(e.side.unwrap(),&e.hex.unwrap(),&mut events);
++                continue
++            }
++            if e.kind=="fortification" {
++                let h=e.hex.unwrap();
++                let level=self.fortification_level(data,&h);
++                if level>0{ self.fortifications.insert(h,level.saturating_sub(e.amount.min(255) as u8)); }
++                continue
++            }
++            if let Some(h)=&e.hex {
++                match e.kind.as_str(){
++                    "road"=>{self.theatre.roads.insert(h.clone()); continue},
++                    "railroad"=>{self.theatre.rails.insert(h.clone()); continue},
++                    "road-repair"=>{self.theatre.roads.remove(h); continue},
++                    "rail-repair"=>{self.theatre.rails.remove(h); continue},
++                    "road-build"=>{self.theatre.new_roads.insert(h.clone()); continue},
++                    "rail-build"=>{
++                        let (west,east)=self.rail_extension(data).ok_or_else(||anyhow::anyhow!("No open railway head"))?;
++                        ensure!(h==&west,"Extend the railway in sequence");
++                        self.theatre.new_rails.insert(if west<east {(west,east)} else {(east,west)});
++                        continue
++                    },
++                    _=>{}
++                }
++            }
++            let id=e.piece.unwrap();
++            if e.kind=="ship" {
++                if let (Some(row),Some(record))=(crate::fleet::ship_row(data,&id),self.fleet.get_mut(&id)){
++                    record.damage=record.damage.saturating_add(e.amount).min(row.gun_rating);
++                    if record.damage>=row.gun_rating{
++                        self.fleet.remove(&id);
++                        self.pieces.get_mut(&id).unwrap().location=crate::piece::Location::Eliminated;
++                    }
++                }
++                continue
++            }
++            if self.pieces[&id].hex().is_none(){continue}
++            match e.kind.as_str(){
++                "airlift"|"airdrop"=>{
++                    let Some(h)=e.hex else {anyhow::bail!("No landing hex")};
++                    let drop=e.kind=="airdrop";
++                    if !self.air_landable(data,&id,&h,drop){continue}
++                    let allowance=self.cpa(&self.pieces[&id]).unwrap_or(0);
++                    let p=self.pieces.get_mut(&id).unwrap();
++                    p.location=Location::Hex(h);
++                    p.contact=false;p.engaged=false;
++                    if !drop {p.cp_spent=p.cp_spent.max(Cp::whole(allowance));}
++                    self.theatre.flights.insert(id,(self.clock.game_turn,self.clock.stage,drop));
++                },
++                "motorise"=>{
++                    let p=self.pieces.get_mut(&id).unwrap();
++                    ensure!(crate::organisation::carriable(p).is_some() &&
++                        (e.amount<=p.motorised || (self.clock.phase==crate::clock::Phase::Organisation && e.amount<=p.toe)),
++                        "Ineligible motorisation");
++                    p.motorised=e.amount;
++                    if e.amount==0{self.theatre.motor_cpa.remove(&id);}
++                    else if let Some(cpa)=e.cpa {
++                        ensure!(matches!(cpa,15|20|25),"Invalid truck CPA");
++                        self.theatre.motor_cpa.insert(id,cpa);
++                    }
++                },
++                "recce-upgrade"|"infantry-upgrade"=>{
++                    let p=&self.pieces[&id];
++                    ensure!(self.clock.phase==crate::clock::Phase::Organisation && p.kind==PieceKind::Combat && p.toe>0,
++                        "Upgrades require a deployed formation during organisation.");
++                    let room=self.toe_ceiling(data,p).saturating_sub(p.toe+self.held_for(&id));
++                    let parent=p.parent.as_ref().map(PieceId::from)
++                        .filter(|hq| self.pieces.get(hq).is_some_and(|q|q.hex()==p.hex()));
++                    let u=self.theatre.upgrades.entry(id.clone()).or_default();
++                    if e.kind=="infantry-upgrade" {
++                        ensure!(e.amount==p.toe && !u.infantry && u.recce==0,"Upgrade the whole infantry unit at once.");
++                        u.infantry=true;
++                    }else{
++                        ensure!(e.amount==1 && !u.infantry && u.recce<p.toe+room,"Invalid upgraded point.");
++                        u.recce+=1;
++                        if room>0 {self.pieces.get_mut(&id).unwrap().toe+=1;}
++                    }
++                    for i in std::iter::once(id).chain(parent){
++                        self.charge(&i,Cp::whole(e.amount.div_ceil(2)),false,&mut events);
++                    }
++                },
++                "morale"|"release-training"=>{
++                    use cna_data::scenario::{Status,Side};
++                    let p=self.pieces.get_mut(&id).unwrap();
++                    ensure!(p.side==Side::Cw,"Only Commonwealth formations train under 17.3");
++                    if e.kind=="morale" {
++                        let max=id.unit().and_then(|u|data.oa.morale(&u));
++                        ensure!(e.amount==1 && p.morale.zip(max).is_some_and(|(value,limit)|value<limit),"Already at assigned morale");
++                        p.morale=p.morale.map(|v|v+1);
++                    }
++                    if p.status==Some(Status::InTraining) && (e.kind=="release-training" || p.morale==id.unit().and_then(|u|data.oa.morale(&u))){
++                        p.status=None;
++                    }
++                },
++                "replacement"=>{
++                    let side=self.pieces[&id].side;
++                    let weapon=e.weapon.as_deref().unwrap_or("Personnel");
++                    events.extend(self.absorb_points(data,side,&id,weapon,e.amount,true)?);
++                },
++                "weapon"=>{
++                    let mut n=0;
++                    while n<e.amount && self.take_loss_entry(&id,e.weapon.as_deref()){n+=1;}
++                    self.note_losses(&id,n,&mut events);
++                    if n<e.amount{self.take_loss(&id,e.amount-n,&mut events);}
++                },
++                "loss"=>{self.take_loss(&id,e.amount,&mut events);},
++                "cohesion"=>{self.pieces.get_mut(&id).unwrap().cohesion.earn_dp(e.amount);},
++                "cp"=>{self.pieces.get_mut(&id).unwrap().cp_spent+=Cp::whole(e.amount);},
++                "raid"=>{
++                    ensure!(self.raid_allowed(data,&id,e.amount),"Ineligible raid or insufficient CP");
++                    self.charge(&id,Cp::whole(e.amount),false,&mut events);
++                    self.pieces.get_mut(&id).unwrap().hidden=false;
++                }
++                "lose-raider"=>{
++                    ensure!(self.pieces[&id].kind==PieceKind::Raider,"Not a raider");
++                    self.lose_raider(&id);
++                }
++                "surrender"=>{
++                    let p=&self.pieces[&id];
++                    let (Some(h),toe,side)=(p.hex().cloned(),p.toe,p.side.other()) else {continue};
++                    let ids=vec![id.clone()];
++                    let prisoners=self.prisoner_points(data,&ids);
++                    self.take_loss(&id,toe,&mut events);
++                    events.push(Event::Surrendered{pieces:ids});
++                    self.capture_prisoners(data,side,&h,prisoners,&mut events);
++                }
++                _=>unreachable!()
++            }
++        }
++        Ok(events)
++    }
++}
+diff --git a/crates/cna-game/src/phases.rs b/crates/cna-game/src/phases.rs
+index 30eaf50..ac5aed5 100644
+--- a/crates/cna-game/src/phases.rs
++++ b/crates/cna-game/src/phases.rs
+@@ -172,7 +172,7 @@ impl GameState {
+                         if let Some(side) = self.phasing() {
+                             self.prisoners_off_map_on(data, side, events);
+                         }
+-                        self.trucks_to_move() || self.prisoners_to_handle()
++                        self.combined || self.trucks_to_move() || self.prisoners_to_handle()
+                     } =>
+                 {
+                     events.push(Event::PhaseStarted { clock });
+@@ -182,7 +182,7 @@ impl GameState {
+                     events.push(Event::PhaseStarted { clock });
+                     return;
+                 }
+-                Phase::Repair if self.repairs_to_try(data) => {
++                Phase::Repair if self.repairs_to_try(data) || self.phasing().is_some_and(|s|self.support.truck_repairs.contains(&s)) => {
+                     events.push(Event::PhaseStarted { clock });
+                     return;
+                 }
+diff --git a/crates/cna-game/src/raider_forming.rs b/crates/cna-game/src/raider_forming.rs
+index 4c4d45a..a3b6857 100644
+--- a/crates/cna-game/src/raider_forming.rs
++++ b/crates/cna-game/src/raider_forming.rs
+@@ -116,7 +116,7 @@ impl GameState {
+         // Morale training (17.3x) is not simulated, so a unit whose sheet
+         // prints an untrained rating never trains up to its assigned
+         // morale (R-150); every other unit is at it, bar one in training.
+-        if data.oa.untrained(&source_unit.id) {
++        if data.oa.untrained(&source_unit.id) && (!self.combined || source.morale!=data.oa.morale(&source_unit.id)) {
+             return Err(bad(format!(
+                 "{from} is untrained, below its assigned morale (27.12, R-150)"
+             )));
+diff --git a/crates/cna-game/src/rail.rs b/crates/cna-game/src/rail.rs
+index f9eb4b1..db2c6c5 100644
+--- a/crates/cna-game/src/rail.rs
++++ b/crates/cna-game/src/rail.rs
+@@ -132,7 +132,8 @@ impl GameState {
+     /// `railway`'s other cases.
+     fn built_railway(&self, data: &Data) -> Option<Vec<HexId>> {
+         let built = &data.built;
+-        if built.railroads.is_empty() && built.railroad_destroyed.is_empty() {
++        if built.railroads.is_empty() && built.railroad_destroyed.is_empty()
++            && self.theatre.rails.is_empty() && self.theatre.new_rails.is_empty() {
+             return None;
+         }
+         let east = data.map.place("alexandria-west")?.hex.clone();
+@@ -143,7 +144,7 @@ impl GameState {
+         while let Some(h) = queue.pop_front() {
+             order.push(h.clone());
+             for n in data.map.neighbours(&h) {
+-                if seen.contains(&n) || built.railroad_destroyed.contains(&n) {
++                if seen.contains(&n) || (!self.combined && built.railroad_destroyed.contains(&n)) {
+                     continue;
+                 }
+                 let rail = self
+@@ -165,10 +166,20 @@ impl GameState {
+                     })
+             })
+         };
+-        let head = match scenario_railhead(data).filter(|_| self.modules.rail_ends) {
++        // The usable section must be connected to Alexandria. Return the
++        // westernmost reachable station, including extensions and repairs.
++        let head = if self.combined {
++            if self.theatre.rails.contains(&east){return Some(Vec::new())}
++            // A separate branch runs southeast across the Delta. Its end can
++            // be farther away by rail than the actual western railhead.
++            let route=railway_from(data,&data.map.place("tobruk")?.hex,true);
++            let head=route.iter().find(|h|seen.contains(*h))?.clone();
++            let spur=&data.map.place("mersa-matruh")?.hex;
++            if seen.contains(spur) && railway(data).contains(&head) {spur.clone()} else {head}
++        }else{match scenario_railhead(data).filter(|_| self.modules.rail_ends) {
+             Some(h) => seen.contains(&h).then_some(h)?,
+             None => order.into_iter().find(|h| next_to_cut(h))?,
+-        };
++        }};
+         let mut line = vec![head.clone()];
+         let mut at = head;
+         while let Some(prev) = came.get(&at) {
+diff --git a/crates/cna-game/src/reach.rs b/crates/cna-game/src/reach.rs
+index 227a13e..28344ed 100644
+--- a/crates/cna-game/src/reach.rs
++++ b/crates/cna-game/src/reach.rs
+@@ -496,7 +496,7 @@ impl GameState {
+         pieces.iter().any(|id| {
+             let mut cohesion = self.pieces[id].cohesion;
+             cohesion.earn_dp(self.dp_for(id, cost));
+-            cohesion.collapsed(&self.ruleset)
++            cohesion.collapsed(&self.ruleset) || (self.support.pasta.contains(id) && cohesion.level <= -10)
+         })
+     }
+ 
+diff --git a/crates/cna-game/src/reaction.rs b/crates/cna-game/src/reaction.rs
+index 55867ec..f4620d8 100644
+--- a/crates/cna-game/src/reaction.rs
++++ b/crates/cna-game/src/reaction.rs
+@@ -67,7 +67,7 @@ impl GameState {
+                 let commanding = p.kind == PieceKind::Commander && !self.rommel_recalled;
+                 if (!self.is_combatant(p) && !commanding)
+                     || !self.mobility(data, p).motorised()
+-                    || p.cohesion.collapsed(&self.ruleset)
++                    || (p.cohesion.collapsed(&self.ruleset) || (self.support.pasta.contains(&p.id) && p.cohesion.level <= -10))
+                     || p.contact
+                     || p.engaged
+                     || p.status == Some(Status::InTraining)
+diff --git a/crates/cna-game/src/replacements.rs b/crates/cna-game/src/replacements.rs
+index ca53187..be58ca4 100644
+--- a/crates/cna-game/src/replacements.rs
++++ b/crates/cna-game/src/replacements.rs
+@@ -69,6 +69,13 @@ impl GameState {
+         weapon: &str,
+         points: u32,
+     ) -> Result<Vec<Event>, Illegal> {
++        self.absorb_points(data,player,piece,weapon,points,false)
++    }
++
++    // The production ledger checks chart eligibility, landing, timing and
++    // availability before issuing new points. Repair orders draw locally.
++    pub(crate) fn absorb_points(&mut self, data:&Data, player:Side, piece:&PieceId,
++        weapon:&str, points:u32, production:bool) -> Result<Vec<Event>,Illegal> {
+         if self.clock.phase != Phase::Organisation {
+             return Err(Illegal::new(
+                 "20.41",
+@@ -95,13 +102,15 @@ impl GameState {
+             .and_then(|m| m.get(weapon))
+             .copied()
+             .unwrap_or(0);
+-        if points == 0 || points > waiting {
++        if points == 0 || (!production && points > waiting) {
+             return Err(Illegal::new(
+                 "20.41",
+                 format!("{waiting} repaired {weapon} points wait in {hex}, not {points}"),
+             ));
+         }
+-        if !self.fits(data, p, weapon) {
++        let chart=production && (weapon=="Personnel" || p.nation.is_some_and(|n|
++            data.weapons.resolve(n,weapon).is_some() || data.chars.row(n,weapon).is_some()));
++        if !chart && !self.fits(data, p, weapon) {
+             return Err(Illegal::new(
+                 "19.6x",
+                 format!("{weapon} points do not rebuild {piece}"),
+@@ -157,6 +166,7 @@ impl GameState {
+         for id in std::iter::once(piece.clone()).chain(parent) {
+             self.charge(&id, cp, false, &mut events);
+         }
++        if production {return Ok(events)}
+         let mine = self.repaired.get_mut(&player).expect("checked");
+         let here = mine.get_mut(&hex).expect("checked");
+         let left = here.get_mut(weapon).expect("checked");
+diff --git a/crates/cna-game/src/reserve.rs b/crates/cna-game/src/reserve.rs
+index fcfae87..71d6f0e 100644
+--- a/crates/cna-game/src/reserve.rs
++++ b/crates/cna-game/src/reserve.rs
+@@ -154,6 +154,16 @@ impl GameState {
+         let p = &self.pieces[id];
+         let cpa = self.cpa(p)?;
+         let own = self.base_cpa(p)?;
++        if let Some(&(t,s,drop))=self.theatre.flights.get(id)
++            && (t,s)==(self.clock.game_turn,self.clock.stage) {
++            if !drop {return Some((Cp::ZERO,"42.34","flown personnel cannot move"));}
++            if p.released!=Some(Reserve::II){return Some((Cp::whole(cpa),"42.47","airdrop limited to CPA"));}
++        }
++        if self.support.immobile.contains(id) {return Some((Cp::ZERO,"52.5","out of water or pinned"));}
++        if self.support.pinned.contains(id) {return Some((Cp::whole(cpa/2),"41.9","pinned by air attack"));}
++        if self.support.rationed.contains(id) && p.released!=Some(Reserve::II) {
++            return Some((Cp::whole(cpa),"51.23","short supply prevents excess movement"));
++        }
+         match p.released {
+             Some(Reserve::I) => Some((
+                 Cp::whole(cpa),
+diff --git a/crates/cna-game/src/state.rs b/crates/cna-game/src/state.rs
+index 7910f7a..f026b9b 100644
+--- a/crates/cna-game/src/state.rs
++++ b/crates/cna-game/src/state.rs
+@@ -350,6 +350,14 @@ fn repaired_by_hex<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Repaired, D
+ 
+ #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+ pub struct GameState {
++    /// Detailed supply is managed by the companion campaign controller.
++    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
++    pub combined: bool,
++    /// Rebuilt from the campaign ledger on load and before each decision.
++    #[serde(skip)]
++    pub support: crate::operations::Support,
++    #[serde(default, skip_serializing_if = "crate::operations::Theatre::empty")]
++    pub theatre: crate::operations::Theatre,
+     pub scenario: String,
+     /// The `vendor/cna` commit the game was made from.
+     pub rules_commit: String,
+@@ -645,6 +653,9 @@ impl GameState {
+             .map(|p| (p.id.clone(), p))
+             .collect();
+         let mut state = GameState {
++            combined: false,
++            support: Default::default(),
++            theatre: Default::default(),
+             scenario: data.slug().to_owned(),
+             rules_commit: data.rules_commit.clone(),
+             ruleset: Ruleset::default(),
+diff --git a/crates/cna-game/src/victory.rs b/crates/cna-game/src/victory.rs
+index 970df4a..03c3611 100644
+--- a/crates/cna-game/src/victory.rs
++++ b/crates/cna-game/src/victory.rs
+@@ -283,7 +283,7 @@ fn points(data: &Data, state: &GameState, victory: &Victory, report: &mut Victor
+         let mut unsupplied = Vec::new();
+         // R-186: under abstract supply a scenario's own end-of-game test.
+         let test = holder
+-            .filter(|_| state.modules.abstract_supply)
++            .filter(|_| state.modules.abstract_supply || state.combined)
+             .and_then(|h| victory.points_supply.as_ref()?.side(h));
+         if let Some(side) = holder
+             && (campaign || test.is_some())
+@@ -333,6 +333,13 @@ fn points(data: &Data, state: &GameState, victory: &Victory, report: &mut Victor
+             unsupplied,
+         });
+     }
++    if campaign && state.combined {
++        for (side,points) in [(Side::Axis,state.support.unused_axis),(Side::Cw,state.support.unused_cw)] {
++            match side { Side::Axis=>totals.axis+=points, Side::Cw=>totals.cw+=points }
++            report.scored.push(Scored {objective:"Unused production (§64.74)".to_owned(),
++                hexes:Vec::new(), holder:Some(side),points,unsupplied:Vec::new()});
++        }
++    }
+     // Voluntary withdrawals' points, kept in halves (64.75): the ratio
+     // is judged on doubled totals so a half point counts; the reported
+     // total rounds it down.
+diff --git a/crates/cna-game/src/view/events.rs b/crates/cna-game/src/view/events.rs
+index 3627056..f0287fe 100644
+--- a/crates/cna-game/src/view/events.rs
++++ b/crates/cna-game/src/view/events.rs
+@@ -391,6 +391,7 @@ fn seen(state: &GameState, event: &Event) -> Seen {
+         }
+         E::Moved { pieces, .. } => Reduced(pieces.first().and_then(of), &["cost"]),
+         E::ContactBroken { piece, .. } => Reduced(of(piece), &["cost"]),
++        E::FacilityBarrage { side, .. } => Reduced(Some(*side), &["points"]),
+         E::BarragePlotted { side, .. } => Reduced(Some(*side), &["fires"]),
+         E::Barrage { side, .. } => Reduced(Some(*side), &["firers"]),
+         // 3.61: the target side learns the types that fired, not numbers.
+diff --git a/crates/cna-game/src/zoc.rs b/crates/cna-game/src/zoc.rs
+index 6f91f0d..15d232f 100644
+--- a/crates/cna-game/src/zoc.rs
++++ b/crates/cna-game/src/zoc.rs
+@@ -48,7 +48,7 @@ impl GameState {
+         pieces
+             .iter()
+             .filter(|p| p.kind == PieceKind::Combat)
+-            .filter(|p| !p.cohesion.collapsed(&self.ruleset))
++            .filter(|p| !(p.cohesion.collapsed(&self.ruleset) || (self.support.pasta.contains(&p.id) && p.cohesion.level <= -10)) && !self.support.unarmed.contains(&p.id))
+             .map(|p| self.raw_of(data, p, crate::combat::strength::Kind::Defence))
+             .sum()
+     }
+@@ -65,7 +65,7 @@ impl GameState {
+         let sp: u32 = pieces
+             .iter()
+             .filter(|p| self.is_combatant(p))
+-            .filter(|p| !p.cohesion.collapsed(&self.ruleset))
++            .filter(|p| !(p.cohesion.collapsed(&self.ruleset) || (self.support.pasta.contains(&p.id) && p.cohesion.level <= -10)) && !self.support.unarmed.contains(&p.id))
+             .map(|p| cna_rules::stacking::points(&data.stacking, p.equivalent))
+             .sum();
+         cna_rules::zoc::exerts(sp, self.raw_defence(data, pieces))
+diff --git a/crates/cna-web/src/api.rs b/crates/cna-web/src/api.rs
+index d772bd1..1f4a87b 100644
+--- a/crates/cna-web/src/api.rs
++++ b/crates/cna-web/src/api.rs
+@@ -10,6 +10,7 @@
+ 
+ use anyhow::{Context, Result};
+ use cna_data::scenario::Side;
++use cna_data::map::HexId;
+ use cna_embed::data;
+ use cna_game::data::Data;
+ use cna_game::event::Event;
+@@ -20,13 +21,39 @@ use cna_game::state::{GameState, Modules};
+ use cna_game::view::{Aliases, view_for};
+ use serde_json::{Value, json};
+ 
+-#[derive(Debug)]
++#[derive(Debug,Clone)]
+ pub struct Game {
+     state: GameState,
+     data: &'static Data,
+ }
+ 
+ impl Game {
++    pub fn combined(slug:&str, seed:u64) -> Result<Self>{
++        let data=data(slug)?;
++        Ok(Game {state:GameState::combined_game(data,seed)?,data})
++    }
++    pub fn air_landable(&self,piece:&str,hex:&str,drop:bool)->Result<bool>{
++        let id:PieceId=serde_json::from_value(Value::String(piece.to_owned()))?;
++        Ok(self.state.air_landable(self.data,&id,&HexId::parse(hex)?,drop))
++    }
++    pub fn works_allowed(&self,hex:&str,side:&str)->Result<bool>{
++        Ok(self.state.works_allowed(self.data,&HexId::parse(hex)?,Self::side(side)?))
++    }
++    pub fn raid_allowed(&self,id:&str,cp:u32)->bool{
++        self.state.raid_allowed(self.data,&PieceId::from(id.to_string()),cp)
++    }
++    pub fn raid_guard(&self,h:&str,side:&str)->Result<i32>{
++        Ok(self.state.raid_guard(self.data,&HexId::parse(h)?,Self::side(side)?))
++    }
++    pub fn barrage_unit(&self,side:&str,target:&str)->Result<Option<String>>{
++        Ok(self.state.barrage_unit(Self::side(side)?,&PieceId::from(target.to_string())).map(|p|p.to_string()))
++    }
++    pub fn log_size(&self)->usize{self.state.log.len()}
++    pub fn ledger(&mut self,raw:&str)->Result<()> {self.state.ledger(raw)}
++    pub fn resolve_support(&mut self,raw:&str)->Result<String>{
++        Ok(serde_json::to_string(&self.state.resolve_support(self.data,raw)?)?)
++    }
++
+     /// A new game of the scenario `slug` (an embedded one), waiting on
+     /// its first set-up, with every rules module on (abstract supply
+     /// included).
+@@ -68,13 +95,64 @@ impl Game {
+     /// only the sealed answers and the owner's secrets (3.61) of the side
+     /// not to act are hidden, and no ids are aliased.
+     pub fn view(&self) -> Result<Value> {
+-        view_for(
++        let mut result=view_for(
+             &self.state,
+             self.data,
+             &Aliases::new([0; 32]),
+             self.state.to_act(),
+             true,
+-        )
++        )?;
++        if self.state.combined {
++            let mut fleet=json!({});
++            for (id,record) in &self.state.fleet {
++                if let Some(row)=cna_game::fleet::ship_row(self.data,id) {
++                    let (guns,aa)=cna_game::fleet::current_ratings(row,record.damage);
++                    fleet[id.to_string()]=json!({"guns":guns,"aa":aa});
++                }
++            }
++            result["fleet"]=fleet;
++            result["repair_sites"]=json!({
++                "axis":self.state.repair_facilities(self.data,Side::Axis),
++                "cw":self.state.repair_facilities(self.data,Side::Cw)
++            });
++            if !matches!(self.state.pending,Some(cna_game::state::Pending::SetUp{..})){
++                let (a,au)=self.state.campaign_zones(self.data,Side::Axis);
++                let (c,cu)=self.state.campaign_zones(self.data,Side::Cw);
++                result["campaign_zoc"]=json!({"axis":a,"cw":c});
++                result["campaign_undeclared"]=json!({"axis":au,"cw":cu});
++            }
++            let theatre=&self.state.theatre;
++            result["destroyed_roads"]=json!(theatre.roads);
++            result["destroyed_railroads"]=json!(theatre.rails);
++            result["completed_roads"]=json!(theatre.new_roads);
++            result["completed_railroads"]=json!(theatre.new_rails);
++            result["workers_rested"]=json!(theatre.rested);
++            result["campaign_upgrades"]=json!(theatre.upgrades);
++            result["campaign_flights"]=json!(theatre.flights);
++            if self.state.clock.phase==cna_game::clock::Phase::Organisation {
++                result["rail_line"]=json!(self.state.rail_line(self.data));
++                result["rail_extension"]=json!(self.state.rail_extension(self.data));
++            }
++            for (id,p) in &self.state.pieces {
++                if p.hex().is_none() {continue}
++                let Some(row)=result["pieces"].get_mut(id.to_string()) else {continue};
++                if let Some(v)=id.unit().and_then(|u|self.data.oa.unit(&u)).and_then(|u|u.vehicle){
++                    row["vehicle"]=json!(v.as_str());
++                }
++                if p.side==Side::Cw {
++                    row["max_morale"]=json!(id.unit().and_then(|u|self.data.oa.morale(&u)));
++                    row["toe_max"]=json!(self.state.training_toe(self.data,p));
++                }
++                let (cargo,engineer)=self.state.logistics_traits(self.data,p);
++                if engineer{row["engineer"]=json!(true);}
++                if self.state.clock.phase==cna_game::clock::Phase::Organisation && self.state.infantry_work(self.data,p){
++                    row["infantry_work"]=json!(true);
++                }
++                if let Some(kind)=cargo{row["carriable"]=json!(kind);}
++            }
++            result["replacement_room"]=json!(self.state.production_room(self.data));
++        }
++        Ok(result)
+     }
+ 
+     /// The hexes `place` would accept for a pending piece of the side
+diff --git a/crates/cna-web/src/lib.rs b/crates/cna-web/src/lib.rs
+index 7822a78..0940b45 100644
+--- a/crates/cna-web/src/lib.rs
++++ b/crates/cna-web/src/lib.rs
+@@ -29,6 +29,31 @@ pub struct Game(api::Game);
+ 
+ #[wasm_bindgen]
+ impl Game {
++    #[wasm_bindgen(js_name = combinedGame)]
++    pub fn combined(slug:&str, seed:u64)->Result<Game,JsError>{
++        api::Game::combined(slug,seed).map(Game).map_err(js)
++    }
++    #[wasm_bindgen(js_name=airLandable)]
++    pub fn air_landable(&self,piece:&str,hex:&str,drop:bool)->Result<bool,JsError>{self.0.air_landable(piece,hex,drop).map_err(js)}
++    #[wasm_bindgen(js_name=worksAllowed)]
++    pub fn works_allowed(&self,hex:&str,side:&str)->Result<bool,JsError>{self.0.works_allowed(hex,side).map_err(js)}
++    #[wasm_bindgen(js_name=raidAllowed)]
++    pub fn raid_allowed(&self,id:&str,cp:u32)->bool{self.0.raid_allowed(id,cp)}
++    #[wasm_bindgen(js_name=raidGuard)]
++    pub fn raid_guard(&self,h:&str,side:&str)->Result<i32,JsError>{self.0.raid_guard(h,side).map_err(js)}
++    #[wasm_bindgen(js_name=barrageUnit)]
++    pub fn barrage_unit(&self,side:&str,target:&str)->Result<Option<String>,JsError>{
++        self.0.barrage_unit(side,target).map_err(js)
++    }
++    #[wasm_bindgen(js_name=logSize)]
++    pub fn log_size(&self)->usize{self.0.log_size()}
++    pub fn fork(&self)->Game {Game(self.0.clone())}
++    pub fn ledger(&mut self,raw:&str)->Result<(),JsError>{self.0.ledger(raw).map_err(js)}
++    #[wasm_bindgen(js_name = resolveSupport)]
++    pub fn resolve_support(&mut self,raw:&str)->Result<String,JsError>{
++        self.0.resolve_support(raw).map_err(js)
++    }
++
+     /// A new game of `scenario` (a slug from `scenarios()`) with this
+     /// RNG seed.
+     #[wasm_bindgen(js_name = newGame)]

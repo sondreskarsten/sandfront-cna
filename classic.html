@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#202922">
+<title>Sandfront · North Africa 1942</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="theatre.css">
+</head>
+<body>
+<header>
+ <button id="brand" data-act="journal" aria-label="Open the campaign journal" title="Campaign journal"><img src="favicon.svg" alt=""><span>SANDFRONT<small>NORTH AFRICA &nbsp; 1942</small></span></button>
+ <div id="calendar"></div>
+ <div id="weather"></div>
+ <div id="stores"></div>
+ <nav id="tools"></nav>
+</header>
+<main>
+ <section id="theatre" aria-label="Operational map">
+  <div id="viewport">
+   <div id="world">
+    <canvas id="relief"></canvas>
+    <svg id="board" viewBox="0 0 1496 902" xmlns="http://www.w3.org/2000/svg" aria-label="Campaign hexes, objectives and units">
+     <defs>
+      <linearGradient id="bevel" x2="0" y2="1">
+       <stop stop-color="#ffe9ac" stop-opacity=".21"/><stop offset=".5" stop-color="#eee0ad" stop-opacity=".02"/><stop offset="1" stop-color="#151209" stop-opacity=".26"/>
+      </linearGradient>
+      <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10L3 5Z" fill="#573b24"/></marker>
+     </defs>
+     <g id="grid"></g><g id="lines"></g><g id="targets"></g><g id="path"></g><g id="towns"></g><g id="pieces"></g><g id="locator"></g><g id="effects"></g><g id="hits" role="group" aria-label="Map navigation"></g>
+    </svg>
+   </div>
+   <div class="vignette"></div>
+   <div id="sky" aria-hidden="true"><i></i><i></i></div>
+   <button id="scores" class="float" data-act="objectives" title="Victory points and objectives"></button>
+   <button id="journal" data-act="journal" title="Campaign journal (J)" aria-label="Campaign journal"></button>
+   <div id="maptools"></div>
+   <div id="layerbox" class="float" hidden></div>
+   <div id="turnCard" role="status"></div>
+   <div id="tip" hidden></div>
+   <div id="notice" role="status" hidden></div>
+  </div>
+  <button id="ticker" data-act="log"></button>
+ </section>
+ <aside id="panel" aria-label="Command post">
+  <button id="command" data-act="controllers"></button>
+  <div id="tabs"></div>
+  <div id="sheet"></div>
+  <div id="controls"></div>
+ </aside>
+</main>
+<dialog id="modal" aria-labelledby="dialogTitle"></dialog>
+<input type="file" id="import" accept="application/json,.json" hidden>
+<script src="engine.js"></script>
+<script src="advisor.js"></script>
+<script src="art.js"></script>
+<script src="terrain.js"></script>
+<script src="rules.js"></script>
+<script src="history.js"></script>
+<script src="theatre.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

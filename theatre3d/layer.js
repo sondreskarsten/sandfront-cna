@@ -1,0 +1,179 @@
+import {serviceLayer} from './services.js'
+import {supplyDock} from './unit-supplies.js'
+import {boardFacts} from './board-facts.js'
+import {atlas,fitMap,reliefInset} from './atlas.js'
+import {openScene} from './scene.js'
+import {inspect} from './inspect.js'
+
+
+// This script is mounted beside the existing SVG. All input still goes to
+// Sandfront. It neither reads the save nor calls any simulation interface.
+let attached=null,on=true,pitch=49,figures=true,perspective=true,grid=false
+
+function attach(svg){
+  const board=svg.parentElement,el=document.createElement('div')
+  el.className='sf3-tools'
+  el.setAttribute('role','group');el.setAttribute('aria-label','Map presentation')
+  el.innerHTML=`<button data-testid="terrain-3d" aria-label="3D terrain" aria-pressed="true" title="Switch between the 3D and original views"><svg viewBox="0 0 24 24"><path d="m12 2 10 5v10l-10 5-10-5V7ZM2 7l10 5 10-5m-10 5v10"/></svg>3D</button>
+    <button data-testid="sf3-tilt" title="Change viewing angle" aria-label="Change viewing angle"></button>
+    <button data-testid="sf3-figures" title="Switch between miniatures and exact counters"></button>
+    <button data-testid="sf3-camera" aria-label="Perspective" title="Switch between perspective and overhead views" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 19 8 7l4 7 4-10 6 15zM6 11l2 1 1-1M14 9l2 1 2-1"/></svg><span>Perspective</span></button>
+    <button data-testid="sf3-grid" aria-label="Hex grid" title="Show or hide hex boundaries" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m12 2 8.65 5v10L12 22l-8.65-5V7z"/></svg><span>Grid</span></button>
+    <button data-testid="sf3-inspect" title="Inspect top formation" hidden>Inspect ↗</button>
+    <button data-testid="sf3-atlas" title="Compare campaign and geographic maps">Atlas</button>
+    <span role="status" hidden></span>`
+  const [toggle,angle,style,camera,hexes,study,full]=el.querySelectorAll('button'),info=el.querySelector('[role=status]')
+  const make=name=>{const e=document.createElement('canvas');e.setAttribute('aria-hidden','true');e.className='sf3-'+name;board.insertBefore(e,svg);return e}
+  const canvas=make('surface'),tags=make('tags')
+  board.append(el)
+  const focus=document.createElement('button')
+  focus.className='sf3-focus'
+  focus.dataset.testid='sf3-focus'
+  focus.setAttribute('aria-pressed','false')
+  focus.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6M4 17l5-6 3 3 4-6 4 6"/></svg><span>Panorama</span>'
+  const layout=board.closest('.body')
+  function expand(active){
+    layout.classList.toggle('sf3-expanded',active)
+    focus.setAttribute('aria-pressed',String(active))
+    focus.lastChild.textContent=active?'Show orders':'Panorama'
+    focus.title=active?'Show the orders panel':'Expand the campaign map'
+    focus.setAttribute('aria-label',focus.lastChild.textContent)
+  }
+  const compact=matchMedia('(max-width:800px), (max-height:550px)')
+  let autoExpanded=false
+  function room(){
+    if(service.active&&compact.matches){
+      if(!layout.classList.contains('sf3-expanded')){expand(true);autoExpanded=true}
+    }else if(autoExpanded){
+      autoExpanded=false;expand(false)
+    }
+  }
+  function leave(){
+    autoExpanded=false
+    if(compact.matches&&service.active)service.leave()
+    expand(false)
+  }
+  focus.onclick=()=>layout.classList.contains('sf3-expanded')?leave():expand(true)
+  function restore(e){
+    if(e.key==='Escape'&&!document.querySelector('dialog[open]')&&layout.classList.contains('sf3-expanded'))leave()
+  }
+  document.addEventListener('keydown',restore)
+  board.append(focus)
+  expand(false)
+  const removeInset=reliefInset(board),regional=fitMap(board,svg),detail=boardFacts(board,svg)
+  let dialog=null
+  const probe=document.createElement('button')
+  probe.dataset.testid='sf3-hex'
+  probe.textContent='Hex'
+  probe.title='Examine all six sides of the centre hex'
+  probe.hidden=true
+  el.insertBefore(probe,info)
+  full.onclick=()=>openAtlas()
+  probe.onclick=()=>openAtlas(detail.center())
+  function openAtlas(hex){
+    if(dialog)return
+    dialog=document.createElement('dialog')
+    dialog.setAttribute('aria-label','Field atlas')
+    document.body.append(dialog)
+    dialog.showModal()
+    const dispose=atlas(dialog,id=>{
+      const form=board.querySelector('form.controls'),input=form.querySelector('input')
+      input.value=id
+      input.dispatchEvent(new Event('input',{bubbles:true}))
+      form.requestSubmit()
+    },hex)
+    dialog.addEventListener('close',()=>{dispose();dialog.remove();dialog=null;(hex&&!probe.hidden?probe:full).focus()})
+  }
+  let scene=null,selected,frame=0,unavailable=false
+  const schedule=()=>{if(!frame)frame=requestAnimationFrame(draw)}
+  const service=serviceLayer(board,schedule,inspect)
+  const dock=supplyDock(board,schedule,inspect,service)
+  function invalidate(){
+    // A pending animation frame must never leave the previous side's
+    // inspector target, signals or cargo on screen after command changes.
+    selected=null
+    study.hidden=true
+    study.title='Inspect top formation'
+    tags.hidden=canvas.hidden=true
+    schedule()
+  }
+  document.addEventListener('sf3-unit-report',invalidate)
+  // The SVG resolves the target itself. Unproject only the pan / zoom
+  // coordinates passed to the board's existing flat viewport handlers.
+  function unproject(event){
+    if(!board.classList.contains('sf3-perspective')||event.type==='pointermove'&&!event.buttons)return
+    const b=board.getBoundingClientRect(),r=svg.getBoundingClientRect()
+    const x=event.clientX-b.left-b.width/2,y=event.clientY-b.top-b.height/2
+    const angle=pitch*Math.PI/180,s=Math.sin(angle),c=Math.cos(angle)
+    const inv=1/(s+y*c*(2*Math.tan(Math.PI/12))/b.height)
+    Object.defineProperties(event,{
+      clientX:{value:r.left+b.width/2+x*s*inv,configurable:true},
+      clientY:{value:r.top+b.height/2+y*inv,configurable:true}
+    })
+    setTimeout(()=>{delete event.clientX;delete event.clientY},0)
+  }
+  for(const type of ['wheel','pointerdown','pointermove'])svg.addEventListener(type,unproject,true)
+  toggle.onclick=()=>{if(service.active)service.leave();on=!on;schedule()}
+  angle.onclick=()=>{pitch=pitch===49?68:pitch===68?39:49;schedule()}
+  style.onclick=()=>{if(service.active)service.leave();figures=!figures;schedule()}
+  camera.onclick=()=>{perspective=!perspective;schedule()}
+  hexes.onclick=()=>{grid=!grid;show(true)}
+  study.onclick=()=>{if(selected&&inspect)inspect(dock.unit||selected)}
+  function fail(message){
+    unavailable=true;on=false;toggle.disabled=true;info.textContent=message;info.hidden=false
+    show(false)
+  }
+  function show(active){
+    if(!active)dock.show(null)
+    study.title=dock.unit?'Inspect '+dock.unit.name:'Inspect top formation'
+    probe.hidden=!active||Number(svg.dataset.scale)<3.45
+    detail.schedule()
+    toggle.setAttribute('aria-pressed',String(on))
+    board.classList.toggle('sf3-active',active)
+    board.classList.toggle('sf3-minis',active&&figures)
+    canvas.hidden=!active;tags.hidden=!active
+    board.classList.toggle('sf3-no-grid',active&&!grid)
+    board.classList.toggle('sf3-perspective',active&&perspective)
+    if(!active)svg.style.removeProperty('transform')
+    camera.setAttribute('aria-pressed',String(perspective))
+    hexes.setAttribute('aria-pressed',String(grid))
+    angle.hidden=style.hidden=camera.hidden=hexes.hidden=!active;study.hidden=!active||!selected||!inspect
+    angle.textContent=pitch+'°'
+    style.textContent=figures?'Miniatures':'Counters'
+  }
+  function draw(){
+    frame=0
+    if(!svg.isConnected)return
+    room()
+    const far=Number(svg.dataset.scale)<1.17
+    if(!unavailable){
+      info.hidden=true
+
+    }
+    regional.show(on&&far&&!unavailable&&!!svg.clientWidth)
+    if(!on||far||unavailable||!svg.clientWidth){show(false);return}
+    try{
+      scene??=openScene(board,svg,canvas,tags)
+      selected=scene.draw(pitch,figures,perspective,dock,service)
+      show(true)
+    }catch(e){console.warn('Sandfront 3D view',e);fail('3D unavailable · using map')}
+  }
+  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();fail('3D interrupted · using map')})
+  canvas.addEventListener('webglcontextrestored',()=>{unavailable=false;toggle.disabled=false;schedule()})
+  const ob=new MutationObserver(schedule)
+  ob.observe(svg,{attributes:true,attributeFilter:['viewBox','data-scale','class']})
+  ob.observe(svg.querySelector('.overlays'),{childList:true,subtree:true,characterData:true,attributes:true})
+  const size=new ResizeObserver(schedule);size.observe(svg)
+  document.fonts.ready.then(schedule)
+  schedule()
+  return {svg,close(){service.close();dock.close();document.removeEventListener('sf3-unit-report',invalidate);document.removeEventListener('keydown',restore);expand(false);focus.remove();cancelAnimationFrame(frame);ob.disconnect();size.disconnect();dialog?.close();removeInset();regional.dispose();detail.dispose();scene?.dispose();el.remove();tags.remove();canvas.remove()}}
+}
+function watch(){
+  if(attached?.svg.isConnected)return
+  if(attached){attached.close();attached=null}
+  const svg=document.querySelector('main.board svg.map')
+  if(svg?.querySelector('.base .hex')&&svg.querySelector('.overlays'))attached=attach(svg)
+}
+const app=document.getElementById('app')
+new MutationObserver(watch).observe(app,{childList:true,subtree:true})
+watch()

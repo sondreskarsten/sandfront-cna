@@ -1,0 +1,21 @@
+# Installed dependencies and local tools
+node_modules/
+__pycache__/
+*.py[cod]
+/theatre3d/.gis/
+/.claude/
+/.codex/
+/.env
+.env.*
+*.local
+*.pem
+*.key
+*.pfx
+Thumbs.db
+.DS_Store
+
+# The base Sandfront.zip is a checked input to theatre3d/package.py.
+/Sandfront-3D.zip
+/Sandfront-Rounds.zip
+/Sandfront-SELPHY*.zip
+/Sandfront-Print/studio/*build.js

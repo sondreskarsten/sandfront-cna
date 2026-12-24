@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 62 54">
+ <defs><clipPath id="sun"><circle cx="33" cy="25" r="23"/></clipPath></defs>
+ <g fill="#f8bc50">
+  <path clip-path="url(#sun)" d="M6 0h55v21H6zm0 23h55v5H6zm0 7h55v4H6zm0 6h55v3H6z"/>
+  <path fill="#202922" d="M-1 39Q16 29 29 36 44 27 59 34L60 44Q48 55 35 45T-1 44Z"/>
+  <path d="M0 42Q16 29 36 41T62 41Q52 52 35 47T0 46ZM32 37Q50 29 62 37 50 44 32 37ZM10 49Q20 45 32 50L42 52Q27 55 10 49Z"/>
+  <g fill="#202922" stroke="#202922" stroke-width=".6">
+   <path d="M23 39Q23 25 31 14 25 26 27 40Z"/>
+   <path d="M30 16Q21 9 15 20L19 17 19 19 23 16 24 17Q27 15 30 16M30 16Q21 6 25 3L27 8 28 6 30 12M30 16Q25 8 13 11L19 13 20 12 21 14 26 14Z"/>
+   <path d="M30 16Q35 8 45 15L40 15 39 14 39 16Q35 14 30 16M30 16Q38 15 39 24L37 21 36 22 35 19 34 20Z M30 16Q29 6 39 5L35 8 36 9Z"/>
+  </g>
+ </g>
+</svg>

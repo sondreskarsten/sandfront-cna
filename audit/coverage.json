@@ -1,0 +1,203 @@
+{
+  "video": "1FnyNfSdzEE",
+  "title": "The 1,500 Hour Board Game",
+  "creator": "Valefisk",
+  "duration": 25513,
+  "language": "en",
+  "kind": "asr",
+  "chapters": [
+    {
+      "name": "Intro",
+      "start": 0,
+      "lines": [
+        1,
+        30
+      ],
+      "first": "0:00:04",
+      "last": "0:03:53",
+      "words": 673
+    },
+    {
+      "name": "Richard Berg's Inferno",
+      "start": 240,
+      "lines": [
+        31,
+        199
+      ],
+      "first": "0:04:23",
+      "last": "0:24:56",
+      "words": 3982
+    },
+    {
+      "name": "The Definition of Insanity",
+      "start": 1500,
+      "lines": [
+        200,
+        388
+      ],
+      "first": "0:25:09",
+      "last": "0:47:16",
+      "words": 4400
+    },
+    {
+      "name": "The Meat.",
+      "start": 2845,
+      "lines": [
+        389,
+        580
+      ],
+      "first": "0:47:41",
+      "last": "1:12:13",
+      "words": 4886
+    },
+    {
+      "name": "Game Setup and Initiative",
+      "start": 4341,
+      "lines": [
+        581,
+        654
+      ],
+      "first": "1:12:27",
+      "last": "1:21:34",
+      "words": 1996
+    },
+    {
+      "name": "Strategic Air",
+      "start": 4904,
+      "lines": [
+        655,
+        725
+      ],
+      "first": "1:21:58",
+      "last": "1:31:12",
+      "words": 1843
+    },
+    {
+      "name": "Naval Convoys, Store Expenditure",
+      "start": 5480,
+      "lines": [
+        726,
+        999
+      ],
+      "first": "1:31:21",
+      "last": "2:06:56",
+      "words": 6978
+    },
+    {
+      "name": "Initiative, Weather",
+      "start": 7619,
+      "lines": [
+        1000,
+        1072
+      ],
+      "first": "2:07:08",
+      "last": "2:16:46",
+      "words": 2010
+    },
+    {
+      "name": "Organisation.",
+      "start": 8212,
+      "lines": [
+        1073,
+        1655
+      ],
+      "first": "2:16:54",
+      "last": "3:30:31",
+      "words": 14308
+    },
+    {
+      "name": "Naval Convoy Arrival, Commonwealth Fleet",
+      "start": 12640,
+      "lines": [
+        1656,
+        1800
+      ],
+      "first": "3:30:48",
+      "last": "3:49:38",
+      "words": 3872
+    },
+    {
+      "name": "Land Support Air Phase",
+      "start": 13788,
+      "lines": [
+        1801,
+        2136
+      ],
+      "first": "3:49:53",
+      "last": "4:32:25",
+      "words": 8396
+    },
+    {
+      "name": "PRISON CELL",
+      "start": 16351,
+      "lines": [
+        2137,
+        3030
+      ],
+      "first": "4:32:31",
+      "last": "6:27:38",
+      "words": 23030
+    },
+    {
+      "name": "Op-Stage Wrap-Up",
+      "start": 23270,
+      "lines": [
+        3031,
+        3095
+      ],
+      "first": "6:28:05",
+      "last": "6:35:44",
+      "words": 1611
+    },
+    {
+      "name": "Stage 8",
+      "start": 23748,
+      "lines": [
+        3096,
+        3100
+      ],
+      "first": "6:35:51",
+      "last": "6:36:16",
+      "words": 112
+    },
+    {
+      "name": "End of Turn, Commandos",
+      "start": 23784,
+      "lines": [
+        3101,
+        3217
+      ],
+      "first": "6:36:31",
+      "last": "6:51:12",
+      "words": 2913
+    },
+    {
+      "name": "How to Play the Campaign for North Africa",
+      "start": 24681,
+      "lines": [
+        3218,
+        3267
+      ],
+      "first": "6:51:58",
+      "last": "6:58:22",
+      "words": 1349
+    },
+    {
+      "name": "End of the Line.",
+      "start": 25108,
+      "lines": [
+        3268,
+        3320
+      ],
+      "first": "6:58:49",
+      "last": "7:05:08",
+      "words": 1265
+    }
+  ],
+  "errata": "https://docs.google.com/document/d/e/2PACX-1vQH5CTMboN5vgIyFM82dY8ZCrOuql1uDGY3XefA3p_7QxDRGpQ1eljKoSAJ_qXun7xB7fC4ccObPjhi/pub",
+  "count": 3320,
+  "first": "0:00:04",
+  "last": "7:05:08",
+  "method": "YouTube official Show transcript UI / Chrome",
+  "maxGap": 46
+}

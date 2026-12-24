@@ -1,0 +1,309 @@
+{
+ "game": "The Campaign for North Africa (SPI, 1979)",
+ "source": "https://archive.org/details/campaign-for-north-africa",
+ "note": "Sample covering sections 5 to 7. Rules are restated in our own words; numbers and case ids follow the rulebook.",
+ "sequence_of_play": {
+  "id": "5.2",
+  "page": [
+   11,
+   12
+  ],
+  "applies_to": "land game without air and logistics games",
+  "game_turn": [
+   {
+    "stage": "I",
+    "name": "Initiative determination",
+    "actor": "both",
+    "refs": [
+     "7.0"
+    ]
+   },
+   {
+    "stage": "II",
+    "name": "Naval convoy",
+    "phases": [
+     {
+      "id": "A",
+      "name": "Naval convoy schedule",
+      "actor": "both",
+      "does": [
+       "Axis plans cargoes and routes",
+       "Axis plans arrival of replacements from its replacement pool",
+       "Commonwealth reads its production table for replacement points due two turns ahead"
+      ],
+      "refs": [
+       "32.0",
+       "56.0"
+      ]
+     },
+     {
+      "id": "B",
+      "name": "Tactical shipping",
+      "actor": "both",
+      "does": [
+       "Plan cargo between African ports",
+       "Axis coastal ships are counters; Allied coastal shipping has no counters and is limited only by port capacity"
+      ]
+     }
+    ]
+   },
+   {
+    "stage": "III-V",
+    "name": "Operations stage",
+    "repeat": 3,
+    "phases": [
+     {
+      "id": "A",
+      "name": "Initiative declaration",
+      "actor": "initiative_holder",
+      "does": [
+       "Choose to be player A or player B for this stage"
+      ]
+     },
+     {
+      "id": "B",
+      "name": "Weather determination",
+      "actor": "initiative_holder",
+      "refs": [
+       "29.0"
+      ]
+     },
+     {
+      "id": "C",
+      "name": "Organization",
+      "actor": "both",
+      "segment_order": "any",
+      "segments": [
+       {
+        "id": 1,
+        "name": "Reorganization",
+        "does": [
+         "Attach or assign unassigned units, reinforcements, replacements and trucks",
+         "Detach units"
+        ]
+       },
+       {
+        "id": 2,
+        "name": "Construction",
+        "steps": [
+         "Complete finished work and update markers; those units may move",
+         "Note units starting or continuing work; no voluntary move for the rest of the stage except reaction"
+        ]
+       },
+       {
+        "id": 3,
+        "name": "Training",
+        "steps": [
+         "Complete training levels and apply morale effects",
+         "Note units starting or continuing training; no voluntary move for the rest of the stage except reaction"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "D",
+      "name": "Naval convoy arrival",
+      "actor": "both",
+      "does": [
+       "Place arriving reinforcements, replacement points and ammunition at their ports or entrance hexes"
+      ]
+     },
+     {
+      "id": "E",
+      "name": "Commonwealth fleet",
+      "actor": "commonwealth",
+      "segments": [
+       {
+        "id": 1,
+        "name": "Fleet assignment"
+       },
+       {
+        "id": 2,
+        "name": "Fleet repair"
+       }
+      ]
+     },
+     {
+      "id": "F",
+      "name": "Reserve designation",
+      "actor": "phasing",
+      "refs": [
+       "18.0"
+      ]
+     },
+     {
+      "id": "G",
+      "name": "Movement and combat",
+      "actor": "phasing",
+      "repeat": "as often as the phasing player wants, always all four segments",
+      "refs": [
+       "8.2"
+      ],
+      "segments": [
+       {
+        "id": 1,
+        "name": "Movement",
+        "excludes": [
+         "unattached trucks",
+         "tank recovery squadrons",
+         "units in reserve"
+        ],
+        "non_phasing_may": [
+         "react"
+        ]
+       },
+       {
+        "id": 2,
+        "name": "Breakdown determination",
+        "applies_to": "vehicles and motorized units of both sides",
+        "refs": [
+         "21.0"
+        ],
+        "flags": [
+         "F1"
+        ]
+       },
+       {
+        "id": 3,
+        "name": "Combat",
+        "refs": [
+         "11.0",
+         "12.0",
+         "13.0",
+         "14.0",
+         "15.0"
+        ],
+        "steps": [
+         {
+          "id": "a",
+          "name": "Position determination",
+          "actor": "both",
+          "applies_to": "gun and armor class units"
+         },
+         {
+          "id": "b",
+          "name": "Barrage",
+          "actor": "both",
+          "plot": "secret"
+         },
+         {
+          "id": "c",
+          "name": "Retreat before assault",
+          "actor": "non_phasing"
+         },
+         {
+          "id": "d",
+          "name": "Force assignment",
+          "actor": "both",
+          "plot": "secret",
+          "does": [
+           "Assign TOE strength points to anti-armor or close assault",
+           "Phasing player picks probes and withheld points without having to reveal them"
+          ]
+         },
+         {
+          "id": "e",
+          "name": "Anti-armor",
+          "actor": "both",
+          "resolution": "simultaneous",
+          "does": [
+           "Remove casualties",
+           "Place destroyed tank markers"
+          ]
+         },
+         {
+          "id": "f",
+          "name": "Close assault",
+          "actor": "phasing",
+          "resolution": "any order",
+          "does": [
+           "Announce after each assault whether it was a probe"
+          ]
+         }
+        ]
+       },
+       {
+        "id": 4,
+        "name": "Reserve release",
+        "actor": "phasing"
+       }
+      ]
+     },
+     {
+      "id": "H",
+      "name": "Truck convoy movement",
+      "actor": "phasing",
+      "applies_to": "unattached second and third line trucks, prisoners and guards"
+     },
+     {
+      "id": "J",
+      "name": "Commonwealth rail movement",
+      "actor": "phasing",
+      "condition": "phasing player is commonwealth",
+      "refs": [
+       "8.7"
+      ]
+     },
+     {
+      "id": "K",
+      "name": "Repair",
+      "actor": "phasing",
+      "segments": [
+       {
+        "id": 1,
+        "name": "Towing"
+       },
+       {
+        "id": 2,
+        "name": "Maintenance",
+        "condition": "vehicle not towed this phase"
+       }
+      ]
+     },
+     {
+      "id": "L",
+      "name": "Patrol",
+      "actor": "phasing",
+      "condition": "phasing player made no assault"
+     },
+     {
+      "id": "swap",
+      "name": "Player B carries out phases F to L as phasing player"
+     }
+    ]
+   }
+  ]
+ },
+ "tables_pending": [],
+ "headings": {"5.0": "Sequence of play", "5.2": "Game-turn sequence, land game (see sequence_of_play)", "6.1": "How capability points work", "6.2": "Cohesion", "7.0": "Initiative", "7.1": "How initiative works"},
+ "rules": [
+  {"id": "5.1", "page": 11, "title": "The game-turn", "text": "A game-turn is about one week and holds three operations stages of 2 to 3 days each. Both players complete one stage before the next begins.", "params": {"operations_stages_per_turn": 3}, "refs": []},
+  {"id": "6.0", "page": 12, "title": "Capability point system", "text": "Nearly every land unit action costs capability points (CP) measured against its allowance (CPA). A unit may overspend, at the cost of disorganization.", "params": {}, "refs": ["6.2"]},
+  {"id": "6.11", "page": 12, "text": "Each unit's CPA is on its OA sheet. Gun units printed with CPA 0 count as CPA 10 for everything but movement.", "params": {"zero_cpa_gun_effective_cpa": 10, "except": "movement"}, "refs": []},
+  {"id": "6.12", "page": 12, "text": "Every action costs CP as listed in the cost table, unless an exception is stated.", "params": {}, "refs": ["6.3"]},
+  {"id": "6.13", "page": 12, "text": "CPA is what a unit can spend in one operations stage without earning disorganization points.", "params": {"period": "operations_stage"}, "refs": ["6.2"]},
+  {"id": "6.14", "page": 12, "text": "The allowance covers both players' halves of the stage. CP spent retreating or reacting in the opponent's half count against it.", "params": {}, "refs": []},
+  {"id": "6.15", "page": 12, "text": "A parent formation has the lowest CPA among its component units.", "params": {"formation_cpa": "min(component_cpa)"}, "refs": []},
+  {"id": "6.16", "page": 12, "text": "Unspent CP are lost at the end of the stage and cannot be passed between units. Cohesion does carry over.", "params": {"cp_carry_over": false, "cp_transferable": false, "cohesion_carry_over": true}, "refs": ["6.17"]},
+  {"id": "6.17", "page": [12, 13], "text": "Infantry with basic CPA of 10 or less can be motorized by trucks and then uses the trucks' CPA. Anti-air units listed at CPA 0+ are motorized with one medium or heavy truck point per TOE strength point.", "params": {"infantry_max_basic_cpa": 10, "aa_truck_points_per_toe": 1, "aa_truck_types": ["medium", "heavy"]}, "refs": ["8.9"]},
+  {"id": "6.21", "page": 13, "text": "Each CP spent above CPA in a stage earns one disorganization point (DP). A unit losing 30% or more in a single close assault earns three DP; this applies to the parent formation and all its units.", "params": {"dp_per_excess_cp": 1, "heavy_loss_threshold": 0.3, "heavy_loss_dp": 3}, "refs": ["15.29"]},
+  {"id": "6.22", "page": 13, "text": "DP lower cohesion at once, one for one, and accumulate. An overspend made to assault is applied before that assault is resolved.", "params": {"cohesion_per_dp": -1, "timing": "immediate"}, "refs": ["6.23"]},
+  {"id": "6.23", "page": 13, "text": "Reorganization points (RP) raise cohesion at once, one for one, to a maximum of +10.", "params": {"cohesion_per_rp": 1, "cohesion_max": 10, "timing": "immediate"}, "refs": []},
+  {"id": "6.24", "page": 13, "text": "A unit spending no CP for a whole stage earns five RP, which cannot take it above 0; units in or giving training are excluded. A unit in a close assault that directly makes the defender vacate its hex earns three RP; reaction and retreat before assault do not count.", "params": {"idle_stage_rp": 5, "idle_stage_cohesion_cap": 0, "assault_vacated_hex_rp": 3}, "refs": ["17.3"], "flags": ["F2"]},
+  {"id": "6.25", "page": 13, "text": "In a close assault, positive cohesion may raise and negative cohesion may lower basic morale.", "params": {}, "refs": ["17.2"]},
+  {"id": "6.26", "page": 13, "text": "At cohesion -26 or worse a unit cannot move, attack or defend, and surrenders when any enemy combat unit moves adjacent. It can still refuel and it consumes stores and water. A single action may take it past -26.", "params": {"cohesion_collapse": -26}, "refs": []},
+  {"id": "6.27", "page": 13, "text": "When units with different cohesion fight in one close assault, use the level of the largest unit, measured by stacking points. If several tie for largest, average their levels and round to the nearest whole number.", "params": {"rounding": "nearest", "example": {"in": [-4, -1, 3], "out": -1}}, "refs": ["9.0"]},
+  {"id": "6.28", "page": 13, "text": "Inside a parent formation with mixed cohesion, the largest unit's level applies as in 6.27, resolving nested formations first.", "params": {}, "refs": ["6.27"]},
+  {"id": "6.29", "page": 13, "text": "Cohesion is still recorded separately for every unit.", "params": {}, "refs": ["6.27", "6.28"]},
+  {"id": "7.11", "page": 13, "text": "The initiative holder chooses to go first or last in each operations stage.", "params": {}, "refs": []},
+  {"id": "7.12", "page": 13, "text": "Initiative is settled once per game-turn and held for all three stages. The choice of order is made anew each stage.", "params": {"determined_per": "game_turn"}, "refs": []},
+  {"id": "7.13", "page": 13, "text": "Each side's initiative rating depends on the game-turn date.", "params": {}, "refs": ["7.2"]},
+  {"id": "7.14", "page": 13, "text": "Each player rolls one die and adds their rating. The higher total takes initiative; ties are rolled again.", "params": {"dice": "1d6", "formula": "roll + rating", "tie": "reroll"}, "refs": ["7.2"]},
+  {"id": "7.15", "page": 13, "text": "Initiative on a scenario's first game-turn is usually set by the scenario.", "params": {}, "refs": ["59.0"]},
+  {"id": "7.16", "page": 13, "text": "Player A goes first in a stage and player B goes last.", "params": {}, "refs": []}
+ ],
+ "flags": {
+  "F1": "The text of 5.2 G.2 cites case 2.10 for breakdown. Breakdown is section 21.0, so ref is set to 21.0. Needs confirmation.",
+  "F2": "6.24 cites 18.3 for training. Section 18 is reserve status and training is 17.3, so ref is set to 17.3. Needs confirmation."
+}
+}

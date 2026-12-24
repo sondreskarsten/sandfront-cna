@@ -1,0 +1,226 @@
+Subject: [PATCH] Check Tobruk, Alexandria and end-of-game supply
+
+Base: https://github.com/basmith7/cna-engine/tree/e6f2de4428b294604a456695cd4c7d6ed56231e1
+Data: https://github.com/basmith7/cna/tree/d4fae30aba400ea3a199aa20569b94c628dbb413
+
+Sources within that data revision:
+- rulings/R-101.md and data/scenarios/rommels-arrival.json, SPI 61.8.
+- rules/scenarios/40-el-alamein.md, SPI 63.91 and 63.92.
+- data/scenarios/the-last-chance.json, victory.notes and toe_on_sheet.
+- rules/50-stacking-and-zoc.md, SPI 9.22-24, 9.28, 9.4.
+- rulings/R-186.md, option 1 and decision, SPI 62.8 and 63.92.
+- data/scenarios/operation-crusader.json and the-long-retreat.json,
+  victory.points_supply.
+
+For 63.91 count formations as close assault does, including the 9.28
+reduction for shells. One brigade or two battalion equivalents suffice.
+R-186 option 1 explicitly requires every holder to pass the draw test.
+---
+diff --git a/crates/cna-game/src/combat/assault.rs b/crates/cna-game/src/combat/assault.rs
+index f666cc028cac42d88d4f95ef041e2d472cec4168..0827df1180b3957fceeb9b9d372e09d670622ebe 100644
+--- a/crates/cna-game/src/combat/assault.rs
++++ b/crates/cna-game/src/combat/assault.rs
+@@ -557,7 +557,7 @@ impl GameState {
+ 
+     /// `id`'s size as an index into `largest`'s names, or None for a
+     /// piece of no size.
+-    fn size_rank(&self, data: &Data, id: &PieceId) -> Option<usize> {
++    pub(crate) fn size_rank(&self, data: &Data, id: &PieceId) -> Option<usize> {
+         let p = &self.pieces[id];
+         if let Some(hq) = p.hex().and_then(|h| self.top_formation(p, h)) {
+             let unit = hq.id.unit().expect("an HQ comes from a sheet");
+diff --git a/crates/cna-game/src/victory.rs b/crates/cna-game/src/victory.rs
+index f90f3b777cc84882b9cf1dbe861355bf2fd54bc6..7b4d23b37c2a1aeb33137026ed039579dd1e7003 100644
+--- a/crates/cna-game/src/victory.rs
++++ b/crates/cna-game/src/victory.rs
+@@ -44,8 +44,8 @@ pub struct Scored {
+     /// The side whose combat units alone occupy any of its hexes.
+     pub holder: Option<Side>,
+     pub points: i32,
+-    /// The holder's units there, none of which passed the end-of-game
+-    /// supply test (64.73), so the place scored nothing.
++    /// The units whose failed supply tests kept this place from scoring.
++    /// One failure suffices under R-186's draw test. Elsewhere all must fail.
+     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+     pub unsupplied: Vec<PieceId>,
+ }
+@@ -154,6 +154,12 @@ pub fn evaluate(data: &Data, state: &GameState) -> VictoryReport {
+             }
+         }
+     }
++    // R-101 (61.8): if the Axis fails to hold Tobruk, the Commonwealth
++    // wins even if nobody holds it. Preserve higher levels and leave the
++    // occupation record factual. The scenario maps a plain win to tactical.
++    if data.slug() == "rommels-arrival" && report.axis.is_none() && report.cw.is_none() {
++        report.cw = Some(VictoryLevel::Tactical);
++    }
+     if report.axis.is_none()
+         && report.cw.is_none()
+         && let Some(t) = &victory.toe_on_sheet
+@@ -286,7 +292,11 @@ fn points(data: &Data, state: &GameState, victory: &Victory, report: &mut Victor
+                 }
+                 None => state.passes_end_supply(data, id),
+             };
+-            if !ids.iter().any(|id| passes(id)) {
++            // R-186 option 1 (62.8, 63.92): every holding combat unit
++            // must be able to draw. A route test or 64.73 needs only one.
++            if test.is_some_and(|t| t.draw) {
++                unsupplied = ids.into_iter().filter(|id| !passes(id)).cloned().collect();
++            } else if !ids.iter().any(|id| passes(id)) {
+                 unsupplied = ids.into_iter().cloned().collect();
+             }
+         }
+@@ -553,6 +563,35 @@ impl<'a> Tracer<'a> {
+             if holders.is_empty() {
+                 continue;
+             }
++            // 63.91: a brigade-equivalent in ONE Alexandria hex. Apply
++            // 9.28 as in close assault, counting each formation only once.
++            if self.data.slug() == "the-last-chance"
++                && self.side == Side::Axis
++                && level.level == VictoryLevel::Strategic
++            {
++                let mut seen = BTreeSet::new();
++                let mut battalions = 0;
++                for id in &holders {
++                    let p = &self.state.pieces[id];
++                    if let Some(hq) = self.state.top_formation(p, h)
++                        && !seen.insert(hq.id.clone())
++                    {
++                        continue;
++                    }
++                    // Company 0, battalion 1, brigade or larger enough alone.
++                    match self.state.size_rank(self.data, id) {
++                        Some(2..) => {
++                            battalions = 2;
++                            break;
++                        }
++                        Some(1) => battalions += 1,
++                        _ => {}
++                    }
++                }
++                if battalions < 2 {
++                    continue;
++                }
++            }
+             let mut supplied = false;
+             for id in holders {
+                 match &level.supply_trace {
+@@ -1235,6 +1274,117 @@ mod tests {
+         assert_eq!(scored(&dry), before);
+     }
+ 
++    #[test]
++    fn empty_tobruk_is_a_commonwealth_win_r_101() {
++        let data = Data::load("rommels-arrival").unwrap();
++        let mut state = crusader_set_up(&data);
++        for p in state.pieces.values_mut() {
++            p.location = Location::Eliminated;
++        }
++        let r = evaluate(&data, &state);
++        assert_eq!((r.axis, r.cw), (None, Some(VictoryLevel::Tactical)));
++        assert!(!condition(&r, Side::Cw, VictoryLevel::Tactical, "tobruk").met);
++        let axis = state
++            .pieces
++            .values()
++            .find(|p| p.side == Side::Axis && state.is_combatant(p))
++            .unwrap()
++            .id
++            .clone();
++        let port = data.map.place("tobruk").unwrap().hex.clone();
++        state.put(&axis, Location::Hex(port));
++        let r = evaluate(&data, &state);
++        assert_eq!((r.axis, r.cw), (Some(VictoryLevel::Tactical), None));
++    }
++
++    #[test]
++    fn alexandria_requires_a_brigade_in_one_hex_63_91() {
++        use cna_data::characteristics::Equivalent;
++        let data = Data::load("the-last-chance").unwrap();
++        let mut state = crusader_set_up(&data);
++        for p in state.pieces.values_mut() {
++            p.location = Location::Eliminated;
++        }
++        let units: Vec<_> = state
++            .pieces
++            .values()
++            .filter(|p| p.side == Side::Axis && state.is_combatant(p))
++            .filter(|p| p.equivalent == Some(Equivalent::Battalion))
++            .filter(|p| p.toe >= 5 && !state.is_shell(&data, &p.id))
++            .map(|p| p.id.clone())
++            .take(2)
++            .collect();
++        state.put(&units[0], Location::Hex(hex("E3613")));
++        state.put(&units[1], Location::Hex(hex("E3714")));
++        let r = evaluate(&data, &state);
++        assert_eq!(r.axis, Some(VictoryLevel::Tactical));
++        assert!(r.points.is_some());
++        state.put(&units[1], Location::Hex(hex("E3613")));
++        let r = evaluate(&data, &state);
++        assert_eq!(r.axis, Some(VictoryLevel::Strategic));
++        assert!(r.points.is_none());
++        // A battalion reduced to a shell counts as a company (9.28).
++        state.pieces.get_mut(&units[1]).unwrap().toe = 1;
++        assert!(state.is_shell(&data, &units[1]));
++        let r = evaluate(&data, &state);
++        assert_eq!(r.axis, Some(VictoryLevel::Tactical));
++        assert!(r.points.is_some());
++    }
++
++    fn mixed_supply(slug: &str, place: &str, road: &str, value: i32) {
++        let data = Data::load(slug).unwrap();
++        let mut state = crusader_set_up(&data);
++        for p in state.pieces.values_mut() {
++            p.location = Location::Eliminated;
++        }
++        let units: Vec<_> = state
++            .pieces
++            .values()
++            .filter(|p| p.side == Side::Axis && state.is_combatant(p))
++            .filter(|p| state.cpa(p).is_some_and(|c| c >= 10))
++            .map(|p| p.id.clone())
++            .take(2)
++            .collect();
++        let su = state
++            .pieces
++            .values()
++            .find(|p| p.side == Side::Axis && p.kind == PieceKind::SupplyUnit)
++            .unwrap()
++            .id
++            .clone();
++        let town = data.map.place(place).unwrap().hex.clone();
++        for id in &units {
++            state.put(id, Location::Hex(town.clone()));
++        }
++        // One immobile combatant can draw only on supply in its own hex.
++        state.pieces.get_mut(&units[1]).unwrap().cpa = None;
++        state.put(&su, Location::Hex(hex(road)));
++        state.pieces.get_mut(&su).unwrap().load = Some(crate::piece::Load { ammo: 5, fuel: 5 });
++        assert!(state.passes_end_supply(&data, &units[0]));
++        assert!(!state.passes_end_supply(&data, &units[1]));
++        let r = evaluate(&data, &state);
++        let held = r.scored.iter().find(|s| s.objective == place).unwrap();
++        assert_eq!(held.unsupplied, [units[1].clone()]);
++        assert_eq!(held.points, 0);
++        if slug == "the-long-retreat" {
++            assert_eq!(r.cw, Some(VictoryLevel::Tactical));
++        } else {
++            assert_eq!((r.axis, r.cw), (None, None));
++        }
++        state.put(&su, Location::Hex(town));
++        let r = evaluate(&data, &state);
++        let held = r.scored.iter().find(|s| s.objective == place).unwrap();
++        assert_eq!(held.points, value);
++        assert!(held.unsupplied.is_empty());
++        assert!(r.axis.is_some());
++    }
++
++    #[test]
++    fn one_unsupplied_holder_loses_the_place_r_186() {
++        mixed_supply("the-long-retreat", "mersa-matruh", "D3715", 1);
++        mixed_supply("operation-crusader", "tobruk", "C4708", 6);
++    }
++
+     #[test]
+     fn rommel_s_egyptian_hold_is_two_whole_villages_or_cities_r_187() {
+         let data = Data::load("rommels-arrival").unwrap();

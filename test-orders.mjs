@@ -1,0 +1,101 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import init,{Game} from './land/src/pkg/cna_web.js';
+import './land-orders.js';
+
+await init({module_or_path:readFileSync(new URL('./land/src/pkg/cna_web_bg.wasm',import.meta.url))});
+const {brief,candidates,choose,deploy}=globalThis.LandOrders;
+const read=g=>JSON.parse(g.view());
+function play(g,v,choice){
+  const result=JSON.parse(g.apply(v.to_act,JSON.stringify(choice.order)));
+  assert.ok(result.ok,JSON.stringify({scenario:v.scenario,clock:v.clock,id:choice.id,error:result.illegal}));
+}
+
+test('Every embedded scenario can finish deployment after one manual placement',()=>{
+  const scenarios=JSON.parse(Game.scenarios());
+  assert.equal(scenarios.length,9);
+  for(const {slug} of scenarios){
+    const game=Game.newGame(slug,7n);
+    try{
+      const v=read(game), choice=candidates(game,v)[0];
+      assert.ok(choice.order.place);
+      const {piece,hex}=choice.order.place;
+      if(slug==='grazianis-offensive') assert.equal(hex,'C4118');
+      play(game,v,choice);
+      let applied=0;
+      const onOrder=(side,order,events)=>{
+        assert.ok(['axis','cw'].includes(side));
+        assert.ok(order && Array.isArray(events));
+        applied++;
+      };
+      const {count,view}=deploy(game,read(game),onOrder);
+      assert.equal(count,applied);
+      assert.ok(count>0);
+      assert.equal(view.pieces[piece].location.hex,hex);
+      assert.equal(view.pending,null,slug);
+      assert.equal(view.clock.phase,'initiative-declaration');
+      assert.equal(deploy(game,view).count,0);
+    } finally {game.free()}
+  }
+});
+
+test('A single-side deployment stops at the seat change',()=>{
+  const game=Game.newGame('grazianis-offensive',8n);
+  try{
+    const v=read(game);
+    const {view}=deploy(game,v,null,v.to_act);
+    assert.notEqual(view.to_act,v.to_act);
+    assert.ok(view.pending['set-up']);
+  } finally {game.free()}
+});
+
+test('The current-side brief, legal orders and autoplay agree through an entire stage',()=>{
+  const game=Game.newGame('grazianis-offensive',7n);
+  const seen=new Set();
+  try{
+    let {view:v}=deploy(game);
+    for(let n=0;n<100 && v.clock.stage===1;n++){
+      const before=game.save();
+      const b=brief(game,v), a=candidates(game,v);
+      assert.equal(game.save(),before);
+      assert.equal(b.side,v.to_act);
+      assert.ok(a.length>0);
+      assert.equal(choose(game,v),a[0].id);
+      assert.equal(b.recommended,a[0].id);
+      assert.equal(Object.keys(b.legal).length,a.length);
+      assert.ok(JSON.stringify(b).length<3500);
+      for(const {id,description,order} of a){
+        assert.equal(description,b.legal[id]);
+        const trial=JSON.parse(game.preview(v.to_act,JSON.stringify(order)));
+        assert.ok(!trial.illegal,JSON.stringify({id,error:trial.illegal}));
+        if(trial.hidden==='sealed'){
+          const copy=Game.load(before);
+          try{play(copy,v,{id,order})}finally{copy.free()}
+        }
+      }
+      seen.add(b.pending || b.segment || b.phase);
+      play(game,v,a[0]);
+      v=read(game);
+    }
+    assert.equal(v.clock.stage,2);
+    for(const key of ['movement','assign-forces','barrage','close-assault']) assert.ok(seen.has(key),key);
+  } finally {game.free()}
+});
+
+test('Optional full two-seat run ends with an engine result and an empty legal list',
+  {skip:!process.env.LAND_LONG_TEST},()=>{
+    const game=Game.newGame('grazianis-offensive',7n);
+    try{
+      let {view}=deploy(game);
+      for(let i=0;i<1800 && !view.over;i++){
+        const choice=candidates(game,view)[0];
+        assert.ok(choice,JSON.stringify(view.clock));
+        play(game,view,choice);
+        view=read(game);
+      }
+      assert.ok(view.over);
+      assert.deepEqual(brief(game,view).legal,{});
+      assert.equal(choose(game,view),null);
+    }finally{game.free()}
+  });

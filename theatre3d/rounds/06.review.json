@@ -1,0 +1,5 @@
+{
+  "reviewed": "2026-12-24T00:54:07.407894+00:00",
+  "notes": "Matched zoom works at 3x on desktop and mobile. The symbol legend is legible. The export still ignores the selected site and layer choices, and the campaign and geographic views show settlement types inconsistently.",
+  "map": "918e6d24816b35aa4d175524145af99307927353f8ecc829cd53e65aad93d28a"
+}

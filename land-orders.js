@@ -1,0 +1,483 @@
+// Compact decision support for the local cna-web Game. The front end and
+// terminal share these suggestions. The engine owns validation and resolution.
+(() => {
+  'use strict';
+  const parse = JSON.parse, encode = JSON.stringify;
+  const at = p => p?.location?.hex;
+  const unit = p => p.kind === 'combat' || p.kind === 'hq';
+  const label = p => p?.abbreviation || p?.name || p?.id || '?';
+  const list = a => [...new Set(a)].slice(0, 5).join(', ');
+  const sample = a => [...new Set([a[0], a[Math.floor(a.length/2)], a.at(-1)].filter(Boolean))];
+  const cached = new WeakMap();
+  // Coordinates match the 33-column sheet seams used by land/src/geom.ts.
+  const coordinates = new Map();
+  function location(h) {
+    if (!coordinates.has(h)) {
+      const y = +h.slice(1,3), x = 33*(h.charCodeAt(0)-65) + +h.slice(3);
+      coordinates.set(h,[x - Math.ceil(y/2), y]);
+    }
+    return coordinates.get(h);
+  }
+  function distance(a,b) {
+    if (a===b) return 0;
+    if (!a || !b || a[0]==='M' || b[0]==='M') return 500;
+    const [x,y]=location(a), [u,v]=location(b);
+    return Math.max(Math.abs(x-u),Math.abs(y-v),Math.abs(x+y-u-v));
+  }
+  const nearest = (h,hexes) => {
+    let d=500;
+    for(const x of hexes) if((d=Math.min(d,distance(h,x)))===0) break;
+    return d;
+  };
+  const frontEast=['E3002','E2805','E2403'];
+  const approaches={
+    axis:['C4120','C3919','C3918','C3617','C4321','C4118','C3917','C4218','C4017','C4507','C4807','B4933','B4921','B5925','A4827','A1816'],
+    cw:['D3701','D3702','D3703','D3704','D3714','C4131','C3926','C3721','E3613','E3714']
+  };
+  function setupChoices(v,p,hexes){
+    const spec=p.location.pending, rule=spec.constraint || '';
+    const supply=p.kind.includes('supply'), own=Object.values(v.pieces).filter(q=>q.side===p.side&&at(q));
+    const taken=new Set(own.filter(q=>supply?q.kind.includes('supply'):q.kind===p.kind).map(at));
+    const waypoints=[...approaches[p.side]];
+    const alamein=v.scenario.endsWith('the-last-chance')||v.scenario.endsWith('the-long-retreat');
+    if(alamein) waypoints.unshift(...(p.side==='axis'?['D3033','D2833','D2633','D3131','D3028','D3714']:
+      /not within two/.test(rule)?['E3009','E3010']:frontEast));
+    if(/not within two/.test(rule)) waypoints.unshift('E3009','E3010');
+    if(/Italian infantry division/.test(rule)) waypoints.unshift(...own.filter(q=>q.kind==='hq'&&q.nation==='it'&&/Div/i.test(q.name)).map(at));
+    if(v.scenario.includes('rommel')||v.scenario.includes('fox')||v.scenario.includes('short-campaign'))
+      waypoints.unshift(...(p.side==='axis'?['A1816','A1716','A1715','A1714']:['A2021','A2629','A4827','B4921']));
+    if(v.scenario.includes('crusader')) waypoints.unshift(...(p.side==='axis'?['B4933','B4432']:['C3532','C3419','C3721']));
+    const legal=new Set(hexes);
+    const parent=at(v.pieces[p.parent]);
+    // "Together" blocks often contain three points. A hex already holding
+    // supply can accept the first and leave the last permanently stranded.
+    const priority=[parent,spec.within?.of,...waypoints].filter(h=>legal.has(h)&&
+      !(supply && spec.together && hexes.length>1 && taken.has(h)));
+    // Some placements have an additional prose constraint. Honour the
+    // printed limits when the engine's list admits them and show the text.
+    if(supply && !spec.together) priority.unshift(...priority.filter(h=>!taken.has(h)));
+    if(!priority.length && hexes.length>3){
+      const anchor=spec.within?.of || waypoints[0];
+      let best=Infinity, first;
+      for(const h of hexes) {
+        const d=distance(h,anchor)+(taken.has(h)?(spec.together?999:3):0);
+        if(d<best){best=d; first=h}
+      }
+      priority.push(first);
+    }
+    const answer=[...new Set([...priority,...sample(hexes)])].filter(h=>
+      !(supply && spec.together && hexes.length>1 && taken.has(h)));
+    return answer.slice(0,4);
+  }
+  // High-value locations from the scenario victory records, in priority
+  // order. The final report, including supply tests, is the engine's.
+  function objectives(v) {
+    const axis=v.to_act==='axis';
+    switch(v.scenario.replace(/^scenario:/,'')) {
+      case 'grazianis-offensive':
+        return axis ? ['C4131','C4021','C3019','C1014','D3714','C0127','E3613','E1730']
+          : ['C4021','C3922','C0127','C4321','C3019','C3618','C4807'];
+      case 'italian-campaign': return ['D3714','C4807','A4827','B5925','A2629','A2021','C1014','C0127'];
+      case 'rommels-arrival': return ['C4807','C4321','A4827','D3714'];
+      case 'operation-crusader': return ['C4807','C4321','C4021','C3922','C3019','C4131','C1014','C0127','C4020'];
+      case 'the-last-chance': return axis ? ['E3613','E3714','E3002'] : ['D3001','D3714','E3613'];
+      case 'the-long-retreat': return ['C4807','C4321','A4827','B5925','D3714','A1816','A2109'];
+      default: return ['C4807','C4321','D3714','A4827','C4131','C4021','B5925','C0127','C1014','B0513'];
+    }
+  }
+  function goal(v) {
+    const axis=v.to_act==='axis';
+    switch(v.scenario.replace(/^scenario:/,'')) {
+      case 'grazianis-offensive': return axis
+        ? 'Hold Sidi Barrani C4131, Sollum C4021, Fort Maddalena C3019 and Giarabub C1014 supplied from Tobruk. A supplied Alexandria or Cairo hex wins strategically.'
+        : 'Hold Sollum C4021, Halfaya C3922 and Siwa C0127. Supplied Tobruk C4807 wins strategically. Trace to Cairo or Alexandria.';
+      case 'rommels-arrival': return 'Secure Tobruk C4807, then Bardia C4321 and Benghazi A4827.';
+      case 'the-last-chance': return axis ? 'Take Alexandria E3613/E3714 with a brigade, else maximize land TOE on sheet E.'
+        : 'Deny Alexandria and push more TOE onto sheet D than Axis has on E.';
+      case 'the-long-retreat': return axis ? 'Hold supplied ports, especially Tobruk C4807, Bardia C4321 and Benghazi A4827.'
+        : 'Deny Axis supplied scoring positions, especially Tobruk C4807, Bardia C4321 and Benghazi A4827.';
+      case 'italian-campaign': return axis ? 'Hold supplied Mersa Matruh D3714 and Tobruk C4807. Protect the link to Nofilia.'
+        : 'Take supplied ports west to Benghazi A4827. Cut Axis routes to Nofilia.';
+      default: return 'Secure supplied objectives, especially Tobruk C4807 and Bardia C4321. Protect supply and preserve cohesion.';
+    }
+  }
+  function decision(game,v) {
+    const hit=cached.get(v);
+    if (hit?.game===game) return hit;
+    const side=v.to_act, clock=v.clock, phase=clock.phase, seg=clock.segment, pending=v.pending;
+    const entries=[], meta={};
+    const result={game,entries,meta};
+    cached.set(v,result);
+    if(v.over || !side) return result;
+    if(v.support){
+      const {phase,title,rule,commands,lines}=v.support
+      const positive=commands.filter(x=>x.priority>0), other=commands.filter(x=>!(x.priority>0))
+      const finish={id:'end',title:'Finish '+title.toLowerCase()}
+      // Keep the recommended order first while reserving space for distinct
+      // operations instead of presenting twelve near-identical deliveries.
+      const groups=new Map()
+      for(const x of commands){
+        const key=x.section||x.id.split(/[.-]/)[0]
+        if(!groups.has(key))groups.set(key,[])
+        groups.get(key).push(x)
+      }
+      const choices=[]
+      for(const x of [...positive.slice(0,5),finish,...Array.from(groups.values(),xs=>xs[0]),...positive,...other]){
+        if(!choices.includes(x))choices.push(x)
+        if(choices.length===12)break
+      }
+      if(commands.length>11)meta.sections=Object.fromEntries([...groups].slice(0,10).map(([key,xs])=>[key,xs.length]))
+      for(const x of choices)entries.push({id:'campaign-'+x.id,description:x.title+(x.detail?' · '+x.detail:''),order:{campaign:x.id}})
+      Object.assign(meta,{phase,turn:v.support.turn,stage:v.support.stage,segment:null,half:null,pending:null,rule,report:lines.slice(0,5),menuSize:commands.length})
+      return result
+    }
+    const pcs=Object.values(v.pieces);
+    const own=pcs.filter(p=>p.side===side), mine=own.filter(p=>at(p) && unit(p));
+    const theirs=pcs.filter(p=>p.side!==side && at(p) && unit(p));
+    const goals=objectives(v);
+    const friendly=new Set(mine.map(at)), enemies=[...new Set(theirs.map(at))];
+    const wanted=goals.filter(h=>!friendly.has(h));
+    const add=(id,description,order,priority=0)=>entries.push({id,description,order,priority});
+    const valid=order=>!parse(game.preview(side,encode(order))).illegal;
+    const check=(id,text,order,priority=0)=>{if(valid(order)) add(id,text,order,priority)};
+    const pass=(text='Finish this phase',priority=0)=>add('pass',text,'pass',priority);
+    const name=id=>label(v.pieces[id])==='?'?id:label(v.pieces[id]);
+    function setup(){
+      const waiting=own.filter(p=>p.location?.pending);
+      const q=v.motorisation_to_place?.[side]?.[0], w=v.work_options;
+      meta.setup={pieces:waiting.length,works:w?.required_left||0};
+      if(w?.may_pass) pass('Finish setup without optional works',10);
+      for(const p of waiting) {
+        const hexes=parse(game.placements(p.id));
+        if(!hexes.length) continue;
+        const constraint=p.location.pending.constraint;
+        if(constraint) meta.constraint=constraint;
+        const offered=setupChoices(v,p,hexes);
+        for(const h of offered) add('place-'+h,'Place '+name(p.id)+' at '+h,{place:{piece:p.id,hex:h}},5);
+        return;
+      }
+      if(q) {
+        for(const h of sample(q.hexes)) add('mot-'+h,'Place '+q.points+' motorisation at '+h,
+          {'place-motorisation':{hex:h,points:q.points}},4);
+        return;
+      }
+      if(w) for(const item of ['fortification','real-minefield','dummy-minefield']){
+        for(const h of sample(w[item]||[])) add(item+'-'+h,'Build '+item+' at '+h,{'place-work':{item,hex:h}},2);
+      }
+      if(!entries.length) check('pass','Complete setup','pass');
+    }
+    // Preview deliberately conceals even refusals while replies are sealed.
+    // Multiple firers can draw on the same ammunition. Validate only that
+    // joint payment using an opaque copy. Never expose its events or rolls.
+    function affordable(kind,key,rows,paid) {
+      const make=xs=>({[kind]:{[key]:xs}});
+      if(paid<2) return make(rows);
+      if(!game.constructor.load || !game.save) return make(rows.slice(0,1));
+      const saved=game.fork?null:game.save();
+      let trial=rows;
+      for(let i=0;i<3 && trial.length>1;i++){
+        const copy=game.fork?game.fork():game.constructor.load(saved);
+        try {
+          const {illegal}=parse(copy.apply(side,encode(make(trial))));
+          if(!illegal) return make(trial);
+          trial=trial.slice(0,Math.ceil(trial.length/2));
+        } finally { copy.free?.(); }
+      }
+      return make(trial.slice(0,1));
+    }
+    function sealed(){
+      const step=pending.sealed.step;
+      const opt=parse(game.sealedOptions(side)).ok[step];
+      if(step==='gun-positions'){
+        const forward=opt.guns.filter(g=>g.next_to_enemy).map(g=>g.piece);
+        if(forward.length) add('forward','Forward guns adjacent to enemy ('+forward.length+')',{[step]:{forward}},3);
+        add('back','Keep all guns back',{[step]:{forward:[]}});
+      } else if(step==='barrage'){
+        const fires=[], targeted=new Set();
+        let paid=0;
+        for(const f of opt.firers){
+          if(!f.points || f.ammo_short) continue;
+          const target=f.targets.find(id=>!id.startsWith('site:')&&!targeted.has(id));
+          if(!target) continue;
+          const points=f.ship_points?.[target]??f.points;
+          fires.push({piece:f.piece,target,points});
+          targeted.add(target);
+          if(f.ammo) paid++;
+        }
+        if(fires.length){
+          const order=affordable(step,'fires',fires,paid);
+          const used=order[step].fires;
+          add('fire','Fire '+used.length+' batteries at '+list(used.map(f=>name(f.target))),order,3);
+          if(used.length>1) add('first','Fire only '+name(fires[0].piece)+' at '+name(fires[0].target),{barrage:{fires:fires.slice(0,1)}},1);
+        }
+        add('hold','Hold fire',{barrage:{fires:[]}});
+        const locations=new Set()
+        for(const f of opt.firers)for(const target of f.targets){
+          if(f.ammo_short||locations.size>=5||!target.startsWith('site:')||locations.has(target))continue
+          locations.add(target)
+          const [,h,kind]=target.split(':')
+          const points=f.ship_points?.[target]??f.points
+          add('site-'+locations.size,'Fire '+name(f.piece)+' at '+kind+' in '+h,{barrage:{fires:[{piece:f.piece,target,points}]}},-1)
+        }
+      } else {
+        const assignments=[], anti=[], phasing=opt.phasing;
+        let paid=0;
+        const counts=new Map();
+        for(const u of opt.units) for(const t of u.close_assault_targets)
+          counts.set(t,(counts.get(t)||0)+u.points);
+        for(const u of opt.units){
+          if(!u.points) continue;
+          const {piece,points}=u;
+          const aa=u.anti_armour_targets[0];
+          const armour=(phasing ? !!aa : u.anti_armour)&&(u.anti_max??points)>0;
+          const close=[...u.close_assault_targets].sort((a,b)=>counts.get(b)-counts.get(a))[0];
+          const assault=(!phasing || (close && !u.ammo_short))&&(u.close_max??points)>0;
+          const alloc=(target,amount)=>phasing?[{target,points:amount}]:[{points:amount}];
+          const ca={piece,close_assault:alloc(close,u.close_max??points)};
+          const atGun={piece,anti_armour:alloc(aa,u.anti_max??points)};
+          if(assault){ assignments.push(ca); if(v.combined||phasing && u.ammo) paid++; }
+          else if(armour){assignments.push(atGun);if(v.combined)paid++}
+          if(armour) anti.push(atGun);
+        }
+        if(assignments.length){
+          const order=affordable(step,'assignments',assignments,paid);
+          const a=order[step].assignments;
+          const hexes=a.map(x=>x.close_assault?.[0]?.target||x.anti_armour?.[0]?.target).filter(Boolean);
+          add('commit',(phasing?'Attack '+list(hexes):'Defend')+' with '+a.length+' units',order,3);
+        }
+        if(anti.length) add('armour','Anti-armour fire only, '+anti.length+' units',affordable(step,'assignments',anti,v.combined?anti.length:0),1);
+        add('withhold','Withhold forces, risking retreat',{[step]:{assignments:[]}});
+      }
+    }
+    // Reachable is the engine's legal overlay, including release and fuel
+    // for voluntary moves. Fuel for reactions is only quoted, so check it.
+    function reach(ids,purpose) {
+      return parse(game.reachable(side,encode(ids),purpose)).ok||[];
+    }
+    function retreat(p) {
+      const paths=reach(p.pieces,'forced-retreat').sort((a,b)=>a.short-b.short || a.dp-b.dp ||
+        nearest(b.hex,enemies)-nearest(a.hex,enemies) || a.cp-b.cp);
+      meta.retreat={reason:p.reason,from:p.from,hexes:p.hexes};
+      for(const r of paths.slice(0,4))
+        add('retreat-'+r.hex,'Fall back to '+r.hex+(r.short?' ('+r.short+' short)':''),{retreat:{path:r.path}},3);
+      check('pass','Stand, accepting losses or surrender','pass');
+    }
+    function movement(purpose,excess=null) {
+      const react=purpose==='react', withdraw=purpose==='retreat-before-assault', rail=purpose==='rail';
+      const moved=new Set(v.moved), continuing=new Set(v.continuing);
+      const children=new Set(mine.map(p=>p.attached_to).filter(Boolean));
+      const scored=(h)=>nearest(h,wanted.length?wanted:goals);
+      const fronts=new Map();
+      function contact(h){
+        if(!fronts.has(h)) fronts.set(h,nearest(h,enemies));
+        return fronts.get(h);
+      }
+      const pool=react ? pending.reaction.eligible.map(id=>v.pieces[id]).filter(Boolean) : mine;
+      const available=pool.filter(p=>at(p) && !p.attached_to && (!p.garrison_of || excess) && p.status!=='in-training'
+        && (p.kind!=='hq' || children.has(p.id))
+        && (purpose!=='move' || (excess ? at(p)===excess : !moved.has(p.id) && (!v.cycle || continuing.has(p.id)))))
+        .map(p=>{
+          const h=at(p), d=contact(h);
+          const mobility=p.kind==='hq'?0:parseInt(p.cpa)||0;
+          const cost=(d===1 && !withdraw ? 8 : 0)+d+scored(h)*0.65+
+            (goals.includes(h) && !withdraw?10:0)+(mobility>35?3:0)-(p.kind==='hq'?2:0);
+          return {p,h,cost};
+        }).sort((a,b)=>a.cost-b.cost);
+      const advanced=mine.filter(p=>moved.has(p.id)&&!p.attached_to).length;
+      const auto=purpose==='move' && (excess || (advanced<3 && !v.cycle));
+      if(purpose==='move' && !auto) return;
+      let asked=0, offered=0;
+      const origins=new Set();
+      for(const {p,h} of available){
+        if((origins.has(h)&&!excess) || (withdraw && contact(h)>2)) continue;
+        origins.add(h);
+        if(++asked>5 || offered>=2) break;
+        const ids=[p.id];
+        const options=reach(ids,purpose);
+        const ranked=[];
+        for(const r of options){
+          if(!r.path.length || r.hex===h || friendly.has(r.hex)) continue;
+          if(purpose==='move' && r.may_be_interrupted && r.path.some(x=>friendly.has(x))) continue;
+          if(!withdraw && !excess && r.dp>3) continue;
+          const progress=scored(h)-scored(r.hex);
+          const near=contact(r.hex);
+          const rating=withdraw ? near*2-r.dp-r.cp/10 :
+            progress*2+(contact(h)-near)*0.65+(goals.includes(r.hex)?7:0)+
+            (near===1?1:0)-r.dp*3-r.cp/12-(r.may_be_interrupted?1:0);
+          ranked.push({r,rating});
+        }
+        ranked.sort((a,b)=>b.rating-a.rating);
+        let shown=0;
+        for(const {r,rating} of ranked.slice(0,4)){
+          const order={[purpose]:{pieces:ids,path:r.path}};
+          if((react || withdraw) && r.fuel && !valid(order)) continue;
+          const desc=name(p.id)+' '+h+' → '+r.hex+' '+r.cp+' CP'+(r.dp?' +'+r.dp+' DP':'')+
+            (r.fuel?' '+r.fuel+' fuel':'')+(r.ends_in_zoc?' ZOC':'')+(r.may_be_interrupted?' interruptible':'');
+          add(purpose+'-'+asked+'-'+r.hex,desc,order,auto && rating>0 && contact(h)>1 ? 4+rating/100 : -2);
+          if(++shown===3) break;
+        }
+        if(shown) offered++;
+      }
+      if(react || withdraw) pass(react?'Decline reaction':'Keep positions');
+    }
+    function optional(){
+      for(const pick of (v.withdrawal_pick_options||[]).slice(0,2)){
+        if(pick.picked?.length) continue;
+        const pieces=pick.candidates.slice(0,pick.count);
+        if(pieces.length===pick.count) add('withdraw-'+pick.fills,'Withdraw '+list(pieces.map(name)),
+          {'pick-withdrawal':{fills:pick.fills,pieces}},8);
+      }
+      for(const raid of (v.raids||[]).slice(0,5))
+        add('raid-'+raid.id,raid.title+' · '+raid.detail,{raid:raid.id},raid.priority??1)
+      if(phase==='organisation'){
+        for(const [i,o] of (v.parent_shifts||[]).slice(0,2).entries())
+          check('parent-'+i,'Reassign '+name(o.piece)+' to '+(o.to?name(o.to):'independent'),{'shift-parent':o},-1);
+        if(v.chariot_raid_plannable) add('chariot','Plan Alexandria raid','plan-chariot-raid',1);
+        for(const [i,p] of mine.filter(p=>p.kind==='combat' && p.toe && p.toe>(p.motorised||0) &&
+          (v.motorisation?.[side]?.[at(p)]||0)>=p.toe && parseInt(p.cpa)<=10).slice(0,2).entries())
+          check('motor-'+i,'Motorise '+label(p)+' at '+at(p),{'attach-motorisation':{piece:p.id}},-1);
+      }
+      if(phase==='cw-fleet' && v.station_options?.ships.length){
+        const ship=v.station_options.ships[0];
+        for(const h of sample(v.station_options.hexes))
+          add('station-'+h,'Station '+name(ship)+' at '+h,{station:{ship,hex:h}},-1);
+      }
+      if(phase==='reserve-designation' || seg==='reserve-release'){
+        const releasing=seg==='reserve-release';
+        const key=releasing?'release-reserve':'designate-reserve';
+        for(const [i,p] of mine.filter(p=>!p.attached_to && !p.garrison_of && !!p.reserve===releasing).slice(0,2).entries())
+          check('reserve-'+i,(releasing?'Release ':'Reserve ')+label(p)+' '+at(p),{[key]:{pieces:[p.id]}},-1);
+      }
+      if(phase==='repair'){
+        let i=0;
+        for(const {hex,weapon} of (v.facility_repairs||[]).slice(0,2))
+          check('facility-'+i++,'Repair '+weapon+' at '+hex,{'facility-repair':{hex,weapon}},2);
+        for(const {hex,weapon,points} of (v.destroyed_tank_repairs||[]).slice(0,2))
+          check('tanks-'+i++,'Restore '+points+' '+weapon+' at '+hex,{'repair-destroyed-tanks':{hex,weapon,points}},2);
+        for(const [hex,wrecks] of Object.entries(v.broken_down||{})){
+          if(i>=5) break;
+          const w=wrecks.find(x=>x.side===side);
+          if(w) check('fix-'+i++,'Repair '+w.weapon+' at '+hex,{repair:{hex,weapon:w.weapon}},1);
+        }
+      }
+      if(phase==='patrol') for(const [i,p] of (v.patrol_options||[]).slice(0,2).entries()){
+        const target=p.targets[0];
+        if(target && p.points) add('patrol-'+i,'Patrol '+target+' from '+p.hex,{patrol:{sources:[[p.piece,1]],target}},-1);
+      }
+    }
+    if(pending?.['set-up']) setup();
+    else if(pending?.sealed) sealed();
+    else if(pending?.['declare-zoc']){
+      const hexes=pending['declare-zoc'].hexes;
+      add('exert','Exert control from '+list(hexes),{'declare-zoc':{exerting:hexes}},3);
+      add('decline','Exert no control',{'declare-zoc':{exerting:[]}});
+    }
+    else if(pending?.['forced-retreat']) retreat(pending['forced-retreat']);
+    else if(pending?.reaction) movement('react');
+    else if(pending?.['retreat-before-assault']) movement('retreat-before-assault');
+    else if(phase==='initiative-declaration') {
+      for(const player_a of [side,side==='axis'?'cw':'axis'])
+        add('first-'+player_a,player_a+' moves first',{'declare-initiative':{player_a}});
+    } else {
+      optional();
+      if(phase==='movement-combat'){
+        const end=parse(game.preview(side,encode('end-segment')));
+        if(seg==='movement') movement('move',end.illegal?.reason.match(/^[A-E]\d{4}/)?.[0]);
+        if(seg==='close-assault'){
+          for(const h of (v.assaults_to_resolve||[]).slice(0,8))
+            add('assault-'+h,'Resolve assault on '+h,{assault:{target:h}},6);
+          for(const [i,o] of (v.anti_armour_releases||[]).slice(0,2).entries())
+            check('release-'+i,'Commit '+name(o.piece)+' to '+o.target,{'release-anti-armour':o},7);
+        }
+        check('pass',seg==='close-assault'?'Finish assaults':'Finish movement and combat','pass');
+        if(!end.illegal) add('end',seg==='reserve-release'?'Start another movement cycle':'End '+seg+' segment','end-segment',-1);
+      } else {
+        if(phase==='rail') movement('rail');
+        pass();
+      }
+    }
+    if(v.combined && pending?.sealed && entries.length>1){
+      const saved=game.fork?null:game.save()
+      for(let i=entries.length-1;i>=0;i--){
+        const trial=game.fork?game.fork():game.constructor.load(saved)
+        try{
+          if(parse(trial.apply(side,encode(entries[i].order))).illegal)entries.splice(i,1)
+        }finally{trial.free()}
+      }
+    }
+    entries.sort((a,b)=>b.priority-a.priority);
+    for(const e of entries) delete e.priority;
+    return result;
+  }
+  const read=game=>parse(game.view());
+  function candidates(game,v=read(game)) { return decision(game,v).entries; }
+  function choose(game,v=read(game)) { return candidates(game,v)[0]?.id??null; }
+  function brief(game,v=read(game)) {
+    const {entries,meta}=decision(game,v);
+    const legal=Object.fromEntries(entries.map(e=>[e.id,e.description]));
+    const {game_turn:turn,stage,phase,half,segment}=v.clock;
+    const result={scenario:v.scenario,side:v.to_act,turn,stage,phase,half,segment,
+      pending:v.pending?.sealed?.step||Object.keys(v.pending||{})[0]||null};
+    if(v.over) return {...result,over:{axis:v.over.axis,cw:v.over.cw,points:v.over.points},legal};
+    if(v.combined)result.rules='combined'
+    if(v.field){
+      const units=Object.values(v.field.units)
+      result.readiness={dry:units.filter(x=>x.dry>0).length,short:units.filter(x=>x.short>0).length,
+        pinned:v.field.pins.filter(id=>v.pieces[id]?.side===v.to_act).length,
+        air:v.field.markers.reduce((n,m)=>n+(m.air||0),0),trucks:v.field.markers.reduce((n,m)=>n+(m.truck||0),0)}
+    }
+    const forces=Object.values(v.pieces).filter(p=>p.kind==='combat' && at(p));
+    const held=new Map(forces.map(p=>[at(p),p.side]));
+    const objectivesBySide=Object.fromEntries(objectives(v).map(h=>[h,held.get(h)||'-']));
+    return {...result,goal:goal(v),occupied:objectivesBySide,weather:v.weather,...meta,
+      recommended:entries[0]?.id??null,legal};
+  }
+  // Finish from the current deployment, including a partly hand-placed one.
+  // A full view regenerates every available works hex (several thousand on
+  // the last two scenarios). Reuse that list between orders. Each placement
+  // still goes through the real engine; a stale offer is simply skipped.
+  function deploy(game,view=read(game),onOrder=null,sideOnly=null) {
+    let count=0;
+    while(view.pending?.['set-up'] && (!sideOnly || view.to_act===sideOnly)){
+      const start=count, side=view.to_act;
+      let ended=false;
+      function issue(order){
+        if(ended) return false;
+        const response=parse(game.apply(side,encode(order)));
+        if(response.illegal) return false;
+        count++;
+        ended=response.ok.includes('set-up-complete');
+        if(onOrder) onOrder(side,order,response.ok);
+        return true;
+      }
+      // Own placements are the only projected values used by setupChoices.
+      const workView={...view,pieces:{...view.pieces}};
+      for(const p of Object.values(view.pieces)){
+        if(ended) break;
+        if(p.side!==side || !p.location?.pending) continue;
+        const choices=setupChoices(workView,p,parse(game.placements(p.id)));
+        for(const hex of choices) if(issue({place:{piece:p.id,hex}})){
+          workView.pieces[p.id]={...p,location:{hex}};
+          break;
+        }
+      }
+      for(const q of view.motorisation_to_place?.[side]||[]){
+        if(!issue({'place-motorisation':{hex:q.hexes[0],points:q.points}})) break;
+      }
+      const w=view.work_options;
+      if(w && !ended && !(w.may_pass && issue('pass'))){
+        let left=w.required_left;
+        for(const item of ['fortification','real-minefield','dummy-minefield']){
+          for(const hex of w[item]||[]){
+            if(!left || ended) break;
+            if(issue({'place-work':{item,hex}})) left--;
+          }
+        }
+      }
+      if(count===start && !issue('pass')) throw Error('No automatic setup choice for '+side+'. Review remaining placements.');
+      view=read(game);
+    }
+    return {view,count};
+  }
+  globalThis.LandOrders=Object.freeze({brief,candidates,choose,deploy});
+})();
