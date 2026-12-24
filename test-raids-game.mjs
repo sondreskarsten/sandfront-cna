@@ -196,7 +196,7 @@ test('Invalid ledgers fail validation and empty legacy state loads',()=>{
 })
 
 test('Real LRDG in Rommel’s Arrival reveals itself, spends native CP and damages a controlled dump through a save',()=>{
-  const g=Game.combinedGame('rommels-arrival',7n)
+  let g=Game.combinedGame('rommels-arrival',7n)
   const view=()=>JSON.parse(g.view())
   try{
     LandOrders.deploy(g)
@@ -211,7 +211,10 @@ test('Real LRDG in Rommel’s Arrival reveals itself, spends native CP and damag
     assert.equal(site,'B0513')
     assert.ok(p.hidden)
     g.state.logistics.axis.dumps[site]=stock()
-    g.state.rng=1
+    const fixture=JSON.parse(g.save())
+    fixture.sandfront.rng=1
+    g.free()
+    g=Game.load(JSON.stringify(fixture))
     const order={raid:view().raids.find(o=>o.hex===site&&o.id.includes('.dump.')).id}
     const before=g.save()
     assert.ok(!JSON.parse(g.apply('axis',JSON.stringify(order))).ok)

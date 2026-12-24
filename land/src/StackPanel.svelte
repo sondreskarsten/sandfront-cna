@@ -135,7 +135,7 @@
       <p class="prisoners side-{p.side}" data-testid="ship" data-ship={p.id}>{label(p).long} · {sideName(p.side)} warship at sea{view.fleet?.[p.id]?.fired ? " · fired" : ""}</p>
     {/each}
     {#if pieces.length === 0 && ships.length === 0}
-      <p class="empty">Nothing here.</p>
+      <p class="empty">No counters here.</p>
     {:else if pieces.length > 0}
       <ol>
         {#each nested(pieces) as { piece: p, depth } (p.id)}

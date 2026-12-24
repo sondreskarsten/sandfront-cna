@@ -124,7 +124,7 @@
   let report=$state.raw<Situation|null>(null)
   function fieldReport(){
     if(!(engine instanceof LocalEngine)||!view?.field||busy)return
-    report=(engine.game as unknown as {situation:()=>Situation}).situation()
+    report=engine.game.situation?.() ?? null
   }
   function commanders(){
     if(chapter>=0)return

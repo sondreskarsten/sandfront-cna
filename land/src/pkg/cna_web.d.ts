@@ -16,6 +16,12 @@ export class Game {
      */
     apply(side: string, order_json: string): string;
     barrageUnit(side: string, target: string): string | undefined;
+    campaignCount(): number;
+    campaignRecord(side: string, order: string, raid: boolean): void;
+    campaignRoll(max: number): number;
+    campaignSave(modules: string): string;
+    campaignStatus(): string;
+    campaignWindow(start: boolean): void;
     static combinedGame(slug: string, seed: bigint): Game;
     fork(): Game;
     /**
@@ -93,6 +99,12 @@ export interface InitOutput {
     readonly game_airLandable: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly game_apply: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly game_barrageUnit: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly game_campaignCount: (a: number) => [number, number, number];
+    readonly game_campaignRecord: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
+    readonly game_campaignRoll: (a: number, b: number) => [number, number, number];
+    readonly game_campaignSave: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly game_campaignStatus: (a: number) => [number, number, number, number];
+    readonly game_campaignWindow: (a: number, b: number) => [number, number];
     readonly game_combinedGame: (a: number, b: number, c: bigint) => [number, number, number];
     readonly game_fork: (a: number) => number;
     readonly game_fuelSources: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];

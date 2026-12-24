@@ -1,6 +1,5 @@
-// Combined campaign. The WebAssembly game owns the board, ground orders,
-// casualties and victory. This controller owns the air/sea/supply sequence.
-// The two are saved together, leaving the native RNG's full 64-bit seed intact.
+// The native command clock suspends land play, sequences support windows,
+// records orders and draws the v1 dice. Modules still resolve their effects here.
 (() => {
 'use strict'
 const {parse, stringify:json}=JSON
@@ -22,10 +21,6 @@ const phases={
  convoy:['logistics','Truck transport','53.0','Dispatch cargo to the front and manage transport.'],
  maintenance:['air','Aircraft maintenance','38.0','Check returns and prepare your air groups for the next turn.']
 }
-const groups={'grazianis-offensive':1,'italian-campaign':1,'campaign-game':1,
- 'rommels-arrival':2,'desert-fox-campaign':2,'short-campaign-game':2,'operation-crusader':3,
- 'the-last-chance':4,'the-long-retreat':4}
-const usesProduction=slug=>['short-campaign-game','campaign-game','desert-fox-campaign'].includes(slug)
 const lastTurn={'operation-crusader':65,'the-long-retreat':110,'italian-campaign':20}
 const sides=['axis','cw']
 const at=p=>p?.location?.hex
@@ -37,10 +32,6 @@ const training={
    summary:c=>globalThis.SandProduction.trainingSummary(c)
 }
 const mod=name=>({training,works:globalThis.SandWorks,air:globalThis.SandAir,logistics:globalThis.SandLogistics,production:globalThis.SandProduction,convoys:globalThis.SandConvoys})[name]
-function seedOf(seed){
- const n=BigInt(seed)
- return Number(BigInt.asUintN(32,n^(n>>32n)^0x31d46f72n))||1
-}
 function units(view,ids) {
  const all=new Set(ids), children=Object.values(view.pieces).filter(p=>p.attached_to)
  let n
@@ -52,29 +43,19 @@ function units(view,ids) {
 }
 function bind(Native,map){
  return class CampaignGame {
-  constructor(raw,state){this.raw=raw;this.state=state;this._view=null;this.report=[];this.effects=[]}
+  constructor(raw,state){this.raw=raw;this.state=state;this.refreshCommand();this._view=null;this.report=[];this.effects=[]}
   static newGame(...args){return Native.newGame(...args)}
   static combinedGame(scenario,seed){
     const raw=Native.combinedGame(scenario,seed)
-    return new this(raw,{version:1,scenario,group:groups[scenario],rng:seedOf(seed),queue:[],actions:[],pins:[],ready:false})
+    return new this(raw,{scenario,pins:[],ready:false})
   }
   static scenarios(){return Native.scenarios()}
   static rulesCommit(){return Native.rulesCommit()}
   static load(snapshot){
     const head=parse(snapshot),data=head.sandfront
     if(!data && !head.combined)return Native.load(snapshot)
-    check(head.combined===true && head.modules.abstract_supply===false && data?.version===1 &&
-      data.scenario===head.scenario && groups[head.scenario]===data.group,'This campaign does not match the combined rules.')
-    check(Number.isInteger(data.rng)&&data.rng>0&&data.rng<=4294967295&&Array.isArray(data.pins)&&
-      Array.isArray(data.actions)&&Array.isArray(data.queue)&&data.queue.length<=12,'Invalid campaign state.')
-    check(typeof data.ready==='boolean' && data.ready===(!head.pending?.['set-up']),'Invalid deployment status.')
-    for(const item of data.queue)check(!!item&&Object.hasOwn(phases,item.phase)&&sides.includes(item.side)
-     && Number.isSafeInteger(item.turn)&&item.turn>0&&item.turn<=111&&[1,2,3].includes(item.stage),'Invalid campaign sequence.')
-    check(data.ready || !data.queue.length,'Incomplete deployment cannot issue missions.')
+    check(head.combined===true && data?.version===1 && Array.isArray(data.pins),'Invalid campaign state.')
     if(data.ready)for(const key of ['air','logistics','convoys'])check(mod(key).validate(data[key])!==false,'Invalid '+key+' record.')
-    if(data.ready&&usesProduction(data.scenario)){
-      check(data.production&&mod('production').validate(data.production)!==false,'Invalid production record.')
-    }
     if(data.ready){
       mod('works').validate(data.works??=[])
       data.training??={}
@@ -82,9 +63,21 @@ function bind(Native,map){
       check(globalThis.SandRaids?.validate(data.raids)!==false,'Invalid raid record.')
       mod('production').validateTraining?.(data.training)
     }
-    const game=new this(Native.load(snapshot),data)
-    try{if(data.ready){game.sync();game.presentation()}return game}
-    catch(e){game.free();throw e}
+    const raw=Native.load(snapshot)
+    try{
+      const {version,group,queue,actions,rng,...modules}=data
+      const game=new this(raw,modules)
+      if(data.ready){
+        check(game.production===!!data.production,'Invalid production record.')
+        if(game.production)check(mod('production').validate(data.production)!==false,'Invalid production record.')
+        game.sync();game.presentation()
+      }
+      return game
+    }catch(e){raw.free();throw e}
+  }
+  refreshCommand(){
+    const {queue,group,production}=parse(this.raw.campaignStatus())
+    this.state.group=group;this.state.queue=queue;this.production=production
   }
   free(){this.raw.free();this._view=null}
   logSize(){return this.raw.logSize()}
@@ -95,17 +88,13 @@ function bind(Native,map){
     g.risk=this.risk;g.sent=this.sent
     return g
   }
-  snapshot(){
-    const result=structuredClone({...this.state,actions:null})
-    result.actions=this.state.actions
-    return result
-  }
+  snapshot(){return structuredClone(this.state)}
   get current(){return this.state.queue[0]}
   get board(){return this._view??=mod('works').network(parse(this.raw.view()),map)}
-  get ply(){return this.state.actions.length}
+  get ply(){return this.raw.campaignCount()}
   save(){
-    const s=this.raw.save()
-    return '{"sandfront":'+json(this.state)+','+s.slice(1)
+    const {group,queue,scenario,...modules}=this.state
+    return this.raw.campaignSave(json(modules))
   }
   ctx(custom={}){
     const self=this, s=this.state, view=this.board,c=view.clock
@@ -116,11 +105,7 @@ function bind(Native,map){
       raidAllowed(id,cp){return self.raw.raidAllowed(id,cp)},
       raidGuard(h,side){return self.raw.raidGuard(h,side)},
       worksAllowed(h,side=ctx.side){return self.raw.worksAllowed(h,side)},
-      roll(max=6){
-        check(Number.isSafeInteger(max)&&max>0,'Invalid die')
-        let x=s.rng;x^=x<<13;x^=x>>>17;x^=x<<5;s.rng=x>>>0
-        return 1+Math.floor(s.rng*max/4294967296)
-      },
+      roll(max=6){return self.raw.campaignRoll(max)},
       emit(text){self.report.push({campaign:String(text)})},
       effect(effect){
         const {piece,kind,amount=1}=effect
@@ -204,14 +189,10 @@ function bind(Native,map){
       this.sent=ledger;this.risk=risk;this._view=null
     }
   }
-  enqueue(phase,order=sides,clock=this.board.clock){
-    for(const [i,side] of order.entries())
-      this.state.queue.push({phase,turn:clock.game_turn,stage:clock.stage,side,lastSide:i===order.length-1,started:false})
-  }
   setup(){
     const s=this.state
     for(const k of ['air','logistics','convoys'])s[k]=mod(k).create(this.ctx({side:'axis',phase:'setup'}))
-    if(usesProduction(s.scenario))s.production=mod('production').create(this.ctx({side:'axis',phase:'setup'}))
+    if(this.production)s.production=mod('production').create(this.ctx({side:'axis',phase:'setup'}))
     s.works=[];s.training={};s.raids={}
     s.ready=true
     this.flush();this.sync()
@@ -232,24 +213,6 @@ function bind(Native,map){
         this.flush()
       }
       s.pins=[]
-      if(a&&a.game_turn!==c.game_turn)this.enqueue('maintenance',sides,a)
-      if(first||c.stage===1){
-        this.enqueue('strategic-air')
-        if(s.production)this.enqueue('production')
-        this.enqueue('convoys');this.enqueue('stores')
-      }
-    }
-    if(c.phase==='organisation'&&a?.phase!=='organisation'){
-      if(s.production)this.enqueue('replacement')
-      this.enqueue('training',['cw']);this.enqueue('logistics');this.enqueue('works');this.enqueue('harbour')
-    }
-    if(a?.phase==='organisation'&&c.phase!=='organisation')this.enqueue('arrivals')
-    if(c.phase==='reserve-designation'&&c.half==='A'&&a?.phase!==c.phase)this.enqueue('air')
-    if(c.phase==='repair'&&a?.phase!==c.phase)this.enqueue('truck-repair',[this.board.to_act])
-    if(c.phase==='truck-convoy'&&a?.phase!==c.phase){
-      this.enqueue('convoy',[this.board.to_act])
-      if(s.production)this.enqueue('drafts',[this.board.to_act])
-      if(this.board.to_act==='axis')this.enqueue('coastal',['axis'])
     }
     this.advance()
   }
@@ -265,16 +228,17 @@ function bind(Native,map){
     return opts.slice().sort((a,b)=>(b.priority||0)-(a.priority||0))
   }
   advance(){
+    this.refreshCommand()
     // Skipped phases still receive their mandatory bookkeeping.
     while(this.current){
       const item=this.current,m=mod(phases[item.phase][0])
       if(!item.started){
         if(item.phase==='arrivals'&&(this.state.production||mod('production').trainingOptions))mod('production').arrivals(this.ctx())
         if(item.phase==='logistics')mod('air').deliver?.(this.ctx())
-        m.begin?.(this.ctx());item.started=true;this.flush()
+        m.begin?.(this.ctx());this.raw.campaignWindow(true);this.refreshCommand();this.flush()
       }
       if(this.choices().length)break
-      m.finish?.(this.ctx());this.flush();this.state.queue.shift()
+      m.finish?.(this.ctx());this.flush();this.raw.campaignWindow(false);this.refreshCommand()
     }
     this.sync()
   }
@@ -333,6 +297,17 @@ function bind(Native,map){
   }
   // Deliberately generated only on request. A model can query a small page
   // of a single roster without receiving the opponent's stock or orders.
+  coastal(){
+    // Only the acting Axis commander can request this projection. Never
+    // expose either side's orders or allow the renderer to mutate a port.
+    const side=this.current?.side||this.board.to_act
+    if(side!=='axis'||this.board.over||!this.state.ready)return null
+    const {ships,ports}=this.state.convoys
+    return structuredClone({
+      ships:ships.map(({id,hex,kind,cp,amount,to,remaining,travelled})=>({id,hex,kind,cp,amount,to,remaining,travelled})),
+      ports:ports.map(({name,hex,hexes,owner,max,damage,blocked,mines,tons,used})=>({name,hex,hexes,owner,max,damage,blocked,mines,tons,used}))
+    })
+  }
   situation(){
     const v=this.board,side=this.current?.side||v.to_act,s=this.state
     check(side&&s.ready&&!v.over,'Field reports require an active combined game after deployment.')
@@ -554,15 +529,16 @@ function bind(Native,map){
       if(item){
         const m=mod(phases[item.phase][0]),ctx=this.ctx()
         if(order.campaign==='end'){
-          m.finish?.(ctx);this.state.queue.shift()
+          m.finish?.(ctx)
         }else m.act(ctx,order.campaign)
-        this.state.actions=[...this.state.actions,[snapshot.logSize(),side,item.phase,order.campaign]]
+        this.raw.campaignRecord(side,order.campaign,false)
+        this.refreshCommand()
         this.flush();this.advance()
         if(!this.report.length)this.report.push({campaign:phases[item.phase][1]+(order.campaign==='end'?' complete.':' · Orders recorded.')})
       }else if(order?.raid){
         if(!this.raids().some(o=>o.id===order.raid))return bad('Choose a current raid.','27.5')
         globalThis.SandRaids.act(this.ctx({side}),order.raid)
-        this.state.actions=[...this.state.actions,[snapshot.logSize(),side,'raid',order.raid]]
+        this.raw.campaignRecord(side,order.raid,true)
         this.flush();this.sync()
       }else{
         const before=this.board,ctx=this.ctx({side})

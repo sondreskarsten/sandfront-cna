@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 import './engine.js'
 
 const { Sand } = globalThis
-const staticFiles = new Set(['theatre3d/land-client.js','theatre3d/index.html','theatre3d/layer.css','theatre3d/atlas.css','theatre3d/hex-panel.css','theatre3d/world.css','theatre3d/service.css','theatre3d/view.js',
+const staticFiles = new Set(['theatre3d/index.html','theatre3d/layer.css','theatre3d/atlas.css','theatre3d/hex-panel.css','theatre3d/world.css','theatre3d/service.css','theatre3d/view.js',
   'index.html', 'style.css', 'ui.js', 'engine.js', 'advisor.js', 'terrain.js',
   'art.js', 'rules.js', 'favicon.svg', 'AGENT_PLAY.md', 'README.md',
   'history.js', 'theatre.js', 'theatre.css', 'gazala.png', 'classic.html',

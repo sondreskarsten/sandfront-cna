@@ -19,3 +19,5 @@ Thumbs.db
 /Sandfront-Rounds.zip
 /Sandfront-SELPHY*.zip
 /Sandfront-Print/studio/*build.js
+
+/target/

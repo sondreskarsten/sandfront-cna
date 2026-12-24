@@ -1,0 +1,15 @@
+[workspace]
+resolver = "3"
+members = ["crates/cna-data", "crates/cna-rules", "crates/cna-game", "crates/cna-web", "crates/cna-embed"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+json-patch = "4"
+anyhow = "1"
+rand_chacha = "0.3"
+rand_core = "0.6"

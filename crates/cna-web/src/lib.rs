@@ -1,0 +1,176 @@
+//! `cna-game` for the browser. Every scenario's data is compiled in
+//! (`cna-embed`), the API is plain JSON over Rust (`api`), and the
+//! `wasm-bindgen` `Game` below only passes strings through, so the
+//! native tests and the page see byte-identical output.
+
+pub mod api;
+
+use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = console, js_name = error)]
+    fn report_panic(message: &str);
+}
+
+#[wasm_bindgen(start)]
+pub fn init_diagnostics() {
+    std::panic::set_hook(Box::new(|info| report_panic(&info.to_string())));
+}
+
+/// An `anyhow` error with its full context chain, as JS sees it.
+fn js(e: anyhow::Error) -> JsError {
+    JsError::new(&format!("{e:#}"))
+}
+
+/// One game of a scenario, driven by JSON strings.
+#[wasm_bindgen]
+pub struct Game(api::Game);
+
+#[wasm_bindgen]
+impl Game {
+    #[wasm_bindgen(js_name = combinedGame)]
+    pub fn combined(slug:&str, seed:u64)->Result<Game,JsError>{
+        api::Game::combined(slug,seed).map(Game).map_err(js)
+    }
+    #[wasm_bindgen(js_name=airLandable)]
+    pub fn air_landable(&self,piece:&str,hex:&str,drop:bool)->Result<bool,JsError>{self.0.air_landable(piece,hex,drop).map_err(js)}
+    #[wasm_bindgen(js_name=worksAllowed)]
+    pub fn works_allowed(&self,hex:&str,side:&str)->Result<bool,JsError>{self.0.works_allowed(hex,side).map_err(js)}
+    #[wasm_bindgen(js_name=raidAllowed)]
+    pub fn raid_allowed(&self,id:&str,cp:u32)->bool{self.0.raid_allowed(id,cp)}
+    #[wasm_bindgen(js_name=raidGuard)]
+    pub fn raid_guard(&self,h:&str,side:&str)->Result<i32,JsError>{self.0.raid_guard(h,side).map_err(js)}
+    #[wasm_bindgen(js_name=barrageUnit)]
+    pub fn barrage_unit(&self,side:&str,target:&str)->Result<Option<String>,JsError>{
+        self.0.barrage_unit(side,target).map_err(js)
+    }
+    #[wasm_bindgen(js_name = campaignStatus)]
+    pub fn campaign_status(&self) -> Result<String, JsError> {
+        self.0.campaign_status().map_err(js)
+    }
+    #[wasm_bindgen(js_name = campaignCount)]
+    pub fn campaign_count(&self) -> Result<usize, JsError> {
+        self.0.campaign_count().map_err(js)
+    }
+    #[wasm_bindgen(js_name = campaignRoll)]
+    pub fn campaign_roll(&mut self, max: f64) -> Result<f64, JsError> {
+        self.0.campaign_roll(max).map_err(js)
+    }
+    #[wasm_bindgen(js_name = campaignWindow)]
+    pub fn campaign_window(&mut self, start: bool) -> Result<(), JsError> {
+        self.0.campaign_window(start).map_err(js)
+    }
+    #[wasm_bindgen(js_name = campaignRecord)]
+    pub fn campaign_record(&mut self, side: &str, order: &str, raid: bool) -> Result<(), JsError> {
+        self.0.campaign_record(side, order, raid).map_err(js)
+    }
+    #[wasm_bindgen(js_name = campaignSave)]
+    pub fn campaign_save(&self, modules: &str) -> Result<String, JsError> {
+        self.0.campaign_save(modules).map_err(js)
+    }
+    #[wasm_bindgen(js_name=logSize)]
+    pub fn log_size(&self)->usize{self.0.log_size()}
+    pub fn fork(&self)->Game {Game(self.0.clone())}
+    pub fn ledger(&mut self,raw:&str)->Result<(),JsError>{self.0.ledger(raw).map_err(js)}
+    #[wasm_bindgen(js_name = resolveSupport)]
+    pub fn resolve_support(&mut self,raw:&str)->Result<String,JsError>{
+        self.0.resolve_support(raw).map_err(js)
+    }
+
+    /// A new game of `scenario` (a slug from `scenarios()`) with this
+    /// RNG seed.
+    #[wasm_bindgen(js_name = newGame)]
+    pub fn new_game(scenario: &str, seed: u64) -> Result<Game, JsError> {
+        api::Game::new(scenario, seed).map(Game).map_err(js)
+    }
+
+    /// The scenarios a new game can start, as `[{slug, name}]` JSON.
+    pub fn scenarios() -> Result<String, JsError> {
+        let v: Vec<_> = cna_embed::scenarios()
+            .map_err(js)?
+            .into_iter()
+            .map(|(slug, name)| serde_json::json!({ "slug": slug, "name": name }))
+            .collect();
+        Ok(serde_json::to_string(&v)?)
+    }
+
+    /// A game from the JSON `save()` wrote; throws if its scenario is not
+    /// embedded or it is of another `vendor/cna` commit.
+    pub fn load(json: &str) -> Result<Game, JsError> {
+        api::Game::load(json).map(Game).map_err(js)
+    }
+
+    /// The state as JSON: the save format.
+    pub fn save(&self) -> Result<String, JsError> {
+        self.0.save().map_err(js)
+    }
+
+    /// The state for drawing, as JSON (see `api::Game::view`).
+    pub fn view(&self) -> Result<String, JsError> {
+        let v = self.0.view().map_err(js)?;
+        Ok(serde_json::to_string(&v)?)
+    }
+
+    /// The hexes a pending piece of the side setting up may be placed
+    /// on, as a JSON array of hex ids; `[]` for any other piece.
+    pub fn placements(&self, piece: &str) -> Result<String, JsError> {
+        let v = self.0.placements(piece).map_err(js)?;
+        Ok(serde_json::to_string(&v)?)
+    }
+
+    /// The hexes a stack of `side`'s (`pieces_json`, a JSON array of
+    /// piece ids) can end a move of `purpose` (`move`, `react`,
+    /// `retreat-before-assault`, `forced-retreat`) in, as
+    /// `{"ok": [Reach]}` or `{"illegal": {...}}` JSON (see
+    /// `api::Game::reachable`). Throws only on malformed input.
+    pub fn reachable(
+        &self,
+        side: &str,
+        pieces_json: &str,
+        purpose: &str,
+    ) -> Result<String, JsError> {
+        let v = self.0.reachable(side, pieces_json, purpose).map_err(js)?;
+        Ok(serde_json::to_string(&v)?)
+    }
+
+    /// The supply units that could pay a move's fuel, as a JSON array of
+    /// piece ids (see `api::Game::fuel_sources`). Throws only on
+    /// malformed input.
+    #[wasm_bindgen(js_name = fuelSources)]
+    pub fn fuel_sources(&self, side: &str, pieces_json: &str) -> Result<String, JsError> {
+        let v = self.0.fuel_sources(side, pieces_json).map_err(js)?;
+        Ok(serde_json::to_string(&v)?)
+    }
+
+    /// What `side` may answer the sealed step now pending with, as
+    /// `{"ok": SealedOptions}` or `{"illegal": {...}}` JSON (see
+    /// `api::Game::sealed_options`). Throws only on malformed input.
+    #[wasm_bindgen(js_name = sealedOptions)]
+    pub fn sealed_options(&self, side: &str) -> Result<String, JsError> {
+        let v = self.0.sealed_options(side).map_err(js)?;
+        Ok(serde_json::to_string(&v)?)
+    }
+
+    /// One order from `side` (`axis` / `cw`) as `Order` JSON; the answer
+    /// is `{"ok": [...]}` or `{"illegal": {...}}` JSON. Throws only on
+    /// malformed input.
+    pub fn apply(&mut self, side: &str, order_json: &str) -> Result<String, JsError> {
+        let v = self.0.apply(side, order_json).map_err(js)?;
+        Ok(serde_json::to_string(&v)?)
+    }
+
+    /// What `apply` would answer `order_json` from `side` with, the game
+    /// untouched (see `api::Game::preview`). Throws only on malformed
+    /// input.
+    pub fn preview(&self, side: &str, order_json: &str) -> Result<String, JsError> {
+        let v = self.0.preview(side, order_json).map_err(js)?;
+        Ok(serde_json::to_string(&v)?)
+    }
+
+    /// The `vendor/cna` commit the embedded data came from.
+    #[wasm_bindgen(js_name = rulesCommit)]
+    pub fn rules_commit() -> String {
+        cna_embed::RULES_COMMIT.to_owned()
+    }
+}

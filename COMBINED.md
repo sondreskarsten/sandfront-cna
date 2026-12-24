@@ -21,7 +21,7 @@ This is the default in [Sandfront](Sandfront.html) and [the terminal](AGENT_PLAY
 | Transport | After each side’s combat, issue truck orders, move trained replacements when available and arrange Axis coastal shipping. Pass the transport review to continue to rail, repair and patrol opportunities. |
 | Turn end | Resolve maintenance and advance to the next turn. The scenario deadline or automatic victory opens the score report. Check the result for each army. A side can finish with no victory level. The full campaign uses the engine’s names Tactical, Decisive and Strategic for the three §64.76 thresholds Marginal, Decisive and Smashing. |
 
-Empty windows close automatically. Scenarios that begin or end partway through a turn have shorter calendars. The engine resolves mandatory housekeeping even when no optional order is offered. The turn sequence and boundary choices are implemented in [campaign.js](campaign.js).
+Empty windows close automatically. Scenarios that begin or end partway through a turn have shorter calendars. The engine resolves mandatory housekeeping even when no optional order is offered. The [Rust command clock](crates/cna-game/src/command.rs) schedules decisions. [The campaign adapter](campaign.js) calls the support modules at each boundary.
 
 ## How the rules affect one another
 

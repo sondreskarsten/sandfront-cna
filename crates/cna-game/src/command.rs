@@ -1,0 +1,326 @@
+//! Combined operations' support clock. A support window suspends the land
+//! clock. It can have a different commander or even belong to the last turn.
+use crate::clock::{Clock, Half, Phase, Segment};
+use crate::state::{GameState, Pending};
+use anyhow::{Result, ensure, bail, Context};
+use cna_data::scenario::Side;
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Mission {
+    Training, Works, Production, Replacement, Drafts, StrategicAir, Convoys,
+    Stores, Logistics, Harbour, Coastal, Arrivals, Air, TruckRepair, Convoy,
+    Maintenance, Raid,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Window {
+    pub phase: Mission,
+    pub turn: u8,
+    pub stage: u8,
+    pub side: Side,
+    pub last_side: bool,
+    pub started: bool,
+}
+
+// The first number interleaves support actions with the existing land log.
+// History is shared by speculative forks until an action is committed.
+type Action = (usize, Side, Mission, String);
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Command {
+    version: u8,
+    scenario: String,
+    group: u8,
+    rng: u32,
+    pub queue: Vec<Window>,
+    #[serde(with = "history")]
+    actions: Arc<Vec<Action>>,
+    // Extension fields owned by the remaining modules, in v1 insertion order.
+    #[serde(skip)]
+    extension: Arc<String>,
+}
+
+mod history {
+    use super::*;
+    pub fn serialize<S: serde::Serializer>(v: &Arc<Vec<Action>>, s: S) -> Result<S::Ok, S::Error> {
+        v.as_ref().serialize(s)
+    }
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Arc<Vec<Action>>, D::Error> {
+        Vec::deserialize(d).map(Arc::new)
+    }
+}
+
+fn group(slug: &str) -> Result<u8> {
+    Ok(match slug {
+        "grazianis-offensive" | "italian-campaign" | "campaign-game" => 1,
+        "rommels-arrival" | "desert-fox-campaign" | "short-campaign-game" => 2,
+        "operation-crusader" => 3,
+        "the-last-chance" | "the-long-retreat" => 4,
+        _ => bail!("Unknown scenario {slug}"),
+    })
+}
+
+impl Command {
+    pub fn new(slug: &str, seed: u64) -> Result<Self> {
+        let rng = (seed ^ (seed >> 32) ^ 0x31d46f72) as u32;
+        Ok(Self {
+            version: 1, scenario: slug.into(), group: group(slug)?, rng: rng.max(1),
+            queue: vec![], actions: Arc::default(),
+            extension: Arc::new(r#"{"pins":[],"ready":false}"#.into()),
+        })
+    }
+
+    pub fn production(&self) -> bool {
+        matches!(self.scenario.as_str(), "campaign-game" | "short-campaign-game" | "desert-fox-campaign")
+    }
+
+    pub fn action_count(&self) -> usize { self.actions.len() }
+
+    pub fn status(&self) -> serde_json::Value {
+        serde_json::json!({"group": self.group, "queue": self.queue, "production": self.production()})
+    }
+
+    /// Keep the v1 support stream independent of the land game's ChaCha draws.
+    pub fn roll(&mut self, max: f64) -> Result<f64> {
+        ensure!(max >= 1. && max <= 9007199254740991. && max.fract() == 0., "Invalid die");
+        let mut x = self.rng;
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        self.rng = x;
+        Ok(1. + (f64::from(x) * max / 4294967296.).floor())
+    }
+
+    fn push(&mut self, phase: Mission, clock: Clock, sides: &[Side]) {
+        for (i, &side) in sides.iter().enumerate() {
+            self.queue.push(Window {
+                phase, turn: clock.game_turn, stage: clock.stage, side,
+                last_side: i + 1 == sides.len(), started: false,
+            });
+        }
+    }
+
+    pub(crate) fn advance(&mut self, before: Option<Clock>, now: Clock, actor: Option<Side>) {
+        use Mission::*;
+        use Side::*;
+        let both = &[Axis, Cw];
+        if before.is_none_or(|a| (a.game_turn, a.stage) != (now.game_turn, now.stage)) {
+            if let Some(a) = before.filter(|a| a.game_turn != now.game_turn) {
+                self.push(Maintenance, a, both);
+            }
+            if before.is_none() || now.stage == 1 {
+                self.push(StrategicAir, now, both);
+                if self.production() { self.push(Production, now, both); }
+                self.push(Convoys, now, both);
+                self.push(Stores, now, both);
+            }
+        }
+        if before.is_some_and(|a| a.phase == now.phase) { return; }
+        if before.is_some_and(|a| a.phase == Phase::Organisation) {
+            self.push(Arrivals, now, both);
+        }
+        match now.phase {
+            Phase::Organisation => {
+                if self.production() { self.push(Replacement, now, both); }
+                self.push(Training, now, &[Cw]);
+                for m in [Logistics, Works, Harbour] { self.push(m, now, both); }
+            }
+            Phase::ReserveDesignation if now.half == Some(Half::A) => self.push(Air, now, both),
+            Phase::Repair | Phase::TruckConvoy => {
+                if let Some(side) = actor {
+                    if now.phase == Phase::Repair {
+                        self.push(TruckRepair, now, &[side]);
+                    } else {
+                        self.push(Convoy, now, &[side]);
+                        if self.production() { self.push(Drafts, now, &[side]); }
+                        if side == Axis { self.push(Coastal, now, &[Axis]); }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Mandatory entry and exit bookkeeping runs even without a legal choice.
+    pub fn window(&mut self, start: bool) -> Result<()> {
+        let current = self.queue.first_mut().context("No active support window")?;
+        ensure!(current.started != start, "Support window out of sequence");
+        if start { current.started = true; } else { self.queue.remove(0); }
+        Ok(())
+    }
+
+    pub fn save(&self, extension: Option<&str>) -> Result<String> {
+        let body = extension.unwrap_or(&self.extension);
+        let mut text = serde_json::to_string(self)?;
+        text.pop();
+        text.push(',');
+        text.push_str(body.strip_prefix('{').context("Expected module object")?);
+        Ok(text)
+    }
+}
+
+impl GameState {
+    pub fn command(&self) -> Result<&Command> {
+        self.command.as_ref().context("Not a combined game")
+    }
+
+    pub fn command_mut(&mut self) -> Result<&mut Command> {
+        self.command.as_mut().context("Not a combined game")
+    }
+
+    /// Record the intent only after the module has accepted its order. The
+    /// caller rolls the entire fork back on a later effect or transition error.
+    pub fn record_command(&mut self, side: Side, id: &str, raid: bool) -> Result<()> {
+        ensure!(!self.is_over() && !id.is_empty(), "Invalid campaign order");
+        let phase = if raid {
+            ensure!(self.command()?.queue.is_empty() && self.clock.segment == Some(Segment::Movement)
+                && self.to_act() == Some(side), "Raid outside movement");
+            Mission::Raid
+        } else {
+            let w = self.command()?.queue.first().context("Missing support window")?;
+            ensure!(w.started && side == w.side, "Wrong campaign commander");
+            w.phase
+        };
+        let index = self.log.len();
+        let cmd = self.command_mut()?;
+        Arc::make_mut(&mut cmd.actions).push((index, side, phase, id.into()));
+        if !raid && id == "end" { cmd.window(false)?; }
+        Ok(())
+    }
+
+    pub(crate) fn load_command(&mut self, json: &str) -> Result<()> {
+        #[derive(Deserialize)]
+        struct Envelope<'a> {
+            #[serde(borrow)]
+            sandfront: Option<&'a serde_json::value::RawValue>,
+        }
+        let raw = serde_json::from_str::<Envelope>(json)?.sandfront;
+        ensure!(self.combined == raw.is_some(), "Missing or unexpected campaign state");
+        let Some(raw) = raw else { return Ok(()); };
+        let mut cmd: Command = serde_json::from_str(raw.get()).context("Invalid campaign state")?;
+        ensure!(cmd.version == 1 && cmd.scenario == self.scenario && cmd.group == group(&self.scenario)?
+            && !self.modules.abstract_supply && !self.modules.pre_play_convoys, "Campaign rules mismatch");
+        ensure!(cmd.rng != 0 && cmd.queue.len() <= 12, "Invalid campaign state");
+        let deploying = matches!(self.pending, Some(Pending::SetUp { .. }));
+        ensure!(!(deploying || self.is_over()) || cmd.queue.is_empty(), "Inactive campaign queue");
+        for (i, w) in cmd.queue.iter().enumerate() {
+            ensure!((1..=111).contains(&w.turn) && (1..=3).contains(&w.stage)
+                && w.phase != Mission::Raid && (i == 0 || !w.started), "Invalid campaign sequence");
+        }
+        let mut previous = 0;
+        for (index, _, _, id) in cmd.actions.iter() {
+            ensure!((previous..=self.log.len()).contains(index) && !id.is_empty(), "Invalid campaign history");
+            previous = *index;
+        }
+        let body = serde_json::from_str::<Extension>(raw.get())?;
+        ensure!(body.ready == Some(!deploying), "Invalid deployment status");
+        cmd.extension = Arc::new(body.json);
+        self.command = Some(cmd);
+        Ok(())
+    }
+}
+
+// Parsing the extensions as raw JSON avoids normalising numbers, and avoids
+// reordering dynamic unit and hex keys. Both affect compatibility with v1.
+struct Extension { json: String, ready: Option<bool> }
+impl<'de> Deserialize<'de> for Extension {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        struct Fields;
+        impl<'de> serde::de::Visitor<'de> for Fields {
+            type Value = Extension;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("campaign extension fields")
+            }
+            fn visit_map<M: serde::de::MapAccess<'de>>(self, mut map: M) -> Result<Extension, M::Error> {
+                let mut json = String::from("{");
+                let mut ready = None;
+                while let Some((key, value)) = map.next_entry::<String, &'de serde_json::value::RawValue>()? {
+                    match key.as_str() {
+                        "version" | "scenario" | "group" | "rng" | "queue" | "actions" => continue,
+                        "ready" => ready = serde_json::from_str(value.get()).ok(),
+                        _ => {}
+                    }
+                    if json.len() != 1 { json.push(','); }
+                    json.push_str(&serde_json::to_string(&key).unwrap());
+                    json.push(':');
+                    json.push_str(value.get());
+                }
+                json.push('}');
+                Ok(Extension { json, ready })
+            }
+        }
+        d.deserialize_map(Fields)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn opens_in_order_and_keeps_maintenance_on_previous_clock() {
+        let mut cmd = Command::new("campaign-game", 7).unwrap();
+        let old = Clock { stage: 3, phase: Phase::Patrol, half: Some(Half::B), ..Clock::start(9) };
+        cmd.advance(Some(old), Clock::start(10), None);
+        assert_eq!(cmd.queue.len(), 10);
+        for (i, pair) in cmd.queue.chunks_exact(2).enumerate() {
+            use Mission::*;
+            assert_eq!(pair[0].phase, [Maintenance, StrategicAir, Production, Convoys, Stores][i]);
+            assert_eq!(pair[0].phase, pair[1].phase);
+            assert_eq!((pair[0].side, pair[1].side), (Side::Axis, Side::Cw));
+            assert!(!pair[0].last_side && pair[1].last_side);
+            assert_eq!((pair[0].turn, pair[0].stage), if i == 0 { (9, 3) } else { (10, 1) });
+        }
+        assert!(cmd.window(false).is_err());
+        cmd.window(true).unwrap();
+        assert!(cmd.window(true).is_err());
+        cmd.window(false).unwrap();
+        assert_eq!(cmd.queue.len(), 9);
+    }
+
+    #[test]
+    fn truck_windows_follow_the_acting_side() {
+        for side in [Side::Cw, Side::Axis] {
+            let mut cmd = Command::new("grazianis-offensive", 7).unwrap();
+            let now = Clock { phase: Phase::TruckConvoy, half: Some(Half::A), ..Clock::start(2) };
+            cmd.advance(Some(Clock::start(2)), now, Some(side));
+            assert_eq!(cmd.queue.len(), if side == Side::Axis { 2 } else { 1 });
+            assert!(cmd.queue.iter().all(|w| w.side == side && w.last_side));
+            assert_eq!(cmd.queue[0].phase, Mission::Convoy);
+            if side == Side::Axis { assert_eq!(cmd.queue[1].phase, Mission::Coastal); }
+        }
+    }
+
+    #[test]
+    fn v1_dice_forks_and_invalid_rolls_do_not_shift_results() {
+        let mut cmd = Command::new("campaign-game", 0x31d46f72).unwrap();
+        let mut fork = cmd.clone();
+        assert_eq!(cmd.rng, 1);
+        for bad in [0., 2.5, f64::NAN, f64::INFINITY] {
+            assert!(cmd.roll(bad).is_err());
+        }
+        for word in [270369u32, 67634689, 2647435461, 307599695] {
+            assert_eq!(cmd.roll(4294967296.).unwrap(), f64::from(word) + 1.);
+            assert_eq!(f64::from(cmd.rng) + 1., fork.roll(4294967296.).unwrap());
+        }
+    }
+
+    #[test]
+    fn v1_native_save_preserves_module_fields_and_blocks_ground_bypass() {
+        let data = crate::data::Data::load("grazianis-offensive").unwrap();
+        let input = std::fs::read_to_string(cna_data::repo_root().join("theatre3d/service-cargo.json")).unwrap();
+        let mut state = GameState::from_json(&input, &data).unwrap();
+        assert_eq!(state.to_json().unwrap(), input);
+        let order = state.log.last().unwrap().order.clone();
+        assert_eq!(state.apply(&data, Side::Axis, order).unwrap_err().case, "48.0");
+        assert!(state.record_command(Side::Cw, "end", false).is_err());
+        assert_eq!(state.to_json().unwrap(), input);
+        let frozen = state.clone();
+        state.record_command(Side::Axis, "discharge-A", false).unwrap();
+        assert_eq!(state.command().unwrap().action_count(), 34);
+        assert_eq!(frozen.command().unwrap().action_count(), 33);
+    }
+}

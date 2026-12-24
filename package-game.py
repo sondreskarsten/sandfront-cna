@@ -7,7 +7,11 @@ import tempfile
 import zipfile
 
 root = Path(__file__).resolve().parent
+dist = root/'target'/'distribution'
+dist.mkdir(parents=True,exist_ok=True)
 top = """
+build-engine.ps1 Cargo.toml Cargo.lock crates/LICENSE NOT_SIMULATED.md vendor/cna/REVISION
+RUST-INTEGRATION.md verify-rust.mjs tests/combined.mjs
 COMBINED.md AIR-GAME.md CONVOY-GAME.md PRODUCTION-GAME.md LOGISTICS-GAME.md
 campaign.js campaign-soak.mjs works-game.js WORKS-GAME.md raids-game.js RAIDS-GAME.md test-raids-game.mjs STORAGE.md test-storage.py test-operations.mjs test-accounting.mjs air-game.js convoy-game.js production-game.js logistics-game.js land/combined.patch
 test-campaign.mjs test-air-game.mjs test-convoy-game.mjs test-production-game.mjs test-logistics-game.mjs
@@ -26,7 +30,8 @@ land/tsconfig.json land/tsconfig.node.json land/vite.config.ts land/fixtures/gra
 land/dist/cna_web_bg.wasm land/dist/index.css land/dist/land.js
 """.split()
 files = {root / n for n in top}
-for pattern in ('fonts/*.woff2','fonts/*-LICENSE.txt','sandfront-rules/*.json',
+for pattern in ('theatre3d/service-*.json','crates/**/*.rs','crates/*/Cargo.toml','vendor/cna/rulings/*.md',
+                'tests/games/*','web/tests/fixtures/*','fonts/*.woff2','fonts/*-LICENSE.txt','sandfront-rules/*.json',
                 'vendor/cna/data/**/*.json','land/src/*.svelte','land/src/*.css',
                 'land/src/*.ts','land/src/pkg/cna_web*'):
     files.update(root.glob(pattern))
@@ -59,4 +64,4 @@ with tempfile.TemporaryDirectory(dir=root) as work:
         subprocess.run(['python','test-simulation.py'],cwd=target,check=True)
         subprocess.run(['python','test-finish.py'],cwd=target,check=True)
     print('Verified',len(files),'files,',archive.stat().st_size,'bytes, identical offline rebuild and working CLI')
-    archive.replace(root/'Sandfront.zip')
+    archive.replace(dist/'Sandfront.zip')

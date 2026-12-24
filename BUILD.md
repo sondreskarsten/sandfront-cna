@@ -21,32 +21,27 @@ Open [the local client](http://127.0.0.1:8765/). The server uses only the local 
 
 ## Rebuilding the rules engine
 
-This step is optional. Start with an unused checkout directory and Git, Rust 1.100.1 with the wasm32-unknown-unknown target, Cargo and wasm-bindgen-cli 0.2.130. The patches apply to [cna-engine e6f2de4](https://github.com/basmith7/cna-engine/tree/e6f2de4428b294604a456695cd4c7d6ed56231e1). Its submodule points to [CNA data d4fae30](https://github.com/basmith7/cna/tree/d4fae30aba400ea3a199aa20569b94c628dbb413). Keep this pin to preserve the save revision. The supplied JSON and the independently restated Living Rules are separate sources.
+On Windows with both npm dependency trees installed, run `./build-engine.ps1` to build Rust, generate bindings and refresh both offline games.
+
+The five engine crates now build directly from this checkout. The tested toolchain uses Rust 1.100.1, the wasm32-unknown-unknown target and wasm-bindgen-cli 0.2.130. The original patches are already applied. Keep the pinned data revision in `vendor/cna/REVISION` paired with its tables and map.
 
 ```powershell
-$game = (Get-Location).Path
-git clone https://github.com/basmith7/cna-engine.git ../sandfront-engine-build
-Push-Location ../sandfront-engine-build
-git checkout --detach e6f2de4428b294604a456695cd4c7d6ed56231e1
-git submodule update --init
-git -C vendor/cna rev-parse HEAD
-git apply "$game/land/victory.patch"
-git apply "$game/land/italian.patch"
-git apply "$game/land/calendar.patch"
-git apply "$game/land/combined.patch"
-cargo test --locked -p cna-game --lib victory
-cargo test --locked -p cna-data --lib weather::tests
+cargo test --locked -p cna-game --lib command::tests
+cargo test --locked -p cna-web --lib
+$cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME '.cargo' }
 $env:CARGO_PROFILE_RELEASE_OPT_LEVEL = 's'
 $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS = '16'
 $env:CARGO_PROFILE_RELEASE_DEBUG = 'false'
-$env:CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS = "--remap-path-prefix=$PWD=engine"
+$env:CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS = "--remap-path-prefix=$cargoHome=cargo --remap-path-prefix=$PWD=engine"
 cargo build --locked --release --target wasm32-unknown-unknown -p cna-web
-wasm-bindgen --target web --out-dir web/src/pkg target/wasm32-unknown-unknown/release/cna_web.wasm
-Copy-Item -Path web/src/pkg/cna_web* -Destination "$game/land/src/pkg" -Force
-Pop-Location
+wasm-bindgen --target web --out-dir land/src/pkg target/wasm32-unknown-unknown/release/cna_web.wasm
+npm.cmd --prefix land run build
+node bundle.mjs
+npm.cmd --prefix theatre3d ci
+node theatre3d/build.mjs
 ```
 
-Then rebuild the browser and offline client as above. [Coverage](LAND-COVERAGE.md) explains the scoring and weather choices. The calendar patch also logs WASM panics to the developer console. The prebuilt client includes the license notices for the pinned dependencies. Review them when updating dependencies.
+Install the land dependencies as described above before running Vite. See [Rust integration](RUST-INTEGRATION.md) for remaining module responsibilities, save compatibility and the comparison against the original game. Run `python package-game.py` followed by `python theatre3d/package.py` to create the new archives under `target/distribution/`. The root Sandfront.zip remains the original v1 comparison build.
 
 ## Tests
 
@@ -56,6 +51,7 @@ $env:LAND_BRIDGE_LONG_TEST = '1'
 $env:CAMPAIGN_LONG_TEST = '1'
 $env:COMBINED_BRIDGE_LONG_TEST = '1'
 node --test --test-concurrency=2 (Get-ChildItem -Filter 'test-*.mjs').Name
+node --test tests/combined.mjs
 node land-soak.mjs
 python test-simulation.py
 python test-browser.py
