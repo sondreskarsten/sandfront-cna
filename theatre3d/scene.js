@@ -214,12 +214,15 @@ export function openScene(board,svg,canvas,labels){
       const hex=ship.dataset.hex
       if(!field.has(hex))field.set(hex,{kind:'ship',color:0x25689d,hex})
     }
-    const support=new Map()
+    // A round badge of the board is hidden where a model stands for the
+    // same fact. The badge stays in the page and keeps its place.
+    const support=new Map(),badges=[],shown=new Set()
     if(figures)for(const mark of svg.querySelectorAll('.overlays g[transform] > circle[r="5.1"]')){
       const matrix=mark.parentElement.transform.baseVal.getItem(0).matrix
       const hex=centers.get(at(matrix.e-8,matrix.f+10))
       const symbol=mark.nextElementSibling?.getAttribute('d')||''
       const kind=symbol.startsWith('M-3-2.6h6')?'depot':symbol.startsWith('M-3.5-2h4')?'engineer':symbol.startsWith('M0-4L.9')?'air':null
+      if(hex&&kind)badges.push([hex,mark.parentElement])
       if(hex&&kind&&!field.has(hex))support.set(hex,kind)
     }
     let supportCount=0,works=0,stocks=0
@@ -260,30 +263,39 @@ export function openScene(board,svg,canvas,labels){
           :visual==='engineer'?model('lorry'+columns,()=>fieldwork('lorry',columns))
           :model('support-'+visual,()=>army(visual,0x476354,false))
         put(prop,x+(place?.28:0),z+(place?.31:.09),place?.51:.8,.15,.015)
-        supportCount++
+        supportCount++;shown.add(t.hex)
       }
       if(figures&&cell){
         // Fieldworks and stock stand around the formation, never under it.
         // Each is one fixed design; a dummy and a real one look the same.
+        // Each kind has its own place on a ring inside the hex, so two
+        // works never stand in each other or in the next hex.
         const ox=x+(place?.24:0),oz=z+(place?.26:.09)
         if(cell.fort){put(model('fort'+cell.fort,()=>fieldwork('fort',cell.fort)),ox,oz,place?.8:.95,0,.004);works++}
-        if(cell.mine){put(model('mines',()=>fieldwork('mines')),x-.32,z+.5,.72,.2,.004);works++}
-        if(cell.wrecks){put(model('hulk',()=>fieldwork('hulk')),x+.5,z-.42,.5,.6,.004);works++}
-        if(cell.broken){put(model('stalled',()=>army('armor',0x6f675c,false)),x+.56,z-.1,.36,1.9,.004);works++}
-        if(cell.repair){const major=cell.repair==='major'?1:0;put(model('workshop'+major,()=>fieldwork('workshop',major)),x-.5,z-.4,.62,.1,.004);works++}
-        if(cell.project||cell.cut){put(model('site',()=>fieldwork('site')),x+.46,z+.44,.6,-.3,.004);works++}
+        if(cell.mine){const owner=cell.mine.side==='axis'?0xc9582f:0x2f7fc2;put(model('mines'+owner,()=>fieldwork('mines',owner)),x-.26,z+.44,.6,.2,.004);works++}
+        if(cell.wrecks){put(model('hulk',()=>fieldwork('hulk')),x+.37,z-.4,.46,.6,.004);works++}
+        if(cell.broken){put(model('stalled',()=>army('armor',0x6f675c,false)),x+.56,z-.04,.34,1.9,.004);works++}
+        if(cell.repair){const major=cell.repair==='major'?1:0;put(model('workshop'+major,()=>fieldwork('workshop',major)),x-.38,z-.4,.56,.1,.004);works++}
+        if(cell.cut==='rail'){put(model('railcut',()=>fieldwork('railcut')),x+.26,z+.48,.6,-.3,.004);works++}
+        else if(cell.project||cell.cut){put(model('site',()=>fieldwork('site')),x+.26,z+.48,.5,-.3,.004);works++}
+        if(cell.prisoners){put(model('pen',()=>fieldwork('pen')),x+.02,z+.56,.5,.3,.004);works++}
         if(r>=26){
           if(cell.dump){
             let i=0
             for(const kind of ['fuel','ammo','stores','water']){
               const band=FS.stockBand(cell.dump[kind])
-              put(model('stock-'+kind+band,()=>fieldwork(kind,band)),x-.58+i*.2,z+.62-i*.05,.62,.5,.004,false)
+              put(model('stock-'+kind+band,()=>fieldwork(kind,band)),x-.6+i*.03,z+.28-i*.15,.56,1.3,.004,false)
               i++
             }
-            stocks++
+            stocks++;shown.add(t.hex)
           }
-          if(cell.trucks&&(u||place)&&visual!=='engineer'){put(model('lorry'+columns,()=>fieldwork('lorry',columns)),x+.52,z+.36,.42,2.4,.006);stocks++}
-          if(cell.air&&visual!=='air'){put(model('parked',()=>army('air',0x5d6f78,false)),x-.56,z+.02,.4,.9,.02);stocks++}
+          if(cell.trucks&&(u||place)&&visual!=='engineer'){put(model('lorry'+columns,()=>fieldwork('lorry',columns)),x+.5,z+.28,.4,2.4,.006);stocks++;shown.add(t.hex)}
+          if(cell.air&&visual!=='air'){
+            // One, two or three aircraft for a few, some or many on the field.
+            const planes=FS.airBand(cell.air)
+            for(let i=0;i<planes;i++)put(model('parked',()=>army('air',0x5d6f78,false)),x-.22+i*.22,z-.58+i*.04,.34,.9,.02)
+            stocks++;shown.add(t.hex)
+          }
         }
       }
       if(!u||!figures&&u.kind!=='ship')continue
@@ -300,6 +312,10 @@ export function openScene(board,svg,canvas,labels){
         const {kind,band,dx,dz,scale,yaw}=item
         put(model('supplies-'+kind+band,()=>gear(kind,band)),x+dx,z+dz,scale,yaw,.003)
       }
+    }
+    for(const [hex,el] of badges){
+      const hide=shown.has(hex)
+      if(el.classList.contains('sf3-shown')!==hide)el.classList.toggle('sf3-shown',hide)
     }
     for(const b of batches.values())b.visible=!!b.count
     renderer.render(scene,camera)
@@ -345,6 +361,7 @@ export function openScene(board,svg,canvas,labels){
     canvas.dataset.front=ink2?ink2.zones+','+ink2.lines:''
     canvas.dataset.trace=ink2?String(ink2.marks):''
     canvas.dataset.waits=ink2?String(ink2.waits):''
+    canvas.dataset.record=ink2?String(ink2.record):''
     service.draw(project,width,height)
     const selectedPort=service.active?.kind!=='air'?service.active?.hex:null
     fieldBanners(ink,service.active?[]:all,project,{serviceBounds,selectedPort,figures,perspective,width,height,left,top,board,far:svg.classList.contains('far')})

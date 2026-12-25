@@ -27,6 +27,9 @@ const stripes={de:['#26272b','#ece4cf','#a9261e'],it:['#2c7a3d','#f2ead6','#b02a
 const stateInk={engaged:['E','#b3261e'],contact:['C','#b8741a'],pinned:['P','#6b3fa0'],reserve:['R','#2d6a4f']}
 // Strength in three coarse steps, the national stripes and the stack's
 // combat state. A strength the view withholds leaves the steps undrawn.
+// The seal names what the figure shows. A stack led by a headquarters with
+// fighting units under it carries the arm of those units.
+const figure=u=>u.cell&&u.kind!=='hq'&&u.kind!=='commander'
 function stateStrip(c,u,selected){
   const cell=u.cell
   if(!cell)return null
@@ -132,7 +135,7 @@ function pennant(c,u,p,compact){
     const seal=new Path2D()
     seal.arc(-a+b,0,b+1,0,Math.PI*2)
     enamel(c,seal,colors,h,u.selected)
-    emblem(c,u.hq?'hq':u.kind,-a+b,0,h*.86)
+    emblem(c,u.hq&&!figure(u)?'hq':u.kind,-a+b,0,h*.86)
     c.font=font;c.fillStyle=ivory
     if(name)c.fillText(name,-a+h+4+nameW/2,.2,nameW)
     if(count){
@@ -162,7 +165,7 @@ function insignia(c,u,p){
       disc.arc(i*step,0,r,0,Math.PI*2)
       enamel(c,disc,colors,2*r,u.selected&&i===0)
     }
-    emblem(c,u.hq?'flag':u.kind,0,0,r*1.63)
+    emblem(c,u.hq&&!figure(u)?'flag':u.kind,0,0,r*1.63)
     c.restore()
   }}
 }

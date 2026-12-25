@@ -10,7 +10,7 @@ export function armOf(p){
   if(p.kind==='hq')return 'hq'
   if(p.kind==='commander')return 'commander'
   if(p.kind==='raider')return 'raider'
-  const type=p.unit_type||''
+  const type=p.unit_type||p.name||''
   return arms.find(([test])=>test.test(type))?.[1]||'infantry'
 }
 // Three coarse bands: never a figure count that could be read as men.
@@ -20,14 +20,17 @@ export function strengthBand(toe,max){
   return share>=.999?3:share>=.6?2:share>=.3?1:0
 }
 const order=['armor','infantry','guns','antitank','flak-heavy','flak-light','scout','engineer','raider','hq','commander']
-const empty=()=>({pieces:[],fort:0,mine:null,wrecks:0,broken:0,repair:null,project:false,dump:null,trucks:0,air:0,cut:null})
-export let field={rev:0,hexes:new Map(),zoc:new Set(),weather:null,side:null,pending:[]}
+const empty=()=>({pieces:[],fort:0,mine:null,wrecks:0,broken:0,repair:null,project:false,dump:null,trucks:0,air:0,cut:null,prisoners:0})
+const other=side=>side==='axis'?'cw':'axis'
+// Aircraft on a field in three sizes, never a count.
+export function airBand(n){return !n?0:n<10?1:n<40?2:3}
+export let field={rev:0,hexes:new Map(),zoc:new Map(),weather:null,side:null,stage:null,pending:[],ids:new Set()}
 export function readField(view){
   const hexes=new Map(),at=hex=>{
     if(!hexes.has(hex))hexes.set(hex,empty())
     return hexes.get(hex)
   }
-  const next={rev:field.rev+1,hexes,zoc:new Set(),weather:view?.weather??null,side:view?.to_act??null,pending:[]}
+  const next={rev:field.rev+1,hexes,zoc:new Map(),weather:view?.weather??null,side:view?.to_act??null,stage:view?.clock?view.clock.game_turn+':'+view.clock.stage:null,pending:[],ids:new Set(Object.keys(view?.pieces||{}))}
   if(!view?.pieces){field=next;return field}
   const pinned=new Set(view.combat?.pinned||[])
   for(const p of Object.values(view.pieces)){
@@ -40,7 +43,12 @@ export function readField(view){
   }
   for(const [hex,level] of Object.entries(view.fortifications||{}))if(level>0)at(hex).fort=Math.min(3,level)
   for(const [hex,m] of Object.entries(view.minefields||{}))at(hex).mine={side:m.side}
-  for(const [hex,list] of Object.entries(view.destroyed_tanks||{}))at(hex).wrecks=list.length
+  // The 2D board offers only the acting side its own wrecks to repair.
+  for(const [hex,list] of Object.entries(view.destroyed_tanks||{})){
+    const own=list.filter(w=>w.side===view.to_act).length
+    if(own)at(hex).wrecks=own
+  }
+  for(const held of Object.values(view.prisoners||{}))for(const [hex,n] of Object.entries(held||{}))if(n>0)at(hex).prisoners+=n
   for(const [hex,list] of Object.entries(view.broken_down||{}))at(hex).broken=list.length
   for(const hex of Object.keys(view.projects||{}))at(hex).project=true
   const sites=view.repair_sites?.[view.to_act]||{}
@@ -51,10 +59,25 @@ export function readField(view){
     cell.trucks=m.truck||0
     cell.air=m.air||0
   }
-  for(const d of view.field?.damage||[])at(d.hex).cut=d.work?'work':'cut'
-  for(const [hex,on] of Object.entries(view.zoc||{}))if(on)next.zoc.add(hex)
-  for(const hex of view.campaign_zoc?.[view.to_act]||[])next.zoc.add(hex)
-  next.pending=[...(view.assaults_to_resolve||[])]
+  for(const d of view.field?.damage||[])at(d.hex).cut=d.work?'work':d.rail?'rail':'road'
+  // Each key of campaign_zoc names the army a zone bears on, so the other
+  // army exerts it. A hex both reach is marked for both.
+  for(const [affected,list] of Object.entries(view.campaign_zoc||{}))for(const hex of list||[]){
+    const by=other(affected)
+    next.zoc.set(hex,next.zoc.has(hex)&&next.zoc.get(hex)!==by?'both':by)
+  }
+  // Hexes that wait for an answer, each with the kind of answer.
+  for(const hex of view.assaults_to_resolve||[])next.pending.push({hex,kind:'assault'})
+  const [kind,wait]=Object.entries(view.pending||{})[0]||[]
+  if(kind==='forced-retreat')for(const hex of wait.from||[])next.pending.push({hex,kind:'retreat',hexes:wait.hexes})
+  else if(kind==='declare-zoc')for(const hex of wait.hexes||[])next.pending.push({hex,kind:'zone'})
+  else if(kind==='reaction'){
+    const seen=new Set()
+    for(const id of wait.eligible||[]){
+      const hex=view.pieces[id]?.location?.hex
+      if(hex&&!seen.has(hex)){seen.add(hex);next.pending.push({hex,kind:'react'})}
+    }
+  }
   for(const cell of hexes.values())summarise(cell)
   field=next
   return field
@@ -67,7 +90,9 @@ function summarise(cell){
   // The predominant fighting arm leads. A lone HQ or commander still shows.
   const fighting=[...tally].filter(([arm])=>arm!=='hq'&&arm!=='commander')
   const pick=(fighting.length?fighting:[...tally]).sort((a,b)=>b[1]-a[1]||order.indexOf(a[0])-order.indexOf(b[0]))[0][0]
-  const known=list.filter(p=>p.toe!==null&&p.toeMax)
+  // A headquarters has no strength of its own and does not void its stack.
+  const rated=list.filter(p=>p.toeMax!==0)
+  const known=rated.filter(p=>p.toe!==null&&p.toeMax)
   const nations=new Map()
   for(const p of list)if(p.nation)nations.set(p.nation,(nations.get(p.nation)||0)+1)
   const levels=list.map(p=>p.cohesion).filter(n=>n!==null)
@@ -75,7 +100,7 @@ function summarise(cell){
   Object.assign(cell,{
     arm:pick,side:list[0].side,count:list.length,
     tally:[...tally].sort((a,b)=>order.indexOf(a[0])-order.indexOf(b[0])),
-    band:known.length===list.length?strengthBand(known.reduce((n,p)=>n+p.toe,0),known.reduce((n,p)=>n+p.toeMax,0)):null,
+    band:rated.length&&known.length===rated.length?strengthBand(known.reduce((n,p)=>n+p.toe,0),known.reduce((n,p)=>n+p.toeMax,0)):null,
     nation:[...nations].sort((a,b)=>b[1]-a[1])[0]?.[0]||null,
     cohesion:levels.length?Math.min(...levels):null,morale:morale.length?Math.min(...morale):null,
     engaged:list.some(p=>p.engaged),contact:list.some(p=>p.contact),
