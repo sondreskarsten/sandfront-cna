@@ -228,6 +228,7 @@ export type Order =
   /** Phase L: a patrol of each source's points against `target` (16.x). */
   | { patrol: { sources: [PieceId, number][]; target: HexId; exclude?: PieceId[] } }
   | { station: { ship: PieceId; hex: HexId } }
+  | { transfer: { ship: PieceId; to: "alexandria" | "valletta" } }
   /** Phase C, the Axis: note the chariot raid on Alexandria for the seventh OpStage after (30.41). */
   | "plan-chariot-raid"
   /** Phase C: note a dummy tank formation, secretly, in `hex` (16.4x). */
@@ -353,6 +354,7 @@ export type Event =
   /** A patrol's three dice (16.x): public, its descriptions (each unit's stated TOE) included. */
   | { patrolled: PatrolReport }
   | { stationed: { ship: PieceId; hex: HexId } }
+  | { transferred: { ship: PieceId; to: string } }
   | { "in-port": { ships: PieceId[] } }
   /** The Axis's roll for its strikes on the fleet (32.72): its secret, sent to the Axis alone. */
   | { "fleet-strikes-rolled": { strikes: number } }
@@ -670,7 +672,7 @@ export interface View {
   /** Phase L: the viewer's units that may patrol now, the points each may send and the hexes it may send them against (16.x). */
   patrol_options?: PatrolSource[];
   /** Phase E: the Commonwealth's ships that may be placed at sea and the hexes open to them (30.1x, `cna_game::fleet::StationOptions`). */
-  station_options?: { ships: PieceId[]; hexes: HexId[] };
+  station_options?: { ships: PieceId[]; hexes: HexId[]; transfers?: [PieceId, "alexandria" | "valletta"][] };
   /** Set-up: the hexes open to each of the viewer's set-up works, how many required ones are left, and whether a pass ends its set-up (59.12). */
   work_options?: WorkOptions;
   /** The scenario's roads and railroads finished at set-up, which the base map draws unfinished (`roads_built`). */
@@ -680,7 +682,7 @@ export interface View {
   /** Phase K: the destroyed tanks the phasing viewer may attempt (22.4x). */
   destroyed_tank_repairs?: DestroyedTankOffer[];
   /** Each warship's port record (30.1x), with the fleet module on. */
-  fleet?: Record<PieceId, { at_sea?: number; owed?: number; stationed?: true; fired?: true }>;
+  fleet?: Record<PieceId, { at_sea?: number; owed?: number; stationed?: true; fired?: true; under_way?: true; recalled?: true }>;
 }
 
 /** A withdrawal's pick of `count` units of a slot kind (`cna_game::withdraw::PickOption`): `candidates` in the order the engine would take them, `picked` the pick made. */

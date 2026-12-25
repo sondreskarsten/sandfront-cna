@@ -95,7 +95,7 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
         let via = o.via.get().map(String::as_str).filter(|v| !v.is_empty());
         let range = routed(&q.base, &o.h, via);
         let whole = o.extra != 0. || o.personnel.is_some() || o.mission == "transfer";
-        let ok = !o.missing && title(&o.mission).is_some() && quantity(o.count) && o.count != 0. && o.count <= q.flying
+        let ok = !o.missing && title(&o.mission).is_some() && quantity(o.count) && o.count + o.extra != 0. && o.count <= q.flying
             && quantity(o.extra) && o.extra <= 3. * q.qty && quantity(o.cargo)
             && (!o.night || matches!(o.mission.as_str(), "port" | "cap" | "escort" | "scramble" | "fort" | "workshop" | "road"))
             && via.is_none_or(battlefield) && range.is_finite() && cargo_mission(&o.mission) == (o.cargo > 0.)

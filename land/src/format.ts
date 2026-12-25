@@ -343,6 +343,7 @@ export function formatEvent(e: Event, name: Namer = plain): string {
     const d = e["combat-cp-refunded"];
     return `${name(d.piece)} refunded ${d.cp} CP and ${d.dp} DP.`;
   }
+  if ("transferred" in e) return `${name(e.transferred.ship)} sails for ${portName(e.transferred.to)} (30.18).`;
   if ("stationed" in e) return `${name(e.stationed.ship)} puts to sea at ${e.stationed.hex} (30.1x).`;
   if ("in-port" in e) return `${list(e["in-port"].ships, name)} ${e["in-port"].ships.length === 1 ? "is" : "are"} back in Alexandria (30.1x).`;
   if ("fleet-strikes-rolled" in e) {

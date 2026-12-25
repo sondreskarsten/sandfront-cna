@@ -872,15 +872,14 @@ impl GameState {
         }
         self.raider_cap(pieces, total)?;
         for id in pieces {
-            let p = &self.pieces[id];
             if let Some((cap, case, why)) = self.voluntary_cap(id)
-                && p.cp_own_half() + total > cap
+                && self.cap_spent(id) + total > cap
             {
                 return Err(Illegal::new(
                     case,
                     format!(
                         "{id} has spent {} and the path costs {total}, past {cap}: {why}",
-                        p.cp_own_half()
+                        self.cap_spent(id)
                     ),
                 ));
             }
@@ -1046,6 +1045,15 @@ pub(crate) mod test_support {
 
     pub fn path(v: &[&str]) -> Vec<HexId> {
         v.iter().map(|s| hex(s)).collect()
+    }
+
+    /// Takes every piece off a road hex, so that the road limit of 9.33 leaves
+    /// the way open.
+    pub fn clear_road(state: &mut GameState, at: &str) {
+        let here: Vec<PieceId> = state.pieces.values().filter(|p| p.hex() == Some(&hex(at))).map(|p| p.id.clone()).collect();
+        for id in here {
+            state.pieces.get_mut(&id).unwrap().location = Location::Hex(hex("C2520"));
+        }
     }
 
     /// A set-up game in GT1 OpStage 1 with `first` as Player A, in its
@@ -1357,6 +1365,9 @@ mod tests {
             state.mobility(&data, &state.pieces[&tanks]),
             Mobility::Vehicle
         );
+        for h in ["C3919", "C3920", "C4020", "C4120"] {
+            clear_road(&mut state, h);
+        }
         // C3918 to C3919 (clear, plain): 2; C3919 to C3920 by track: 1;
         // C3920 to C4020 by track: 1; C4020 to C4120 by road: ½.
         state

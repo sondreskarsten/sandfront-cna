@@ -342,6 +342,9 @@
         for(const h of sample(v.station_options.hexes))
           add('station-'+h,'Station '+name(ship)+' at '+h,{station:{ship,hex:h}},-1);
       }
+      if(phase==='cw-fleet')
+        for(const [ship,to] of sample(v.station_options?.transfers||[]))
+          add('transfer-'+ship,'Send '+name(ship)+' to '+(to==='valletta'?'Valletta':'Alexandria'),{transfer:{ship,to}},-1);
       if(phase==='reserve-designation' || seg==='reserve-release'){
         const releasing=seg==='reserve-release';
         const key=releasing?'release-reserve':'designate-reserve';

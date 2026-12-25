@@ -236,3 +236,18 @@ test('Real LRDG in Rommel’s Arrival reveals itself, spends native CP and damag
     }finally{loaded.free()}
   }finally{g.free()}
 })
+
+test('§49.17 a unit without fuel can take some from another in its hex during a movement segment',()=>{
+  const c=position()
+  const tank=id=>({id,kind:'combat',side:'cw',name:id,nation:'cw',unit_type:'Tank Bn-Eq',equivalent:'battalion',
+    location:{hex:h},toe:3,cp_spent:0,cpa:'10'})
+  Object.assign(c.view.pieces,{giver:tank('giver'),receiver:tank('receiver')})
+  Object.assign(c.logistics.cw.units,{giver:{fuel:6,cp:0},receiver:{fuel:0,cp:0}})
+  assert.deepEqual([...new Set(offers(c,'fuel').map(o=>o.id.split('.')[0]))],['receiver'])
+  const all=offers(c,'fuel').find(o=>o.id.endsWith('.giver.6'))
+  assert.ok(all)
+  raid.act(c,all.id)
+  assert.equal(c.logistics.cw.units.receiver.fuel,6)
+  assert.equal(c.logistics.cw.units.giver.fuel,0)
+  assert.deepEqual(c.effects.map(x=>[x.piece,x.kind,x.amount]),[['giver','cp',3],['receiver','cp',3]])
+})

@@ -202,14 +202,15 @@ impl<'a> Run<'a> {
             }
             let forced = given(&order["retreat"]) || given(&order["assault"]) || owner != acting;
             self.on(owner, |r| {
-                let bill = r.movement_cost(&ids, cp)?;
-                if bill != 0. && forced {
-                    let paid = r.available(&hex, Kind::Fuel, &ids).min(bill);
-                    r.consume(&hex, Kind::Fuel, paid, &ids)?;
-                    r.emit(format!("Forced retreat · {} fuel at {hex}", num(paid)));
-                } else if bill != 0. {
-                    r.consume(&hex, Kind::Fuel, bill, &ids)?;
-                    r.emit(format!("{hex} · {} fuel for {} movement CP (§49.13).", num(bill), num(cp)));
+                let bills = r.fuel_bills(&ids, cp)?;
+                if !bills.is_empty() {
+                    ensure(forced || r.fuelled(&hex, &bills, &ids), format!("§49.16 {hex} has too little fuel for every unit of the stack."))?;
+                    let paid = r.burn(&hex, &bills, &ids);
+                    r.emit(if forced {
+                        format!("Forced retreat · {} fuel at {hex}", num(paid))
+                    } else {
+                        format!("{hex} · {} fuel for {} movement CP (§49.13).", num(paid), num(cp))
+                    });
                 }
                 r.escort(&ids, cp, &path, forced)?;
                 r.record_movement(&ids, cp)
@@ -235,12 +236,12 @@ impl<'a> Run<'a> {
     /// The fuel for each move the stack can pay for, by its place in `moves`.
     pub fn affordable(&self, pieces: &[String], moves: &[Value]) -> Res<Vec<(usize, f64)>> {
         let from = pieces.first().and_then(|id| self.v.piece(id)).map_or("", Piece::at);
-        let have = self.available(from, Kind::Fuel, pieces);
         let mut out = vec![];
         for (i, m) in moves.iter().enumerate() {
             let cp = amount(&m["cp"]);
-            let fuel = self.movement_cost(pieces, cp)?;
-            if have >= fuel && self.escort_allowed(pieces, cp, &crate::api::path(&m["path"])) {
+            let bills = self.fuel_bills(pieces, cp)?;
+            let fuel = bills.iter().fold(0., |n, (_, bill)| n + bill);
+            if self.fuelled(from, &bills, pieces) && self.escort_allowed(pieces, cp, &crate::api::path(&m["path"])) {
                 out.push((i, fuel));
             }
         }

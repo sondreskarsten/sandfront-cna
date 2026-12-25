@@ -347,11 +347,67 @@ impl<'a> Run<'a> {
     }
 
     pub fn movement_cost(&self, ids: &[String], cp: f64) -> Res<f64> {
+        Ok(self.fuel_bills(ids, cp)?.iter().fold(0., |n, (_, bill)| n + bill))
+    }
+    /// The fuel each unit of a stack needs for a move (§49.13).
+    pub fn fuel_bills(&self, ids: &[String], cp: f64) -> Res<Vec<(String, f64)>> {
         ensure(cp.is_finite() && cp >= 0., "Invalid movement CP.")?;
-        Ok(unique(ids.iter().cloned()).iter().fold(0., |n, id| {
-            let rate = self.v.piece(id).map_or(0., |p| p.face.fuel_rate);
-            n + self.blocks(self.driven(self.me().units.get(id)), cp) * rate
-        }))
+        Ok(unique(ids.iter().cloned()).into_iter().filter_map(|id| {
+            let rate = self.v.piece(&id).map_or(0., |p| p.face.fuel_rate);
+            let bill = self.blocks(self.driven(self.me().units.get(&id)), cp) * rate;
+            (bill > 0.).then_some((id, bill))
+        }).collect())
+    }
+    /// What a stack can pay toward its bills. Each unit runs on its own tank
+    /// and on the fuel of the hex and the first line trucks, not on the tank
+    /// of another unit (§49.15–§49.17).
+    pub fn fuel_paid(&self, hex: &str, bills: &[(String, f64)], ids: &[String]) -> Vec<(String, f64, f64)> {
+        let h = norm(hex);
+        let tank = |id: &String| self.me().units.get(id).map_or(0., |u| u.fuel);
+        let here = self.carriers_here(h, ids);
+        let own = |id: &String, bill: f64| if here.contains(id) { tank(id).min(bill) } else { 0. };
+        let mut stock = self.available(h, Kind::Fuel, ids) - here.iter().fold(0., |n, id| n + tank(id));
+        let mut out: Vec<_> = bills.iter().map(|(id, bill)| {
+            let from_tank = own(id, *bill);
+            let drawn = (bill - from_tank).min(stock.max(0.));
+            stock -= drawn;
+            (id.clone(), from_tank, drawn)
+        }).collect();
+        for (_, from_tank, drawn) in &mut out {
+            let spare = from_tank.min(stock.max(0.));
+            *from_tank -= spare;
+            *drawn += spare;
+            stock -= spare;
+        }
+        out
+    }
+    pub fn fuelled(&self, hex: &str, bills: &[(String, f64)], ids: &[String]) -> bool {
+        self.unlimited(norm(hex), Kind::Fuel)
+            || self.fuel_paid(hex, bills, ids).iter().zip(bills).all(|((_, tank, drawn), (_, bill))| tank + drawn >= bill - 1e-9)
+    }
+    pub fn burn(&mut self, hex: &str, bills: &[(String, f64)], ids: &[String]) -> f64 {
+        let h = norm(hex);
+        if self.unlimited(h, Kind::Fuel) {
+            return bills.iter().fold(0., |n, (_, bill)| n + bill);
+        }
+        let paid = self.fuel_paid(h, bills, ids);
+        let trucks = self.attached_cargo(h, ids);
+        let s = self.mine();
+        let mut paid_all = 0.;
+        for (id, tank, drawn) in paid {
+            paid_all += tank + drawn;
+            if let Some(u) = s.units.get_mut(&id) {
+                u.paid(Kind::Fuel, tank);
+            }
+            let mut left = drawn;
+            if let Some(d) = s.dumps.get_mut(h) {
+                left -= d.paid(Kind::Fuel, left);
+            }
+            for &i in &trucks {
+                left -= s.trucks[i].cargo.paid(Kind::Fuel, left);
+            }
+        }
+        paid_all
     }
     pub fn blocks(&self, prior: f64, cp: f64) -> f64 {
         let step = data().cp_step;

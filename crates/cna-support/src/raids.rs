@@ -3,9 +3,11 @@
 use crate::charts::charts;
 use crate::choice::{Choice, take};
 use crate::engineering::battlefield;
+use crate::data::data;
 use crate::fleet::{Air, RaidEntry, Raids};
 use crate::ledger::{Army, KINDS, Truck};
 use crate::map::{distance, map};
+use crate::orders::numbers;
 use crate::record::num;
 use crate::run::{Res, Run, ensure, quantity};
 use crate::view::{Piece, word};
@@ -168,6 +170,7 @@ impl<'a> Run<'a> {
         if v.over || v.pending || v.clock.phase != "movement-combat" || v.clock.segment != "movement" || v.to_act != Some(self.side) {
             return Ok(out);
         }
+        self.fuel_orders(&mut out);
         let none = Raids::default();
         let s = self.x.raids.as_deref().unwrap_or(&none);
         let air = self.air()?;
@@ -185,6 +188,51 @@ impl<'a> Run<'a> {
             }
         }
         Ok(out)
+    }
+    /// Fuel moved between two units, or taken from enemy vehicles, in the
+    /// movement segment (§49.17). The print leaves the emergency to the
+    /// players; here it is a unit whose tank cannot pay for its next 5 CP.
+    fn fuel_orders(&self, out: &mut Vec<Order>) {
+        let charge = data().siphon_cp;
+        let units = &self.me().units;
+        let tank = |p: &Piece| units.get(&p.id).map_or(0., |u| u.fuel);
+        let able = |p: &&Piece| p.side == self.side && p.face.fuel_rate > 0. && units.contains_key(&p.id) && self.left(p) >= charge;
+        for to in self.v.pieces.values().filter(able).filter(|p| tank(p) < p.face.fuel_rate) {
+            let Some(h) = to.hex().filter(|h| battlefield(h)) else { continue };
+            let room = to.fuel_issue() - tank(to);
+            if room <= 0. {
+                continue;
+            }
+            for x in self.salvage_fuel(h) {
+                let (n, id, owner, source, label) = (room.min(x.fuel), to.id.clone(), x.owner, x.tank, x.label.clone());
+                let title = format!("{} · take {} fuel from {label}", name_of(to), num(n));
+                let said = title.clone();
+                out.push(Order::new(format!("{id}.fuel.{h}.{}", x.id), title, format!("{h} · {} CP · §49.17", num(charge)), move |r, _| {
+                    r.unit_mut(&id)?.fuel += n;
+                    r.spend(&id, charge)?;
+                    r.siphon(owner, source, n, charge);
+                    r.emit(format!("{said} · {} CP.", num(charge)));
+                    Ok(())
+                }).hex(h).priority(-3.).piece(&to.id));
+            }
+            for from in self.v.pieces.values().filter(able).filter(|p| p.id != to.id && p.hex() == Some(h) && tank(p) > 0.) {
+                let max = room.min(tank(from));
+                for n in numbers([max, (max / 2.).floor(), to.face.fuel_rate.min(max)]).into_iter().filter(|&n| n > 0.) {
+                    let (taker, giver) = (to.id.clone(), from.id.clone());
+                    let title = format!("{} · take {} fuel from {}", name_of(to), num(n), name_of(from));
+                    let said = title.clone();
+                    out.push(Order::new(format!("{taker}.fuel.{h}.{giver}.{}", num(n)), title,
+                        format!("{h} · {} CP each · §49.17", num(charge)), move |r, _| {
+                            r.unit_mut(&giver)?.fuel -= n;
+                            r.unit_mut(&taker)?.fuel += n;
+                            r.spend(&giver, charge)?;
+                            r.spend(&taker, charge)?;
+                            r.emit(format!("{said} · {} CP each.", num(charge)));
+                            Ok(())
+                        }).hex(h).priority(-3.).piece(&to.id));
+                }
+            }
+        }
     }
     fn sas_plans(&self, s: &Raids, air: &Air, h: &str) -> Res<Vec<Plan>> {
         let enemy = self.side.other();
@@ -294,11 +342,14 @@ impl<'a> Run<'a> {
     }
 }
 
+fn name_of(p: &Piece) -> &str {
+    [&p.abbreviation, &p.name].into_iter().find(|s| !s.is_empty()).unwrap_or(&p.id)
+}
+
 fn order(p: &Piece, plan: Plan) -> Order {
     let Plan { kind, hex, label, info, cp, priority, key, run } = plan;
     let id = [Some(p.id.as_str()), Some(kind), Some(&hex), key.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(".");
-    let name = [&p.abbreviation, &p.name].into_iter().find(|s| !s.is_empty()).unwrap_or(&p.id);
-    let title = format!("{name} · {label}");
+    let title = format!("{} · {label}", name_of(p));
     let (piece, h, said) = (p.id.clone(), hex.clone(), title.clone());
     Order::new(id, title, format!("{hex} · {} CP · {info}", num(cp)), move |r, s| {
         r.effect("raid", &piece, cp);

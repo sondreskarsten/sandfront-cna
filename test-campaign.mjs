@@ -29,8 +29,12 @@ function count(g,side,key){
   return [...Object.values(l.dumps),...Object.values(l.units)].reduce((n,r)=>n+(r[key]||0),0)
 }
 test('Main mode validates same-side support batches, persists full seeds and rejects forged orders atomically',t=>{
-  const g=setup(t),open=brief(g),save=g.save(),state=JSON.parse(save)
-  assert.equal(open.ply,38)
+  const g=setup(t)
+  assert.equal(brief(g).phase,'air-plan')
+  for(let v=read(g);['air-plan','strategic-air'].includes(v.support?.phase);v=read(g))
+    assert.ok(JSON.parse(g.apply(v.to_act,JSON.stringify({campaign:'end'}))).ok)
+  const open=brief(g),save=g.save(),state=JSON.parse(save)
+  assert.equal(open.ply,40)
   assert.equal(open.phase,'convoys')
   assert.equal(open.rules,'combined')
   assert.equal(state.modules.abstract_supply,false)

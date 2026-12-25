@@ -13,6 +13,19 @@ use cna_data::map::HexId;
 
 /// What a phasing unit pays at most in one combat segment (11.2x).
 pub const PHASING_CEILING: Cp = Cp::whole(5);
+/// What a phasing unit pays for a probe (11.23).
+pub const PROBE_CP: Cp = Cp::whole(2);
+
+/// What an assault with `points` of a unit's `toe` costs it: a probe's 2
+/// below half of them (15.25), else the ceiling.
+pub fn assault_cp(points: u32, toe: u32) -> Cp {
+    if points * 2 < toe {
+        PROBE_CP
+    } else {
+        PHASING_CEILING
+    }
+}
+
 /// What a non-phasing unit pays at most in one combat segment.
 pub const NON_PHASING_CEILING: Cp = Cp::whole(3);
 /// The refund on a final differential of −4 or worse.

@@ -56,6 +56,8 @@ The entries above and the ledgers describe the reviewed release. These rows no l
 | 3:28:01 | §30.5 | Commonwealth troops go by sea from port to port. |
 | 3:35:18 | §30.17 | The San Giorgio fires its six anti-air points while Axis troops hold Tobruk. |
 | 3:53:51 | §40.3 | A scramble with no enemy plane in reach stays on the ground and costs nothing. |
+| 1:21:11, 1:27:32 | §33.0, §41.0 | Both sides set squadrons aside for strategic missions before the roll for Malta. Those fly no land support in the game-turn. |
+| 1:58:46, 2:01:54, 2:02:32 | §41.65, §41.66 | Every search comes before aircraft are assigned to the lanes, and the bombers of a lane attack together. |
 
 The review did not name four more faults. They were found by reading the printed cases that no source file cites by number. A side whose roll on the morale table reads surrender now surrenders (§17.25, §17.26). Adjusted morale stays between -3 and +3 (§17.23). Defenders with parenthesized ratings alone are captured when three times their points attack and they lose 20% (§15.18). A probe by recce units alone loses 10 percentage points less (§15.95).
 

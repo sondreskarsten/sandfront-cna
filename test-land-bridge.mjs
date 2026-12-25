@@ -382,6 +382,8 @@ test('Combined remote support batches are validated together, including retries 
   const game=Game.combinedGame('grazianis-offensive',7n)
   t.after(()=>game.free())
   LandOrders.deploy(game)
+  for(let v=JSON.parse(game.view());v.support.phase!=='convoys';v=JSON.parse(game.view()))
+    assert.ok(JSON.parse(game.apply(v.to_act,JSON.stringify(LandOrders.candidates(game,v)[0].order))).ok)
   const {axis,cw,url}=await bridge(t)
   const start=game.save(),b=brief(game)
   const ids=['campaign-dispatch-1-front','campaign-dispatch-2-front','campaign-end']

@@ -288,12 +288,14 @@ impl GameState {
             .collect()
     }
 
-    /// Whether an enemy combat unit of `side` stands within two hexes of
-    /// `hex` (8.2x).
-    fn enemy_combat_within_two(&self, data: &Data, hex: &HexId, side: Side) -> bool {
+    /// Whether an enemy unit of `side` stands within two hexes of `hex`: a
+    /// combat unit or a headquarters (8.23).
+    fn enemy_within_two(&self, data: &Data, hex: &HexId, side: Side) -> bool {
         let near = data.map.within(hex, 2);
         self.pieces.values().any(|p| {
-            p.side != side && self.is_combatant(p) && p.hex().is_some_and(|h| near.contains(h))
+            p.side != side
+                && matches!(p.kind, PieceKind::Combat | PieceKind::Hq)
+                && p.hex().is_some_and(|h| near.contains(h))
         })
     }
 
@@ -311,7 +313,7 @@ impl GameState {
             .filter(|p| Some(p.side) == phasing)
             .filter(|p| {
                 p.hex()
-                    .is_some_and(|h| self.enemy_combat_within_two(data, h, p.side))
+                    .is_some_and(|h| self.enemy_within_two(data, h, p.side))
             })
             .map(|p| p.id.clone())
             .collect();
@@ -324,7 +326,7 @@ impl GameState {
     /// Whether a piece may move in this movement segment under the
     /// two-hex rule (8.2x): always in the first segment of the phase,
     /// later only if it ended the last one within two hexes of an enemy
-    /// combat unit.
+    /// unit.
     pub(crate) fn may_continue(&self, id: &PieceId) -> bool {
         self.cycle == 0 || self.continuing.contains(id)
     }
@@ -601,6 +603,17 @@ mod tests {
             .apply(&data, Side::Cw, mv(&["unit:cw:1-krrc"], &["E1731"]))
             .unwrap();
         state.apply(&data, Side::Cw, Order::EndSegment).unwrap();
+    }
+
+    #[test]
+    fn an_enemy_headquarters_alone_lets_a_unit_move_on() {
+        let data = graziani();
+        let mut state = moving(&data, 3, Side::Cw);
+        let hq = state.pieces.values().find(|p| p.side == Side::Axis && p.kind == PieceKind::Hq).unwrap().id.clone();
+        let near = hex("C2520");
+        assert!(!state.enemy_within_two(&data, &near, Side::Cw));
+        state.pieces.get_mut(&hq).unwrap().location = Location::Hex(near.clone());
+        assert!(state.enemy_within_two(&data, &near, Side::Cw));
     }
 
     #[test]

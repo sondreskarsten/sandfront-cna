@@ -145,11 +145,12 @@ impl Location {
     }
 }
 
-/// A warship's port (30.1x). Valletta waits for the Malta shuttle.
+/// A warship's port (30.1x, 30.18).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Port {
     Alexandria,
+    Valletta,
 }
 
 /// The two reserve states (18.1x): I may shift a hex and be released at
