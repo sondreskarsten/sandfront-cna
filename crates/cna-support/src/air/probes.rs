@@ -43,6 +43,12 @@ impl Host for Table {
     fn air_landable(&self, _: &str, _: &str, _: bool) -> Res<bool> {
         Ok(true)
     }
+    fn raid_allowed(&self, _: &str, _: f64) -> Res<bool> {
+        Ok(true)
+    }
+    fn raid_guard(&self, _: &str, _: Side) -> Res<f64> {
+        Ok(-1.)
+    }
 }
 
 struct Scene {

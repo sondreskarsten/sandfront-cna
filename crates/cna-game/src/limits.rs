@@ -423,9 +423,8 @@ impl GameState {
         // counters fill (R-142): (filled by whole units, filled by all).
         let filled = |row: &ChartRow| -> (u32, u32) {
             let attached: Vec<(&Unit, bool)> = self
-                .pieces
-                .values()
-                .filter(|q| q.attached_to.as_ref() == Some(&unit))
+                .attached_to(&unit)
+                .into_iter()
                 .filter_map(|q| Some((data.oa.unit(&q.id.unit()?)?, is_shell(q))))
                 .collect();
             let whole: Vec<&Unit> = attached
@@ -441,8 +440,8 @@ impl GameState {
         };
         let assigned = |pred: &dyn Fn(&Piece) -> bool| -> (u32, u32, u32) {
             let (mut total, mut whole, mut shells) = (0, 0, 0);
-            for q in self.pieces.values() {
-                if q.parent.as_ref() == Some(&unit) && pred(q) {
+            for q in self.assigned_to(&unit) {
+                if pred(q) {
                     total += 1;
                     if q.attached_to.as_ref() == Some(&unit) {
                         if is_shell(q) {

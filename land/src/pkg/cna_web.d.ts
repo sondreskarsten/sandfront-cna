@@ -92,6 +92,7 @@ export class Game {
      * A support record of this game, or one of its armies or its wells.
      */
     supplyPart(part: string): string;
+    supplyRisk(args: string, window: string, view: number, host: any): string;
     /**
      * Keep a land board for the supply calls that name its token.
      */
@@ -145,6 +146,7 @@ export interface InitOutput {
     readonly game_supplyLoad: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly game_supplyOn: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: any) => [number, number, number, number];
     readonly game_supplyPart: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly game_supplyRisk: (a: number, b: number, c: number, d: number, e: number, f: number, g: any) => [number, number, number, number];
     readonly game_supplyView: (a: number, b: number) => number;
     readonly game_view: (a: number) => [number, number, number, number];
     readonly game_worksAllowed: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];

@@ -115,8 +115,10 @@ test('Landing strips allow aircraft sabotage only, flying boats are immune and m
   assert.equal(offers(c,'planes').length,0)
   second.model=46
   assert.equal(offers(c,'planes').length,1)
-  c.map.hexes=[{id:h,terrain:'major-city'}]
-  c.logistics.axis.dumps[h]=stock()
+  const tobruk='C4807'
+  c.view.pieces[patrol].location.hex=second.base=tobruk
+  a.bases[tobruk]={...a.bases[h],hex:tobruk}
+  c.logistics.axis.dumps[tobruk]=stock()
   assert.equal(raid.options(c).length,0)
   c.view.pending={choice:'test'}
   assert.throws(()=>raid.act(c,'anything'))

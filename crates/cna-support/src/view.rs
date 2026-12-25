@@ -3,7 +3,7 @@ use crate::data::{Data, data};
 use crate::record::Dict;
 use cna_data::scenario::Side;
 use serde::de::IgnoredAny;
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -102,6 +102,8 @@ pub struct Piece {
     pub engaged: bool,
     #[serde(default, deserialize_with = "truth")]
     pub contact: bool,
+    #[serde(default, deserialize_with = "truth")]
+    pub infantry_work: bool,
     #[serde(skip)]
     pub face: Face,
 }
@@ -269,7 +271,7 @@ impl Default for Weather {
     }
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Built {
     #[serde(default)]
     pub roads: Vec<[String; 2]>,
@@ -342,7 +344,26 @@ pub struct Upgrade {
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
+pub struct Clock {
+    #[serde(deserialize_with = "or_default")]
+    pub phase: String,
+    #[serde(deserialize_with = "or_default")]
+    pub segment: String,
+    #[serde(deserialize_with = "or_default")]
+    pub half: String,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct View {
+    #[serde(deserialize_with = "or_default")]
+    pub clock: Clock,
+    #[serde(deserialize_with = "truth")]
+    pub over: bool,
+    #[serde(deserialize_with = "truth")]
+    pub pending: bool,
+    /// The next hex of the desert railway, then the railhead.
+    pub rail_extension: Option<[String; 2]>,
     pub pieces: Dict<Piece>,
     #[serde(deserialize_with = "or_default")]
     pub weather: Weather,
@@ -378,6 +399,10 @@ pub struct View {
     pub projects: Dict<Value>,
     pub initiative: Option<Side>,
     pub to_act: Option<Side>,
+    pub player_a: Option<Side>,
+    /// The game-turn and stage of a flight, and whether it ended in a drop.
+    #[serde(deserialize_with = "or_default")]
+    pub campaign_flights: Dict<(f64, f64, bool)>,
     #[serde(deserialize_with = "or_default")]
     pub dummy_tanks: Sides<Vec<String>>,
     #[serde(deserialize_with = "or_default")]
@@ -389,6 +414,25 @@ pub struct View {
     pub campaign_upgrades: Dict<Upgrade>,
     #[serde(skip)]
     pub serial: u32,
+}
+
+/// Add what field engineers finished to the hexsides built before the game.
+pub fn connect(built: &mut Built, roads: &[String], railroads: &[[String; 2]]) {
+    fn add(list: &mut Vec<[String; 2]>, pair: &[String; 2]) {
+        if !list.iter().any(|e| e.contains(&pair[0]) && e.contains(&pair[1])) {
+            list.push(pair.clone());
+        }
+    }
+    if !roads.is_empty() {
+        for pair in &crate::map::map().unfinished {
+            if pair.iter().any(|h| roads.contains(h)) {
+                add(&mut built.roads, pair);
+            }
+        }
+    }
+    for pair in railroads {
+        add(&mut built.railroads, pair);
+    }
 }
 
 impl View {
@@ -404,21 +448,7 @@ impl View {
     }
 
     fn connect(&mut self) {
-        fn add(list: &mut Vec<[String; 2]>, pair: &[String; 2]) {
-            if !list.iter().any(|e| e.contains(&pair[0]) && e.contains(&pair[1])) {
-                list.push(pair.clone());
-            }
-        }
-        if !self.completed_roads.is_empty() {
-            for pair in &crate::map::map().unfinished {
-                if pair.iter().any(|h| self.completed_roads.contains(h)) {
-                    add(&mut self.built_hexsides.roads, pair);
-                }
-            }
-        }
-        for pair in &self.completed_railroads {
-            add(&mut self.built_hexsides.railroads, pair);
-        }
+        connect(&mut self.built_hexsides, &self.completed_roads, &self.completed_railroads);
     }
 
     pub fn piece(&self, id: &str) -> Option<&Piece> {

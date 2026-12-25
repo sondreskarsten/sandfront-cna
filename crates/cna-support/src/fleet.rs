@@ -171,6 +171,16 @@ record!(Training { ;
     arrivals_cw as "arrivals_cw": Option<f64>,
 });
 
+record!(Project {
+    side as "side": Option<Side>, hex as "hex": String, kind as "kind": String, sites as "sites": Vec<String>,
+    builders as "builders": Vec<String>, left as "left": f64, ;
+});
+
+record!(RaidEntry { piece as "piece": String, hex as "hex": String, kind as "kind": String, ; });
+record!(Raids { ;
+    sas as "sas": f64, stage as "stage": f64, used as "used": Vec<RaidEntry>, turn as "turn": f64, fields as "fields": Vec<String>,
+});
+
 /// The records beside the ledger. Forks share each until it changes.
 #[derive(Debug, Clone, Default)]
 pub struct Extra {
@@ -178,18 +188,23 @@ pub struct Extra {
     pub sea: Option<Arc<Sea>>,
     pub pools: Option<Arc<Pools>>,
     pub training: Option<Arc<Training>>,
+    pub works: Option<Arc<Vec<Project>>>,
+    pub raids: Option<Arc<Raids>>,
 }
 
 impl Extra {
     pub fn is_empty(&self) -> bool {
         self.air.is_none() && self.sea.is_none() && self.pools.is_none() && self.training.is_none()
+            && self.works.is_none() && self.raids.is_none()
     }
     pub fn json(&self, part: &str) -> Option<String> {
         match part {
             "air" => self.air.as_deref().map(record::json),
             "convoys" => self.sea.as_deref().map(record::json),
             "production" => self.pools.as_deref().map(record::json),
-            _ => self.training.as_deref().map(record::json),
+            "training" => self.training.as_deref().map(record::json),
+            "works" => self.works.as_deref().map(record::json),
+            _ => self.raids.as_deref().map(record::json),
         }
     }
     pub fn load(&mut self, part: &str, json: &str) -> Result<(), serde_json::Error> {
@@ -197,7 +212,9 @@ impl Extra {
             "air" => self.air = Some(Arc::new(serde_json::from_str(json)?)),
             "convoys" => self.sea = Some(Arc::new(serde_json::from_str(json)?)),
             "production" => self.pools = Some(Arc::new(serde_json::from_str(json)?)),
-            _ => self.training = Some(Arc::new(serde_json::from_str(json)?)),
+            "training" => self.training = Some(Arc::new(serde_json::from_str(json)?)),
+            "works" => self.works = Some(Arc::new(serde_json::from_str(json)?)),
+            _ => self.raids = Some(Arc::new(serde_json::from_str(json)?)),
         }
         Ok(())
     }

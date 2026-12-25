@@ -18,6 +18,8 @@ pub trait Page {
     fn effect(&self, json: &str);
     fn allowed(&self, hex: &str, side: &str) -> Result<Option<bool>, String>;
     fn landable(&self, piece: &str, hex: &str, drop: bool) -> Result<bool, String>;
+    fn raider(&self, piece: &str, cp: f64) -> Result<bool, String>;
+    fn guard(&self, hex: &str, side: &str) -> Result<f64, String>;
 }
 
 struct Board {
@@ -74,7 +76,11 @@ pub fn attached(records: &mut Support, name: &str, args: &str, raw: &str, views:
     let now = board(views.0).ok_or("Unknown land board.")?;
     let after = board(views.1);
     let after = after.as_ref().map(|b| b.read()).transpose()?;
-    api::call(records, now.read()?, after, &window(raw)?, host, name, args)
+    let (now, mut window) = (now.read()?, window(raw)?);
+    if window.busy.is_empty() && matches!(window.phase.as_str(), "logistics" | "works" | "harbour" | "organisation") {
+        window.busy = api::busy(records, now, &window, host);
+    }
+    api::call(records, now, after, &window, host, name, args)
 }
 
 struct Remote<'a>(&'a dyn Page);
@@ -97,6 +103,12 @@ impl Host for Remote<'_> {
     }
     fn air_landable(&self, piece: &str, hex: &str, drop: bool) -> Result<bool, String> {
         self.0.landable(piece, hex, drop)
+    }
+    fn raid_allowed(&self, piece: &str, cp: f64) -> Result<bool, String> {
+        self.0.raider(piece, cp)
+    }
+    fn raid_guard(&self, hex: &str, side: Side) -> Result<f64, String> {
+        self.0.guard(hex, &side.to_string())
     }
 }
 

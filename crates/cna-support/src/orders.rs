@@ -1089,7 +1089,7 @@ impl<'a> Run<'a> {
             let h = p.at();
             let site = all.get(h).map(String::as_str);
             if !p.face.engineer || p.cp_spent != 0. || assigned.contains(&p.id) || self.w.busy.contains(&p.id)
-                || self.w.sites.iter().any(|x| x == h) || self.v.projects.contains_key(h) || projects.iter().any(|x| x.hex == h)
+                || self.x.works.iter().flat_map(|w| w.iter()).any(|p| p.sites.iter().any(|x| x == h)) || self.v.projects.contains_key(h) || projects.iter().any(|x| x.hex == h)
                 || held.contains(h) || self.v.rain(h) || self.v.sand(h)
             {
                 continue;

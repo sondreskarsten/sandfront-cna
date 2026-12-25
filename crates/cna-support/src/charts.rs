@@ -282,6 +282,26 @@ pub struct Counter {
     pub defence: f64,
 }
 
+/// One kind of desert raid (§§27.52–27.58).
+#[derive(Debug, Clone)]
+pub struct Raid {
+    pub cp: f64,
+    pub success: Vec<f64>,
+    pub eliminated: Vec<f64>,
+    pub loss: f64,
+}
+
+#[derive(Debug, Clone)]
+pub struct RaidRules {
+    pub pipe: Raid,
+    pub field: Raid,
+    pub planes: Raid,
+    pub dump: Raid,
+    pub convoy: Raid,
+    pub sas_cp: f64,
+    pub sas_rest: f64,
+}
+
 pub struct Charts {
     pub planes: Vec<Plane>,
     pub squadrons: [[f64; 2]; 4],
@@ -322,6 +342,7 @@ pub struct Charts {
     pub levels: HashMap<String, [f64; 2]>,
     pub lanes: Vec<Lane>,
     pub sas: Vec<f64>,
+    pub raids: RaidRules,
     pub courses: Vec<f64>,
     pub axis_trucks: Vec<PoolRow>,
     pub german: Vec<PoolRow>,
@@ -405,6 +426,18 @@ impl Charts {
         fn list_of(v: &Value) -> Vec<f64> {
             v.as_array().unwrap().iter().map(number).collect()
         }
+        let rules: Value = typed(include_str!("../../../sandfront-rules/sandfront_rules_25-32.json"));
+        let rule = |id: &str| &rules["rules"].as_array().unwrap().iter().find(|r| r["id"] == id).unwrap()["params"];
+        let raid = |id: &str| {
+            let r = rule(id);
+            let faces = |v: &Value| if v.is_null() { vec![] } else { list_of(v) };
+            Raid {
+                cp: number(&r["cp"]),
+                success: faces(&r["success_on"]),
+                eliminated: ["raider_eliminated_on", "guarded_eliminated_on"].iter().flat_map(|k| faces(&r[*k])).collect(),
+                loss: ["loss_pct", "loss_pct_min"].iter().map(|k| number(&r[*k])).sum(),
+            }
+        };
         let texts = |v: &Value| -> Vec<String> { v.as_array().unwrap().iter().map(|x| x.as_str().unwrap_or("").to_owned()).collect() };
         fn typed<T: DeserializeOwned>(text: &str) -> T {
             serde_json::from_str(text).unwrap()
@@ -536,6 +569,10 @@ impl Charts {
                 }
             }).collect(),
             sas: raw("27.93")["rows"].as_array().unwrap().iter().map(|r| number(&r[1])).collect(),
+            raids: RaidRules {
+                pipe: raid("27.52"), field: raid("27.53"), planes: raid("27.54"), dump: raid("27.55"), convoy: raid("27.58"),
+                sas_cp: number(&rule("27.87")["cp"]), sas_rest: number(&rule("27.87")["min_stages_between"]),
+            },
             courses: raw("17.6")["rows"].as_array().unwrap().iter().map(|r| number(&r[1])).collect(),
             axis_trucks: pool.trucks,
             german: pool.german,
