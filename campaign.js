@@ -42,8 +42,9 @@ function units(view,ids) {
  return [...all]
 }
 function bind(Native,map){
+ globalThis.SandLogistics.bind(Native)
  return class CampaignGame {
-  constructor(raw,state){this.raw=raw;this.state=state;this.refreshCommand();this._view=null;this.report=[];this.effects=[]}
+  constructor(raw,state){this.raw=raw;this.restore(state);this.refreshCommand();this._view=null;this.report=[];this.effects=[]}
   static newGame(...args){return Native.newGame(...args)}
   static combinedGame(scenario,seed){
     const raw=Native.combinedGame(scenario,seed)
@@ -88,12 +89,27 @@ function bind(Native,map){
     g.risk=this.risk;g.sent=this.sent
     return g
   }
-  snapshot(){return structuredClone(this.state)}
+  // The supply ledger belongs to the native game, whose fork copies it.
+  snapshot(){return Object.fromEntries(Object.entries(this.state).map(([k,v])=>[k,k==='logistics'?null:structuredClone(v)]))}
+  restore(state){this.state=state;this.ledger={};if('logistics' in state)this.adopt()}
+  adopt(){
+    const ledger=mod('logistics').live(this)
+    Object.defineProperty(this.state,'logistics',{enumerable:true,configurable:true,get:()=>ledger,
+      set:value=>{this.raw.supplyLoad(json(value));this.ledger={}}})
+  }
   get current(){return this.state.queue[0]}
-  get board(){return this._view??=mod('works').network(parse(this.raw.view()),map)}
+  get board(){
+    if(!this._view){
+      const text=this.raw.view()
+      this._view=mod('works').network(parse(text),map)
+      mod('logistics').board(this._view,text)
+    }
+    return this._view
+  }
   get ply(){return this.raw.campaignCount()}
   save(){
     const {group,queue,scenario,...modules}=this.state
+    if('logistics' in modules)modules.logistics=null
     return this.raw.campaignSave(json(modules))
   }
   ctx(custom={}){
@@ -191,7 +207,10 @@ function bind(Native,map){
   }
   setup(){
     const s=this.state
-    for(const k of ['air','logistics','convoys'])s[k]=mod(k).create(this.ctx({side:'axis',phase:'setup'}))
+    for(const k of ['air','logistics','convoys']){
+      if(k==='logistics')this.adopt()
+      s[k]=mod(k).create(this.ctx({side:'axis',phase:'setup'}))
+    }
     if(this.production)s.production=mod('production').create(this.ctx({side:'axis',phase:'setup'}))
     s.works=[];s.training={};s.raids={}
     s.ready=true
@@ -635,7 +654,7 @@ function bind(Native,map){
       return json({ok:this.report})
     }catch(e){
       this.raw.free();this.raw=snapshot;snapshot=null;this._view=null
-      this.state=previous;this.effects=[];this.report=[];this.sent=null;this.sync()
+      this.restore(previous);this.effects=[];this.report=[];this.sent=null;this.sync()
       return bad(e.message||String(e),e.message?.match(/§([\d.]+)/)?.[1]||'48.0')
     }finally{snapshot?.free()}
   }

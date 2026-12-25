@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/cna-data", "crates/cna-rules", "crates/cna-game", "crates/cna-web", "crates/cna-embed"]
+members = ["crates/cna-data", "crates/cna-support", "crates/cna-rules", "crates/cna-game", "crates/cna-web", "crates/cna-embed"]
 
 [workspace.package]
 edition = "2024"

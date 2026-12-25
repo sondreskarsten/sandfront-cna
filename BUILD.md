@@ -23,7 +23,7 @@ Open [the local client](http://127.0.0.1:8765/). The server uses only the local 
 
 On Windows with both npm dependency trees installed, run `./build-engine.ps1` to build Rust, generate bindings and refresh both offline games.
 
-The five engine crates now build directly from this checkout. The tested toolchain uses Rust 1.100.1, the wasm32-unknown-unknown target and wasm-bindgen-cli 0.2.130. The original patches are already applied. Keep the pinned data revision in `vendor/cna/REVISION` paired with its tables and map.
+The engine crates now build directly from this checkout. The tested toolchain uses Rust 1.100.1, the wasm32-unknown-unknown target and wasm-bindgen-cli 0.2.130. The original patches are already applied. Keep the pinned data revision in `vendor/cna/REVISION` paired with its tables and map.
 
 ```powershell
 cargo test --locked -p cna-game --lib command::tests

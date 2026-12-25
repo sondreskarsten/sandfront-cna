@@ -7,6 +7,7 @@ license.workspace = true
 [dependencies]
 cna-data = { path = "../cna-data" }
 cna-rules = { path = "../cna-rules" }
+cna-support = { path = "../cna-support" }
 serde.workspace = true
 anyhow.workspace = true
 rand_chacha.workspace = true

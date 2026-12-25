@@ -1,6 +1,6 @@
 # Sandfront · Field logistics
 
-The combined campaign uses [field logistics](logistics-game.js) for fuel, ammunition, water, stores and trucks. Its inputs include [movement](sandfront-rules/sandfront_rules_08-10.json), [combat](sandfront-rules/sandfront_rules_11-15.json), [repairs and engineering](sandfront-rules/sandfront_rules_19-24.json), [supply](sandfront-rules/sandfront_rules_48-58.json), [tables](sandfront-rules/tables_01.json), [1979 amendments](sandfront-rules/errata_1979.json), [addenda](sandfront-rules/rulebook_addenda.json), [weapon rates](sandfront-rules/weapons.json), [scenarios](sandfront-rules/scenarios.json) and [map data](vendor/cna/data/map/). The [air game](AIR-GAME.md) and [naval convoys](CONVOY-GAME.md) use the same stocks.
+The combined campaign uses [field logistics](crates/cna-support/src) for fuel, ammunition, water, stores and trucks. Its inputs include [movement](sandfront-rules/sandfront_rules_08-10.json), [combat](sandfront-rules/sandfront_rules_11-15.json), [repairs and engineering](sandfront-rules/sandfront_rules_19-24.json), [supply](sandfront-rules/sandfront_rules_48-58.json), [tables](sandfront-rules/tables_01.json), [1979 amendments](sandfront-rules/errata_1979.json), [addenda](sandfront-rules/rulebook_addenda.json), [weapon rates](sandfront-rules/weapons.json), [scenarios](sandfront-rules/scenarios.json) and [map data](vendor/cna/data/map/). The [air game](AIR-GAME.md) and [naval convoys](CONVOY-GAME.md) use the same stocks.
 
 ## Play a turn
 

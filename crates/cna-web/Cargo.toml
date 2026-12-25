@@ -12,6 +12,7 @@ crate-type = ["cdylib", "rlib"]
 cna-data = { path = "../cna-data" }
 cna-game = { path = "../cna-game" }
 cna-embed = { path = "../cna-embed" }
+cna-support = { path = "../cna-support" }
 serde_json.workspace = true
 anyhow.workspace = true
 wasm-bindgen = "0.2"

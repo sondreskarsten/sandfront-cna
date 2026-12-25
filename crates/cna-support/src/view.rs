@@ -1,0 +1,372 @@
+//! The land board as the support ledger reads it.
+use crate::data::{Data, data};
+use crate::record::Dict;
+use cna_data::scenario::Side;
+use serde::de::IgnoredAny;
+use serde::{Deserialize, Deserializer};
+use serde_json::Value;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+static SERIAL: AtomicU32 = AtomicU32::new(1);
+
+fn or_default<'de, D: Deserializer<'de>, T: Deserialize<'de> + Default>(d: D) -> Result<T, D::Error> {
+    Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+enum Place {
+    Hex { hex: String },
+    Other(IgnoredAny),
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Weapon {
+    pub weapon: String,
+    pub points: f64,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct Cohesion {
+    #[serde(default)]
+    pub level: f64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Piece {
+    pub id: String,
+    pub side: Side,
+    #[serde(default, deserialize_with = "or_default")]
+    pub name: String,
+    #[serde(default, deserialize_with = "or_default")]
+    pub kind: String,
+    #[serde(default, deserialize_with = "or_default")]
+    pub unit_type: String,
+    #[serde(default, deserialize_with = "or_default")]
+    pub nation: String,
+    #[serde(default, deserialize_with = "or_default")]
+    pub id_code: String,
+    #[serde(default, deserialize_with = "or_default")]
+    pub equivalent: String,
+    #[serde(default)]
+    location: Option<Place>,
+    #[serde(default, deserialize_with = "or_default")]
+    pub toe: f64,
+    #[serde(default, deserialize_with = "or_default")]
+    pub cp_spent: f64,
+    #[serde(default)]
+    cpa: Value,
+    #[serde(default, deserialize_with = "or_default")]
+    pub motorised: f64,
+    #[serde(default, deserialize_with = "or_default")]
+    pub carriable: String,
+    #[serde(default, deserialize_with = "or_default")]
+    pub weapons: Vec<Weapon>,
+    #[serde(default, deserialize_with = "or_default")]
+    pub cohesion: Cohesion,
+    #[serde(default)]
+    pub attached_to: Option<String>,
+    #[serde(default)]
+    pub parent: Option<String>,
+    #[serde(default, deserialize_with = "or_default")]
+    pub shell: bool,
+    #[serde(skip)]
+    pub face: Face,
+}
+
+/// What follows from the counter, worked out once for each board.
+#[derive(Debug, Clone, Default)]
+pub struct Face {
+    pub cpa: f64,
+    pub infantry: bool,
+    pub engineer: bool,
+    pub fuel_rate: f64,
+    pub shot: f64,
+    pub max_shot: f64,
+}
+
+impl Piece {
+    pub fn hex(&self) -> Option<&str> {
+        match &self.location {
+            Some(Place::Hex { hex }) => Some(hex),
+            _ => None,
+        }
+    }
+    pub fn at(&self) -> &str {
+        self.hex().unwrap_or("")
+    }
+    pub fn fights(&self) -> bool {
+        (self.kind == "combat" || self.kind == "hq") && self.hex().is_some()
+    }
+    pub fn pasta(&self) -> bool {
+        self.nation == "it" && self.equivalent == "battalion"
+    }
+    pub fn vehicle(&self) -> bool {
+        self.kind == "hq" || !self.face.infantry || self.motorised > 0.
+    }
+    pub fn stores_need(&self) -> f64 {
+        if self.kind == "hq" || self.face.engineer { 1. } else { 4. * self.toe }
+    }
+    pub fn fuel_issue(&self) -> f64 {
+        (self.face.cpa * self.face.fuel_rate / 5.).ceil()
+    }
+
+    fn face(&self, d: &Data) -> Face {
+        let kind = self.unit_type.to_lowercase();
+        let engineers = kind.contains("engineer") || kind.contains("construction");
+        let infantry = engineers || kind.contains("infantry");
+        let engineer = engineers || self.kind == "hq" && self.side == Side::Cw && self.name.contains("^E");
+        let shot = self.shot(d, infantry);
+        let mut face = Face { cpa: leading(&self.cpa), infantry, engineer, shot, ..Face::default() };
+        face.fuel_rate = self.fuel_rate(d, infantry);
+        face.max_shot = self.max_shot(d, shot);
+        face
+    }
+    fn fuel_rate(&self, d: &Data, infantry: bool) -> f64 {
+        let name = self.name.to_lowercase();
+        if self.toe == 0. || self.kind == "raider" || name.contains("motorcycle") || name.contains("camel")
+            || !self.carriable.is_empty() && self.motorised > 0.
+        {
+            return 0.;
+        }
+        let (mut cost, mut rest) = (0., self.toe);
+        for w in &self.weapons {
+            let n = rest.min(w.points);
+            cost += n * d.fuel_rate(&self.nation, &w.weapon);
+            rest -= n;
+        }
+        if self.kind == "hq" && d.unit(&self.nation, &self.id_code).is_some_and(|u| u.staff()) {
+            return cost;
+        }
+        cost + if infantry { self.motorised.max(0.) } else { rest }
+    }
+    fn shot(&self, d: &Data, infantry: bool) -> f64 {
+        let name = self.name.to_lowercase();
+        if !infantry && self.kind != "hq" {
+            d.ammo["close assault, armor"]
+        } else if word(&name, "mg") || ["machinegun", "machine gun", "machine-gun", "heavy weapons"].iter().any(|w| name.contains(w)) {
+            d.ammo["close assault, machinegun infantry"]
+        } else {
+            d.ammo["close assault, other infantry"]
+        }
+    }
+    fn max_shot(&self, d: &Data, shot: f64) -> f64 {
+        let text = format!("{} {}", self.unit_type, self.name).to_lowercase();
+        if text.contains("artillery") || text.contains("howitzer") || word(&text, "arty") || text.contains("field regt") {
+            return 4.;
+        }
+        if anti(&text, "tank") || word(&text, "at") {
+            return 3.;
+        }
+        let Some(u) = d.unit(&self.nation, &self.id_code) else { return shot };
+        let barrage = if u.barrage.unwrap_or(0.) != 0. { 4. } else { 0. };
+        let armor = if u.anti_armor() { 3. } else { 0. };
+        shot.max(barrage).max(armor)
+    }
+}
+
+/// `anti`, one more character, then `what`, in lower-case text.
+pub fn anti(text: &str, what: &str) -> bool {
+    text.match_indices("anti").any(|(i, _)| {
+        let mut rest = text[i + 4..].chars();
+        rest.next().is_some() && rest.as_str().starts_with(what)
+    })
+}
+
+/// A whole word in lower-case text.
+pub fn word(text: &str, what: &str) -> bool {
+    let inner = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    text.match_indices(what).any(|(i, _)| {
+        !text[..i].chars().next_back().is_some_and(inner) && !text[i + what.len()..].chars().next().is_some_and(inner)
+    })
+}
+
+fn leading(cpa: &Value) -> f64 {
+    match cpa {
+        Value::Number(n) => n.as_f64().unwrap_or(0.),
+        Value::String(s) => {
+            let end = s.find(|c: char| !c.is_ascii_digit() && c != '.').unwrap_or(s.len());
+            s[..end].parse().unwrap_or(0.)
+        }
+        _ => 0.,
+    }
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct Sheets {
+    #[serde(default, deserialize_with = "or_default")]
+    pub sheets: Vec<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub enum Weather {
+    Name(String),
+    Storm {
+        #[serde(default)]
+        rainstorm: Option<Sheets>,
+        #[serde(default)]
+        sandstorm: Option<Sheets>,
+    },
+}
+
+impl Default for Weather {
+    fn default() -> Self {
+        Weather::Name(String::new())
+    }
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct Built {
+    #[serde(default)]
+    pub roads: Vec<[String; 2]>,
+    #[serde(default)]
+    pub railroads: Vec<[String; 2]>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Wrecked {
+    pub side: Side,
+    pub weapon: String,
+    pub points: f64,
+    #[serde(default)]
+    pub towed: f64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Sides<T> {
+    #[serde(default = "none")]
+    pub axis: Option<T>,
+    #[serde(default = "none")]
+    pub cw: Option<T>,
+}
+
+fn none<T>() -> Option<T> {
+    None
+}
+
+impl<T> Default for Sides<T> {
+    fn default() -> Self {
+        Sides { axis: None, cw: None }
+    }
+}
+
+impl<T> Sides<T> {
+    pub fn get(&self, side: Side) -> Option<&T> {
+        match side {
+            Side::Axis => self.axis.as_ref(),
+            Side::Cw => self.cw.as_ref(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct View {
+    pub pieces: Dict<Piece>,
+    #[serde(deserialize_with = "or_default")]
+    pub weather: Weather,
+    #[serde(deserialize_with = "or_default")]
+    zoc: Dict<Value>,
+    #[serde(deserialize_with = "or_default")]
+    campaign_zoc: Sides<Vec<String>>,
+    #[serde(deserialize_with = "or_default")]
+    pub built_hexsides: Built,
+    #[serde(deserialize_with = "or_default")]
+    pub destroyed_roads: Vec<String>,
+    #[serde(deserialize_with = "or_default")]
+    pub destroyed_railroads: Vec<String>,
+    #[serde(deserialize_with = "or_default")]
+    completed_roads: Vec<String>,
+    #[serde(deserialize_with = "or_default")]
+    completed_railroads: Vec<[String; 2]>,
+    #[serde(deserialize_with = "or_default")]
+    pub broken_down: Dict<Vec<Wrecked>>,
+    #[serde(deserialize_with = "or_default")]
+    pub destroyed_tanks: Dict<Vec<Wrecked>>,
+    #[serde(deserialize_with = "or_default")]
+    pub prisoners: Sides<Dict<f64>>,
+    #[serde(deserialize_with = "or_default")]
+    pub guards: Sides<Dict<f64>>,
+    #[serde(deserialize_with = "or_default")]
+    pub workers_rested: Vec<String>,
+    #[serde(deserialize_with = "or_default")]
+    pub repair_sites: Sides<Dict<String>>,
+    #[serde(deserialize_with = "or_default")]
+    pub fortifications: Dict<f64>,
+    #[serde(deserialize_with = "or_default")]
+    pub projects: Dict<Value>,
+    #[serde(skip)]
+    pub serial: u32,
+}
+
+impl View {
+    pub fn read<'de, D: Deserializer<'de>>(input: D) -> Result<View, D::Error> {
+        let mut v = View::deserialize(input)?;
+        let d = data();
+        for p in v.pieces.values_mut() {
+            p.face = p.face(d);
+        }
+        v.connect();
+        v.serial = SERIAL.fetch_add(1, Ordering::Relaxed);
+        Ok(v)
+    }
+
+    fn connect(&mut self) {
+        fn add(list: &mut Vec<[String; 2]>, pair: &[String; 2]) {
+            if !list.iter().any(|e| e.contains(&pair[0]) && e.contains(&pair[1])) {
+                list.push(pair.clone());
+            }
+        }
+        if !self.completed_roads.is_empty() {
+            for pair in &crate::map::map().unfinished {
+                if pair.iter().any(|h| self.completed_roads.contains(h)) {
+                    add(&mut self.built_hexsides.roads, pair);
+                }
+            }
+        }
+        for pair in &self.completed_railroads {
+            add(&mut self.built_hexsides.railroads, pair);
+        }
+    }
+
+    pub fn piece(&self, id: &str) -> Option<&Piece> {
+        self.pieces.get(id)
+    }
+    pub fn side(&self, side: Side) -> impl Iterator<Item = &Piece> {
+        self.pieces.values().filter(move |p| p.fights() && p.side == side)
+    }
+    pub fn hexes(&self, side: Side) -> Vec<&str> {
+        self.side(side).map(Piece::at).collect()
+    }
+    pub fn stacks(&self, side: Side) -> Dict<Vec<&Piece>> {
+        let mut out: Dict<Vec<&Piece>> = Dict::new();
+        for p in self.side(side) {
+            match out.get_mut(p.at()) {
+                Some(list) => list.push(p),
+                None => {
+                    out.insert(p.at().into(), vec![p]);
+                }
+            }
+        }
+        out
+    }
+    pub fn zones(&self, side: Side) -> Vec<String> {
+        match self.campaign_zoc.get(side) {
+            Some(list) => list.clone(),
+            None => self.zoc.iter().filter(|(_, v)| **v == Value::Bool(true)).map(|(h, _)| h.clone()).collect(),
+        }
+    }
+    pub fn hot(&self) -> bool {
+        matches!(&self.weather, Weather::Name(n) if n == "hot")
+    }
+    pub fn daily(&self) -> f64 {
+        if self.hot() { 2. } else { 1. }
+    }
+    pub fn rain(&self, h: &str) -> bool {
+        matches!(&self.weather, Weather::Storm { rainstorm: Some(s), .. } if s.sheets.iter().any(|x| h.starts_with(x.as_str())))
+    }
+    pub fn sand(&self, h: &str) -> bool {
+        matches!(&self.weather, Weather::Storm { sandstorm: Some(s), .. } if s.sheets.iter().any(|x| h.starts_with(x.as_str())))
+    }
+}

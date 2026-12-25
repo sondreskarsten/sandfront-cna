@@ -1,6 +1,6 @@
 # Sandfront engine integration
 
-Combined operations is the default. A player opening the rebuilt Sandfront-3D.html runs the Rust engine through WebAssembly. The same engine runs in the terminal. Support decisions now suspend the existing land clock inside Rust. JavaScript still resolves individual support missions.
+Combined operations is the default. A player opening the rebuilt Sandfront-3D.html runs the Rust engine through WebAssembly. The same engine runs in the terminal. Support decisions suspend the existing land clock inside Rust. Rust also holds the supply ledger and resolves the logistics rules. JavaScript still resolves works, production, convoy, air and raid missions.
 
 ## Where to make a change
 
@@ -9,8 +9,9 @@ Combined operations is the default. A player opening the rebuilt Sandfront-3D.ht
 | Scenario, unit and map definitions | [cna-data](crates/cna-data/src/lib.rs), [vendored data](vendor/cna/data), [cna-embed](crates/cna-embed/build.rs) | Load the pinned data into native and WebAssembly builds. The supplied [20 reference files](sandfront-rules) are a separate input to [build-data.mjs](build-data.mjs). |
 | Pure rules | [cna-rules](crates/cna-rules/src) | Resolve movement costs, combat tables and supply calculations without changing the board. |
 | Board and adjudication | [GameState](crates/cna-game/src/state.rs), [orders](crates/cna-game/src/order.rs), [events](crates/cna-game/src/event.rs) | Validate and apply ground orders. Maintain the clock, map occupancy, combat, casualties and victory. |
+| Supply ledger and logistics | [cna-support](crates/cna-support/src), [supply bindings](crates/cna-web/src/supply.rs), [logistics-game.js](logistics-game.js) | Hold stocks, trucks, wells, rail and truck convoys in typed Rust state and resolve §§48–54. The JavaScript file only passes calls on. |
 | Combined turn sequence | [Command](crates/cna-game/src/command.rs), [save handling](crates/cna-game/src/log.rs) | Schedule both commanders, guard land orders, preserve support dice and interleave support actions with the ground log. |
-| Cross-domain effects | [operations.rs](crates/cna-game/src/operations.rs), [campaign.js](campaign.js) | Rust applies losses, movement restrictions and infrastructure changes. JavaScript calculates the support ledger and sends effects to Rust. |
+| Cross-domain effects | [operations.rs](crates/cna-game/src/operations.rs), [campaign.js](campaign.js) | Rust applies losses, movement restrictions and infrastructure changes. The adapter sends the effects of support missions to Rust and collects movement, fire and repair payments. |
 | Browser and model bridge | [cna-web](crates/cna-web/src/api.rs), [bindings](crates/cna-web/src/lib.rs), [land-runtime](land-runtime.mjs), [LocalEngine](land/src/engine.ts) | Use the same bindings and campaign adapter. Keep the original seed as a 64-bit integer. |
 | Agent orders | [land-orders.js](land-orders.js), [land-batch.js](land-batch.js), [server.mjs](server.mjs), [cli.mjs](cli.mjs) | Build candidate orders and compact briefs, test batches on forks and check the acting side and decision number. The proposed MCP server remains unimplemented. |
 | Display | [Svelte](land/src/App.svelte), [3D reader](theatre3d/unit-reader.js), [3D build](theatre3d/build.mjs) | The client publishes a presentation and lazy field reports. The Axis shipping report projects permitted fields. Both editions load the same compiled client. |
@@ -30,11 +31,17 @@ The v1 save contains two deterministic random streams. Land uses ChaCha8. Suppor
 
 For live combined games use the [campaign adapter](campaign.js) through [land-runtime](land-runtime.mjs) or LocalEngine. It supplies the current module fields to `campaignSave` and rebuilds the derived ledger after load. The native layer can reopen an intact combined snapshot. Its retained extension fields alone cannot resolve new missions. A land-only `Log` omits mission effects and cannot reconstruct a combined match. A full save contains both sides' private information. Never send it as a model brief.
 
+## How the supply ledger is read and changed
+
+A campaign keeps one ledger in Rust. `game.state.logistics` reads a copy of it, one side at a time. A change to that copy does not reach the campaign. Clone the ledger, change the clone and assign it to `game.state.logistics`.
+
+A caller without a campaign, such as a test or the unit panel, can pass a plain ledger to `SandLogistics`. It is updated in place. Load [land-runtime](land-runtime.mjs) or call `SandLogistics.bind` first, because the rules are in WebAssembly.
+
 ## Remaining simulation work
 
 | Priority | JavaScript still running | Destination and verification |
 | --- | --- | --- |
-| 1 | [Logistics](logistics-game.js) and the adapter's movement, fire and repair payments | Move stocks, availability, charges and restrictions into typed Rust state. Quote and apply against the same inventory. Check interrupted moves, sealed fire, rejected payments and victory supply. |
+| 1 | The adapter's movement, fire and repair payments | The ledger and its rules are in Rust. Quote and apply the payments there too. Check interrupted moves, sealed fire, rejected payments and victory supply. |
 | 2 | [Works](works-game.js) and [production](production-game.js) | Use the existing construction, replacement, training and victory code. Test builder reservations, rail continuity, replacements and unused production at the final clock. |
 | 3 | [Convoys](convoy-game.js) | Integrate cargo and port throughput with the same inventory transaction. Keep combat fleet and merchant cargo distinct. Compare the captured cargo and discharge saves byte for byte. |
 | 4 | [Air](air-game.js) and [raids](raids-game.js) | Move mission planning, sealed orders, losses, refits, sabotage and countermeasures into typed orders and events. Verify hidden information at handovers and preserve the support draw order. |
@@ -44,7 +51,7 @@ Each module should have a single writer. Compare each port against v1 before rem
 
 ## Provenance and comparison
 
-The workspace starts at [cna-engine e6f2de4](https://github.com/basmith7/cna-engine/tree/e6f2de4428b294604a456695cd4c7d6ed56231e1) with the victory, Italian, calendar and combined patches already applied. The upstream [license](crates/LICENSE) accompanies the source. The data revision is [d4fae30](https://github.com/basmith7/cna/tree/d4fae30aba400ea3a199aa20569b94c628dbb413). Both build paths use [REVISION](vendor/cna/REVISION). The original audit snapshot and patch files are historical references. Edit the five crates at the repository root.
+The workspace starts at [cna-engine e6f2de4](https://github.com/basmith7/cna-engine/tree/e6f2de4428b294604a456695cd4c7d6ed56231e1) with the victory, Italian, calendar and combined patches already applied. The upstream [license](crates/LICENSE) accompanies the source. The data revision is [d4fae30](https://github.com/basmith7/cna/tree/d4fae30aba400ea3a199aa20569b94c628dbb413). Both build paths use [REVISION](vendor/cna/REVISION). The original audit snapshot and patch files are historical references. Edit the crates at the repository root.
 
 Use [BUILD.md](BUILD.md) to rebuild. To compare against the original release, start at the repository root and extract the reference to a fresh folder.
 

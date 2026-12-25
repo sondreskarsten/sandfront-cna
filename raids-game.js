@@ -53,7 +53,7 @@
     const die=c.roll(6)
     if(guarded&&limits.guarded_eliminated_on.includes(die)){lose(c,p,h);return}
     if(target.dummies.includes(h)){
-      target.dummies=target.dummies.filter(x=>x!==h)
+      SandLogistics.reveal(c,enemy,h)
       c.emit(h+' · roll '+die+' · dummy dump revealed (§27.56).')
       return
     }

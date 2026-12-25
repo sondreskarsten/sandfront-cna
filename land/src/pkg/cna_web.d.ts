@@ -30,6 +30,7 @@ export class Game {
      * malformed input.
      */
     fuelSources(side: string, pieces_json: string): string;
+    static hasSupplyView(token: number): boolean;
     ledger(raw: string): void;
     /**
      * A game from the JSON `save()` wrote; throws if its scenario is not
@@ -82,6 +83,23 @@ export class Game {
      * `api::Game::sealed_options`). Throws only on malformed input.
      */
     sealedOptions(side: string): string;
+    supplyLoad(json: string): void;
+    /**
+     * A supply call on a ledger that belongs to the caller.
+     */
+    static supplyOn(ledger: string, name: string, args: string, window: string, view: string, after: string, host: any): string;
+    /**
+     * One army of this game's ledger, or its wells.
+     */
+    supplyPart(part: string): string;
+    /**
+     * Keep a land board for the supply calls that name its token.
+     */
+    static supplyView(json: string): number;
+    /**
+     * A supply call on this game's own ledger.
+     */
+    supply(name: string, args: string, window: string, view: number, after: number, host: any): string;
     /**
      * The state for drawing, as JSON (see `api::Game::view`).
      */
@@ -108,6 +126,7 @@ export interface InitOutput {
     readonly game_combinedGame: (a: number, b: number, c: bigint) => [number, number, number];
     readonly game_fork: (a: number) => number;
     readonly game_fuelSources: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly game_hasSupplyView: (a: number) => number;
     readonly game_ledger: (a: number, b: number, c: number) => [number, number];
     readonly game_load: (a: number, b: number) => [number, number, number];
     readonly game_logSize: (a: number) => number;
@@ -122,13 +141,20 @@ export interface InitOutput {
     readonly game_save: (a: number) => [number, number, number, number];
     readonly game_scenarios: () => [number, number, number, number];
     readonly game_sealedOptions: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly game_supply: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: any) => [number, number, number, number];
+    readonly game_supplyLoad: (a: number, b: number, c: number) => [number, number];
+    readonly game_supplyOn: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: any) => [number, number, number, number];
+    readonly game_supplyPart: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly game_supplyView: (a: number, b: number) => number;
     readonly game_view: (a: number) => [number, number, number, number];
     readonly game_worksAllowed: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly init_diagnostics: () => void;
-    readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
+    readonly __wbindgen_exn_store: (a: number) => void;
+    readonly __externref_table_alloc: () => number;
+    readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_start: () => void;
 }

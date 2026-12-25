@@ -4,6 +4,7 @@ use crate::clock::{Clock, Half, Phase, Segment};
 use crate::state::{GameState, Pending};
 use anyhow::{Result, ensure, bail, Context};
 use cna_data::scenario::Side;
+use cna_support::Support;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -41,6 +42,9 @@ pub struct Command {
     // Extension fields owned by the remaining modules, in v1 insertion order.
     #[serde(skip)]
     extension: Arc<String>,
+    /// Supply, transport and railways, saved as the `logistics` field.
+    #[serde(skip)]
+    pub logistics: Support,
 }
 
 mod history {
@@ -70,6 +74,7 @@ impl Command {
             version: 1, scenario: slug.into(), group: group(slug)?, rng: rng.max(1),
             queue: vec![], actions: Arc::default(),
             extension: Arc::new(r#"{"pins":[],"ready":false}"#.into()),
+            logistics: Support::default(),
         })
     }
 
@@ -153,7 +158,12 @@ impl Command {
     }
 
     pub fn save(&self, extension: Option<&str>) -> Result<String> {
-        let body = extension.unwrap_or(&self.extension);
+        let filled;
+        let mut body = extension.unwrap_or(&self.extension);
+        if let Some(ledger) = self.logistics.json() {
+            filled = serde_json::from_str::<Extension>(body)?.with("logistics", &ledger);
+            body = &filled;
+        }
         let mut text = serde_json::to_string(self)?;
         text.pop();
         text.push(',');
@@ -217,7 +227,10 @@ impl GameState {
         }
         let body = serde_json::from_str::<Extension>(raw.get())?;
         ensure!(body.ready == Some(!deploying), "Invalid deployment status");
-        cmd.extension = Arc::new(body.json);
+        if let Some((_, json)) = body.fields.iter().find(|(key, _)| key == "logistics") {
+            cmd.logistics = Support::read(json).context("Invalid logistics record")?;
+        }
+        cmd.extension = Arc::new(body.json());
         self.command = Some(cmd);
         Ok(())
     }
@@ -225,17 +238,31 @@ impl GameState {
 
 // Parsing the extensions as raw JSON avoids normalising numbers, and avoids
 // reordering dynamic unit and hex keys. Both affect compatibility with v1.
-struct Extension { json: String, ready: Option<bool> }
-impl<'de> Deserialize<'de> for Extension {
+struct Extension<'a> { fields: Vec<(String, &'a str)>, ready: Option<bool> }
+impl Extension<'_> {
+    fn json(&self) -> String { self.with("", "") }
+    fn with(&self, name: &str, value: &str) -> String {
+        let mut json = String::from("{");
+        for (key, raw) in &self.fields {
+            if json.len() != 1 { json.push(','); }
+            json.push_str(&serde_json::to_string(key).unwrap());
+            json.push(':');
+            json.push_str(if key == name { value } else { raw });
+        }
+        json.push('}');
+        json
+    }
+}
+impl<'de> Deserialize<'de> for Extension<'de> {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         struct Fields;
         impl<'de> serde::de::Visitor<'de> for Fields {
-            type Value = Extension;
+            type Value = Extension<'de>;
             fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
                 f.write_str("campaign extension fields")
             }
-            fn visit_map<M: serde::de::MapAccess<'de>>(self, mut map: M) -> Result<Extension, M::Error> {
-                let mut json = String::from("{");
+            fn visit_map<M: serde::de::MapAccess<'de>>(self, mut map: M) -> Result<Extension<'de>, M::Error> {
+                let mut fields = vec![];
                 let mut ready = None;
                 while let Some((key, value)) = map.next_entry::<String, &'de serde_json::value::RawValue>()? {
                     match key.as_str() {
@@ -243,13 +270,9 @@ impl<'de> Deserialize<'de> for Extension {
                         "ready" => ready = serde_json::from_str(value.get()).ok(),
                         _ => {}
                     }
-                    if json.len() != 1 { json.push(','); }
-                    json.push_str(&serde_json::to_string(&key).unwrap());
-                    json.push(':');
-                    json.push_str(value.get());
+                    fields.push((key, value.get()));
                 }
-                json.push('}');
-                Ok(Extension { json, ready })
+                Ok(Extension { fields, ready })
             }
         }
         d.deserialize_map(Fields)

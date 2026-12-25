@@ -210,7 +210,9 @@ test('Real LRDG in Rommel’s Arrival reveals itself, spends native CP and damag
     const p=view().pieces[patrol],site=p.location.hex
     assert.equal(site,'B0513')
     assert.ok(p.hidden)
-    g.state.logistics.axis.dumps[site]=stock()
+    const ledger=structuredClone(g.state.logistics)
+    ledger.axis.dumps[site]=stock()
+    g.state.logistics=ledger
     const fixture=JSON.parse(g.save())
     fixture.sandfront.rng=1
     g.free()
