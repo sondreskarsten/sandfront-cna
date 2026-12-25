@@ -255,7 +255,7 @@ impl GameState {
         let mut out = Vec::new();
         let (mut i, mut filled) = (0, 0);
         for id in pieces {
-            let sp = cna_rules::stacking::points(&data.stacking, self.pieces[id].equivalent);
+            let sp = self.own_points(data, &self.pieces[id]);
             if filled > 0 && filled + sp > COLUMN_SP && i + 1 < road.len() {
                 i += 1;
                 filled = 0;

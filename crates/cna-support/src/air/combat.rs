@@ -93,7 +93,7 @@ struct Ace {
     dive: bool,
 }
 
-/// Anti-air points of the San Giorgio, which Axis troops in Tobruk man (§30.17).
+/// Anti-air points of the San Giorgio, until enemy engineers remove it (§30.17).
 const SAN_GIORGIO: f64 = 6.;
 
 #[derive(PartialEq, Clone, Copy)]
@@ -583,7 +583,7 @@ impl<'a> Run<'a> {
             } else { 0. };
             if enemy == Side::Cw {
                 points += self.warships(h).iter().fold(0., |n, s| n + s.aa);
-            } else if !units.is_empty() && self.v.pieces.values().any(|p| p.kind == "blockship" && p.hex() == Some(h)) {
+            } else if self.v.pieces.values().any(|p| p.kind == "blockship" && p.hex() == Some(h)) {
                 points += SAN_GIORGIO;
             }
             let mut heavy = 0.;
@@ -1093,8 +1093,17 @@ impl<'a> Run<'a> {
                         continue;
                     }
                     if f.mission == "scramble" {
+                        let guarded: Vec<&str> = list.iter().map(|&j| &flights[j])
+                            .filter(|e| e.side != f.side && e.patrol() && e.h != h && battlefield(&e.h) && e.remaining() > 0.)
+                            .map(|e| e.h.as_str()).collect();
+                        let way = detour(&f.base, &h, &guarded);
+                        if way > 15. {
+                            self.emit(format!("{h} · {} does not scramble: enemy fighters bar the way (§40.33)", f.id));
+                            grounded.insert(i);
+                            continue;
+                        }
                         let (columns, limit) = &charts().scramble;
-                        let need = limit.get(column(columns, distance(&f.base, &h)) as usize).copied().unwrap_or(0.);
+                        let need = limit.get(column(columns, way) as usize).copied().unwrap_or(0.);
                         let ok = self.roll()? + if night { 2. } else { 0. } <= need;
                         self.emit(format!("{h} · {} scramble {} (§40.4)", f.id, if ok { "succeeds" } else { "fails" }));
                         if !ok {

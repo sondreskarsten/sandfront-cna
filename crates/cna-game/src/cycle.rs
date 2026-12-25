@@ -9,16 +9,25 @@ use crate::data::Data;
 use crate::event::{Event, Illegal};
 use crate::piece::{Location, Piece, PieceId, PieceKind};
 use crate::state::GameState;
-use cna_data::characteristics::Equivalent;
 use cna_data::map::HexId;
 use cna_data::oa::UnitId;
 use cna_data::scenario::Side;
 use std::collections::BTreeSet;
 
-/// SP of a formation stacked with its HQ (9.4): a division, or a
-/// brigade equivalent.
+/// The printed stacking points of a formation whose sheet and chart row
+/// give none (9.4): a division, or a brigade equivalent.
 const DIVISION_SP: u32 = 5;
 const BRIGADE_SP: u32 = 2;
+
+/// The most units of no stacking points a hex holds beside whatever else
+/// is there (9.25).
+const ZERO_POINT_UNITS: usize = 5;
+
+/// The stacking points of a size as `GameState::size_rank` numbers them
+/// (9.4).
+fn size_points(rank: usize) -> u32 {
+    [0, 1, 2, 3, 5][rank]
+}
 
 impl GameState {
     /// The unit this piece is attached to, as a piece, if that piece is
@@ -75,6 +84,25 @@ impl GameState {
         false
     }
 
+    /// The stacking points printed on a formation's HQ counter, which
+    /// decide its size whatever its name (9.22): those of its sheet or its
+    /// Formation Organisation Chart row, or by its assigned units.
+    pub(crate) fn printed_points(&self, data: &Data, unit: &UnitId) -> u32 {
+        let sheet = data.oa.unit(unit);
+        sheet
+            .and_then(|u| u.sp)
+            .or_else(|| {
+                let turn = u32::from(self.clock.game_turn);
+                let key = sheet?.organisation.as_deref()?;
+                Some(data.organisation.row(unit.nation(), key, turn)?.sp)
+            })
+            .unwrap_or(if self.has_sub_formation(unit) {
+                DIVISION_SP
+            } else {
+                BRIGADE_SP
+            })
+    }
+
     /// A unit that takes no stacking space here (9.16): a garrison unit
     /// in the hex it garrisons, or an anti-air unit in a major city.
     fn stacks_free(&self, data: &Data, piece: &Piece, hex: &HexId) -> bool {
@@ -98,10 +126,11 @@ impl GameState {
     }
 
     /// Stacking points in a hex (9.1x): a unit attached to an HQ in the
-    /// hex counts as part of that HQ's formation, a division 5 SP and a
-    /// brigade equivalent 2 (9.13, 9.21, 9.4); an HQ alone is 0 (9.25);
-    /// anything else its equivalent's value, or nothing by 9.16. A shell
-    /// formation counts one level smaller (9.28).
+    /// hex counts as part of that HQ's formation, at the points printed on
+    /// it (9.13, 9.21, 9.4); an HQ alone is 0 (9.25); anything else its
+    /// equivalent's value, or nothing by 9.16. A shell counts one level
+    /// smaller (9.28): a division 3, a brigade of either size 1, a
+    /// battalion 0 (9.4).
     pub(crate) fn stacked(&self, data: &Data, hex: &HexId) -> u32 {
         let in_hex: Vec<&Piece> = self
             .pieces
@@ -114,57 +143,85 @@ impl GameState {
     /// The stacking points of some of the pieces in a hex, as `stacked`
     /// counts them.
     pub(crate) fn points_of(&self, data: &Data, hex: &HexId, in_hex: &[&Piece]) -> u32 {
+        let counted: Vec<&Piece> = in_hex
+            .iter()
+            .copied()
+            .filter(|p| !self.stacks_free(data, p, hex))
+            .collect();
+        self.formation_points(data, &counted)
+    }
+
+    /// The size of pieces that stand or go together in stacking points: a
+    /// formation, a shell or not, by its HQ, every other unit its own (9.1x,
+    /// 9.28). What stacks free (9.16) has its size here.
+    pub(crate) fn formation_points(&self, data: &Data, pieces: &[&Piece]) -> u32 {
         let mut formations: BTreeSet<PieceId> = BTreeSet::new();
         let mut sp = 0;
-        for p in in_hex {
-            if self.stacks_free(data, p, hex) {
-                continue;
-            }
-            match self.top_parent(p, hex) {
+        for p in pieces {
+            match p.hex().and_then(|hex| self.top_parent(p, hex)) {
                 Some(hq) if hq.kind == PieceKind::Hq => {
                     formations.insert(hq.id.clone());
                 }
                 // Part of the combat unit it is attached to.
                 Some(_) => {}
                 None if p.kind == PieceKind::Hq => {}
-                None => sp += cna_rules::stacking::points(&data.stacking, p.equivalent),
+                None => sp += self.own_points(data, p),
             }
         }
         for hq in formations {
-            let unit = self.pieces[&hq]
-                .id
-                .unit()
-                .expect("an HQ comes from a sheet");
-            // A shell stacks one level smaller (9.28).
-            let shell = self.is_shell(data, &hq);
-            sp += match (self.has_sub_formation(&unit), shell) {
-                (true, false) => DIVISION_SP,
-                (true, true) | (false, false) => BRIGADE_SP,
-                (false, true) => {
-                    cna_rules::stacking::points(&data.stacking, Some(Equivalent::Battalion))
-                }
-            };
+            sp += self.size_rank(data, &hq).map_or(0, size_points);
         }
         sp
+    }
+
+    /// The stacking points of a unit by itself, one level lower for a shell
+    /// (9.28); none for an HQ (9.12).
+    pub(crate) fn own_points(&self, data: &Data, p: &Piece) -> u32 {
+        self.own_rank(data, p).map_or(0, size_points)
+    }
+
+    /// The units of no stacking points in a hex that are neither attached
+    /// nor assigned to a parent (9.25): companies, batteries and shells of
+    /// battalions (9.28).
+    fn small_units(&self, data: &Data, hex: &HexId) -> usize {
+        self.pieces
+            .values()
+            .filter(|p| {
+                p.hex() == Some(hex)
+                    && p.kind == PieceKind::Combat
+                    && p.parent.is_none()
+                    && self.top_parent(p, hex).is_none()
+                    && !self.stacks_free(data, p, hex)
+                    && self.own_rank(data, p) == Some(0)
+            })
+            .count()
     }
 
     /// Whether a hex is over its terrain's ceiling (9.14), or over a
     /// set-up overfill's allowance where that is higher (R-189). With §32 on, no
     /// road or track stacking limit applies (32.9, `road.rs`): the
-    /// ceiling binds only where a move ends.
+    /// ceiling binds only where a move ends. Outside a major city it also
+    /// holds five units of no stacking points at most (9.25).
     pub(crate) fn over_ceiling_at(&self, data: &Data, hex: &HexId) -> Option<Illegal> {
         let terrain = data.map.hex(hex).expect("pieces stand on hexes").terrain;
         let ceiling = data.terrain.ceiling(terrain.name()).unwrap_or(0);
         let sp = self.stacked(data, hex);
         // A hex the set-up overfilled holds up to its allowance (R-189).
         let allowed = self.stack_allowance.get(hex).copied().unwrap_or(0);
-        (sp > ceiling.max(allowed)).then(|| {
-            Illegal::new(
+        if sp > ceiling.max(allowed) {
+            return Some(Illegal::new(
                 "9.14",
                 format!(
                     "{hex} holds {sp} SP, over the {} ceiling of {ceiling}",
                     terrain.name()
                 ),
+            ));
+        }
+        let small = self.small_units(data, hex);
+        (terrain != cna_data::map::Terrain::MajorCity && small > ZERO_POINT_UNITS).then(|| {
+            Illegal::new(
+                "9.25",
+                format!("{hex} holds {small} units of no stacking points, over the limit of {ZERO_POINT_UNITS}"),
             )
         })
     }
@@ -190,7 +247,9 @@ impl GameState {
             for id in movers {
                 without.pieces.get_mut(id).unwrap().location = Location::Eliminated;
             }
-            (self.stacked(data, hex) > without.stacked(data, hex)).then_some(over)
+            (self.stacked(data, hex) > without.stacked(data, hex)
+                || self.small_units(data, hex) > without.small_units(data, hex))
+            .then_some(over)
         })
     }
 
@@ -207,7 +266,7 @@ impl GameState {
             .cloned()
             .collect();
         for hex in hexes {
-            if self.over_ceiling_at(data, &hex).is_some() {
+            if self.over_ceiling_at(data, &hex).is_some_and(|over| over.case == "9.14") {
                 let sp = self.stacked(data, &hex);
                 self.stack_allowance.insert(hex, sp);
             }
@@ -400,6 +459,7 @@ mod tests {
     use crate::movement::test_support::{hex, moving, mv, pid};
     use crate::order::Order;
     use crate::piece::Location;
+    use cna_data::characteristics::Equivalent;
     use cna_data::scenario::Side;
 
     fn graziani() -> Data {
@@ -871,15 +931,124 @@ mod tests {
         }
     }
 
+    /// The state with nothing on the map but `ids`, all on `at`, the
+    /// later ones attached to the first.
+    fn only(state: &GameState, at: &HexId, ids: &[PieceId]) -> GameState {
+        let mut t = state.clone();
+        for p in t.pieces.values_mut() {
+            p.location = Location::Eliminated;
+            p.attached_to = None;
+        }
+        for id in ids {
+            let p = t.pieces.get_mut(id).unwrap();
+            p.location = Location::Hex(at.clone());
+            p.garrison_of = None;
+            if id != &ids[0] {
+                p.attached_to = ids[0].unit();
+            }
+        }
+        t
+    }
+
+    #[test]
+    fn a_formation_stacks_at_its_printed_points_and_a_shell_a_level_lower_9_4_9_22_9_28() {
+        let data = graziani();
+        let state = moving(&data, 3, Side::Axis);
+        let at = hex("C4022");
+        let sizes = |head: &str| {
+            let head = pid(head);
+            let unit = head.unit();
+            let mut ids = vec![head.clone()];
+            ids.extend(
+                state
+                    .pieces
+                    .values()
+                    .filter(|p| p.parent == unit)
+                    .map(|p| p.id.clone()),
+            );
+            let t = only(&state, &at, &ids);
+            (
+                state.printed_points(&data, &unit.unwrap()),
+                t.is_shell(&data, &head),
+                t.stacked(&data, &at),
+                t.size_rank(&data, &head),
+            )
+        };
+        // One brigade of the three of its chart row: a division shell, a
+        // brigade of three points.
+        assert_eq!(sizes("unit:cw:2-nz-hq"), (5, true, 3, Some(3)));
+        let printed = |id: &str| state.printed_points(&data, &UnitId::parse(id).unwrap());
+        // Three points on the counter, whatever the name.
+        for id in [
+            "unit:it:aresca-1st-regt-hq",
+            "unit:it:136th-giovani-fascisti-div-hq",
+            "unit:cw:polish-hq",
+            "unit:cw:selby-force-the-matruh-garrison",
+            "unit:de:ramcke-bde-hq",
+        ] {
+            assert_eq!(printed(id), 3, "{id}");
+        }
+        // A battalion under half its strength counts for nothing.
+        let battalion = pid("unit:cw:1-krrc");
+        let mut t = only(&state, &at, std::slice::from_ref(&battalion));
+        assert_eq!(t.stacked(&data, &at), 1);
+        t.pieces.get_mut(&battalion).unwrap().toe = 1;
+        assert!(t.is_shell(&data, &battalion));
+        assert_eq!(t.stacked(&data, &at), 0);
+    }
+
+    #[test]
+    fn five_units_of_no_points_at_most_share_a_hex_outside_a_major_city_9_25() {
+        let data = graziani();
+        let state = moving(&data, 3, Side::Axis);
+        let at = hex("C4022");
+        let small: Vec<PieceId> = state
+            .pieces
+            .values()
+            .filter(|p| {
+                p.kind == PieceKind::Combat
+                    && p.toe >= 1
+                    && state.size_rank(&data, &p.id).is_some_and(|r| r <= 1)
+            })
+            .map(|p| p.id.clone())
+            .take(6)
+            .collect();
+        let mut t = only(&state, &at, &small);
+        for id in &small {
+            let p = t.pieces.get_mut(id).unwrap();
+            p.attached_to = None;
+            p.parent = None;
+            p.equivalent = Some(Equivalent::Company);
+        }
+        t.moved = [small[5].clone()].into();
+        assert_eq!(t.stacked(&data, &at), 0);
+        assert_eq!(t.over_ceiling(&data).unwrap().case, "9.25");
+        // One assigned to a parent does not count.
+        let mut assigned = t.clone();
+        assigned.pieces.get_mut(&small[0]).unwrap().parent = Some(small[1].unit().unwrap());
+        assert!(assigned.over_ceiling(&data).is_none());
+        // Nor is there a limit in a major city.
+        for id in &small {
+            t.pieces.get_mut(id).unwrap().location = Location::Hex(hex("E1730"));
+        }
+        assert!(t.over_ceiling(&data).is_none());
+        // Five are allowed.
+        t.pieces.get_mut(&small[5]).unwrap().location = Location::Eliminated;
+        for id in &small[..5] {
+            t.pieces.get_mut(id).unwrap().location = Location::Hex(at.clone());
+        }
+        assert!(t.over_ceiling_at(&data, &at).is_none());
+    }
+
     /// Desert Fox set up as before R-189 (A1716 7 SP of 6, Cairo's E1730
-    /// 10 of 8), then under it.
+    /// 11 of 8, a brigade of three points among them), then under it.
     fn overfilled_desert_fox() -> (Data, GameState) {
         let data = Data::load("desert-fox-campaign").unwrap();
         let mut state = moving(&data, 3, Side::Axis);
         state.modules.setup_stacking = true;
         state.allow_set_up_overfills(&data);
         assert_eq!(state.stack_allowance.get(&hex("A1716")), Some(&7));
-        assert_eq!(state.stack_allowance.get(&hex("E1730")), Some(&10));
+        assert_eq!(state.stack_allowance.get(&hex("E1730")), Some(&11));
         (data, state)
     }
 
@@ -909,11 +1078,11 @@ mod tests {
         let (data, mut state) = overfilled_desert_fox();
         let cairo = hex("E1730");
         assert!(state.over_ceiling_at(&data, &cairo).is_none());
-        // One unit leaves: 9 SP, still over 8, and 9 is all it may hold.
+        // One unit leaves: 10 SP, still over 8, and 10 is all it may hold.
         let gone = one_sp_unit(&state, &data, &cairo);
         state.pieces.get_mut(&gone).unwrap().location = Location::Eliminated;
         state.lower_allowances(&data);
-        assert_eq!(state.stack_allowance.get(&cairo), Some(&9));
+        assert_eq!(state.stack_allowance.get(&cairo), Some(&10));
         state.pieces.get_mut(&gone).unwrap().location = Location::Hex(cairo.clone());
         assert!(state.over_ceiling_at(&data, &cairo).is_some());
 

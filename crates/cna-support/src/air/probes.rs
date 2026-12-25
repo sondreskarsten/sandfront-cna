@@ -211,10 +211,25 @@ fn p4_only_a_scramble_against_an_enemy_spends_readiness_and_fuel() {
 }
 
 #[test]
-fn the_san_giorgio_fires_at_planes_while_axis_troops_man_it_30_17() {
-    for (troops, lines) in [(false, 0), (true, 1)] {
+fn a_scramble_flies_round_enemy_fighters_on_its_way_40_33() {
+    let (from, to) = ("B5510", "B5520");
+    let on = line(from, to);
+    assert_eq!(detour(from, to, &[]), 10.);
+    assert_eq!(detour(from, to, &[&on[4]]), 11.);
+    let ring: Vec<String> = ["B5611", "B5610", "B5509", "B5511", "B5410", "B5411", "B5409", "B5609"].map(String::from).to_vec();
+    let ring: Vec<&str> = ring.iter().map(String::as_str).filter(|h| direct(from, h) == 1.).collect();
+    assert_eq!(ring.len(), 6);
+    assert_eq!(detour(from, to, &ring), f64::INFINITY);
+}
+
+#[test]
+fn the_san_giorgio_fires_at_planes_until_it_is_removed_30_17() {
+    for (afloat, troops, lines) in [(true, false, 1), (true, true, 1), (false, true, 0)] {
         let mut s = Scene::new();
-        let mut here = json!({"wreck": {"id": "wreck", "nation": "it", "side": "axis", "kind": "blockship", "location": {"hex": H}}});
+        let mut here = json!({});
+        if afloat {
+            here["wreck"] = json!({"id": "wreck", "nation": "it", "side": "axis", "kind": "blockship", "location": {"hex": H}});
+        }
         if troops {
             here["x"] = json!({"id": "x", "nation": "it", "side": "axis", "kind": "combat", "unit_type": "Infantry", "toe": 1, "location": {"hex": H}});
         }
@@ -329,6 +344,36 @@ fn p9_captured_planes_need_a_ground_crew_and_wait_a_game_turn() {
     assert_eq!(s.air().cw.squadrons[0].ready, (planes * 0.7).ceil());
 }
 
+/// §§35.27 and 36.15: the captor may destroy the planes and the field.
+#[test]
+fn p9_a_captor_may_destroy_the_planes_and_the_field() {
+    let mut s = Scene::new();
+    s.put(&[("tank", "tank")]);
+    s.w.phase = "works".into();
+    let air = s.air();
+    air.axis.add_base(H, 6., false, 4.);
+    let i = air.axis.squadrons.iter().position(|q| q.model == BF109E as f64).unwrap();
+    air.axis.squadrons[i].base = H.into();
+    s.run(|r| r.with_air(|r, air| { r.occupy(air, Side::Axis, H); Ok(()) })).unwrap();
+    let prize = s.air().cw.squadrons.last().unwrap().id.clone();
+    let mut act = |id: String| {
+        s.run(|r| r.on(Side::Cw, |r| r.with_air(|r, air| {
+            let list = r.project_orders(air)?;
+            let Some(o) = list.into_iter().find(|o| o.id == id) else { return Ok(false) };
+            o.run.unwrap()(r, air)?;
+            Ok(true)
+        }))).unwrap()
+    };
+    assert!(!act(format!("airworks.raze.{H}")));
+    assert!(act(format!("airworks.burn.{prize}")));
+    assert!(!act(format!("airworks.burn.{prize}")));
+    assert!(act(format!("airworks.raze.{H}")));
+    assert!(!act(format!("airworks.raze.{H}")));
+    let air = s.air();
+    assert_eq!((air.cw.squadrons.last().unwrap().qty, air.cw.bases[H].capacity), (0., 0.));
+    validate::validate_air(air).unwrap();
+}
+
 /// §37.31 and §39.11 as corrected in 1979.
 #[test]
 fn p10_fields_in_major_cities_ignore_enemies_next_to_them() {
@@ -342,22 +387,24 @@ fn p10_fields_in_major_cities_ignore_enemies_next_to_them() {
     assert!(!s.run(|r| r.threat(Side::Axis, &city)));
 }
 
-/// §27.84: three stages of supply for the SAS brought by air.
+/// §27.84: three stages of supply for the SAS brought by air or sea.
 #[test]
-fn p11_the_sas_brought_by_air_is_in_supply_for_three_stages() {
+fn p11_the_sas_brought_by_air_or_sea_is_in_supply_for_three_stages() {
     let mut s = Scene::new();
     s.w.side = Some(Side::Cw);
     let mut p = json!({"id": "unit:cw:sas", "nation": "cw", "side": "cw", "kind": "combat", "unit_type": "infantry", "toe": 6, "location": {"hex": H}});
-    let board = |p: &serde_json::Value| View::read(json!({
-        "pieces": {"unit:cw:sas": p}, "weather": "normal", "initiative": "axis", "campaign_flights": {"unit:cw:sas": [57, 2, true]},
+    let board = |p: &serde_json::Value, way: &str, trip: serde_json::Value| View::read(json!({
+        "pieces": {"unit:cw:sas": p}, "weather": "normal", "initiative": "axis", way: {"unit:cw:sas": trip},
     })).unwrap();
-    s.v = board(&p);
     let fed = |s: &mut Scene, turn: f64, stage: f64| {
         (s.w.turn, s.w.stage) = (turn, stage);
         s.run(|r| r.v.pieces.values().any(|p| r.carried(p)))
     };
-    assert_eq!([(57., 2.), (57., 3.), (58., 1.), (58., 2.)].map(|(t, n)| fed(&mut s, t, n)), [true, true, true, false]);
+    for (way, trip) in [("campaign_flights", json!([57, 2, true])), ("campaign_sailings", json!([57, 2]))] {
+        s.v = board(&p, way, trip);
+        assert_eq!([(57., 2.), (57., 3.), (58., 1.), (58., 2.)].map(|(t, n)| fed(&mut s, t, n)), [true, true, true, false]);
+    }
     p["id"] = json!("unit:cw:other");
-    s.v = board(&p);
+    s.v = board(&p, "campaign_flights", json!([57, 2, true]));
     assert!(!fed(&mut s, 57., 2.));
 }
