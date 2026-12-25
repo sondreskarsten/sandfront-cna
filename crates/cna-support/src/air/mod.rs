@@ -322,6 +322,11 @@ pub fn cargo_mission(k: &str) -> bool {
     k.starts_with("drop-") || k.starts_with("carry-")
 }
 
+/// Missions that need ammunition or bombs (§§38.41, 40.5, 41.14).
+pub fn fights_ground(k: &str) -> bool {
+    bombs(k) || k.starts_with("strafe") || matches!(k, "suppress" | "torpedo" | "mine" | "fleet")
+}
+
 pub fn carries_troops(k: &str) -> bool {
     matches!(k, "airdrop" | "airlift")
 }
@@ -520,7 +525,7 @@ impl<'a> Run<'a> {
         {
             return false;
         }
-        if q.flying != 0. && (strategic || self.aircraft_ready(air, q) == 0.) {
+        if q.flying != 0. && (strategic || self.flyable(air, q) == 0.) {
             return false;
         }
         // Weather belongs to an operations stage (29.0); strategic missions come before the first.
@@ -535,10 +540,16 @@ impl<'a> Run<'a> {
             && a.squadrons.iter().filter(|x| x.base == q.base && x.flying != 0. && a.station_slot(x) == slot).count() as f64 >= b.capacity)
     }
     pub fn aircraft_ready(&self, air: &Air, q: &Squadron) -> f64 {
+        let loaded = SIDES.iter().flat_map(|&s| &air.wing(s).orders).filter(|o| o.id == q.id && o.mission != "transfer")
+            .fold(0., |n, o| n + o.count - o.bare.num());
+        self.flyable(air, q).min((q.armed - loaded).max(0.))
+    }
+    /// The planes that may fly, armed or not (§37.17, §38.0).
+    pub fn flyable(&self, air: &Air, q: &Squadron) -> f64 {
         // A squadron may split over targets (39.16), its limit of ready planes
         // holds for all its strategic flights of the game-turn.
         let flown = if q.strategic == self.w.turn { q.flown.num() } else { 0. };
-        let n = (q.ready.min(q.fuelled).min(q.armed).min(limits(&q.nation, self.w.turn)[0] - flown) - q.flying).max(0.);
+        let n = (q.ready.min(q.fuelled).min(limits(&q.nation, self.w.turn)[0] - flown) - q.flying).max(0.);
         if maltese(&q.base) && let Some(b) = air.cw.bases.get(&q.base) {
             return n.min((b.capacity * 18. - air.cw.flying_from(&q.base)).max(0.));
         }

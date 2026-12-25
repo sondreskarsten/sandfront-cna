@@ -106,7 +106,7 @@ fn flight(model: usize, count: f64, mission: &str, side: Side, pilots: &[f64]) -
     let fit = loadout(&q, mission, 1., false).unwrap();
     Sortie {
         id: String::new(), side, q: 0, model, base: String::new(), fit, mission: mission.into(), h: H.into(), count,
-        real: count, extra: 0., night: false, cargo: 0., via: None, strafe: None, personnel: None, abort: None,
+        real: count, extra: 0., bare: 0., night: false, cargo: 0., via: None, strafe: None, personnel: None, abort: None,
         lost: vec![], crew: vec![], pilots: pilots.to_vec(), recalled: 0., checked: false, fought: false, survivors: count,
         aim: None, jettison: false, left_with: None,
     }
@@ -115,7 +115,7 @@ fn flight(model: usize, count: f64, mission: &str, side: Side, pilots: &[f64]) -
 fn ace(f: &Sortie, bonus: f64) -> Ace {
     Ace {
         flight: 0, maneuver: f.maneuver(), tacair: f.fit.tacair + bonus,
-        pilot: f.pilots.first().copied().unwrap_or(0.), dead: false, dive: f.plane().dive,
+        pilot: f.pilots.first().copied().unwrap_or(0.), dead: false, dive: f.plane().dive, armed: true,
     }
 }
 
@@ -211,6 +211,36 @@ fn p4_only_a_scramble_against_an_enemy_spends_readiness_and_fuel() {
         let (q, flown) = (&axis.squadrons[i], f64::from(u8::from(raid)));
         assert_eq!((axis.sorties, q.fuelled, q.fuel_debt.len(), q.armed), (flown, before.fuelled - flown, raid as usize, before.armed));
         assert_eq!(q.flying, 0.);
+    }
+}
+
+#[test]
+fn a_scramble_goes_where_the_enemy_is_40_31() {
+    let mut s = Scene::new();
+    let at = |mission: &str, side, base: &str, h: &str| Sortie { base: base.into(), h: h.into(), ..flight(BF109E, 6., mission, side, &[]) };
+    let mut flights = [at("scramble", Side::Axis, "B5510", "B5520"), at("cap", Side::Cw, "B5525", "B5515"), at("cap", Side::Cw, "B5525", "B5518")];
+    s.run(|r| { r.choose_scrambles(&mut flights, &[0, 1, 2]); Res::Ok(()) }).unwrap();
+    assert_eq!(flights[0].h, "B5515");
+    flights[0].h = "B5518".into();
+    s.run(|r| { r.choose_scrambles(&mut flights, &[0, 1, 2]); Res::Ok(()) }).unwrap();
+    assert_eq!(flights[0].h, "B5518");
+}
+
+#[test]
+fn fighters_without_ammunition_do_not_fire_38_43() {
+    let mut s = Scene::new();
+    s.host.rest = Some(1.);
+    let mut flights = [Sortie { bare: 6., ..flight(BF109E, 6., "cap", Side::Axis, &[]) }, flight(BF109E, 6., "cap", Side::Cw, &[])];
+    s.run(|r| r.wave(&mut flights, &[0, 1])).unwrap();
+    assert_eq!([flights[0].lost.len(), flights[1].lost.len()], [6, 0]);
+}
+
+#[test]
+fn fortifications_shift_the_bombs_25_23() {
+    for (kind, fort, city, shift) in [("pin", 2., false, -1.), ("pin", 2., true, -2.), ("pin", 1., false, -1.), ("dump", 2., false, -2.),
+        ("trucks", 1., false, -1.), ("flak", 0., false, 0.), ("port", 2., true, 0.)]
+    {
+        assert_eq!(bombing_shift(kind, fort, city), shift, "{kind} {fort} {city}");
     }
 }
 

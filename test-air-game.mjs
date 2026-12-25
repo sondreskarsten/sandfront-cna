@@ -1027,3 +1027,41 @@ test('A storm of the last operations stage does not ground the strategic mission
   c.view.weather={sandstorm:{sheets:['A','B','C','D','E']}}
   assert.equal(air.convoyPlanes(c).length,all)
 })
+
+test('Supplies are dropped on open ground beside a feature, also in an empty hex, never on a city (42.43, 42.46)',()=>{
+  const c=game()
+  inventory(c)
+  c.side='cw'
+  const q=c.air.cw.squadrons.find(q=>q.model===32)
+  c.logistics.cw.dumps[q.base]={fuel:1200,ammo:0,stores:500,water:0}
+  const city='C4321'
+  assert.equal(hexes.find(h=>h.id===city).terrain,'major-city')
+  put(c,'garrison','cw',city)
+  const drops=h=>{
+    air.act(c,'sector.'+h)
+    const open=ids(c).some(id=>id.startsWith(q.id+'.drop-stores.'))
+    air.act(c,'back')
+    return open
+  }
+  assert.ok(!drops(city))
+  assert.ok(drops('C4131'))
+  put(c,'enemy','axis','C4131')
+  assert.ok(!drops('C4131'))
+})
+
+test('Fighters without ammunition may escort but not strafe, and it is marked in the order (37.17, 38.43)',()=>{
+  const c=game(1,undefined,6)
+  put(c,'troops','cw','C4021')
+  const q=c.air.axis.squadrons.find(q=>q.id==='A7')
+  q.armed=0
+  const order=flight(c,'C4021','escort',o=>o.id.startsWith('A7.'))
+  assert.equal(order.bare,order.count)
+  assert.ok(!ids(c).some(id=>id.startsWith('A7.strafe')))
+  c.air=JSON.parse(JSON.stringify(c.air))
+  assert.ok(air.validate(c.air))
+  const forged=structuredClone(c.air)
+  forged.axis.orders[0].bare=order.count+1
+  assert.throws(()=>air.validate(forged))
+  finish(c,'axis');finish(c,'cw')
+  assert.ok(!c.air.axis.orders.length)
+})

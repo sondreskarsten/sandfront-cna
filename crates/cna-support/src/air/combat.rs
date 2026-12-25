@@ -21,6 +21,8 @@ pub struct Sortie {
     pub count: f64,
     pub real: f64,
     pub extra: f64,
+    /// Planes without ammunition: TacAir 0, and they do not fire (§38.43).
+    pub bare: f64,
     pub night: bool,
     pub cargo: f64,
     pub via: Option<String>,
@@ -104,6 +106,7 @@ struct Ace {
     pilot: f64,
     dead: bool,
     dive: bool,
+    armed: bool,
 }
 
 /// Anti-air points of the San Giorgio, until enemy engineers remove it (§30.17).
@@ -114,6 +117,17 @@ enum Duel {
     Single,
     Several,
     Bombers,
+}
+
+/// §25.23. Bombs on units, trucks, flak and dumps in a fortification take
+/// the columns of the barrage chart; the 1979 erratum to §41.31 gives units
+/// in a level 2 fortification outside a city one column.
+fn bombing_shift(kind: &str, fort: f64, city: bool) -> f64 {
+    match kind {
+        "pin" if !city && fort == 2. => -1.,
+        "pin" | "trucks" | "flak" | "dump" if fort >= 1. => -fort.min(2.),
+        _ => 0.,
+    }
 }
 
 fn kill_limit(diff: f64) -> f64 {
@@ -272,6 +286,27 @@ pub struct RaidTargets {
 }
 
 impl<'a> Run<'a> {
+    /// §§40.31–40.33. A scramble has no fixed hex: without enemy planes over
+    /// the hex its owner named first, it goes to the nearest within reach.
+    fn choose_scrambles(&mut self, flights: &mut [Sortie], list: &[usize]) {
+        let waiting: Vec<usize> = list.iter().copied().filter(|&i| flights[i].mission == "scramble").collect();
+        for i in waiting {
+            let raids: Vec<&str> = list.iter().map(|&j| &flights[j])
+                .filter(|e| e.side != flights[i].side && e.mission != "scramble" && e.remaining() > 0.).map(|e| e.h.as_str()).collect();
+            let f = &flights[i];
+            if raids.contains(&f.h.as_str()) || !battlefield(&f.base) {
+                continue;
+            }
+            let near = raids.into_iter().filter(|h| battlefield(h) && !self.storm(h)).map(|h| (distance(&f.base, h), h))
+                .filter(|x| x.0 <= f.fit.range.min(15.)).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(b.1)));
+            if let Some((_, h)) = near {
+                let h = h.to_owned();
+                self.emit(format!("{h} · {} scrambles there: no enemy planes over {} (§40.32)", f.id, f.h));
+                flights[i].h = h;
+            }
+        }
+    }
+
     fn intercept_routes(&mut self, flights: &mut [Sortie], list: &[usize]) -> Res<()> {
         let mut groups: Vec<(Side, String, Vec<usize>)> = vec![];
         for &i in list {
@@ -421,7 +456,7 @@ impl<'a> Run<'a> {
         let counter = first || mode == Duel::Bombers && !aces[defender].dive;
         let defender_first = mode != Duel::Single || diff > 0. || diff == 0. && aces[attacker].pilot < aces[defender].pilot;
         let mut fires = |a: usize, b: usize, d: f64| -> Res<()> {
-            if !aces[a].dead && !aces[b].dead && self.d66()? <= kill_limit(d) {
+            if !aces[a].dead && !aces[b].dead && aces[a].armed && self.d66()? <= kill_limit(d) {
                 aces[b].dead = true;
             }
             Ok(())
@@ -457,9 +492,10 @@ impl<'a> Run<'a> {
                 let bonus = if plain(f) || f.mission == "transfer" { 0. } else { group(f) };
                 for n in 0..f.remaining() as usize {
                     let to = if f.patrol() { &mut caps[s] } else { &mut missions[s] };
+                    let armed = (n as f64) < f.count - f.bare;
                     to.push(aces.len());
                     aces.push(Ace {
-                        flight: i, maneuver: f.maneuver(), tacair: f.fit.tacair + bonus,
+                        flight: i, maneuver: f.maneuver(), armed, tacair: if armed { f.fit.tacair + bonus } else { 0. },
                         pilot: f.pilots.get(n).copied().unwrap_or(0.), dead: false, dive: f.plane().dive,
                     });
                 }
@@ -542,7 +578,7 @@ impl<'a> Run<'a> {
             let fit = naval_loadout(q, mission).ok_or("Unsupported convoy mission")?;
             flights.push(Sortie {
                 id: id.clone(), side, q: i, model: q.model as usize, base: q.base.clone(), fit, mission: mission.into(),
-                h: String::new(), count, real: count, extra: 0., night: false, cargo: 0., via: None, strafe: None,
+                h: String::new(), count, real: count, extra: 0., bare: 0., night: false, cargo: 0., via: None, strafe: None,
                 personnel: None, abort: None, lost: vec![], crew: vec![],
                 pilots: q.pilots.iter().copied().take(count as usize).collect(), recalled: 0., checked: false, fought: false, survivors: 0.,
                 aim: None, jettison: false, left_with: None,
@@ -558,10 +594,13 @@ impl<'a> Run<'a> {
     /// What `count` planes used up in a flight. The bombload goes on every
     /// one (§38.45), the TacAir only when they `fired` (§50.2).
     pub fn expend(q: &mut Squadron, fit: &Fit, count: f64, losses: f64, bombs: bool, fired: bool) {
+        Self::expend_armed(q, fit, count, count, losses, bombs, fired);
+    }
+    fn expend_armed(q: &mut Squadron, fit: &Fit, count: f64, armed: f64, losses: f64, bombs: bool, fired: bool) {
         q.fuelled -= count;
         q.ready = (q.ready - count).max(0.);
         if fired || bombs || fit.bombload != 0. {
-            q.armed = (q.armed - count).max(0.);
+            q.armed = (q.armed - armed).max(0.);
         }
         if fired {
             q.guns.set(true);
@@ -893,7 +932,7 @@ impl<'a> Run<'a> {
         }
         if kind == "dump" {
             let lost = self.damage(side, h, hits, f64::ceil)?;
-            self.truck_loss(side, h, (hits / 10.).floor(), true)?;
+            self.truck_loss(side, h, (hits / 10.).ceil(), true)?;
             self.emit(format!("{task}{}% lost, {} supply points", num(hits), num(lost)));
         } else {
             let (key, note) = if kind == "road" { ("road", "reduced to track") } else { ("railroad", "railway closed") };
@@ -1027,7 +1066,9 @@ impl<'a> Run<'a> {
                 continue;
             }
             if kind == "infantry" {
-                self.strafe_infantry(&group, &units, enemy, fort, &task)?;
+                // §40.8, §25.16. A fortification lowered to level 0 still shelters them, open ground does not.
+                let shelter = if fort >= 2. { 2. } else if fort == 1. || self.v.fortifications.contains_key(h) { 1. } else { 0. };
+                self.strafe_infantry(&group, &units, enemy, shelter, &task)?;
                 continue;
             }
             let mut hits;
@@ -1052,7 +1093,7 @@ impl<'a> Run<'a> {
                     }
                 }
             } else {
-                hits = self.bombard(pts, kind, if kind == "pin" && fort >= 2. { -1. } else { 0. }, false)?;
+                hits = self.bombard(pts, kind, bombing_shift(kind, fort, self.major(h)), false)?;
                 if kind == "pin" {
                     let aim = group.iter().find_map(|f| f.aim.as_deref());
                     // §12.22. A headquarters without strength points is no target.
@@ -1124,12 +1165,14 @@ impl<'a> Run<'a> {
                 "dump" if self.has_logistics() => {
                     let lost = self.damage(enemy, h, hits, f64::ceil)?;
                     if !strafe {
-                        self.truck_loss(enemy, h, (hits / 10.).floor(), true)?;
+                        self.truck_loss(enemy, h, (hits / 10.).ceil(), true)?;
                     }
                     self.emit(format!("{task}{}% lost, {} supply points", num(hits), num(lost)));
                 }
                 "trucks" if self.has_logistics() => {
-                    let lost = self.truck_loss(enemy, h, hits, false)?;
+                    // §41.32. Only planes with D capability bomb attached first line trucks.
+                    let loose = !strafe && group.iter().any(|f| f.fit.missions.strafe_or_bomb.is_none());
+                    let lost = self.truck_loss(enemy, h, hits, loose)?;
                     self.emit(format!("{task}{} truck points lost", num(lost)));
                 }
                 "port" | "mine" => {
@@ -1153,7 +1196,7 @@ impl<'a> Run<'a> {
 
     /// §40.61. Each roll is for one battalion: all flights take one target,
     /// or each its own.
-    fn strafe_infantry(&mut self, group: &[&Sortie], units: &[&Piece], enemy: Side, fort: f64, task: &str) -> Res<()> {
+    fn strafe_infantry(&mut self, group: &[&Sortie], units: &[&Piece], enemy: Side, shelter: f64, task: &str) -> Res<()> {
         let mut foot: Vec<&Piece> = units.iter().copied().filter(|p| target_class(p) == "infantry" && p.toe > 0.).collect();
         foot.sort_by(|a, b| b.toe.total_cmp(&a.toe));
         if foot.is_empty() {
@@ -1167,7 +1210,7 @@ impl<'a> Run<'a> {
         let d = charts();
         let mut losses = 0.;
         for (p, power) in foot.into_iter().zip(power).filter(|x| x.1 > 0.) {
-            let ix = column(&d.strafe.0, power) - if fort >= 2. { 2. } else { 1. };
+            let ix = column(&d.strafe.0, power) - shelter;
             let n = d.strafe.1.at(ix, self.d66()?).min(p.toe);
             if n > 0. {
                 self.rider_loss(enemy, &p.id, n)?;
@@ -1194,7 +1237,7 @@ impl<'a> Run<'a> {
                 used[i] += o.count;
                 flights.push(Sortie {
                     id: o.id.clone(), side, q: i, model: q.model as usize, base: q.base.clone(), fit, mission: o.mission.clone(),
-                    h: o.h.clone(), count: o.count + o.extra, real: o.count, extra: o.extra, night: o.night, cargo: o.cargo,
+                    h: o.h.clone(), count: o.count + o.extra, real: o.count, extra: o.extra, bare: o.bare.num(), night: o.night, cargo: o.cargo,
                     via: o.via.get().cloned(), strafe: o.strafe.get().cloned(), personnel: o.personnel.get().cloned(),
                     abort: o.abort.get().map(|a| (a.condition.clone(), a.count)), lost: vec![], pilots: crew.clone(), crew,
                     recalled: 0., checked: false, fought: false, survivors: 0.,
@@ -1206,6 +1249,7 @@ impl<'a> Run<'a> {
         let mut grounded = HashSet::new();
         for night in [false, true] {
             let list: Vec<usize> = (0..flights.len()).filter(|&i| flights[i].night == night).collect();
+            self.choose_scrambles(&mut flights, &list);
             if !night {
                 self.intercept_routes(&mut flights, &list)?;
             }
@@ -1338,7 +1382,8 @@ impl<'a> Run<'a> {
                 }
                 f.mission = mission;
             }
-            Self::expend(&mut a.squadrons[f.q], f.fit, if divert { hits } else { real }, hits, bombs(&f.mission), fired);
+            let flown = if divert { hits } else { real };
+            Self::expend_armed(&mut a.squadrons[f.q], f.fit, flown, flown.min(real - f.bare), hits, bombs(&f.mission), fired);
             for i in 0..hits as usize {
                 let pilot = f.lost[i];
                 if let Some(at) = f.crew.iter().position(|&p| p == pilot) {
@@ -1379,12 +1424,13 @@ impl<'a> Run<'a> {
             q.qty -= n;
             q.ready = (q.ready - n).max(0.);
             q.fuelled = (q.fuelled - n).max(0.);
-            q.armed = (q.armed - n).max(0.);
+            let armed = q.armed.min(n);
+            q.armed -= armed;
             for &pilot in crew {
                 q.drop_pilot(pilot);
             }
             let group = Squadron {
-                qty: n, ready: n, fuelled: n, armed: n, pilots: crew.to_vec(), flying: 0., fuel_debt: vec![], arm_debt: 0.,
+                qty: n, ready: n, fuelled: n, armed, pilots: crew.to_vec(), flying: 0., fuel_debt: vec![], arm_debt: 0.,
                 ..q.clone()
             };
             let id = a.next_id();

@@ -136,6 +136,9 @@ impl<'a> Run<'a> {
             let Some(h) = p.hex().filter(|_| p.kind != "ship") else { continue };
             let limits = self.restrictions(std::slice::from_ref(&p.id));
             ensure(!offensive || !pinned.contains(&p.id), "§41.9 Pinned units cannot initiate combat.")?;
+            // §41.92 with its erratum: in the enemy's half it only defends itself in close assault.
+            let anti = |k: &str| row[k].as_array().into_iter().flatten().any(|r| amount(&r["points"]) > 0.);
+            ensure(!pinned.contains(&p.id) || !anti("anti_armour") && !anti("anti_armor"), "§41.92 Units pinned from the air fire no anti-armor.")?;
             ensure(!limits.no_ammo && (!offensive || !limits.no_assault),
                 format!("§50.12 Insufficient supplies for {}", if p.name.is_empty() { &p.id } else { &p.name }))?;
             groups.entry(h.into()).or_default().push(row);
@@ -288,7 +291,8 @@ impl<'a> Run<'a> {
                         return false;
                     }
                     let (rate, close) = quote(u, "close_assault");
-                    let anti = if given(&u["anti_armour"]) { quote(u, "anti_armour").1 } else { 0. };
+                    let held = pinned.iter().any(|x| u["piece"] == x.as_str());
+                    let anti = if given(&u["anti_armour"]) && !held { quote(u, "anti_armour").1 } else { 0. };
                     u["close_max"] = json!(close);
                     u["anti_max"] = json!(anti);
                     u["ammo"] = json!(close * rate);
