@@ -1,6 +1,8 @@
 import {landscape} from './landscape.js'
 import * as T from 'three'
-import {army, town, deposit, scatter} from './miniatures.js'
+import {army, town, deposit, scatter, fieldwork} from './miniatures.js'
+import * as FS from './field-state.js'
+import {fieldOverlay} from './field-overlay.js'
 import {interior} from './interiors.js'
 import {siteProp} from './site-props.js'
 import {biome} from './biomes.js'
@@ -55,6 +57,7 @@ function readCells(svg){
     const {points}=el,hex=el.dataset.hex
     const x=(points[0].x+points[3].x)/40,z=(points[0].y+points[3].y)/40
     cells.set(hex,{hex,x,z,terrain:[...el.classList].find(s=>s.startsWith('terrain-')).slice(8),seed:cells.size})
+    if(!cells.shape)cells.shape=Array.from(points,p=>[p.x/20-x,p.y/20-z])
   }
   for(const p of svg.querySelectorAll('.base .settlement')){
     const a=cells.get(p.dataset.hex);if(a)a.place=[...p.classList].find(x=>x!=='settlement')
@@ -152,7 +155,7 @@ export function openScene(board,svg,canvas,labels){
   }
   const ink=labels.getContext('2d')
   let all=[]
-  function draw(angle,figures,perspective,dock,service){
+  function draw(angle,figures,perspective,dock,service,showFront){
     // Camera and the original interactive SVG share the same ground-plane
     // projection. Only the presentation changes. Never derive the next
     // camera from a CSS-transformed bounding box.
@@ -195,6 +198,15 @@ export function openScene(board,svg,canvas,labels){
       const u=readStack(el)
       return u&&supplyStack(el,u,dock.focus)
     }).filter(Boolean)
+    // The view names every piece in the hex. Let it choose the model
+    // and carry the stack's state, where the counter showed one face.
+    const state=FS.field.hexes
+    for(const u of all){
+      const cell=state.get(u.hex)
+      if(!cell?.arm||(cell.side==='axis')!==(u.side==='Axis'))continue
+      u.cell=cell
+      u.kind=cell.arm==='engineer'?'sapper':cell.arm
+    }
     dock.show(service.stack||all.find(u=>u.selected))
     const assets=service.mapRows(),hulls=[]
     const field=new Map(all.map(f=>[f.hex,f]))
@@ -210,7 +222,7 @@ export function openScene(board,svg,canvas,labels){
       const kind=symbol.startsWith('M-3-2.6h6')?'depot':symbol.startsWith('M-3.5-2h4')?'engineer':symbol.startsWith('M0-4L.9')?'air':null
       if(hex&&kind&&!field.has(hex))support.set(hex,kind)
     }
-    let supportCount=0
+    let supportCount=0,works=0,stocks=0
     function visible(t){return t&&Math.abs(t.x-cx)<breadth/2+1.5&&Math.abs(t.z-cz-depthZ)<span/2+1.5}
     for(const t of cells.values()){
       if(!visible(t))continue
@@ -241,11 +253,38 @@ export function openScene(board,svg,canvas,labels){
         }
         continue
       }
-      const visual=support.get(t.hex)
+      const visual=support.get(t.hex),cell=state.get(t.hex)
+      const columns=cell?.trucks?cell.trucks<10?0:cell.trucks<60?1:2:1
       if(visual&&(!place||place==='bir'||place==='oasis')){
-        const prop=model('support-'+visual,()=>visual==='depot'?deposit('depot'):army(visual,0x476354,false))
+        const prop=visual==='depot'?model('support-depot',()=>deposit('depot'))
+          :visual==='engineer'?model('lorry'+columns,()=>fieldwork('lorry',columns))
+          :model('support-'+visual,()=>army(visual,0x476354,false))
         put(prop,x+(place?.28:0),z+(place?.31:.09),place?.51:.8,.15,.015)
         supportCount++
+      }
+      if(figures&&cell){
+        // Fieldworks and stock stand around the formation, never under it.
+        // Each is one fixed design; a dummy and a real one look the same.
+        const ox=x+(place?.24:0),oz=z+(place?.26:.09)
+        if(cell.fort){put(model('fort'+cell.fort,()=>fieldwork('fort',cell.fort)),ox,oz,place?.8:.95,0,.004);works++}
+        if(cell.mine){put(model('mines',()=>fieldwork('mines')),x-.32,z+.5,.72,.2,.004);works++}
+        if(cell.wrecks){put(model('hulk',()=>fieldwork('hulk')),x+.5,z-.42,.5,.6,.004);works++}
+        if(cell.broken){put(model('stalled',()=>army('armor',0x6f675c,false)),x+.56,z-.1,.36,1.9,.004);works++}
+        if(cell.repair){const major=cell.repair==='major'?1:0;put(model('workshop'+major,()=>fieldwork('workshop',major)),x-.5,z-.4,.62,.1,.004);works++}
+        if(cell.project||cell.cut){put(model('site',()=>fieldwork('site')),x+.46,z+.44,.6,-.3,.004);works++}
+        if(r>=26){
+          if(cell.dump){
+            let i=0
+            for(const kind of ['fuel','ammo','stores','water']){
+              const band=FS.stockBand(cell.dump[kind])
+              put(model('stock-'+kind+band,()=>fieldwork(kind,band)),x-.58+i*.2,z+.62-i*.05,.62,.5,.004,false)
+              i++
+            }
+            stocks++
+          }
+          if(cell.trucks&&(u||place)&&visual!=='engineer'){put(model('lorry'+columns,()=>fieldwork('lorry',columns)),x+.52,z+.36,.42,2.4,.006);stocks++}
+          if(cell.air&&visual!=='air'){put(model('parked',()=>army('air',0x5d6f78,false)),x-.56,z+.02,.4,.9,.02);stocks++}
+        }
       }
       if(!u||!figures&&u.kind!=='ship')continue
       // Keep the stack's shortages on its seal. Never combine supplies
@@ -295,6 +334,17 @@ export function openScene(board,svg,canvas,labels){
       ink.setLineDash([]);ink.beginPath();ink.arc(origin.x,origin.y,4,0,Math.PI*2)
       ink.fillStyle='#183246';ink.fill();ink.stroke();ink.restore()
     }
+    // Any ground point, for hex outlines and the front between hexes.
+    function point(X,Z){
+      const scale=perspective?1/(1-(Z-cz)*c/distance):1
+      if(scale<=0||scale>6)return null
+      return {x:width/2+(X-cx)*r*scale,y:height/2+(Z-cz)*r*scale*(perspective?s:1)}
+    }
+    const ink2=service.active?null:fieldOverlay(ink,cells,project,point,{showFront,width,height})
+    canvas.dataset.works=String(works);canvas.dataset.stocks=String(stocks)
+    canvas.dataset.front=ink2?ink2.zones+','+ink2.lines:''
+    canvas.dataset.trace=ink2?String(ink2.marks):''
+    canvas.dataset.waits=ink2?String(ink2.waits):''
     service.draw(project,width,height)
     const selectedPort=service.active?.kind!=='air'?service.active?.hex:null
     fieldBanners(ink,service.active?[]:all,project,{serviceBounds,selectedPort,figures,perspective,width,height,left,top,board,far:svg.classList.contains('far')})

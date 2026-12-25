@@ -14,7 +14,79 @@ const emblems={
   armor:'M-6 0H6L4 4H-4ZM-2 -1V-4H2V-1M2 -3H6',
   guns:'M-6 4L5 -4M-3 2a3 3 0 1 1 6 0a3 3 0 1 1 -6 0M3 -4L5 -2',
   engineer:'M-6 4V-3H6V4M-6 3Q0 -5 6 3M-3 -3V-5M3 -3V-5',
-  scout:'M-5 4L0 0L5 4M-5 -1L0 -5L5 -1'
+  scout:'M-5 4L0 0L5 4M-5 -1L0 -5L5 -1',
+  antitank:'M-6 3H2M-6 0H6M4 -2L6 0L4 2M-4 3V5M0 3V5',
+  'flak-light':'M-5 5H5M0 5V1M-2 1L3 -5M1 2L6 -4',
+  'flak-heavy':'M-6 5H6M-3 5V2H3V5M-1 2L5 -6M-5 -2L-3 -4',
+  sapper:'M-6 4V-3H6V4M-6 3Q0 -5 6 3M-3 -3V-5M3 -3V-5',
+  raider:'M-6 3H6M-4 3V0H2L5 3M-3 0V-3M1 -4L4 -1M4 -4L1 -1',
+  commander:'M0 -6L1.8 -1.6L6 -1.6L2.6 1.2L4 6L0 3L-4 6L-2.6 1.2L-6 -1.6L-1.8 -1.6Z'
+}
+// National colours as three plain stripes: a device, not a copied emblem.
+const stripes={de:['#26272b','#ece4cf','#a9261e'],it:['#2c7a3d','#f2ead6','#b02a22'],cw:['#1c3f78','#f2ead6','#b02a22']}
+const stateInk={engaged:['E','#b3261e'],contact:['C','#b8741a'],pinned:['P','#6b3fa0'],reserve:['R','#2d6a4f']}
+// Strength in three coarse steps, the national stripes and the stack's
+// combat state. A strength the view withholds leaves the steps undrawn.
+function stateStrip(c,u,selected){
+  const cell=u.cell
+  if(!cell)return null
+  const flags=['engaged','contact','pinned','reserve'].filter(k=>k==='contact'?cell.contact&&!cell.engaged:cell[k])
+  const notes=[]
+  if(Number.isFinite(cell.cohesion)&&cell.cohesion<0)notes.push('coh '+cell.cohesion)
+  if(Number.isFinite(cell.morale)&&cell.morale<0)notes.push('mor '+cell.morale)
+  const tally=selected&&cell.tally.length>1?cell.tally.map(([arm,n])=>n+' '+({armor:'tank','flak-light':'light AA','flak-heavy':'heavy AA',antitank:'anti-tank',guns:'artillery',hq:'HQ'}[arm]||arm)).join(' · '):''
+  c.font='700 9px Plex'
+  const noteW=notes.map(n=>c.measureText(n).width+7)
+  const bars=cell.band===null?0:29,flag=cell.nation?16:0
+  const w=bars+flag+flags.length*13+noteW.reduce((a,b)=>a+b+2,0)+4
+  c.font='600 10px Plex'
+  const tallyW=tally?c.measureText(tally).width+10:0
+  return {w:Math.max(w,tallyW),h:tally?26:13,paint(x,y){
+    c.save();c.translate(x-w/2,y-(tally?6.5:0))
+    c.fillStyle='#14212bd9';c.strokeStyle=brass;c.lineWidth=.8
+    c.beginPath();c.roundRect(0,-6,w,12,3);c.fill();c.stroke()
+    let l=3
+    if(flag){
+      stripes[cell.nation]?.forEach((color,i)=>{c.fillStyle=color;c.fillRect(l+i*4,-4,4,8)})
+      l+=flag
+    }
+    if(bars){
+      const low=cell.band===0
+      for(let i=0;i<3;i++){
+        c.fillStyle=i<Math.max(cell.band,low?1:0)?(low?'#ff6a4d':cell.band===1?'#ffb347':'#9fe0a0'):'#3a4a52'
+        c.fillRect(l+i*9,-3.5,7,7)
+      }
+      l+=bars
+    }
+    c.font='800 9px Plex'
+    for(const k of flags){
+      const [letter,color]=stateInk[k]
+      c.fillStyle=color;c.beginPath();c.roundRect(l,-4.5,11,9,2);c.fill()
+      c.fillStyle='#fff6dc';c.fillText(letter,l+5.5,.5)
+      l+=13
+    }
+    c.font='700 9px Plex'
+    notes.forEach((n,i)=>{
+      c.fillStyle='#ffcf8a';c.fillText(n,l+noteW[i]/2,.5)
+      l+=noteW[i]+2
+    })
+    c.restore()
+    if(tally){
+      c.save()
+      c.font='600 10px Plex';c.fillStyle='#14212bd9'
+      c.beginPath();c.roundRect(x-tallyW/2,y+1,tallyW,12,3);c.fill()
+      c.fillStyle=ivory;c.fillText(tally,x,y+7.5)
+      c.restore()
+    }
+  }}
+}
+function withState(c,u,badge){
+  const strip=stateStrip(c,u,u.selected)
+  if(!strip)return badge
+  return {w:Math.max(badge.w,strip.w),h:badge.h+strip.h,extra:badge.extra,paint(x,y){
+    badge.paint(x,y-strip.h/2)
+    strip.paint(x,y+badge.h/2-.5)
+  }}
 }
 const paths=new Map()
 function emblem(c,kind,x,y,size){
@@ -48,7 +120,7 @@ function pennant(c,u,p,compact){
   const countW=count?c.measureText(count).width+5:0
   const nameW=Math.min(c.measureText(name).width,Math.max(f*2.85,p.r*1.58-countW-h-10))
   const w=Math.ceil(h+nameW+countW+12),a=w/2,b=h/2
-  const status=u.markers
+  const status=u.cell?'':u.markers
   return {w,h:h+4,extra:status?13:0,paint(x,y){
     c.save();c.translate(x,y)
     const ribbon=new Path2D()
@@ -219,7 +291,7 @@ export function fieldBanners(c,units,project,{figures,perspective,width,height,l
     if(!u.selected&&(x<0||x>width||y<0||y>height))continue
     const foot=u.outfitted?p.topRadius*.69:r*(perspective?.22:.34)
     const variants=!panorama&&(r>=37||u.selected)?[false,true]:[true]
-    const badges=variants.map(compact=>panorama?insignia(c,u,p):pennant(c,u,p,compact))
+    const badges=variants.map(compact=>withState(c,u,panorama?insignia(c,u,p):pennant(c,u,p,compact)))
     const labels=badges.map(base=>withKit(c,u,p,base,false))
     const fallback=withKit(c,u,p,badges.at(-1),true)
     if(u.stock&&!labels.includes(fallback))labels.push(fallback)

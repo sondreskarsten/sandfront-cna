@@ -8,8 +8,9 @@ import { drawKit } from './unit-icons.js'
 import { levels,gearBand } from './unit-supplies.js'
 
 const names={
-  armor:'Tank',scout:'Scout car',engineer:'Engineer truck',infantry:'Infantry',
-  guns:'Field gun',hq:'Staff car',air:'Fighter',ship:'Destroyer',merchant:'Coastal freighter'
+  armor:'Tank',scout:'Scout car',engineer:'Supply truck',infantry:'Infantry',
+  guns:'Field gun',antitank:'Anti-tank gun','flak-light':'Light anti-aircraft gun','flak-heavy':'Heavy anti-aircraft gun',
+  sapper:'Engineer tractor',raider:'Raiding car',commander:'Staff car',hq:'Staff car',air:'Fighter',ship:'Destroyer',merchant:'Coastal freighter'
 }
 const controls=[
   ['left','Rotate left','M8 4 3 9l5 5 M3 9h11a6 6 0 1 1 0 12h-3'],
