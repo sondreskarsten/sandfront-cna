@@ -108,6 +108,7 @@ fn flight(model: usize, count: f64, mission: &str, side: Side, pilots: &[f64]) -
         id: String::new(), side, q: 0, model, base: String::new(), fit, mission: mission.into(), h: H.into(), count,
         real: count, extra: 0., night: false, cargo: 0., via: None, strafe: None, personnel: None, abort: None,
         lost: vec![], crew: vec![], pilots: pilots.to_vec(), recalled: 0., checked: false, fought: false, survivors: count,
+        aim: None, jettison: false, left_with: None,
     }
 }
 
@@ -276,8 +277,71 @@ fn p6_twenty_or_twenty_one_bombers_and_what_they_pin() {
     s.dice(&[1., 5.]);
     let flights = [flight(JU88, 21., "pin", Side::Axis, &[])];
     s.run(|r| r.with_air(|r, air| r.strike(air, &flights, Side::Axis, H, false, &mut HashSet::new()))).unwrap();
-    assert_eq!(s.host.effects.iter().map(|e| e.piece.as_str()).collect::<Vec<_>>(), ["x", "y"]);
+    assert_eq!(s.host.effects.iter().map(|e| e.piece.as_str()).collect::<Vec<_>>(), ["x", "z"]);
     assert!(s.host.logs[0].contains("693 bomb points"));
+    for (aim, pinned) in [("infantry", vec!["z"]), ("armor", vec!["x", "z"]), ("gun", vec!["y"])] {
+        s.host.effects.clear();
+        s.dice(&[1., 5.]);
+        let raid = [Sortie { aim: Some(aim.into()), ..flight(JU88, 21., "pin", Side::Axis, &[]) }];
+        s.run(|r| r.with_air(|r, air| r.strike(air, &raid, Side::Axis, H, false, &mut HashSet::new()))).unwrap();
+        assert_eq!(s.host.effects.iter().map(|e| e.piece.as_str()).collect::<Vec<_>>()[..pinned.len()], pinned, "{aim}");
+    }
+}
+
+#[test]
+fn strafing_kills_in_one_battalion_or_in_one_for_each_flight_40_61() {
+    let mut s = Scene::new();
+    s.put(&[("a", "Infantry"), ("b", "Infantry")]);
+    for (aim, hit) in [(None, vec!["a"]), (Some("spread"), vec!["a", "b"])] {
+        s.host.effects.clear();
+        s.dice(&[1., 1., 1., 1.]);
+        let raid = || Sortie { aim: aim.map(str::to_owned), ..flight(BF109E, 12., "strafe-infantry", Side::Axis, &[]) };
+        s.run(|r| r.with_air(|r, air| r.strike(air, &[raid(), raid()], Side::Axis, H, false, &mut HashSet::new()))).unwrap();
+        assert_eq!(s.host.effects.iter().filter(|e| e.kind == "loss").map(|e| e.piece.as_str()).collect::<Vec<_>>(), hit);
+    }
+}
+
+#[test]
+fn patrols_that_all_avoid_combat_cancel_the_missions_45_14() {
+    let mut s = Scene::new();
+    let shy = |side| Sortie { abort: Some(("contact".into(), 12.)), ..flight(BF109E, 12., "escort", side, &[]) };
+    let mut flights = [shy(Side::Axis), shy(Side::Cw), flight(JU88, 12., "pin", Side::Axis, &[])];
+    assert!(s.run(|r| r.part(&mut flights, &[0, 1, 2], H)));
+    assert!(flights.iter().all(|f| f.remaining() == 0. && f.survivors == 0. && f.lost.is_empty()));
+    for other in ["cap", "escort"] {
+        let mut flights = [shy(Side::Axis), flight(HURRICANE, 12., other, Side::Cw, &[]), flight(JU88, 12., "pin", Side::Axis, &[])];
+        assert!(!s.run(|r| r.part(&mut flights, &[0, 1, 2], H)), "{other}");
+    }
+    let mut flights = [shy(Side::Cw), flight(JU88, 12., "pin", Side::Axis, &[])];
+    assert!(!s.run(|r| r.part(&mut flights, &[0, 1], H)));
+}
+
+#[test]
+fn a_formation_is_made_of_the_bombers_of_one_mission_45_36() {
+    let mut s = Scene::new();
+    let limit = |bonus| kill_limit(-matchup(&ace(&flight(HURRICANE, 1., "cap", Side::Cw, &[]), 0.), &ace(&flight(JU88, 5., "pin", Side::Axis, &[]), bonus)));
+    let need = limit(1.);
+    assert!(need > limit(0.));
+    for (missions, down) in [(["pin", "pin"], 1), (["pin", "dump"], 0)] {
+        let mut flights = [flight(HURRICANE, 1., "cap", Side::Cw, &[]), flight(JU88, 5., missions[0], Side::Axis, &[]), flight(JU88, 5., missions[1], Side::Axis, &[])];
+        s.host.rest = Some(6.);
+        s.dice(&[(need / 10.).floor(), need % 10.]);
+        s.run(|r| r.wave(&mut flights, &[0, 1, 2])).unwrap();
+        assert_eq!(flights[0].lost.len(), down, "{missions:?}");
+    }
+}
+
+#[test]
+fn a_fighter_bomber_drops_its_bombs_when_fighters_attack_45_7() {
+    let mut s = Scene::new();
+    let model = charts().planes.iter().position(|p| p.fighter && p.fits.iter().any(|f| f.bombload != 0.) && p.fits.iter().any(|f| f.fights && f.bombload == 0.)).unwrap();
+    let mut flights = [Sortie { jettison: true, ..flight(model, 6., "pin", Side::Cw, &[]) }, flight(BF109E, 6., "cap", Side::Axis, &[])];
+    s.run(|r| r.jettison(&mut flights, &[0]));
+    assert_eq!(flights[0].mission, "pin");
+    s.run(|r| r.jettison(&mut flights, &[0, 1]));
+    assert_eq!(flights[0].mission, "escort");
+    assert_eq!(flights[0].fit.bombload, 0.);
+    assert_eq!(flights[0].left_with.as_ref().unwrap().1, "pin");
 }
 
 #[test]

@@ -1,5 +1,5 @@
 //! The flights and crew changes a side may order (§§37–43).
-use super::combat::{armored, may_recall, ship_hex, shoots_low};
+use super::combat::{anti_air, armored, may_recall, ship_hex, shoots_low};
 use super::fields::Order;
 use super::setup::front;
 use super::*;
@@ -43,6 +43,16 @@ struct Desk<'r> {
 
 fn whole(o: &Flight) -> bool {
     o.extra != 0. || o.personnel.is_some() || o.mission == "transfer"
+}
+
+/// §45.7. Whether a flight has bombs or extra tanks that hold back its fighters.
+pub fn droppable(q: &Squadron, o: &Flight) -> bool {
+    if !q.fighter() || o.extra != 0. || o.cargo != 0. || o.personnel.is_some() || o.mission == "transfer" {
+        return false;
+    }
+    let range = routed(&q.base, &o.h, o.via.get().map(String::as_str));
+    let (Some(own), Some(clean)) = (loadout(q, &o.mission, range, o.night), loadout(q, "cap", 0., o.night)) else { return false };
+    bombs(&o.mission) && clean.maneuver >= own.maneuver || clean.maneuver > own.maneuver
 }
 
 fn section_of(kind: &str) -> &'static str {
@@ -416,6 +426,51 @@ impl<'a> Run<'a> {
             let status = o.abort.get().map_or("Continue mission".to_owned(), |x| {
                 format!("{} recalled {}", num(x.count + o.extra), if x.condition == "contact" { "if intercepted" } else { "before combat" })
             });
+            let task = |id: String, section: &'static str, label: String| {
+                let (h, mission) = (o.h.clone(), o.mission.clone());
+                (section, format!("{} · {} → {}", title(&mission).unwrap_or(""), o.id, h), id, label, h, mission)
+            };
+            let mut aims: Vec<(String, String)> = vec![];
+            match o.mission.as_str() {
+                // §12.23, §41.31. The class of target is named, not the unit.
+                "pin" => aims.extend([("infantry", "Infantry first"), ("armor", "Armor first"), ("gun", "Guns first")].map(|(k, t)| (k.to_owned(), t.to_owned()))),
+                "strafe-infantry" => aims.extend([("one", "All at one battalion"), ("spread", "Each flight at its own battalion")]
+                    .map(|(k, t)| (k.to_owned(), t.to_owned()))),
+                "fleet" | "torpedo" => {
+                    let ships = self.warships(&o.h);
+                    if ships.len() > 1 {
+                        aims.extend(ships.iter().map(|s| (s.piece.clone(), format!("{} first", self.v.piece(&s.piece).map_or(&s.piece, |p| &p.name)))));
+                    }
+                }
+                _ => {}
+            }
+            // One order for all flights of a mission over a hex.
+            if !a.orders[..i].iter().any(|x| x.h == o.h && x.mission == o.mission) {
+                for (aim, label) in aims.into_iter().filter(|x| o.aim.get() != Some(&x.0)) {
+                    let (section, detail, id, label, h, mission) = task(format!("aim.{i}.{aim}"), "Targets", label);
+                    offer(section, Order::new(id, format!("{label} · {h}"), detail, move |_, air| {
+                        for x in air.wing_mut(side).orders.iter_mut().filter(|x| x.h == h && x.mission == mission) {
+                            x.aim.set(aim.clone());
+                        }
+                        Ok(())
+                    }));
+                }
+            }
+            if droppable(a.squad(&o.id)?, o) {
+                let drop = !o.jettison.yes();
+                let what = if bombs(&o.mission) { "bombs" } else { "extra tanks" };
+                let (section, detail, id, label, ..) = task(format!("jettison.{i}"), "Jettison",
+                    if drop { format!("Drop {what} if enemy fighters attack · {}", o.id) } else { format!("Keep the {what} · {}", o.id) });
+                offer(section, Order::new(id, label, detail, move |_, air| {
+                    let o = &mut air.wing_mut(side).orders[i];
+                    if drop {
+                        o.jettison.set(true);
+                    } else {
+                        o.jettison.clear();
+                    }
+                    Ok(())
+                }));
+            }
             offer("Recall", Order::new(format!("recall.{i}"), format!("Recall orders · {} → {}", o.id, o.h),
                 format!("{} · {status}", title(&o.mission).unwrap_or("")), move |_, air| {
                     air.wing_mut(side).abort_menu.set(Some(i as f64));
@@ -603,6 +658,19 @@ impl<'a> Run<'a> {
         let a = air.wing(side);
         let key = a.grid().unwrap_or("");
         if key.is_empty() {
+            let hold = !a.hold_fire.yes();
+            let (id, label) = if hold { ("aa.hold", "Anti-aircraft guns hold their fire") } else { ("aa.fire", "Anti-aircraft guns fire") };
+            if self.v.pieces.values().any(|p| p.side == side && p.land().is_some() && anti_air(p, false) > 0.) {
+                out.push(Order::new(id, label, "Fire costs ammunition; this holds for the stage (§46.27)", move |_, air| {
+                    let a = air.wing_mut(side);
+                    if hold {
+                        a.hold_fire.set(true);
+                    } else {
+                        a.hold_fire.clear();
+                    }
+                    Ok(())
+                }).section("Anti-aircraft"));
+            }
             if side == Side::Axis && a.orders.is_empty() {
                 self.mediterranean_orders(a, &mut out);
             }

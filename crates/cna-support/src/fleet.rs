@@ -46,6 +46,7 @@ record!(Flight {
     id as "id": String, mission as "mission": String, h as "h": String, count as "count": f64,
     extra as "extra": f64, night as "night": bool, cargo as "cargo": f64, ;
     via as "via": String, strafe as "strafe": String, personnel as "personnel": String, abort as "abort": Recall,
+    aim as "aim": String, jettison as "jettison": bool,
 });
 
 record!(Repair { id as "id": String, plane as "plane": bool, pilot as "pilot": f64, due as "due": f64, ; crash as "crash": bool, });
@@ -74,7 +75,7 @@ record!(Wing {
     flight_size as "flightSize": Option<f64>, grid as "grid": Option<String>, via as "via": Option<String>,
     pilot_menu as "pilotMenu": Option<PilotPick>, abort_menu as "abortMenu": Option<f64>,
     training as "training": Option<Vec<Posting>>, construction as "construction": Option<Vec<AirProject>>,
-    suez as "suez": Suez, last_drop as "lastDrop": Dict<f64>,
+    suez as "suez": Suez, last_drop as "lastDrop": Dict<f64>, hold_fire as "holdFire": bool,
 });
 
 record!(WorksHit { stage as "stage": f64, hexes as "hexes": Vec<String>, ; });

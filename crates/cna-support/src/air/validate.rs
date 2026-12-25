@@ -106,6 +106,12 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
             ensure(combat::may_recall(&o.mission) && matches!(x.condition.as_str(), "now" | "contact") && quantity(x.count) && x.count != 0.
                 && x.count <= o.count && (!whole || x.count == o.count), "Invalid recall order")?;
         }
+        ensure(o.aim.get().is_none_or(|x| match o.mission.as_str() {
+            "pin" => matches!(x.as_str(), "infantry" | "armor" | "gun"),
+            "strafe-infantry" => matches!(x.as_str(), "one" | "spread"),
+            m => matches!(m, "fleet" | "torpedo") && !x.is_empty(),
+        }), "Invalid target order")?;
+        ensure(!o.jettison.yes() || orders::droppable(q, o), "Invalid jettison order")?;
         if let Some(strafe) = o.strafe.get() {
             ensure(!o.night && combined_target(&o.mission) == Some(strafe)
                 && loadout(q, &o.mission, range, false).is_some_and(|f| f.missions.strafe_or_bomb.is_some()), "Invalid combined strike")?;

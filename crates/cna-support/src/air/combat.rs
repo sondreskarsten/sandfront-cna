@@ -35,6 +35,12 @@ pub struct Sortie {
     /// Any of its planes fired in air combat.
     pub fought: bool,
     pub survivors: f64,
+    /// The targets its bombs or guns go to first.
+    pub aim: Option<String>,
+    /// Drops its tanks or bombs when enemy fighters attack (§45.7).
+    pub jettison: bool,
+    /// The load and mission it left with, once it has dropped them.
+    pub left_with: Option<(&'static Fit, String)>,
 }
 
 impl Sortie {
@@ -122,7 +128,7 @@ fn matchup(a: &Ace, b: &Ace) -> f64 {
     a.tacair - b.tacair + a.pilot - b.pilot + shift
 }
 
-fn anti_air(p: &Piece, low: bool) -> f64 {
+pub fn anti_air(p: &Piece, low: bool) -> f64 {
     let text = p.unit_type.to_lowercase();
     if !low && (["infantry", "recce", "reconnaissance"].iter().any(|w| text.contains(w)) || text.starts_with("tank")) {
         return 0.;
@@ -193,6 +199,22 @@ pub fn armored(p: &Piece) -> bool {
     !armor(p).is_empty()
 }
 
+/// The class of a target (§3.22), which a player names as for a barrage (§12.23, §41.31).
+pub fn target_class(p: &Piece) -> &'static str {
+    let text = p.unit_type.to_lowercase();
+    let armored = armor(p).iter().fold(0., |n, x| n + x.points);
+    let barrages = || p.weapons.iter().any(|w| arm(&p.nation, &w.weapon).is_some_and(|a| a.armor == 0. && a.class.contains("artillery")));
+    if ["anti", "artillery"].iter().any(|w| text.contains(w)) {
+        if armored > 0. && armored >= p.toe { "armor" } else { "gun" }
+    } else if text.starts_with("tank") || armored > 0. {
+        "armor"
+    } else if barrages() {
+        "gun"
+    } else {
+        "infantry"
+    }
+}
+
 pub fn shoots_low(p: &Piece) -> bool {
     anti_air(p, true) != 0.
 }
@@ -209,7 +231,7 @@ pub fn ship_hex(p: &Piece) -> Option<&str> {
 }
 
 pub struct Warship {
-    piece: String,
+    pub piece: String,
     guns: f64,
     aa: f64,
 }
@@ -350,6 +372,47 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// §45.7. Fighters that meet enemy fighters drop their extra tanks, or
+    /// their bombs, and fight at their best maneuver rating.
+    fn jettison(&mut self, flights: &mut [Sortie], list: &[usize]) {
+        for &i in list {
+            let f = &flights[i];
+            if !f.jettison || f.left_with.is_some() || f.remaining() == 0.
+                || !list.iter().any(|&j| flights[j].side != f.side && flights[j].patrol() && flights[j].remaining() > 0.)
+            {
+                continue;
+            }
+            let q = Squadron { model: f.model as f64, ..Squadron::default() };
+            let Some(fit) = loadout(&q, "cap", 0., f.night).filter(|x| bombs(&f.mission) || x.maneuver > f.fit.maneuver) else { continue };
+            let text = format!("{} · {} · {} dropped (§45.7)", f.id, f.h, if bombs(&f.mission) { "bombs" } else { "extra tanks" });
+            self.emit(text);
+            let f = &mut flights[i];
+            f.left_with = Some((f.fit, f.mission.clone()));
+            f.fit = fit;
+            if bombs(&f.mission) {
+                f.mission = "escort".into();
+                f.strafe = None;
+            }
+        }
+    }
+
+    /// §45.14. Without offensive patrols, and with every fighter of both
+    /// sides told to avoid combat, all go home and the missions are off.
+    fn part(&mut self, flights: &mut [Sortie], list: &[usize], h: &str) -> bool {
+        let there: Vec<usize> = list.iter().copied().filter(|&i| flights[i].remaining() > 0.).collect();
+        let patrols: Vec<usize> = there.iter().copied().filter(|&i| flights[i].patrol()).collect();
+        let shy = |f: &Sortie| f.mission == "escort" && f.abort.as_ref().is_some_and(|a| a.1 + f.extra >= f.count);
+        if !SIDES.iter().all(|&s| patrols.iter().any(|&i| flights[i].side == s)) || !patrols.iter().all(|&i| shy(&flights[i])) {
+            return false;
+        }
+        for &i in &there {
+            flights[i].recalled += flights[i].remaining();
+            flights[i].survivors = 0.;
+        }
+        self.emit(format!("{h} · neither side starts air combat · all planes go home, their missions are cancelled (§45.14)"));
+        true
+    }
+
     fn shoot(&mut self, aces: &mut [Ace], attacker: usize, defender: usize, mode: Duel, first: bool) -> Res<()> {
         if aces[defender].dead {
             return Ok(());
@@ -376,17 +439,22 @@ impl<'a> Run<'a> {
     /// Air combat among the listed flights (§§45.1–45.5).
     pub fn wave(&mut self, flights: &mut [Sortie], list: &[usize]) -> Res<()> {
         self.withdraw(flights, list);
+        self.jettison(flights, list);
         let mut aces: Vec<Ace> = vec![];
         let mut caps: [Vec<usize>; 2] = [vec![], vec![]];
         let mut missions: [Vec<usize>; 2] = [vec![], vec![]];
         for (s, side) in SIDES.into_iter().enumerate() {
             let plain = |f: &Sortie| f.plane().fighter || f.night || f.plane().dive || f.fit.bombload == 0.;
             let own: Vec<usize> = list.iter().copied().filter(|&i| flights[i].side == side).collect();
-            let bombers = own.iter().filter(|&&i| !plain(&flights[i])).fold(0., |n, &i| n + flights[i].remaining());
-            let group = if bombers >= 18. { 2. } else if bombers >= 6. { 1. } else { 0. };
-            for i in own {
+            // §45.36. The bombers of one mission fly in one formation.
+            let task = |f: &Sortie| if f.mission == "torpedo" { "fleet".to_owned() } else { f.mission.clone() };
+            let group = |f: &Sortie| {
+                let bombers = own.iter().map(|&i| &flights[i]).filter(|x| !plain(x) && task(x) == task(f)).fold(0., |n, x| n + x.remaining());
+                if bombers >= 18. { 2. } else if bombers >= 6. { 1. } else { 0. }
+            };
+            for &i in &own {
                 let f = &flights[i];
-                let bonus = if plain(f) || f.mission == "transfer" { 0. } else { group };
+                let bonus = if plain(f) || f.mission == "transfer" { 0. } else { group(f) };
                 for n in 0..f.remaining() as usize {
                     let to = if f.patrol() { &mut caps[s] } else { &mut missions[s] };
                     to.push(aces.len());
@@ -477,6 +545,7 @@ impl<'a> Run<'a> {
                 h: String::new(), count, real: count, extra: 0., night: false, cargo: 0., via: None, strafe: None,
                 personnel: None, abort: None, lost: vec![], crew: vec![],
                 pilots: q.pilots.iter().copied().take(count as usize).collect(), recalled: 0., checked: false, fought: false, survivors: 0.,
+                aim: None, jettison: false, left_with: None,
             });
         }
         let all: Vec<usize> = (0..flights.len()).collect();
@@ -577,6 +646,10 @@ impl<'a> Run<'a> {
         let own: Vec<usize> = list.iter().copied().filter(|&i| flights[i].side == side && flights[i].survivors != 0.).collect();
         let enemy = side.other();
         let def = air.wing(enemy);
+        // §46.27. The owner may hold the fire of its guns.
+        if def.hold_fire.yes() {
+            return Ok(());
+        }
         let units = self.troops(enemy, h);
         let suppress = (own.iter().filter(|&&i| flights[i].mission == "suppress")
             .fold(0., |n, &i| n + flights[i].survivors) / 3.).floor();
@@ -911,7 +984,8 @@ impl<'a> Run<'a> {
                 let mut damage = self.bombard(bombs, "fleet", 0., false)?;
                 damage += self.bombard(torps, "fleet", 0., true)?;
                 let mut ships = self.warships(h);
-                ships.sort_by(|a, b| a.guns.total_cmp(&b.guns));
+                let aim = group.iter().find_map(|f| f.aim.as_deref());
+                ships.sort_by(|a, b| (aim != Some(a.piece.as_str())).cmp(&(aim != Some(b.piece.as_str()))).then(a.guns.total_cmp(&b.guns)));
                 let mut applied = 0.;
                 for ship in ships {
                     let amount = damage.min(ship.guns);
@@ -944,17 +1018,22 @@ impl<'a> Run<'a> {
                     let text = p.unit_type.to_lowercase();
                     if text.starts_with("tank") { 0 } else if text.contains("infantry") { 1 } else { 2 }
                 });
-                let seen: Vec<String> = units.iter().take(if n.is_finite() { n as usize } else { units.len() })
-                    .map(|p| format!("{} {}", p.unit_type, num(p.toe))).collect();
+                // §42.24. A dummy tank unit counts three strength points.
+                let dummies = self.v.dummy_tanks.get(enemy).into_iter().flatten().filter(|x| *x == h).map(|_| "Tank Bn-Eq 3".to_owned());
+                let seen: Vec<String> = dummies.chain(units.iter().map(|p| format!("{} {}", p.unit_type, num(p.toe))))
+                    .take(if n.is_finite() { n as usize } else { usize::MAX }).collect();
                 let seen = if seen.is_empty() { "No identification".to_owned() } else { seen.join(", ") };
                 self.emit(format!("{task}{seen} (§42.27)"));
+                continue;
+            }
+            if kind == "infantry" {
+                self.strafe_infantry(&group, &units, enemy, fort, &task)?;
                 continue;
             }
             let mut hits;
             if strafe {
                 let power = group.iter().fold(0., |n, f| n + f.survivors * f.fit.tacair);
                 let shift = match kind {
-                    "infantry" => if fort >= 2. { -2. } else { -1. },
                     "armor" if fort >= 2. => -1.,
                     "dump" | "trucks" => 1.,
                     _ => 0.,
@@ -974,6 +1053,12 @@ impl<'a> Run<'a> {
                 }
             } else {
                 hits = self.bombard(pts, kind, if kind == "pin" && fort >= 2. { -1. } else { 0. }, false)?;
+                if kind == "pin" {
+                    let aim = group.iter().find_map(|f| f.aim.as_deref());
+                    // §12.22. A headquarters without strength points is no target.
+                    units.retain(|p| p.toe > 0.);
+                    units.sort_by_key(|p| (aim != Some(target_class(p)), p.equivalent == "company"));
+                }
             }
             match kind {
                 "armor" => {
@@ -1006,11 +1091,14 @@ impl<'a> Run<'a> {
                     }
                 }
                 "pin" => {
-                    let mut pinned = 0;
-                    units.sort_by_key(|p| p.equivalent == "company");
+                    let (mut pinned, mut less) = (0, 1.);
                     for p in &units {
                         let text = p.unit_type.to_lowercase();
                         let cost = if ["tank", "artillery", "gun"].iter().any(|w| text.contains(w)) { 2. } else { 1. };
+                        // Chart 41.5, note: one less against armor.
+                        if target_class(p) == "armor" {
+                            hits -= std::mem::take(&mut less);
+                        }
                         if hits < cost {
                             continue;
                         }
@@ -1020,17 +1108,12 @@ impl<'a> Run<'a> {
                     }
                     self.emit(format!("{task}{} bomb points, {pinned} pinned (§41.91)", num(pts)));
                 }
-                "infantry" | "flak" => {
+                "flak" => {
                     let mut losses = 0.;
                     for p in &units {
-                        let text = p.unit_type.to_lowercase();
-                        let target = if kind == "infantry" { text.contains("infantry") || text.contains("engineer") } else { shoots_low(p) };
                         let n = hits.min(p.toe);
-                        if !target || n == 0. {
+                        if !shoots_low(p) || n == 0. {
                             continue;
-                        }
-                        if kind == "infantry" {
-                            self.rider_loss(enemy, &p.id, n)?;
                         }
                         self.effect("loss", &p.id, n);
                         losses += n;
@@ -1068,6 +1151,34 @@ impl<'a> Run<'a> {
         Ok(())
     }
 
+    /// §40.61. Each roll is for one battalion: all flights take one target,
+    /// or each its own.
+    fn strafe_infantry(&mut self, group: &[&Sortie], units: &[&Piece], enemy: Side, fort: f64, task: &str) -> Res<()> {
+        let mut foot: Vec<&Piece> = units.iter().copied().filter(|p| target_class(p) == "infantry" && p.toe > 0.).collect();
+        foot.sort_by(|a, b| b.toe.total_cmp(&a.toe));
+        if foot.is_empty() {
+            return Ok(());
+        }
+        let spread = group.iter().any(|f| f.aim.as_deref() == Some("spread"));
+        let mut power = vec![0.; foot.len()];
+        for (i, f) in group.iter().enumerate() {
+            power[if spread { i % foot.len() } else { 0 }] += f.survivors * f.fit.tacair;
+        }
+        let d = charts();
+        let mut losses = 0.;
+        for (p, power) in foot.into_iter().zip(power).filter(|x| x.1 > 0.) {
+            let ix = column(&d.strafe.0, power) - if fort >= 2. { 2. } else { 1. };
+            let n = d.strafe.1.at(ix, self.d66()?).min(p.toe);
+            if n > 0. {
+                self.rider_loss(enemy, &p.id, n)?;
+                self.effect("loss", &p.id, n);
+                losses += n;
+            }
+        }
+        self.emit(format!("{task}{} TOE lost (§40.61)", num(losses)));
+        Ok(())
+    }
+
     /// Fly every sealed order of both sides (§39).
     pub fn resolve_air(&mut self, air: &mut Air) -> Res<()> {
         let mut flights: Vec<Sortie> = vec![];
@@ -1087,6 +1198,7 @@ impl<'a> Run<'a> {
                     via: o.via.get().cloned(), strafe: o.strafe.get().cloned(), personnel: o.personnel.get().cloned(),
                     abort: o.abort.get().map(|a| (a.condition.clone(), a.count)), lost: vec![], pilots: crew.clone(), crew,
                     recalled: 0., checked: false, fought: false, survivors: 0.,
+                    aim: o.aim.get().cloned(), jettison: o.jettison.yes(), left_with: None,
                 });
             }
         }
@@ -1136,6 +1248,18 @@ impl<'a> Run<'a> {
                     }
                     active.push(i);
                 }
+                if self.part(&mut flights, &active, &h) {
+                    continue;
+                }
+                // §45.22. Both sides name the types they have over the hex.
+                let types = |side: Side| {
+                    let own = active.iter().map(|&i| &flights[i]).filter(|f| f.side == side && f.remaining() > 0.);
+                    own.map(|f| format!("{}× {}", num(f.remaining()), f.plane().name)).collect::<Vec<_>>().join(", ")
+                };
+                let (axis, cw) = (types(Side::Axis), types(Side::Cw));
+                if !axis.is_empty() && !cw.is_empty() && active.iter().any(|&i| flights[i].patrol()) {
+                    self.emit(format!("{h} · {axis} meet {cw} (§45.22)"));
+                }
                 self.wave(&mut flights, &active)?;
                 for side in SIDES {
                     self.reaction_flak(air, &mut flights, &active, &h, side, night)?;
@@ -1160,6 +1284,7 @@ impl<'a> Run<'a> {
         for side in SIDES {
             let a = air.wing_mut(side);
             a.orders.clear();
+            a.hold_fire.clear();
             a.target = None;
             a.visited.set(vec![]);
         }
@@ -1190,12 +1315,14 @@ impl<'a> Run<'a> {
                 a.squadrons[f.q].base.clone_from(&f.h);
             }
             let q = &a.squadrons[f.q];
+            // §45.7. Without the extra tanks the old base may be out of range.
+            let short = f.left_with.is_some() && distance(&q.base, &f.h) > f.fit.range;
             let slot = a.station_slot(q).ok_or("No airfield to land on.")?;
             let capacity = a.station(q).map_or(0., |b| b.capacity);
             let key = (side, q.base.clone(), slot);
             let here = seen(&mut landed, &key);
             let survived = real - hits;
-            let divert = survived > 0. && !here.contains(&q.id) && if maltese(&q.base) {
+            let divert = survived > 0. && short || survived > 0. && !here.contains(&q.id) && if maltese(&q.base) {
                 a.squadrons.iter().filter(|x| here.contains(&x.id)).fold(0., |n, x| n + x.qty) + survived > capacity * 18.
             } else {
                 here.len() as f64 >= capacity
@@ -1204,7 +1331,14 @@ impl<'a> Run<'a> {
                 here.push(q.id.clone());
             }
             let id = q.id.clone();
-            Self::expend(&mut a.squadrons[f.q], f.fit, if divert { hits } else { real }, hits, bombs(&f.mission), f.fired());
+            let fired = f.fired();
+            if let Some((fit, mission)) = f.left_with.take() {
+                if !short {
+                    f.fit = fit;
+                }
+                f.mission = mission;
+            }
+            Self::expend(&mut a.squadrons[f.q], f.fit, if divert { hits } else { real }, hits, bombs(&f.mission), fired);
             for i in 0..hits as usize {
                 let pilot = f.lost[i];
                 if let Some(at) = f.crew.iter().position(|&p| p == pilot) {
