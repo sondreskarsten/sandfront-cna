@@ -184,6 +184,7 @@ impl Game {
     /// only the sealed answers and the owner's secrets (3.61) of the side
     /// not to act are hidden, and no ids are aliased.
     pub fn view(&self) -> Result<Value> {
+        let _indexed=self.state.index_hexes();
         let mut result=view_for(
             &self.state,
             self.data,

@@ -6,10 +6,18 @@
 use crate::piece::{Piece, PieceId};
 use crate::state::GameState;
 use cna_data::map::HexId;
-use std::collections::BTreeMap;
+use cna_data::oa::UnitId;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 
-type Index = BTreeMap<HexId, Vec<PieceId>>;
+/// The pieces by hex, by the counter they are attached to and by the
+/// counter they are assigned to.
+#[derive(Default)]
+struct Index {
+    hexes: BTreeMap<HexId, Vec<PieceId>>,
+    attached: HashMap<UnitId, Vec<PieceId>>,
+    assigned: HashMap<UnitId, Vec<PieceId>>,
+}
 
 /// The index a search installs; empty otherwise. It holds nothing the
 /// pieces do not, so a copy starts empty and any two compare equal.
@@ -37,7 +45,7 @@ impl std::fmt::Debug for HexIndex {
 }
 
 /// Removes the index when the search that installed it ends.
-pub(crate) struct Indexed<'a> {
+pub struct Indexed<'a> {
     state: &'a GameState,
     installed: bool,
 }
@@ -53,23 +61,32 @@ impl Drop for Indexed<'_> {
 impl GameState {
     /// The pieces in `hex`, in piece order.
     pub(crate) fn pieces_at(&self, hex: &HexId) -> Vec<&Piece> {
+        self.listed(|index| index.hexes.get(hex), |p| p.hex() == Some(hex))
+    }
+
+    /// The pieces attached to a counter, in piece order.
+    pub(crate) fn attached_to(&self, unit: &UnitId) -> Vec<&Piece> {
+        self.listed(|index| index.attached.get(unit), |p| p.attached_to.as_ref() == Some(unit))
+    }
+
+    /// The pieces assigned to a counter, in piece order.
+    pub(crate) fn assigned_to(&self, unit: &UnitId) -> Vec<&Piece> {
+        self.listed(|index| index.assigned.get(unit), |p| p.parent.as_ref() == Some(unit))
+    }
+
+    fn listed(&self, find: impl Fn(&Index) -> Option<&Vec<PieceId>>, holds: impl Fn(&Piece) -> bool) -> Vec<&Piece> {
         let index = self.hex_index.0.lock().expect("unpoisoned").clone();
         match index {
-            Some(index) => index
-                .get(hex)
+            Some(index) => find(&index)
                 .map(|ids| ids.iter().map(|id| &self.pieces[id]).collect())
                 .unwrap_or_default(),
-            None => self
-                .pieces
-                .values()
-                .filter(|p| p.hex() == Some(hex))
-                .collect(),
+            None => self.pieces.values().filter(|p| holds(p)).collect(),
         }
     }
 
-    /// Indexes the pieces by hex until the guard drops; a search inside
+    /// Indexes the pieces until the guard drops; a search inside
     /// another keeps the outer one's index.
-    pub(crate) fn index_hexes(&self) -> Indexed<'_> {
+    pub fn index_hexes(&self) -> Indexed<'_> {
         let mut slot = self.hex_index.0.lock().expect("unpoisoned");
         if slot.is_some() {
             return Indexed {
@@ -77,10 +94,16 @@ impl GameState {
                 installed: false,
             };
         }
-        let mut index = Index::new();
+        let mut index = Index::default();
         for p in self.pieces.values() {
             if let Some(h) = p.hex() {
-                index.entry(h.clone()).or_default().push(p.id.clone());
+                index.hexes.entry(h.clone()).or_default().push(p.id.clone());
+            }
+            if let Some(unit) = &p.attached_to {
+                index.attached.entry(unit.clone()).or_default().push(p.id.clone());
+            }
+            if let Some(unit) = &p.parent {
+                index.assigned.entry(unit.clone()).or_default().push(p.id.clone());
             }
         }
         *slot = Some(Arc::new(index));
@@ -116,6 +139,16 @@ mod tests {
             }
         }
         assert!(state.hex_index.0.lock().unwrap().is_none());
+        let units: Vec<_> = state.pieces.keys().filter_map(|id| id.unit()).collect();
+        let links = || -> Vec<Vec<_>> {
+            let ids = |list: Vec<&crate::piece::Piece>| list.iter().map(|p| p.id.clone()).collect();
+            units.iter().flat_map(|u| [ids(state.attached_to(u)), ids(state.assigned_to(u))]).collect()
+        };
+        let want = links();
+        assert!(want.iter().any(|v| v.len() > 1), "some formation");
+        let _indexed = state.index_hexes();
+        assert_eq!(links(), want);
+        drop(_indexed);
         let after: Vec<Vec<_>> = hexes
             .iter()
             .map(|h| state.pieces_at(h).iter().map(|p| p.id.clone()).collect())
