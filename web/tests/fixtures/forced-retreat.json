@@ -9433,6 +9433,12 @@
         }
       ]
     },
+    "victors": [
+      "unit:it:viii-libyan-bn",
+      "unit:it:ix-libyan-bn",
+      "unit:it:x-libyan-bn",
+      "unit:it:xi-libyan-bn"
+    ],
     "charged": {
       "unit:cw:1-krrc": 3.0,
       "unit:cw:3-cldgds": 3.0,

@@ -101,7 +101,7 @@ test('C · live combined moves, breakdown, combat and prisoners', t=>{
       // Standing in a fork costs 10% of the raw points for the one hex (§15.73, §15.82).
       const branch=g.fork()
       try {
-        assert.equal(forced.raw,29)
+        assert.equal(forced.raw,30)
         assert.ok(play(branch,v,'pass').some(e=>e['retreat-bought-out']?.short===1))
         const after=read(branch)
         assert.equal(after.pending,null)
@@ -118,17 +118,20 @@ test('C · live combined moves, breakdown, combat and prisoners', t=>{
       const id='unit:it:ix-libyan-bn'
       assert.ok(a.attackers.includes(id))
       assert.equal(v.pieces[id].cohesion.level,0)
-      assert.ok(es.some(e=>e['die-rolled']?.purpose==='morale of unit:cw:7-med'))
+      // Equal battalions average their morale; the roll names the first (§15.64).
+      assert.ok(es.some(e=>e['die-rolled']?.purpose==='morale of unit:cw:1-krrc'))
       assert.equal(a.defender.retreat,1)
     }
     if(forced?.hexes===1&&forced?.pieces.includes('unit:cw:1-krrc')){
       assert.ok(es.some(e=>e.moved?.from==='C3922'))
-      assert.equal(read(g).pieces['unit:it:ix-libyan-bn'].cohesion.level,0)
+      // The victors of a vacated hex earn three points (§6.24).
+      assert.equal(read(g).pieces['unit:it:ix-libyan-bn'].cohesion.level,3)
       retreated=true
     }
     events.push(...es)
     if(es.some(e=>e.moved?.from==='C3920'&&e.moved.to==='C4020')){
-      assert.deepEqual(es.filter(e=>e.moved).map(e=>e.moved.cost),[1,1])
+      // The 1st Libyan Division fills the road in the first hex (§9.33).
+      assert.deepEqual(es.filter(e=>e.moved).map(e=>e.moved.cost),[2,1])
       assert.ok(es.some(e=>e['reaction-offered']))
       march=true
     }
