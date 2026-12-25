@@ -2280,6 +2280,7 @@
         }
       ],
       "cpa": "30",
+      "pace": "15",
       "morale": 1,
       "status": null,
       "equivalent": "hq",
@@ -2757,6 +2758,7 @@
         }
       ],
       "cpa": "20",
+      "pace": "15",
       "morale": 1,
       "status": null,
       "equivalent": "battalion",
@@ -2889,6 +2891,7 @@
         }
       ],
       "cpa": "20",
+      "pace": "15",
       "morale": 1,
       "status": null,
       "equivalent": "battalion",
@@ -2994,6 +2997,7 @@
         }
       ],
       "cpa": "20",
+      "pace": "15",
       "morale": 1,
       "status": null,
       "equivalent": "battalion",
@@ -3183,6 +3187,7 @@
         }
       ],
       "cpa": "25",
+      "pace": "35",
       "morale": 2,
       "status": null,
       "equivalent": "battalion",
@@ -3244,6 +3249,7 @@
         }
       ],
       "cpa": "25",
+      "pace": "35",
       "morale": 2,
       "status": null,
       "equivalent": "battalion",
@@ -3388,6 +3394,7 @@
         }
       ],
       "cpa": "20",
+      "pace": "15",
       "morale": 1,
       "status": null,
       "equivalent": "battalion",
@@ -3419,6 +3426,7 @@
         }
       ],
       "cpa": "25",
+      "pace": "15",
       "morale": 2,
       "status": null,
       "equivalent": "battalion",
@@ -3453,6 +3461,7 @@
         }
       ],
       "cpa": "20",
+      "pace": "15",
       "morale": 1,
       "status": null,
       "equivalent": "battalion",
@@ -5107,6 +5116,7 @@
         }
       ],
       "cpa": "20",
+      "pace": "15",
       "morale": 0,
       "status": null,
       "equivalent": "hq",
@@ -5168,6 +5178,7 @@
         }
       ],
       "cpa": "20",
+      "pace": "15",
       "morale": 0,
       "status": null,
       "equivalent": "hq",
@@ -5199,6 +5210,7 @@
         }
       ],
       "cpa": "20",
+      "pace": "15",
       "morale": 0,
       "status": null,
       "equivalent": "hq",
@@ -5230,6 +5242,7 @@
         }
       ],
       "cpa": "20",
+      "pace": "15",
       "morale": 0,
       "status": null,
       "equivalent": "hq",
@@ -7877,6 +7890,7 @@
         }
       ],
       "cpa": "30",
+      "pace": "20",
       "morale": 0,
       "status": null,
       "equivalent": "battalion",
@@ -7908,6 +7922,7 @@
         }
       ],
       "cpa": "30",
+      "pace": "20",
       "morale": 0,
       "status": null,
       "equivalent": "battalion",
@@ -7995,6 +8010,7 @@
         }
       ],
       "cpa": "30",
+      "pace": "25",
       "morale": 0,
       "status": null,
       "equivalent": "battalion",
@@ -8082,6 +8098,7 @@
         }
       ],
       "cpa": "30",
+      "pace": "25",
       "morale": 0,
       "status": null,
       "equivalent": "battalion",
@@ -8113,6 +8130,7 @@
         }
       ],
       "cpa": "30",
+      "pace": "25",
       "morale": 0,
       "status": null,
       "equivalent": "battalion",
@@ -8144,6 +8162,7 @@
         }
       ],
       "cpa": "30",
+      "pace": "25",
       "morale": 0,
       "status": null,
       "equivalent": "battalion",
@@ -8175,6 +8194,7 @@
         }
       ],
       "cpa": "30",
+      "pace": "25",
       "morale": 0,
       "status": null,
       "equivalent": "battalion",
@@ -9212,6 +9232,7 @@
         }
       ],
       "cpa": "30",
+      "pace": "25",
       "morale": 0,
       "status": null,
       "equivalent": "battalion",
@@ -9243,6 +9264,7 @@
         }
       ],
       "cpa": "30",
+      "pace": "25",
       "morale": 0,
       "status": null,
       "equivalent": "battalion",
