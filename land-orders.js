@@ -426,6 +426,21 @@
       for(const [id] of Object.entries(guns).filter(([,n])=>n>=points).slice(0,6))
         add('damage-'+id,'Damage '+words({[id]:points}),{'spread-harbour-damage':{hits:{[id]:points}}});
     }
+    else if(pending?.['patrol-report'] && v.patrol_question){
+      const {units,least,dummy_names}=v.patrol_question;
+      const words=told=>list(told.map(u=>name(u.piece)+' at '+u.toe));
+      const tell=(id,told,weight)=>add(id,'Tell the patrol of '+words(told),{'describe-to-patrol':{units:told}},weight);
+      const by=order=>[...units].sort(order).slice(0,least);
+      tell('patrol-told-weakest',by((a,b)=>a.toe-b.toe),4);
+      tell('patrol-told-strongest',by((a,b)=>b.toe-a.toe));
+      tell('patrol-told-high',by((a,b)=>a.toe-b.toe).map(u=>({...u,toe:u.toe+2})),2);
+      if(dummy_names?.length){
+        const dummy={piece:dummy_names[0],toe:10}, rest=by((a,b)=>a.toe-b.toe).slice(0,Math.max(0,least-1));
+        add('patrol-told-dummy','Pass the dummy tanks off as '+name(dummy.piece),{'describe-to-patrol':{units:rest,dummy}},5);
+      }
+    }
+    else if(pending?.['patrol-loss']?.pieces) for(const [i,id] of pending['patrol-loss'].pieces.slice(0,8).entries())
+      add('patrol-loss-'+i,name(id)+' takes the loss to the patrol',{'take-patrol-loss':{piece:id}},i?0:2);
     else if(pending?.['forced-retreat']) retreat(pending['forced-retreat']);
     else if(pending?.reaction) movement('react');
     else if(pending?.['retreat-before-assault']) movement('retreat-before-assault');

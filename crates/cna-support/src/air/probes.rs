@@ -307,14 +307,14 @@ fn p6_twenty_or_twenty_one_bombers_and_what_they_pin() {
     s.dice(&[1., 5.]);
     let flights = [flight(JU88, 21., "pin", Side::Axis, &[])];
     s.run(|r| r.with_air(|r, air| r.strike(air, &flights, Side::Axis, H, false, &mut HashSet::new()))).unwrap();
-    assert_eq!(s.host.effects.iter().map(|e| e.piece.as_str()).collect::<Vec<_>>(), ["x", "z"]);
+    assert_eq!(s.host.effects.iter().map(|e| (e.kind, e.piece.as_str())).collect::<Vec<_>>(), [("bombed", ""), ("pin", "x"), ("pin", "z")]);
     assert!(s.host.logs[0].contains("693 bomb points"));
     for (aim, pinned) in [("infantry", vec!["z"]), ("armor", vec!["x", "z"]), ("gun", vec!["y"])] {
         s.host.effects.clear();
         s.dice(&[1., 5.]);
         let raid = [Sortie { aim: Some(aim.into()), ..flight(JU88, 21., "pin", Side::Axis, &[]) }];
         s.run(|r| r.with_air(|r, air| r.strike(air, &raid, Side::Axis, H, false, &mut HashSet::new()))).unwrap();
-        assert_eq!(s.host.effects.iter().map(|e| e.piece.as_str()).collect::<Vec<_>>()[..pinned.len()], pinned, "{aim}");
+        assert_eq!(s.host.effects.iter().filter(|e| e.kind == "pin").map(|e| e.piece.as_str()).collect::<Vec<_>>()[..pinned.len()], pinned, "{aim}");
     }
 }
 
@@ -401,6 +401,43 @@ fn p8_recovery_and_the_german_refit() {
     (s.w.turn, s.w.stage) = (58., 1.);
     s.run(|r| r.with_air(|r, air| r.refit(air, Side::Axis, false))).unwrap();
     assert_eq!(s.air().axis.squadrons[0].ready, 10.);
+}
+
+/// §§33.0 and 38.32: planes on strategic missions come home in stage VIII.
+#[test]
+fn p8_strategic_planes_stay_out_until_the_strategic_air_recovery() {
+    let base = |away: f64| {
+        let mut s = Scene::new();
+        s.w.phase = "maintenance".into();
+        let air = s.air();
+        air.axis.squadrons.retain(|q| q.model == BF109E as f64);
+        air.axis.squadrons.truncate(1);
+        air.axis.add_base(H, 6., false, 4.);
+        let q = &mut air.axis.squadrons[0];
+        q.base = H.into();
+        (q.qty, q.ready, q.fuelled, q.armed) = (12., 12. - away, 12., 12.);
+        q.pilots.clear();
+        q.stay_out(away);
+        validate::validate_air(air).unwrap();
+        s
+    };
+    let mut s = base(8.);
+    assert_eq!(s.run(|r| r.with_air(|r, air| Ok(r.raid_targets(air, Side::Axis, H, true).models[0].count))).unwrap(), 4.);
+    s.run(|r| r.on(Side::Axis, |r| r.with_air(|r, air| r.begin_air(air)))).unwrap();
+    assert_eq!((s.air().axis.squadrons[0].qty, s.air().axis.squadrons[0].aloft()), (12., 0.));
+    // Only the four in the hex are lost with it; the eight crash or find another field.
+    let mut s = base(8.);
+    s.put(&[("tank", "tank")]);
+    s.run(|r| r.with_air(|r, air| { r.occupy(air, Side::Axis, H); Ok(()) })).unwrap();
+    let air = s.air();
+    assert_eq!((air.axis.squadrons[0].qty, air.axis.squadrons[0].aloft(), air.axis.losses), (8., 8., 4.));
+    assert_eq!(air.cw.squadrons.last().unwrap().qty, 4.);
+    validate::validate_air(air).unwrap();
+    air.axis.bases.retain(|h, _| h == H);
+    s.dice(&[1., 1., 1., 1., 6., 6., 6., 6.]);
+    s.run(|r| r.on(Side::Axis, |r| r.with_air(|r, air| r.begin_air(air)))).unwrap();
+    let axis = &s.air().axis;
+    assert_eq!((axis.squadrons[0].qty, axis.queue.len(), axis.losses), (0., 4, 8.));
 }
 
 /// §§35.17, 35.27, 36.15 and 38.33.

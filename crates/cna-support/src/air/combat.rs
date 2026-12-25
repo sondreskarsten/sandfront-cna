@@ -665,6 +665,7 @@ impl<'a> Run<'a> {
             q.flown.set(count + if q.strategic == turn { q.flown.num() } else { 0. });
             q.strategic = turn;
             Self::expend(q, fit, count, losses, mission == "bomb", fired || mission == "suppress");
+            q.stay_out(count - losses);
             a.sorties += count;
             for _ in 0..losses as usize {
                 let pilot = a.squadrons[i].pilots.first().copied().unwrap_or(0.);
@@ -826,7 +827,7 @@ impl<'a> Run<'a> {
             let site = a.bases.get_mut(h).and_then(|b| b.site_mut(slot)).ok_or("No airfield to hit.")?;
             hits = hits.min(site.capacity);
             site.capacity -= hits;
-            losses = (ground.iter().fold(0., |n, &i| n + a.squadrons[i].qty - a.squadrons[i].flying) * hits / 10.).floor();
+            losses = (ground.iter().fold(0., |n, &i| n + a.squadrons[i].qty - a.squadrons[i].aloft()) * hits / 10.).floor();
         }
         let mut n = 0.;
         for i in ground {
@@ -849,7 +850,7 @@ impl<'a> Run<'a> {
             if q.base != h || !q.grounded() || a.station(q).is_none() || !sas && (q.boat() || field.is_none()) {
                 continue;
             }
-            let n = q.qty - q.flying;
+            let n = q.qty - q.aloft();
             match models.iter_mut().find(|m| m.model == q.model) {
                 Some(m) => m.count += n,
                 None => models.push(GroundType { model: q.model, name: q.label(), count: n }),
@@ -1094,6 +1095,7 @@ impl<'a> Run<'a> {
                 }
             } else {
                 hits = self.bombard(pts, kind, bombing_shift(kind, fort, self.major(h)), false)?;
+                self.host.effect(Effect::hex("bombed", h));
                 if kind == "pin" {
                     let aim = group.iter().find_map(|f| f.aim.as_deref());
                     // §12.22. A headquarters without strength points is no target.
@@ -1391,6 +1393,9 @@ impl<'a> Run<'a> {
                 }
                 self.casualty(a, f.q, pilot, false, false)?;
             }
+            if !divert && self.w.phase == "strategic-air" && f.mission != "transfer" {
+                a.squadrons[f.q].stay_out(survived);
+            }
             if divert {
                 match self.alternate(a, f.q, &f.h, f.fit.range) {
                     Some((dest, _)) => {
@@ -1465,14 +1470,18 @@ impl<'a> Run<'a> {
     }
 
     fn crash(&mut self, a: &mut Wing, f: &Sortie, count: f64) -> Res<()> {
-        let q = &mut a.squadrons[f.q];
-        Self::expend(q, f.fit, count, count, false, f.fired());
+        Self::expend(&mut a.squadrons[f.q], f.fit, count, count, false, f.fired());
+        self.crash_land(a, f.q, &f.crew, count)
+    }
+
+    fn crash_land(&mut self, a: &mut Wing, i: usize, crew: &[f64], count: f64) -> Res<()> {
+        let q = &mut a.squadrons[i];
         q.qty -= count;
         let id = q.id.clone();
         let mut returned = 0;
-        for i in 0..count as usize {
-            let pilot = f.crew.get(i).copied().unwrap_or(0.);
-            a.squadrons[f.q].drop_pilot(pilot);
+        for n in 0..count as usize {
+            let pilot = crew.get(n).copied().unwrap_or(0.);
+            a.squadrons[i].drop_pilot(pilot);
             if self.roll()? <= 3. {
                 returned += 1;
                 let mut row = Repair { id: id.clone(), plane: true, pilot, due: self.clock() + 1., ..Repair::default() };
@@ -1486,6 +1495,47 @@ impl<'a> Run<'a> {
             }
         }
         self.emit(format!("{id} · {} crash-landed, {returned} recoverable (§37.23)", num(count)));
+        Ok(())
+    }
+
+    /// §§33.0 and 38.32. The planes on strategic missions come home before
+    /// their maintenance, or to another field where theirs is gone (§37.23).
+    pub fn return_strategic(&mut self, a: &mut Wing) -> Res<()> {
+        let side = a.side.ok_or("Invalid air force")?;
+        for i in 0..a.squadrons.len() {
+            let n = a.squadrons[i].away.num();
+            a.squadrons[i].away.clear();
+            if n == 0. {
+                continue;
+            }
+            let (id, h) = (a.squadrons[i].id.clone(), a.squadrons[i].base.clone());
+            if a.station(&a.squadrons[i]).is_some_and(Base::open) && self.troops(side.other(), &h).is_empty() {
+                self.emit(format!("{} · {id} · {} back at {h} (§38.32)", side_name(side), num(n)));
+                continue;
+            }
+            let Some((dest, _)) = self.alternate(a, i, &h, f64::INFINITY) else {
+                let crew = a.squadrons[i].pilots.clone();
+                let q = &mut a.squadrons[i];
+                q.fuel_debt.truncate((q.qty - n - q.fuelled).max(0.) as usize);
+                q.arm_debt = q.arm_debt.min(q.qty - n);
+                self.crash_land(a, i, &crew, n)?;
+                continue;
+            };
+            self.emit(format!("{} · {id} · {} diverted to {dest} (§37.23)", side_name(side), num(n)));
+            if a.squadrons[i].qty == n {
+                a.squadrons[i].base = dest;
+                continue;
+            }
+            let new = a.next_id();
+            let q = &mut a.squadrons[i];
+            q.qty -= n;
+            let fuel_debt = q.fuel_debt.split_off(q.fuel_debt.len().saturating_sub(n as usize));
+            let arm_debt = q.arm_debt.min(n);
+            q.arm_debt -= arm_debt;
+            let pilots = q.pilots.split_off(q.pilots.len().saturating_sub(n as usize));
+            let group = Squadron { id: new, base: dest, qty: n, ready: 0., fuelled: 0., armed: 0., pilots, fuel_debt, arm_debt, ..q.clone() };
+            a.squadrons.push(group);
+        }
         Ok(())
     }
 }

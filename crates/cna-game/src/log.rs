@@ -226,6 +226,23 @@ impl GameState {
         match &self.pending {
             None | Some(Pending::SetUp { .. }) | Some(Pending::RetreatBeforeAssault { .. })
             | Some(Pending::FleetStrike { .. }) | Some(Pending::HarbourDamage { .. }) => {}
+            Some(Pending::PatrolReport { side, exclude, report, .. }) => {
+                ids.hex("the patrol", &report.target)?;
+                for id in exclude {
+                    ids.piece("the patrol", id)?;
+                    ids.of_side("the patrol", id, *side)?;
+                }
+            }
+            Some(Pending::PatrolLoss { side, pieces, report }) => {
+                ids.hex("the patrol", &report.target)?;
+                if pieces.is_empty() {
+                    bail!("a patrol loss is pending with no unit to take it");
+                }
+                for id in pieces {
+                    ids.piece("the patrol", id)?;
+                    ids.of_side("the patrol", id, *side)?;
+                }
+            }
             Some(Pending::Sealed { waiting, .. }) => {
                 if waiting.is_empty() {
                     bail!("a sealed step is pending with nobody waiting to answer it");

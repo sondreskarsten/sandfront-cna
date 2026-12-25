@@ -196,8 +196,16 @@ impl Squadron {
     pub fn captured(&self) -> bool {
         self.make.is_some()
     }
+    /// Planes in the air: ordered out, or on strategic missions until the
+    /// Strategic Air Recovery Stage (§33.0).
+    pub fn aloft(&self) -> f64 {
+        self.flying + self.away.num()
+    }
     pub fn grounded(&self) -> bool {
-        self.qty > self.flying
+        self.qty > self.aloft()
+    }
+    pub fn stay_out(&mut self, count: f64) {
+        self.away.set(self.away.num() + count);
     }
     pub fn drop_pilot(&mut self, pilot: f64) {
         if pilot != 0. && let Some(i) = self.pilots.iter().position(|&p| p == pilot) {

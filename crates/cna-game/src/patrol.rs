@@ -2,19 +2,21 @@
 //! reconnaissance*): the phasing player sends patrol points from eligible
 //! units against an enemy hex. Nothing moves; three dice decide what the
 //! patrol loses, what it learns and what it costs the hex patrolled.
-//! The defender's choices (which units are described, which points go)
-//! are made by the engine (`NOT_SIMULATED.md`).
+//! The owner of the hex answers a patrol that learns something: he picks
+//! the units he describes, may misstate their strength by two points and
+//! may pass a dummy tank formation off as a tank battalion (16.45, 16.5x).
+//! He also picks the unit that takes the objective loss (16.34).
 
 use crate::clock::Phase;
 use crate::data::Data;
 use crate::event::{Event, Illegal};
 use crate::piece::{Piece, PieceId, PieceKind};
-use crate::state::GameState;
+use crate::state::{GameState, Pending};
 use cna_data::characteristics::Equivalent;
 use cna_data::map::HexId;
 use cna_data::patrol::Revealed;
 use cna_data::scenario::Side;
-use cna_rules::movement::Weather as StepWeather;
+use cna_rules::movement::{Mobility, Step, Weather as StepWeather, step_cost};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -26,13 +28,15 @@ const PER_TARGET: u32 = 3;
 const RANGE: u32 = 5;
 /// A unit at this cohesion or worse supplies no points (16.14).
 const COHESION_BAR: i32 = -8;
-/// The light tanks whose points patrol (16.11, E-010), by weapon name.
+/// How far the owner may misstate a strength (16.51).
+const MISSTATED: u32 = 2;
+/// The light tanks whose points patrol (16.11, E-010), by chart row.
 const LIGHT_TANKS: &[&str] = &[
-    "CV 33(L3/35)",
-    "L6/40",
-    "Mark VI Light",
-    "Stuart M3",
-    "PZ I",
+    "weapon:it:cv-33-l3-35",
+    "weapon:it:l-6-40",
+    "weapon:cw:mark-vi-light",
+    "weapon:cw:stuart-m3",
+    "weapon:de:pz-i",
 ];
 
 /// What this OpStage has recorded for phase L (16.21, 16.22); cleared as
@@ -42,7 +46,7 @@ pub struct StageRecord {
     /// Sides that fired anti-armour or close-assaulted this stage.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub fought: BTreeSet<Side>,
-    /// Hexes barraged this stage: none may be patrolled.
+    /// Hexes barraged or bombed this stage: none may be patrolled (16.21).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub barraged: BTreeSet<HexId>,
     /// Patrol points sent this phase L, by the hex they left and by the
@@ -64,7 +68,7 @@ impl StageRecord {
 }
 
 /// A unit the defender describes to a patrol (16.5x): its counter, and
-/// its TOE strength stated exactly.
+/// the TOE strength its owner states, within two points of the true one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Described {
     pub piece: PieceId,
@@ -93,6 +97,22 @@ pub struct PatrolReport {
     pub objective_die: u8,
     pub objective_killed: u32,
     pub objective_captured: u32,
+    /// The objective loss was a truck point, in a hex without combat
+    /// units (16.34).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub objective_truck: bool,
+}
+
+/// What the owner of a patrolled hex may answer (16.45, 16.5x): the units
+/// he may describe with their true strengths, how many he must, and the
+/// names a dummy tank formation there may borrow (16.44).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PatrolQuestion {
+    pub units: Vec<Described>,
+    pub least: u32,
+    pub most: u32,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dummy_names: Vec<PieceId>,
 }
 
 /// A unit the phasing player may patrol with now, for the browser's
@@ -119,6 +139,14 @@ enum Role {
 
 fn bad(case: &'static str, reason: impl Into<String>) -> Illegal {
     Illegal::new(case, reason)
+}
+
+/// The unit sheets write one tank in several ways ("CV33", "CV 33"): the
+/// chart row it stands for decides.
+fn light_tank(data: &Data, p: &Piece, weapon: &str) -> bool {
+    p.nation
+        .and_then(|n| data.weapons.resolve(n, weapon))
+        .is_some_and(|row| LIGHT_TANKS.contains(&row.id.as_str()))
 }
 
 impl GameState {
@@ -174,7 +202,7 @@ impl GameState {
         }
         p.weapons
             .iter()
-            .filter(|w| LIGHT_TANKS.contains(&w.weapon.as_str()))
+            .filter(|w| light_tank(data, p, &w.weapon))
             .map(|w| w.points)
             .sum()
     }
@@ -194,10 +222,11 @@ impl GameState {
         }
         let mut taken = 0;
         while taken < points {
-            let light = self.pieces[id]
+            let p = &self.pieces[id];
+            let light = p
                 .weapons
                 .iter()
-                .find(|w| w.points > 0 && LIGHT_TANKS.contains(&w.weapon.as_str()))
+                .find(|w| w.points > 0 && light_tank(data, p, &w.weapon))
                 .map(|w| w.weapon.clone());
             if light.is_none() || !self.take_loss_entry(id, light.as_deref()) {
                 break;
@@ -279,7 +308,7 @@ impl GameState {
                 .filter(|h| !self.stage_record.barraged.contains(h))
                 .filter(|h| self.weather_at(data, h) == StepWeather::Normal)
                 .filter(|h| left_at(h) > 0)
-                .filter(|h| self.patrol_path(data, player, hex, h))
+                .filter(|h| self.patrol_path(data, player, self.mobility(data, p), hex, h))
                 .collect::<BTreeSet<_>>()
                 .into_iter()
                 .collect();
@@ -315,18 +344,24 @@ impl GameState {
         if targets.is_empty() {
             return false;
         }
-        let sources: BTreeSet<HexId> = self
-            .pieces
-            .values()
-            .filter(|p| p.side == side && self.patrol_points(data, p) > 0)
-            .filter_map(|p| p.hex().cloned())
-            .filter(|h| self.weather_at(data, h) == StepWeather::Normal)
-            .collect();
-        sources.iter().any(|s| {
+        let mut sources: Vec<(HexId, Mobility)> = Vec::new();
+        for p in self.pieces.values() {
+            if p.side == side
+                && self.patrol_points(data, p) > 0
+                && let Some(h) = p.hex()
+                && self.weather_at(data, h) == StepWeather::Normal
+            {
+                let source = (h.clone(), self.mobility(data, p));
+                if !sources.contains(&source) {
+                    sources.push(source);
+                }
+            }
+        }
+        sources.iter().any(|(s, mobility)| {
             data.map
                 .within(s, RANGE)
                 .iter()
-                .any(|h| targets.contains(h) && self.patrol_path(data, side, s, h))
+                .any(|h| targets.contains(h) && self.patrol_path(data, side, *mobility, s, h))
         })
     }
 
@@ -336,7 +371,14 @@ impl GameState {
     // Every hex next to an enemy-held one counts as enemy-controlled: the
     // patroller sees who holds a hex, not whether it could exert a ZOC
     // (its strength is hidden, 3.61), so a refusal must not tell it.
-    fn patrol_path(&self, data: &Data, side: Side, from: &HexId, target: &HexId) -> bool {
+    fn patrol_path(
+        &self,
+        data: &Data,
+        side: Side,
+        mobility: Mobility,
+        from: &HexId,
+        target: &HexId,
+    ) -> bool {
         let around_target: BTreeSet<HexId> = data.map.neighbours(target).into_iter().collect();
         let open = |h: &HexId| -> bool {
             if h == target {
@@ -358,11 +400,11 @@ impl GameState {
             let mut next = Vec::new();
             for h in &frontier {
                 for n in data.map.neighbours(h) {
+                    if seen.contains(&n) || !open(&n) || !self.patrol_step(data, mobility, h, &n) {
+                        continue;
+                    }
                     if n == *target {
                         return true;
-                    }
-                    if seen.contains(&n) || !open(&n) {
-                        continue;
                     }
                     seen.insert(n.clone());
                     next.push(n);
@@ -371,6 +413,23 @@ impl GameState {
             frontier = next;
         }
         false
+    }
+
+    /// Whether the terrain lets a patrol of `mobility` go from `at` to `to`.
+    fn patrol_step(&self, data: &Data, mobility: Mobility, at: &HexId, to: &HexId) -> bool {
+        let (Some(from), Some(into)) = (data.map.hex(at), data.map.hex(to)) else {
+            return false;
+        };
+        let built = self.hexside(data, at, to);
+        let hexside = built.as_deref();
+        let step = Step {
+            from,
+            to: into,
+            hexside,
+            climbs: hexside.is_some_and(|hs| hs.climbs(at, to)),
+            weather: self.weather_at(data, to),
+        };
+        step_cost(&data.terrain, mobility, &step).is_ok()
     }
 
     /// The checks of 16.1x and 16.2x, in the rules' order.
@@ -480,12 +539,14 @@ impl GameState {
                 format!("{target} was barraged this stage and cannot be patrolled"),
             ));
         }
-        for hex in per_hex.keys() {
-            if !self.patrol_path(data, player, hex, target) {
+        for id in per_piece.keys() {
+            let p = &self.pieces[*id];
+            let hex = p.hex().expect("checked on the map");
+            if !self.patrol_path(data, player, self.mobility(data, p), hex, target) {
                 return Err(bad(
                     "16.22",
                     format!(
-                        "no path of {RANGE} hexes or fewer from {hex} to {target} clear of the enemy"
+                        "no path of {RANGE} hexes or fewer from {hex} to {target} clear of the enemy that {id} can go"
                     ),
                 ));
             }
@@ -553,88 +614,286 @@ impl GameState {
             }
         }
         let surviving = sent - killed - captured;
-        let wiped = surviving == 0;
 
-        // 2. Reconnaissance (16.5x, 16.7).
-        let mut recon_die = None;
-        let mut described = Vec::new();
-        if !wiped {
+        // 2. Reconnaissance (16.5x, 16.7): the owner answers.
+        let mut report = PatrolReport {
+            side: player,
+            target: target.clone(),
+            sources: sources.to_vec(),
+            survival_die,
+            killed,
+            captured,
+            recon_die: None,
+            described: Vec::new(),
+            objective_die: 0,
+            objective_killed: 0,
+            objective_captured: 0,
+            objective_truck: false,
+        };
+        if surviving > 0 {
             let die = self.rng.d6();
-            recon_die = Some(die);
-            let count = data.patrol.reconnaissance.revealed(die, surviving);
-            let mut candidates: Vec<&Piece> = defenders
-                .iter()
-                .map(|id| &self.pieces[id])
-                .filter(|p| !exclude.contains(&p.id))
-                .filter(|p| {
-                    !combat_present || !matches!(self.role(data, p), Role::Hq | Role::AntiAir)
-                })
-                .collect();
-            // Battalions first, then by id (16.53).
-            candidates.sort_by_key(|p| (p.equivalent != Some(Equivalent::Battalion), p.id.clone()));
-            described = candidates
+            report.recon_die = Some(die);
+            let count = match data.patrol.reconnaissance.revealed(die, surviving) {
+                Revealed::Count(n) => n,
+                Revealed::All(_) => u32::MAX,
+            };
+            if count > 0 {
+                self.pending = Some(Pending::PatrolReport {
+                    side: enemy,
+                    count,
+                    exclude: exclude.to_vec(),
+                    report: Box::new(report.clone()),
+                });
+                if self.patrol_question(data).is_some_and(|q| q.most > 0) {
+                    return Ok(events);
+                }
+                self.pending = None;
+            }
+        }
+        self.patrol_objective(data, report, &mut events);
+        Ok(events)
+    }
+
+    /// What the patrol at hand asks the owner of the hex, if one does.
+    pub(crate) fn patrol_question(&self, data: &Data) -> Option<PatrolQuestion> {
+        let Some(Pending::PatrolReport {
+            side,
+            count,
+            exclude,
+            report,
+        }) = &self.pending
+        else {
+            return None;
+        };
+        let here: Vec<&Piece> = self
+            .patrolled(&report.target, side.other())
+            .iter()
+            .map(|id| &self.pieces[id])
+            .collect();
+        let combat = here.iter().any(|p| self.role(data, p) == Role::Combat);
+        let mut open: Vec<&Piece> = here
+            .into_iter()
+            .filter(|p| !combat || !matches!(self.role(data, p), Role::Hq | Role::AntiAir))
+            .collect();
+        // Battalions alone where there are any (16.53).
+        let battalion = |p: &&Piece| p.equivalent == Some(Equivalent::Battalion);
+        if open.iter().any(battalion) {
+            open.retain(battalion);
+        }
+        open.retain(|p| !exclude.contains(&p.id));
+        open.sort_by_key(|p| p.id.clone());
+        let dummy_names: Vec<PieceId> = if self.dummy_tank_hexes(*side).contains(&report.target) {
+            self.pieces
+                .values()
+                .filter(|p| p.side == *side && battalion(p) && !exclude.contains(&p.id))
+                .filter(|p| self.unit_type(data, p).is_some_and(|t| t.starts_with("Tank")))
+                .filter(|p| p.hex() != Some(&report.target))
+                .map(|p| p.id.clone())
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let units = open.len() as u32;
+        Some(PatrolQuestion {
+            units: open
                 .into_iter()
-                .take(match count {
-                    Revealed::Count(n) => n as usize,
-                    Revealed::All(_) => usize::MAX,
-                })
                 .map(|p| Described {
                     piece: p.id.clone(),
                     toe: p.toe,
                 })
-                .collect();
+                .collect(),
+            least: units.min(*count),
+            most: (units + u32::from(!dummy_names.is_empty())).min(*count),
+            dummy_names,
+        })
+    }
+
+    /// `Order::DescribeToPatrol`, or a pass: the first units, truly.
+    pub(crate) fn describe_to_patrol(
+        &mut self,
+        data: &Data,
+        answer: Option<(&[Described], Option<&Described>)>,
+    ) -> Result<Vec<Event>, Illegal> {
+        let question = self
+            .patrol_question(data)
+            .ok_or_else(|| bad("16.5", "no patrol waits for a report"))?;
+        let mut told: Vec<Described>;
+        let mut dummy = None;
+        match answer {
+            None => {
+                told = question.units;
+                told.truncate(question.least as usize);
+            }
+            Some((units, claimed)) => {
+                told = units.to_vec();
+                for (i, d) in units.iter().enumerate() {
+                    let Some(actual) = question.units.iter().find(|u| u.piece == d.piece) else {
+                        return Err(bad("16.52", format!("{} is no unit to describe", d.piece)));
+                    };
+                    if units[..i].iter().any(|u| u.piece == d.piece) {
+                        return Err(bad("16.5", format!("{} is described twice", d.piece)));
+                    }
+                    if d.toe.abs_diff(actual.toe) > MISSTATED {
+                        return Err(bad(
+                            "16.51",
+                            format!("the strength of {} is stated within {MISSTATED} points", d.piece),
+                        ));
+                    }
+                }
+                if let Some(d) = claimed {
+                    if !question.dummy_names.contains(&d.piece) {
+                        return Err(bad(
+                            "16.45",
+                            format!("no dummy tank formation here goes by the name of {}", d.piece),
+                        ));
+                    }
+                    dummy = Some(d.clone());
+                }
+                let n = units.len() as u32 + u32::from(dummy.is_some());
+                if n < question.least || n > question.most {
+                    return Err(bad(
+                        "16.5",
+                        format!("the patrol is told of {} units, not {n}", question.least),
+                    ));
+                }
+            }
         }
-
+        let Some(Pending::PatrolReport { report, .. }) = self.pending.take() else {
+            unreachable!("asked above");
+        };
+        let mut report = *report;
         // 12.24: a described unit is identified to the patroller (R-182).
-        self.identify(player, described.iter().map(|d| d.piece.clone()));
+        self.identify(report.side, told.iter().map(|d| d.piece.clone()));
+        told.extend(dummy);
+        told.sort_by_key(|d| d.piece.clone());
+        report.described = told;
+        let mut events = Vec::new();
+        self.patrol_objective(data, report, &mut events);
+        Ok(events)
+    }
 
-        // 3. Objective Loss (16.32, 16.8).
+    /// 3. Objective Loss (16.34, 16.8). A choice among several units is
+    /// their owner's.
+    fn patrol_objective(&mut self, data: &Data, mut report: PatrolReport, events: &mut Vec<Event>) {
         let die = self.rng.d6();
         let row = data
             .patrol
             .objective_loss
             .row(i32::from(die))
             .expect("objective-loss.json has a row for every die");
-        let (mut objective_killed, mut objective_captured) = (row.killed, row.captured);
-        if wiped {
-            objective_killed += objective_captured;
-            objective_captured = 0;
+        report.objective_die = die;
+        report.objective_killed = row.killed;
+        report.objective_captured = row.captured;
+        let sent: u32 = report.sources.iter().map(|(_, n)| n).sum();
+        if report.killed + report.captured == sent {
+            report.objective_killed += report.objective_captured;
+            report.objective_captured = 0;
         }
-        let mut victims: Vec<PieceId> = defenders.clone();
-        victims.sort_by_key(|id| (self.role(data, &self.pieces[id]), id.clone()));
-        let mut owed = objective_killed + objective_captured;
-        let mut taken = 0;
-        for id in &victims {
-            if owed == 0 {
-                break;
-            }
-            let t = self.take_loss(id, owed, &mut events);
-            owed -= t;
-            taken += t;
+        let victims = self.patrol_victims(data, report.side, &report.target);
+        let owed = report.objective_killed + report.objective_captured;
+        if owed > 0 && victims.len() > 1 {
+            self.pending = Some(Pending::PatrolLoss {
+                side: report.side.other(),
+                pieces: victims,
+                report: Box::new(report),
+            });
+            return;
         }
-        let objective_captured = objective_captured.min(taken);
-        let objective_killed = taken - objective_captured;
-        if objective_captured > 0 {
-            self.capture_prisoners(data, player, target, objective_captured, &mut events);
-        }
+        self.settle_patrol(data, report, victims.first(), events);
+    }
 
-        events.insert(
-            0,
-            Event::Patrolled(Box::new(PatrolReport {
-                side: player,
-                target: target.clone(),
-                sources: sources.to_vec(),
-                survival_die,
-                killed,
-                captured,
-                recon_die,
-                described,
-                objective_die: die,
-                objective_killed,
-                objective_captured,
-            })),
-        );
+    /// The units one of which takes the objective loss: the combat units,
+    /// or else no unit where a truck point stands, or else anti-aircraft
+    /// units, engineers and headquarters in that order (16.34).
+    fn patrol_victims(&self, data: &Data, side: Side, target: &HexId) -> Vec<PieceId> {
+        let mut by_role: BTreeMap<Role, Vec<PieceId>> = BTreeMap::new();
+        for id in self.patrolled(target, side) {
+            let p = &self.pieces[&id];
+            if p.toe > 0 {
+                by_role.entry(self.role(data, p)).or_default().push(id);
+            }
+        }
+        match by_role.into_iter().next() {
+            Some((role, _)) if role != Role::Combat && self.trucks_at(side.other(), target) => {
+                Vec::new()
+            }
+            Some((_, ids)) => ids,
+            None => Vec::new(),
+        }
+    }
+
+    fn trucks_at(&self, side: Side, hex: &HexId) -> bool {
+        if self.combined {
+            return self.support.trucks.contains(&(side, hex.clone()));
+        }
+        self.motorisation
+            .get(&side)
+            .and_then(|m| m.get(&hex.to_string()))
+            .is_some_and(|n| *n > 0)
+    }
+
+    /// `Order::TakePatrolLoss`, or a pass: the first of the units.
+    pub(crate) fn take_objective_loss(
+        &mut self,
+        data: &Data,
+        piece: Option<&PieceId>,
+    ) -> Result<Vec<Event>, Illegal> {
+        let Some(Pending::PatrolLoss { pieces, .. }) = &self.pending else {
+            return Err(bad("16.34", "no patrol loss waits to be taken"));
+        };
+        let victim = piece.unwrap_or(&pieces[0]).clone();
+        if !pieces.contains(&victim) {
+            return Err(bad(
+                "16.34",
+                format!("the loss does not come from {victim}"),
+            ));
+        }
+        let Some(Pending::PatrolLoss { report, .. }) = self.pending.take() else {
+            unreachable!("matched above");
+        };
+        let mut events = Vec::new();
+        self.settle_patrol(data, *report, Some(&victim), &mut events);
         Ok(events)
+    }
+
+    fn settle_patrol(
+        &mut self,
+        data: &Data,
+        mut report: PatrolReport,
+        victim: Option<&PieceId>,
+        events: &mut Vec<Event>,
+    ) {
+        let enemy = report.side.other();
+        let owed = report.objective_killed + report.objective_captured;
+        let taken = match victim {
+            Some(id) if owed > 0 => self.take_loss(id, owed, events),
+            _ => 0,
+        };
+        if owed > 0 && victim.is_none() && self.trucks_at(enemy, &report.target) {
+            report.objective_truck = true;
+            // The support ledger takes a real truck point off by the event.
+            if let Some(m) = self.motorisation.get_mut(&enemy)
+                && let Some(n) = m.get_mut(&report.target.to_string())
+            {
+                *n = n.saturating_sub(owed);
+                if *n == 0 {
+                    m.remove(&report.target.to_string());
+                }
+            }
+        } else {
+            report.objective_captured = report.objective_captured.min(taken);
+            report.objective_killed = taken - report.objective_captured;
+            if report.objective_captured > 0 {
+                self.capture_prisoners(
+                    data,
+                    report.side,
+                    &report.target,
+                    report.objective_captured,
+                    events,
+                );
+            }
+        }
+        events.insert(0, Event::Patrolled(Box::new(report)));
     }
 }
 
@@ -689,6 +948,16 @@ mod tests {
         let mut state = at_patrol(data);
         put(&mut state, HUS, "C4021");
         state
+    }
+
+    /// Sends the patrol; the Axis passes on whatever it is asked.
+    fn send(state: &mut GameState, data: &Data, order: Order) -> Vec<Event> {
+        let mut events = state.apply(data, Side::Cw, order).unwrap();
+        while let Some(p) = state.pending.clone() {
+            assert_eq!(p.side(), Side::Axis);
+            events.extend(state.apply(data, Side::Axis, Order::Pass).unwrap());
+        }
+        events
     }
 
     fn refusal(state: &mut GameState, data: &Data, order: Order) -> Illegal {
@@ -820,9 +1089,7 @@ mod tests {
         let e = refusal(&mut far, &data, patrol(&[(HUS, 1)], "C4020"));
         assert!(e.reason.contains("no path"), "{e:?}");
         // And the patrol the limits allow goes out.
-        state
-            .apply(&data, Side::Cw, patrol(&[(HUS, 2)], "C4020"))
-            .unwrap();
+        send(&mut state, &data, patrol(&[(HUS, 2)], "C4020"));
     }
 
     #[test]
@@ -830,27 +1097,19 @@ mod tests {
         let data = graziani();
         // Two a hex: one point now, two more refused, one more allowed.
         let mut state = hussars(&data);
-        state
-            .apply(&data, Side::Cw, patrol(&[(HUS, 1)], "C4020"))
-            .unwrap();
+        send(&mut state, &data, patrol(&[(HUS, 1)], "C4020"));
         assert_eq!(
             refusal(&mut state, &data, patrol(&[(HUS, 2)], "C4020")).case,
             "16.13"
         );
-        state
-            .apply(&data, Side::Cw, patrol(&[(HUS, 1)], "C4020"))
-            .unwrap();
+        send(&mut state, &data, patrol(&[(HUS, 1)], "C4020"));
         // Three a target, pooled from two hexes over two patrols.
         let mut pooled = hussars(&data);
         put(&mut pooled, AUSCAV, "C4022");
-        pooled
-            .apply(&data, Side::Cw, patrol(&[(HUS, 2)], "C4020"))
-            .unwrap();
+        send(&mut pooled, &data, patrol(&[(HUS, 2)], "C4020"));
         let e = refusal(&mut pooled, &data, patrol(&[(AUSCAV, 2)], "C4020"));
         assert!(e.reason.contains("at most 3"), "{e:?}");
-        pooled
-            .apply(&data, Side::Cw, patrol(&[(AUSCAV, 1)], "C4020"))
-            .unwrap();
+        send(&mut pooled, &data, patrol(&[(AUSCAV, 1)], "C4020"));
         // The next stage starts afresh.
         pooled.start_stage();
         assert!(pooled.stage_record.is_empty());
@@ -880,9 +1139,7 @@ mod tests {
         assert!(options.iter().all(|o| o.piece != pid(KRRC)));
         // Not the Axis's, and none once the hex has sent its two.
         assert!(state.patrol_options(&data, Side::Axis).is_empty());
-        state
-            .apply(&data, Side::Cw, patrol(&[(HUS, 2)], "C4020"))
-            .unwrap();
+        send(&mut state, &data, patrol(&[(HUS, 2)], "C4020"));
         assert!(
             state
                 .patrol_options(&data, Side::Cw)
@@ -931,9 +1188,7 @@ mod tests {
             let toe_before = state.pieces[&pid(HUS)].toe;
             let defenders = state.patrolled(&hex("C4020"), Side::Cw);
             let enemy_toe: u32 = defenders.iter().map(|id| state.pieces[id].toe).sum();
-            let events = state
-                .apply(&data, Side::Cw, patrol(&[(HUS, 1)], "C4020"))
-                .unwrap();
+            let events = send(&mut state, &data, patrol(&[(HUS, 1)], "C4020"));
             let r = report(&events);
             // All recce: one off the die.
             let die = r.survival_die.expect("combat units in C4020");
@@ -994,17 +1249,11 @@ mod tests {
             state.rng = crate::rng::GameRng::new(seed);
             let exclude = vec![pid("unit:it:ix-libyan-bn")];
             let before = state.pieces.clone();
-            let events = state
-                .apply(
-                    &data,
-                    Side::Cw,
-                    Order::Patrol {
+            let events = send(&mut state, &data, Order::Patrol {
                         sources: vec![(pid(HUS), 2)],
                         target: hex("C4020"),
                         exclude: exclude.clone(),
-                    },
-                )
-                .unwrap();
+                    });
             let r = report(&events);
             assert!(r.described.iter().all(|d| !exclude.contains(&d.piece)));
             assert!(
@@ -1028,17 +1277,11 @@ mod tests {
         for seed in 0..20 {
             let mut state = base.clone();
             state.rng = crate::rng::GameRng::new(seed);
-            let events = state
-                .apply(
-                    &data,
-                    Side::Cw,
-                    Order::Patrol {
+            let events = send(&mut state, &data, Order::Patrol {
                         sources: vec![(pid(HUS), 2)],
                         target: hex("C4020"),
                         exclude: vec![],
-                    },
-                )
-                .unwrap();
+                    });
             let described: BTreeSet<PieceId> = report(&events)
                 .described
                 .iter()
@@ -1060,9 +1303,7 @@ mod tests {
         for seed in 0..30 {
             let mut state = base.clone();
             state.rng = crate::rng::GameRng::new(seed);
-            let events = state
-                .apply(&data, Side::Cw, patrol(&[(HUS, 2)], "C4020"))
-                .unwrap();
+            let events = send(&mut state, &data, patrol(&[(HUS, 2)], "C4020"));
             let r = report(&events);
             described |= !r.described.is_empty();
             for viewer in [Side::Cw, Side::Axis] {
@@ -1113,9 +1354,7 @@ mod tests {
         for seed in 0..30 {
             let mut state = base.clone();
             state.rng = crate::rng::GameRng::new(seed);
-            let events = state
-                .apply(&data, Side::Cw, patrol(&[(HUS, 2)], "C4020"))
-                .unwrap();
+            let events = send(&mut state, &data, patrol(&[(HUS, 2)], "C4020"));
             assert!(report(&events).described.iter().all(|d| d.piece != supply));
             assert_eq!(state.pieces[&supply].toe, base.pieces[&supply].toe);
         }
@@ -1163,13 +1402,231 @@ mod tests {
         let p = s.pieces.get_mut(&id).unwrap();
         assert_eq!(p.kind, PieceKind::Hq);
         p.location = crate::piece::Location::Hex(hex);
-        assert_eq!(s.patrol_points(&data, &s.pieces[&id]), 0);
-        let p = s.pieces.get_mut(&id).unwrap();
-        p.toe = 1;
-        p.weapons = vec![cna_data::oa::ToeEntry {
-            weapon: "CV 33(L3/35)".to_owned(),
-            points: 1,
-        }];
         assert_eq!(s.patrol_points(&data, &s.pieces[&id]), 1);
+    }
+
+    #[test]
+    fn every_light_tank_of_the_unit_sheets_patrols_16_11() {
+        for (slug, id) in [
+            ("grazianis-offensive", "unit:it:xxil-tank-bn"),
+            ("grazianis-offensive", "unit:it:lxiil-tank-bn"),
+        ] {
+            let data = Data::load(slug).unwrap();
+            let state = moving(&data, 3, Side::Axis);
+            let p = &state.pieces[&pid(id)];
+            assert_eq!(state.patrol_points(&data, p), p.toe, "{id}");
+            assert!(p.toe > 0);
+        }
+    }
+
+    /// A patrol of the 11 Hussars on C4020, over seeds until `want` holds
+    /// of the state it leaves.
+    fn until(base: &GameState, data: &Data, want: impl Fn(&GameState) -> bool) -> GameState {
+        for seed in 0..200 {
+            let mut state = base.clone();
+            state.rng = crate::rng::GameRng::new(seed);
+            state
+                .apply(data, Side::Cw, patrol(&[(HUS, 2)], "C4020"))
+                .unwrap();
+            if want(&state) {
+                return state;
+            }
+        }
+        panic!("no seed does it");
+    }
+
+    fn describe(units: Vec<Described>, dummy: Option<Described>) -> Order {
+        Order::DescribeToPatrol { units, dummy }
+    }
+
+    #[test]
+    fn the_owner_picks_the_units_he_describes_and_may_misstate_two_points_16_51_16_52() {
+        let data = graziani();
+        let mut base = hussars(&data);
+        base.modules.blind_barrage = true;
+        let state = until(&base, &data, |s| {
+            s.patrol_question(&data).is_some_and(|q| q.least == 1)
+        });
+        let q = state.patrol_question(&data).unwrap();
+        assert_eq!((q.least, q.most), (1, 1));
+        assert!(q.units.len() > 1);
+        let last = q.units.last().unwrap().clone();
+        let try_with = |order: Order| {
+            let mut s = state.clone();
+            s.apply(&data, Side::Axis, order).map(|_| s)
+        };
+        assert_eq!(try_with(describe(vec![], None)).unwrap_err().case, "16.5");
+        assert_eq!(
+            try_with(describe(q.units[..2].to_vec(), None)).unwrap_err().case,
+            "16.5"
+        );
+        let told = |toe: u32| Described {
+            piece: last.piece.clone(),
+            toe,
+        };
+        assert_eq!(
+            try_with(describe(vec![told(last.toe + 3)], None))
+                .unwrap_err()
+                .case,
+            "16.51"
+        );
+        assert_eq!(
+            try_with(describe(vec![], Some(told(last.toe))))
+                .unwrap_err()
+                .case,
+            "16.45",
+            "no dummy stands there"
+        );
+        let s = try_with(describe(vec![told(last.toe + 2)], None)).unwrap();
+        assert!(s.identified[&Side::Cw].contains(&last.piece));
+        // The Commonwealth is asked nothing and sees no list.
+        let aliases = crate::view::Aliases::new([3; 32]);
+        let view =
+            |side| crate::view::view_for(&state, &data, &aliases, Some(side), false).unwrap();
+        assert!(view(Side::Axis).get("patrol_question").is_some());
+        assert!(view(Side::Cw).get("patrol_question").is_none());
+        assert!(state.clone().apply(&data, Side::Cw, Order::Pass).is_err());
+    }
+
+    #[test]
+    fn a_dummy_tank_formation_passes_for_a_tank_battalion_of_any_strength_16_45() {
+        let data = graziani();
+        let mut base = hussars(&data);
+        base.dummy_tanks
+            .insert(Side::Axis, BTreeSet::from([hex("C4020")]));
+        let mut state = until(&base, &data, |s| {
+            s.patrol_question(&data).is_some_and(|q| q.least == 1)
+        });
+        let q = state.patrol_question(&data).unwrap();
+        let name = q.dummy_names.first().expect("a tank battalion").clone();
+        let false_tanks = Described {
+            piece: name.clone(),
+            toe: 40,
+        };
+        let events = state
+            .apply(&data, Side::Axis, describe(vec![], Some(false_tanks.clone())))
+            .unwrap();
+        if state.pending.is_none() {
+            assert_eq!(report(&events).described, vec![false_tanks]);
+        }
+        assert!(
+            state
+                .identified
+                .get(&Side::Cw)
+                .is_none_or(|known| !known.contains(&name)),
+            "the real battalion is not found out"
+        );
+    }
+
+    #[test]
+    fn the_owner_picks_the_combat_unit_that_takes_the_loss_16_34() {
+        let data = graziani();
+        let base = hussars(&data);
+        let mut state = None;
+        for seed in 0..200 {
+            let mut s = base.clone();
+            s.rng = crate::rng::GameRng::new(seed);
+            s.apply(&data, Side::Cw, patrol(&[(HUS, 2)], "C4020"))
+                .unwrap();
+            if matches!(s.pending, Some(Pending::PatrolReport { .. })) {
+                s.apply(&data, Side::Axis, Order::Pass).unwrap();
+            }
+            if s.pending.is_some() {
+                state = Some(s);
+                break;
+            }
+        }
+        let mut state = state.expect("some seed costs the Axis a point");
+        let Some(Pending::PatrolLoss { pieces, .. }) = state.pending.clone() else {
+            panic!("{:?}", state.pending)
+        };
+        assert!(pieces.len() > 1);
+        let aliases = crate::view::Aliases::new([3; 32]);
+        let cw = crate::view::view_for(&state, &data, &aliases, Some(Side::Cw), false).unwrap();
+        assert!(cw["pending"]["patrol-loss"].get("pieces").is_none());
+        let last = pieces.last().unwrap().clone();
+        let before = state.pieces[&last].toe;
+        let e = state
+            .clone()
+            .apply(&data, Side::Axis, Order::TakePatrolLoss { piece: pid(HUS) })
+            .unwrap_err();
+        assert_eq!(e.case, "16.34");
+        state
+            .apply(&data, Side::Axis, Order::TakePatrolLoss { piece: last.clone() })
+            .unwrap();
+        assert!(state.pieces[&last].toe < before);
+        assert!(state.pending.is_none());
+    }
+
+    #[test]
+    fn a_truck_point_goes_where_no_combat_unit_stands_16_34() {
+        let data = graziani();
+        let mut base = hussars(&data);
+        // One anti-aircraft unit or headquarters alone in the hex.
+        let at = hex("C4020");
+        let here: Vec<PieceId> = base
+            .pieces
+            .values()
+            .filter(|p| p.side == Side::Axis && p.hex() == Some(&at))
+            .map(|p| p.id.clone())
+            .collect();
+        for id in &here {
+            let p = &base.pieces[id];
+            if base.role(&data, p) == Role::Combat {
+                base.pieces.get_mut(id).unwrap().location = Location::Hex(hex("C3520"));
+            }
+        }
+        put(&mut base, "unit:it:maletti-div-hq", "C4020");
+        base.motorisation
+            .entry(Side::Axis)
+            .or_default()
+            .insert(at.to_string(), 5);
+        let enemy: u32 = base.pieces.values().filter(|p| p.side == Side::Axis).map(|p| p.toe).sum();
+        let mut lost = false;
+        for seed in 0..60 {
+            let mut state = base.clone();
+            state.rng = crate::rng::GameRng::new(seed);
+            let r = report(&send(&mut state, &data, patrol(&[(HUS, 1)], "C4020")));
+            assert_eq!(r.survival_die, None);
+            let owed = r.objective_killed + r.objective_captured;
+            assert_eq!(state.motorisation[&Side::Axis]["C4020"], 5 - owed);
+            assert_eq!(r.objective_truck, owed > 0);
+            let after: u32 = state.pieces.values().filter(|p| p.side == Side::Axis).map(|p| p.toe).sum();
+            assert_eq!(after, enemy);
+            lost |= owed > 0;
+        }
+        assert!(lost);
+    }
+
+    #[test]
+    fn a_patrol_goes_only_where_its_unit_can_16_22() {
+        let data = graziani();
+        let state = hussars(&data);
+        let shut = data
+            .map
+            .within(&hex("C4021"), 12)
+            .into_iter()
+            .find(|h| {
+                data.map
+                    .neighbours(h)
+                    .into_iter()
+                    .any(|n| !state.patrol_step(&data, Mobility::Recce, h, &n))
+            });
+        assert!(shut.is_some(), "some hexside near the frontier is shut");
+    }
+
+    #[test]
+    fn a_hex_bombed_from_the_air_is_not_patrolled_16_21() {
+        let data = graziani();
+        let mut state = hussars(&data);
+        state.combined = true;
+        state
+            .resolve_support(&data, r#"[{"kind":"bombed","amount":0,"hex":"C4020"}]"#)
+            .unwrap();
+        state.combined = false;
+        assert_eq!(
+            refusal(&mut state, &data, patrol(&[(HUS, 1)], "C4020")).case,
+            "16.22"
+        );
     }
 }

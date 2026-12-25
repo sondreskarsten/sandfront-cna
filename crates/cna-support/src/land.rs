@@ -66,6 +66,7 @@ pub struct Risk {
     dumps: Vec<String>,
     flak_sites: Vec<(String, u32)>,
     convoys: Vec<(Side, String, u32)>,
+    trucks: Vec<(Side, String)>,
     drafts: Vec<(Side, String, u32)>,
     truck_repairs: Vec<Side>,
     temporary_sites: Vec<(Side, String)>,
@@ -186,6 +187,12 @@ impl<'a> Run<'a> {
                     let role = if fired["anti_armour"] == true { "anti_armour" } else { "close_assault" };
                     defended.entry(h.into()).or_default().push(json!({ "piece": id, role: [{ "points": fired["points"] }] }));
                 }
+                continue;
+            }
+            let patrol = &event["patrolled"];
+            if patrol["objective_truck"] == true {
+                let by: Side = serde_json::from_value(patrol["side"].clone()).map_err(|e| e.to_string())?;
+                self.truck_loss(by.other(), patrol["target"].as_str().unwrap_or(""), 1., false)?;
                 continue;
             }
             let strike = &event["facility-barrage"];
@@ -426,6 +433,8 @@ impl<'a> Run<'a> {
         }
         for side in [Side::Axis, Side::Cw] {
             let mut on_road: Dict<f64> = Dict::new();
+            let parked = self.ledger.army(side).trucks.iter().filter(|t| t.transit.is_none() && t.count > 0. && on_map(&t.hex));
+            out.trucks.extend(unique(parked.map(|t| t.hex.clone())).into_iter().map(|h| (side, h)));
             for t in &self.ledger.army(side).trucks {
                 if t.attached.is_none() && t.rider.is_none() && t.transit.is_none() && t.count > 0. && on_map(&t.hex) {
                     *on_road.entry(t.hex.clone()).or_default() += t.count;

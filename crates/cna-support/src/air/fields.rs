@@ -121,15 +121,27 @@ impl Wing {
                 continue;
             }
             let id = self.squadrons[i].id.clone();
-            lost += self.squadrons[i].qty + self.queued(&id);
-            self.queue.retain(|x| x.id != id);
             let q = &mut self.squadrons[i];
-            if q.qty != 0. {
-                taken.push(q.clone());
+            let away = q.away.num();
+            let here = q.qty - away;
+            lost += here;
+            if here != 0. {
+                let mut caught = q.clone();
+                caught.qty = here;
+                for n in [&mut caught.ready, &mut caught.fuelled, &mut caught.armed] {
+                    *n = n.min(here);
+                }
+                caught.fuel_debt.truncate((here - caught.fuelled).max(0.) as usize);
+                caught.arm_debt = caught.arm_debt.min(here);
+                taken.push(caught);
             }
+            // Planes on strategic missions are not in the hex (§33.0).
+            let crew = q.pilots.split_off(q.pilots.len().saturating_sub(away as usize));
+            let debt = q.fuel_debt.split_off(q.fuel_debt.len().saturating_sub(away as usize));
             q.disband();
-            q.fuel_debt.clear();
-            q.arm_debt = 0.;
+            (q.qty, q.pilots, q.fuel_debt, q.arm_debt) = (away, crew, debt, q.arm_debt.min(away));
+            lost += self.queued(&id);
+            self.queue.retain(|x| x.id != id);
         }
         self.losses += lost;
         let b = &mut self.bases[h];
@@ -220,7 +232,7 @@ impl<'a> Run<'a> {
         }
         // §35.27. Captured planes may be destroyed at will.
         for (i, q) in a.squadrons.iter().enumerate() {
-            if q.prize.get().is_none() || q.qty == 0. || q.flying != 0. {
+            if q.prize.get().is_none() || q.qty == 0. || q.aloft() != 0. {
                 continue;
             }
             offer(Order::new(format!("burn.{}", q.id), format!("Destroy {}× {} · {}", num(q.qty), q.label(), q.base),
@@ -618,7 +630,7 @@ impl<'a> Run<'a> {
                 }).collect();
                 for i in here {
                     let q = &a.squadrons[i];
-                    let (attempts, id, fighter) = (q.ready.min(q.fuelled), q.id.clone(), q.fighter());
+                    let (attempts, id, fighter) = (q.ready.min(q.fuelled).min(q.qty - q.away.num()), q.id.clone(), q.fighter());
                     if attempts == 0. {
                         continue;
                     }

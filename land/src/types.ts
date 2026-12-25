@@ -156,7 +156,11 @@ export type Pending =
   /** The Axis may strike at the fleet in Alexandria this OpStage, or keep the strike (32.73). */
   | { "fleet-strike": { side: Side } }
   /** The Axis spreads damage points over the ships in Alexandria harbour (30.46, 32.74). */
-  | { "harbour-damage": { side: Side; points: number; strike: boolean } };
+  | { "harbour-damage": { side: Side; points: number; strike: boolean } }
+  /** The owner of a patrolled hex says what stands there (16.5x). */
+  | { "patrol-report": { side: Side; count: number; exclude?: PieceId[]; report: PatrolReport } }
+  /** The owner of a patrolled hex names the unit that loses the point (16.34); `pieces` is his own to see. */
+  | { "patrol-loss": { side: Side; pieces?: PieceId[]; report: PatrolReport } };
 
 export interface Fire {
   piece: PieceId;
@@ -239,6 +243,10 @@ export type Order =
   | "strike-fleet"
   /** Answers `harbour-damage`: the points on each ship in harbour (30.46, 32.74). */
   | { "spread-harbour-damage": { hits: Record<PieceId, number> } }
+  /** Answers `patrol-report`: the units told of with their stated strengths, and a dummy tank formation under a battalion's name (16.45, 16.5x). */
+  | { "describe-to-patrol": { units: { piece: PieceId; toe: number }[]; dummy?: { piece: PieceId; toe: number } } }
+  /** Answers `patrol-loss`: the unit that loses the point (16.34). */
+  | { "take-patrol-loss": { piece: PieceId } }
   /** Phase C, the Axis: note the chariot raid on Alexandria for the seventh OpStage after (30.41). */
   | "plan-chariot-raid"
   /** Phase C: note a dummy tank formation, secretly, in `hex` (16.4x). */
@@ -687,6 +695,8 @@ export interface View {
   parent_shifts?: { piece: PieceId; to: PieceId | null }[];
   /** The viewer is to spread damage over Alexandria harbour: each ship's guns left, and the spread a pass takes (30.46). */
   harbour?: { guns: Record<PieceId, number>; usual: Record<PieceId, number> };
+  /** What the viewer may tell the patrol in its hex: the units with their true strengths, how many, and the names a dummy tank formation may borrow (16.45, 16.5x). */
+  patrol_question?: { units: { piece: PieceId; toe: number }[]; least: number; most: number; dummy_names?: PieceId[] };
   /** Phase C: the Axis viewer may plan its chariot raid now (30.41). */
   chariot_raid_plannable?: boolean;
   /** Phase C: the hexes the viewer may note a dummy tank formation in now (16.4x). */
@@ -736,6 +746,8 @@ export type PatrolReport = {
   objective_die: number;
   objective_killed: number;
   objective_captured: number;
+  /** The loss was a truck point, in a hex without combat units (16.34). */
+  objective_truck?: boolean;
 };
 
 /** Where the side setting up may place its set-up works (`cna_game::placed_works`). */
