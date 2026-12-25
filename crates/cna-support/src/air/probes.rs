@@ -425,6 +425,17 @@ fn p8_strategic_planes_stay_out_until_the_strategic_air_recovery() {
     assert_eq!(s.run(|r| r.with_air(|r, air| Ok(r.raid_targets(air, Side::Axis, H, true).models[0].count))).unwrap(), 4.);
     s.run(|r| r.on(Side::Axis, |r| r.with_air(|r, air| r.begin_air(air)))).unwrap();
     assert_eq!((s.air().axis.squadrons[0].qty, s.air().axis.squadrons[0].aloft()), (12., 0.));
+    // The four on the ground take the hits and leave nobody ready (38.31).
+    let mut s = base(8.);
+    s.run(|r| r.with_air(|r, air| (0..4).try_for_each(|_| r.casualty(&mut air.axis, 0, 0., true, true)))).unwrap();
+    let q = &s.air().axis.squadrons[0];
+    assert_eq!((q.qty, q.ready, q.fuelled, q.armed, q.grounded()), (8., 0., 0., 0., false));
+    // A detachment that escapes takes none of the planes in the air with it.
+    let mut s = base(8.);
+    let fit = &s.air().axis.squadrons[0].fuel()[0];
+    let to = Run::relocate(&mut s.air().axis, 0, "Crete", 2., &[], fit);
+    let axis = &s.air().axis;
+    assert_eq!((axis.squadrons[to].aloft(), axis.squadrons[0].aloft(), axis.squadrons[0].qty), (0., 8., 10.));
     // Only the four in the hex are lost with it; the eight crash or find another field.
     let mut s = base(8.);
     s.put(&[("tank", "tank")]);

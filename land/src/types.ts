@@ -742,7 +742,7 @@ export type PatrolReport = {
   captured: number;
   /** None for a patrol wiped out. */
   recon_die?: number;
-  described?: { piece: PieceId; toe: number }[];
+  described?: { piece: PieceId; toe: number; motorised?: boolean }[];
   objective_die: number;
   objective_killed: number;
   objective_captured: number;

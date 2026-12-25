@@ -634,9 +634,11 @@ impl<'a> Run<'a> {
             return Ok(());
         }
         q.qty -= 1.;
-        q.ready = q.ready.min(q.qty);
-        q.fuelled = q.fuelled.min(q.qty);
-        q.armed = q.armed.min(q.qty);
+        // The planes on strategic missions are not the ready ones (§38.31).
+        let here = (q.qty - q.away.num()).max(0.);
+        q.ready = q.ready.min(here);
+        q.fuelled = q.fuelled.min(here);
+        q.armed = q.armed.min(here);
         q.drop_pilot(pilot);
         if bombed {
             a.losses += 1.;
@@ -1434,10 +1436,11 @@ impl<'a> Run<'a> {
             for &pilot in crew {
                 q.drop_pilot(pilot);
             }
-            let group = Squadron {
+            let mut group = Squadron {
                 qty: n, ready: n, fuelled: n, armed, pilots: crew.to_vec(), flying: 0., fuel_debt: vec![], arm_debt: 0.,
                 ..q.clone()
             };
+            group.away.clear();
             let id = a.next_id();
             to = a.squadrons.len();
             a.squadrons.push(Squadron { id, ..group });

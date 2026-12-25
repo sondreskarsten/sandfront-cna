@@ -102,7 +102,7 @@ export function formatEvent(e: Event, name: Namer = plain): string {
     const sent = d.sources.map(([id, n]) => `${name(id)} ${n}`).join(", ");
     const lost = [d.killed > 0 ? `${d.killed} killed` : null, d.captured > 0 ? `${d.captured} captured` : null].filter((x) => x !== null);
     const survival = d.survival_die === undefined ? "no combat unit to meet it" : `survival ${d.survival_die}, ${lost.length > 0 ? lost.join(" and ") : "none lost"}`;
-    const seen = (d.described ?? []).map((u) => `${name(u.piece)} (${u.toe} TOE)`);
+    const seen = (d.described ?? []).map((u) => `${name(u.piece)} (${u.motorised === undefined ? "" : u.motorised ? "motorised, " : "on foot, "}${u.toe} TOE)`);
     const recon = d.recon_die === undefined ? "none came back to report" : `reconnaissance ${d.recon_die}, ${seen.length > 0 ? `sees ${seen.join(", ")}` : "sees nothing"}`;
     const hit = [d.objective_killed > 0 ? `${d.objective_killed} ${d.objective_truck ? "truck" : "TOE"} killed` : null, d.objective_captured > 0 ? `${d.objective_captured} captured` : null].filter((x) => x !== null);
     const objective = `objective loss ${d.objective_die}, ${hit.length > 0 ? hit.join(" and ") : "no loss"}`;
