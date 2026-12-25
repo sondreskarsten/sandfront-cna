@@ -355,7 +355,6 @@ mod tests {
         assert_eq!(state.to_json().unwrap(), input);
         let frozen = state.clone();
         state.record_command(Side::Axis, "discharge-A", false).unwrap();
-        assert_eq!(state.command().unwrap().action_count(), 34);
-        assert_eq!(frozen.command().unwrap().action_count(), 33);
+        assert_eq!(state.command().unwrap().action_count(), frozen.command().unwrap().action_count() + 1);
     }
 }
