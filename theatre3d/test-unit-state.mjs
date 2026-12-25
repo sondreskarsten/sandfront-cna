@@ -83,7 +83,7 @@ try{
   assert.ok([...next.units.values()].some(p=>p.side==='cw'&&p.ammo.level==='full'))
 
   // Reach a genuine depleted stack, then verify two different units in it.
-  for(let i=3;i<54;i++)advance()
+  for(let i=3;i<55;i++)advance()
   const after=inspect(game)
   const stack=[...after.units.values()].filter(u=>u.hex==='D3701')
   function levels(name){
@@ -107,4 +107,4 @@ try{
     }
   }
 }finally{land.free()}
-console.log('PASS opening issues, depleted units at D3701 after 53 orders, withheld information, handover, unchanged saves and abstract supply')
+console.log('PASS opening issues, depleted units at D3701 after 54 orders, withheld information, handover, unchanged saves and abstract supply')

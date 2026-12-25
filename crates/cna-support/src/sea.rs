@@ -5,7 +5,7 @@ use crate::air::{ConvoyPlane, battlefield, maltese};
 use crate::charts::{MONTHS, charts, column};
 use crate::choice::{Choice, distinct};
 use crate::fleet::{Cargo, Cover, Passage, Plan, Port, Sea, SeaMenu, Ship, TruckOrder};
-use crate::ledger::{Effect, Kind};
+use crate::ledger::{Effect, Kind, TYPES};
 use crate::map::{distance, map};
 use crate::pools::product;
 use crate::record::{Dict, num};
@@ -45,7 +45,8 @@ impl Orders {
             "embark" | "discharge" | "hold" => "Cargo",
             "block" | "unblock" => "Port engineering",
             "sweep" => "Mines",
-            "passage" => "Troops by sea",
+            "cargo" => "Supplies by sea",
+            "passage" | "divert" => "Troops by sea",
             _ => "",
         };
         let c = if section.is_empty() { c } else { c.section(section) };
@@ -1011,6 +1012,17 @@ impl<'a> Run<'a> {
             return Ok(());
         }
         s.menu = None;
+        // Tactical shipping comes before the convoys unload: whichever is
+        // first opens the ports' stage.
+        if matches!(self.w.phase.as_str(), "harbour" | "arrivals") {
+            let now = self.sea_clock();
+            for p in s.ports.iter_mut().filter(|p| p.usage_stage != now) {
+                p.used = 0.;
+                p.stack.set(0.);
+                p.landed.clear();
+                p.usage_stage = now;
+            }
+        }
         if self.side != Side::Axis {
             return Ok(());
         }
@@ -1041,14 +1053,7 @@ impl<'a> Run<'a> {
             }
         }
         if self.w.phase == "arrivals" {
-            let now = self.sea_clock();
             s.last_unloaded.clear();
-            for p in &mut s.ports {
-                p.used = 0.;
-                p.stack.set(0.);
-                p.landed.clear();
-                p.usage_stage = now;
-            }
             for ship in &mut s.ships {
                 ship.cp = 50.;
             }
@@ -1536,6 +1541,133 @@ impl<'a> Run<'a> {
         Ok(())
     }
 
+    /// Tactical shipping (§48.0, segment 7 of the organisation phase): the
+    /// Commonwealth carries supplies between its ports. No ship is named;
+    /// the tonnage of both ports is the limit (§55.13).
+    fn tactical(&self, s: &Sea, out: &mut Orders) {
+        let own = |p: &&Port| p.owner == Some(self.side) && p.space() > 0.;
+        let stock = |p: &Port, k: &str| self.available(&p.hex, Kind::parse(k).unwrap_or(Kind::Stores), &[]).floor();
+        let Some(from) = s.menu.as_ref().and_then(|m| m.port.get()) else {
+            if s.menu.is_some() || s.ports.iter().filter(own).count() < 2 {
+                return;
+            }
+            for p in s.ports.iter().filter(own).filter(|p| LOADS.iter().any(|k| stock(p, k) > 0.)) {
+                let hex = p.hex.clone();
+                out.at(Order::new(format!("cargo-{hex}"), format!("Ship supplies from {}", p.name), format!("{} of port capacity left", tons(p.space())),
+                    move |_, s| {
+                        s.menu(|m| m.port.set(hex));
+                        Ok(())
+                    }), &p.hex);
+            }
+            return;
+        };
+        let Some(p) = s.port(from).filter(own) else { return };
+        for q in s.ports.iter().filter(own).filter(|q| q.name != p.name) {
+            for k in LOADS {
+                let kind = Kind::parse(k).unwrap_or(Kind::Stores);
+                let room = (self.yard(&q.hex, kind) - self.held(&q.hex, kind)).max(0.);
+                let n = stock(p, k).min((p.space().min(q.space()) / weight(k)).floor()).min(room);
+                for amount in distinct([n, (n / 2.).ceil(), 1.]).into_iter().filter(|&x| x > 0. && x <= n) {
+                    let (start, end, hex, to) = (p.name.clone(), q.name.clone(), p.hex.clone(), q.hex.clone());
+                    out.at(Order::new(format!("cargo-{hex}-{to}-{k}-{}", num(amount)), format!("{} {k} to {end}", num(amount)),
+                        format!("{} · from {start}", tons(weight(k) * amount)), move |r, s| {
+                            r.consume(&hex, kind, amount, &[])?;
+                            r.deposit(&to, &[(k.to_owned(), amount)].into_iter().collect(), &Dict::new())?;
+                            for name in [&start, &end] {
+                                s.port_mut(name).ok_or("Unknown port.")?.used += amount * weight(k);
+                            }
+                            r.emit(format!("{} {k} went by sea from {start} to {end}.", num(amount)));
+                            s.menu = None;
+                            Ok(())
+                        }), &q.hex);
+                }
+            }
+        }
+    }
+
+    /// §20.15. One battalion or two companies of the stage's Axis
+    /// reinforcements may land at Benghazi in place of Tripoli, with up to
+    /// ten of the truck points that came with them.
+    fn diversions(&self, s: &Sea, out: &mut Orders) -> Res<()> {
+        const TO: &str = "Benghazi";
+        let now = self.sea_clock();
+        let Some(port) = s.ports.iter().find(|p| p.name == TO && p.owner == Some(Side::Axis) && p.level() >= 3.) else { return Ok(()) };
+        let gone = s.passages.list().iter().find(|t| t.stage == now && t.to == TO && t.from == "Tripoli");
+        let (sent, lorries) = gone.map_or((0., 0.), |t| (t.size, t.trucks.num()));
+        for p in self.v.pieces.values().filter(|p| p.side == self.side && p.kind == "combat" && p.hex().is_none()) {
+            let share = match p.equivalent.as_str() {
+                "battalion" => 1.,
+                "company" => 0.5,
+                _ => continue,
+            };
+            let points = if sent + share > 1. { -1. } else { self.host.sea_landable(&p.id, &port.hex)? };
+            if points < 0. {
+                continue;
+            }
+            let (id, hex, name) = (p.id.clone(), port.hex.clone(), if p.name.is_empty() { p.id.clone() } else { p.name.clone() });
+            out.at(Order::new(format!("divert-{id}"), format!("{name} lands at {TO}"), "In place of Tripoli · §20.15", move |r, s| {
+                let list = s.passages.or_set(Vec::new);
+                list.retain(|t| t.stage == now);
+                match list.iter_mut().find(|t| t.to == TO) {
+                    Some(t) => t.size += share,
+                    None => list.push(Passage { from: "Tripoli".into(), to: TO.into(), stage: now, size: share, ..Passage::default() }),
+                }
+                let port = s.port_mut(TO).ok_or("Unknown port.")?;
+                let landed = port.landed.num();
+                let cut = port.cut(landed + 5. * points) - port.cut(landed);
+                port.landed.set(landed + 5. * points);
+                port.used += cut;
+                r.host.effect(Effect { hex: Some(hex), ..Effect::piece("divert", &id, 1.) });
+                r.emit(format!("{name} landed at {TO}."));
+                Ok(())
+            }).piece(&p.id), &port.hex);
+        }
+        if sent == 0. {
+            return Ok(());
+        }
+        let came = charts().reinforcements.axis.iter().filter(|t| t.turn == self.w.turn && t.stage == self.w.stage && t.action != "withdraw")
+            .filter_map(|t| t.trucks.as_ref());
+        for k in TYPES {
+            let due = came.clone().fold(0., |n, t| n + t.get(k).copied().unwrap_or(0.));
+            let here = self.me().trucks.iter().filter(|t| t.hex == "Tripoli" && t.class == k && t.attached.is_none() && t.parked());
+            let Some(lot) = here.max_by(|a, b| a.count.total_cmp(&b.count)) else { continue };
+            let most = due.min(10. - lorries).min(lot.count);
+            for n in distinct([most, (most / 2.).ceil(), 1.]).into_iter().filter(|&n| n > 0. && n <= most) {
+                let (id, hex) = (lot.id.clone(), port.hex.clone());
+                out.at(Order::new(format!("divert-{k}-{}", num(n)), format!("{} {k} trucks land at {TO}", num(n)), "With the diverted unit · §20.15", move |r, s| {
+                    let part = r.split(&id, n)?;
+                    let t = r.mine().trucks.iter_mut().find(|t| t.id == part).ok_or("Unknown trucks.")?;
+                    t.hex = hex;
+                    if let Some(t) = s.passages.or_set(Vec::new).iter_mut().find(|t| t.stage == now && t.to == TO) {
+                        t.trucks.set(t.trucks.num() + n);
+                    }
+                    r.emit(format!("{} {k} trucks landed at {TO}.", num(n)));
+                    Ok(())
+                }), &port.hex);
+            }
+        }
+        Ok(())
+    }
+
+    /// §20.14. A withdrawn unit that comes back lands at Cairo or, if the
+    /// Commonwealth prefers, at Alexandria.
+    fn returns(&self, out: &mut Orders) -> Res<()> {
+        for p in self.own().filter(|p| self.v.returned.contains(&p.id) && p.attached_to.is_none()) {
+            for h in charts().place("Alexandria") {
+                if self.host.sea_landable(&p.id, h)? < 0. {
+                    continue;
+                }
+                let (id, hex, name) = (p.id.clone(), h.clone(), if p.name.is_empty() { p.id.clone() } else { p.name.clone() });
+                out.at(Order::new(format!("divert-{id}-{h}"), format!("{name} lands at Alexandria"), format!("{h} in place of Cairo · §20.14"), move |r, _| {
+                    r.host.effect(Effect { hex: Some(hex), ..Effect::piece("divert", &id, 1.) });
+                    r.emit(format!("{name} landed at Alexandria."));
+                    Ok(())
+                }).piece(&p.id), h);
+            }
+        }
+        Ok(())
+    }
+
     pub fn sea_orders(&self, s: &Sea) -> Res<Dict<Order>> {
         let mut out = Orders::default();
         let (axis, phase, idle) = (self.side == Side::Axis, self.w.phase.as_str(), s.menu.is_none());
@@ -1559,8 +1691,15 @@ impl<'a> Run<'a> {
         if idle && (phase == "harbour" || shared) {
             self.port_engineering(s, &mut out);
         }
+        if !axis && (phase == "harbour" || shared) {
+            self.tactical(s, &mut out);
+        }
         if axis && idle && phase == "arrivals" {
             self.truck_orders(s, &mut out);
+            self.diversions(s, &mut out)?;
+        }
+        if !axis && phase == "arrivals" {
+            self.returns(&mut out)?;
         }
         if axis && (phase == "coastal" || shared) {
             self.coastal(s, &mut out);
@@ -1627,7 +1766,12 @@ impl<'a> Run<'a> {
                     lines.push(format!("{} to {} · {} stacking points", t.from, t.to, num(t.size)));
                 }
             }
-            "harbour" => lines.push("Engineers can change one level at a port this stage or sweep mines.".into()),
+            "harbour" => {
+                lines.push("Engineers can change one level at a port this stage or sweep mines.".into());
+                if !axis {
+                    lines.push("Supplies go from port to port within the tonnage of both.".into());
+                }
+            }
             phase if axis => {
                 if phase == "coastal" {
                     lines.push("Spend 5 CP to load or unload and 1 CP per sea hex. Each ship carries one type.".into());
@@ -1692,7 +1836,7 @@ pub fn validate_sea(s: &Sea) -> Res<()> {
     }
     let mut routes = HashSet::new();
     check(s.passages.list().iter().all(|t| {
-        !t.missing && t.from != t.to && quantity(t.stage) && quantity(t.size) && [&t.from, &t.to].iter().all(|&n| s.port(n).is_some())
+        !t.missing && t.from != t.to && quantity(t.stage) && quantity(2. * t.size) && s.port(&t.to).is_some() && (s.port(&t.from).is_some() || t.from == "Tripoli")
             && routes.insert((&t.from, t.stage as u32)) && routes.insert((&t.to, t.stage as u32))
     }), "Invalid troop transfer.")?;
     if let Some(rates) = s.rates.get() {
@@ -1733,7 +1877,9 @@ pub fn validate_sea(s: &Sea) -> Res<()> {
         matches!(phase, "convoys" | "lanes" | "arrivals" | "harbour" | "coastal") && matches!(side, "axis" | "cw") && quantity(v) && v <= 336.
     }), "Invalid shipping phase.")?;
     if let Some(m) = &s.menu {
-        if !m.ship.text().is_empty() {
+        if let Some(h) = m.port.get() {
+            check(s.port(h).is_some(), "Invalid port selection.")?;
+        } else if !m.ship.text().is_empty() {
             check(s.ships.iter().any(|x| m.ship.is(&x.id)), "Invalid ship selection.")?;
             if m.transfer.is_some() {
                 check(matches!(m.transfer.text(), "embark" | "discharge") && LOADS.contains(&m.kind.text()) && m.qty.get().is_some_and(|&n| quantity(n))

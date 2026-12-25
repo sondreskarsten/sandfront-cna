@@ -1414,6 +1414,20 @@
     "medium": 6,
     "heavy": 0
    },
+   "strengths": [
+    {
+     "unit": "unit:cw:24-nz",
+     "points": 2
+    },
+    {
+     "unit": "unit:cw:25-nz",
+     "points": 2
+    },
+    {
+     "unit": "unit:cw:26-nz",
+     "points": 2
+    }
+   ],
    "notes": [
     "returns after withdrawal",
     "Trucks come with the 6th NZ Brigade.",
@@ -1672,6 +1686,36 @@
     {
      "game_turn": 25,
      "opstage": 2
+    }
+   ],
+   "strengths": [
+    {
+     "unit": "unit:cw:18-nz",
+     "points": 2
+    },
+    {
+     "unit": "unit:cw:19-nz",
+     "points": 2
+    },
+    {
+     "unit": "unit:cw:20-nz",
+     "points": 2
+    },
+    {
+     "unit": "unit:cw:21-nz",
+     "points": 2
+    },
+    {
+     "unit": "unit:cw:22-nz",
+     "points": 2
+    },
+    {
+     "unit": "unit:cw:23-nz",
+     "points": 2
+    },
+    {
+     "unit": "unit:cw:28-mao",
+     "points": 2
     }
    ],
    "notes": [

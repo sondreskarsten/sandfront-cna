@@ -24,6 +24,10 @@ The combined game uses the uploaded [logistics rules](sandfront-rules/sandfront_
 
 ## Boundaries
 
+During the harbour step the Commonwealth can also ship supplies between its own ports, within the tonnage left at both (§48.0, §55.13).
+
+When Axis reinforcements land and no Commonwealth combat unit stands at or west of Mersa Matruh, one battalion or two companies can come to Benghazi instead of Tripoli, with up to ten of the truck points of that stage (§20.15). Withdrawn Commonwealth units that return can land at Alexandria instead of Cairo (§20.14).
+
 Port engineering runs during organisation and coastal sailing during Axis truck transport. Port control follows the last uncontested occupation observed at a shipping phase. Engineering checks unit types and the engineering designations in the supplied unit sheets for eligible Commonwealth headquarters. Port and other construction jobs share the same pool of available workers. Ship counters in transit track remaining distance.
 
 Each searched lane has a single reconnaissance roll, capped at the chart’s eight-plane guarantee. The player can send a single squadron or combine small groups automatically. Bomb strikes are individual or massed. Each squadron may serve only one lane per strategic phase. If the Axis has a convoy at sea, Commonwealth aircraft can search any open lane in range, including empty lanes. No naval search is offered if there are no convoys at sea.

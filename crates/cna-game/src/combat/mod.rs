@@ -100,6 +100,10 @@ pub struct CombatSegment {
     /// Units that retreated before assault this segment (13.28).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub retreated: BTreeSet<PieceId>,
+    /// Units that tried to blow a dump as part of a retreat before
+    /// assault and must leave its hex (54.14).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub leaving: BTreeSet<PieceId>,
     /// Combat CP charged this segment, per piece (11.2x ceilings).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub charged: BTreeMap<PieceId, Cp>,

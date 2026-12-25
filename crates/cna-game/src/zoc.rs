@@ -187,6 +187,7 @@ impl GameState {
         self.escorts.clear();
         self.scuttled.clear();
         self.split.clear();
+        self.halted.clear();
         self.shifted.clear();
         let Some(phasing) = self.phasing() else {
             return;

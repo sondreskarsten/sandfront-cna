@@ -5,7 +5,7 @@
 //! to land or for its first hex. Stacking does not bind an arrival
 //! (only returning withdrawn units, out of scope). A unit withdrawn
 //! under the `withdrawals` module returns as it left. The Benghazi
-//! diversion (55.1) waits for the Logistics Game. With the
+//! diversion (20.15) is an order of the combined game. With the
 //! `scenario_arrivals` module on, a scenario's own `arrivals` rows land
 //! their units at their OpStage and place, with motorisation points for
 //! their trucks, and a unit named there does not arrive by the schedule
@@ -184,9 +184,11 @@ impl GameState {
                     // A withdrawn unit comes back as it left (R-157).
                     if let Some(back) = self.withdrawn.remove(&p.id) {
                         p = back;
+                        self.returned.insert(p.id.clone());
                         p.location = at.clone();
                     }
                     // GT 99: 42 and 44 RTR return with Scorpions.
+                    // GT 31 and 35: New Zealand battalions with 2 points.
                     if let Some(s) = strengths.iter().find(|s| Some(&s.unit) == p.id.unit().as_ref()) {
                         p.toe = s.total();
                         p.weapons = s.weapons.clone();

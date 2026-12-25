@@ -441,9 +441,17 @@ pub struct GameState {
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub scuttled: BTreeSet<PieceId>,
     /// Units detached this movement segment, with the parent they left:
-    /// both stop unless they go on together (19.4x).
+    /// they go on together, or one of the two stops (19.4x).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub split: BTreeMap<PieceId, PieceId>,
+    /// Pieces that stay where they are this movement segment, since what
+    /// they were detached from moved on without them (19.4x).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub halted: BTreeSet<PieceId>,
+    /// Withdrawn units back in Cairo this OpStage, which may land at
+    /// Alexandria instead (20.14).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub returned: BTreeSet<PieceId>,
     /// Broken-down vehicles by hex (21.4x): what each marker stands for.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub broken_down: BTreeMap<HexId, Vec<crate::breakdown::Wreck>>,
@@ -696,6 +704,8 @@ impl GameState {
             planned: Vec::new(),
             scuttled: BTreeSet::new(),
             split: BTreeMap::new(),
+            halted: BTreeSet::new(),
+            returned: BTreeSet::new(),
             broken_down: BTreeMap::new(),
             repair_holds: BTreeMap::new(),
             release: crate::release::Release::default(),
@@ -816,7 +826,9 @@ impl GameState {
         }
         let released = self.release_check(data, player, &order)?;
         let turn = self.clock.game_turn;
+        let parting = self.parting();
         let mut events = self.apply_checked(data, player, &order)?;
+        self.halt_the_rest(parting);
         self.release_commit(released);
         self.part_from_rommel(&mut events);
         self.unassign_orphans(&mut events);

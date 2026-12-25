@@ -12,6 +12,7 @@ use crate::state::GameState;
 use cna_data::map::HexId;
 use cna_data::oa::UnitId;
 use cna_data::scenario::Side;
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The printed stacking points of a formation whose sheet and chart row
@@ -27,6 +28,14 @@ const ZERO_POINT_UNITS: usize = 5;
 /// (9.4).
 fn size_points(rank: usize) -> u32 {
     [0, 1, 2, 3, 5][rank]
+}
+
+fn anti_air(data: &Data, piece: &Piece) -> bool {
+    piece
+        .nation
+        .zip(piece.id_code.as_deref())
+        .and_then(|(n, code)| data.chars.row(n, code))
+        .is_some_and(|r| r.unit_type.contains("Anti-air"))
 }
 
 impl GameState {
@@ -118,11 +127,21 @@ impl GameState {
             .hex(hex)
             .is_some_and(|h| h.terrain == cna_data::map::Terrain::MajorCity);
         major_city
-            && piece
-                .nation
-                .zip(piece.id_code.as_deref())
-                .and_then(|(n, code)| data.chars.row(n, code))
-                .is_some_and(|r| r.unit_type.contains("Anti-air"))
+            && anti_air(data, piece)
+    }
+
+    /// The unattached anti-aircraft units that the air facility of the hex
+    /// takes free of stacking (9.16), the largest first.
+    fn flak_of_base(&self, data: &Data, hex: &HexId, in_hex: &[&Piece]) -> BTreeSet<PieceId> {
+        let free = self.support.flak_sites.iter().filter(|(at, _)| at == hex).map(|(_, n)| *n).max().unwrap_or(0);
+        let mut flak: Vec<&Piece> = in_hex
+            .iter()
+            .copied()
+            .filter(|p| free > 0 && anti_air(data, p) && p.hex().is_none_or(|at| self.top_parent(p, at).is_none()))
+            .collect();
+        flak.sort_by_key(|p| (Reverse(self.own_points(data, p)), p.id.clone()));
+        flak.truncate(free as usize);
+        flak.into_iter().map(|p| p.id.clone()).collect()
     }
 
     /// Stacking points in a hex (9.1x): a unit attached to an HQ in the
@@ -133,10 +152,16 @@ impl GameState {
     /// battalion 0 (9.4). Five replacement points, or part of them, stack
     /// as a battalion (20.42, 20.45).
     pub(crate) fn stacked(&self, data: &Data, hex: &HexId) -> u32 {
+        self.stacked_with(data, hex, &[])
+    }
+
+    /// `stacked` once these pieces from elsewhere stand there too.
+    pub(crate) fn stacked_with(&self, data: &Data, hex: &HexId, party: &[&Piece]) -> u32 {
         let in_hex: Vec<&Piece> = self
             .pieces
             .values()
             .filter(|p| p.hex() == Some(hex))
+            .chain(party.iter().copied())
             .collect();
         let drafts = self.support.drafts.iter().filter(|(_, at, _)| at == hex);
         let repaired = self.repaired.values().filter_map(|by_hex| by_hex.get(hex));
@@ -148,10 +173,11 @@ impl GameState {
     /// The stacking points of some of the pieces in a hex, as `stacked`
     /// counts them.
     pub(crate) fn points_of(&self, data: &Data, hex: &HexId, in_hex: &[&Piece]) -> u32 {
+        let flak = self.flak_of_base(data, hex, in_hex);
         let counted: Vec<&Piece> = in_hex
             .iter()
             .copied()
-            .filter(|p| !self.stacks_free(data, p, hex))
+            .filter(|p| !self.stacks_free(data, p, hex) && !flak.contains(&p.id))
             .collect();
         self.formation_points(data, &counted)
     }

@@ -63,6 +63,9 @@ pub struct Support {
     pub unused_axis: i32,
     pub unused_cw: i32,
     pub dumps: BTreeSet<HexId>,
+    /// Anti-aircraft units that stack free at the air facility of a hex:
+    /// one at a landing strip, three at an airfield (9.16).
+    pub flak_sites: Vec<(HexId,u32)>,
     /// Truck points in convoy by the hex they stand in (9.29).
     pub convoys: Vec<(cna_data::scenario::Side,HexId,u32)>,
     /// Replacement points by the hex they wait in (20.42).
@@ -129,8 +132,9 @@ impl GameState {
     /// stacking points takes half a point aboard (54.5).
     pub fn sea_landable(&self,data:&Data,id:&PieceId,to:&HexId)->Option<f64>{
         let p=self.pieces.get(id)?;
-        let from=p.hex()?;
         let h=data.map.hex(to)?;
+        if p.side==cna_data::scenario::Side::Axis {return self.divertible(data,id,to).then_some(f64::from(self.transport_tenths(data,&[p]))/10.);}
+        let from=p.hex()?;
         if !self.combined || p.side!=cna_data::scenario::Side::Cw || from==to || h.terrain.name()=="sea" ||
             self.holder(to)==Some(p.side.other()){return None}
         let party=self.carried(std::slice::from_ref(id)).ok()?;
@@ -139,7 +143,24 @@ impl GameState {
             x.hex()==Some(from) && x.cp_spent==Cp::whole(0) && x.motorised==0 && x.reserve.is_none()){return None}
         let size=f64::from(self.transport_tenths(data,&party))/10.;
         let limit=data.terrain.ceiling(h.terrain.name()).unwrap_or(0).max(self.stack_allowance.get(to).copied().unwrap_or(0));
-        (self.stacked(data,to)+self.points_of(data,to,&party)<=limit).then_some(size)
+        (self.stacked_with(data,to,&party)<=limit).then_some(size)
+    }
+
+    /// 20.15: a reinforcement just landed in Tripoli that may come to a port
+    /// of the coast instead: no Commonwealth land combat unit stands at or
+    /// west of Mersa Matruh, and the hex can take it.
+    fn divertible(&self,data:&Data,id:&PieceId,to:&HexId)->bool{
+        use cna_data::scenario::{OffMapBox,Side};
+        let p=&self.pieces[id];
+        let matruh=HexId::parse("D3714").expect("a printed hex");
+        let west=|h:&HexId|h.sheet()<matruh.sheet() || h.sheet()==matruh.sheet() && h.col()<=matruh.col();
+        let limit=data.map.hex(to).and_then(|h|data.terrain.ceiling(h.terrain.name())).unwrap_or(0);
+        self.combined && p.kind==PieceKind::Combat && p.toe>0 && p.landed && p.cp_spent==Cp::ZERO
+            && p.location==Location::Box(OffMapBox::Tripoli)
+            && !self.pieces.values().any(|q|q.attached_to==id.unit())
+            && self.holder(to)!=Some(Side::Cw)
+            && !self.pieces.values().any(|q|q.side==Side::Cw && self.is_combatant(q) && q.hex().is_some_and(west))
+            && self.stacked_with(data,to,&[p])<=limit
     }
 
     pub fn logistics_traits(&self, data:&Data, p:&crate::piece::Piece)->(Option<&'static str>,bool) {
@@ -151,6 +172,10 @@ impl GameState {
     pub fn raid_allowed(&self,data:&Data,id:&PieceId,cp:u32)->bool{
         use crate::clock::{Phase,Segment};
         let Some(p)=self.pieces.get(id) else{return false};
+        // In a retreat before assault: whether the unit could still leave.
+        if self.combined && matches!(self.pending,Some(crate::state::Pending::RetreatBeforeAssault{..})) {
+            return self.may_leave(data,id,Cp::whole(cp));
+        }
         if !self.combined||self.pending.is_some()||self.clock.phase!=Phase::MovementCombat||
             self.clock.segment!=Some(Segment::Movement)||self.phasing()!=Some(p.side)||p.hex().is_none()||
             self.support.immobile.contains(id)||self.support.pinned.contains(id)||
@@ -246,7 +271,7 @@ impl GameState {
             // its sixth stage of training earned (17.34).
             let schooled=matches!(e.kind.as_str(),"morale"|"release-training");
             ensure!(e.piece.as_ref().is_some_and(|id|self.pieces.contains_key(id) || schooled && self.withdrawn.contains_key(id)), "bad campaign target");
-            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"lose-raider"|"weapon"|"ship"|"replacement"|"anti-tank-guns"|"motorise"|"airlift"|"airdrop"|"sealift"|"land-commandos"|"return-commandos"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"|"wreck"),"unknown effect");
+            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"lose-raider"|"weapon"|"ship"|"replacement"|"anti-tank-guns"|"motorise"|"airlift"|"airdrop"|"sealift"|"land-commandos"|"return-commandos"|"divert"|"must-leave"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"|"wreck"),"unknown effect");
         }
         let mut events=Vec::new();
         for e in effects {
@@ -279,6 +304,25 @@ impl GameState {
             let id=e.piece.unwrap();
             if e.kind=="ship" {
                 self.damage_ship(data,&id,e.amount);
+                continue
+            }
+            if e.kind=="divert" {
+                let Some(h)=e.hex else {anyhow::bail!("No landing hex")};
+                let party=if self.pieces[&id].side==cna_data::scenario::Side::Cw {
+                    ensure!(self.sea_landable(data,&id,&h).is_some(),"Ineligible diversion");
+                    self.carried(std::slice::from_ref(&id)).map_err(|e|anyhow::anyhow!(e.reason))?
+                } else {
+                    ensure!(self.divertible(data,&id,&h),"Ineligible diversion");
+                    let p=self.pieces.get_mut(&id).unwrap();
+                    p.attached_to=None;
+                    p.substitute=false;
+                    vec![id]
+                };
+                ensure!(party.iter().all(|x|self.pieces[x].landed || self.returned.contains(x)),"Not just landed");
+                for x in party {
+                    self.returned.remove(&x);
+                    self.pieces.get_mut(&x).unwrap().location=Location::Hex(h.clone());
+                }
                 continue
             }
             if self.pieces.get(&id).is_some_and(|p|p.hex().is_none()){continue}
@@ -382,6 +426,10 @@ impl GameState {
                 "loss"=>{self.take_loss(&id,e.amount,&mut events);},
                 "cohesion"=>{self.pieces.get_mut(&id).unwrap().cohesion.earn_dp(e.amount);},
                 "cp"=>{self.pieces.get_mut(&id).unwrap().cp_spent+=Cp::whole(e.amount);},
+                "must-leave"=>{
+                    ensure!(self.may_leave(data,&id,Cp::ZERO),"No retreat under way");
+                    self.combat.leaving.insert(id);
+                }
                 "raid"=>{
                     ensure!(self.raid_allowed(data,&id,e.amount),"Ineligible raid or insufficient CP");
                     self.charge(&id,Cp::whole(e.amount),false,&mut events);
@@ -416,6 +464,64 @@ impl GameState {
 mod tests {
     use super::*;
     use cna_data::scenario::Side;
+
+    #[test]
+    fn a_unit_landed_at_tripoli_may_come_to_benghazi_while_the_enemy_is_east_of_matruh_20_15() {
+        let data=Data::load("operation-crusader").unwrap();
+        let mut state=GameState::combined_game(&data,7).unwrap();
+        crate::state::test_support::auto_place(&data,&mut state);
+        let (benghazi,matruh,east)=(HexId::parse("A4827").unwrap(),HexId::parse("D3714").unwrap(),HexId::parse("D3715").unwrap());
+        state.pieces.retain(|_,p|p.side==Side::Axis);
+        let id=state.pieces.values().find(|p|p.kind==PieceKind::Combat && p.toe>0 && state.points_of(&data,&benghazi,&[p])==1).unwrap().id.clone();
+        state.pieces.retain(|q,p|q==&id || p.hex()!=Some(&benghazi) && p.attached_to!=id.unit());
+        let p=state.pieces.get_mut(&id).unwrap();
+        p.location=Location::Box(cna_data::scenario::OffMapBox::Tripoli);
+        p.landed=true;p.cp_spent=Cp::ZERO;p.attached_to=None;
+        assert_eq!(state.sea_landable(&data,&id,&benghazi),Some(1.));
+        let mut earlier=state.clone();
+        earlier.pieces.get_mut(&id).unwrap().landed=false;
+        assert_eq!(earlier.sea_landable(&data,&id,&benghazi),None);
+        for (at,answer) in [(&matruh,None),(&east,Some(1.))] {
+            let mut state=state.clone();
+            let mut foe=state.pieces[&id].clone();
+            foe.id=PieceId::from("unit:cw:1-rtr".to_owned());
+            foe.side=Side::Cw;
+            foe.location=Location::Hex(at.clone());
+            state.pieces.insert(foe.id.clone(),foe);
+            assert_eq!(state.sea_landable(&data,&id,&benghazi),answer,"{at}");
+        }
+        let effects=serde_json::json!([{"kind":"divert","piece":id,"amount":1,"hex":"A4827"}]).to_string();
+        state.resolve_support(&data,&effects).unwrap();
+        assert_eq!(state.pieces[&id].hex(),Some(&benghazi));
+    }
+
+    #[test]
+    fn an_airfield_takes_three_anti_aircraft_units_free_and_a_strip_one_9_16() {
+        let data=Data::load("operation-crusader").unwrap();
+        let mut state=GameState::combined_game(&data,7).unwrap();
+        crate::state::test_support::auto_place(&data,&mut state);
+        let at=HexId::parse("C3721").unwrap();
+        let flak:Vec<PieceId>=state.pieces.values().filter(|p|p.kind==PieceKind::Combat && p.nation.zip(p.id_code.as_deref())
+            .and_then(|(n,c)|data.chars.row(n,c)).is_some_and(|r|r.unit_type.contains("Anti-air"))
+            && !state.pieces.values().any(|q|q.attached_to==p.id.unit())).map(|p|p.id.clone()).take(4).collect();
+        assert_eq!(flak.len(),4);
+        state.pieces.retain(|id,p|flak.contains(id) || p.hex()!=Some(&at));
+        for id in &flak {
+            let p=state.pieces.get_mut(id).unwrap();
+            p.location=Location::Hex(at.clone());
+            p.attached_to=None;
+        }
+        let whole=state.stacked(&data,&at);
+        assert_eq!(whole,4);
+        for (free,left) in [(1,3),(3,1)] {
+            state.support.flak_sites=vec![(at.clone(),free)];
+            assert_eq!(state.stacked(&data,&at),left);
+        }
+        let mut other=state.clone();
+        other.pieces.get_mut(&flak[0]).unwrap().location=Location::Box(cna_data::scenario::OffMapBox::Tripoli);
+        assert_eq!(other.stacked(&data,&at),0);
+        assert_eq!(other.stacked_with(&data,&at,&[&other.pieces[&flak[0]].clone()]),1);
+    }
 
     #[test]
     fn a_sea_transfer_lands_the_whole_party_at_the_cost_of_its_cpa_30_5() {

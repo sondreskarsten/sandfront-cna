@@ -116,9 +116,9 @@ record!(TruckOrder { kind as "kind": String, due as "due": f64, count as "count"
 record!(SeaMenu { ;
     calendar as "calendar": bool, month as "month": f64, support as "support": u32, turn as "turn": f64,
     lane as "lane": u32, stage as "stage": f64, ship as "ship": String, transfer as "transfer": String,
-    kind as "kind": String, qty as "qty": f64,
+    kind as "kind": String, qty as "qty": f64, port as "port": String,
 });
-record!(Passage { from as "from": String, to as "to": String, stage as "stage": f64, size as "size": f64, ; });
+record!(Passage { from as "from": String, to as "to": String, stage as "stage": f64, size as "size": f64, ; trucks as "trucks": f64, });
 record!(Sea {
     ports as "ports": Vec<Port>, ships as "ships": Vec<Ship>, bizerta as "bizerta": bool,
     bizerta_roll as "bizertaRoll": f64, scheduled as "scheduled": Lanes<Plan>, sailing as "sailing": Vec<Cargo>,

@@ -13,6 +13,7 @@ use crate::event::{Event, Illegal};
 use crate::order::Order;
 use crate::piece::{Piece, PieceId, PieceKind, Reserve};
 use crate::state::{GameState, Pending};
+use cna_data::cp::Cp;
 use cna_data::scenario::Side;
 use cna_rules::supply::Role;
 use std::collections::BTreeSet;
@@ -315,6 +316,13 @@ impl GameState {
         &mut self,
         data: &Data,
     ) -> Result<Vec<Event>, Illegal> {
+        if let Some(id) = self.combat.leaving.iter().find(|id| self.may_leave(data, id, Cp::ZERO)) {
+            return Err(Illegal::new(
+                "54.14",
+                format!("{id} tried to blow a dump as part of its retreat: it must leave the hex"),
+            ));
+        }
+        self.combat.leaving.clear();
         self.pending = None;
         let mut events = Vec::new();
         // R-138: a lone Rommel who did not retreat is taken now.

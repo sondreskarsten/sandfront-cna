@@ -161,14 +161,16 @@ export function attachElsewhereOrders(view: View, p: Piece): Extract<Order, { at
 /**
  * The attachment order the stack panel offers for `p` (19.4x): detach it
  * from the unit it is attached to, or attach it to the parent it is
- * assigned to when they stand together. Only for the side to act, in
- * phase C or a movement segment with nothing pending; the engine checks
- * the rest (costs, the stop after a detachment).
+ * assigned to when they stand together. Only for the side to act with
+ * nothing pending: an assigned unit at any time, any other in phase C or
+ * a movement segment. The engine checks the rest (costs, combat under
+ * way, the stop after a detachment).
  */
 export function attachmentOrder(view: View, p: Piece): Extract<Order, { attach: unknown } | { detach: unknown }> | null {
   const c = view.clock;
   const when = c.phase === "organisation" || (c.phase === "movement-combat" && c.segment === "movement");
-  if (!when || view.pending || p.side !== view.to_act) return null;
+  if (view.pending || p.side !== view.to_act) return null;
+  if (p.attached_to && !when && p.attached_to !== p.parent) return null;
   if (p.attached_to) return { detach: { piece: p.id } };
   const parent = p.parent ? view.pieces[p.parent] : undefined;
   if (!parent || JSON.stringify(parent.location) !== JSON.stringify(p.location)) return null;

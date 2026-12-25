@@ -16,12 +16,12 @@
 
 use crate::data::Data;
 use crate::event::Event;
-use crate::piece::{PieceId, PieceKind};
+use crate::piece::{Location, PieceId, PieceKind};
 use crate::state::GameState;
 use crate::victory::{VictoryReport, objective_hexes};
 use cna_data::cp::Cp;
 use cna_data::map::HexId;
-use cna_data::scenario::{Side, Victory, VictoryKind, VictoryLevel};
+use cna_data::scenario::{OffMapBox, Side, Victory, VictoryKind, VictoryLevel};
 use cna_data::time::GameTime;
 use cna_rules::movement::Mobility;
 use std::cmp::Reverse;
@@ -203,7 +203,12 @@ impl GameState {
         } else {
             self.axis_held_since = None;
         }
+        // A unit in the Tripoli box is at the source itself.
+        let at_tripoli = self.pieces.values().any(|p| {
+            p.side == Side::Axis && self.is_combatant(p) && p.location == Location::Box(OffMapBox::Tripoli)
+        });
         if now >= GameTime::new(CW_FROM_TURN, 1)
+            && !at_tripoli
             && self.traced(data, Side::Axis, CW_LINE).is_empty()
         {
             return Some(VictoryReport::automatic(
@@ -272,7 +277,7 @@ mod tests {
         let mut state = GameState::with_modules(data, 5, Modules::ALL).unwrap();
         auto_place(data, &mut state);
         for p in state.pieces.values_mut() {
-            if p.side == side && p.hex().is_some() {
+            if p.side == side && matches!(p.location, Location::Hex(_) | Location::Box(_)) {
                 p.location = Location::Eliminated;
             }
         }
@@ -432,6 +437,9 @@ mod tests {
         state.put(&id, Location::Hex(tobruk.clone()));
         supply_unit(&mut state, Side::Axis, &tobruk);
         assert_eq!(at(&mut state, &data, 50, 1), None);
+        let mut landed = state.clone();
+        landed.put(&id, Location::Box(OffMapBox::Tripoli));
+        assert_eq!(at(&mut landed, &data, 50, 1), None, "it stands at the source");
         // Out of supply, it no longer counts.
         for p in state.pieces.values_mut() {
             if p.kind == PieceKind::SupplyUnit {

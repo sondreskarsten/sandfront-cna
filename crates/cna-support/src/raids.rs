@@ -168,7 +168,14 @@ impl<'a> Run<'a> {
     pub fn raid_orders(&self) -> Res<Vec<Order>> {
         let mut out = vec![];
         let v = self.v;
-        if v.over || v.pending || v.clock.phase != "movement-combat" || v.clock.segment != "movement" || v.to_act != Some(self.side) {
+        let retreating = v.pending && v.clock.segment == "retreat-before-assault";
+        if v.over || v.clock.phase != "movement-combat" || v.to_act != Some(self.side)
+            || !(retreating || !v.pending && v.clock.segment == "movement")
+        {
+            return Ok(out);
+        }
+        if retreating {
+            self.blow_orders(true, &mut out)?;
             return Ok(out);
         }
         self.fuel_orders(&mut out);
@@ -189,7 +196,16 @@ impl<'a> Run<'a> {
                 out.push(order(p, plan));
             }
         }
+        self.blow_orders(false, &mut out)?;
         Ok(out)
+    }
+    fn blow_orders(&self, retreating: bool, out: &mut Vec<Order>) -> Res<()> {
+        let mut list = vec![];
+        for (h, pieces) in &self.stacks() {
+            self.demolition(h, pieces, retreating, &mut list)?;
+        }
+        out.extend(list.into_iter().map(|o| Order::new(o.id, o.title, o.detail, move |r, _| (o.run)(r)).hex(&o.hex).priority(o.priority)));
+        Ok(())
     }
     /// Layforce and the SAS put ashore from a ship off a coastal hex, and
     /// Layforce taken back aboard (§§27.72, 27.73, 27.77, 27.83).
