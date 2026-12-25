@@ -130,6 +130,14 @@ impl Game {
         self.state.command_mut().map_err(text)?.support = records;
         out
     }
+    /// Bring what the land engine knows of the support records up to date.
+    /// Answers whether that changed and which units are pinned.
+    pub fn supply_risk(&mut self, args: &str, window: &str, view: u32, page: &dyn crate::supply::Page) -> Result<String, String> {
+        let risk = self.supply("land.risk", args, window, (view, view), page)?;
+        let before = self.state.support.clone();
+        self.state.ledger(&risk).map_err(|e| format!("{e:#}"))?;
+        Ok(json!({"changed": self.state.support != before, "pinned": self.state.support.pinned}).to_string())
+    }
     pub fn ledger(&mut self,raw:&str)->Result<()> {self.state.ledger(raw)}
     pub fn resolve_support(&mut self,raw:&str)->Result<String>{
         Ok(serde_json::to_string(&self.state.resolve_support(self.data,raw)?)?)

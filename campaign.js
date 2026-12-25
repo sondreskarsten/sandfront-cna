@@ -21,7 +21,6 @@ const phases={
  convoy:['logistics','Truck transport','53.0','Dispatch cargo to the front and manage transport.'],
  maintenance:['air','Aircraft maintenance','38.0','Check returns and prepare your air groups for the next turn.']
 }
-const lastTurn={'operation-crusader':65,'the-long-retreat':110,'italian-campaign':20}
 const sides=['axis','cw']
 const at=p=>p?.location?.hex
 const bad=(reason,rule='48.0')=>json({illegal:{case:rule,reason}})
@@ -88,7 +87,7 @@ function bind(Native,map){
   // log for each trial. Both append-only histories are immutable here.
   fork(){
     const g=new this.constructor(this.raw.fork(),this.snapshot())
-    g.risk=this.risk;g.sent=this.sent
+    g.pinned=this.pinned
     return g
   }
   // These records belong to the native game, whose fork copies them.
@@ -139,8 +138,6 @@ function bind(Native,map){
         }else if(amount||kind==='motorise')self.effects.push({piece,kind,amount,weapon:effect.weapon,hex:effect.hex,side:effect.side,cpa:effect.cpa})
       }
     }
-    if(s.ready&&['logistics','works','harbour','organisation'].includes(ctx.phase))
-      ctx.busy=mod('works').busy(ctx)
     return ctx
   }
   // A native loss chooses the counter's next actual weapon and cleans up
@@ -152,63 +149,12 @@ function bind(Native,map){
     this.effects=[];this._view=null
     if(network)mod('logistics').refresh?.(this.ctx())
   }
-  sites(){
-    const st=this.state.logistics
-    return {
-      temporary_sites:sides.flatMap(side=>(st[side].temporarySites||[]).map(h=>[side,h])),
-      closed_sites:sides.flatMap(side=>[...(st[side].closedSites||[]),...(st[side].removedSites||[])].map(h=>[side,h]))
-    }
-  }
   sync(){
     if(!this.state.ready)return
-    const s=this.state, v=this.board, l=mod('logistics'), c=v.clock
-    const ctx=this.ctx({phase:c.phase,turn:c.game_turn,stage:c.stage})
-    const risk={pasta:[],armed_dumps:[],pinned:[],immobile:[],rationed:[],no_entry:[],unarmed:[],no_fuel:[],half_defence:[],supplied:[],dumps:[]}
-    if(c.segment==='barrage'&&mod('air').artillery)
-      risk.aims=Object.fromEntries(sides.map(s=>[s,mod('works').aims(ctx,s)]))
-    risk.truck_repairs=sides.filter(side=>s.logistics[side].wrecks.some(w=>w.count>0))
-    Object.assign(risk,this.sites())
-    risk.workers=s.works.flatMap(w=>w.builders)
-    for(const side of sides)risk.workers.push(...(l.worksBuilders?.({...ctx,side})||[]))
-    for(const side of sides)risk.workers.push(...(mod('air').builders?.({...ctx,side})||[]))
-    const end=c.game_turn===(lastTurn[s.scenario]||111)
-    for(const side of sides)for(const [hex,cargo] of Object.entries(s.logistics[side].dumps)){
-      if(cargo.ammo>0&&/^[A-E]\d{4}$/.test(hex))risk.armed_dumps.push([side,hex])
-    }
-    for(const [hex,cargo] of Object.entries(s.logistics.axis.dumps)){
-      if(/^[A-E]\d{4}$/.test(hex) && Object.values(cargo).some(n=>typeof n==='number'&&n>0))risk.dumps.push(hex)
-    }
-    for(const p of Object.values(v.pieces)){
-      if(!at(p)||!['combat','hq'].includes(p.kind))continue
-      ctx.side=p.side
-      const id=p.id, r=l.restrictions(ctx,[id])
-      const flight=v.campaign_flights?.[id]
-      if(flight&&flight[0]===c.game_turn&&flight[1]===c.stage&&!flight[2]){
-        risk.immobile.push(id);risk.pinned.push(id)
-      }
-      if(s.pins.includes(id)&&!(c.half==='B'&&p.side===v.player_a)){
-        risk.pinned.push(id)
-        if(c.half==='A'&&p.side!==v.player_a)risk.immobile.push(id)
-      }
-      if(r.noMove)risk.immobile.push(id)
-      if(s.logistics[p.side].units[id]?.half)risk.no_entry.push(id)
-      if(s.logistics[p.side].units[id]?.pasta)risk.pasta.push(id)
-      if(r.noExcess)risk.rationed.push(id)
-      if(r.noAmmo&&!s.committed?.includes(id))risk.unarmed.push(id)
-      if(r.fuelShift)risk.no_fuel.push(id)
-      if(r.defenceMultiplier<1)risk.half_defence.push(id)
-      if(end&&p.kind==='combat'&&l.scoreReady(ctx,id))risk.supplied.push(id)
-    }
-    if(s.production&&end)for(const side of sides){
-      const n=mod('production').score({...ctx,side})
-      check(Number.isSafeInteger(n)&&n>=0&&n<=1e7,'Invalid unused production points')
-      risk['unused_'+side]=n
-    }
-    const ledger=json(risk)
-    if(this.sent!==ledger){
-      this.raw.ledger(ledger)
-      this.sent=ledger;this.risk=risk;this._view=null
-    }
+    const s=this.state,c=this.board.clock
+    const {changed,pinned}=mod('logistics').risk(this.ctx({phase:c.phase,turn:c.game_turn,stage:c.stage}),s.pins,s.committed||[])
+    this.pinned=pinned
+    if(changed)this._view=null
   }
   setup(){
     const s=this.state
@@ -299,12 +245,9 @@ function bind(Native,map){
     }
     if(!item&&v.clock.segment==='movement')result.raids=this.raids()
     if(!item&&(v.patrol_options||v.dummy_tank_options)){
-      const ctx=this.ctx({side:v.to_act}),l=mod('logistics')
-      if(v.patrol_options)result.patrol_options=v.patrol_options.flatMap(p=>{
-        const points=Math.min(p.points,l.available(ctx,p.hex,'ammo',[p.piece]),Math.floor(l.available(ctx,p.hex,'fuel',[p.piece])/2))
-        return points>0?[{...p,points}]:[]
-      })
-      if(v.dummy_tank_options)result.dummy_tank_options=v.dummy_tank_options.filter(h=>l.available(ctx,h,'stores')>=10)
+      const [patrols,dummies]=mod('logistics').call(this.ctx({side:v.to_act}),'land.field',[v.patrol_options||[],v.dummy_tank_options||[]])
+      if(v.patrol_options)result.patrol_options=patrols
+      if(v.dummy_tank_options)result.dummy_tank_options=dummies
     }
     const side=result.to_act
     if(side){
@@ -410,58 +353,21 @@ function bind(Native,map){
     if(this.current)return json({ok:[]})
     const options=parse(this.raw.reachable(side,ids,purpose))
     if(purpose==='rail'&&options.ok){
-      const from=at(this.board.pieces[parse(ids)[0]]),ctx=this.ctx({side})
-      options.ok=options.ok.filter(r=>mod('logistics').railAllowed(ctx,from,r.hex))
+      const from=at(this.board.pieces[parse(ids)[0]])
+      const open=mod('logistics').call(this.ctx({side}),'land.railStops',[from,options.ok.map(r=>r.hex)])
+      options.ok=options.ok.filter((r,i)=>open[i])
       return json(options)
     }
     if(!options.ok||!['move','react','retreat-before-assault'].includes(purpose)||!options.ok.length)return json(options)
-    const view=this.board, pieces=units(view,parse(ids)),origin=at(view.pieces[pieces[0]])
-    const ctx=this.ctx({side}),log=mod('logistics')
-    const available=log.available(ctx,origin,'fuel',pieces)
-    const costs=new Map()
-    options.ok=options.ok.filter(r=>{
-      if(!costs.has(r.cp))costs.set(r.cp,log.movementCost(ctx,pieces,r.cp,r.path))
-      r.fuel=costs.get(r.cp)
-      return available>=r.fuel&&log.escortAllowed?.(ctx,pieces,r.cp,r.path)!==false
-    })
+    const pieces=units(this.board,parse(ids))
+    options.ok=mod('logistics').call(this.ctx({side}),'land.affordable',[pieces,options.ok]).map(([i,fuel])=>({...options.ok[i],fuel}))
     return json(options)
   }
   sealedOptions(side){
     if(this.current)return bad('The current order is a campaign decision.')
     const r=parse(this.raw.sealedOptions(side))
     if(!r.ok)return json(r)
-    const ctx=this.ctx({side}),l=mod('logistics')
-    const allowed=(id,offensive)=>{
-      const p=this.board.pieces[id]
-      if(!p||p.kind==='ship')return true
-      if(offensive&&this.risk?.pinned.includes(id))return false
-      const flags=l.restrictions(ctx,[id])
-      return !flags.noAmmo&&(!offensive||!flags.noAssault)
-    }
-    const quote=(p,role)=>{
-      const id=p.piece,unit=this.board.pieces[id]
-      const rate=l.fireCost(ctx,[id],{[role]:{points:1}})
-      const stock=l.available(ctx,at(unit),'ammo',[id])
-      return {rate,max:rate>0?Math.min(p.points,Math.floor(stock/rate)):p.points}
-    }
-    for(const part of Object.values(r.ok)){
-      if(part.firers)part.firers=part.firers.filter(f=>{
-        if(f.ship_points)return true
-        if(!allowed(f.piece,true))return false
-        const {rate,max}=quote(f,'barrage')
-        f.points=max;f.ammo=rate*max
-        return max>0
-      })
-      if(part.units)part.units=part.units.filter(u=>{
-        if(!allowed(u.piece,part.phasing))return false
-        const assault=quote(u,'close_assault')
-        u.close_max=assault.max
-        u.anti_max=u.anti_armour?quote(u,'anti_armour').max:0
-        u.ammo=assault.max*assault.rate
-        return u.close_max>0||u.anti_max>0
-      })
-    }
-    return json(r)
+    return json({ok:mod('logistics').call(this.ctx({side}),'land.arm',[r.ok,this.pinned||[]])})
   }
   preview(side,raw){
     if(this.current){
@@ -475,14 +381,10 @@ function bind(Native,map){
       if(side!==this.board.to_act||!this.raids().some(o=>o.id===order.raid))return bad('Choose a current raid.','27.5')
       return json({hidden:'dice'})
     }
-    if(this.state.ready&&mod('logistics').repairAllowed?.(this.ctx({side}),order)===false)
-      return bad('Repairs require supplies at the site.','22.0')
-    if(this.state.ready){
-      const unpaid=this.unpaid(this.ctx({side}),order)
-      if(unpaid){
-        const result=parse(this.raw.preview(side,raw))
-        return result.illegal?json(result):unpaid
-      }
+    const refusal=this.state.ready?mod('logistics').call(this.ctx({side}),'land.refusal',[order]):null
+    if(refusal){
+      const result=refusal.early?{}:parse(this.raw.preview(side,raw))
+      return result.illegal?json(result):bad(refusal.reason,refusal.rule)
     }
     if(order?.build&&this.state.ready){
       const copy=this.fork()
@@ -492,92 +394,6 @@ function bind(Native,map){
       }finally{copy.free()}
     }
     return this.raw.preview(side,raw)
-  }
-  fieldBills(order){
-    if(order?.['place-dummy-tank'])return [{hex:order['place-dummy-tank'].hex,stores:10,ids:[],rule:'16.42'}]
-    const bills=new Map()
-    for(const [id,points] of order?.patrol?.sources||[]){
-      const hex=at(this.board.pieces[id])
-      if(!hex)continue
-      const bill=bills.get(hex)||{hex,ammo:0,fuel:0,ids:[],rule:'16.16'}
-      bill.ammo+=points;bill.fuel+=2*points;bill.ids.push(id)
-      bills.set(hex,bill)
-    }
-    return [...bills.values()]
-  }
-  unpaid(ctx,order){
-    const l=mod('logistics')
-    for(const {hex,ids,rule,...cost} of this.fieldBills(order))
-      for(const [key,n] of Object.entries(cost)){
-        const have=l.available(ctx,hex,key,ids)
-        if(have<n)return bad(hex+' needs '+n+' '+key+' and has '+have+'.',rule)
-      }
-  }
-  payField(ctx,bills){
-    const l=mod('logistics')
-    for(const {hex,ids,rule,...cost} of bills){
-      for(const [key,n] of Object.entries(cost))l.consume(ctx,hex,key,n,ids)
-      ctx.emit(hex+' · '+(rule==='16.42'?cost.stores+' stores for a dummy tank formation':cost.ammo+' ammo and '+cost.fuel+' fuel for a patrol')+' (§'+rule+').')
-    }
-  }
-  payFire(ctx,order){
-    const isBarrage=!!order?.barrage, key=isBarrage?'barrage':'assign-forces', sub=isBarrage?'fires':'assignments'
-    const rows=order?.[key]?.[sub]
-    if(!rows?.length)return
-    const grouped=new Map(),l=mod('logistics')
-    const acting=ctx.view.clock.half==='A'?ctx.view.player_a:ctx.view.player_a==='axis'?'cw':'axis'
-    const offensive=isBarrage||acting===ctx.side
-    for(const row of rows){
-      const p=ctx.view.pieces[row.piece],hex=at(p)
-      if(!hex||p.kind==='ship')continue
-      const r=l.restrictions(ctx,[p.id])
-      check(!offensive||!this.risk?.pinned.includes(p.id),'§41.9 Pinned units cannot initiate combat.')
-      check(!r.noAmmo&&(!offensive||!r.noAssault),'§50.12 Insufficient supplies for '+(p.name||p.id))
-      if(!grouped.has(hex))grouped.set(hex,[])
-      grouped.get(hex).push(row)
-    }
-    for(const [hex,group] of grouped){
-      const ids=group.map(r=>r.piece)
-      const amount=l.fireCost(ctx,ids,{[key]:{[sub]:group}})
-      if(amount){
-        l.consume(ctx,hex,'ammo',amount,ids)
-        // Preserve final rounds already allocated through assault resolution.
-        if(!isBarrage)(this.state.committed??=[]).push(...ids)
-      }
-    }
-  }
-  payMovement(ctx,events,order){
-    const steps=events.filter(e=>e?.moved).map(e=>e.moved)
-    if(!steps.length)return
-    const l=mod('logistics'), byStack=new Map()
-    for(const step of steps){
-      const ids=step.pieces,owner=ctx.view.pieces[ids[0]]?.side
-      if(!owner||!step.from)continue
-      const k=[owner,...ids].join('|')
-      if(!byStack.has(k))byStack.set(k,{owner,ids,path:[],cp:0,hex:step.from})
-      const stack=byStack.get(k)
-      stack.path.push(step.to)
-      stack.cp+=Number(step.cost??0)
-    }
-    for(const {owner,ids,path,cp,hex} of byStack.values()){
-      const local={...ctx,side:owner}
-      if(order?.move?.assault){
-        check(!ids.some(id=>this.risk?.pinned.includes(id))&&!l.restrictions(ctx,ids).noAssault,'§41.9 or §50.12 This stack cannot initiate an assault.')
-      }
-      const bill=l.movementCost(local,ids,cp,path)
-      const forced=Boolean(order?.retreat||order?.assault||owner!==ctx.side)
-      if(bill&&forced){
-        // Involuntary withdrawal is resolved by the land engine.
-        const have=l.available(local,hex,'fuel',ids)
-        if(have)l.consume(local,hex,'fuel',Math.min(have,bill),ids)
-        ctx.emit('Forced retreat · '+Math.min(have,bill)+' fuel at '+hex)
-      }else if(bill){
-        l.consume(local,hex,'fuel',bill,ids)
-        ctx.emit(hex+' · '+bill+' fuel for '+cp+' movement CP (§49.13).')
-      }
-      l.escort?.(local,ids,cp,path,forced)
-      l.recordMovement?.(local,ids,cp)
-    }
   }
   apply(side,raw){
     const order=parse(raw), item=this.current
@@ -615,35 +431,15 @@ function bind(Native,map){
         this.flush();this.sync()
       }else{
         const before=this.board,ctx=this.ctx({side})
-        if(mod('logistics').repairAllowed?.(ctx,order)===false)return bad('Repairs require supplies at the site.','22.0')
-        const bills=this.fieldBills(order)
+        const refusal=mod('logistics').call(ctx,'land.refusal',[order])
+        if(refusal?.early)return bad(refusal.reason,refusal.rule)
         const result=parse(this.raw.apply(side,raw))
         if(!result.ok)return json(result)
-        const unpaid=this.unpaid(ctx,order)
-        if(unpaid){
+        if(refusal){
           this.raw.free();this.raw=snapshot;snapshot=null
-          return unpaid
+          return bad(refusal.reason,refusal.rule)
         }
         this._view=null
-        this.payField(ctx,bills)
-        mod('logistics').chargeRepair?.(ctx,order,result.ok)
-        if(order?.build)mod('works').build(ctx,order.build)
-        this.payFire(ctx,order)
-        for(const event of result.ok){
-          const strike=event['facility-barrage']
-          if(strike){
-            const {side:attacker,hex,kind,points,shift}=strike
-            mod('air').artillery({...ctx,side:attacker},attacker==='cw'?'axis':'cw',hex,kind,points,shift)
-            continue
-          }
-          const b=event['barrage-plotted'],a=event['forces-assigned']
-          if(!a&&!b)continue
-          const rows=b?b.fires:a.assignments
-          if(!rows?.length)continue
-          const cost=mod('logistics').fireCost(ctx,rows.map(r=>r.piece),b?{barrage:b}:{'assign-forces':a})
-          if(cost)ctx.emit((b||a).side.toUpperCase()+' · '+cost+' ammunition for '+(b?'barrage':'combat')+' (§50.2).')
-        }
-        this.payMovement(ctx,result.ok,order)
         // Match blind plots against the pre-reveal numbering for transport
         // losses. Keep that identity out of the player's log and brief.
         const remaining=new Map()
@@ -657,7 +453,8 @@ function bind(Native,map){
           remaining.set(victim,left-losses)
           return {barrage:{...hit,victim,losses}}
         })
-        mod('logistics').landEvents(ctx,effects,this.board)
+        const committed=mod('logistics').call(ctx,'land.settle',[order,effects,this.pinned||[]],this.board)
+        if(committed.length)(this.state.committed??=[]).push(...committed)
         if(result.ok.some(e=>e.moved))mod('air').emergency?.(this.ctx({side}),before)
         this.report.unshift(...result.ok)
         this.flush()
@@ -666,7 +463,7 @@ function bind(Native,map){
       return json({ok:this.report})
     }catch(e){
       this.raw.free();this.raw=snapshot;snapshot=null;this._view=null
-      this.restore(previous);this.effects=[];this.report=[];this.sent=null;this.sync()
+      this.restore(previous);this.effects=[];this.report=[];this.sync()
       return bad(e.message||String(e),e.message?.match(/§([\d.]+)/)?.[1]||'48.0')
     }finally{snapshot?.free()}
   }

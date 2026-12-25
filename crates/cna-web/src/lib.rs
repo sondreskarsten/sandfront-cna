@@ -136,6 +136,10 @@ impl Game {
     pub fn supply(&mut self, name: &str, args: &str, window: &str, view: u32, after: u32, host: &SupplyHost) -> Result<String, JsError> {
         self.0.supply(name, args, window, (view, after), host).map_err(plain)
     }
+    #[wasm_bindgen(js_name = supplyRisk)]
+    pub fn supply_risk(&mut self, args: &str, window: &str, view: u32, host: &SupplyHost) -> Result<String, JsError> {
+        self.0.supply_risk(args, window, view, host).map_err(plain)
+    }
     /// A support record of this game, or one of its armies or its wells.
     #[wasm_bindgen(js_name = supplyPart)]
     pub fn supply_part(&self, part: &str) -> Result<String, JsError> {

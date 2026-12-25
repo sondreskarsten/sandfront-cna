@@ -10,6 +10,7 @@ pub mod data;
 pub mod engineering;
 pub mod events;
 pub mod fleet;
+pub mod land;
 pub mod ledger;
 pub mod map;
 pub mod orders;

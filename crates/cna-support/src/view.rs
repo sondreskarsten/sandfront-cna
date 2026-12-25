@@ -349,6 +349,8 @@ pub struct Clock {
     pub phase: String,
     #[serde(deserialize_with = "or_default")]
     pub segment: String,
+    #[serde(deserialize_with = "or_default")]
+    pub half: String,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -397,6 +399,10 @@ pub struct View {
     pub projects: Dict<Value>,
     pub initiative: Option<Side>,
     pub to_act: Option<Side>,
+    pub player_a: Option<Side>,
+    /// The game-turn and stage of a flight, and whether it ended in a drop.
+    #[serde(deserialize_with = "or_default")]
+    pub campaign_flights: Dict<(f64, f64, bool)>,
     #[serde(deserialize_with = "or_default")]
     pub dummy_tanks: Sides<Vec<String>>,
     #[serde(deserialize_with = "or_default")]

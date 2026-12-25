@@ -20,7 +20,7 @@
   const reads=new Set(['options','summary','validate','available','builders','worksBuilders','worksOptions','repairAllowed',
     'railAllowed','escortAllowed','reachDraft','restrictions','scoreReady','movementCost','fireCost','route','raidTargets','targets',
     'ready','readiness','convoyPlanes','flak','ports','lanes','airDistance','forecast','distance','score','product','maltaAA',
-    'busy','aims','markers'])
+    'busy','aims','markers','refusal','affordable','railStops','arm','field'])
   let native=null
   const boards=new WeakMap()
 
@@ -121,11 +121,16 @@
       ...Object.fromEntries(fields[name].map(k=>[k,{enumerable:true,get:()=>get(k)}]))
     })
   }
+  // Tell the land engine what the records forbid.
+  function risk(c,pins,committed){
+    const owner=ownerOf(c)
+    return parse(owner.raw.supplyRisk(json([pins,committed]),windowOf(c,'land.risk'),board(c.view).token,host(c)))
+  }
   const place=h=>h==='Bizerta'||h==='Tunis'?'Tunisia':h
   const amount=n=>n??Infinity
   globalThis.SandLogistics=Object.freeze({
     bind(Native){native=Native},
-    board,live,call,make,check,records,
+    board,live,call,make,check,records,risk,
     create:c=>detached(c,'create',[],undefined,{...plain(c),logistics:{}}).changed.logistics[1],
     begin:c=>{call(c,'begin')},
     options:c=>call(c,'options'),

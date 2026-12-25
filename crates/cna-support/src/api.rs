@@ -43,9 +43,16 @@ impl Args {
         Kind::parse(self.text(i)).ok_or("Invalid supply quantity or type.".into())
     }
     fn path(&self, i: usize) -> Vec<String> {
-        let hex = |h: &Value| h.as_str().or_else(|| h["hex"].as_str()).or_else(|| h["to"].as_str()).unwrap_or("").to_owned();
-        self.at(i).as_array().into_iter().flatten().map(hex).collect()
+        path(self.at(i))
     }
+    fn rows(&self, i: usize) -> &[Value] {
+        self.at(i).as_array().map_or(&[], Vec::as_slice)
+    }
+}
+
+pub fn path(v: &Value) -> Vec<String> {
+    let hex = |h: &Value| h.as_str().or_else(|| h["hex"].as_str()).or_else(|| h["to"].as_str()).unwrap_or("").to_owned();
+    v.as_array().into_iter().flatten().map(hex).collect()
 }
 
 const NOTHING: &str = "null";
@@ -56,7 +63,14 @@ pub fn reads(name: &str) -> bool {
         | "worksOptions" | "repairAllowed" | "railAllowed" | "escortAllowed" | "reachDraft" | "restrictions" | "scoreReady"
         | "movementCost" | "fireCost" | "route" | "raidTargets" | "targets" | "ready" | "readiness" | "convoyPlanes" | "flak"
         | "intercept" | "ports" | "lanes" | "airDistance" | "forecast" | "distance" | "score" | "product" | "maltaAA"
-        | "busy" | "aims" | "markers")
+        | "busy" | "aims" | "markers" | "refusal" | "affordable" | "railStops" | "arm" | "field" | "risk")
+}
+
+/// The units that a campaign's projects keep in place.
+pub fn busy(records: &mut Support, view: &View, window: &Window, host: &mut dyn Host) -> Vec<String> {
+    let Some(ledger) = &mut records.ledger else { return vec![] };
+    let ledger = Arc::make_mut(ledger);
+    Run { w: window, v: view, side: window.side.unwrap_or(Side::Axis), ledger, x: &mut records.extra, host, quiet: false }.engaged_builders()
 }
 
 pub fn call(records: &mut Support, view: &View, after: Option<&View>, window: &Window, host: &mut dyn Host, name: &str, args: &str) -> Res<String> {
@@ -70,6 +84,7 @@ pub fn call(records: &mut Support, view: &View, after: Option<&View>, window: &W
         Some(("training", name)) => training(&mut r, name, &args),
         Some(("works", name)) => works(&mut r, name, &args),
         Some(("raids", name)) => raids(&mut r, name, &args),
+        Some(("land", name)) => land(&mut r, after.unwrap_or(view), name, &args),
         _ => supply(&mut r, after.unwrap_or(view), name, &args),
     }
 }
@@ -274,6 +289,19 @@ fn raids(r: &mut Run, name: &str, args: &Args) -> Res<String> {
         "act" => done(r.act_raid(args.text(0))),
         "validate" => valid(&r.x.raids, validate_raids),
         _ => Err(format!("Unknown raid call {name}.")),
+    }
+}
+
+fn land<'a>(r: &mut Run<'a>, after: &'a View, name: &str, args: &Args) -> Res<String> {
+    match name {
+        "refusal" => Ok(json(&r.refusal(args.at(0)))),
+        "settle" => r.charge_land(args.at(0), args.rows(1), &args.ids(2), after).map(|ids| json(&ids)),
+        "affordable" => r.affordable(&args.ids(0), args.rows(1)).map(|list| json(&list)),
+        "railStops" => Ok(json(&r.rail_stops(args.text(0), &args.ids(1)))),
+        "arm" => Ok(json(&r.arm_options(args.at(0).clone(), &args.ids(1)))),
+        "field" => Ok(json(&r.field_options(args.rows(0), &args.ids(1)))),
+        "risk" => r.risk(&args.ids(0), &args.ids(1)).map(|risk| json(&risk)),
+        _ => Err(format!("Unknown land call {name}.")),
     }
 }
 
