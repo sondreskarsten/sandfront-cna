@@ -287,7 +287,9 @@ impl GameState {
         }
         let grant_just_ended =
             now.opstage > 1 && granted(GameTime::new(now.game_turn, now.opstage - 1)).is_some();
-        if now.opstage != 1 && !grant_just_ended && self.initiative.is_some() {
+        // 62.7 and 63.6 roll for every OpStage, against 7.12's Game-Turn.
+        let each_stage = matches!(data.scenario.group, 3 | 4);
+        if now.opstage != 1 && !each_stage && !grant_just_ended && self.initiative.is_some() {
             return;
         }
         let axis_rating = self.axis_initiative_rating(data);

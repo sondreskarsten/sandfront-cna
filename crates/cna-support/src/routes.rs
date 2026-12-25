@@ -323,9 +323,18 @@ impl<'a> Run<'a> {
         Some(net.reach(from, class == "light"))
     }
 
-    fn breakdown(&mut self, id: &str, bp: f64, storm: f64, cp: f64) -> Res<f64> {
+    pub(crate) fn breakdown(&mut self, id: &str, bp: f64, storm: f64, cp: f64) -> Res<f64> {
         let hot = self.v.hot();
+        let c = &self.v.clock;
+        let phase = format!("{}/{}/{}", self.status(), c.phase, c.half);
         let t = self.truck_mut(id)?;
+        // §§21.37, 29.45: half of the points of this phase, not of the stage.
+        if !t.phase.is(&phase) {
+            t.phase.set(phase);
+            t.phase_cp.set(0.);
+            t.storm = 0.;
+        }
+        t.phase_cp.set(t.phase_cp.num() + cp);
         t.bp += bp;
         t.storm += storm;
         if t.bp <= 3. {
@@ -333,8 +342,7 @@ impl<'a> Run<'a> {
         }
         let bands = &data().breakdown;
         let column = bands.iter().position(|(top, _)| top.is_none_or(|n: f64| t.bp.ceil() <= n)).unwrap() as f64;
-        let drive = t.drive.get().copied().filter(|&n| n != 0.).unwrap_or(cp);
-        let sandy = t.storm > 0. && t.storm >= drive / 2.;
+        let sandy = t.storm > 0. && t.storm >= t.phase_cp.num() / 2.;
         let column = (bands.len() as f64 - 1.).min(column - 2. + f64::from(u8::from(hot)) + f64::from(u8::from(sandy)));
         if column <= t.column {
             return Ok(0.);
@@ -560,6 +568,10 @@ impl<'a> Run<'a> {
         }
         if let Some(stage) = t.driving.get() {
             m.driving.set(stage.clone());
+        }
+        if let Some(phase) = t.phase.get() {
+            m.phase.set(phase.clone());
+            m.phase_cp.set(t.phase_cp.num());
         }
         if let Some(&moved) = t.moved.get() {
             m.moved.set(moved);

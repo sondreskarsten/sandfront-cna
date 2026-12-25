@@ -902,6 +902,8 @@ impl Truck {
         self.column = 0.;
         self.moved.set(false);
         self.drive.set(0.);
+        self.phase.clear();
+        self.phase_cp.clear();
         self.driving.set(stage.into());
     }
 }
