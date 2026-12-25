@@ -268,6 +268,7 @@ pub(crate) fn supply_piece(
         breakdown_halves: 0,
         breakdown_checked: None,
         flown: false,
+        off_road: false,
     }
 }
 
@@ -574,6 +575,7 @@ fn piece(
         breakdown_halves: 0,
         breakdown_checked: None,
         flown: false,
+        off_road: false,
     }
 }
 

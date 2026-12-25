@@ -105,11 +105,20 @@ impl GameState {
         let in_hex: Vec<&Piece> = self
             .pieces
             .values()
-            .filter(|p| p.hex() == Some(hex) && !self.stacks_free(data, p, hex))
+            .filter(|p| p.hex() == Some(hex))
             .collect();
+        self.points_of(data, hex, &in_hex)
+    }
+
+    /// The stacking points of some of the pieces in a hex, as `stacked`
+    /// counts them.
+    pub(crate) fn points_of(&self, data: &Data, hex: &HexId, in_hex: &[&Piece]) -> u32 {
         let mut formations: BTreeSet<PieceId> = BTreeSet::new();
         let mut sp = 0;
-        for p in &in_hex {
+        for p in in_hex {
+            if self.stacks_free(data, p, hex) {
+                continue;
+            }
             match self.top_parent(p, hex) {
                 Some(hq) => {
                     formations.insert(hq.id.clone());
@@ -138,8 +147,8 @@ impl GameState {
 
     /// Whether a hex is over its terrain's ceiling (9.14), or over a
     /// set-up overfill's allowance where that is higher (R-189). With §32 on, no
-    /// road or track stacking limit applies (32.9), and the engine has
-    /// none to switch off: the ceiling binds only where a move ends.
+    /// road or track stacking limit applies (32.9, `road.rs`): the
+    /// ceiling binds only where a move ends.
     pub(crate) fn over_ceiling_at(&self, data: &Data, hex: &HexId) -> Option<Illegal> {
         let terrain = data.map.hex(hex).expect("pieces stand on hexes").terrain;
         let ceiling = data.terrain.ceiling(terrain.name()).unwrap_or(0);

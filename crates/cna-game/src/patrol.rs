@@ -151,16 +151,19 @@ impl GameState {
             .map(|r| r.unit_type.as_str())
     }
 
-    fn is_recce(&self, data: &Data, p: &Piece) -> bool {
+    pub(crate) fn is_recce(&self, data: &Data, p: &Piece) -> bool {
         p.id.unit()
             .and_then(|u| data.oa.unit(&u))
             .is_some_and(|u| u.vehicle.is_some())
     }
 
     /// TOE points `p` could send on patrol (16.11): all of a recce or
-    /// motorised (or mechanised) infantry unit's, else its light tanks'.
+    /// motorised (or mechanised) infantry unit's, else its light tanks',
+    /// an HQ's own included.
     pub(crate) fn patrol_points(&self, data: &Data, p: &Piece) -> u32 {
-        if p.kind != PieceKind::Combat || p.hex().is_none() || p.cohesion.level <= COHESION_BAR {
+        if !matches!(p.kind, PieceKind::Combat | PieceKind::Hq)
+            || p.hex().is_none() || p.cohesion.level <= COHESION_BAR
+        {
             return 0;
         }
         let infantry = self
@@ -402,7 +405,7 @@ impl GameState {
             let p = self
                 .pieces
                 .get(id)
-                .filter(|p| p.side == player && p.kind == PieceKind::Combat)
+                .filter(|p| p.side == player && matches!(p.kind, PieceKind::Combat | PieceKind::Hq))
                 .ok_or_else(|| bad("16.11", format!("{id} is not one of your combat units")))?;
             let hex = p
                 .hex()
@@ -1145,5 +1148,28 @@ mod tests {
             .collect();
         assert!(left.contains(&("A13 Cruiser".to_owned(), 4)), "{left:?}");
         assert_eq!(s.patrol_points(&data, &s.pieces[&id]), 0);
+    }
+
+    #[test]
+    fn an_hq_sends_its_own_light_tanks_16_11() {
+        let data = graziani();
+        let mut s = moving(&data, 3, Side::Axis);
+        let id = pid("unit:it:aresca-1st-regt-hq");
+        let hex = s
+            .pieces
+            .values()
+            .find_map(|p| p.hex().cloned())
+            .expect("a piece on the map");
+        let p = s.pieces.get_mut(&id).unwrap();
+        assert_eq!(p.kind, PieceKind::Hq);
+        p.location = crate::piece::Location::Hex(hex);
+        assert_eq!(s.patrol_points(&data, &s.pieces[&id]), 0);
+        let p = s.pieces.get_mut(&id).unwrap();
+        p.toe = 1;
+        p.weapons = vec![cna_data::oa::ToeEntry {
+            weapon: "CV 33(L3/35)".to_owned(),
+            points: 1,
+        }];
+        assert_eq!(s.patrol_points(&data, &s.pieces[&id]), 1);
     }
 }

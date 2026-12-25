@@ -539,9 +539,16 @@ impl GameState {
             climbs: hexside.is_some_and(|hs| hs.climbs(at, to)),
             weather: self.weather_at(to),
         };
+        // A motorised piece goes round a road or track already full (9.33).
+        let round = self.hexside_round(data, &mover.pieces, at, to);
+        let round = Step {
+            hexside: round.as_deref(),
+            ..step
+        };
         let mut cost = Cp::ZERO;
         for (id, m) in mover.pieces.iter().zip(&mover.mobilities) {
-            match step_cost(&data.terrain, *m, &step) {
+            let step = if m.motorised() { &round } else { &step };
+            match step_cost(&data.terrain, *m, step) {
                 Ok(c) => {
                     let mines =
                         self.minefield_cost(data, mover.side, &mover.pieces, id, m.motorised(), to);

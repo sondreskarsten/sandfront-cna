@@ -90,6 +90,10 @@ pub struct CombatSegment {
     /// fire (15.9x).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub probing: BTreeSet<PieceId>,
+    /// The units of the assault whose result has the defender retreating:
+    /// they earn 6.24's points if it leaves its hex.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub victors: Vec<PieceId>,
     /// Units pinned by barrage for the rest of the segment (12.44).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub pinned: BTreeSet<PieceId>,

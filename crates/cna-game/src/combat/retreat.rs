@@ -430,6 +430,10 @@ impl GameState {
                 );
             }
         }
+        let victors = std::mem::take(&mut self.combat.victors);
+        if !self.friendly_combat_in(&start, side, &[]) {
+            self.reward_victors(victors);
+        }
         // R-140: he goes on until he is safe, or is taken where he stops.
         if reason == RetreatReason::RommelAlone {
             self.capture_lone_rommel(data, &[], &mut events);

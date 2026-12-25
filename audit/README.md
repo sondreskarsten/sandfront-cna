@@ -39,10 +39,18 @@ The entries above and the ledgers describe the reviewed release. These rows no l
 | Rows | Rule | Now |
 | --- | --- | --- |
 | 5:26:09, 5:27:33, 5:37:34, 6:01:34 | §12.1 | Headquarters with guns may be placed forward and join the barrage and assault. Probe C checks it. |
-| 5:26:28, 6:31:18 | §3.34 | A headquarters that loses its guns stays on the map. A headquarters without guns still cannot patrol. |
+| 5:26:28, 6:31:18 | §3.34 | A headquarters that loses its guns stays on the map. |
+| 4:43:23, 4:44:42 | §9.33 | Five stacking points fit on the road or track in a hex. A motorized unit goes round a full road at the price of the terrain. Trucks in convoy (§9.29) are not counted. |
+| 6:11:29 | §15.64, §6.27 | Units of the same largest size share their morale and cohesion. |
+| 6:18:34 | §6.24 | Attackers earn three points when the defender retreats from its hex. |
+| 6:30:13 | §16.11 | A headquarters patrols with its own light tanks. |
 | 6:16:11 | §15.73, §15.82 | A one-hex retreat moves one hex, or costs 10% of the raw points. Probe C checks it. |
 | 6:30:41 | §16.16 | A patrol costs one ammunition and two fuel per point. Probe P9 checks it. |
 | 6:34:12 | §16.42 | A dummy tank formation costs ten stores. Probe P10 checks it. |
+
+The review did not name four more faults. They were found by reading the printed cases that no source file cites by number. A side whose roll on the morale table reads surrender now surrenders (§17.25, §17.26). Adjusted morale stays between -3 and +3 (§17.23). Defenders with parenthesized ratings alone are captured when three times their points attack and they lose 20% (§15.18). A probe by recce units alone loses 10 percentage points less (§15.95).
+
+[Dispositions](dispositions.csv) says for every Conflict and Missing row whether it is open, fixed, not a fault of the program, or outside the printed rules. `check-dispositions.mjs` fails when a row has none.
 
 ## Reproduce the checks
 

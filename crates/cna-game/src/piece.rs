@@ -322,6 +322,10 @@ pub struct Piece {
     /// next, though it may be drawn upon.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub flown: bool,
+    /// Entered its hex without the road or track in it: it takes no room
+    /// there from a unit that comes along it (9.33).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub off_road: bool,
 }
 
 fn is_zero(n: &u32) -> bool {

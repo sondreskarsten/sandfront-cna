@@ -561,7 +561,7 @@ pub fn view_for(
         if let Some(m) = combat.get_mut("charged").and_then(Value::as_object_mut) {
             m.retain(|id, _| !enemy_piece(id));
         }
-        for key in ["probing", "barrage_involved"] {
+        for key in ["probing", "barrage_involved", "victors"] {
             if let Some(a) = combat.get_mut(key).and_then(Value::as_array_mut) {
                 a.retain(|id| !id.as_str().is_some_and(enemy_piece));
             }
