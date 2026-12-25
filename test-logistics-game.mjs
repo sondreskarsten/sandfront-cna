@@ -607,11 +607,10 @@ test('§8.96 the trucks of a headquarters carry the units under it that stand in
     assert.equal(L.options(c).some(x=>x.id==='mount-i-'+s.trucks[0].id),able,hex+' '+hq)
   }
 })
-test('§49.14 a tank fills for the allowance of its own model',()=>{
+test('§49.14 a tank holds fuel for the allowance of its own model',()=>{
   const c=mock([infantry('t','C4020',{nation:'it',unit_type:'Tank Bn-Eq',cpa:'30',pace:'25',toe:9,weapons:[{weapon:'CV33',points:9}]})])
   L.deposit(c,'C4020',{fuel:500,water:50})
   c.phase='logistics';L.begin(c)
-  choose(c,'fill-fuel-C4020')
   assert.equal(c.logistics.axis.units.t.fuel,45)
 })
 test('§§8.92–95 and 54.2 motorisation splits actual truck points by type and releases riders after a loss',()=>{
