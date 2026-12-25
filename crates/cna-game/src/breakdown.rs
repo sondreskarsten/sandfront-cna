@@ -398,7 +398,7 @@ impl GameState {
             // a recce unit's unlisted TOE points by its vehicle class
             // (R-125).
             let mut bars: BTreeMap<i32, Vec<String>> = BTreeMap::new();
-            for w in p.weapons.iter().filter(|w| w.points > 0) {
+            for w in p.weapons.iter().filter(|w| w.points > 0 && p.kind != PieceKind::Hq) {
                 if let Some(bar) = p
                     .nation
                     .and_then(|n| data.weapons.resolve(n, &w.weapon))
@@ -413,10 +413,7 @@ impl GameState {
                     .or_default()
                     .push((id.clone(), Group::Models(models)));
             }
-            if let Some(vehicle) =
-                p.id.unit()
-                    .and_then(|u| data.oa.unit(&u))
-                    .and_then(|u| u.vehicle)
+            if let Some(vehicle) = crate::sheet_notes::recce_vehicle(data, p)
                 && let Some(shift) = recce_shift(data, vehicle)
             {
                 rolls
@@ -1077,7 +1074,7 @@ mod tests {
         let shift = |v| super::recce_shift(&data, v);
         assert_eq!(shift(ReconVehicle::Truck), Some(-2));
         assert_eq!(shift(ReconVehicle::ArmouredCar), Some(-1));
-        assert_eq!(shift(ReconVehicle::ArmouredRecce), Some(0));
+        assert_eq!(shift(ReconVehicle::ArmouredRecce), Some(-1));
         assert_eq!(shift(ReconVehicle::Exempt), None);
     }
 

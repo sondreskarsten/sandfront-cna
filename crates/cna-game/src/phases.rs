@@ -130,6 +130,8 @@ impl GameState {
             }
             if clock.phase == Phase::Organisation {
                 self.settle_substitutes(data, events);
+                self.disband_selby_force(events);
+                self.drop_refits(data);
             }
             match clock.phase {
                 Phase::InitiativeDeclaration => {

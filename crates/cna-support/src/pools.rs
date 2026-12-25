@@ -224,6 +224,11 @@ impl Pool {
     }
 }
 
+/// Whether a lot is on the off-map road and may still change its way.
+fn off_map_way(lot: &Recruits, now: f64) -> bool {
+    lot.transit.yes() && lot.ready > now && lot.origin.is_some()
+}
+
 impl Recruits {
     fn issuable(&self, id: &str, p: &Piece, now: f64, waive: bool) -> bool {
         self.id == id && self.hex == p.at() && self.recipient.as_deref() == Some(&p.id) && (self.ready <= now || waive && !self.transit.yes())
@@ -307,6 +312,10 @@ fn compatible(p: &Piece, r: &Product) -> bool {
     let u = p.unit_type.to_lowercase();
     let has = |s: &str| u.contains(s);
     let hq = p.kind == "hq";
+    // Coastal groups take anti-aircraft points only (notes of their sheets).
+    if p.nation == "it" && p.id_code == "pp" {
+        return r.class() == "anti-air";
+    }
     match r.kind {
         "infantry" => return hq || ["infantry", "engineer", "motorcycle", "camel"].iter().any(|s| has(s)) || is_recce(p) && !armoured(p),
         "recce" => return armoured(p),
@@ -418,7 +427,14 @@ impl<'a> Run<'a> {
 
     pub fn create_pools(&self) -> Pools {
         let pool = || Pool { lane: 2, stage: 1., hex: charts().place("Cairo")[0].clone(), ..Pool::default() };
-        Pools { scenario: self.w.scenario.clone(), axis: pool(), cw: pool(), ..Pools::default() }
+        let mut axis = pool();
+        // 60.31: the two Autoblinda 40 points in Tobruk.
+        if ["grazianis-offensive", "italian-campaign", "campaign-game"].contains(&self.w.scenario.as_str()) {
+            axis.serial = 1.;
+            let hex = charts().place("Tobruk")[0].clone();
+            axis.stocks.push(Recruits { uid: 1., id: "it1".into(), n: 2., hex, ..Recruits::default() });
+        }
+        Pools { scenario: self.w.scenario.clone(), axis, cw: pool(), ..Pools::default() }
     }
     pub fn score(&self, p: &Pools) -> f64 {
         if !CAMPAIGNS.contains(&self.w.scenario.as_str()) {
@@ -531,7 +547,7 @@ impl<'a> Run<'a> {
         let transit = source.is_some();
         let (fed, drills) = source.map_or((0., 0.), |s| (self.w.turn, s.drills.num()));
         let same = |x: &&mut Recruits| x.id == r.id && x.hex == h && x.ready == ready && x.recipient == recipient && x.transit.yes() == transit
-            && x.fed.get() == Some(&fed) && x.drills.num() == drills;
+            && x.fed.get() == Some(&fed) && x.drills.num() == drills && x.origin.is_none();
         if let Some(lot) = a.stocks.iter_mut().find(same) {
             lot.n += n;
             return;
@@ -943,6 +959,57 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// Refits in Cairo: Bishops for one regiment of horse artillery, and
+    /// trained Deacons for the 102nd, whose own guns become replacements.
+    fn refits(&self, a: &Pool, out: &mut Orders) {
+        if a.menu.is_some() {
+            return;
+        }
+        let side = self.side;
+        for (id, refit) in &self.v.refits {
+            let Some(p) = self.v.piece(id).filter(|p| p.side == side) else { continue };
+            let (name, h) = (label(p), p.at());
+            let pool = catalogue().values().find(|r| r.nation == p.nation && refit.weapon == "SP 6-pounder" && r.weapon.as_ref() == Some(&refit.weapon));
+            let most = pool.map_or(refit.most, |r| refit.most.min(a.stock_at(&r.id, p, refit.since, false)));
+            if most == 0. {
+                continue;
+            }
+            let unit = p.clone();
+            if !refit.ends {
+                let time = if pool.is_some() { "two" } else { "four" };
+                out.add(Order::new(format!("refit-{id}"), format!("Begin refit of {name} · {}", refit.weapon),
+                    format!("{h} · {time} game-turns in Cairo"), move |run, _| {
+                        run.effect("refit", &unit.id, 0.);
+                        run.emit(format!("{} begins its refit in Cairo.", label(&unit)));
+                        Ok(())
+                    }), h);
+                continue;
+            }
+            for n in if pool.is_some() { distinct([most, 1.]) } else { distinct([most]) } {
+                let (unit, refit) = (unit.clone(), refit.clone());
+                out.add(Order::new(format!("refitted-{id}-{}", num(n)), format!("Refit {name} · {} {}", num(n), refit.weapon),
+                    format!("{h} · ends the refit"), move |run, pools| {
+                        run.effect("refit", &unit.id, n);
+                        run.emit(format!("{} is refitted with {} points of {}.", label(&unit), num(n), refit.weapon));
+                        let Some(r) = pool else { return Ok(()) };
+                        let a = pools.pool_mut(side);
+                        a.issue(&r.id, &unit, n, refit.since, false)?;
+                        let mut left = n;
+                        for w in unit.weapons.iter().filter(|w| w.weapon != refit.weapon) {
+                            let old = catalogue().values().find(|o| o.kind == "gun" && o.class() == "anti-tank" && o.nation == unit.nation
+                                && o.id != r.id && same_model(&unit, o) == Some(w.weapon.as_str()));
+                            let back = left.min(w.points);
+                            if let Some(old) = old.filter(|_| back > 0.) {
+                                left -= back;
+                                run.intake(a, old, back, unit.at(), run.step(), None);
+                            }
+                        }
+                        Ok(())
+                    }), h);
+            }
+        }
+    }
+
     fn replacements(&self, a: &Pool, out: &mut Orders) {
         if a.stocks.is_empty() {
             return;
@@ -1122,6 +1189,9 @@ impl<'a> Run<'a> {
         stops.extend(units.iter().map(|p| p.at().to_owned()));
         let blocked: HashSet<String> = self.declared().iter().cloned().collect();
         for lot in &a.stocks {
+            if off_map_way(lot, now) && a.menu.is_none() {
+                self.column_orders(lot, out);
+            }
             if lot.ready > now || a.menu.is_some() && a.picked() != Some(lot.uid) {
                 continue;
             }
@@ -1232,6 +1302,7 @@ impl<'a> Run<'a> {
                     out.add(Order::new(format!("move-{}-{to}", num(uid)), format!("{} {} · {h} → {to}", num(n), r.name),
                         format!("{time} · {ride}{} fuel · {} stores{onward}", num(spent), num(ration * n)), move |run, pools| {
                             let mut delivered = n;
+                            let walks = truck.is_none();
                             if let Some(id) = truck {
                                 let hop = run.truck_hop(&id, &dest, count, true)?;
                                 let hop = hop.ok_or("Replacement production · Truck park is no longer available.")?;
@@ -1246,6 +1317,19 @@ impl<'a> Run<'a> {
                                 run.consume(&from, Kind::Stores, ration * delivered, &[])?;
                             }
                             run.forward(pools.pool_mut(side), uid, delivered, &dest, now + delay.max(1.))?;
+                            if off && delivered != 0. {
+                                let carrier = run.me().trucks.iter().rev().find(|t| !walks && t.hex == from
+                                    && t.transit.get().is_some_and(|q| q.personnel.yes() && q.to.is(&dest) && q.elapsed.num() == 0.)).map(|t| t.id.clone());
+                                let a = pools.pool_mut(side);
+                                let serial = a.serial;
+                                if let Some(lot) = a.stocks.iter_mut().find(|x| x.uid == serial) {
+                                    lot.origin.set(from.clone());
+                                    lot.way.set(delay.max(1.));
+                                    if let Some(id) = carrier {
+                                        lot.carrier.set(id);
+                                    }
+                                }
+                            }
                             run.emit(format!("{} {} dispatched to {dest}.", num(delivered), r.name));
                             Ok(())
                         }).priority(if there(to) { 4. } else if halfway { 2. } else { 0. }), to);
@@ -1260,6 +1344,50 @@ impl<'a> Run<'a> {
             }
         }
         Ok(())
+    }
+    /// 8.84. A column of replacements on the road from Tripoli or Tunis may
+    /// pause in transit, or turn back to where it came from.
+    fn column_orders(&self, lot: &Recruits, out: &mut Orders) {
+        let (uid, side, now) = (lot.uid, self.side, self.step());
+        let name = product(&lot.id).map_or("", |r| &r.name);
+        let from = lot.origin.text().to_owned();
+        let left = lot.ready - now;
+        let column = format!("{} {name} on the road from {from}", num(lot.n));
+        out.add(Order::new(format!("pause-lot-{}", num(uid)), format!("{column} · wait"), format!("{} stages left · one stage more", num(left)),
+            move |run, pools| {
+                let lot = pools.pool_mut(side).lot(uid)?;
+                lot.ready += 1.;
+                if let Some(id) = lot.carrier.get() {
+                    let t = run.truck_mut(id)?;
+                    let unit = t.count * crate::data::data().load(&t.class).fuel_capacity;
+                    if let Some(q) = t.transit.get_mut() {
+                        q.left.set(q.left.num() + 1.);
+                        q.budget.set(q.budget.num() + unit);
+                    }
+                }
+                run.emit(format!("{column} · waits a stage."));
+                Ok(())
+            }).priority(-2.), "");
+        let done = lot.way.num() - left;
+        // The fuel for the way was paid at the start and must last for the way back.
+        if done <= 0. || done > left {
+            return;
+        }
+        let column = format!("{} {name} on the road from {from}", num(lot.n));
+        out.add(Order::new(format!("return-lot-{}", num(uid)), format!("{column} · turn back"), format!("{} stages back", num(done)),
+            move |run, pools| {
+                let lot = pools.pool_mut(side).lot(uid)?;
+                lot.hex.clone_from(&from);
+                lot.ready = now + done;
+                lot.origin.clear();
+                if let Some(id) = lot.carrier.clear() && let Some(q) = run.truck_mut(&id)?.transit.get_mut() {
+                    q.returning.set(true);
+                    q.left.set(done);
+                    q.to.set(from.clone());
+                }
+                run.emit(format!("{column} · turns back."));
+                Ok(())
+            }).priority(-2.), "");
     }
     fn forward(&mut self, a: &mut Pool, uid: f64, n: f64, to: &str, ready: f64) -> Res<()> {
         let lot = a.lot(uid)?;
@@ -1318,6 +1446,9 @@ impl<'a> Run<'a> {
                 continue;
             }
             x.transit.set(false);
+            x.origin.clear();
+            x.way.clear();
+            x.carrier.clear();
             if !self.open(&x.hex) {
                 self.emit(format!("{} · {} replacement points captured.", x.hex, num(x.n)));
                 x.n = 0.;
@@ -1368,7 +1499,10 @@ impl<'a> Run<'a> {
         }
         match self.w.phase.as_str() {
             "production" => self.booking(a, &mut out),
-            "replacement" => self.replacements(a, &mut out),
+            "replacement" => {
+                self.replacements(a, &mut out);
+                self.refits(a, &mut out);
+            }
             "drafts" if !a.stocks.is_empty() => self.drafts(a, &mut out)?,
             _ => {}
         }

@@ -73,7 +73,8 @@ impl Sortie {
     }
     fn path(&self) -> Vec<String> {
         let mut route = vec![];
-        let finish = self.via.as_deref().unwrap_or(&self.h);
+        let points: Vec<&str> = waypoints(self.via.as_deref()).collect();
+        let finish = points.first().copied().unwrap_or(&self.h);
         if !battlefield(finish) {
             return route;
         }
@@ -89,9 +90,11 @@ impl Sortie {
             }
         }
         route.extend(line(start, finish));
-        if self.via.is_some() && battlefield(&self.h) {
-            route.push(finish.to_owned());
-            route.extend(line(finish, &self.h));
+        let mut at = finish;
+        for next in points.iter().copied().skip(1).chain((!points.is_empty() && battlefield(&self.h)).then_some(self.h.as_str())) {
+            route.push(at.to_owned());
+            route.extend(line(at, next));
+            at = next;
         }
         route
     }

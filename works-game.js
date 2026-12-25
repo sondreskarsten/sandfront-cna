@@ -6,6 +6,7 @@
   globalThis.SandWorks=Object.freeze({
     options:c=>run(c,'options'),
     act:(c,id)=>{run(c,'act',id)},
+    stops:c=>run(c,'stops'),
     summary:c=>run(c,'summary'),
     build:(c,order)=>{run(c,'build',order)},
     validate:works=>check('works',works),

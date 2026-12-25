@@ -199,6 +199,13 @@ pub fn parts(data: &Data, piece: &Piece, game_turn: u8) -> Result<Vec<Part>> {
             },
         }
     }
+    // The emplaced guns of a coastal group take no part in an assault
+    // (notes of their sheets).
+    for p in out.iter_mut().filter(|p| crate::sheet_notes::coastal(piece) && !p.flak) {
+        p.anti_armour = None;
+        p.offence = None;
+        p.defence = None;
+    }
     Ok(out)
 }
 

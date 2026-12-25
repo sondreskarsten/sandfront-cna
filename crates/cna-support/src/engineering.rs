@@ -133,6 +133,11 @@ impl Sites<'_, '_> {
     }
 }
 
+fn joined(lists: [String; 3]) -> String {
+    let rows: Vec<&str> = lists.iter().map(|l| &l[1..l.len() - 1]).filter(|l| !l.is_empty()).collect();
+    format!("[{}]", rows.join(","))
+}
+
 /// What the map shows of damage and work at a hex.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Marker {
@@ -192,9 +197,18 @@ impl<'a> Run<'a> {
         Ok(())
     }
 
-    fn plans(&self) -> Res<Vec<Order>> {
-        let (v, m) = (self.v, map());
+    /// 24.16. Work may be stopped at any time.
+    fn stops(&self) -> Vec<Order> {
         let mut out: Vec<Order> = vec![];
+        for (h, p) in self.v.projects.iter().filter(|(_, p)| p["side"] == self.side.to_string().as_str()) {
+            let (hex, item) = (h.clone(), p["item"].as_str().unwrap_or("work").replace('-', " "));
+            out.push(Order::new(format!("stop.field.{h}"), format!("Stop work at {h}"), format!("{item} · Supplies already spent"),
+                move |r, _| {
+                    r.host.effect(Effect::hex("stop-work", &hex));
+                    r.emit(format!("{hex} · Work abandoned."));
+                    Ok(())
+                }).hex(h).section("Cancel project").priority(-3.));
+        }
         for (i, p) in self.projects().iter().enumerate().filter(|(_, p)| p.side == Some(self.side)) {
             let h = p.hex.clone();
             out.push(Order::new(format!("stop.{}", p.builders[0]), format!("Stop work at {h}"),
@@ -204,6 +218,20 @@ impl<'a> Run<'a> {
                     Ok(())
                 }).hex(&p.hex).section("Cancel project").priority(-3.));
         }
+        out
+    }
+    /// The orders that stop work, as a JSON list for the other windows.
+    pub fn stop_orders(&self) -> Res<String> {
+        let mut air = self.x.air.as_deref().map_or(Ok(vec![]), |a| self.project_orders(a))?;
+        air.retain(|c| c.id.starts_with("airworks.cancel."));
+        let mut sites = self.facility_orders()?;
+        sites.retain(|c| c.id.starts_with("facility.cancel."));
+        Ok(joined([crate::record::json(&self.stops()), crate::record::json(&sites), crate::record::json(&air)]))
+    }
+
+    fn plans(&self) -> Res<Vec<Order>> {
+        let (v, m) = (self.v, map());
+        let mut out = self.stops();
         let used: HashSet<String> = if self.w.busy.is_empty() { self.engaged_builders() } else { self.w.busy.clone() }.into_iter().collect();
         let mut open: Vec<&str> = vec![];
         for pair in &m.unfinished {
@@ -288,17 +316,23 @@ impl<'a> Run<'a> {
     pub fn engineering_orders(&self) -> Res<String> {
         let air = self.x.air.as_deref().map_or(Ok(vec![]), |a| self.air_orders(a))?;
         let lists = [crate::record::json(&self.plans()?), crate::record::json(&self.facility_orders()?), crate::record::json(&air)];
-        let rows: Vec<&str> = lists.iter().map(|l| &l[1..l.len() - 1]).filter(|l| !l.is_empty()).collect();
-        Ok(format!("[{}]", rows.join(",")))
+        Ok(joined(lists))
     }
     pub fn act_engineering(&mut self, id: &str) -> Res<()> {
         if id.starts_with("facility.") {
             return self.works_act(id);
         }
+        if id.starts_with("airworks.cancel.") {
+            return self.with_air(|r, air| {
+                let run = take(r.project_orders(air)?, id).ok_or("Unavailable air order (§24.16)")?;
+                run(r, air)
+            });
+        }
         if id.starts_with("airworks.") {
             return self.act_air(id);
         }
-        let order = take(self.plans()?, id).ok_or("§24 This project is not available.")?;
+        let list = if id.starts_with("stop.") { self.stops() } else { self.plans()? };
+        let order = take(list, id).ok_or("§24 This project is not available.")?;
         self.with_works(|r, projects| order(r, projects))
     }
     fn with_works<T>(&mut self, f: impl FnOnce(&mut Self, &mut Vec<Project>) -> Res<T>) -> Res<T> {

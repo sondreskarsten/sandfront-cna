@@ -67,6 +67,7 @@ pub struct Risk {
     flak_sites: Vec<(String, u32)>,
     convoys: Vec<(Side, String, u32)>,
     trucks: Vec<(Side, String)>,
+    loads: Dict<u32>,
     drafts: Vec<(Side, String, u32)>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     axis_rails: Vec<(Vec<String>, u32)>,
@@ -101,14 +102,23 @@ impl<'a> Run<'a> {
     /// journey, as for trucks, since no box on the way holds a dump. A
     /// stack that turns back uses what it has left and pays the rest.
     fn off_map_bills(&self, order: &Value) -> Vec<(String, f64)> {
+        let (units, blocks) = self.off_map_way(order);
+        units.iter().map(|p| {
+            let trucks = self.off_map_trucks(&p.id, blocks).iter().fold(0., |n, t| n + t.1 - t.2);
+            (p.id.clone(), blocks * p.face.fuel_rate + trucks)
+        }).filter(|b| b.1 > 0.).collect()
+    }
+    /// The units that set out and the steps of fuel the way takes.
+    fn off_map_way(&self, order: &Value) -> (Vec<&'a Piece>, f64) {
         let mut stack = ids(&order["pieces"]);
         let mut i = 0;
         while i < stack.len() {
             stack.extend(self.v.pieces.values().filter(|p| p.attached_to.as_ref() == Some(&stack[i])).map(|p| p.id.clone()).collect::<Vec<_>>());
             i += 1;
         }
-        let units: Vec<&Piece> = unique(stack).iter().filter_map(|id| self.v.piece(id)).collect();
-        let Some(first) = units.first() else { return vec![] };
+        let v = self.v;
+        let units: Vec<&Piece> = unique(stack).iter().filter_map(|id| v.piece(id)).collect();
+        let Some(first) = units.first() else { return (vec![], 0.) };
         let cpa = units.iter().map(|p| p.cp_limit()).fold(f64::INFINITY, f64::min);
         let to = order["to"].as_str().unwrap_or("");
         let stages = match first.road() {
@@ -116,7 +126,16 @@ impl<'a> Run<'a> {
             Some(r) => (2. * r.done - data().journey(&r.from, &r.to, cpa)).max(0.),
             None => data().journey(first.off_map_box().unwrap_or("nofilia"), to, cpa),
         };
-        units.iter().map(|p| (p.id.clone(), self.blocks(0., cpa) * p.face.fuel_rate * stages)).filter(|b| b.1 > 0.).collect()
+        let blocks = self.blocks(0., cpa) * stages;
+        (units, blocks)
+    }
+    /// The trucks attached to a unit that go off the map with it: the fuel
+    /// each group needs and the part it has in its tanks.
+    fn off_map_trucks(&self, id: &str, blocks: f64) -> Vec<(String, f64, f64)> {
+        self.me().trucks.iter().filter(|t| t.with(id)).map(|t| {
+            let need = blocks * data().load(&t.class).fuel_rate * t.count;
+            (t.id.clone(), need, need.min(t.fuel))
+        }).collect()
     }
     /// What a stack off the map can pay: the dump of its box first, then
     /// the tanks, which are full on a unit that has not driven yet.
@@ -142,6 +161,11 @@ impl<'a> Run<'a> {
     }
     fn pay_off_map(&mut self, order: &Value) -> Res<()> {
         let bills = self.off_map_bills(order);
+        let (units, blocks) = self.off_map_way(order);
+        let tanks: Vec<_> = units.iter().flat_map(|p| self.off_map_trucks(&p.id, blocks)).collect();
+        for (id, _, tank) in tanks {
+            self.truck_mut(&id)?.fuel -= tank;
+        }
         let Some(first) = bills.first().and_then(|b| self.v.piece(&b.0)) else { return Ok(()) };
         let paid = if let Some(h) = first.hex() {
             self.burn(h, &bills, &ids(&order["pieces"]))
@@ -527,6 +551,11 @@ impl<'a> Run<'a> {
                 }
             }
             out.convoys.extend(on_road.into_iter().map(|(h, n)| (side, h, n.ceil() as u32)));
+            for t in &self.ledger.army(side).trucks {
+                if let Some(id) = t.attached.as_ref().filter(|id| v.piece(id).is_some()) {
+                    *out.loads.entry(id.clone()).or_default() += t.count.ceil() as u32;
+                }
+            }
             let mut waiting: Dict<f64> = Dict::new();
             for x in self.x.pools.iter().flat_map(|p| p.pool(side).stocks.iter()).filter(|x| !x.transit.yes() && on_map(&x.hex)) {
                 *waiting.entry(x.hex.clone()).or_default() += x.n;

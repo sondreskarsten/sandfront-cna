@@ -64,8 +64,10 @@ mod rommel;
 #[cfg(test)]
 mod scenarios;
 pub mod setup;
+pub mod sheet_notes;
 mod soak;
 mod spot_try;
+pub mod start_upgrades;
 pub mod state;
 mod supply;
 pub mod unattached;

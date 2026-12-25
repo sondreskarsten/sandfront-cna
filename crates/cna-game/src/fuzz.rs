@@ -204,6 +204,7 @@ mod tests {
                 to: other,
             },
             1 => Order::Detach { piece: own },
+            2 if rng.next_u32() & 1 == 0 => Order::UpgradeAtStart { piece: own },
             2 => Order::Reassign { piece: own },
             3 => Order::ShiftParent {
                 piece: own,

@@ -3671,10 +3671,7 @@
       "unit"
      ],
      "toe": [],
-     "arrives": {
-      "game_turn": 65,
-      "opstage": 3
-     },
+     "arrives": "deployed",
      "toe_mark": "N"
     },
     {
@@ -8981,7 +8978,7 @@
      "toe_mark": "N",
      "arrives": {
       "game_turn": 65,
-      "opstage": 1
+      "opstage": 3
      },
      "notes": [
       "d: Coloniale"

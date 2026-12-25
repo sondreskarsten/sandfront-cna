@@ -109,8 +109,12 @@ pub fn on_map(h: &str) -> bool {
     b.len() == 5 && (matches!(b[0], b'A'..=b'E') || b[0] == b'M') && b[1..].iter().all(u8::is_ascii_digit)
 }
 
+/// Where trucks stand that are with a unit in transit or in a box without
+/// a port (8.83, 8.98).
+pub const OFF_MAP: &str = "Off map";
+
 pub fn valid(h: &str) -> bool {
-    on_map(h) || h == "Tripoli" || h == "Tunisia"
+    on_map(h) || h == "Tripoli" || h == "Tunisia" || h == OFF_MAP
 }
 
 pub fn norm(h: &str) -> &str {

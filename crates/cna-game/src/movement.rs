@@ -422,6 +422,7 @@ impl GameState {
                 ),
             ));
         }
+        self.garrison_held(p)?;
         if p.status == Some(Status::InTraining) {
             return Err(Illegal::new(
                 "5.2",

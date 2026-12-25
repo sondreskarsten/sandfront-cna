@@ -403,6 +403,12 @@ pub fn view_for(
     if let Some(o) = viewer.and_then(|side| state.work_options(data, side)) {
         obj.insert("work_options".into(), o);
     }
+    if let Some(side) = viewer {
+        let upgrades = state.start_upgrades(data, side);
+        if !upgrades.is_empty() {
+            obj.insert("start_upgrades".into(), json!(upgrades));
+        }
+    }
     if let Some(o) = viewer.and_then(|side| state.station_options(data, side)) {
         obj.insert("station_options".into(), json!(o));
     }

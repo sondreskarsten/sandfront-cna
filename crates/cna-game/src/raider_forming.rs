@@ -105,8 +105,7 @@ impl GameState {
                 "{raider} is formed from a unit of its own nation (27.2b)"
             )));
         }
-        if !source_unit
-            .vehicle
+        if !crate::sheet_notes::recce_vehicle(data, source)
             .is_some_and(|v| values.formed_from_vehicle.contains(&v))
         {
             return Err(bad(format!(

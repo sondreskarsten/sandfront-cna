@@ -46,6 +46,7 @@ pub enum OffMapBox {
     Tripoli,
     Tunisia,
     Tripolitania,
+    Gabes,
     Malta,
     ItalySicily,
     Crete,

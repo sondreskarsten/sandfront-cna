@@ -686,10 +686,10 @@ impl<'a> Run<'a> {
             a.flight_size.set(Some(0.));
             Ok(())
         })));
-        if battlefield(current) && a.via().is_none() {
-            let via = current.to_owned();
+        if battlefield(current) && waypoints(a.via()).last() != Some(current) {
+            let via = waypoints(a.via()).chain([current]).collect::<Vec<_>>().join(" ");
             found.list.push(hex_only(Order::new(format!("via.{current}"), format!("Fly via {current}"),
-                "Set a waypoint, then choose a destination", move |_, air| {
+                "Add a waypoint, then choose another or a destination", move |_, air| {
                     let a = air.wing_mut(side);
                     a.via.set(Some(via));
                     a.target = None;
@@ -774,7 +774,7 @@ impl<'a> Run<'a> {
             return Ok(out);
         }
         if a.via().is_some() {
-            out.push(Order::new("direct", "Clear waypoint", "Resume direct flights", move |_, air| {
+            out.push(Order::new("direct", "Clear waypoints", "Resume direct flights", move |_, air| {
                 air.wing_mut(side).via.set(None);
                 Ok(())
             }));
@@ -840,7 +840,7 @@ impl<'a> Run<'a> {
                 continue;
             }
             let near = maltese(h) && maltese(&q.base);
-            if !strategic && near && !tags.has("friendly") || via.is_some_and(|v| q.base == v || h == v || !battlefield(h)) {
+            if !strategic && near && !tags.has("friendly") || via.is_some() && (waypoints(via).next() == Some(&q.base) || waypoints(via).last() == Some(h) || !battlefield(h)) {
                 continue;
             }
             let range = routed(&q.base, h, via);

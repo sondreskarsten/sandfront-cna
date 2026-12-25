@@ -163,12 +163,13 @@ export function nested(pieces: Piece[]): { piece: Piece; depth: number }[] {
   return out;
 }
 
-export const OFF_MAP_BOXES: OffMapBox[] = ["tripoli", "tunisia", "tripolitania", "malta", "italy-sicily", "crete"];
+export const OFF_MAP_BOXES: OffMapBox[] = ["tripoli", "tunisia", "tripolitania", "gabes", "malta", "italy-sicily", "crete"];
 
 export const BOX_NAMES: Record<OffMapBox, string> = {
   tripoli: "Tripoli",
   tunisia: "Tunisia",
   tripolitania: "Tripolitania",
+  gabes: "Gabes",
   malta: "Malta",
   "italy-sicily": "Italy and Sicily",
   crete: "Crete",

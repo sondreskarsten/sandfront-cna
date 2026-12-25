@@ -164,6 +164,7 @@ record!(Recruits {
     uid as "uid": f64, id as "id": String, n as "n": f64, hex as "hex": String, ready as "ready": f64,
     recipient as "recipient": Option<String>, ;
     transit as "transit": bool, fed as "fed": f64, drills as "drills": f64,
+    origin as "origin": String, way as "way": f64, carrier as "carrier": String,
 });
 record!(Draw { draws as "draws": Vec<f64>, infantry as "infantry": f64, due as "due": f64, ; });
 record!(Pool {

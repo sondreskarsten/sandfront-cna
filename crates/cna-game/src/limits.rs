@@ -87,6 +87,9 @@ impl GameState {
     ) -> Option<String> {
         let parent = &self.pieces[to];
         let unit = to.unit()?;
+        if Self::artillery_slots(&unit) == Some(5) {
+            return None;
+        }
         let nation = parent.nation?;
         let sheet = data.oa.unit(&unit);
         let keys: Vec<String> = if parent.kind == PieceKind::Hq {
@@ -96,7 +99,7 @@ impl GameState {
         } else {
             vec!["battalion".to_string()]
         };
-        let turn = u32::from(self.clock.game_turn);
+        let turn = self.chart_turn(to);
         let Some(row) = data.max_attachments.row(nation, &keys, turn) else {
             return Some(format!(
                 "{to} has no Maximum Attachment Chart row: its O/A notes govern (19.2)"
@@ -158,7 +161,12 @@ impl GameState {
             .iter()
             .filter(|q| q.equivalent == Some(Equivalent::Brigade) || q.kind == PieceKind::Hq)
             .count() as u32;
-        let units = extra.len() as u32 - companies.min(free) - brigades;
+        // Chart 19.5: beyond the free ones, three companies are a battalion.
+        let apart = row.free_company_equivalents.is_some();
+        let over = companies.saturating_sub(free);
+        let small = if free == 0 || apart { over } else { over.div_ceil(3) };
+        let legion = self.legion_battalions(data, &extra, piece, to);
+        let units = extra.len() as u32 - companies + small - brigades - legion;
         if !fits(row, brigades, units) {
             return Some(format!(
                 "{to} would carry {units} unit(s) and {brigades} brigade(s) beyond its \
@@ -168,9 +176,8 @@ impl GameState {
         }
         // A battle group's companies are outside its tank and infantry
         // battalions (19.72), not outside its artillery (sheet note 3).
-        let apart = row.free_company_equivalents.is_some();
         let count = |k: Kind| {
-            extra
+            let n = extra
                 .iter()
                 .filter(|q| self.attachment_kind(data, q) == k)
                 .filter(|q| {
@@ -178,7 +185,8 @@ impl GameState {
                         || k == Kind::Artillery
                         || q.equivalent != Some(Equivalent::Company)
                 })
-                .count() as u32
+                .count() as u32;
+            if k == Kind::Infantry { n - legion } else { n }
         };
         let combined = row.restriction_mode.as_deref() == Some("combined");
         let mut over = Vec::new();
@@ -349,6 +357,14 @@ impl GameState {
             .flatten()
             .map(|c| candidates[c].id.clone())
             .collect()
+    }
+
+    pub(crate) fn is_infantry(&self, data: &Data, p: &Piece) -> bool {
+        matches!(self.attachment_kind(data, p), Kind::Infantry | Kind::SupportInfantry)
+    }
+
+    pub(crate) fn artillery_unit(&self, data: &Data, p: &Piece) -> bool {
+        self.attachment_kind(data, p) == Kind::Artillery
     }
 
     fn attachment_kind(&self, data: &Data, p: &Piece) -> Kind {

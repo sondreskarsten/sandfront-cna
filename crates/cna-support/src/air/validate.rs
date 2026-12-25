@@ -74,7 +74,7 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
         }), "Invalid pilot selection")?;
     }
     let sheet = |g: &str| (g.len() == 1 || g.len() == 3) && matches!(g.as_bytes()[0], b'A'..=b'E') && g.bytes().skip(1).all(|b| b.is_ascii_digit());
-    ensure(a.via().is_none_or(battlefield) && a.grid().is_none_or(sheet), "Invalid route")?;
+    ensure(waypoints(a.via()).all(battlefield) && a.grid().is_none_or(sheet), "Invalid route")?;
     let size = a.flight_size();
     ensure(quantity(size) && size <= 18. && (size == 0. || a.target.is_some()), "Invalid flight size")?;
     let mut reserved = HashSet::new();
@@ -103,7 +103,7 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
         let ok = !o.missing && title(&o.mission).is_some() && quantity(o.count) && o.count + o.extra != 0. && o.count <= q.flying
             && quantity(o.extra) && o.extra <= 3. * q.qty && quantity(o.cargo)
             && (!o.night || matches!(o.mission.as_str(), "port" | "cap" | "escort" | "scramble" | "fort" | "workshop" | "road"))
-            && via.is_none_or(battlefield) && range.is_finite() && cargo_mission(&o.mission) == (o.cargo > 0.)
+            && waypoints(via).all(battlefield) && range.is_finite() && cargo_mission(&o.mission) == (o.cargo > 0.)
             && (o.mission != "transfer" || a.bases.contains_key(&o.h) && o.count == q.qty)
             && (!o.stay.yes() || (o.mission.starts_with("carry-") || o.mission == "airlift") && a.bases.contains_key(&o.h) && !o.night);
         ensure(ok && loadout(q, &o.mission, range, o.night).is_some(), "Invalid flight")?;

@@ -94,6 +94,26 @@ impl GameState {
         self.pieces.insert(id, guard);
     }
 
+    /// The 10 Italian prisoner points in a camp at Benghazi and their one
+    /// Commonwealth guard, printed at the start of Rommel's Arrival and the
+    /// campaigns that begin with it.
+    pub(crate) fn start_prisoners(&mut self, data: &Data) {
+        if !["rommels-arrival", "short-campaign-game", "desert-fox-campaign"].contains(&data.slug()) {
+            return;
+        }
+        let Some(hex) = data.map.place("benghazi").map(|p| p.hex.clone()) else { return };
+        let from = self
+            .pieces
+            .values()
+            .filter(|p| p.side == Side::Cw && p.kind == PieceKind::Combat && p.toe > 0)
+            .min_by_key(|p| (p.hex().and_then(|h| data.map.distance(h, &hex, 40)).unwrap_or(u32::MAX), p.id.clone()))
+            .map(|p| p.id.clone());
+        if let Some(from) = from {
+            *self.prisoners.entry(Side::Cw).or_default().entry(hex.clone()).or_default() += 10;
+            self.add_guard(&from, &hex);
+        }
+    }
+
     /// Turns the guard points of a game saved before guards were counters
     /// into counters, from a combat unit of their side.
     pub(crate) fn guards_from_points(&mut self) {

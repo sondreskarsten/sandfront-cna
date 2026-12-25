@@ -148,6 +148,7 @@
       const waiting=own.filter(p=>p.location?.pending);
       const q=v.motorisation_to_place?.[side]?.[0], w=v.work_options;
       meta.setup={pieces:waiting.length,works:w?.required_left||0};
+      for(const u of v.start_upgrades||[]) add('upgrade-'+u.piece,'Upgrade '+name(u.piece)+' · '+u.text,{'upgrade-at-start':{piece:u.piece}},11);
       if(w?.may_pass) pass('Finish setup without optional works',10);
       for(const p of waiting) {
         const hexes=parse(game.placements(p.id));
@@ -334,7 +335,7 @@
       const pace=p=>Math.min(p.kind==='hq'?Infinity:parseInt(p.pace??p.cpa)||0,...own.filter(q=>q.attached_to===p.id).map(pace));
       for(const p of own){
         const l=p.location||{}, from=l.box||(l.transit&&l.transit.from+' '+l.transit.to);
-        if(!unit(p) || p.attached_to || !['tripoli','tunisia','tripolitania'].includes(l.box) && !l.transit) continue;
+        if(!unit(p) || p.attached_to || !['tripoli','tunisia','tripolitania','gabes'].includes(l.box) && !l.transit) continue;
         const to=l.transit?.to||'nofilia';
         if(!valid({'move-off-map':{pieces:[p.id],to}})) continue;
         const key=from+' '+(pace(p)>=25?2:pace(p)>=15?1:0);
@@ -570,6 +571,7 @@
         if(onOrder) onOrder(side,order,response.ok);
         return true;
       }
+      for(const u of view.start_upgrades||[]) issue({'upgrade-at-start':{piece:u.piece}});
       // Own placements are the only projected values used by setupChoices.
       const workView={...view,pieces:{...view.pieces}};
       for(const p of Object.values(view.pieces)){

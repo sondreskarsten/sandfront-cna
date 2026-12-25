@@ -3065,8 +3065,7 @@
    "opstage": 1,
    "kind": "arrives",
    "units": [
-    "unit:cw:1-frstrs",
-    "unit:cw:1-marine"
+    "unit:cw:1-frstrs"
    ],
    "trucks": {
     "light": 2,
@@ -3076,9 +3075,6 @@
    "sources": [
     "CNA1979:4.43",
     "scan:p114"
-   ],
-   "notes": [
-    "1-marine: on its unit sheet for this date, not on the printed track"
    ]
   },
   {
@@ -3087,7 +3083,7 @@
    "opstage": 3,
    "kind": "arrives",
    "units": [
-    "unit:cw:1-fr-mtr-marine"
+    "unit:cw:1-marine"
    ],
    "trucks": {
     "light": 0,
@@ -4285,15 +4281,14 @@
    "units": [
     "unit:cw:152-inf-bde-hq",
     "unit:cw:153-inf-bde-hq",
-    "unit:cw:154-inf-bde-hq",
-    "unit:cw:11-rha"
+    "unit:cw:154-inf-bde-hq"
    ],
    "sources": [
     "CNA1979:4.43",
     "scan:p114"
    ],
    "notes": [
-    "11-rha: on its unit sheet for this date, not on the printed track"
+    "11-rha on its sheet for this date is the refitted regiment of the 1st Armored Division, not one more unit"
    ]
   },
   {

@@ -1142,6 +1142,7 @@
             picked={pickedPiece}
             hexes={placements}
             {workItem}
+            onupgrade={(piece) => act({ "upgrade-at-start": { piece } })}
             onwork={(item) => {
               picked = null;
               motorArmed = false;

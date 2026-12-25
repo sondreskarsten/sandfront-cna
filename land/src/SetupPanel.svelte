@@ -14,6 +14,7 @@
     workItem = null,
     onwork = () => {},
     onpass = () => {},
+    onupgrade = () => {},
     motorQuotas = [],
     motorArmed = false,
     motorPoints = $bindable(30),
@@ -25,6 +26,7 @@
     workItem?: WorkItem | null;
     onwork?: (item: WorkItem) => void;
     onpass?: () => void;
+    onupgrade?: (piece: string) => void;
     motorQuotas?: { hexes: HexId[]; points: number }[];
     motorArmed?: boolean;
     motorPoints?: number;
@@ -69,6 +71,18 @@
           {#if motorArmed}
             <span class="count">{new Set(motorQuotas.flatMap((q) => q.hexes)).size} hexes allowed. Click one to place them.</span>
           {/if}
+        </div>
+      {/if}
+      {#if view.start_upgrades?.length}
+        <div class="works" data-testid="start-upgrades">
+          <label class="where">Free upgrades before play
+            <select onchange={(e) => { const id = e.currentTarget.value; e.currentTarget.value = ""; if (id) onupgrade(id); }}>
+              <option value="">Choose a unit</option>
+              {#each view.start_upgrades as u (u.piece)}
+                <option value={u.piece}>{nameParts(label(view.pieces[u.piece]).long).text} · {u.text}</option>
+              {/each}
+            </select>
+          </label>
         </div>
       {/if}
       {#if view.work_options}

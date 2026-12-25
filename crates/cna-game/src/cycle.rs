@@ -119,7 +119,7 @@ impl GameState {
         if piece.kind == PieceKind::Raider {
             return true;
         }
-        if piece.garrison_of.as_ref() == Some(hex) {
+        if piece.garrison_of.as_ref() == Some(hex) || self.garrisons_matruh(data, piece, hex) {
             return true;
         }
         let major_city = data
@@ -206,9 +206,11 @@ impl GameState {
     }
 
     /// The size of what goes together by rail or between ports, in tenths of
-    /// a stacking point: a unit of none takes half a point there (54.5).
+    /// a stacking point: a unit of none takes half a point there, and a
+    /// truck point beyond the strength of those it is with a tenth (54.5).
     pub(crate) fn transport_tenths(&self, data: &Data, pieces: &[&Piece]) -> u32 {
         let mut whole: BTreeMap<&PieceId, u32> = BTreeMap::new();
+        let mut lorries: BTreeMap<&PieceId, (u32, u32)> = BTreeMap::new();
         for p in pieces {
             let head = p.hex().and_then(|hex| self.top_parent(p, hex)).unwrap_or(p);
             if matches!(head.kind, PieceKind::Combat | PieceKind::Hq) {
@@ -218,9 +220,13 @@ impl GameState {
                 };
                 let size = whole.entry(&head.id).or_default();
                 *size = sp.max(*size);
+                let with = lorries.entry(&head.id).or_default();
+                with.0 += self.support.loads.get(&p.id).copied().unwrap_or(0);
+                with.1 += p.toe;
             }
         }
-        whole.values().map(|sp| if *sp == 0 { 5 } else { 10 * sp }).sum()
+        let over: u32 = lorries.values().map(|(points, toe)| points.saturating_sub(*toe)).sum();
+        whole.values().map(|sp| if *sp == 0 { 5 } else { 10 * sp }).sum::<u32>() + over
     }
 
     /// The stacking points of a unit by itself, one level lower for a shell

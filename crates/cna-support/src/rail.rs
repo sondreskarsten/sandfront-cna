@@ -246,6 +246,7 @@ impl<'a> Run<'a> {
             if !cw && line.len() < 5 {
                 continue;
             }
+            self.rail_trucks(&line, list);
             let hubs: Vec<&String> = line.iter().filter(|h| s.dumps.contains_key(*h) && self.has_dump(h)).collect();
             if !cw {
                 for x in &hubs {
@@ -290,6 +291,32 @@ impl<'a> Run<'a> {
                         format!("Rail freight · {} of {} tons", num(n * weight), num(tons)), dest, -1., "Railway",
                         move |r| r.rail_freight(&from, &to, k, n)));
                 }
+            }
+        }
+    }
+    /// 8.72, 54.5: unattached truck points ride as units do, ten to a
+    /// stacking point and with no CP spent.
+    fn rail_trucks(&self, line: &Line, list: &mut Vec<crate::orders::Offer>) {
+        use crate::orders::Offer;
+        let s = self.me();
+        let sp = if self.side == Side::Cw { 2. } else { (self.rolling(line) / 900.).floor().min(2.) };
+        for t in s.trucks.iter().filter(|t| line.contains(&t.hex) && t.attached.is_none() && t.parked() && t.rider.is_none()) {
+            let n = t.count.min(10. * sp).floor();
+            if n < 1. || t.cp != 0. || t.moved.yes() {
+                continue;
+            }
+            for dest in line.iter().filter(|h| s.dumps.contains_key(*h) && self.has_dump(h) && self.rail_allowed(&t.hex, h)) {
+                let (id, from, to) = (t.id.clone(), t.hex.clone(), dest.clone());
+                list.push(Offer::new(format!("rail-trucks-{id}-{dest}"), format!("{} → {dest} · {} {} trucks", t.hex, num(n), t.class),
+                    "Rail movement of truck points · §54.5", dest, -1., "Railway", move |r| {
+                        let part = r.split(&id, n)?;
+                        let t = r.truck_mut(&part)?;
+                        t.hex.clone_from(&to);
+                        t.moved.set(true);
+                        r.send_troops(&from, &to);
+                        r.emit(format!("Railway · {} truck points from {from} to {to}.", num(n)));
+                        Ok(())
+                    }));
             }
         }
     }
