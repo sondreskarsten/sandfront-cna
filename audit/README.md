@@ -47,6 +47,12 @@ The entries above and the ledgers describe the reviewed release. These rows no l
 | 6:16:11 | §15.73, §15.82 | A one-hex retreat moves one hex, or costs 10% of the raw points. Probe C checks it. |
 | 6:30:41 | §16.16 | A patrol costs one ammunition and two fuel per point. Probe P9 checks it. |
 | 6:34:12 | §16.42 | A dummy tank formation costs ten stores. Probe P10 checks it. |
+| 4:28:14 | §35.27, §36.15 | An overrun field and the planes on it pass to the captor. The planes fly from the next game-turn. |
+| 4:27:17 | §38.33, §38.35 | Another squadron’s ground crew at the field refits planes without a crew, at +1 on the die. |
+| 6:45:49 | §27.41, §27.62 | A patrol enters the hex of Rommel, may be spotted there and then raids. Probe P11 checks it. |
+| 6:24:43, 6:25:00, 6:25:07 | §28.24 | Escaped prisoners walk to friends, lose 10% in a stage without water and return as untrained infantry after four game-turns. |
+| 6:49:38 | §27.84 | The SAS needs no stores or water for three stages after a flight. |
+| 3:41:20 | §30.35, §30.39 | Heavy and emplaced guns and the San Giorgio fire at ships. |
 
 The review did not name four more faults. They were found by reading the printed cases that no source file cites by number. A side whose roll on the morale table reads surrender now surrenders (§17.25, §17.26). Adjusted morale stays between -3 and +3 (§17.23). Defenders with parenthesized ratings alone are captured when three times their points attack and they lose 20% (§15.18). A probe by recce units alone loses 10 percentage points less (§15.95).
 

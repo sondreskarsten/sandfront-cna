@@ -11,7 +11,12 @@ impl<'a> Run<'a> {
         }
         let (mut restored, mut pending) = (0., 0.);
         let mut used: Vec<((String, bool), f64)> = vec![];
-        for i in 0..air.wing(side).squadrons.len() {
+        let (own, others): (Vec<usize>, Vec<usize>) = (0..air.wing(side).squadrons.len()).partition(|&i| {
+            let a = air.wing(side);
+            a.crewed(&a.squadrons[i])
+        });
+        let mut done: Vec<(usize, [f64; 2])> = vec![];
+        for i in own.into_iter().chain(others) {
             let a = air.wing(side);
             let q = &a.squadrons[i];
             if q.qty == 0. || strategic != (q.strategic == turn) {
@@ -22,40 +27,62 @@ impl<'a> Run<'a> {
             let key = (h.clone(), slot);
             let row = used.iter().position(|u| u.0 == key);
             let taken = row.map_or(0., |r| used[r].1);
-            if !b.open() || taken >= b.capacity || a.crew_works(q) {
+            if !b.open() || taken >= b.capacity {
                 continue;
             }
+            let spent = |j: usize| done.iter().find(|d| d.0 == j).map_or([0.; 2], |d| d.1);
+            let most = |j: usize| limits(&a.squadrons[j].nation, turn)[1];
+            let foreign = !a.crewed(q);
+            let crew = if foreign {
+                (0..a.squadrons.len()).find(|&j| {
+                    let c = &a.squadrons[j];
+                    a.crewed(c) && c.qty != 0. && c.base == h && a.station_slot(c) == Some(slot) && spent(j).iter().any(|&n| n < most(j))
+                })
+            } else {
+                Some(i)
+            };
+            let Some(crew) = crew else { continue };
+            let [mends, fills] = if foreign { spent(crew).map(|n| (most(crew) - n).max(0.)) } else { [f64::INFINITY; 2] };
             let share = taken + if maltese(&h) { q.qty / 18. } else { 1. };
             match row {
                 Some(r) => used[r].1 = share,
                 None => used.push((key, share)),
             }
+            let (waiting, dry) = (q.qty - q.ready, q.qty - q.fuelled);
+            let q = &a.squadrons[crew];
             if q.service.get() != Some(&now) {
                 let stores = if q.served.get() == Some(&turn) { 0. } else { 1. };
                 if !self.bill(side, &h, &[(Kind::Stores, stores), (Kind::Fuel, 1.), (Kind::Water, 1.)])? {
+                    let q = &air.wing(side).squadrons[i];
                     pending += q.qty - q.ready.min(q.fuelled).min(q.armed);
                     continue;
                 }
-                let q = &mut air.wing_mut(side).squadrons[i];
+                let q = &mut air.wing_mut(side).squadrons[crew];
                 q.served.set(turn);
                 q.service.set(now);
             }
             let before = self.aircraft_ready(air, &air.wing(side).squadrons[i]);
             let q = &mut air.wing_mut(side).squadrons[i];
-            if q.ready < q.qty {
+            let (mended, filled) = (waiting.min(mends), dry.min(fills));
+            match done.iter_mut().find(|d| d.0 == crew) {
+                Some(d) => d.1 = [d.1[0] + mended, d.1[1] + filled],
+                None => done.push((crew, [mended, filled])),
+            }
+            if mended > 0. {
                 if !self.bill(side, &h, &[(Kind::Stores, 1.)])? {
                     pending += q.qty - q.ready;
                     continue;
                 }
-                let n = self.roll()? + match q.nation.as_str() {
+                let n = self.roll()? + match q.make.get().unwrap_or(&q.nation).as_str() {
                     "it" => 2.,
                     "de" => 1.,
                     _ => 0.,
-                };
+                } + f64::from(u8::from(foreign));
                 let pct = charts().refit.iter().find(|r| r.0.is_some_and(|(low, high)| n >= low && n <= high)).map_or(0., |r| r.1);
-                q.ready += ((q.qty - q.ready) * pct / 100.).ceil();
+                q.ready += (mended * pct / 100.).ceil();
             }
-            while q.fuelled < q.qty {
+            let full = q.fuelled + filled;
+            while q.fuelled < full {
                 let fuel = q.fuel_debt.first().copied().filter(|&n| n != 0.).unwrap_or(q.fuel()[0].fuel);
                 if !self.bill(side, &h, &[(Kind::Fuel, fuel)])? {
                     break;
@@ -154,15 +181,15 @@ impl<'a> Run<'a> {
             }
         }
         for i in 0..a.squadrons.len() {
-            let q = &a.squadrons[i];
+            let q = &air.wing(side).squadrons[i];
             if q.qty == 0. || !battlefield(&q.base) {
                 continue;
             }
             let h = q.base.clone();
             if !self.troops(side.other(), &h).is_empty() {
-                self.occupy(a, &h);
+                self.occupy(air, side, &h);
             } else if self.v.sand(&h) {
-                let q = &mut a.squadrons[i];
+                let q = &mut air.wing_mut(side).squadrons[i];
                 q.ready -= (q.ready / 5.).ceil();
             }
         }

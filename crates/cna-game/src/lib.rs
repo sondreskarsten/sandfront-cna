@@ -15,6 +15,7 @@ pub mod command;
 mod captured;
 pub mod chariot_raid;
 pub mod clock;
+pub mod coast;
 pub mod combat;
 pub mod construction;
 mod convoy;

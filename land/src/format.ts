@@ -151,6 +151,10 @@ export function formatEvent(e: Event, name: Namer = plain): string {
     const {side,hex,kind,points,shift}=e["facility-barrage"]
     return `${sideName(side)} · ${points} barrage points at ${kind} in ${hex} · shift ${shift}.`
   }
+  if ("ship-shelled" in e) {
+    const d = e["ship-shelled"];
+    return `${sideName(d.side)} fire on ${name(d.target)}${d.firers === undefined ? "" : ` by ${list(d.firers, name)}`}: ${d.points} points, reading ${d.reading}: ${d.damage} gun ${d.damage === 1 ? "point" : "points"} of damage.`;
+  }
   if ("barrage-plotted" in e) {
     const d = e["barrage-plotted"];
     // The enemy's plot, online, comes without its fires (3.61).
@@ -210,6 +214,11 @@ export function formatEvent(e: Event, name: Namer = plain): string {
     const d = e["prisoners-escaped"];
     const parts = [d.rejoined ? `${d.rejoined} rejoin their side` : "", d.escapees ? `${d.escapees} wait there as escapees` : ""].filter(Boolean);
     return `${sideName(d.side)} prisoners escape in ${d.hex}: ${parts.join(", ")}.`;
+  }
+  if ("escapees-walked" in e) {
+    const d = e["escapees-walked"];
+    const thirst = d.lost ? ` ${d.lost} die of thirst.` : "";
+    return `${sideName(d.side)} escapees walk from ${d.from} to ${d.to}: ${d.points} ${d.rejoined ? "rejoin their side" : "are still on the way"}.${thirst}`;
   }
   if ("prisoners-freed" in e) return `${sideName(e["prisoners-freed"].side)} frees ${e["prisoners-freed"].points} of its men held prisoner in ${e["prisoners-freed"].hex}.`;
   if ("convoy-lanes-set" in e) {

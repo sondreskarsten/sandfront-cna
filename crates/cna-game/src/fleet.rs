@@ -634,6 +634,7 @@ impl GameState {
             return false;
         }
         self.blockship_may_fire(data)
+            || self.coast_may_fire(data)
             || self.fleet.keys().any(|id| {
                 let ship = &self.pieces[id];
                 self.pieces.values().any(|t| {

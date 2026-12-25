@@ -390,6 +390,8 @@ pub struct View {
     #[serde(deserialize_with = "or_default")]
     pub guards: Sides<Dict<f64>>,
     #[serde(deserialize_with = "or_default")]
+    pub escaped: Sides<f64>,
+    #[serde(deserialize_with = "or_default")]
     pub workers_rested: Vec<String>,
     #[serde(deserialize_with = "or_default")]
     pub repair_sites: Sides<Dict<String>>,

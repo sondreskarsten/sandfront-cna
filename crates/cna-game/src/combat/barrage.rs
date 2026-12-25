@@ -36,6 +36,7 @@ impl GameState {
             return;
         };
         let mut losses: Vec<(PieceId, u32)> = Vec::new();
+        let mut ship_losses: Vec<(PieceId, u32)> = Vec::new();
         for side in [phasing, phasing.other()] {
             // Key: the target, and the firing hex where fire is not pooled.
             // Ammunition (32.21): paid at the roll by each firer, as
@@ -52,14 +53,24 @@ impl GameState {
             let plan = self.plan_ammo(data, &firers, Role::Barrage, side == phasing);
             self.spend_ammo(plan.payments, events);
             self.ships_fired(&firers);
+            self.note_coast_fire(&plots);
+            ship_losses.extend(self.fire_at_ships(data, side, &plots, events));
             // A ship barrages alone (30.2x), keyed by its id.
             let mut pools: BTreeMap<(PieceId, Option<HexId>, Option<PieceId>), Pool> =
                 BTreeMap::new();
+            let mut shore = BTreeSet::new();
             for f in plots {
                 let firer = &self.pieces[&f.piece];
                 let Some(hex) = firer.hex().cloned() else {
                     continue;
                 };
+                if self.is_ship(&f.target) {
+                    if !firer.kind.is_vessel() {
+                        self.combat.barrage_involved.insert(f.piece.clone());
+                        shore.insert(hex);
+                    }
+                    continue;
+                }
                 if firer.kind.is_vessel() {
                     let pool = pools
                         .entry((f.target.clone(), None, Some(f.piece.clone())))
@@ -78,7 +89,7 @@ impl GameState {
                 pool.hexes.insert(hex);
                 pool.raw += raw;
             }
-            let mut firing_hexes = BTreeSet::new();
+            let mut firing_hexes = shore;
             let mut target_hexes = BTreeSet::new();
             for ((target, ..), pool) in pools {
                 if let Some((hex,kind))=self.site_target(side,&target) {
@@ -168,6 +179,11 @@ impl GameState {
             }
             for hex in target_hexes {
                 self.charge_combat_hex(&hex, NON_PHASING_CEILING, events);
+            }
+        }
+        for (id, n) in ship_losses {
+            if self.damage_ship(data, &id, n) {
+                events.push(Event::Eliminated { piece: id });
             }
         }
         for (id, n) in losses {

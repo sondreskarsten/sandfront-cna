@@ -193,6 +193,16 @@ pub enum Event {
         fires: Vec<Fire>,
     },
     /// A facility barrage, resolved on the air bombardment table after both plots open.
+    /// Fire from the shore at a ship (30.35, 30.39): `points` read as bomb
+    /// points on the Air Bombardment Table for `damage` gun points.
+    ShipShelled {
+        side: Side,
+        firers: Vec<PieceId>,
+        target: PieceId,
+        points: u32,
+        reading: u8,
+        damage: u32,
+    },
     FacilityBarrage {side:Side,hex:HexId,kind:String,points:u32,shift:i32},
     /// One barrage rolled (12.4x): the firers' points pooled against one
     /// target, after the terrain shift.
@@ -713,6 +723,16 @@ pub enum Event {
         hex: HexId,
         rejoined: u32,
         escapees: u32,
+    },
+    /// `side`'s escapees walked from `from` to `to` (28.24): `lost` died
+    /// of thirst, and the `points` left rejoined their side there or wait.
+    EscapeesWalked {
+        side: Side,
+        from: HexId,
+        to: HexId,
+        points: u32,
+        lost: u32,
+        rejoined: bool,
     },
     /// `side`'s units entered `hex` and freed `points` of their own men
     /// held prisoner there (28.24, 28.26).

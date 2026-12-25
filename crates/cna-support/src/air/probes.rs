@@ -262,3 +262,74 @@ fn p8_recovery_and_the_german_refit() {
     s.run(|r| r.with_air(|r, air| r.refit(air, Side::Axis, false))).unwrap();
     assert_eq!(s.air().axis.squadrons[0].ready, 10.);
 }
+
+/// §§35.17, 35.27, 36.15 and 38.33.
+#[test]
+fn p9_captured_planes_need_a_ground_crew_and_wait_a_game_turn() {
+    let mut s = Scene::new();
+    s.put(&[("tank", "tank")]);
+    let air = s.air();
+    air.axis.add_base(H, 6., false, 4.);
+    let i = air.axis.squadrons.iter().position(|q| q.model == BF109E as f64).unwrap();
+    air.axis.squadrons[i].base = H.into();
+    air.axis.squadrons[i].ready = 0.;
+    let planes = air.axis.squadrons[i].qty;
+    s.run(|r| r.with_air(|r, air| { r.occupy(air, Side::Axis, H); Ok(()) })).unwrap();
+    let air = s.air();
+    assert_eq!(air.axis.squadrons[i].qty, 0.);
+    assert_eq!(air.axis.bases[H].capacity, 0.);
+    assert_eq!((air.cw.bases[H].maximum, air.cw.bases[H].capacity), (6., 4.));
+    let prize = air.cw.squadrons.last().unwrap().clone();
+    assert_eq!((prize.nation.as_str(), prize.make.text(), prize.qty, prize.prize.num()), ("cw", "de", planes, 58.));
+    validate::validate_air(air).unwrap();
+    s.w.stage = 1.;
+    s.w.turn = 58.;
+    s.w.bare = false;
+    let kinds = [("ammo", 500.), ("fuel", 5000.), ("stores", 500.), ("water", 500.)];
+    let cargo = kinds.iter().map(|&(k, n)| (k.to_owned(), n)).collect();
+    s.run(|r| r.on(Side::Cw, |r| r.deposit(H, &cargo, &Default::default()))).unwrap();
+    s.air().cw.squadrons.retain(|q| q.id == prize.id);
+    s.run(|r| r.with_air(|r, air| r.refit(air, Side::Cw, false))).unwrap();
+    assert_eq!((s.host.thrown, s.air().cw.squadrons[0].ready), (0, 0.));
+    let crew = Squadron {
+        id: "C999".into(), nation: "cw".into(), model: HURRICANE as f64, base: H.into(), qty: 12., ready: 12., fuelled: 12.,
+        armed: 12., ..Squadron::default()
+    };
+    s.air().cw.squadrons.push(crew);
+    s.dice(&[1.]);
+    s.run(|r| r.with_air(|r, air| r.refit(air, Side::Cw, false))).unwrap();
+    assert_eq!(s.air().cw.squadrons[0].ready, (planes * 0.7).ceil());
+}
+
+/// §37.31 and §39.11 as corrected in 1979.
+#[test]
+fn p10_fields_in_major_cities_ignore_enemies_next_to_them() {
+    let mut s = Scene::new();
+    s.put(&[("tank", "tank")]);
+    let near = map().ids.iter().find(|h| direct(h, H) == 1. && battlefield(h)).unwrap();
+    assert!(s.run(|r| r.threat(Side::Axis, near)));
+    let city = map().ids.iter().find(|h| battlefield(h) && map().raw(h).is_some_and(|c| c.terrain == "major-city")).unwrap().to_string();
+    let next = map().ids.iter().find(|h| battlefield(h) && direct(h, &city) == 1.).unwrap();
+    s.v = view(json!({"tank": {"id": "tank", "nation": "cw", "side": "cw", "kind": "combat", "unit_type": "tank", "toe": 6, "location": {"hex": next}}}));
+    assert!(!s.run(|r| r.threat(Side::Axis, &city)));
+}
+
+/// §27.84: three stages of supply for the SAS brought by air.
+#[test]
+fn p11_the_sas_brought_by_air_is_in_supply_for_three_stages() {
+    let mut s = Scene::new();
+    s.w.side = Some(Side::Cw);
+    let mut p = json!({"id": "unit:cw:sas", "nation": "cw", "side": "cw", "kind": "combat", "unit_type": "infantry", "toe": 6, "location": {"hex": H}});
+    let board = |p: &serde_json::Value| View::read(json!({
+        "pieces": {"unit:cw:sas": p}, "weather": "normal", "initiative": "axis", "campaign_flights": {"unit:cw:sas": [57, 2, true]},
+    })).unwrap();
+    s.v = board(&p);
+    let fed = |s: &mut Scene, turn: f64, stage: f64| {
+        (s.w.turn, s.w.stage) = (turn, stage);
+        s.run(|r| r.v.pieces.values().any(|p| r.carried(p)))
+    };
+    assert_eq!([(57., 2.), (57., 3.), (58., 1.), (58., 2.)].map(|(t, n)| fed(&mut s, t, n)), [true, true, true, false]);
+    p["id"] = json!("unit:cw:other");
+    s.v = board(&p);
+    assert!(!fed(&mut s, 57., 2.));
+}

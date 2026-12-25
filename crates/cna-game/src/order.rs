@@ -250,7 +250,7 @@ pub enum Order {
         points: u32,
     },
     /// The phasing Commonwealth player's movement segment: LRDG `piece`,
-    /// next to Rommel's hex, spends 10 CP to raid him (27.6x).
+    /// in or next to Rommel's hex, enters it and spends 10 CP to raid him (27.6x).
     RaidRommel { piece: PieceId },
     /// The Commonwealth, while an OpStage's withdrawal row names a
     /// `pick` of `fills` units: `pieces` are the ones that go with it

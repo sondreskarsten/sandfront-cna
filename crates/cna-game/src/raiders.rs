@@ -112,10 +112,10 @@ impl GameState {
         fell
     }
 
-    /// `Order::RaidRommel` (27.6x): a Commonwealth raider next to
-    /// Rommel's hex in its movement segment spends 10 CP and rolls two
-    /// dice on the Raid on Rommel Table. The raider stays in its own hex:
-    /// no unit enters an enemy-held one (8.1x).
+    /// `Order::RaidRommel` (27.6x): a Commonwealth raider in or next to
+    /// Rommel's hex in its movement segment enters it (27.62), at the
+    /// risk of being spotted (27.41), spends 10 CP and rolls two dice on
+    /// the Raid on Rommel Table.
     pub(crate) fn raid_rommel(
         &mut self,
         data: &Data,
@@ -150,10 +150,10 @@ impl GameState {
         else {
             return Err(Illegal::new("27.61", "Rommel is not on the map"));
         };
-        if !data.map.adjacent(&at, &hex) {
+        if at != hex && !data.map.adjacent(&at, &hex) {
             return Err(Illegal::new(
                 "27.61",
-                format!("{id} at {at} is not next to Rommel's hex {hex}"),
+                format!("{id} at {at} is not in or next to Rommel's hex {hex}"),
             ));
         }
         let cap = raid_cap(data);
@@ -163,7 +163,20 @@ impl GameState {
                 format!("this scenario allows {cap} raid(s) on Rommel and all are made"),
             ));
         }
+        let entry = if at == hex {
+            Cp::ZERO
+        } else {
+            self.raid_entry(data, id, &at, &hex)?
+        };
+        self.raider_cap(std::slice::from_ref(id), entry + Cp::whole(RAID_CP))?;
         let mut events = Vec::new();
+        if at != hex {
+            self.charge(id, entry, false, &mut events);
+            self.pieces.get_mut(id).expect("checked").location = Location::Hex(hex.clone());
+            if self.spot_raiders(data, std::slice::from_ref(id), &hex, &mut events) {
+                return Ok(events);
+            }
+        }
         self.charge(id, Cp::whole(RAID_CP), false, &mut events);
         self.rommel_raids += 1;
         let roll = self.rng.d6() + self.rng.d6();
@@ -578,9 +591,9 @@ pub(crate) mod tests {
     }
 
     /// A Rommel stand-in at an Axis combat unit's hex (or alone in an
-    /// empty hex when `alone`), and a raider next to him.
+    /// empty hex when `alone`), and a raider with him.
     fn with_rommel(data: &Data, state: &mut GameState, alone: bool) -> (PieceId, PieceId) {
-        let (far, near) = approach(data, state);
+        let (_, near) = approach(data, state);
         let ax = data
             .map
             .neighbours(&near)
@@ -592,7 +605,7 @@ pub(crate) mod tests {
                     .any(|p| p.side == Side::Axis && p.kind == PieceKind::Combat)
             })
             .unwrap();
-        let (rommel_hex, raider_hex) = if alone { (near, far) } else { (ax, near) };
+        let rommel_hex = if alone { near } else { ax };
         let model = state
             .pieces
             .values()
@@ -605,10 +618,10 @@ pub(crate) mod tests {
         r.weapons.clear();
         r.equivalent = None;
         r.attached_to = None;
-        r.location = Location::Hex(rommel_hex);
+        r.location = Location::Hex(rommel_hex.clone());
         let rommel = r.id.clone();
         state.pieces.insert(rommel.clone(), r);
-        let id = raider(state, &raider_hex);
+        let id = raider(state, &rommel_hex);
         (rommel, id)
     }
 
@@ -660,6 +673,42 @@ pub(crate) mod tests {
             }
         }
         assert_eq!(seen.len(), 11, "every total from 2 to 12: {seen:?}");
+    }
+
+    #[test]
+    fn a_raider_next_to_rommel_pays_to_enter_and_may_be_spotted_27_41_27_62() {
+        let data = graziani();
+        let base = moving(&data, 3, Side::Cw);
+        let (far, near) = approach(&data, &base);
+        let (mut spotted, mut raided) = (0, 0);
+        for seed in 0..60 {
+            let mut s = base.clone();
+            s.rng = GameRng::new(seed);
+            let (_, id) = with_rommel(&data, &mut s, true);
+            assert_eq!(s.pieces[&id].hex(), Some(&near));
+            s.pieces.get_mut(&id).unwrap().location = Location::Hex(far.clone());
+            let entry = s.raid_entry(&data, &id, &far, &near).unwrap();
+            assert!(entry > Cp::ZERO);
+            let events = s
+                .apply(&data, Side::Cw, Order::RaidRommel { piece: id.clone() })
+                .unwrap();
+            let fell = events
+                .iter()
+                .any(|e| matches!(e, Event::RaiderSpotted { eliminated: true, .. }));
+            let went = events
+                .iter()
+                .any(|e| matches!(e, Event::RommelRaided { .. }));
+            assert_ne!(fell, went, "seed {seed}: {events:?}");
+            assert_eq!(s.rommel_raids, u32::from(went));
+            if went {
+                assert_eq!(s.pieces[&id].cp_spent, entry + Cp::whole(10));
+                raided += 1;
+            } else {
+                assert_eq!(s.pieces[&id].location, Location::Eliminated);
+                spotted += 1;
+            }
+        }
+        assert!(spotted > 0 && raided > 0, "{spotted} {raided}");
     }
 
     #[test]

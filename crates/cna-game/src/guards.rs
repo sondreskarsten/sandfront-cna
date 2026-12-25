@@ -15,7 +15,7 @@ use crate::piece::{PieceId, PieceKind};
 use crate::prisoners::{PRISONER_CPA, add, held, take};
 use crate::state::GameState;
 use cna_data::cp::Cp;
-use cna_data::map::HexId;
+use cna_data::map::{HexId, Settlement};
 use cna_data::scenario::Side;
 use cna_rules::movement::Mobility;
 use std::cmp::Reverse;
@@ -214,9 +214,8 @@ impl GameState {
         }
     }
 
-    /// Whether a combat unit of `side` stands within `cpa` of `from`, a
-    /// foot path that enters no enemy unit's hex nor an enemy-controlled
-    /// one without a friend in it (28.24, traced as 32.17's).
+    /// Whether a combat unit of `side` stands within `cpa` of `from` on
+    /// foot, enemy units and ZOC ignored (28.24).
     fn friends_within(&self, data: &Data, side: Side, from: &HexId, cpa: Cp) -> bool {
         let friends: BTreeSet<&HexId> = self
             .pieces
@@ -227,7 +226,7 @@ impl GameState {
         if friends.is_empty() {
             return false;
         }
-        let blocked = self.trace_blocked(data, side);
+        let blocked = BTreeSet::new();
         let mut best: BTreeMap<HexId, Cp> = BTreeMap::from([(from.clone(), Cp::ZERO)]);
         let mut queue = BinaryHeap::from([Reverse((Cp::ZERO, from.clone()))]);
         while let Some(Reverse((cp, at))) = queue.pop() {
@@ -250,6 +249,99 @@ impl GameState {
             }
         }
         false
+    }
+
+    /// In their side's truck convoy phase escapees walk up to 8 CP
+    /// towards the nearest friendly combat unit or major city they can
+    /// reach clear of the enemy, and rejoin on arrival (28.24). A group
+    /// that passes no settlement goes without water and loses 10 %,
+    /// rounded up.
+    pub(crate) fn walk_escapees(&mut self, data: &Data, side: Side, events: &mut Vec<Event>) {
+        let groups: Vec<(HexId, u32)> = self
+            .escapees
+            .get(&side)
+            .map(|m| m.iter().map(|(h, n)| (h.clone(), *n)).collect())
+            .unwrap_or_default();
+        if groups.is_empty() {
+            return;
+        }
+        let blocked = self.trace_blocked(data, side);
+        for (from, points) in groups {
+            let (path, rejoined) = self.way_home(data, side, &from, &blocked);
+            let watered = path
+                .iter()
+                .any(|h| data.map.hex(h).is_some_and(|h| h.settlement.is_some()));
+            let lost = if watered { 0 } else { points.div_ceil(10) };
+            let left = points - lost;
+            let to = path.last().expect("the start is on it").clone();
+            take(&mut self.escapees, side, &from, points);
+            if rejoined {
+                *self.escaped.entry(side).or_default() += left;
+            } else {
+                add(&mut self.escapees, side, &to, left);
+            }
+            events.push(Event::EscapeesWalked {
+                side,
+                from,
+                to,
+                points: left,
+                lost,
+                rejoined,
+            });
+        }
+    }
+
+    /// The hexes escapees walk this phase, from `from`, and whether they
+    /// end with friends.
+    fn way_home(
+        &self,
+        data: &Data,
+        side: Side,
+        from: &HexId,
+        blocked: &BTreeSet<HexId>,
+    ) -> (Vec<HexId>, bool) {
+        let home = |h: &HexId| {
+            self.friendly_combat_in(h, side, &[])
+                || data
+                    .map
+                    .hex(h)
+                    .is_some_and(|x| x.settlement == Some(Settlement::MajorCity))
+                    && self.holder(h) != Some(side.other())
+        };
+        let mut best: BTreeMap<HexId, (Cp, Option<HexId>)> =
+            BTreeMap::from([(from.clone(), (Cp::ZERO, None))]);
+        let mut queue = BinaryHeap::from([Reverse((Cp::ZERO, from.clone()))]);
+        while let Some(Reverse((cp, at))) = queue.pop() {
+            if best[&at].0 < cp {
+                continue;
+            }
+            if home(&at) {
+                let mut path = vec![at.clone()];
+                while let Some(back) = &best[path.last().expect("not empty")].1 {
+                    path.push(back.clone());
+                }
+                path.reverse();
+                let reach = path
+                    .iter()
+                    .take_while(|h| best[*h].0 <= Cp::whole(PRISONER_CPA))
+                    .count();
+                let arrives = reach == path.len();
+                path.truncate(reach);
+                return (path, arrives);
+            }
+            for n in data.map.neighbours(&at) {
+                let Some(c) = self.trace_step(data, Mobility::Foot, blocked, &at, &n) else {
+                    continue;
+                };
+                let next = cp + c;
+                if best.get(&n).is_some_and(|b| b.0 <= next) {
+                    continue;
+                }
+                best.insert(n.clone(), (next, Some(at.clone())));
+                queue.push(Reverse((next, n)));
+            }
+        }
+        (vec![from.clone()], false)
     }
 
     /// `pieces` entered `at`: where the enemy holds prisoners there with
@@ -430,6 +522,49 @@ mod tests {
         assert_eq!(state.prisoners[&Side::Cw], [(camp, 12)].into());
         assert_eq!(state.escapees[&Side::Axis], [(far, 6)].into());
         assert_eq!(state.escaped[&Side::Axis], 4);
+    }
+
+    #[test]
+    fn escapees_walk_to_friends_and_lose_a_tenth_without_water_28_24() {
+        let data = graziani();
+        let mut state = convoy_phase(&data);
+        let from = hex("E2020");
+        add(&mut state.escapees, Side::Axis, &from, 40);
+        let mut left = 40;
+        let mut at = from;
+        for _ in 0..200 {
+            let mut events = vec![];
+            state.walk_escapees(&data, Side::Axis, &mut events);
+            let [
+                Event::EscapeesWalked {
+                    from,
+                    to,
+                    points,
+                    lost,
+                    rejoined,
+                    ..
+                },
+            ] = &events[..]
+            else {
+                panic!("{events:?}")
+            };
+            assert_eq!(*from, at);
+            assert_eq!(points + lost, left);
+            assert!([0, left.div_ceil(10)].contains(lost));
+            left = *points;
+            if *rejoined {
+                assert_eq!(state.escaped.get(&Side::Axis), Some(&left));
+                assert!(state.escapees.is_empty());
+                return;
+            }
+            assert_ne!(to, from, "still on the way");
+            assert_eq!(held(&state.escapees, Side::Axis, to), left);
+            at = to.clone();
+            if left == 0 {
+                return;
+            }
+        }
+        panic!("never home");
     }
 
     #[test]

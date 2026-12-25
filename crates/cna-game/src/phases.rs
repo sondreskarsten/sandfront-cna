@@ -174,6 +174,7 @@ impl GameState {
                         self.marched.clear();
                         if let Some(side) = self.phasing() {
                             self.prisoners_off_map_on(data, side, events);
+                            self.walk_escapees(data, side, events);
                         }
                         self.combined || self.trucks_to_move() || self.prisoners_to_handle()
                     } =>
@@ -228,6 +229,7 @@ impl GameState {
         self.rail_runs.clear();
         self.rail_supply_way = None;
         self.blockship_fired = false;
+        self.coast_fire = Default::default();
         for p in self.pieces.values_mut() {
             if p.cp_spent == Cp::ZERO {
                 p.cohesion.rest();

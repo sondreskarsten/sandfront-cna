@@ -11,8 +11,8 @@ air,4:17:08,Missing,open,46.27,The flak owner does not choose the order of fire.
 air,4:18:14,Conflict,open,46.3,The same flak points fire at every group in full.
 air,4:19:11,Conflict,open,46.3,Kills and aborts are rolled apart; the chart reads one roll.
 air,4:24:50,Conflict,not a fault,41.9,The creator withdraws the claim.
-air,4:27:17,Missing,open,38.33,A ground unit cannot refit planes of another squadron.
-air,4:28:14,Missing,open,38.35,Planes taken on the ground are not used again.
+air,4:27:17,Missing,fixed,38.33,A crewed squadron at the same field refits planes without a crew at +1.
+air,4:28:14,Missing,fixed,38.35,Captured planes fly for their new owner from the next game-turn.
 air,4:29:08,Missing,outside,38.39,Optional rule.
 air,6:28:46,Conflict,open,54.43,Which convoy stage carries Axis rail freight is not printed.
 air,6:30:13,Conflict,fixed,16.11,Headquarters send their own light tanks on patrol.
@@ -27,9 +27,9 @@ air,6:34:32,Missing,open,16.45,The owner cannot report a false tank battalion.
 air,6:35:51,Conflict,open,38.32,"Strategic planes return at once, not in a common step."
 air,6:38:16,Missing,outside,,Roles inside a team.
 air,6:43:32,Conflict,not a fault,27.31,The unit is hidden as soon as it moves.
-air,6:45:49,Conflict,open,27.62,The raider must enter the hex of Rommel.
+air,6:45:49,Conflict,fixed,27.62,The raider pays to enter the hex and may be spotted first.
 air,6:47:29,Missing,outside,27.65,A joke rule about the family of the player.
-air,6:49:38,Missing,open,27.74,No free supply after a landing.
+air,6:49:38,Missing,open,27.72,"Layforce has no counter and no sea landing. The SAS has its three stages of supply after a flight (27.84)."
 air,6:53:04,Missing,outside,,Roles inside a team.
 air,6:57:43,Missing,outside,,Shared editing.
 creator-corrections,4:19:11,Conflict,open,46.3,Same as 4:19:11 in air.
@@ -66,8 +66,8 @@ land,6:22:03,Conflict,not a fault,15.84,The example reads the case in another wa
 land,6:24:09,Missing,not a fault,28.14,The camp marker is optional.
 land,6:24:34,Missing,open,28.22,Guards do not fight.
 land,6:24:43,Conflict,not a fault,28.17,The errata gives one guard for five prisoners.
-land,6:25:00,Missing,open,28.24,Escaped prisoners do not return as replacements.
-land,6:25:07,Missing,open,28.24,Escaped prisoners need no water and lose nothing.
+land,6:25:00,Missing,fixed,28.24,They return as untrained infantry after four game-turns.
+land,6:25:07,Missing,fixed,28.24,They lose 10% in a stage without water.
 land,6:25:46,Missing,open,28.24,Prisoners may be left in the desert.
 opening,0:34:15,Missing,outside,,A scenario made by players.
 opening,1:14:41,Missing,outside,,Messages inside a team.
@@ -101,6 +101,6 @@ organization,3:29:58,Conflict,outside,56.3,A house rule.
 organization,3:33:50,Conflict,not a fault,20.72,The errata gives one month.
 organization,3:35:18,Missing,open,30.17,The flak of the San Giorgio is not used.
 organization,3:37:12,Conflict,outside,30.17,A variant.
-organization,3:41:20,Missing,open,30.39,The San Giorgio does not fire at ships.
+organization,3:41:20,Missing,fixed,30.39,It fires at ships in its hex and across sea hexsides.
 organization,3:49:12,Conflict,open,30.4,The step in which the raid on Alexandria is resolved.
 organization,3:49:23,Conflict,open,30.44,The program shares the hits among the ships.

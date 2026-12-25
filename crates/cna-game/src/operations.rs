@@ -243,13 +243,7 @@ impl GameState {
             }
             let id=e.piece.unwrap();
             if e.kind=="ship" {
-                if let (Some(row),Some(record))=(crate::fleet::ship_row(data,&id),self.fleet.get_mut(&id)){
-                    record.damage=record.damage.saturating_add(e.amount).min(row.gun_rating);
-                    if record.damage>=row.gun_rating{
-                        self.fleet.remove(&id);
-                        self.pieces.get_mut(&id).unwrap().location=crate::piece::Location::Eliminated;
-                    }
-                }
+                self.damage_ship(data,&id,e.amount);
                 continue
             }
             if self.pieces[&id].hex().is_none(){continue}

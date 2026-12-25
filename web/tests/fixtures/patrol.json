@@ -180,6 +180,11 @@
       "unit:it:xi-libyan-bn"
     ]
   },
+  "coast_fire": {
+    "at_land": [
+      "unit:it:1st-libyan-artillery-regt"
+    ]
+  },
   "stage_record": {
     "fought": [
       "axis"
