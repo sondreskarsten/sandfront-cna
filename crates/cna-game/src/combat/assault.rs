@@ -2,7 +2,7 @@
 //! assaults in the phasing player's order; the must-attack rule (10.3x)
 //! as the step ends.
 
-use super::cp::{BAD_ATTACK_REFUND, NON_PHASING_CEILING, PHASING_CEILING};
+use super::cp::{BAD_ATTACK_REFUND, NON_PHASING_CEILING, PHASING_CEILING, assault_cp};
 use super::losses::Share;
 use super::strength::{Class, Kind, Part};
 use super::terrain::{all_crossing_shift, down_escarpment, hexside_shift};
@@ -851,7 +851,19 @@ impl GameState {
                 format!("{id} assaults {other}, which is not adjacent to {target}"),
             ));
         }
-        Ok(aimed.min(p.toe))
+        // Past its allowance a unit may add no more than a probe takes
+        // (8.17, 15.25, 18.23, 18.24).
+        let committed = a
+            .close_assault
+            .iter()
+            .filter(|al| al.target.as_ref() == Some(target))
+            .map(|al| al.points)
+            .sum::<u32>();
+        if self.may_spend_fighting(id, PHASING_CEILING).is_ok() {
+            return Ok(aimed.min(p.toe));
+        }
+        self.may_spend_fighting(id, assault_cp(committed + 1, p.toe))?;
+        Ok(aimed.min((p.toe.saturating_sub(1) / 2).saturating_sub(committed)))
     }
 
     /// As at assignment, the attackers must be able to pay for the

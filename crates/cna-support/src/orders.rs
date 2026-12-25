@@ -61,21 +61,21 @@ impl Serialize for Offer {
 type List = Vec<Offer>;
 
 #[derive(Clone, Copy)]
-enum Tank {
+pub(crate) enum Tank {
     Truck(usize),
     Wreck(usize),
     Vehicle(usize),
 }
 
-struct Salvage {
-    id: String,
-    owner: Side,
-    tank: Tank,
-    fuel: f64,
-    label: String,
+pub(crate) struct Salvage {
+    pub id: String,
+    pub owner: Side,
+    pub tank: Tank,
+    pub fuel: f64,
+    pub label: String,
 }
 
-fn numbers(list: impl IntoIterator<Item = f64>) -> Vec<f64> {
+pub(crate) fn numbers(list: impl IntoIterator<Item = f64>) -> Vec<f64> {
     let mut out: Vec<f64> = vec![];
     for n in list {
         if !out.contains(&n) {
@@ -113,7 +113,7 @@ impl<'a> Run<'a> {
     fn builder_free(&self, p: &Piece) -> bool {
         !self.me().builders.list().contains(&p.id) && !self.w.busy.contains(&p.id)
     }
-    fn left(&self, p: &Piece) -> f64 {
+    pub(crate) fn left(&self, p: &Piece) -> f64 {
         p.face.cpa - self.cp_used(p)
     }
 
@@ -137,7 +137,7 @@ impl<'a> Run<'a> {
         }
     }
 
-    fn salvage_fuel(&self, h: &str) -> Vec<Salvage> {
+    pub(crate) fn salvage_fuel(&self, h: &str) -> Vec<Salvage> {
         let mut out = vec![];
         let me = self.side;
         for owner in [Side::Axis, Side::Cw] {
@@ -160,7 +160,7 @@ impl<'a> Run<'a> {
         }
         out
     }
-    fn siphon(&mut self, owner: Side, tank: Tank, n: f64, charge: f64) {
+    pub(crate) fn siphon(&mut self, owner: Side, tank: Tank, n: f64, charge: f64) {
         let now = self.status();
         let s = self.ledger.army_mut(owner);
         let (cp, when) = match tank {
@@ -774,6 +774,16 @@ impl<'a> Run<'a> {
         out
     }
 
+    /// Truck points of this class that the other units of the formation in the
+    /// hex leave empty: points are assigned one by one, not by whole battalions
+    /// (§8.95, §54.2).
+    fn spare_seats(&self, above: &[String], h: &str, class: &str) -> f64 {
+        self.me().trucks.iter().filter(|t| t.hex == h && t.class == class).filter_map(|t| {
+            let q = t.rider.get().and_then(|id| self.v.piece(id))?;
+            self.above(q).iter().any(|id| above.contains(id)).then(|| t.count - q.toe / lift(q, class))
+        }).sum::<f64>().max(0.)
+    }
+
     fn mount_jobs(&self, h: &str, pieces: &[&Piece], list: &mut List) {
         let s = self.me();
         let trucks: Vec<&Truck> = s.trucks.iter()
@@ -802,7 +812,7 @@ impl<'a> Run<'a> {
                     continue;
                 }
                 let row = data().load(&t.class);
-                let n = (p.toe / lift(p, &t.class)).ceil();
+                let n = (p.toe / lift(p, &t.class) - self.spare_seats(&above, h, &t.class) - 1e-9).ceil().max(1.);
                 let allowance = if p.carriable == "gun" { row.cpa_guns } else { row.cpa_infantry };
                 if allowance == 0. || n > t.count {
                     continue;

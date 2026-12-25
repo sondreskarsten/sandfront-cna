@@ -3,6 +3,7 @@
 //! given, never against the other player's answer.
 
 use crate::blind::Named;
+use crate::combat::cp::{PHASING_CEILING, assault_cp};
 use crate::combat::strength::Kind;
 use crate::combat::terrain::anti_armour_ban;
 use crate::data::Data;
@@ -103,6 +104,9 @@ impl GameState {
         let p = self.own_piece(player, id, "12.2x")?;
         if self.raw_of(data, p, Kind::Barrage) == 0 {
             return Err(Illegal::new("12.0", format!("{id} has no barrage rating")));
+        }
+        if self.phasing() == Some(player) {
+            self.may_spend_fighting(id, PHASING_CEILING)?;
         }
         Ok(p)
     }
@@ -439,6 +443,10 @@ impl GameState {
                 if let Some(h) = &al.target {
                     self.assault_target(data, p, &from, h)?;
                 }
+            }
+            if phasing && !a.close_assault.is_empty() {
+                let most = a.close_assault.iter().map(|al| al.points).max();
+                self.may_spend_fighting(&a.piece, assault_cp(most.unwrap_or(0), p.toe))?;
             }
             // A unit released from reserve makes one assault at most for
             // the rest of the stage (18.23, 18.24).

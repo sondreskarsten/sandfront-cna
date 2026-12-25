@@ -607,6 +607,44 @@ test('§8.96 the trucks of a headquarters carry the units under it that stand in
     assert.equal(L.options(c).some(x=>x.id==='mount-i-'+s.trucks[0].id),able,hex+' '+hq)
   }
 })
+test('§§49.15 to 49.17 each unit of a stack runs on its own tank or on the fuel of the hex',()=>{
+  const tank=(id,extra)=>infantry(id,'C3919',{toe:3,cpa:'10',unit_type:'Tank Bn-Eq',...extra})
+  const paid=(tanks,dump,cp=5)=>{
+    const c=mock([tank('a'),tank('b')]),s=c.logistics.axis
+    c.phase='logistics';L.begin(c)
+    for(const id of ['a','b'])s.units[id].fuel=tanks[id]
+    if(dump)L.deposit(c,'C3919',{fuel:dump})
+    const moves=L.call(c,'land.affordable',[['a','b'],[{cp,path:['C3920']}]])
+    return moves.map(([,fuel])=>fuel)
+  }
+  const bill=L.movementCost(mock([tank('a')]),['a'],5)
+  assert.ok(bill>0)
+  assert.deepEqual(paid({a:bill,b:bill}),[2*bill])
+  assert.deepEqual(paid({a:2*bill,b:0}),[],'the tank of a cannot feed b')
+  assert.deepEqual(paid({a:bill,b:0},bill),[2*bill],'the dump feeds b')
+  assert.deepEqual(paid({a:bill,b:0},bill-1),[])
+  const c=mock([tank('a'),tank('b')]),s=c.logistics.axis
+  c.phase='logistics';L.begin(c)
+  Object.assign(s.units.a,{fuel:bill});Object.assign(s.units.b,{fuel:0})
+  L.deposit(c,'C3919',{fuel:bill+1})
+  const move=[{moved:{pieces:['a','b'],from:'C3919',to:'C3920',cost:5}}]
+  L.call(c,'land.settle',[{move:{pieces:['a','b'],path:['C3920']}},move,[]],c.view)
+  assert.equal(s.dumps.C3919?.fuel??0,0)
+  assert.equal(s.units.a.fuel,1)
+  assert.equal(s.units.b.fuel,0)
+})
+test('§§8.95 and 54.2 the battalions of a formation share truck points',()=>{
+  const c=mock([...['i','j','k'].map(id=>infantry(id,'C4020',{carriable:'infantry',attached_to:'div',toe:5})),
+    infantry('lone','C4020',{carriable:'infantry',toe:5}),
+    infantry('div','C4020',{kind:'hq',unit_type:'Division HQ',equivalent:'hq',toe:1})])
+  const s=c.logistics.axis
+  L.deposit(c,'C4020',{trucks:{heavy:11},water:50})
+  c.phase='logistics';L.begin(c)
+  const id=s.trucks[0].id
+  for(const unit of ['i','j','k','lone'])choose(c,'mount-'+unit+'-'+id)
+  const riding=unit=>s.trucks.find(t=>t.rider===unit).count
+  assert.deepEqual(['i','j','k','lone'].map(riding),[3,2,3,3])
+})
 test('§49.14 a tank holds fuel for the allowance of its own model',()=>{
   const c=mock([infantry('t','C4020',{nation:'it',unit_type:'Tank Bn-Eq',cpa:'30',pace:'25',toe:9,weapons:[{weapon:'CV33',points:9}]})])
   L.deposit(c,'C4020',{fuel:500,water:50})

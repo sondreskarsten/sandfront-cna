@@ -88,13 +88,13 @@ impl GameState {
             )));
         }
         if let Some((cap, case, why)) = self.voluntary_cap(id)
-            && p.cp_own_half() + Cp::whole(TRY_CP) > cap
+            && self.cap_spent(id) + Cp::whole(TRY_CP) > cap
         {
             return Err(Illegal::new(
                 case,
                 format!(
                     "{id} has spent {} and the try costs {TRY_CP}, past {cap}: {why}",
-                    p.cp_own_half()
+                    self.cap_spent(id)
                 ),
             ));
         }
