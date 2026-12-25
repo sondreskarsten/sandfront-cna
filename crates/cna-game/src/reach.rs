@@ -252,7 +252,7 @@ impl GameState {
                 .iter()
                 .filter_map(|id| {
                     self.voluntary_cap(id)
-                        .map(|(cap, _, _)| cap.saturating_sub(self.pieces[id].cp_own_half()))
+                        .map(|(cap, _, _)| cap.saturating_sub(self.cap_spent(id)))
                 })
                 .min(),
             Purpose::React
@@ -723,6 +723,9 @@ mod tests {
         let data = graziani();
         let mut state = moving(&data, 3, Side::Axis);
         state.stand_alone(&crate::movement::test_support::pid("unit:it:lxiil-tank-bn"));
+        for h in ["C3919", "C3920", "C4020", "C4120"] {
+            crate::movement::test_support::clear_road(&mut state, h);
+        }
         // LXII(L) tanks (CPA 25, their CV33s') at C3918: the move test pins 4½ CP to
         // C4120; the DP starts past 25 CP.
         let r = by_hex(

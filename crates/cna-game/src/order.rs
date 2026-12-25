@@ -2,7 +2,7 @@
 //! externally tagged in JSON, so a UI or a server sends the same thing a
 //! scripted game does. Later slices add the movement and combat orders.
 
-use crate::piece::PieceId;
+use crate::piece::{PieceId, Port};
 use cna_data::map::HexId;
 use cna_data::oa::UnitId;
 use cna_data::off_map::OffMapPlace;
@@ -208,6 +208,9 @@ pub enum Order {
     /// Phase E: the Commonwealth places `ship` at sea in `hex` for this
     /// OpStage (30.1x).
     Station { ship: PieceId, hex: HexId },
+    /// Phase E: `ship` spends this OpStage on the way to the other port,
+    /// Alexandria or Valletta (30.18).
+    Transfer { ship: PieceId, to: Port },
     /// Phase C, the Axis in a campaign game from July 1941, once a game:
     /// it notes secretly a chariot raid on Alexandria, made in the
     /// seventh OpStage after (30.4x).

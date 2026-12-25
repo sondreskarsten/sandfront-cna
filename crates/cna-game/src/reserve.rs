@@ -153,7 +153,6 @@ impl GameState {
     pub(crate) fn voluntary_cap(&self, id: &PieceId) -> Option<(Cp, &'static str, &'static str)> {
         let p = &self.pieces[id];
         let cpa = self.cpa(p)?;
-        let own = self.base_cpa(p)?;
         if let Some(&(t,s,drop))=self.theatre.flights.get(id)
             && (t,s)==(self.clock.game_turn,self.clock.stage) {
             if !drop {return Some((Cp::ZERO,"42.34","flown personnel cannot move"));}
@@ -164,16 +163,25 @@ impl GameState {
         if self.support.rationed.contains(id) && p.released!=Some(Reserve::II) {
             return Some((Cp::whole(cpa),"51.23","short supply prevents excess movement"));
         }
+        self.spending_cap(id)
+    }
+
+    /// The part of `voluntary_cap` that binds fighting as well as moving:
+    /// a unit released from reserve (18.23, 18.24) and a non-motorised
+    /// one (8.17).
+    pub(crate) fn spending_cap(&self, id: &PieceId) -> Option<(Cp, &'static str, &'static str)> {
+        let p = &self.pieces[id];
+        let cpa = self.cpa(p)?;
+        let own = self.base_cpa(p)?;
         match p.released {
             Some(Reserve::I) => Some((
                 Cp::whole(cpa),
                 "18.2x",
                 "released from Reserve I: it may not exceed its CPA this stage",
             )),
-            // Half the CPA rounded down; leg infantry (CPA 10 or less,
-            // 8.1x) gets 5 whatever its CPA (18.24).
+            // Half the CPA rounded down: 5 for infantry of CPA 10 (18.24).
             Some(Reserve::II) => Some((
-                Cp::whole(if own <= 10 { 5 } else { cpa / 2 }),
+                Cp::whole(cpa / 2),
                 "18.2x",
                 "released from Reserve II: it may not exceed half its CPA this stage",
             )),
@@ -184,6 +192,36 @@ impl GameState {
                 "a non-motorised unit may not go past 150 % of its CPA voluntarily",
             )),
             None => None,
+        }
+    }
+
+    /// What counts against `voluntary_cap`: the CP of the unit's own half,
+    /// and for a unit released from reserve, whose cap is its allowance,
+    /// those of the enemy's half too (6.14).
+    pub(crate) fn cap_spent(&self, id: &PieceId) -> Cp {
+        let p = &self.pieces[id];
+        if p.released.is_some() {
+            p.cp_spent
+        } else {
+            p.cp_own_half()
+        }
+    }
+
+    /// Whether the phasing unit `id` may still choose to spend `cost` in
+    /// this combat segment, what it was charged there already included
+    /// (8.17, 18.23, 18.24).
+    pub(crate) fn may_spend_fighting(&self, id: &PieceId, cost: Cp) -> Result<(), Illegal> {
+        let charged = self.combat.charged.get(id).copied().unwrap_or(Cp::ZERO);
+        let add = cost.saturating_sub(charged);
+        match self.spending_cap(id) {
+            Some((cap, case, why)) if self.cap_spent(id) + add > cap => Err(Illegal::new(
+                case,
+                format!(
+                    "{id} has spent {} and the fight costs {add}, past {cap}: {why}",
+                    self.cap_spent(id)
+                ),
+            )),
+            _ => Ok(()),
         }
     }
 }
@@ -443,7 +481,7 @@ mod tests {
     }
 
     #[test]
-    fn leg_infantry_out_of_reserve_two_has_five_cp_not_half_its_cpa() {
+    fn leg_infantry_out_of_reserve_two_has_half_its_cpa() {
         let data = graziani();
         let mut state = in_phase_f(&data);
         let rnf = pid("unit:cw:1-rnf");
@@ -459,15 +497,54 @@ mod tests {
         state
             .apply(&data, Side::Cw, release(&["unit:cw:1-rnf"]))
             .unwrap();
-        // 18.24: half the CPA rounded down, but 5 for leg infantry.
+        // 18.24: half the CPA rounded down; the printed 5 CP is for CPA 10.
         assert_eq!(
             state.voluntary_cap(&rnf),
             Some((
-                Cp::whole(5),
+                Cp::whole(4),
                 "18.2x",
                 "released from Reserve II: it may not exceed half its CPA this stage"
             ))
         );
+    }
+
+    #[test]
+    fn a_released_unit_counts_the_enemy_half_and_fights_within_its_cap() {
+        let data = graziani();
+        let mut state = in_phase_f(&data);
+        let hus = pid("unit:cw:11-hus");
+        let cpa = state.cpa(&state.pieces[&hus]).unwrap();
+        let p = state.pieces.get_mut(&hus).unwrap();
+        p.cp_spent = Cp::whole(cpa - 3);
+        p.cp_enemy_half = Cp::whole(cpa - 3);
+        assert_eq!(state.cap_spent(&hus), Cp::ZERO);
+        assert!(state.may_spend_fighting(&hus, Cp::whole(5)).is_ok());
+        // 18.23, 6.14: released from Reserve I, it has 3 CP left.
+        state.pieces.get_mut(&hus).unwrap().released = Some(Reserve::I);
+        assert_eq!(state.cap_spent(&hus), Cp::whole(cpa - 3));
+        assert!(state.may_spend_fighting(&hus, Cp::whole(3)).is_ok());
+        let err = state.may_spend_fighting(&hus, Cp::whole(5)).unwrap_err();
+        assert_eq!(err.case, "18.2x");
+        // 18.24: half its CPA out of Reserve II.
+        let p = state.pieces.get_mut(&hus).unwrap();
+        p.released = Some(Reserve::II);
+        p.cp_spent = Cp::whole(cpa / 2 - 2);
+        p.cp_enemy_half = Cp::ZERO;
+        assert!(state.may_spend_fighting(&hus, Cp::whole(2)).is_ok());
+        assert!(state.may_spend_fighting(&hus, Cp::whole(5)).is_err());
+    }
+
+    #[test]
+    fn foot_infantry_cannot_choose_to_fight_past_one_and_a_half_times_its_cpa() {
+        let data = graziani();
+        let mut state = in_phase_f(&data);
+        let rnf = pid("unit:cw:1-rnf");
+        // CPA 8 (8.17): 12 CP at most.
+        state.pieces.get_mut(&rnf).unwrap().cp_spent = Cp::whole(7);
+        assert!(state.may_spend_fighting(&rnf, Cp::whole(5)).is_ok());
+        state.pieces.get_mut(&rnf).unwrap().cp_spent = Cp::whole(8);
+        let err = state.may_spend_fighting(&rnf, Cp::whole(5)).unwrap_err();
+        assert_eq!(err.case, "8.1x");
     }
 
     #[test]

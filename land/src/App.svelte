@@ -1035,7 +1035,7 @@
           {/if}
           {#if view.raids?.length&&(!automatic||paused)}
             <section class="sf-dispatch" data-testid="raids">
-              <div class="sf-status"><div class="sf-status-title"><small>Desert raids</small><button onclick={()=>manual('27.5')}>§27.5 ↗</button></div></div>
+              <div class="sf-status"><div class="sf-status-title"><small>Raids and fuel</small><button onclick={()=>manual('27.5')}>§27.5 ↗</button></div></div>
               {#each view.raids as raid (raid.id)}
                 <div class="sf-command-row">
                   <button class="sf-issue" disabled={busy} data-raid={raid.id} onclick={()=>send({raid:raid.id})}>
@@ -1122,7 +1122,7 @@
               }
             }}
           />
-          <FleetPanel {view} bind:picked={shipPick} />
+          <FleetPanel {view} bind:picked={shipPick} transfer={(ship, to) => send({ transfer: { ship, to } })} />
           <WithdrawalPanel {view} onsend={send} />
           <SetupPanel
             {view}

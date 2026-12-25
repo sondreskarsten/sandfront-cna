@@ -8,6 +8,7 @@
 //! judge.
 
 use crate::combat::SealedStep;
+use crate::combat::cp::{PHASING_CEILING, PROBE_CP, assault_cp};
 use crate::combat::strength::Kind;
 use crate::data::Data;
 use crate::event::Illegal;
@@ -76,7 +77,9 @@ pub struct Firer {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Committer {
     pub piece: PieceId,
-    /// Its TOE: the most points both roles may take together (14.0).
+    /// Its TOE: the most points both roles may take together (14.0). For
+    /// a unit whose allowance leaves it a probe only, the most a probe
+    /// takes (15.25).
     pub points: u32,
     /// It has an anti-armour rating (14.0).
     pub anti_armour: bool,
@@ -269,6 +272,7 @@ impl GameState {
                                     .collect(),
                                 around
                                     .iter()
+                                    .filter(|_| self.may_spend_fighting(id, assault_cp(1, p.toe)).is_ok())
                                     .filter(|h| self.assault_target(data, p, from, h).is_ok())
                                     .cloned()
                                     .collect(),
@@ -281,7 +285,14 @@ impl GameState {
                             ammo,
                             ammo_short,
                             piece: (*id).clone(),
-                            points: p.toe,
+                            points: if phasing
+                                && self.may_spend_fighting(id, PHASING_CEILING).is_err()
+                                && self.may_spend_fighting(id, PROBE_CP).is_ok()
+                            {
+                                p.toe.saturating_sub(1) / 2
+                            } else {
+                                p.toe
+                            },
                             anti_armour,
                             anti_armour_targets,
                             close_assault_targets,

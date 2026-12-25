@@ -1039,6 +1039,7 @@ impl GameState {
                 },
             ) => self.tow(data, player, hex, weapon, *points, path),
             (None, Order::Station { ship, hex }) => self.station(data, player, ship, hex),
+            (None, Order::Transfer { ship, to }) => self.transfer_ship(data, player, ship, *to),
             (None, Order::PlanChariotRaid) => self.plan_chariot_raid(data, player),
             (None, Order::PlaceDummyTank { hex }) => self.place_dummy_tank(data, player, hex),
             (

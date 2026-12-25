@@ -187,7 +187,7 @@ impl<'a> Run<'a> {
             }
         };
         for p in v.pieces.values() {
-            if let Some(h) = ship_hex(p) && !maltese(h) && v.fleet.get(&p.id).is_some_and(|f| f.guns != 0.) {
+            if let Some(h) = ship_hex(p) && v.fleet.get(&p.id).is_some_and(|f| f.guns != 0.) {
                 add(h, if side == Side::Axis { "fleet" } else { "friendly" });
             }
             let Some(h) = p.land() else { continue };
@@ -251,7 +251,10 @@ impl<'a> Run<'a> {
 
     fn missions(&self, a: &Wing, h: &str, tags: &Tags) -> Vec<&'static str> {
         if maltese(h) {
-            return vec!["transfer"];
+            // Ships at Valletta are a target of land support like any others (41.34).
+            return if tags.has("fleet") { vec!["fleet", "torpedo", "escort", "suppress"] }
+                else if tags.has("friendly") { vec!["transfer", "cap", "scramble"] }
+                else { vec!["transfer"] };
         }
         let mut list = vec!["cap", "escort", "scramble"];
         let (major, level) = (self.major(h), self.level(h));
@@ -486,9 +489,6 @@ impl<'a> Run<'a> {
                     if b.capacity != 0. {
                         tags.add("base");
                     }
-                    if b.hex == "M0805" && !self.warships(&b.hex).is_empty() {
-                        tags.add("fleet");
-                    }
                     if !tags.0.is_empty() {
                         self.match_flights(air, &desk, &b.hex, &tags, Some(&mut found))?;
                     }
@@ -639,11 +639,9 @@ impl<'a> Run<'a> {
         let (side, strategic) = (self.side, desk.strategic);
         let a = air.wing(side);
         let kinds = if !strategic { self.missions(a, h, tags) } else if side == Side::Cw { vec!["escort"] } else {
+            // The strategic raid goes to the air facilities (44.21, 44.24).
             let mut list = if tags.has("base") { vec!["base"] } else { vec![] };
             list.extend(["cap", "suppress"]);
-            if tags.has("fleet") {
-                list.extend(["fleet", "torpedo"]);
-            }
             list
         };
         let (via, chosen, n) = (a.via(), a.flight_size(), a.orders.len());
@@ -658,7 +656,8 @@ impl<'a> Run<'a> {
             if strategic && if side == Side::Cw { !maltese(&q.base) } else { q.base == "Crete" } {
                 continue;
             }
-            if !strategic && maltese(h) && maltese(&q.base) || via.is_some_and(|v| q.base == v || h == v || !battlefield(h)) {
+            let near = maltese(h) && maltese(&q.base);
+            if !strategic && near && !tags.has("friendly") || via.is_some_and(|v| q.base == v || h == v || !battlefield(h)) {
                 continue;
             }
             let range = routed(&q.base, h, via);
@@ -678,7 +677,7 @@ impl<'a> Run<'a> {
                 if kind == "scramble" && a.orders.iter().any(|o| o.id == q.id && o.mission == "scramble")
                     || q.base == "Crete" && bombs(kind) && (desk.held_for_suez || guarded)
                     || kind == "escort" && battlefield(&q.base) && crete_bombs
-                    || kind == "transfer" && (q.flying != 0. || h == q.base || !a.bases.contains_key(h)
+                    || kind == "transfer" && (near || q.flying != 0. || h == q.base || !a.bases.contains_key(h)
                         || !a.may_post(i, h, self.w.group, self.w.turn) || !a.transfer_room(q, h))
                     || kind == "recon" && bombed || bombs(kind) && watched
                 {

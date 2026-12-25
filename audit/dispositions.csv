@@ -73,7 +73,7 @@ opening,0:34:15,Missing,outside,,A scenario made by players.
 opening,1:14:41,Missing,outside,,Messages inside a team.
 opening,1:18:00,Conflict,not a fault,60.2,The scenario gives the initiative.
 opening,1:18:25,Conflict,not a fault,7.1,The holder chooses who is player A.
-opening,1:30:15,Missing,open,41.3,Ships at Valletta are no target for land support.
+opening,1:30:15,Missing,fixed,41.34,Ships go to Valletta and back (30.18) and land support attacks them there.
 opening,1:38:05,Conflict,not a fault,20.72,The errata gives one month.
 opening,1:39:46,Conflict,open,20.7,The stage of production and landing is free.
 opening,1:41:16,Conflict,open,20.7,Orders are open each week.

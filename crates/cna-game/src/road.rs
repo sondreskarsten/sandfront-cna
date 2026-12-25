@@ -13,10 +13,10 @@ use std::borrow::Cow;
 const ROAD_SP: u32 = 5;
 
 impl GameState {
-    /// Whether the limit is played: in the combined campaign, whose
-    /// supply is not §32's (32.9).
+    /// Whether the limit is played: always but with the supply of §32,
+    /// which ignores it (32.9).
     fn road_limited(&self) -> bool {
-        self.combined && !self.modules.abstract_supply
+        !self.modules.abstract_supply
     }
 
     /// Whether the road or track in `to` is too full for the stack: the

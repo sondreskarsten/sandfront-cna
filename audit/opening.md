@@ -105,7 +105,7 @@ I reviewed English auto-caption cues 1–999, from 0:00:04 through 2:06:56. Repe
 | 1:28:55 | Specific mission assignment follows general designation, with convoy missions resolved later. | Partial | air-game.js assigns the mission and locks the role together. convoy-game.js retains the separate shipping procedure. |
 | 1:29:24 | A mission records its squadron, base, task and destination. | Match | air-game.js flight order records and squadron base identify all four, with lane numbers used at sea. |
 | 1:29:47 | Resolve Malta missions before attacking convoys. | Match | campaign.js enqueues strategic-air first, then production where active, then convoys. |
-| 1:30:02 | Strategic Malta attacks are limited to ground facilities and exclude ships in Valletta. | Partial | air-game.js lines 1472–1476 and 1545–1546 explicitly allow a fleet or torpedo order if an eligible ship is at M0805. The native fleet cannot normally reach that position. |
+| 1:30:02 | Strategic Malta attacks are limited to ground facilities and exclude ships in Valletta. | Match | The strategic raid offers only the air facilities (§44.21). Before 2026-12-25 it also offered an attack on ships at M0805. |
 | 1:30:15 | Land support can attack ships in Valletta. | Missing | air-game.js military excludes Maltese fleet locations from ordinary land-support targets. fleet.rs supplies no playable transfer to Valletta. Bombing a fleet elsewhere is a different case. |
 
 ## Supply chain and scheduling
