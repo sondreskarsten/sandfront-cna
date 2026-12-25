@@ -117,7 +117,14 @@ impl Command {
             if let Some(a) = before.filter(|a| a.game_turn != now.game_turn) {
                 self.push(Maintenance, a, both);
             }
-            if before.is_none() || now.stage == 1 {
+            // A scenario that starts in its third stage (61.2, 62.2) is past the
+            // stages before the first. Its next convoys and replacements are
+            // still planned before play (61.44, 62.47).
+            if before.is_none() && now.stage > 1 {
+                if self.production() { self.push(Production, now, both); }
+                self.push(Convoys, now, both);
+            }
+            if now.stage == 1 {
                 self.push(AirPlan, now, both);
                 self.push(StrategicAir, now, both);
                 if self.production() { self.push(Production, now, both); }
@@ -348,7 +355,6 @@ mod tests {
         assert_eq!(state.to_json().unwrap(), input);
         let frozen = state.clone();
         state.record_command(Side::Axis, "discharge-A", false).unwrap();
-        assert_eq!(state.command().unwrap().action_count(), 34);
-        assert_eq!(frozen.command().unwrap().action_count(), 33);
+        assert_eq!(state.command().unwrap().action_count(), frozen.command().unwrap().action_count() + 1);
     }
 }
