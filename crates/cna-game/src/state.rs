@@ -70,6 +70,17 @@ pub enum Pending {
         #[serde(default)]
         overrun: bool,
     },
+    /// The Axis may strike at the fleet in Alexandria this OpStage, or
+    /// keep the strike (32.73).
+    FleetStrike { side: Side },
+    /// The Axis spreads damage points over the ships in Alexandria
+    /// harbour (30.46, 32.74); `strike` when a strike may still follow.
+    HarbourDamage {
+        side: Side,
+        points: u32,
+        #[serde(default)]
+        strike: bool,
+    },
 }
 
 impl Pending {
@@ -79,6 +90,8 @@ impl Pending {
             | Pending::DeclareZoc { side, .. }
             | Pending::Reaction { side, .. }
             | Pending::RetreatBeforeAssault { side }
+            | Pending::FleetStrike { side }
+            | Pending::HarbourDamage { side, .. }
             | Pending::ForcedRetreat { side, .. } => *side,
             Pending::Sealed { waiting, .. } => waiting[0],
         }
@@ -270,9 +283,22 @@ pub struct Modules {
     /// over its ceiling may lose stacking points but never regain them.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub setup_stacking: bool,
+    /// The Axis chooses whether to strike at the fleet each OpStage and
+    /// spreads the damage in Alexandria harbour itself (30.46, 32.73,
+    /// 32.74). Off, the engine strikes when it may and lays the damage.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub harbour_choices: bool,
 }
 
 impl Modules {
+    /// Every module on but the Axis's choices over the harbour: a script
+    /// that passes through phase E is not stopped there.
+    #[cfg(test)]
+    pub(crate) const UNASKED: Modules = Modules {
+        harbour_choices: false,
+        ..Modules::ALL
+    };
+
     /// Every module on: what a new game of the app plays.
     pub const ALL: Modules = Modules {
         abstract_supply: true,
@@ -312,6 +338,7 @@ impl Modules {
         captured_wrecks: true,
         blind_barrage: true,
         setup_stacking: true,
+        harbour_choices: true,
     };
 
     pub(crate) fn is_default(&self) -> bool {
@@ -870,6 +897,14 @@ impl GameState {
                 "15.82",
                 format!("{side} must retreat {hexes} hexes: only Retreat or Pass"),
             ),
+            Pending::FleetStrike { side } => Illegal::new(
+                "32.73",
+                format!("{side} decides on a strike at the fleet: only StrikeFleet or Pass"),
+            ),
+            Pending::HarbourDamage { side, points, .. } => Illegal::new(
+                "30.46",
+                format!("{side} spreads {points} damage points: only SpreadHarbourDamage or Pass"),
+            ),
         })
     }
 
@@ -902,6 +937,27 @@ impl GameState {
             }
             (Some(Pending::SetUp { .. }), Order::Pass) => self.decline_works(data, player),
             (Some(Pending::SetUp { .. }), _) => Err(self.pending_refusal().expect("pending")),
+            (Some(Pending::FleetStrike { .. }), Order::StrikeFleet) => Ok(self.strike_as_ordered(data)),
+            (Some(Pending::FleetStrike { .. }), Order::Pass) => {
+                self.pending = None;
+                let mut events = Vec::new();
+                self.leave_fleet_phase(data, &mut events);
+                Ok(events)
+            }
+            (Some(Pending::HarbourDamage { .. }), Order::SpreadHarbourDamage { hits }) => {
+                self.spread_harbour_damage(data, hits.clone())
+            }
+            (Some(Pending::HarbourDamage { points, .. }), Order::Pass) => {
+                let hits = self.usual_spread(data, *points);
+                self.spread_harbour_damage(data, hits)
+            }
+            (Some(Pending::FleetStrike { .. } | Pending::HarbourDamage { .. }), _) => {
+                Err(self.pending_refusal().expect("pending"))
+            }
+            (None, Order::StrikeFleet) => Err(Illegal::new("32.73", "no strike at the fleet is offered")),
+            (None, Order::SpreadHarbourDamage { .. }) => {
+                Err(Illegal::new("30.46", "no damage points wait to be spread"))
+            }
             (Some(Pending::DeclareZoc { .. }), Order::DeclareZoc { exerting }) => {
                 self.declare_zoc(data, player, exerting)
             }

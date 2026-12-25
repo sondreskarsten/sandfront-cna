@@ -135,12 +135,15 @@ describe("attachmentOrder", () => {
     expect(attachmentOrder(v, v.pieces.hq)).toBeNull();
   });
 
-  it("offers nothing outside phase C and the movement segment, while something is pending, or for the other side", () => {
+  it("offers an assigned unit at any time, another only in phase C and the movement segment, and nothing while something is pending or to the other side (19.41)", () => {
     const pieces = { hq: { kind: "hq" as const }, bn: { parent: "hq", attached_to: "hq" } };
     expect(attachmentOrder(at(pieces, { phase: "organisation" }), at(pieces).pieces.bn)).toEqual({ detach: { piece: "bn" } });
-    for (const v of [at(pieces, { phase: "movement-combat", segment: "close-assault" }), at(pieces, moving, { reaction: {} })]) {
-      expect(attachmentOrder(v, v.pieces.bn)).toBeNull();
-    }
+    const assault = { phase: "movement-combat", segment: "close-assault" };
+    expect(attachmentOrder(at(pieces, assault), at(pieces).pieces.bn)).toEqual({ detach: { piece: "bn" } });
+    const lent = at({ ...pieces, bn: { attached_to: "hq" } }, assault);
+    expect(attachmentOrder(lent, lent.pieces.bn)).toBeNull();
+    const asked = at(pieces, moving, { reaction: {} });
+    expect(attachmentOrder(asked, asked.pieces.bn)).toBeNull();
     const enemy = at({ hq: { kind: "hq", side: "cw" }, bn: { side: "cw", parent: "hq", attached_to: "hq" } });
     expect(attachmentOrder(enemy, enemy.pieces.bn)).toBeNull();
   });

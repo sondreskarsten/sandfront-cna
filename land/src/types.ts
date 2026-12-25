@@ -152,7 +152,11 @@ export type Pending =
         raw: number;
         overrun: boolean;
       };
-    };
+    }
+  /** The Axis may strike at the fleet in Alexandria this OpStage, or keep the strike (32.73). */
+  | { "fleet-strike": { side: Side } }
+  /** The Axis spreads damage points over the ships in Alexandria harbour (30.46, 32.74). */
+  | { "harbour-damage": { side: Side; points: number; strike: boolean } };
 
 export interface Fire {
   piece: PieceId;
@@ -231,6 +235,10 @@ export type Order =
   | { patrol: { sources: [PieceId, number][]; target: HexId; exclude?: PieceId[] } }
   | { station: { ship: PieceId; hex: HexId } }
   | { transfer: { ship: PieceId; to: "alexandria" | "valletta" } }
+  /** Answers `fleet-strike`: a strike falls this OpStage (32.73). */
+  | "strike-fleet"
+  /** Answers `harbour-damage`: the points on each ship in harbour (30.46, 32.74). */
+  | { "spread-harbour-damage": { hits: Record<PieceId, number> } }
   /** Phase C, the Axis: note the chariot raid on Alexandria for the seventh OpStage after (30.41). */
   | "plan-chariot-raid"
   /** Phase C: note a dummy tank formation, secretly, in `hex` (16.4x). */
@@ -361,6 +369,7 @@ export type Event =
   /** The Axis's roll for its strikes on the fleet (32.72): its secret, sent to the Axis alone. */
   | { "fleet-strikes-rolled": { strikes: number } }
   /** An Axis strike on the ships in Alexandria (32.73, 32.74): gun points laid per ship, and those sunk. */
+  | { "harbour-damaged": { hits: Record<PieceId, number>; sunk?: PieceId[] } }
   | { "fleet-struck": { column: number; reading: number; damage: number; hits?: Record<PieceId, number>; sunk?: PieceId[] } }
   /** The Axis noted its chariot raid (30.41): its secret, sent to the Axis alone. */
   | { "chariot-raid-planned": { game_turn: number; stage: number } }
@@ -661,6 +670,8 @@ export interface View {
   battle_groups?: { group: PieceId; name: string | null }[];
   /** Phase C: the viewer's units whose O/A notes date a shift of parent to this month, and the parent each joins (null: independent); the engine judges attachment and slots (19.24). */
   parent_shifts?: { piece: PieceId; to: PieceId | null }[];
+  /** The viewer is to spread damage over Alexandria harbour: each ship's guns left, and the spread a pass takes (30.46). */
+  harbour?: { guns: Record<PieceId, number>; usual: Record<PieceId, number> };
   /** Phase C: the Axis viewer may plan its chariot raid now (30.41). */
   chariot_raid_plannable?: boolean;
   /** Phase C: the hexes the viewer may note a dummy tank formation in now (16.4x). */

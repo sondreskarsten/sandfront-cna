@@ -8,6 +8,7 @@ use cna_data::oa::UnitId;
 use cna_data::off_map::OffMapPlace;
 use cna_data::scenario::Side;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -225,6 +226,12 @@ pub enum Order {
     /// Phase E: `ship` spends this OpStage on the way to the other port,
     /// Alexandria or Valletta (30.18).
     Transfer { ship: PieceId, to: Port },
+    /// Answers `Pending::FleetStrike`: one of the Axis's strikes at the
+    /// fleet falls this OpStage (32.73). A pass keeps it.
+    StrikeFleet,
+    /// Answers `Pending::HarbourDamage`: the damage points on each ship in
+    /// Alexandria harbour (30.46, 32.74). A pass takes the usual spread.
+    SpreadHarbourDamage { hits: BTreeMap<PieceId, u32> },
     /// Phase C, the Axis in a campaign game from July 1941, once a game:
     /// it notes secretly a chariot raid on Alexandria, made in the
     /// seventh OpStage after (30.4x).

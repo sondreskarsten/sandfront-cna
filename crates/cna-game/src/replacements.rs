@@ -253,7 +253,7 @@ mod tests {
     #[test]
     fn a_unit_absorbs_repaired_points_in_its_hex_at_a_cp_per_two_19_61() {
         let data = graziani();
-        let (mut state, _, weapon) = organising(&data, Modules::ALL);
+        let (mut state, _, weapon) = organising(&data, Modules::UNASKED);
         // II(M)'s own regiment, brought to it from Bardia.
         let (tanks, hq) = (pid(TANKS), pid("unit:it:trivioli-2nd-regt-hq"));
         assert_eq!(state.pieces[&tanks].parent, hq.unit());
@@ -279,7 +279,7 @@ mod tests {
     #[test]
     fn only_points_waiting_in_the_unit_s_hex_and_only_in_phase_c_20_41() {
         let data = graziani();
-        let (mut state, _, weapon) = organising(&data, Modules::ALL);
+        let (mut state, _, weapon) = organising(&data, Modules::UNASKED);
         let err = state
             .apply(&data, Side::Axis, absorb(TANKS, &weapon, 4))
             .unwrap_err();
@@ -319,7 +319,7 @@ mod tests {
     #[test]
     fn never_above_printed_strength_19_61() {
         let data = graziani();
-        let (mut state, hex, weapon) = organising(&data, Modules::ALL);
+        let (mut state, hex, weapon) = organising(&data, Modules::UNASKED);
         let tanks = pid(TANKS);
         let ceiling = state.toe_ceiling(&data, &state.pieces[&tanks]);
         state.pieces.get_mut(&tanks).unwrap().toe = ceiling - 1;
@@ -333,7 +333,7 @@ mod tests {
     #[test]
     fn points_held_for_repair_keep_their_room_under_the_ceiling_19_61() {
         let data = graziani();
-        let (mut state, hex, weapon) = organising(&data, Modules::ALL);
+        let (mut state, hex, weapon) = organising(&data, Modules::UNASKED);
         let tanks = pid(TANKS);
         let ceiling = state.toe_ceiling(&data, &state.pieces[&tanks]);
         state.pieces.get_mut(&tanks).unwrap().toe = ceiling - 3;
@@ -363,7 +363,7 @@ mod tests {
     #[test]
     fn tank_points_do_not_rebuild_infantry_19_6x() {
         let data = graziani();
-        let (mut state, hex, weapon) = organising(&data, Modules::ALL);
+        let (mut state, hex, weapon) = organising(&data, Modules::UNASKED);
         let foot = state.pieces.values().find(|q| {
             q.side == Side::Axis
                 && q.kind == PieceKind::Combat

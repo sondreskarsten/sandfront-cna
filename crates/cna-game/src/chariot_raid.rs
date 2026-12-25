@@ -1,6 +1,7 @@
 //! The chariot raid (SPI 30.4x, cna `rules/90-special.md`, *Chariot
 //! raid*), behind the `chariot_raid` module (with `fleet`, whose ships it
-//! strikes). From July 1941, once in a campaign game, the Axis notes in
+//! strikes). From July 1941, once in a campaign game, or from December
+//! in Crusader (62.37), the Axis notes in
 //! phase C (`Order::PlanChariotRaid`) a raid by the 10th Light Flotilla's
 //! human torpedoes on Alexandria: its secret (30.41) until it is made.
 //!
@@ -10,8 +11,8 @@
 //! do, as phase E closes, before the strike. One die on the Chariot Raid
 //! Table (`chariot-raid.json`) gives how many dice to roll; their total
 //! is damage points on the ships in Alexandria, laid as a strike's are
-//! (`GameState::lay_harbour_damage`: the Axis's choice made by the
-//! engine). No supplies are spent. The dice come from a stream of the
+//! (`GameState::damage_harbour`: the Axis spreads them where it has a
+//! choice). No supplies are spent. The dice come from a stream of the
 //! fleet's own, seeded by the game and the OpStage, as the strikes' do.
 
 use crate::clock::Phase;
@@ -24,8 +25,11 @@ use serde::{Deserialize, Serialize};
 /// OpStages from the plan's to the raid's (30.41).
 pub const STAGES_TO_RAID: u32 = 7;
 
-/// The first month a raid may be planned (30.41): July 1941.
+/// The first month a raid may be made (30.41): July 1941.
 const FIRST_MONTH: (u32, u32) = (1941, 7);
+
+/// The first month of a raid in the Crusader scenario (62.37).
+const CRUSADER_MONTH: (u32, u32) = (1941, 12);
 
 /// The die stream's tag: the strikes use 1 and 2.
 const DICE_TAG: u64 = 3;
@@ -53,8 +57,9 @@ impl GameState {
         if !self.modules.chariot_raid || !self.modules.fleet {
             return bad("this game plays without the chariot raid".into());
         }
-        if !data.is_campaign() {
-            return bad("the chariot raid is made only in a campaign game".into());
+        let crusader = data.scenario.group == 3;
+        if !data.is_campaign() && !crusader {
+            return bad("the chariot raid is made only in a campaign game or in Crusader (62.37)".into());
         }
         if player != Side::Axis {
             return bad("only the Axis plans a chariot raid".into());
@@ -68,9 +73,10 @@ impl GameState {
         if self.chariot_raid.contains_key(&Side::Axis) {
             return bad("the chariot raid is made once a game".into());
         }
-        let week = data.calendar.week(u32::from(self.clock.game_turn));
-        if week.is_none_or(|w| (w.year, w.month) < FIRST_MONTH) {
-            return bad("no chariot raid before July 1941".into());
+        let raid = (ordinal(self.clock.game_turn, self.clock.stage) + STAGES_TO_RAID - 1) / 3;
+        let first = if crusader { CRUSADER_MONTH } else { FIRST_MONTH };
+        if data.calendar.week(raid).is_none_or(|w| (w.year, w.month) < first) {
+            return bad(format!("no chariot raid is made before {}/{}", first.1, first.0));
         }
         None
     }
@@ -122,7 +128,7 @@ impl GameState {
         let roll = dice.d6();
         let n = data.chariot_raid.damage_dice(roll);
         let damage: u32 = (0..n).map(|_| u32::from(dice.d6())).sum();
-        let (hits, sunk) = self.lay_harbour_damage(data, damage);
+        let (hits, sunk) = self.damage_harbour(data, damage, true);
         self.chariot_raid
             .insert(Side::Axis, Raid { made: true, ..raid });
         events.push(Event::ChariotRaid {
@@ -211,7 +217,7 @@ mod tests {
         let data = campaign(false);
         let mut state = at_phase_c(&data, on(), Side::Axis);
         assert!(!state.chariot_raid_plannable(&data, Side::Axis));
-        assert!(refusal(&mut state, &data, Side::Axis).contains("July 1941"));
+        assert!(refusal(&mut state, &data, Side::Axis).contains("before 7/1941"));
     }
 
     #[test]
@@ -320,6 +326,54 @@ mod tests {
         assert!(sunk.is_empty());
         assert_eq!(state.fleet[&ship("valiant")].damage, 4);
         assert!(state.chariot_raid[&Side::Axis].made);
+    }
+
+    #[test]
+    fn the_axis_spreads_the_damage_30_46() {
+        let data = campaign(true);
+        let mut state = at_phase_c(&data, Modules { harbour_choices: true, ..on() }, Side::Axis);
+        state.apply(&data, Side::Axis, Order::PlanChariotRaid).unwrap();
+        state.fleet_strikes.insert(Side::Axis, 0);
+        (state.clock.game_turn, state.clock.stage, state.clock.phase) = (3, 2, Phase::CwFleet);
+        state.fleet_phase_opens(&data, &mut Vec::new());
+        state.fleet_strikes.insert(Side::Axis, 0);
+        state.apply(&data, Side::Cw, Order::Pass).unwrap();
+        assert!(matches!(state.pending, Some(crate::state::Pending::HarbourDamage { points: 8, .. })));
+        assert_eq!(state.clock.phase, Phase::CwFleet);
+        let view = view_for(&state, &data, &Aliases::new([1; 32]), Some(Side::Axis), false).unwrap();
+        assert_eq!(view["harbour"]["guns"]["ship:cw:valiant"], 6);
+        let ship = |n: &str| crate::fleet::ship_id(n);
+        let mut spread = |hits: &[(&str, u32)]| {
+            let hits = hits.iter().map(|(n, x)| (ship(n), *x)).collect();
+            state.apply(&data, Side::Axis, Order::SpreadHarbourDamage { hits })
+        };
+        assert_eq!(spread(&[("valiant", 6)]).unwrap_err().case, "30.46");
+        assert_eq!(spread(&[("valiant", 7), ("dido", 1)]).unwrap_err().case, "30.46");
+        assert_eq!(spread(&[("barham", 6), ("dido", 2)]).unwrap_err().case, "30.46");
+        let events = spread(&[("valiant", 6), ("dido", 2)]).unwrap();
+        assert!(matches!(&events[0], Event::HarbourDamaged { sunk, .. } if sunk.len() == 2));
+        assert_ne!(state.clock.phase, Phase::CwFleet);
+        assert!(!state.fleet.contains_key(&ship("valiant")));
+    }
+
+    /// 62.37: in Crusader the flotilla raids, from December 1941.
+    #[test]
+    fn crusader_raids_from_december_1941_62_37() {
+        let data = Data::load("operation-crusader").unwrap();
+        let mut state = GameState::with_modules(&data, 7, on()).unwrap();
+        state.pending = None;
+        state.clock.phase = Phase::Organisation;
+        let mut plan = |game_turn, stage| {
+            state.clock.game_turn = game_turn;
+            state.clock.stage = stage;
+            state.chariot_raid_refusal(&data, Side::Axis).map(|e| e.reason)
+        };
+        assert!(plan(55, 3).unwrap().contains("12/1941"));
+        assert_eq!(plan(57, 3), None);
+        let data = Data::load("italian-campaign").unwrap();
+        assert!(!data.is_campaign(), "a shorter scenario, not a campaign game");
+        let data = Data::load("the-last-chance").unwrap();
+        assert_eq!(crate::raiders::raid_cap(&data), 0);
     }
 
     #[test]

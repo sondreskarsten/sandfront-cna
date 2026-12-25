@@ -10,7 +10,7 @@
 //! point for each whole Game-Turn (R-109: first OpStage to last) it is
 //! away, at most three points a unit over the game. Bringing it back
 //! puts it in Cairo as it left and costs two points; it may not be
-//! withdrawn again for 26 Game-Turns (six months). No schedule row
+//! withdrawn again for 24 Game-Turns (six months). No schedule row
 //! brings it back. Points are kept in halves.
 
 use crate::data::Data;
@@ -27,7 +27,7 @@ const CAP_HALVES: u32 = 6;
 const RETURN_HALVES: u32 = 4;
 /// Game-Turns after a return before the unit may go again (64.75: six
 /// months of weekly Game-Turns).
-const LOCKOUT_TURNS: u8 = 26;
+const LOCKOUT_TURNS: u8 = 24;
 
 /// One unit's voluntary withdrawals.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -543,7 +543,7 @@ mod tests {
     }
 
     #[test]
-    fn not_again_within_26_game_turns_and_the_cap_spans_the_game() {
+    fn not_again_within_24_game_turns_and_the_cap_spans_the_game() {
         let data = data();
         let mut state = game(&data);
         let id = battalion(&mut state, &data, cairo(&data));
@@ -551,10 +551,10 @@ mod tests {
         withdraw(&mut state, &data, &id).unwrap();
         state.clock.game_turn = gt + 5;
         state.return_withdrawn(&data, Side::Cw, &id).unwrap();
-        state.clock.game_turn = gt + 30;
+        state.clock.game_turn = gt + 28;
         let e = withdraw(&mut state, &data, &id).unwrap_err();
         assert!(e.to_string().contains("not again"), "{e}");
-        state.clock.game_turn = gt + 31;
+        state.clock.game_turn = gt + 29;
         withdraw(&mut state, &data, &id).unwrap();
         // Four halves banked; six weeks more reach only the cap of six.
         state.clock.game_turn = gt + 38;

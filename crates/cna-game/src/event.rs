@@ -421,6 +421,13 @@ pub enum Event {
     FleetStrikesRolled {
         strikes: u8,
     },
+    /// The Axis has spread damage points over the ships in Alexandria
+    /// harbour (30.46, 32.74).
+    HarbourDamaged {
+        hits: BTreeMap<PieceId, u32>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        sunk: Vec<PieceId>,
+    },
     /// An Axis strike on the ships in Alexandria (32.73, 32.74): the
     /// column die picked `column` (1 the leftmost) of the Air Bombardment
     /// Table, two dice read `reading` in it for `damage` gun points, laid

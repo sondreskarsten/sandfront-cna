@@ -42,8 +42,12 @@ pub(crate) fn is_zero(n: &u32) -> bool {
 }
 
 /// Raids on Rommel a scenario allows (27.64): four in a campaign game
-/// (cna's four, each named a campaign), one in any shorter scenario.
+/// (cna's four, each named a campaign), none at El Alamein (63.5), one in
+/// any other shorter scenario.
 pub(crate) fn raid_cap(data: &Data) -> u32 {
+    if data.scenario.group == 4 {
+        return 0;
+    }
     if data.is_campaign() { 4 } else { 1 }
 }
 

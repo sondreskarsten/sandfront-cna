@@ -383,6 +383,27 @@
       add('exert','Exert control from '+list(hexes),{'declare-zoc':{exerting:hexes}},3);
       add('decline','Exert no control',{'declare-zoc':{exerting:[]}});
     }
+    else if(pending?.['fleet-strike']){
+      add('strike','Strike the fleet in Alexandria','strike-fleet',4);
+      add('keep','Keep the strike for later','pass');
+    }
+    else if(pending?.['harbour-damage']){
+      const {points}=pending['harbour-damage'], {guns,usual}=v.harbour;
+      const words=hits=>list(Object.entries(hits).map(([id,n])=>n+' on '+name(id)));
+      const weakest=()=>{
+        const hits={}; let left=points;
+        for(const [id,n] of Object.entries(guns).sort((a,b)=>a[1]-b[1])){
+          const part=Math.min(left,n);
+          if(part) hits[id]=part;
+          left-=part;
+        }
+        return hits;
+      };
+      add('damage-usual','Damage '+words(usual),{'spread-harbour-damage':{hits:usual}},4);
+      add('damage-weakest','Damage '+words(weakest()),{'spread-harbour-damage':{hits:weakest()}});
+      for(const [id] of Object.entries(guns).filter(([,n])=>n>=points).slice(0,6))
+        add('damage-'+id,'Damage '+words({[id]:points}),{'spread-harbour-damage':{hits:{[id]:points}}});
+    }
     else if(pending?.['forced-retreat']) retreat(pending['forced-retreat']);
     else if(pending?.reaction) movement('react');
     else if(pending?.['retreat-before-assault']) movement('retreat-before-assault');

@@ -295,6 +295,7 @@ fn seen(state: &GameState, event: &Event) -> Seen {
         // 30.3x: the damage shows on the Commonwealth's own counters, and
         // the Axis, who struck, sees what it did; the count left is not in it.
         | E::FleetStruck { .. }
+        | E::HarbourDamaged { .. }
         | E::ChariotRaid { .. }
         | E::ShipRepaired { .. }
         | E::MovedOffMap { .. }

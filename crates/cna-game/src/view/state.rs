@@ -224,7 +224,8 @@ const COMBAT_FILTERS: &[&str] = &[
 /// phase C `raider_formings`, the viewer's raiders it may form (27.13),
 /// and `parent_shifts`, its units' historical shifts of parent dated
 /// this month (19.24), and `chariot_raid_plannable` when the viewer may
-/// plan the chariot raid (30.41), and `dummy_tank_options`, the hexes
+/// plan the chariot raid (30.41), and `harbour`, the ships damage may fall
+/// on with their guns while the viewer is to spread it (30.46), and `dummy_tank_options`, the hexes
 /// it may note a dummy tank formation in (16.4x), and, whenever the Commonwealth viewer
 /// is to act in an OpStage whose withdrawal has a `pick`,
 /// `withdrawal_pick_options`, the picks it may make (20.82),
@@ -307,6 +308,16 @@ pub fn view_for(
         .collect();
     if !shifts.is_empty() {
         obj.insert("parent_shifts".into(), json!(shifts));
+    }
+    // Damage on Alexandria harbour: the ships it may fall on, their guns
+    // left, and the spread a pass takes (30.46, 32.74).
+    if let Some(Pending::HarbourDamage { side, points, .. }) = &state.pending
+        && viewer == Some(*side)
+    {
+        obj.insert(
+            "harbour".into(),
+            json!({ "guns": state.harbour_guns(data), "usual": state.usual_spread(data, *points) }),
+        );
     }
     // Phase C: the Axis viewer may plan its chariot raid (30.41).
     if viewer.is_some_and(|side| state.chariot_raid_plannable(data, side)) {
