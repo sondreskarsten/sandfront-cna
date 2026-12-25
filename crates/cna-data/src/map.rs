@@ -111,6 +111,24 @@ impl Terrain {
     }
 }
 
+/// Coastal land that `hexes.json` lists as sea. The printed roads and tracks
+/// run through all but C4907, which is one of the four land hexes next to
+/// Tobruk (63.75). Terrain as read from the scanned sheets.
+pub const SHORE: [(&str, Terrain); 12] = [
+    ("A1913", Terrain::Clear),
+    ("A5230", Terrain::Clear),
+    ("B5601", Terrain::HeavyVegetation),
+    ("B5703", Terrain::Clear),
+    ("B5804", Terrain::Clear),
+    ("C4906", Terrain::Clear),
+    ("C4907", Terrain::Clear),
+    ("D3616", Terrain::Rough),
+    ("E3102", Terrain::SaltMarsh),
+    ("E3106", Terrain::Clear),
+    ("E3410", Terrain::Clear),
+    ("E3717", Terrain::Delta),
+];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Settlement {
@@ -127,6 +145,16 @@ pub struct Hex {
     pub terrain: Terrain,
     pub settlement: Option<Settlement>,
     pub coastal: bool,
+    /// One of `SHORE`: land, with sea enough in the hex for ships.
+    #[serde(default)]
+    pub shore: bool,
+}
+
+impl Hex {
+    /// Whether ships sail through the hex.
+    pub fn sails(&self) -> bool {
+        self.terrain == Terrain::Sea || self.shore
+    }
 }
 
 /// One map sheet's extent and stagger, from `sheets.json`.
@@ -207,9 +235,8 @@ impl Hexside {
     }
 
     /// True when a move from `from` to `to` goes up the slope or
-    /// escarpment: `to` is the recorded `up` hex. Two sheet-B records
-    /// (B1705|B1706, B1706|B1805) still carry a slope and no `up`; those
-    /// climb both ways until cna reads them.
+    /// escarpment: `to` is the recorded `up` hex. One without an `up`
+    /// would climb both ways; the map has none left.
     pub fn climbs(&self, from: &HexId, to: &HexId) -> bool {
         match &self.up {
             Some(u) => u == to && u != from,
@@ -388,7 +415,10 @@ impl Map {
     pub fn load_from(src: &dyn Source) -> Result<Map> {
         let sheets = read_json::<SheetsFile>(src, "sheets.json")?.sheets;
         let mut hexes = BTreeMap::new();
-        for h in read_json::<HexesFile>(src, "hexes.json")?.hexes {
+        for mut h in read_json::<HexesFile>(src, "hexes.json")?.hexes {
+            if let Some((_, land)) = SHORE.iter().find(|(id, _)| *id == h.id.as_str()) {
+                (h.terrain, h.coastal, h.shore) = (*land, true, true);
+            }
             if !sheets.contains_key(&h.sheet) {
                 bail!("{}: sheet {} is not in sheets.json", h.id, h.sheet);
             }
@@ -886,11 +916,9 @@ mod tests {
     }
 
     #[test]
-    fn only_two_sheet_b_slopes_still_climb_both_ways() {
-        // hexsides.json still records no up for two sheet-B slopes
-        // (B1705|B1706 and B1706|B1805); the engine climbs those both
-        // ways until cna reads them. Every other graded hexside climbs
-        // one way only.
+    fn every_slope_and_escarpment_climbs_one_way() {
+        // B1706 is the upper hex of all its slopes, B1705|B1706 and
+        // B1706|B1805 as well.
         let m = map();
         let mut unknown = Vec::new();
         for (a, b, hs) in m.hexsides() {
@@ -905,7 +933,7 @@ mod tests {
                 (false, _) => assert_eq!(ways, 0, "{a}|{b}"),
             }
         }
-        assert_eq!(unknown, ["B1705|B1706", "B1706|B1805"]);
+        assert!(unknown.is_empty(), "{unknown:?}");
     }
 
     #[test]

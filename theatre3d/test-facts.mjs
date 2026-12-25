@@ -94,7 +94,7 @@ for(const {id,sheet} of hexes){
   marked+=count
 }
 assert.deepEqual({marked,rim,joined,oneSided,unknown,malta},
-  {marked:8597,rim:990,joined:718,oneSided:16,unknown:4,malta:316})
+  {marked:8597,rim:990,joined:718,oneSided:16,unknown:0,malta:316})
 assert.deepEqual(directions('E0000'),[])
 for(const [u,v] of [[0,0],[1,1],[NaN,.5],[.25,Infinity],[-1,0],[.05,.155]])assert.equal(pickHex(u,v),null)
 assert.match(describe('A3233',4),/Track/)

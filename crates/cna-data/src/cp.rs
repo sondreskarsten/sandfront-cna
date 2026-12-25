@@ -17,6 +17,10 @@ impl Cp {
     pub const ZERO: Cp = Cp(0);
     pub const HALF: Cp = Cp(1);
 
+    pub fn is_zero(&self) -> bool {
+        *self == Cp::ZERO
+    }
+
     pub const fn whole(n: u32) -> Cp {
         Cp(n * 2)
     }

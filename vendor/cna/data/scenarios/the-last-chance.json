@@ -55,10 +55,10 @@
       "of": "C4807",
       "hexes": 1
      },
-     "constraint": "every land hex next to Tobruk (C4707, C4708, C4806), one level each; 63.75's 'four' is three on the map (R-158)"
+     "constraint": "every land hex next to Tobruk (C4707, C4708, C4806, C4907), one level each (63.75)"
     },
     "level": 1,
-    "count": 3
+    "count": 4
    },
    {
     "placement": {

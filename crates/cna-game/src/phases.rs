@@ -149,6 +149,10 @@ impl GameState {
                     return;
                 }
                 Phase::MovementCombat => {
+                    for p in self.pieces.values_mut() {
+                        p.phase_cp = Cp::ZERO;
+                        p.storm_cp = Cp::ZERO;
+                    }
                     events.push(Event::PhaseStarted { clock });
                     self.open_movement_segment(data, events);
                     return;
@@ -248,6 +252,8 @@ impl GameState {
             p.escorted = false;
             p.breakdown_halves = 0;
             p.breakdown_checked = None;
+            p.phase_cp = Cp::ZERO;
+            p.storm_cp = Cp::ZERO;
             p.fuelled_over = false;
             p.engaged = false;
         }

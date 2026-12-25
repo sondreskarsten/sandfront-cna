@@ -88,7 +88,8 @@ impl Net {
         let f = edge.features;
         let on = |bit: u16| f & bit != 0;
         let sheet = m.ids[edge.to].as_bytes()[0];
-        let (wet, sandy) = (self.rain.contains(&sheet), self.sand.contains(&sheet));
+        // A sandstorm spares the delta (§29.41).
+        let (wet, sandy) = (self.rain.contains(&sheet), self.sand.contains(&sheet) && b.terrain != "delta");
         let through = on(RAILROAD) && !self.closed.contains(&from) && !self.closed.contains(&edge.to);
         let paved = on(ROAD) || self.paved(from, edge.to);
         let road = paved && !self.damaged.contains(&from) && !self.damaged.contains(&edge.to);
@@ -99,48 +100,42 @@ impl Net {
             || !light && !road && !track && near("salt-marsh")
             || !road && !through && (on(MAJOR_RIVER) || wet && on(MINOR_RIVER))
             || wet && !road && on(WADI)
+            || on(ESCARPMENT) && (edge.up || !road && !track)
         {
             return None;
         }
-        if road && !wet {
-            return Some(Cost { cp: if sandy { 1. } else { 0.5 }, bp: 0.5, sandy });
-        }
-        let ground = data().ground.get(&b.terrain);
-        let mut cp = if track { 2. } else { ground.map_or(2., |g| g.cp) };
-        let mut bp = ground.map_or(0., |g| g.breakdown);
+        let dry = road && !wet;
+        // §8.37: a track halves the terrain and the hexsides, but not the way
+        // down an escarpment. Swamp has the road's price by rail, and by a wet
+        // road that of a track through clear ground.
+        let half = if track && !dry { 0.5 } else { 1. };
+        let ground = data().ground.get(if b.terrain == "swamp" { "clear" } else { &b.terrain });
+        let (mut cp, mut bp) = if dry || b.terrain == "swamp" && !road {
+            (0.5, 0.5)
+        } else {
+            (ground.map_or(2., |g| (g.cp * half).max(0.5)), ground.map_or(0., |g| g.breakdown * half))
+        };
         if on(ESCARPMENT) {
-            if !track || edge.up {
-                return None;
-            }
             cp += 8.;
             bp += 6.;
         }
-        if on(SLOPE) {
-            cp += if edge.up { 4. } else { 2. };
-            bp += 2.;
-        }
-        if on(RIDGE) {
-            cp += 4.;
-            bp += 2.;
-        }
-        if on(MINOR_RIVER) && !through {
-            cp += 6.;
-            bp += 1.;
-        }
-        if on(WADI) && !wet {
-            cp += 4.;
-            bp += 8.;
-        }
-        if track && !on(ESCARPMENT) {
-            cp /= 2.;
-            bp /= 2.;
-        }
-        if wet && on(WADI) {
-            cp += 2.;
-            bp = 0.5;
+        if !dry {
+            for (bit, price, points) in [(SLOPE, if edge.up { 4. } else { 2. }, 2.), (RIDGE, 4., 2.), (MINOR_RIVER, 6., 1.)] {
+                if on(bit) {
+                    cp += price * half;
+                    bp += points * half;
+                }
+            }
+            if on(WADI) && wet {
+                cp += 2.;
+                bp = 0.5;
+            } else if on(WADI) {
+                cp += 4. * half;
+                bp += 8. * half;
+            }
         }
         if light && !road && !track {
-            bp += 1. + f64::from((f & (RIDGE | SLOPE | WADI | ESCARPMENT)).count_ones());
+            bp += 1. + f64::from((f & (RIDGE | SLOPE | WADI | ESCARPMENT | MINOR_RIVER | MAJOR_RIVER)).count_ones());
         }
         Some(Cost { cp: if sandy { 2. * cp } else { cp }, bp, sandy })
     }
@@ -884,5 +879,59 @@ impl<'a> Run<'a> {
             count, kind, keep: false, n, from: from.clone(), to: to.into(), cp: 0., cost: stages * count * row.fuel_capacity,
             extra: extra(count), water: 0., leg: Leg::default(), stages,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cna_data::map::{HexId, Map};
+    use cna_data::terrain::Terrain;
+    use cna_rules::breakdown::step_points;
+    use cna_rules::movement::{Mobility, Step, Weather, step_cost};
+    use std::collections::BTreeSet;
+
+    /// Trucks pay what the land engine charges a vehicle, over every kind of
+    /// hexside on the map (§§8.37 with its erratum, 21.37, 29.4 and 29.5).
+    #[test]
+    fn trucks_and_the_land_engine_agree_on_every_hexside() {
+        let m = map();
+        let (land, chart) = (Map::load().unwrap(), Terrain::load().unwrap());
+        let skies = [("", "", Weather::Normal), ("ABCDE", "", Weather::Rainstorm), ("", "ABCDE", Weather::Sandstorm)];
+        let (mut seen, mut wrong) = (HashSet::new(), BTreeSet::new());
+        for (i, id) in m.ids.iter().enumerate() {
+            let Some(a) = m.at(i) else { continue };
+            for e in &a.adj {
+                let Some(b) = m.at(e.to) else { continue };
+                if a.terrain == "sea" || b.terrain == "sea" {
+                    continue;
+                }
+                let (from, to) = (HexId::parse(id).unwrap(), HexId::parse(&m.ids[e.to]).unwrap());
+                let hexside = land.hexside(&from, &to);
+                let climbs = hexside.is_some_and(|h| h.climbs(&from, &to));
+                for (rain, sand, weather) in skies {
+                    let net = Net {
+                        key: 0, blocked: HashSet::new(), roads: HashSet::new(), damaged: HashSet::new(), closed: HashSet::new(),
+                        rain: rain.bytes().collect(), sand: sand.bytes().collect(), plans: RefCell::default(),
+                    };
+                    let step = Step { from: land.hex(&from).unwrap(), to: land.hex(&to).unwrap(), hexside, climbs, weather };
+                    for (light, mobility) in [(false, Mobility::Vehicle), (true, Mobility::LightVehicle)] {
+                        if !seen.insert((a.terrain.clone(), b.terrain.clone(), e.features, e.up, climbs, rain, sand, light)) {
+                            continue;
+                        }
+                        let mine = net.cost(i, e, light).map(|c| c.cp);
+                        let theirs = step_cost(&chart, mobility, &step).ok().map(f64::from);
+                        if mine != theirs {
+                            wrong.insert(format!("{from} {to} {weather:?} {light} {mine:?} {theirs:?}"));
+                        }
+                        if !light && mine.is_some() && net.cost(i, e, light).unwrap().bp != f64::from(step_points(&chart, &step)) {
+                            wrong.insert(format!("{from} {to} {weather:?} breakdown"));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(seen.len() > 1000);
+        assert!(wrong.is_empty(), "{} {:#?}", wrong.len(), wrong.iter().take(12).collect::<Vec<_>>());
     }
 }

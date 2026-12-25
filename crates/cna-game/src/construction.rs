@@ -423,7 +423,7 @@ impl GameState {
         if self.combined {
             self.theatre.rested = self.support.workers.iter().filter(|id|
                 !self.support.pinned.contains(*id) && self.pieces.get(*id).is_some_and(|p|
-                    p.cp_spent==Cp::ZERO && p.hex().is_some_and(|h|self.weather_at(h)==StepWeather::Normal)
+                    p.cp_spent==Cp::ZERO && p.hex().is_some_and(|h|self.weather_at(data, h)==StepWeather::Normal)
                 )).cloned().collect();
         }
         let hexes: Vec<HexId> = self.projects.keys().cloned().collect();
@@ -446,7 +446,7 @@ impl GameState {
                 .builders
                 .iter()
                 .all(|id| self.pieces[id].cp_spent == Cp::ZERO && !self.support.pinned.contains(id));
-            if !idle || self.weather_at(&hex) != StepWeather::Normal {
+            if !idle || self.weather_at(data, &hex) != StepWeather::Normal {
                 continue;
             }
             let project = self.projects.get_mut(&hex).expect("listed");
@@ -580,15 +580,14 @@ mod tests {
         let s = GameState::with_modules(&lc, 1, Modules::ALL).unwrap();
         let bardia = lc.map.neighbours(&HexId::parse("C4321").unwrap());
         assert!(bardia.iter().all(|h| !s.fortifications.contains_key(h)));
-        // Its Tobruk row names four, one in each hex next to it; the map
-        // has three land hexes there, and each is placed.
+        // Its Tobruk row names four, one in each hex next to it.
         let tobruk: Vec<HexId> = lc
             .map
             .neighbours(&HexId::parse("C4807").unwrap())
             .into_iter()
             .filter(|h| lc.map.hex(h).is_some_and(|x| x.terrain != Terrain::Sea))
             .collect();
-        assert_eq!(tobruk.len(), 3);
+        assert_eq!(tobruk.len(), 4);
         assert!(tobruk.iter().all(|h| s.fortifications.get(h) == Some(&1)));
         let ra = Data::load("rommels-arrival").unwrap();
         let s = GameState::with_modules(&ra, 1, Modules::ALL).unwrap();

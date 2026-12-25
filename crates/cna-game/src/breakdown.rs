@@ -7,6 +7,7 @@ use crate::event::Event;
 use crate::piece::{PieceId, PieceKind};
 use crate::state::GameState;
 use crate::state::Weather;
+use cna_data::cp::Cp;
 use cna_data::map::HexId;
 use cna_data::oa::{Nation, UnitId};
 use cna_data::scenario::Side;
@@ -68,6 +69,7 @@ impl GameState {
         pieces: &[PieceId],
         from: &HexId,
         to: &HexId,
+        cost: Cp,
     ) {
         self.note_road(data, pieces, from, to);
         if !self.modules.breakdown {
@@ -83,7 +85,7 @@ impl GameState {
             to: t,
             hexside,
             climbs: hexside.is_some_and(|hs| hs.climbs(from, to)),
-            weather: self.weather_at(to),
+            weather: self.weather_at(data, to),
         };
         let halves = (cna_rules::breakdown::step_points(&data.terrain, &step) * 2.0).round() as u32;
         for id in pieces {
@@ -91,26 +93,17 @@ impl GameState {
             if matches!(p.kind, PieceKind::Combat | PieceKind::Hq)
                 && self.mobility(data, p).motorised()
             {
-                self.pieces.get_mut(id).expect("listed").breakdown_halves += halves;
+                let p = self.pieces.get_mut(id).expect("listed");
+                p.breakdown_halves += halves;
+                if matches!(self.weather, Weather::Sandstorm { .. }) {
+                    p.phase_cp += cost;
+                    if step.weather == cna_rules::movement::Weather::Sandstorm {
+                        p.storm_cp += cost;
+                    }
+                }
             }
         }
     }
-}
-
-/// Whether at least half of a move's CP went on sandstorm hexes (21.37),
-/// from its steps' (hex entered, cost).
-pub(crate) fn mostly_in_sandstorm<'a>(
-    state: &GameState,
-    steps: impl IntoIterator<Item = (&'a HexId, cna_data::cp::Cp)>,
-) -> bool {
-    let (mut all, mut storm) = (cna_data::cp::Cp::ZERO, cna_data::cp::Cp::ZERO);
-    for (to, cost) in steps {
-        all += cost;
-        if state.weather_at(to) == cna_rules::movement::Weather::Sandstorm {
-            storm += cost;
-        }
-    }
-    all > cna_data::cp::Cp::ZERO && storm + storm >= all
 }
 
 impl GameState {
@@ -186,7 +179,7 @@ impl GameState {
             to: into,
             hexside,
             climbs: hexside.is_some_and(|hs| hs.climbs(at, to)),
-            weather: self.weather_at(to),
+            weather: self.weather_at(data, to),
         };
         pieces
             .iter()
@@ -260,15 +253,14 @@ impl GameState {
     /// The pieces of a move that has stopped check for breakdown (21.2x):
     /// each over 3 points in a higher column than its last check rolls
     /// once per vehicle weapon system, the column shifted by the model's
-    /// BAR and the weather (21.3x): hot, or `storm` (at least half the
-    /// move's CP spent under a sandstorm); the points lost are removed.
+    /// BAR and the weather (21.3x): hot, or at least half the CP the unit
+    /// moved in this phase spent under a sandstorm (21.37); the points lost are removed.
     /// Tanks, SP guns and self-propelled anti-tank guns by their models'
     /// BARs; recce units' points by their vehicle class (R-125).
     pub(crate) fn check_breakdown(
         &mut self,
         data: &Data,
         pieces: &[PieceId],
-        storm: bool,
         start: &HexId,
         events: &mut Vec<Event>,
     ) {
@@ -316,6 +308,7 @@ impl GameState {
                 groups.push((shift, Group::Unlisted(vehicle.as_str())));
             }
             let side = p.side;
+            let storm = p.storm_cp > Cp::ZERO && p.storm_cp + p.storm_cp >= p.phase_cp;
             self.pieces.get_mut(id).expect("listed").breakdown_checked = Some(now);
             let near = self.began_near_the_enemy(data, start, side);
             let mut lost = 0;
@@ -831,7 +824,6 @@ mod tests {
         state.check_breakdown(
             &data,
             std::slice::from_ref(&tanks),
-            false,
             &start,
             &mut events,
         );
@@ -861,7 +853,7 @@ mod tests {
         state.pieces.get_mut(&id).unwrap().breakdown_halves = halves;
         let at = state.pieces[&id].hex().unwrap().clone();
         let mut events = Vec::new();
-        state.check_breakdown(&data, std::slice::from_ref(&id), false, &at, &mut events);
+        state.check_breakdown(&data, std::slice::from_ref(&id), &at, &mut events);
         (state, events)
     }
 
@@ -1023,21 +1015,37 @@ mod tests {
     }
 
     #[test]
-    fn a_move_mostly_under_a_sandstorm_shifts_the_check_21_37() {
+    fn half_the_phase_under_a_sandstorm_shifts_the_check_21_37() {
         use cna_data::cp::Cp;
         use cna_data::map::HexId;
         let data = Data::load("grazianis-offensive").unwrap();
+        let tanks = |state: &GameState| {
+            state.pieces.values().find(|p| state.mobility(&data, p).motorised() && matches!(p.kind, PieceKind::Combat) && p.hex().is_some()).unwrap().id.clone()
+        };
+        let hex = |h: &str| HexId::parse(h).unwrap();
         let mut state = movement(&data, Modules::ALL);
         state.weather = crate::state::Weather::Sandstorm { sheets: vec!['C'] };
-        let (c, d) = (
-            HexId::parse("C3920").unwrap(),
-            HexId::parse("D3714").unwrap(),
-        );
-        let half = [(&c, Cp::whole(2)), (&d, Cp::whole(2))];
-        assert!(super::mostly_in_sandstorm(&state, half));
-        let less = [(&c, Cp::whole(1)), (&d, Cp::whole(2))];
-        assert!(!super::mostly_in_sandstorm(&state, less));
-        assert!(!super::mostly_in_sandstorm(&state, []));
+        let id = tanks(&state);
+        let mut go = |to: &str, cost| {
+            state.collect_breakdown(&data, std::slice::from_ref(&id), &hex(to), &hex(to), Cp::whole(cost));
+            let p = &state.pieces[&id];
+            (p.storm_cp, p.phase_cp)
+        };
+        assert_eq!(go("C3920", 6), (Cp::whole(6), Cp::whole(6)));
+        assert_eq!(go("D3714", 2), (Cp::whole(6), Cp::whole(8)), "both moves of the phase count");
+    }
+
+    #[test]
+    fn a_sandstorm_spares_the_delta_29_41() {
+        use cna_data::map::HexId;
+        use cna_rules::movement::Weather as Sky;
+        let data = Data::load("grazianis-offensive").unwrap();
+        let mut state = movement(&data, Modules::ALL);
+        let (delta, desert) = (HexId::parse("E0126").unwrap(), HexId::parse("E3211").unwrap());
+        state.weather = crate::state::Weather::Sandstorm { sheets: vec!['E'] };
+        assert_eq!((state.weather_at(&data, &delta), state.weather_at(&data, &desert)), (Sky::Normal, Sky::Sandstorm));
+        state.weather = crate::state::Weather::Rainstorm { sheets: vec!['E'] };
+        assert_eq!(state.weather_at(&data, &delta), Sky::Rainstorm);
     }
 
     #[test]
@@ -1126,7 +1134,7 @@ mod tests {
                     to: data.map.hex(&n).unwrap(),
                     hexside,
                     climbs: hexside.is_some_and(|hs| hs.climbs(at, &n)),
-                    weather: base.weather_at(&n),
+                    weather: base.weather_at(&data, &n),
                 };
                 let points = cna_rules::breakdown::step_points(&data.terrain, &step);
                 assert!(points > 0.0);
