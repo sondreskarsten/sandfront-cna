@@ -358,8 +358,8 @@
       }
       for(const o of v.substitute_options||[]){
         for(const by of o.candidates.slice(0,3)) if(by!==o.by)
-          add('substitute-'+o.piece+'-'+by,'Withdraw '+name(by)+' in place of '+name(o.piece),{'substitute-withdrawal':{piece:o.piece,by}},o.by?-1:7);
-        if(o.by) add('substitute-'+o.piece,'Withdraw '+name(o.piece)+' after all',{'substitute-withdrawal':{piece:o.piece}},-1);
+          add('substitute-'+o.piece+'-'+by,'Withdraw '+name(by)+' in place of '+name(o.piece),{'substitute-withdrawal':{piece:o.piece,by}},o.by?-2:7);
+        if(o.by) add('substitute-'+o.piece,'Withdraw '+name(o.piece)+' after all',{'substitute-withdrawal':{piece:o.piece}},-2);
       }
       const leaving=v.withdrawals_due||{};
       for(const p of mine.filter(p=>leaving[p.id] && p.attached_to && !leaving[p.attached_to] && !rear.includes(at(p))).slice(0,2))
