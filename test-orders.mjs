@@ -103,6 +103,31 @@ test('A substitute that is chosen for a withdrawal (20.85) is not changed again 
   } finally {game.free()}
 });
 
+test('No move ends in a hex over the stacking limit (9.14, 9.31), and a stack that stands in one may join friends elsewhere',()=>{
+  const game=Game.newGame('grazianis-offensive',7n);
+  try{
+    let {view:v}=deploy(game);
+    while(v.clock.segment!=='movement' || v.pending){
+      play(game,v,candidates(game,v)[0]);
+      v=read(game);
+    }
+    const full=hex=>JSON.stringify({illegal:{case:'9.14',reason:hex+' holds 7 SP, over the clear ceiling of 6'}});
+    const as=change=>new Proxy(game,{get:(g,key)=>key in change?change[key]:typeof g[key]==='function'?g[key].bind(g):g[key]});
+    const ends=list=>list.filter(e=>e.order.move).map(e=>e.order.move.path.at(-1));
+    const hex=ends(candidates(game,v))[0];
+    const trial={apply:()=>'{"ok":[]}',preview:()=>full(hex),free(){}};
+    const without=ends(candidates(as({fork:()=>trial}),v));
+    assert.ok(hex && without.length && !without.includes(hex),without.join());
+
+    const mine=Object.values(v.pieces).filter(p=>p.side===v.to_act && p.location?.hex && !p.attached_to && !p.garrison_of && p.kind==='combat');
+    const from=mine[0].location.hex, to=mine.find(p=>p.location.hex!==from).location.hex;
+    const way={cp:1,dp:0,ends_in_zoc:false,fuel:0,hex:to,may_be_interrupted:false,path:[to],short:0};
+    const over=as({preview:(side,order)=>order==='"end-segment"'?full(from):game.preview(side,order),
+      reachable:()=>JSON.stringify({ok:[way]}),fork:()=>({...trial,preview:()=>'{"ok":[]}'})});
+    assert.ok(ends(candidates(over,v)).includes(to));
+  } finally {game.free()}
+});
+
 test('Optional full two-seat run ends with an engine result and an empty legal list',
   {skip:!process.env.LAND_LONG_TEST},()=>{
     const game=Game.newGame('grazianis-offensive',7n);
