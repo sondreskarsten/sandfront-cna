@@ -20,6 +20,10 @@ pub trait Host {
     fn air_landable(&self, piece: &str, hex: &str, drop: bool) -> Res<bool>;
     /// Whether a patrol may spend these CP on a raid now.
     fn raid_allowed(&self, piece: &str, cp: f64) -> Res<bool>;
+    /// The CP of a patrol's way into a hex, five at most, or -1.
+    fn raider_way(&self, piece: &str, hex: &str) -> Res<f64>;
+    /// Whether a patrol may be spotted as it enters the hex.
+    fn raider_watched(&self, piece: &str, hex: &str) -> Res<bool>;
     /// The raw defence of a hex, or -1 without guards.
     fn raid_guard(&self, hex: &str, side: Side) -> Res<f64>;
     /// The stacking points of a unit and all attached to it that may land

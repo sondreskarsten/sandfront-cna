@@ -53,14 +53,14 @@ pub(crate) fn raid_cap(data: &Data) -> u32 {
 
 impl GameState {
     /// A raider never goes past its CPA of 50 (27.38), and moves only
-    /// with other raiders: its owner moves it in secret (27.31), which a
-    /// stack seen on the map cannot share.
+    /// with other raiders or the SAS on foot (27.88): its owner moves it in
+    /// secret (27.31), which a stack seen on the map cannot share.
     pub(crate) fn raider_cap(&self, pieces: &[PieceId], cost: Cp) -> Result<(), Illegal> {
         let raiders = pieces
             .iter()
             .filter(|id| self.pieces[*id].kind == PieceKind::Raider)
             .count();
-        if raiders > 0 && raiders < pieces.len() {
+        if raiders > 0 && !self.on_patrol(pieces) {
             return Err(Illegal::new(
                 "27.31",
                 "a raider moves in secret, apart from any other unit".to_owned(),
@@ -81,6 +81,16 @@ impl GameState {
         Ok(())
     }
 
+    /// Whether the enemy controls `hex` against a raider of `side`: one of
+    /// its combat units stands there or could exert a ZOC over it.
+    pub(crate) fn watched_hex(&self, data: &Data, hex: &HexId, side: Side) -> bool {
+        self.zoc_at(data, hex, side) != Zoc::Clear
+            || self
+                .pieces_at(hex)
+                .iter()
+                .any(|p| p.side != side && self.is_combatant(p))
+    }
+
     /// 27.41: each raider of a stack that has just entered `hex`, if an
     /// enemy combat unit could exert a ZOC over it, rolls one die on the
     /// game's RNG; a 6 spots and eliminates it. Declarations are not
@@ -96,7 +106,7 @@ impl GameState {
         let mut fell = false;
         for id in pieces {
             let p = &self.pieces[id];
-            if p.kind != PieceKind::Raider || self.zoc_at(data, hex, p.side) == Zoc::Clear {
+            if p.kind != PieceKind::Raider || !self.watched_hex(data, hex, p.side) {
                 continue;
             }
             let roll = self.rng.d6();
@@ -170,7 +180,7 @@ impl GameState {
         let entry = if at == hex {
             Cp::ZERO
         } else {
-            self.raid_entry(data, id, &at, &hex)?
+            self.raid_entry(data, id, &at, &hex, true)?
         };
         self.raider_cap(std::slice::from_ref(id), entry + Cp::whole(RAID_CP))?;
         let mut events = Vec::new();
@@ -232,8 +242,9 @@ impl GameState {
     /// `Order::RaidDump` (27.55, 27.56, R-149): a raider in its movement
     /// segment, in or next to an enemy supply unit's hex outside a major
     /// city, spends 5 CP to raid it as a supply dump on the Desert Raider
-    /// Raids Table (27.91). It raids from where it stands, as no unit
-    /// enters an enemy-held hex (8.1x), and may move on afterwards.
+    /// Raids Table (27.91). From the next hex it first enters the dump's,
+    /// for its price and at the risk of 27.41 (27.42), and it may move on
+    /// afterwards.
     pub(crate) fn raid_dump(
         &mut self,
         data: &Data,
@@ -304,7 +315,12 @@ impl GameState {
                 format!("{id} has raided at {hex} this stage"),
             ));
         }
-        self.raider_cap(std::slice::from_ref(id), Cp::whole(DUMP_RAID_CP))?;
+        let entry = if at == hex {
+            Cp::ZERO
+        } else {
+            self.raid_entry(data, id, &at, &hex, true)?
+        };
+        self.raider_cap(std::slice::from_ref(id), entry + Cp::whole(DUMP_RAID_CP))?;
         let guards: Vec<&crate::piece::Piece> = self
             .pieces_at(&hex)
             .into_iter()
@@ -312,6 +328,13 @@ impl GameState {
             .collect();
         let guard_strength = (!guards.is_empty()).then(|| self.raw_defence(data, &guards));
         let mut events = Vec::new();
+        if at != hex {
+            self.charge(id, entry, false, &mut events);
+            self.pieces.get_mut(id).expect("checked").location = Location::Hex(hex.clone());
+            if self.spot_raiders(data, std::slice::from_ref(id), &hex, &mut events) {
+                return Ok(events);
+            }
+        }
         self.charge(id, Cp::whole(DUMP_RAID_CP), false, &mut events);
         self.raided.insert((id.clone(), hex.clone()));
         // The chart: two dice equal to or above the guards' raw
@@ -691,7 +714,7 @@ pub(crate) mod tests {
             let (_, id) = with_rommel(&data, &mut s, true);
             assert_eq!(s.pieces[&id].hex(), Some(&near));
             s.pieces.get_mut(&id).unwrap().location = Location::Hex(far.clone());
-            let entry = s.raid_entry(&data, &id, &far, &near).unwrap();
+            let entry = s.raid_entry(&data, &id, &far, &near, true).unwrap();
             assert!(entry > Cp::ZERO);
             let events = s
                 .apply(&data, Side::Cw, Order::RaidRommel { piece: id.clone() })
@@ -839,7 +862,7 @@ pub(crate) mod tests {
         id
     }
 
-    /// A raider and an Axis dump next to it, alone or (`guarded`) in an
+    /// A raider in the hex of an Axis dump, alone or (`guarded`) in an
     /// Axis combat unit's hex, under abstract supply.
     fn dump_raid(
         data: &Data,
@@ -848,7 +871,7 @@ pub(crate) mod tests {
         dummy: bool,
     ) -> (PieceId, PieceId) {
         state.modules.abstract_supply = true;
-        let (far, near) = approach(data, state);
+        let (_, near) = approach(data, state);
         let ax = data
             .map
             .neighbours(&near)
@@ -860,11 +883,11 @@ pub(crate) mod tests {
                     .any(|p| p.side == Side::Axis && p.kind == PieceKind::Combat)
             })
             .unwrap();
-        let (dump_hex, raider_hex) = if guarded { (ax, near) } else { (near, far) };
+        let dump_hex = if guarded { ax } else { near };
         let terrain = data.map.hex(&dump_hex).unwrap().terrain.name();
         assert_ne!(terrain, "major-city");
         let target = dump(state, &dump_hex, dummy);
-        (raider(state, &raider_hex), target)
+        (raider(state, &dump_hex), target)
     }
 
     fn raid_dump(
@@ -1094,8 +1117,42 @@ pub(crate) mod tests {
         assert_eq!(serde_json::to_string(&state).unwrap(), before);
         // The movement segment after reserve release is the same stage.
         state.open_movement_segment(&data, &mut Vec::new());
+        state.pending = None;
         let err = raid_dump(&mut state, &data, &id, &target).unwrap_err();
         assert_eq!(err.case, "27.91", "{err:?}");
+    }
+
+    #[test]
+    fn a_raider_pays_to_enter_the_dump_s_hex_and_may_be_spotted_there_27_41_27_42() {
+        let data = graziani();
+        let base = moving(&data, 3, Side::Cw);
+        for guarded in [false, true] {
+            let (mut raids, mut lost) = (0, 0);
+            for seed in 0..60 {
+                let mut s = base.clone();
+                let (id, target) = dump_raid(&data, &mut s, guarded, false);
+                let hex = s.pieces[&target].hex().unwrap().clone();
+                let from = data
+                    .map
+                    .neighbours(&hex)
+                    .into_iter()
+                    .find(|h| s.pieces_at(h).is_empty() && s.raid_entry(&data, &id, h, &hex, true).is_ok())
+                    .unwrap();
+                s.pieces.get_mut(&id).unwrap().location = Location::Hex(from);
+                s.rng = GameRng::new(seed);
+                let events = s
+                    .apply(&data, Side::Cw, Order::RaidDump { piece: id.clone(), target })
+                    .unwrap();
+                if events.iter().any(|e| matches!(e, Event::DumpRaided { .. })) {
+                    raids += 1;
+                    assert!(s.pieces[&id].cp_spent > Cp::whole(5));
+                } else {
+                    lost += 1;
+                }
+            }
+            assert!(raids > 0, "{guarded}");
+            assert!(!guarded || lost > 0);
+        }
     }
 
     #[test]

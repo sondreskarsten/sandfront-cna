@@ -405,6 +405,8 @@ impl<'a> Run<'a> {
             _ => 111.,
         };
         let end = self.w.turn == last;
+        // §27.35. A patrol that ended a game-turn without its fuel waits.
+        out.immobile.extend(self.x.raids.iter().flat_map(|s| s.waits.list()).filter(|id| v.piece(id).is_some()).cloned());
         for p in v.pieces.values().filter(|p| p.fights()) {
             let id = || p.id.clone();
             let limits = self.on(p.side, |r| r.restrictions(std::slice::from_ref(&p.id)));

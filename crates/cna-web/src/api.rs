@@ -9,6 +9,7 @@
 //! illegal order: it is a client bug, not a rules question.
 
 use anyhow::{Context, Result};
+use cna_data::cp::Cp;
 use cna_data::scenario::Side;
 use cna_data::map::HexId;
 use cna_embed::data;
@@ -53,7 +54,13 @@ impl cna_support::run::Host for Native<'_> {
         self.game.air_landable(piece, hex, drop).map_err(|e| format!("{e:#}"))
     }
     fn raid_allowed(&self, piece: &str, cp: f64) -> Result<bool, String> {
-        Ok(self.game.raid_allowed(piece, cp as u32))
+        Ok(self.game.raid_allowed(piece, cp))
+    }
+    fn raider_way(&self, piece: &str, hex: &str) -> Result<f64, String> {
+        self.game.raider_way(piece, hex).map_err(|e| format!("{e:#}"))
+    }
+    fn raider_watched(&self, piece: &str, hex: &str) -> Result<bool, String> {
+        self.game.raider_watched(piece, hex).map_err(|e| format!("{e:#}"))
     }
     fn raid_guard(&self, hex: &str, side: Side) -> Result<f64, String> {
         self.game.raid_guard(hex, &side.to_string()).map(f64::from).map_err(|e| format!("{e:#}"))
@@ -78,8 +85,15 @@ impl Game {
     pub fn works_allowed(&self,hex:&str,side:&str)->Result<bool>{
         Ok(self.state.works_allowed(self.data,&HexId::parse(hex)?,Self::side(side)?))
     }
-    pub fn raid_allowed(&self,id:&str,cp:u32)->bool{
-        self.state.raid_allowed(self.data,&PieceId::from(id.to_string()),cp)
+    pub fn raid_allowed(&self,id:&str,cp:f64)->bool{
+        self.state.raid_allowed(self.data,&PieceId::from(id.to_string()),Cp::halves((cp*2.) as u32))
+    }
+    /// The CP of a raider's way into a hex, five at most; -1 if there is none.
+    pub fn raider_way(&self,id:&str,h:&str)->Result<f64>{
+        Ok(self.state.raider_way(self.data,&PieceId::from(id.to_string()),&HexId::parse(h)?).map_or(-1.,|cp|f64::from(cp.in_halves())/2.))
+    }
+    pub fn raider_watched(&self,id:&str,h:&str)->Result<bool>{
+        Ok(self.state.raider_watched(self.data,&PieceId::from(id.to_string()),&HexId::parse(h)?))
     }
     pub fn raid_guard(&self,h:&str,side:&str)->Result<i32>{
         Ok(self.state.raid_guard(self.data,&HexId::parse(h)?,Self::side(side)?))

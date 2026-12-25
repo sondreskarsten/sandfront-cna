@@ -447,6 +447,52 @@ export class Game {
         return ret[0];
     }
     /**
+     * @param {string} id
+     * @param {string} h
+     * @returns {boolean}
+     */
+    raiderWatched(id, h) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(h, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.game_raiderWatched(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0] !== 0;
+    }
+    /**
+     * @param {string} id
+     * @param {string} h
+     * @returns {number}
+     */
+    raiderWay(id, h) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(h, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.game_raiderWay(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+    /**
      * The hexes a stack of `side`'s (`pieces_json`, a JSON array of
      * piece ids) can end a move of `purpose` (`move`, `react`,
      * `retreat-before-assault`, `forced-retreat`) in, as
@@ -920,6 +966,14 @@ function __wbg_get_imports() {
         }, arguments); },
         __wbg_seaborne_61fe6dcd0a57b7c5: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4) {
             const ret = arg0.seaborne(getStringFromWasm0(arg1, arg2), getStringFromWasm0(arg3, arg4));
+            return ret;
+        }, arguments); },
+        __wbg_watched_82ac61f72007cc59: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4) {
+            const ret = arg0.watched(getStringFromWasm0(arg1, arg2), getStringFromWasm0(arg3, arg4));
+            return ret;
+        }, arguments); },
+        __wbg_way_7aab7d43305ef7d5: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4) {
+            const ret = arg0.way(getStringFromWasm0(arg1, arg2), getStringFromWasm0(arg3, arg4));
             return ret;
         }, arguments); },
         __wbindgen_init_externref_table: function() {

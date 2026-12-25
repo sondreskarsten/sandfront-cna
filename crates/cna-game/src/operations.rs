@@ -172,23 +172,48 @@ impl GameState {
         });
         (cargo,self.engineer_capable(data,p))
     }
-    pub fn raid_allowed(&self,data:&Data,id:&PieceId,cp:u32)->bool{
+    pub fn raid_allowed(&self,data:&Data,id:&PieceId,cp:Cp)->bool{
         use crate::clock::{Phase,Segment};
         let Some(p)=self.pieces.get(id) else{return false};
         // In a retreat before assault: whether the unit could still leave.
         if self.combined && matches!(self.pending,Some(crate::state::Pending::RetreatBeforeAssault{..})) {
-            return self.may_leave(data,id,Cp::whole(cp));
+            return self.may_leave(data,id,cp);
         }
         if !self.combined||self.pending.is_some()||self.clock.phase!=Phase::MovementCombat||
             self.clock.segment!=Some(Segment::Movement)||self.phasing()!=Some(p.side)||p.hex().is_none()||
-            self.support.immobile.contains(id)||self.support.pinned.contains(id)||
+            self.support.pinned.contains(id)||
             self.combat.pinned.contains(id)||p.reserve.is_some()||p.cohesion.collapsed(&self.ruleset){return false}
         if id.as_str()=="unit:cw:sas"{
-            return cp==3 && p.toe>0 && p.cp_own_half()+Cp::whole(cp)<=Cp::whole(self.cpa(p).unwrap_or(0))
+            return cp==Cp::whole(3) && p.toe>0 && !self.support.immobile.contains(id)
+                && self.voluntary_cap(id).is_none_or(|(cap,_,_)|self.cap_spent(id)+cp<=cap)
         }
-        let _=data;
-        p.kind==PieceKind::Raider && matches!(cp,5|10) &&
-            self.raider_cap(std::slice::from_ref(id),Cp::whole(cp)).is_ok()
+        p.kind==PieceKind::Raider && self.raider_cap(std::slice::from_ref(id),cp).is_ok()
+    }
+    /// The CP of the cheapest way of a desert raider into a hex, five at
+    /// most, the last step into one the enemy may hold (27.42, 27.59);
+    /// none for one that waits for its supplies (27.35).
+    pub fn raider_way(&self,data:&Data,id:&PieceId,to:&HexId)->Option<Cp>{
+        let p=self.pieces.get(id).filter(|p|p.kind==PieceKind::Raider)?;
+        let start=p.hex()?.clone();
+        if start==*to {return Some(Cp::ZERO)}
+        let limit=Cp::whole(5);
+        let mut best=BTreeMap::from([(start.clone(),Cp::ZERO)]);
+        let mut open=std::collections::BTreeSet::from([(Cp::ZERO,start)]);
+        while let Some((cost,at))=open.pop_first(){
+            if at==*to {return Some(cost)}
+            for next in data.map.neighbours(&at){
+                let Ok(step)=self.raid_entry(data,id,&at,&next,next==*to) else{continue};
+                let sum=cost+step;
+                if sum>limit||best.get(&next).is_some_and(|&b|b<=sum){continue}
+                best.insert(next.clone(),sum);
+                open.insert((sum,next));
+            }
+        }
+        None
+    }
+    /// Whether a raider may be spotted as it enters the hex (27.41).
+    pub fn raider_watched(&self,data:&Data,id:&PieceId,h:&HexId)->bool{
+        self.pieces.get(id).is_some_and(|p|self.watched_hex(data,h,p.side))
     }
     pub fn raid_guard(&self,data:&Data,h:&HexId,side:cna_data::scenario::Side)->i32{
         let guards:Vec<_>=self.pieces_at(h).into_iter().filter(|p|p.side==side&&self.is_combatant(p)).collect();
@@ -274,7 +299,7 @@ impl GameState {
             // its sixth stage of training earned (17.34).
             let schooled=matches!(e.kind.as_str(),"morale"|"release-training");
             ensure!(e.piece.as_ref().is_some_and(|id|self.pieces.contains_key(id) || schooled && self.withdrawn.contains_key(id)), "bad campaign target");
-            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"lose-raider"|"weapon"|"ship"|"replacement"|"anti-tank-guns"|"motorise"|"airlift"|"airdrop"|"sealift"|"land-commandos"|"return-commandos"|"divert"|"must-leave"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"|"wreck"),"unknown effect");
+            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"raider-enter"|"intercept"|"raider-back"|"lose-raider"|"weapon"|"ship"|"replacement"|"anti-tank-guns"|"motorise"|"airlift"|"airdrop"|"sealift"|"land-commandos"|"return-commandos"|"divert"|"must-leave"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"|"wreck"),"unknown effect");
         }
         let mut events=Vec::new();
         for e in effects {
@@ -438,13 +463,33 @@ impl GameState {
                     self.combat.leaving.insert(id);
                 }
                 "raid"=>{
-                    ensure!(self.raid_allowed(data,&id,e.amount),"Ineligible raid or insufficient CP");
+                    ensure!(self.raid_allowed(data,&id,Cp::whole(e.amount)),"Ineligible raid or insufficient CP");
                     self.charge(&id,Cp::whole(e.amount),false,&mut events);
                     self.pieces.get_mut(&id).unwrap().hidden=false;
+                }
+                "raider-enter"|"intercept"|"raider-back"=>{
+                    let Some(h)=e.hex.clone() else {anyhow::bail!("Raid hex needed")};
+                    let way=self.raider_way(data,&id,&h);
+                    ensure!(way.is_some(),"No way for the raider");
+                    // 27.59: five points for the interception, however far.
+                    let cost=if e.kind=="intercept"{Cp::whole(5)}else{way.unwrap()};
+                    if self.raider_cap(std::slice::from_ref(&id),cost).is_err(){
+                        ensure!(e.kind=="raider-back","The raider has too few CP");
+                        continue
+                    }
+                    self.charge(&id,cost,false,&mut events);
+                    let p=self.pieces.get_mut(&id).unwrap();
+                    p.location=Location::Hex(h);
+                    p.hidden=e.kind!="intercept";
                 }
                 "lose-raider"=>{
                     ensure!(self.pieces[&id].kind==PieceKind::Raider,"Not a raider");
                     self.lose_raider(&id);
+                    // 27.35: without water by the end of the last game-turn.
+                    if e.amount>1 {
+                        let now=self.clock.game_turn;
+                        self.raiders_lost.insert(id.clone(),cna_data::time::GameTime::new(now.saturating_sub(1),3));
+                    }
                 }
                 "wreck"=>{
                     ensure!(self.pieces[&id].kind==PieceKind::Blockship,"Not a wreck");

@@ -46,6 +46,12 @@ impl Host for Table {
     fn raid_allowed(&self, _: &str, _: f64) -> Res<bool> {
         Ok(true)
     }
+    fn raider_way(&self, _: &str, _: &str) -> Res<f64> {
+        Ok(0.)
+    }
+    fn raider_watched(&self, _: &str, _: &str) -> Res<bool> {
+        Ok(false)
+    }
     fn raid_guard(&self, _: &str, _: Side) -> Res<f64> {
         Ok(-1.)
     }

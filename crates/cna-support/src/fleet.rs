@@ -185,6 +185,8 @@ record!(Project {
 record!(RaidEntry { piece as "piece": String, hex as "hex": String, kind as "kind": String, ; });
 record!(Raids { ;
     sas as "sas": f64, stage as "stage": f64, used as "used": Vec<RaidEntry>, turn as "turn": f64, fields as "fields": Vec<String>,
+    week as "week": f64, drew as "drew": Vec<String>, drank as "drank": Vec<String>,
+    waits as "waits": Vec<String>, watch as "watch": Vec<String>,
 });
 
 /// The records beside the ledger. Forks share each until it changes.
