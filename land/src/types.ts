@@ -245,6 +245,7 @@ export type Order =
   | { "release-guards": { piece: PieceId; points: number } }
   | { "raid-rommel": { piece: PieceId } }
   | { "pick-withdrawal": { fills: string; pieces: PieceId[] } }
+  | { "substitute-withdrawal": { piece: PieceId; by?: PieceId } }
   | { "withdraw-voluntarily": { piece: PieceId } }
   | { "return-withdrawn": { piece: PieceId } }
   | { "form-raider": { raider: PieceId; from: PieceId } }
@@ -521,6 +522,7 @@ export type Event =
   | { withdrawn: { pieces: PieceId[]; motorisation: number } }
   | { "withdrawal-failed": { pieces: PieceId[]; reason: string } }
   | { "withdrawal-picked": { fills: string; pieces: PieceId[] } }
+  | { "withdrawal-substituted": { piece: PieceId; by?: PieceId } }
   | { "withdrawn-voluntarily": { piece: PieceId } }
   | { "returned-from-withdrawal": { piece: PieceId } }
   | { "forces-assigned": { side: Side; assignments?: Assignment[] } }
@@ -726,6 +728,8 @@ export interface View {
   dummy_tanks?: Partial<Record<Side, HexId[]>>;
   /** The Commonwealth viewer, to act: the withdrawal picks it may make this OpStage (20.82, `cna_game::withdraw::PickOption`). */
   withdrawal_pick_options?: WithdrawalPick[];
+  /** The Commonwealth viewer, to act: weak units due to withdraw and the similar ones that may go for them (20.85, `cna_game::withdraw::SubstituteOption`). */
+  substitute_options?: { piece: PieceId; candidates: PieceId[]; by?: PieceId }[];
   /** The Commonwealth, to act in a campaign game: the units it may withdraw voluntarily, those it may bring back, and its net withdrawal half-points (20.9, 64.75). */
   /** Pieces out of the game by withdrawal, as they left: the Commonwealth's own view (20.8x, 64.75). */
   withdrawn?: Record<PieceId, Piece>;

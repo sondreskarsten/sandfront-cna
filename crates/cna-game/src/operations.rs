@@ -73,6 +73,9 @@ pub struct Support {
     pub trucks: BTreeSet<(cna_data::scenario::Side,HexId)>,
     /// Replacement points by the hex they wait in (20.42).
     pub drafts: Vec<(cna_data::scenario::Side,HexId,u32)>,
+    /// The parts of the railway the Axis holds and has rolling stock for,
+    /// with the stacking points each carries in a stage (54.41 to 54.44).
+    pub axis_rails: Vec<(Vec<HexId>,u32)>,
 }
 
 #[derive(Deserialize)]
@@ -143,7 +146,7 @@ impl GameState {
         let party=self.carried(std::slice::from_ref(id)).ok()?;
         let party:Vec<_>=party.iter().map(|x|&self.pieces[x]).collect();
         if !party.iter().all(|x|(x.kind==PieceKind::Hq || x.kind==PieceKind::Combat && x.toe>0) &&
-            x.hex()==Some(from) && x.cp_spent==Cp::whole(0) && x.motorised==0 && x.reserve.is_none()){return None}
+            x.hex()==Some(from) && x.cp_spent<=x.cp_barraged && x.motorised==0 && x.reserve.is_none()){return None}
         let size=f64::from(self.transport_tenths(data,&party))/10.;
         let limit=data.terrain.ceiling(h.terrain.name()).unwrap_or(0).max(self.stack_allowance.get(to).copied().unwrap_or(0));
         (self.stacked_with(data,to,&party)<=limit).then_some(size)
@@ -310,8 +313,9 @@ impl GameState {
             // its sixth stage of training earned (17.34).
             let schooled=matches!(e.kind.as_str(),"morale"|"release-training");
             ensure!(e.piece.as_ref().is_some_and(|id|self.pieces.contains_key(id) || schooled && self.withdrawn.contains_key(id)), "bad campaign target");
-            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"raider-enter"|"intercept"|"raider-back"|"lose-raider"|"weapon"|"ship"|"replacement"|"anti-tank-guns"|"motorise"|"airlift"|"airdrop"|"sealift"|"land-commandos"|"return-commandos"|"divert"|"must-leave"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"|"wreck"|"drive-ground-support"|"dismiss-ground-support"),"unknown effect");
+            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"raider-enter"|"intercept"|"raider-back"|"lose-raider"|"weapon"|"ship"|"replacement"|"anti-tank-guns"|"motorise"|"airlift"|"airdrop"|"sealift"|"land-commandos"|"return-commandos"|"divert"|"must-leave"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"|"wreck"|"drive-ground-support"|"dismiss-ground-support"|"marsh"),"unknown effect");
         }
+        let marshed: BTreeSet<PieceId> = effects.iter().filter(|e| e.kind=="marsh").filter_map(|e| e.piece.clone()).collect();
         let mut events=Vec::new();
         for e in effects {
             if e.kind=="dummy" {
@@ -525,7 +529,8 @@ impl GameState {
                     ensure!(self.pieces[&id].kind==PieceKind::Blockship,"Not a wreck");
                     self.remove_blockship(&id,&mut events);
                 }
-                "surrender"=>{
+                "surrender"|"marsh"=>{
+                    if e.kind=="marsh" && !self.taken_in_marsh(data,&id,&marshed) {continue}
                     let p=&self.pieces[&id];
                     let (Some(h),toe,side)=(p.hex().cloned(),p.toe,p.side.other()) else {continue};
                     let ids=vec![id.clone()];
@@ -539,6 +544,23 @@ impl GameState {
         }
         self.pace_all(data);
         Ok(events)
+    }
+}
+
+impl GameState {
+    /// §53.31. An enemy combat unit within three hexes that it can cross,
+    /// and no friendly one, takes the men and guns left in a salt marsh.
+    fn taken_in_marsh(&self,data:&Data,id:&PieceId,marshed:&BTreeSet<PieceId>)->bool {
+        let p=&self.pieces[id];
+        let Some(h)=p.hex() else {return false};
+        let mut near=BTreeSet::from([h.clone()]);
+        for _ in 0..3 {
+            let reach: Vec<HexId>=near.iter().flat_map(|at|data.map.neighbours(at).into_iter()
+                .filter(|n|self.trace_step(data,cna_rules::movement::Mobility::Foot,&BTreeSet::new(),n,at).is_some()).collect::<Vec<_>>()).collect();
+            near.extend(reach);
+        }
+        let held=|side|self.pieces.values().any(|q|q.side==side && self.is_combatant(q) && !marshed.contains(&q.id) && q.hex().is_some_and(|x|near.contains(x)));
+        held(p.side.other()) && !held(p.side)
     }
 }
 
@@ -629,6 +651,12 @@ mod tests {
         let mut tired=state.clone();
         tired.pieces.get_mut(&guest).unwrap().cp_spent=Cp::whole(1);
         assert_eq!(tired.sea_landable(&data,&host,&matruh),None);
+        let mut shelled=state.clone();
+        shelled.charge_barraged_hex(&alexandria,&mut Vec::new());
+        assert_eq!(shelled.pieces[&host].cp_spent,Cp::whole(3));
+        assert!(shelled.sea_landable(&data,&host,&matruh).is_some());
+        shelled.charge_combat_hex(&alexandria,Cp::whole(3),&mut Vec::new());
+        assert_eq!(shelled.sea_landable(&data,&host,&matruh),None);
         let order=format!(r#"[{{"kind":"sealift","piece":"{host}","hex":"{matruh}","amount":1}}]"#);
         assert!(tired.resolve_support(&data,&order).is_err());
         state.resolve_support(&data,&order).unwrap();
@@ -671,5 +699,43 @@ mod tests {
         state.resolve_support(&data,&order("morale")).unwrap();
         assert_eq!(state.withdrawn[&id].morale,Some(1));
         assert!(state.resolve_support(&data,&order("cp")).is_err());
+    }
+
+    #[test]
+    fn men_and_guns_that_fall_back_into_a_salt_marsh_leave_their_trucks_53_31() {
+        use crate::reach::Purpose;
+        let data=Data::load("operation-crusader").unwrap();
+        let mut state=GameState::combined_game(&data,7).unwrap();
+        crate::state::test_support::auto_place(&data,&mut state);
+        let (dry,marsh)=(HexId::parse("C0127").unwrap(),HexId::parse("C0128").unwrap());
+        let id=state.pieces.values().find(|p|p.side==Side::Cw && p.kind==PieceKind::Combat && p.toe>0 && p.motorised==0
+            && matches!(crate::organisation::carriable(p),Some(cna_rules::supply::Carrying::Infantry)) && state.base_cpa(p).is_some_and(|c|c<=10)).unwrap().id.clone();
+        state.pieces.retain(|q,_|*q==id);
+        let p=state.pieces.get_mut(&id).unwrap();
+        p.motorised=p.toe;
+        p.attached_to=None;
+        p.location=Location::Hex(dry.clone());
+        let go=|purpose|state.plan_with(&data,std::slice::from_ref(&id),&dry,std::slice::from_ref(&marsh),purpose);
+        assert_eq!(go(Purpose::Move).unwrap_err().case,"8.4x");
+        assert!(go(Purpose::ForcedRetreat).is_ok());
+        state.pieces.get_mut(&id).unwrap().location=Location::Hex(marsh.clone());
+        let left=|foe:Option<&str>,friend:Option<&str>|{
+            let mut s=state.clone();
+            for (at,side,name) in [(foe,Side::Axis,"unit:it:1-x"),(friend,Side::Cw,"unit:cw:1-x")] {
+                let Some(at)=at else {continue};
+                let mut q=s.pieces[&id].clone();
+                q.id=PieceId::from(name.to_owned());
+                q.side=side;
+                q.location=Location::Hex(HexId::parse(at).unwrap());
+                s.pieces.insert(q.id.clone(),q);
+            }
+            let effects=serde_json::json!([{"kind":"marsh","piece":id,"amount":0}]).to_string();
+            let events=s.resolve_support(&data,&effects).unwrap();
+            events.iter().any(|e|matches!(e,Event::Surrendered{..}))
+        };
+        assert!(!left(None,None));
+        assert!(left(Some("C0126"),None));
+        assert!(!left(Some("C0126"),Some("C0127")));
+        assert!(!left(Some("C0123"),None));
     }
 }

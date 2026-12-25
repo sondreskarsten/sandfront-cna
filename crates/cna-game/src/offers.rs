@@ -39,8 +39,8 @@ mod tests {
     }
 
     /// The kinds of offer, in the order they are reported.
-    const KINDS: [&str; 9] = [
-        "work", "patrol", "withdraw", "return", "pick", "station", "shift", "rail", "fuel",
+    const KINDS: [&str; 10] = [
+        "work", "patrol", "withdraw", "return", "pick", "substitute", "station", "shift", "rail", "fuel",
     ];
 
     fn slugs() -> Vec<String> {
@@ -257,6 +257,15 @@ mod tests {
             }
         }
 
+        for o in state.substitute_options(data, side) {
+            let what = format!("{} for {}", o.candidates[0], o.piece);
+            let order = Order::SubstituteWithdrawal {
+                piece: o.piece,
+                by: Some(o.candidates[0].clone()),
+            };
+            tally.take(data, state, side, "substitute", &what, order);
+        }
+
         if let Some(o) = state.station_options(data, side) {
             let hexes = sample(&o.hexes, 4);
             for ship in sample(&o.ships, 4) {
@@ -433,7 +442,7 @@ mod tests {
         // the O/A notes date, those in a scenario's first stages (April
         // 1941) leave a parent no unit starts with. `withdraw` and
         // `reassign` test them on states made for them.
-        for kind in KINDS.iter().filter(|k| !["pick", "shift"].contains(k)) {
+        for kind in KINDS.iter().filter(|k| !["pick", "substitute", "shift"].contains(k)) {
             assert!(
                 total.get(kind).is_some_and(|&n| n > 0),
                 "no {kind} offer tried"

@@ -19,8 +19,7 @@ pub enum Mobility {
     /// Any other vehicle unit: tanks, guns, motorised infantry.
     Vehicle,
     /// Light trucks and motorcycle units: no desert (footnote 3), salt
-    /// marsh without a road (8.4x). No row of `unit-characteristics.json`
-    /// is one yet, so `GameState::mobility` never produces it.
+    /// marsh without a road (8.4x).
     LightVehicle,
     /// Recce units: salt marsh without a road (8.4x).
     Recce,

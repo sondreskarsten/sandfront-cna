@@ -1638,7 +1638,7 @@
    "nation": "de",
    "weapon": "Marder III (SP)",
    "class": "anti-tank",
-   "cpa": null,
+   "cpa": 25,
    "anti_air": null,
    "barrage": null,
    "anti_armour": 9,

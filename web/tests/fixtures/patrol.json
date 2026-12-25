@@ -2021,6 +2021,7 @@
       "location": "eliminated",
       "cp_spent": 3.0,
       "cp_enemy_half": 3.0,
+      "cp_barraged": 3.0,
       "cohesion": {
         "level": 0,
         "dp_tally": 0
@@ -2834,6 +2835,7 @@
       "location": "eliminated",
       "cp_spent": 3.0,
       "cp_enemy_half": 3.0,
+      "cp_barraged": 3.0,
       "cohesion": {
         "level": 0,
         "dp_tally": 0
@@ -3054,6 +3056,7 @@
       "location": "eliminated",
       "cp_spent": 3.0,
       "cp_enemy_half": 3.0,
+      "cp_barraged": 3.0,
       "cohesion": {
         "level": 0,
         "dp_tally": 0
@@ -3281,6 +3284,7 @@
       "location": "eliminated",
       "cp_spent": 3.0,
       "cp_enemy_half": 3.0,
+      "cp_barraged": 3.0,
       "cohesion": {
         "level": 0,
         "dp_tally": 0

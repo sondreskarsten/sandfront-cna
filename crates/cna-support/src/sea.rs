@@ -324,7 +324,27 @@ impl Port {
         let row = charts().ports.get(&self.name)?;
         let share = self.level() / self.max;
         let points = if landing { row.lands } else { row.ships };
-        points.filter(|_| (share * 100.).ceil() >= 67.).map(|n| (n * share).ceil())
+        points.filter(|_| (share * 100.).ceil() >= 67.).map(|n| (n * share).ceil()).map(|n| if landing { self.crowd(n) } else { n })
+    }
+    /// §30.57 as corrected in 1979. Supplies of half the full tonnage or more
+    /// cost a port that takes over one stacking point a third of its room.
+    fn crowd(&self, room: f64) -> f64 {
+        let wide = charts().ports.get(&self.name).is_some_and(|r| r.inbound > 1.);
+        if wide && self.supplied.num() >= 12. * self.tons { (room * 2. / 3.).floor() } else { room }
+    }
+    fn receive(&mut self, freight: f64) {
+        self.used += freight;
+        self.supplied.set(self.supplied.num() + freight);
+    }
+    /// Whether troops of so many stacking points leave room for the supplies
+    /// already brought in this stage.
+    fn takes(&self, points: f64) -> bool {
+        self.supplied.num() + self.cut(self.landed.num() + 5. * points) <= self.capacity()
+    }
+    fn admit(&mut self, points: f64) {
+        let landed = self.landed.num();
+        self.used += self.cut(landed + 5. * points) - self.cut(landed);
+        self.landed.set(landed + 5. * points);
     }
 }
 
@@ -938,7 +958,7 @@ impl<'a> Run<'a> {
             return Ok(());
         }
         let inbound = charts().ports[&name].inbound;
-        let mut stacking = ((inbound * p.level() / p.max).ceil() * 10. - p.stack.num()).max(0.);
+        let mut stacking = (p.crowd((inbound * p.level() / p.max).ceil()) * 10. - p.stack.num()).max(0.);
         let mut landed: Dict<f64> = Dict::new();
         for k in drafts(x) {
             let q = (stacking / 2.).floor().min(x[&k]);
@@ -982,7 +1002,7 @@ impl<'a> Run<'a> {
                 }
                 *n -= q;
                 allowed -= q * weight(k);
-                p.used += q * weight(k);
+                p.receive(q * weight(k));
             }
         }
         if !cargo.is_empty() || !trucks.is_empty() {
@@ -1020,6 +1040,7 @@ impl<'a> Run<'a> {
                 p.used = 0.;
                 p.stack.set(0.);
                 p.landed.clear();
+                p.supplied.clear();
                 p.usage_stage = now;
             }
         }
@@ -1363,7 +1384,8 @@ impl<'a> Run<'a> {
             } else {
                 r.consume(&hex, kind, amount, &[])?;
             }
-            s.port_mut(&port).ok_or("Unknown port.")?.used += amount * weight(k);
+            let p = s.port_mut(&port).ok_or("Unknown port.")?;
+            if unload { p.receive(amount * weight(k)) } else { p.used += amount * weight(k) }
             let ship = &mut s.ships[i];
             ship.cp -= 5.;
             ship.amount += if unload { -amount } else { amount };
@@ -1507,7 +1529,7 @@ impl<'a> Run<'a> {
     fn passages(&self, s: &Sea, out: &mut Orders) -> Res<()> {
         let now = self.sea_clock();
         let sailed: Vec<&Passage> = s.passages.list().iter().filter(|t| t.stage == now).collect();
-        for p in self.own().filter(|p| p.attached_to.is_none() && p.cp_spent == 0.) {
+        for p in self.own().filter(|p| p.attached_to.is_none()) {
             let Some(from) = p.hex().and_then(|h| s.port(h)).filter(|x| x.owner == Some(self.side)) else { continue };
             let Some(out_of) = from.troops(false) else { continue };
             for to in s.ports.iter().filter(|q| q.name != from.name && q.owner == Some(self.side)) {
@@ -1520,7 +1542,7 @@ impl<'a> Run<'a> {
                 let limit = out_of.min(into);
                 for h in &to.hexes {
                     let size = self.host.sea_landable(&p.id, h)?;
-                    if size < 0. || gone.unwrap_or(0.) + size > limit || limit == 0. && gone.is_some() {
+                    if size < 0. || gone.unwrap_or(0.) + size > limit || limit == 0. && gone.is_some() || !to.takes(size) {
                         continue;
                     }
                     let (id, hex, start, end) = (p.id.clone(), h.clone(), from.name.clone(), to.name.clone());
@@ -1532,8 +1554,9 @@ impl<'a> Run<'a> {
                             list.retain(|t| t.stage == now);
                             match list.iter_mut().find(|t| t.from == start && t.to == end) {
                                 Some(t) => t.size += size,
-                                None => list.push(Passage { from: start, to: end, stage: now, size, ..Passage::default() }),
+                                None => list.push(Passage { from: start, to: end.clone(), stage: now, size, ..Passage::default() }),
                             }
+                            s.port_mut(&end).ok_or("Unknown port.")?.admit(size);
                             r.host.effect(Effect { hex: Some(hex), ..Effect::piece("sealift", &id, 1.) });
                             r.emit(said);
                             Ok(())
@@ -1577,9 +1600,8 @@ impl<'a> Run<'a> {
                         format!("{} · from {start}", tons(weight(k) * amount)), move |r, s| {
                             r.consume(&hex, kind, amount, &[])?;
                             r.deposit(&to, &[(k.to_owned(), amount)].into_iter().collect(), &Dict::new())?;
-                            for name in [&start, &end] {
-                                s.port_mut(name).ok_or("Unknown port.")?.used += amount * weight(k);
-                            }
+                            s.port_mut(&start).ok_or("Unknown port.")?.used += amount * weight(k);
+                            s.port_mut(&end).ok_or("Unknown port.")?.receive(amount * weight(k));
                             r.emit(format!("{} {k} went by sea from {start} to {end}.", num(amount)));
                             s.menu = None;
                             Ok(())
@@ -1617,10 +1639,7 @@ impl<'a> Run<'a> {
                     None => list.push(Passage { from: "Tripoli".into(), to: TO.into(), stage: now, size: share, ..Passage::default() }),
                 }
                 let port = s.port_mut(TO).ok_or("Unknown port.")?;
-                let landed = port.landed.num();
-                let cut = port.cut(landed + 5. * points) - port.cut(landed);
-                port.landed.set(landed + 5. * points);
-                port.used += cut;
+                port.admit(points);
                 r.host.effect(Effect { hex: Some(hex), ..Effect::piece("divert", &id, 1.) });
                 r.emit(format!("{name} landed at {TO}."));
                 Ok(())

@@ -297,6 +297,10 @@ pub enum Order {
     /// `pick` of `fills` units: `pieces` are the ones that go with it
     /// (20.82, R-154). A later pick replaces an earlier one.
     PickWithdrawal { fills: String, pieces: Vec<PieceId> },
+    /// The Commonwealth, while an OpStage's withdrawal names `piece`,
+    /// which is under 75 % of its TOE: the similar unit `by`, at 75 %,
+    /// goes in its place (20.85); with none, `piece` goes after all.
+    SubstituteWithdrawal { piece: PieceId, #[serde(default, skip_serializing_if = "Option::is_none")] by: Option<PieceId> },
     /// The Commonwealth, in a campaign game, while it is to act with
     /// nothing pending: combat unit `piece`, at 75 % of its TOE in Cairo
     /// or Alexandria, leaves the game for withdrawal points (20.9, 64.75).

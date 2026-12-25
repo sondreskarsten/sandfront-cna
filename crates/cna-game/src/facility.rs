@@ -261,7 +261,7 @@ impl GameState {
             let die = self.rng.d6();
             let row = data
                 .vehicle_repair
-                .row(die)
+                .row(die + self.battered(data, hex))
                 .expect("vehicle-repair.json has a row for every d6 roll");
             let (column, percent) = match kind {
                 FacilityKind::Temporary => {
@@ -294,6 +294,13 @@ impl GameState {
             });
         }
         Ok(events)
+    }
+
+    /// Added to the repair die of a facility in a major city that has lost
+    /// a level of its fortification, or two or more (22.34a).
+    fn battered(&self, data: &Data, hex: &HexId) -> u8 {
+        let whole = crate::combat::terrain::city_level(data, hex);
+        whole.saturating_sub(self.fortification_level(data, hex)).min(if whole == 0 { 0 } else { 2 })
     }
 
     /// Whether the phasing player has broken-down points that might be
@@ -652,6 +659,25 @@ mod tests {
         // Tobruk serves the Axis only while it holds Tobruk.
         let axis = state.repair_facilities(&data, Side::Axis);
         assert!(axis.keys().all(|h| h.to_string() == "C4807"), "{axis:?}");
+    }
+
+    #[test]
+    fn a_city_that_lost_levels_adds_to_the_repair_die_22_34() {
+        let data = Data::load("grazianis-offensive").unwrap();
+        let (mut state, hex) = at_facility(&data, breakdown_only(), "E3613");
+        assert_eq!(state.battered(&data, &hex), 0);
+        for (level, plus) in [(3, 0), (2, 1), (1, 2), (0, 2)] {
+            state.fortifications.insert(hex.clone(), level);
+            assert_eq!(state.battered(&data, &hex), plus);
+            let mut tried = state.clone();
+            let events = tried.apply(&data, Side::Cw, order(&hex)).unwrap();
+            let Event::FacilityRepaired { die, repaired, .. } = events[0] else { panic!("{events:?}") };
+            let pct = data.vehicle_repair.row(die + plus).unwrap().major_facility_percent.unwrap();
+            assert_eq!(repaired, (4 * pct).div_ceil(100));
+        }
+        let open = HexId::parse("C4020").unwrap();
+        state.fortifications.insert(open.clone(), 0);
+        assert_eq!(state.battered(&data, &open), 0);
     }
 
     #[test]

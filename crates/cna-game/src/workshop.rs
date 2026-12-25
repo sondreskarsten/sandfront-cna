@@ -142,7 +142,7 @@ impl GameState {
                 && match &p.location {
                     Location::Hex(_) => self.cpa(p).is_some_and(|c| p.cp_spent < Cp::whole(c)),
                     Location::Box(_) | Location::Transit { .. } => {
-                        !p.landed && p.cp_spent == Cp::ZERO
+                        p.cp_spent == Cp::ZERO
                     }
                     _ => false,
                 }

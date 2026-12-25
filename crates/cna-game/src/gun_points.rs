@@ -361,6 +361,14 @@ mod tests {
     }
 
     #[test]
+    fn a_marder_moves_at_25_4_49_as_corrected() {
+        let data = Data::load("operation-crusader").unwrap();
+        let cpa = |name| data.weapons.resolve(cna_data::oa::Nation::De, name).unwrap().cpa.as_ref().and_then(|c| c.value);
+        assert_eq!(cpa("Marder III (SP)"), Some(25));
+        assert_eq!(cpa("7.62cm Pak(R)"), Some(15));
+    }
+
+    #[test]
     fn a_tank_regiment_hq_and_a_division_hq_take_no_guns_19_81() {
         let (data, mut s) = organising("operation-crusader", Side::Axis);
         s.fill_guns(&data);

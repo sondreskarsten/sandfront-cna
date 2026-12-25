@@ -143,6 +143,8 @@ const cases: [Event, string][] = [
   [{ "withdrawal-failed": { pieces: ["u:a"], reason: "not in Cairo or Alexandria" } }, "Withdrawal of A fails, not in Cairo or Alexandria: eliminated (20.83)."],
   [{ "withdrawn-voluntarily": { piece: "u:a" } }, "A withdrawn voluntarily (64.75)."],
   [{ "returned-from-withdrawal": { piece: "u:a" } }, "A brought back to Cairo for 2 points (64.75)."],
+  [{ "withdrawal-substituted": { piece: "u:a", by: "u:b" } }, "B goes in place of A (20.85)."],
+  [{ "withdrawal-substituted": { piece: "u:a" } }, "A withdraws after all (20.85)."],
   [{ "withdrawal-picked": { fills: "infantry-battalion", pieces: ["u:a"] } }, "A picked to withdraw as infantry-battalion (20.82)."],
   [
     { "forces-assigned": { side: "axis", assignments: [{ piece: "u:a", anti_armour: [{ target: "C4130", points: 2 }], close_assault: [{ points: 4 }] }] } },
@@ -162,9 +164,9 @@ const names: Record<string, string> = { "u:a": "A", "u:b": "B", "u:s": "S" };
 const name = (id: string) => names[id] ?? id;
 
 describe("the log line of every event variant", () => {
-  it("covers all 115 variants", () => {
+  it("covers all 116 variants", () => {
     const tags = new Set(cases.map(([e]) => (typeof e === "string" ? e : Object.keys(e)[0])));
-    expect(tags.size).toBe(115);
+    expect(tags.size).toBe(116);
   });
 
   it.each(cases)("%j", (event, line) => {

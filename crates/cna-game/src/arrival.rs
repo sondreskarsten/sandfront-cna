@@ -166,6 +166,19 @@ impl GameState {
                         .expect("the schedule names units of the OA sheets");
                 let mut ids = Vec::new();
                 for mut p in pieces {
+                    // The unit that left for a weak one comes back in its
+                    // place (20.85).
+                    if let Some(by) = self.stand_ins.get(&p.id).cloned()
+                        && let Some(mut back) = self.withdrawn.remove(&by)
+                    {
+                        self.stand_ins.remove(&p.id);
+                        self.returned.insert(by.clone());
+                        back.location = at.clone();
+                        back.landed = true;
+                        ids.push(by.clone());
+                        self.pieces.insert(by, back);
+                        continue;
+                    }
                     // A voluntary withdrawal comes back only by order.
                     // The II/155 comes only in place of the I/75.
                     let successor = p.id.unit().and_then(|u| data.oa.unit(&u))

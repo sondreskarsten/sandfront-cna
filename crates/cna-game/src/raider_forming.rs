@@ -189,6 +189,7 @@ impl GameState {
         piece.hidden = false;
         piece.cp_spent = Cp::ZERO;
         piece.cp_enemy_half = Cp::ZERO;
+        piece.cp_barraged = Cp::ZERO;
         piece.contact = false;
         piece.engaged = false;
         self.pieces.insert(raider.clone(), piece);

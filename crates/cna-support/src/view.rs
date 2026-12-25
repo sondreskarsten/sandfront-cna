@@ -19,7 +19,16 @@ enum Place {
     Hex { hex: String },
     Port { port: String },
     Box { r#box: String },
+    Transit { transit: Road },
     Other(IgnoredAny),
+}
+
+/// A journey between the off-map boxes and the map, `done` stages old.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Road {
+    pub from: String,
+    pub to: String,
+    pub done: f64,
 }
 
 /// What JavaScript takes for true.
@@ -151,6 +160,20 @@ impl Piece {
     pub fn lost(&self) -> bool {
         matches!(self.location, None | Some(Place::Other(_)))
     }
+    /// Its journey off the map (8.84).
+    pub fn road(&self) -> Option<&Road> {
+        match &self.location {
+            Some(Place::Transit { transit }) => Some(transit),
+            _ => None,
+        }
+    }
+    /// The off-map box it stands in, by its name on chart 8.89.
+    pub fn off_map_box(&self) -> Option<&str> {
+        match &self.location {
+            Some(Place::Box { r#box }) => Some(if r#box == "tunisia" { "tunis" } else { r#box }),
+            _ => None,
+        }
+    }
     /// The supply dump of the off-map box it stands in (8.88).
     pub fn depot(&self) -> Option<&'static str> {
         match &self.location {
@@ -228,7 +251,7 @@ impl Piece {
     /// Fuel for its points, each weapon's rate times `steps`; `other` for points without a listed weapon.
     fn fuel_rate(&self, d: &Data, infantry: bool, steps: impl Fn(&str) -> f64, other: f64) -> f64 {
         let name = self.name.to_lowercase();
-        if self.toe == 0. || self.kind == "raider" || name.contains("motorcycle") || name.contains("camel")
+        if self.toe == 0. || self.kind == "raider" || cna_data::oa::motorcycle(&self.id) || name.contains("camel")
             || !self.carriable.is_empty() && self.motorised > 0.
         {
             return 0.;

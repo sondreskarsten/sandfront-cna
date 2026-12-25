@@ -251,7 +251,8 @@ impl<'a> Run<'a> {
         }
         if self.w.phase == "air" && self.w.last_side {
             self.deploy(air);
-            if self.scrambled(air) {
+            self.scouted(air);
+            if self.scrambled(air) || SIDES.iter().any(|&side| !air.wing(side).scouted.list().is_empty()) {
                 air.placed.set(true);
                 return Ok(());
             }
@@ -259,6 +260,11 @@ impl<'a> Run<'a> {
         if self.w.last_side {
             air.placed.clear();
             self.resolve_air(air)?;
+            for side in SIDES {
+                let a = air.wing_mut(side);
+                a.scouted.clear();
+                a.stated.clear();
+            }
             if self.w.phase != "strategic-air" {
                 for side in SIDES {
                     self.refit(air, side, false)?;
@@ -295,6 +301,19 @@ impl<'a> Run<'a> {
         for side in SIDES {
             for (h, list) in self.counters(air, side).unwrap_or_default() {
                 self.emit(format!("{h} · {} counters · {} (§37.13)", side_name(side), list.join(", ")));
+            }
+        }
+    }
+    /// §42.24. With enemy reconnaissance out, a side may misstate the units
+    /// under any enemy planes. All those hexes are listed, so that the list
+    /// does not tell which planes scout.
+    fn scouted(&self, air: &mut Air) {
+        for side in SIDES {
+            let enemy = &air.wing(side.other()).orders;
+            let held = |h: &str| battlefield(h) && !self.troops(side, h).is_empty();
+            if enemy.iter().any(|o| o.mission == "recon" && held(&o.h)) {
+                let over = crate::data::unique(enemy.iter().filter(|o| o.mission != "scramble").map(|o| o.h.clone()).filter(|h| held(h)));
+                air.wing_mut(side).scouted.set(over);
             }
         }
     }

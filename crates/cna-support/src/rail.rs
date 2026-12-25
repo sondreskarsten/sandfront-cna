@@ -183,6 +183,20 @@ impl<'a> Run<'a> {
         let Some(line) = lines.iter().find(|l| l.contains(from) && l.contains(to)) else { return false };
         self.side == Side::Cw || line.len() >= 5 && self.rolling(line) >= 900.
     }
+    /// §54.41 to §54.44. Each stretch the Axis runs troop trains over and
+    /// the stacking points that go in a stage.
+    pub fn axis_trains(&self) -> Vec<(Vec<String>, u32)> {
+        if self.me().rolling.is_none() {
+            return vec![];
+        }
+        let mut rail = self.rail_hexes();
+        for h in self.zones() {
+            rail.shift_remove(&h);
+        }
+        self.rail_components(&rail).into_iter().filter(|l| l.len() >= 5)
+            .map(|l| ((self.rolling(&l) / 900.).floor() as u32, l)).filter(|(n, _)| *n > 0)
+            .map(|(n, l)| (l.into_iter().collect(), n)).collect()
+    }
     fn rolling(&self, line: &Line) -> f64 {
         line.iter().fold(0., |n, h| n + self.me().rolling.at(h).copied().unwrap_or(0.))
     }

@@ -89,6 +89,7 @@ impl GameState {
         guard.cohesion = unit.cohesion;
         guard.cp_spent = unit.cp_spent;
         guard.cp_enemy_half = unit.cp_enemy_half;
+        guard.cp_barraged = unit.cp_barraged;
         guard.guard = Some(from.clone());
         self.pieces.insert(id, guard);
     }

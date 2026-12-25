@@ -39,7 +39,7 @@ Movement pays by movement CP accumulated for each piece in the stage, including 
 
 ## Scope and verification
 
-The linked guides identify the limits of combined play. The computer assigns some starting positions and aircrew, chooses combat pairings and estimates end-of-game supply. It also simplifies timing for transport, capture and recovery. The game limits flights to one outbound waypoint. Patrols can attack trucks during their movement segment. They cannot interrupt an opposing convoy in transit. Optional aircraft kill ratings, demolition interrupts on retreat and joint hidden SAS and LRDG movement are omitted.
+The linked guides identify the limits of combined play. The computer assigns some starting positions and aircrew, chooses combat pairings and estimates end-of-game supply. It also simplifies timing for transport, capture and recovery. The game limits flights to one outbound waypoint. Patrols raid trucks during their movement segment and can lie in wait for an opposing convoy (§27.59). The optional pilot ratings by kills (§40.18) are omitted.
 
 All nine scenarios passed deployment, supply and save restoration tests. The automated combined matches at seed 7 completed Graziani’s Offensive in 1,149 decisions after deployment and The Last Chance in 232. Both armies fell short of a victory level in the former. The latter gave the Axis a 129–0 tactical win. A separate HTTP match on The Last Chance reproduced that score using two simulated model endpoints. These results establish that the tested paths reach scoring. They cannot verify every rule interaction or predict what a language model will choose.
 

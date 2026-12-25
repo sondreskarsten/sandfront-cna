@@ -32,11 +32,9 @@ type Ways = BTreeMap<HexId, (Cp, Option<(HexId, Cp)>)>;
 impl GameState {
     /// Puts a counter on the map or in a Tripoli or Tunisia box (34.82).
     pub(crate) fn place_ground_support(&mut self, id: &PieceId, side: Side, cpa: i32, at: Location) {
-        let landed = matches!(at, Location::Box(_));
         let mut p = crate::setup::supply_piece(side, PieceKind::GroundSupport, id.clone(), at, None);
         p.nation = id.unit().map(|u| u.nation());
         p.cpa = Some(Rating { value: Some(cpa), mark: None, raw: cpa.to_string() });
-        p.landed = landed;
         self.pieces.insert(id.clone(), p);
     }
 
@@ -123,7 +121,7 @@ impl GameState {
                 let ways = self.ground_support_ways(data, h, p.side, self.ground_support_cp(id), home);
                 to.iter().map(|t| self.ground_support_steps(&ways, id, t).pop().map(|(h, _)| h)).collect()
             }
-            Location::Box(_) | Location::Transit { .. } if !p.landed && p.cp_spent == Cp::ZERO => {
+            Location::Box(_) | Location::Transit { .. } if p.cp_spent == Cp::ZERO => {
                 to.iter().map(|_| data.map.place("nofilia").map(|n| n.hex.clone())).collect()
             }
             _ => none,
@@ -241,13 +239,11 @@ mod tests {
     }
 
     #[test]
-    fn one_landed_at_tripoli_waits_a_stage_and_comes_out_at_nofilia_8_89() {
+    fn one_landed_at_tripoli_sets_out_at_once_and_comes_out_at_nofilia_8_86_8_89() {
         let data = graziani();
         let at = Location::Box(cna_data::scenario::OffMapBox::Tripoli);
         let mut state = convoy_phase(&data, Side::Axis, CREW, at);
         let (id, goal) = (pid(CREW), hex("C4807"));
-        assert!(state.drive_ground_support(&data, &id, &goal).is_err());
-        state.pieces.get_mut(&id).unwrap().landed = false;
         state.drive_ground_support(&data, &id, &goal).unwrap();
         assert!(matches!(state.pieces[&id].location, Location::Transit { .. } | Location::Hex(_)));
     }

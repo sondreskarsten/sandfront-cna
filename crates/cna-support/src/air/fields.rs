@@ -68,7 +68,7 @@ impl Posted {
 impl Wing {
     pub fn transfer_room(&self, q: &Squadron, h: &str) -> bool {
         let Some(b) = self.facility(h, q.boat()).filter(|b| b.open()) else { return false };
-        let orders = self.orders.iter().filter(|o| o.mission == "transfer" && o.h == h);
+        let orders = self.orders.iter().filter(|o| (o.mission == "transfer" || o.stay.yes()) && o.h == h);
         if maltese(h) {
             return self.on_field(h) + orders.fold(0., |n, o| n + o.count) + q.qty <= b.capacity * 18.;
         }

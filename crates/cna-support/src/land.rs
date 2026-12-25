@@ -1,8 +1,8 @@
 //! What land orders owe the support records, and what the records forbid
 //! the land engine to do.
-use crate::data::unique;
+use crate::data::{data, unique};
 use crate::engineering::battlefield;
-use crate::ledger::{KINDS, Kind};
+use crate::ledger::{KINDS, Kind, Lot};
 use crate::map::on_map;
 use crate::record::{Dict, num};
 use crate::run::{Res, Run, ensure, quantity};
@@ -68,6 +68,8 @@ pub struct Risk {
     convoys: Vec<(Side, String, u32)>,
     trucks: Vec<(Side, String)>,
     drafts: Vec<(Side, String, u32)>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    axis_rails: Vec<(Vec<String>, u32)>,
     truck_repairs: Vec<Side>,
     temporary_sites: Vec<(Side, String)>,
     closed_sites: Vec<(Side, String)>,
@@ -95,10 +97,76 @@ impl<'a> Run<'a> {
         }
         bills.into_values().collect()
     }
+    /// 8.83. The fuel each unit needs to set out for `to`: all of the
+    /// journey, as for trucks, since no box on the way holds a dump. A
+    /// stack that turns back uses what it has left and pays the rest.
+    fn off_map_bills(&self, order: &Value) -> Vec<(String, f64)> {
+        let mut stack = ids(&order["pieces"]);
+        let mut i = 0;
+        while i < stack.len() {
+            stack.extend(self.v.pieces.values().filter(|p| p.attached_to.as_ref() == Some(&stack[i])).map(|p| p.id.clone()).collect::<Vec<_>>());
+            i += 1;
+        }
+        let units: Vec<&Piece> = unique(stack).iter().filter_map(|id| self.v.piece(id)).collect();
+        let Some(first) = units.first() else { return vec![] };
+        let cpa = units.iter().map(|p| p.cp_limit()).fold(f64::INFINITY, f64::min);
+        let to = order["to"].as_str().unwrap_or("");
+        let stages = match first.road() {
+            Some(r) if r.to == to => 0.,
+            Some(r) => (2. * r.done - data().journey(&r.from, &r.to, cpa)).max(0.),
+            None => data().journey(first.off_map_box().unwrap_or("nofilia"), to, cpa),
+        };
+        units.iter().map(|p| (p.id.clone(), self.blocks(0., cpa) * p.face.fuel_rate * stages)).filter(|b| b.1 > 0.).collect()
+    }
+    /// What a stack off the map can pay: the dump of its box first, then
+    /// the tanks, which are full on a unit that has not driven yet.
+    fn off_map_paid(&self, bills: &[(String, f64)]) -> Vec<(String, f64, f64)> {
+        let mut stock = bills.first().and_then(|(id, _)| self.v.piece(id)?.depot()).map_or(0., |h| self.held(h, Kind::Fuel));
+        bills.iter().map(|(id, bill)| {
+            let drawn = bill.min(stock);
+            stock -= drawn;
+            let tank = self.me().units.get(id).map(|u| u.fuel).or_else(|| self.v.piece(id).map(Piece::fuel_issue)).unwrap_or(0.);
+            (id.clone(), tank.min(bill - drawn), drawn)
+        }).collect()
+    }
+    fn off_map_fuelled(&self, order: &Value) -> Option<Refusal> {
+        let bills = self.off_map_bills(order);
+        let first = self.v.piece(&bills.first()?.0)?;
+        let need = bills.iter().fold(0., |n, b| n + b.1);
+        let have = match first.hex() {
+            Some(h) if self.fuelled(h, &bills, &ids(&order["pieces"])) => return None,
+            Some(h) => self.available(h, Kind::Fuel, &ids(&order["pieces"])),
+            None => self.off_map_paid(&bills).iter().fold(0., |n, b| n + b.1 + b.2),
+        };
+        (have < need).then(|| Refusal { reason: format!("The way off the map takes {} fuel and the units have {}.", num(need), num(have)), rule: "8.83", early: false })
+    }
+    fn pay_off_map(&mut self, order: &Value) -> Res<()> {
+        let bills = self.off_map_bills(order);
+        let Some(first) = bills.first().and_then(|b| self.v.piece(&b.0)) else { return Ok(()) };
+        let paid = if let Some(h) = first.hex() {
+            self.burn(h, &bills, &ids(&order["pieces"]))
+        } else {
+            let mut sum = 0.;
+            for (id, tank, drawn) in self.off_map_paid(&bills) {
+                let Some(p) = self.v.piece(&id) else { continue };
+                if let Some(h) = p.depot() {
+                    self.draw_from(h, Kind::Fuel, drawn)?;
+                }
+                self.mine().units.entry(id).or_insert_with(|| crate::run::unit_for(p)).paid(Kind::Fuel, tank);
+                sum += tank + drawn;
+            }
+            sum
+        };
+        self.emit(format!("{} fuel for the way off the map (§8.83).", num(paid)));
+        Ok(())
+    }
     /// The first supply a land order needs and cannot have.
     pub fn refusal(&self, order: &Value) -> Option<Refusal> {
         if !self.repair_allowed(order) {
             return Some(Refusal { reason: "Repairs require supplies at the site.".into(), rule: "22.0", early: true });
+        }
+        if let Some(short) = self.off_map_fuelled(&order["move-off-map"]) {
+            return Some(short);
         }
         for b in self.field_bills(order) {
             for (k, n) in b.costs {
@@ -285,6 +353,7 @@ impl<'a> Run<'a> {
     /// board it left.
     pub fn charge_land(&mut self, order: &Value, events: &[Value], pinned: &[String], after: &'a View) -> Res<Vec<String>> {
         self.pay_field(order)?;
+        self.pay_off_map(&order["move-off-map"])?;
         self.charge_repair(order, Some(events))?;
         if given(&order["build"]) {
             self.start_field_work(&order["build"])?;
@@ -398,6 +467,7 @@ impl<'a> Run<'a> {
         out.flak_sites = self.x.air.iter().flat_map(|a| [&a.axis, &a.cw]).flat_map(|a| a.bases.values()).flat_map(|b| [Some(b), b.second.get().map(|s| &**s)]).flatten()
             .filter(|b| !b.water && on_map(&b.hex))
             .map(|b| (b.hex.clone(), if b.maximum > 1. { 3 } else { 1 })).collect();
+        out.axis_rails = self.on(Side::Axis, |r| r.axis_trains());
         let last = match self.w.scenario.as_str() {
             "operation-crusader" => 65.,
             "the-long-retreat" => 110.,

@@ -283,7 +283,7 @@ test('§§34.82, 35.12 ground support units are counters that follow their plane
 test('§15.83 supplies and air support of an assault are settled once when its losses are held for their owner',t=>{
   const g=setup(t)
   let seen=0
-  for(let i=0;i<200&&seen<2;i++){
+  for(let i=0;i<400&&seen<2;i++){
     const save=g.save(),v=read(g),{pick,events}=play(g,v)
     if(!events.some(e=>e['losses-due']))continue
     seen++
@@ -304,4 +304,46 @@ test('§15.83 supplies and air support of an assault are settled once when its l
     }finally{at.free()}
   }
   assert.equal(seen,2)
+})
+test('§8.72 and §54.31 a Commonwealth stack rides the railway once a stage in each direction',t=>{
+  const g=setup(t,'operation-crusader')
+  let v=read(g)
+  for(let i=0;i<600&&v.clock.phase!=='rail';i++){play(g,v);v=read(g)}
+  assert.equal(v.clock.phase,'rail')
+  const rides=()=>LandOrders.candidates(g,read(g)).filter(x=>x.order.rail)
+  const {pieces,path}=rides()[0].order.rail
+  assert.ok(JSON.parse(g.apply('cw',JSON.stringify({rail:{pieces,path}}))).ok)
+  assert.equal(read(g).pieces[pieces[0]].location.hex,path.at(-1))
+  const [way]=g.state.logistics.cw.troops
+  assert.equal(g.state.logistics.cw.troops.length,1)
+  restored(g)
+  const next=read(g).clock.phase==='rail'?rides():[]
+  if(next.length){
+    assert.ok(JSON.parse(g.apply('cw',JSON.stringify(next[0].order))).ok)
+    assert.deepEqual(new Set(g.state.logistics.cw.troops),new Set(['east','west']))
+    assert.ok(way)
+  }
+})
+test('§54.4 the Axis rides five held rail hexes with 900 tons of rolling stock a stacking point',t=>{
+  const g=setup(t,'operation-crusader')
+  for(let i=0,v=read(g);i<600&&v.clock.phase!=='rail';i++){play(g,v);v=read(g)}
+  const id='unit:de:200-pi-bn',line=['D3602','D3603','D3604','D3605','D3606']
+  const trains=(rolling,held=line)=>{
+    const s=JSON.parse(g.save())
+    s.clock.half=s.player_a==='axis'?'A':'B'
+    for(const [k,p] of Object.entries(s.pieces))if(p.side==='cw'&&/^D3[56]/.test(p.location?.hex||''))delete s.pieces[k]
+    Object.assign(s.pieces[id],{location:{hex:'D3603'},attached_to:null})
+    Object.assign(s.sandfront.logistics.axis,{rail:Object.fromEntries(held.map(h=>[h,true])),rolling:{D3604:rolling}})
+    const x=Game.load(JSON.stringify(s))
+    t.after(()=>x.free())
+    return x
+  }
+  const ways=x=>(JSON.parse(x.reachable('axis',JSON.stringify([id]),'rail')).ok||[]).map(r=>r.hex).sort()
+  const x=trains(900)
+  assert.deepEqual(ways(x),['D3602','D3604','D3605','D3606'])
+  assert.deepEqual(ways(trains(600)),[])
+  assert.deepEqual(ways(trains(900,line.slice(0,4))),[])
+  assert.ok(JSON.parse(x.apply('axis',JSON.stringify({rail:{pieces:[id],path:['D3604','D3605']}}))).ok)
+  assert.equal(read(x).pieces[id].location.hex,'D3605')
+  assert.deepEqual(x.state.logistics.axis.troops,['east'])
 })

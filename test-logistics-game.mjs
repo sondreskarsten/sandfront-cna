@@ -1412,3 +1412,43 @@ test('§48.0 water may go out before the other orders of the phase, and only onc
   c.stage=2;c.phase='logistics';L.begin(c);L.finish(c)
   assert.equal(s.dumps.C3919.water,1)
 })
+test('§§8.83 and 8.88 Axis reinforcements leave Tripoli and take fuel from its dump for the whole way',t=>{
+  const g=Game.combinedGame('rommels-arrival',7n)
+  t.after(()=>g.free())
+  LandOrders.deploy(g)
+  let v,road
+  for(let i=0;i<600&&!road;i++){
+    v=JSON.parse(g.view())
+    const list=LandOrders.candidates(g,v)
+    road=list.find(x=>x.id.startsWith('road-'))
+    if(!road)assert.ok(JSON.parse(g.apply(v.to_act,JSON.stringify(list[0].order))).ok)
+  }
+  assert.ok(road)
+  const {pieces,to}=road.order['move-off-map']
+  assert.ok(pieces.every(id=>v.pieces[id].location.box==='tripoli'))
+  const dump=g=>g.state.logistics.axis.dumps.Tripoli.fuel
+  const poor=Game.load(g.save())
+  t.after(()=>poor.free())
+  const ledger=structuredClone(poor.state.logistics)
+  ledger.axis.dumps.Tripoli.fuel=0
+  poor.state.logistics=ledger
+  assert.equal(JSON.parse(poor.apply('axis',JSON.stringify(road.order))).illegal.case,'8.83')
+  const had=dump(g)
+  assert.ok(JSON.parse(g.apply('axis',JSON.stringify(road.order))).ok)
+  const paid=had-dump(g)
+  assert.ok(paid>0)
+  const back=Game.load(g.save())
+  t.after(()=>back.free())
+  for(const [game,goal] of [[g,to],[back,'tripoli']]){
+    let now=JSON.parse(game.view())
+    const stage=now.clock.stage
+    for(let i=0;i<200;i++){
+      now=JSON.parse(game.view())
+      if(now.clock.stage!==stage&&now.to_act==='axis'&&now.clock.phase==='movement-combat'&&now.clock.segment==='movement'&&!now.support&&!now.pending)break
+      assert.ok(JSON.parse(game.apply(now.to_act,JSON.stringify(LandOrders.candidates(game,now).filter(x=>!x.id.startsWith('road-'))[0].order))).ok)
+    }
+    const before=dump(game)
+    assert.ok(JSON.parse(game.apply('axis',JSON.stringify({'move-off-map':{pieces,to:goal}}))).ok)
+    assert.equal(dump(game),before)
+  }
+})

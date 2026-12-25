@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFileSync} from 'node:fs'
 import './sim-data.js'
-import './land-runtime.mjs'
+import {Game,LandOrders} from './land-runtime.mjs'
 
 const air=globalThis.SandAir
 const chart=name=>JSON.parse(readFileSync(new URL('./vendor/cna/data/map/'+name+'.json',import.meta.url)))[name]
@@ -1140,4 +1140,67 @@ test('§42.37 a camel unit is not flown, infantry on foot is',()=>{
   const cargo=ids(c).filter(id=>id.includes('airlift'))
   assert.ok(cargo.some(id=>id.endsWith('.foot')),cargo.join(' ')||ids(c).join(' '))
   assert.ok(!cargo.some(id=>id.endsWith('.camels')))
+})
+
+test('§§42.32, 42.33 transports that stay where they land fly twice as far and stand there afterwards',()=>{
+  const c=game()
+  inventory(c)
+  c.side='cw'
+  const q=c.air.cw.squadrons.find(q=>q.model===32)
+  c.logistics.cw.dumps[q.base]={fuel:1200,ammo:0,stores:500,water:0}
+  const all=total(c.air.cw.squadrons.filter(x=>x.model===32),'qty')
+  air.begin(c)
+  const trips=h=>{if(!ids(c).includes('sector.'+h))return [];air.act(c,'sector.'+h);return air.options(c).filter(o=>o.id.startsWith(q.id+'.carry-fuel.')).map(o=>o.id)}
+  const free=Object.keys(c.air.cw.bases).filter(h=>/^[A-E]/.test(h)&&h!==q.base)
+  const list=free.map(h=>[h,trips(h)])
+  assert.ok(list.some(([,x])=>x.some(id=>id.endsWith('.stay'))),JSON.stringify(list))
+  assert.ok(list.every(([,x])=>x.every(id=>!id.endsWith('.stay'))||x.length))
+  const [h,ways]=list.find(([,x])=>x.some(id=>id.endsWith('.stay')))
+  trips(h)
+  air.act(c,ways.find(id=>id.endsWith('.stay')))
+  const order=c.air.cw.orders.at(-1)
+  assert.equal(order.stay,true)
+  assert.ok(air.validate(structuredClone(c.air)))
+  c.air.axis.orders=[]
+  finish(c,'cw')
+  assert.equal(total(c.air.cw.squadrons.filter(x=>x.base===h&&x.model===32),'qty'),order.count)
+  assert.equal(total(c.air.cw.squadrons.filter(x=>x.model===32),'qty'),all)
+  assert.ok(c.logs.some(x=>x.includes('stay at '+h)),c.logs.join('\n'))
+  assert.ok(c.logs.some(x=>x.includes('fuel awaiting distribution')))
+})
+
+test('§42.24 the owner may misstate a unit by two points to enemy reconnaissance, and only for this flight',()=>{
+  const h='C4021'
+  const scouted=()=>{
+    const c=game(1,undefined,6)
+    put(c,'target','cw',h)
+    c.view.pieces.target.name='Target'
+    air.begin(c)
+    flight(c,h,'recon')
+    finish(c,'axis')
+    c.side='cw';air.begin(c)
+    finish(c,'cw')
+    assert.equal(c.air.placed,true)
+    c.phase='scramble';c.side='cw';c.lastSide=true
+    return c
+  }
+  const c=scouted()
+  assert.deepEqual(ids(c).filter(x=>x.startsWith('state.')),['state.target.-2','state.target.-1','state.target.1','state.target.2'])
+  air.act(c,'state.target.-2')
+  assert.equal(ids(c).filter(x=>x.startsWith('state.')).length,0)
+  assert.ok(air.validate(structuredClone(c.air)))
+  air.finish(c)
+  assert.ok(c.logs.some(x=>x.includes('Infantry Bn-Eq 4 (§42.27)')),c.logs.join('\n'))
+  assert.deepEqual([c.air.cw.stated,c.air.cw.scouted],[undefined,undefined])
+  const plain=scouted()
+  air.finish(plain)
+  assert.ok(plain.logs.some(x=>x.includes('Infantry Bn-Eq 6 (§42.27)')))
+})
+test('§§63.3 and 63.33 before El Alamein the Commonwealth has airfields at Dekheila and Idku, and the Albacores stand at Dekheila',t=>{
+  const g=Game.combinedGame('the-last-chance',7n)
+  t.after(()=>g.free())
+  LandOrders.deploy(g)
+  const {cw}=g.state.air
+  for(const h of ['E3512','E3817'])assert.equal(cw.bases[h].maximum,6)
+  assert.equal(cw.squadrons.filter(q=>q.base==='E3512').reduce((n,q)=>n+q.qty,0),24)
 })

@@ -500,6 +500,11 @@ impl GameState {
                     }))
             });
         }
+        if purpose == Purpose::Move {
+            reaches.retain(|r| {
+                !r.ends_in_zoc || self.held_over_ceiling(data, &owned, &r.hex).is_none()
+            });
+        }
         if purpose == Purpose::React {
             // The ceiling binds where a reaction ends (9.14), never on
             // the way.
@@ -1465,5 +1470,70 @@ mod tests {
             accepted += 1;
         }
         accepted
+    }
+
+    #[test]
+    fn a_stack_over_the_ceiling_never_stops_in_an_enemy_zoc() {
+        let data = graziani();
+        let mut state = moving(&data, 3, Side::Axis);
+        let foes = state.pieces.values().filter(|p| p.side == Side::Cw);
+        let held: Vec<HexId> = foes.filter_map(|p| p.hex().cloned()).collect();
+        state.zoc.extend(held.into_iter().map(|h| (h, true)));
+        let near = state
+            .pieces
+            .values()
+            .find(|p| {
+                p.side == Side::Axis
+                    && p.attached_to.is_none()
+                    && state.is_combatant(p)
+                    && state
+                        .reachable(&data, Side::Axis, std::slice::from_ref(&p.id), Purpose::Move)
+                        .is_ok_and(|r| r.iter().any(|r| r.ends_in_zoc))
+            })
+            .unwrap()
+            .clone();
+        let from = near.hex().unwrap().clone();
+        let end = state
+            .reachable(&data, Side::Axis, std::slice::from_ref(&near.id), Purpose::Move)
+            .unwrap()
+            .into_iter()
+            .find(|r| r.ends_in_zoc)
+            .unwrap();
+        // Copies of the same unit until the stack is over the ceiling.
+        let mut stack = vec![near.id.clone()];
+        while state.held_over_ceiling(&data, &stack, &end.hex).is_none() {
+            let id = pid(&format!("unit:it:copy-{}", stack.len()));
+            let mut copy = near.clone();
+            copy.id = id.clone();
+            state.pieces.insert(id.clone(), copy);
+            stack.push(id);
+        }
+        let order = |stack: &[PieceId]| Order::Move {
+            pieces: stack.to_vec(),
+            path: end.path.clone(),
+            assault: false,
+            fuel_from: None,
+        };
+        // One unit fewer fits; the whole stack would stop there (10.23) in
+        // violation (9.31), and the query does not offer the hex.
+        let fits = &stack[1..];
+        assert!(state.clone().apply(&data, Side::Axis, order(fits)).is_ok());
+        assert_eq!(state.clone().apply(&data, Side::Axis, order(&stack)).unwrap_err().case, "9.31");
+        let offers = |stack: &[PieceId]| {
+            let reach = state.reachable(&data, Side::Axis, stack, Purpose::Move).unwrap();
+            reach.iter().any(|r| r.hex == end.hex)
+        };
+        assert!(offers(fits) && !offers(&stack));
+        // A friendly combat unit in the hex cancels the ZOC (10.26): the
+        // stack may still leave, so the end of the segment decides (9.32).
+        state.put(&stack[0], Location::Hex(end.hex.clone()));
+        let extra = pid("unit:it:copy-last");
+        let mut copy = near.clone();
+        copy.id = extra.clone();
+        copy.location = Location::Hex(from);
+        state.pieces.insert(extra.clone(), copy);
+        let mut rest = stack[1..].to_vec();
+        rest.push(extra);
+        assert!(state.apply(&data, Side::Axis, order(&rest)).is_ok());
     }
 }

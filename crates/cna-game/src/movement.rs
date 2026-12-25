@@ -258,6 +258,13 @@ impl GameState {
         if self.base_cpa(piece).is_none_or(|c| c <= 10) {
             return Mobility::Foot;
         }
+        // Infantry on light trucks, whose allowance is 25 (54.2), and
+        // motorcycles go where light trucks go (3.4, 8.44, 8.45).
+        if piece.id.unit().is_some_and(|u| u.motorcycle())
+            || crate::organisation::riding(piece).is_some() && self.theatre.motor_cpa.get(&piece.id) == Some(&25)
+        {
+            return Mobility::LightVehicle;
+        }
         let recce = piece
             .nation
             .zip(piece.id_code.as_deref())
@@ -631,7 +638,16 @@ impl GameState {
         let mut cost = Cp::ZERO;
         for (id, m) in mover.pieces.iter().zip(&mover.mobilities) {
             let step = if m.motorised() { &round } else { &step };
-            match step_cost(&data.terrain, *m, step) {
+            // 53.31: men and guns that must fall back drive into a salt
+            // marsh and leave their trucks in it.
+            let on_foot = self.combined
+                && !mover.voluntary
+                && crate::organisation::riding(&self.pieces[id]).is_some()
+                && step.to.terrain == cna_data::map::Terrain::SaltMarsh
+                && step.from.terrain != cna_data::map::Terrain::SaltMarsh;
+            let price = step_cost(&data.terrain, *m, step);
+            let price = if on_foot && price.is_err() { step_cost(&data.terrain, Mobility::Foot, step) } else { price };
+            match price {
                 Ok(c) => {
                     let mines =
                         self.minefield_cost(data, mover.side, &mover.pieces, id, m.motorised(), to);
@@ -682,7 +698,7 @@ impl GameState {
                     format!("{at} and {to} are both enemy-controlled: no ZOC-to-ZOC move"),
                 ));
             }
-            if !mover.combat {
+            if !mover.combat && !self.engineers_join(to, &mover.pieces) {
                 return Err(Illegal::new(
                     "10.29",
                     format!(
@@ -917,6 +933,12 @@ impl GameState {
             for step in &mut plan.steps {
                 step.1 = Cp::ZERO;
             }
+        }
+        if plan.ends_in_zoc
+            && let Some(end) = path.last()
+            && let Some(e) = self.held_over_ceiling(data, pieces, end)
+        {
+            return Err(e);
         }
         // A reinforcement's first hex is free (20.1x).
         let landed = pieces.iter().all(|id| self.pieces[id].landed);
@@ -1653,5 +1675,34 @@ mod tests {
             .unwrap();
         assert!(matches!(events[0], Event::MoveInterrupted { .. }));
         assert!(matches!(state.pending, Some(Pending::DeclareZoc { .. })));
+    }
+
+    #[test]
+    fn motorcycles_and_infantry_on_light_trucks_move_as_light_trucks_8_44_8_45() {
+        let data = Data::load("campaign-game").unwrap();
+        let state = GameState::combined_game(&data, 7).unwrap();
+        let mobility = |id: &str| state.mobility(&data, &state.pieces[&pid(id)]);
+        assert_eq!(
+            mobility("unit:it:201st-bersaglieri-mitrg-coy"),
+            Mobility::LightVehicle
+        );
+        let foot = state
+            .pieces
+            .values()
+            .find(|p| {
+                crate::organisation::carriable(p) == Some(cna_rules::supply::Carrying::Infantry)
+                    && p.toe > 0
+                    && state.mobility(&data, p) == Mobility::Foot
+            })
+            .unwrap()
+            .id
+            .clone();
+        for (cpa, moves) in [(25, Mobility::LightVehicle), (20, Mobility::Vehicle)] {
+            let mut on = state.clone();
+            let p = on.pieces.get_mut(&foot).unwrap();
+            p.motorised = p.toe;
+            on.theatre.motor_cpa.insert(foot.clone(), cpa);
+            assert_eq!(on.mobility(&data, &on.pieces[&foot]), moves);
+        }
     }
 }

@@ -541,10 +541,15 @@ impl<'a> Run<'a> {
             t.hex = marsh.clone().unwrap_or_else(|| here.clone());
             t.moved.set(true);
             if let Some(marsh) = marsh {
-                if ridden {
+                let rider = self.truck(&id)?.rider.get().cloned();
+                if let Some(rider) = &rider {
                     self.dismount(&id, "salt marsh")?;
+                    self.effect("marsh", rider, 0.);
                 }
                 let t = self.truck_mut(&id)?;
+                if let Some(rider) = rider.filter(|_| p.is_some_and(|p| p.carriable == "gun")) {
+                    t.guns.set(rider);
+                }
                 t.abandoned.set(now.clone());
                 t.attached = None;
                 self.emit(format!("{marsh} · {id} abandoned in salt marsh. An adjacent engineer can recover it."));

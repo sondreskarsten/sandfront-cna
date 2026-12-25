@@ -399,6 +399,11 @@ pub fn title(mission: &str) -> Option<&'static str> {
     })
 }
 
+/// §42.32. Transports that stay where they land may fly twice as far.
+pub fn stretched(range: f64, stay: bool) -> f64 {
+    if stay { range / 2. } else { range }
+}
+
 /// The aircraft configuration a mission uses at this range.
 pub fn loadout(q: &Squadron, mission: &str, range: f64, night: bool) -> Option<&'static Fit> {
     let capable = |v: &Option<String>| v.as_deref().is_some_and(|v| if night { v.contains("night") } else { v != "night_only" });

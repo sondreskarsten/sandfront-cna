@@ -197,7 +197,7 @@ impl GameState {
                 self.charge_combat_hex(&hex, firing, events);
             }
             for hex in target_hexes {
-                self.charge_combat_hex(&hex, NON_PHASING_CEILING, events);
+                self.charge_barraged_hex(&hex, events);
             }
         }
         for (id, n) in ship_losses {

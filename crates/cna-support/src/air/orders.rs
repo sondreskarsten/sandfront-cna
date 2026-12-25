@@ -42,7 +42,7 @@ struct Desk<'r> {
 }
 
 fn whole(o: &Flight) -> bool {
-    o.extra != 0. || o.personnel.is_some() || o.mission == "transfer"
+    o.extra != 0. || o.personnel.is_some() || o.mission == "transfer" || o.stay.yes()
 }
 
 /// §45.7. Whether a flight has bombs or extra tanks that hold back its fighters.
@@ -124,7 +124,7 @@ impl<'a> Run<'a> {
         }
         let name = p.name.to_lowercase();
         let kind = p.unit_type.to_lowercase();
-        let cycle = ["motorcycle", "motor cycle", "motor-cycle"].iter().any(|w| name.contains(w) || kind.contains(w));
+        let cycle = cna_data::oa::motorcycle(&p.id);
         let airborne = self.airborne(p);
         let motor = || ["motorised", "motorized", "motor infantry"].iter().any(|w| name.contains(w)) || word(&name, "mtr");
         if !cycle && (!kind.contains("infantry") && !airborne || p.motorised != 0. || p.carriable.is_empty() && motor()) {
@@ -594,6 +594,21 @@ impl<'a> Run<'a> {
                 Ok(())
             }).section("Scramble"));
         }
+        for h in a.scouted.list() {
+            for p in self.troops(self.side, h) {
+                if a.stated.at(&p.id).is_some() {
+                    continue;
+                }
+                for by in [-2., -1., 1., 2.].into_iter().filter(|by| p.toe + by >= 0.) {
+                    let (id, said) = (p.id.clone(), num(p.toe + by));
+                    out.push(Order::new(format!("state.{id}.{}", num(by)), format!("{} · report strength {said}", if p.name.is_empty() { &p.id } else { &p.name }),
+                        format!("{h} · {} TOE points in truth · told to enemy air reconnaissance (§42.24)", num(p.toe)), move |r, air| {
+                        air.wing_mut(r.side).stated.or_set(Dict::default).insert(id, by);
+                        Ok(())
+                    }).hex(h).section("Reports"));
+                }
+            }
+        }
         Ok(by_priority(out))
     }
 
@@ -853,13 +868,18 @@ impl<'a> Run<'a> {
                 {
                     continue;
                 }
-                for night in [false, true] {
+                let remain = kind.starts_with("carry-") && !near && a.bases.contains_key(h) && a.may_post(i, h, self.w.group, self.w.turn)
+                    && a.transfer_room(q, h);
+                for (night, stay) in [(false, false), (true, false), (false, true)] {
+                    if stay && !remain {
+                        continue;
+                    }
                     if night && !matches!(kind, "port" | "cap" | "escort" | "scramble") && !(matches!(kind, "fort" | "workshop") && major)
                         && !(kind == "road" && coastal)
                     {
                         continue;
                     }
-                    let Some(fit) = loadout(q, kind, range, night) else { continue };
+                    let Some(fit) = loadout(q, kind, stretched(range, stay), night) else { continue };
                     // §37.17. Planes without ammunition may fly where nothing is bombed or strafed.
                     let most = if fights_ground(kind) { usable } else { most };
                     let mut count = if kind == "transfer" { q.fuelled.min(q.qty) } else if usable != 0. { usable } else { most };
@@ -891,7 +911,7 @@ impl<'a> Run<'a> {
                         continue;
                     }
                     let Some(found) = found.as_deref_mut() else { return Ok(true) };
-                    let priority = if n >= 3 || night { 0. } else {
+                    let priority = if n >= 3 || night || stay { 0. } else {
                         match kind {
                             "strafe-armor" => 9.,
                             "pin" | "torpedo" => 8.,
@@ -907,6 +927,7 @@ impl<'a> Run<'a> {
                     let priority = if bare > 0. && priority < 6. { 0. } else { priority };
                     let id = format!("{}.{kind}.{}.{h}{}", q.id, if night { "night" } else { "day" },
                         if chosen != 0. { format!(".{}", num(count)) } else { String::new() });
+                    let id = if stay { format!("{id}.stay") } else { id };
                     let strafe = combined_target(kind).filter(|_| {
                         !strategic && !night && fit.missions.strafe_or_bomb.is_some() && (kind != "pin" || tags.has("infantry")) && !major
                     });
@@ -921,7 +942,8 @@ impl<'a> Run<'a> {
                         format!("TacAir {}", num(fit.tacair))
                     };
                     let bald = if bare > 0. { format!(" · {} without ammunition", num(bare)) } else { String::new() };
-                    let detail = format!("{} · {} → {} · {} hexes · {load}{bald}", q.id, q.base, name.unwrap_or(h), num(range));
+                    let detail = format!("{} · {} → {} · {} hexes · {load}{bald}{}", q.id, q.base, name.unwrap_or(h), num(range),
+                        if stay { " · the planes stay there (§42.32)" } else { "" });
                     for second in [None, strafe].into_iter().take(if strafe.is_some() { 2 } else { 1 }) {
                         let mut order = Flight { id: q.id.clone(), mission: kind.into(), h: h.into(), count, extra, night, cargo, ..Flight::default() };
                         if let Some(via) = via {
@@ -933,7 +955,10 @@ impl<'a> Run<'a> {
                         if bare > 0. {
                             order.bare.set(bare);
                         }
-                        let text = format!("{}{}{} · {}× {}", title(kind).unwrap_or(""), if second.is_some() { " + strafe" } else { "" },
+                        if stay {
+                            order.stay.set(true);
+                        }
+                        let text = format!("{}{}{} · {}× {}", title(kind).unwrap_or(""), if second.is_some() { " + strafe" } else if stay { " · one way" } else { "" },
                             if night { " · night" } else { "" }, num(count + extra), q.label());
                         let choice = Order::new(if second.is_some() { format!("{id}.dual") } else { id.clone() }, text, &*detail, move |r, air| {
                             if cargo != 0. {
@@ -979,9 +1004,12 @@ impl<'a> Run<'a> {
         let side = self.side;
         let a = air.wing(side);
         let q = &a.squadrons[i];
-        for mode in ["airlift", "airdrop"] {
+        for (mode, stay) in [("airlift", false), ("airdrop", false), ("airlift", true)] {
             let drop = mode == "airdrop";
-            let Some(rate) = loadout(q, mode, range, false).and_then(|f| f.transport.as_ref()).map(|t| t.toe_points) else { continue };
+            if stay && !(a.bases.contains_key(h) && a.may_post(i, h, self.w.group, self.w.turn) && a.transfer_room(q, h)) {
+                continue;
+            }
+            let Some(rate) = loadout(q, mode, stretched(range, stay), false).and_then(|f| f.transport.as_ref()).map(|t| t.toe_points) else { continue };
             if !drop && !tags.has("friendlyBase") {
                 continue;
             }
@@ -1004,8 +1032,12 @@ impl<'a> Run<'a> {
                 if let Some(via) = a.via() {
                     order.via.set(via.into());
                 }
+                if stay {
+                    order.stay.set(true);
+                }
                 let name = if p.name.is_empty() { &p.id } else { &p.name };
-                found.list.push(Order::new(format!("{}.{mode}.{h}.{}", q.id, p.id), format!("{} · {name}", title(mode).unwrap_or("")),
+                found.list.push(Order::new(format!("{}.{mode}.{h}.{}{}", q.id, p.id, if stay { ".stay" } else { "" }),
+                    format!("{} · {name}{}", title(mode).unwrap_or(""), if stay { " · one way, the planes stay" } else { "" }),
                     format!("{} · {}× {} · {} TOE · {} → {h}", q.id, num(needed), q.label(), num(p.toe), q.base), move |r, air| {
                         r.seal(air.wing_mut(side), i, order, false);
                         Ok(())

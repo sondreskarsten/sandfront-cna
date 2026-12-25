@@ -54,6 +54,8 @@ impl GameState {
             };
             let already = self.combat.charged.get(&id).copied().unwrap_or(Cp::ZERO);
             let add = cost.min(ceiling.saturating_sub(already));
+            // It fought too: what it paid is no longer only for the barrage.
+            self.pieces.get_mut(&id).expect("listed").cp_barraged = Cp::ZERO;
             if add == Cp::ZERO {
                 continue;
             }
@@ -63,6 +65,20 @@ impl GameState {
                 piece: id,
                 cost: add,
             });
+        }
+    }
+
+    /// The charge for being barraged (6.3), noted apart from other combat.
+    pub fn charge_barraged_hex(&mut self, hex: &HexId, events: &mut Vec<Event>) {
+        let before: Vec<_> = self
+            .pieces_in(hex)
+            .into_iter()
+            .map(|id| (self.pieces[&id].cp_spent, self.pieces[&id].cp_barraged, id))
+            .collect();
+        self.charge_combat_hex(hex, NON_PHASING_CEILING, events);
+        for (spent, barraged, id) in before {
+            let p = self.pieces.get_mut(&id).expect("listed");
+            p.cp_barraged = barraged + p.cp_spent.saturating_sub(spent);
         }
     }
 

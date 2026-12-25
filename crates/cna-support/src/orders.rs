@@ -208,6 +208,7 @@ impl<'a> Run<'a> {
                         r.spend(&unit, 10.)?;
                         let t = r.truck_mut(&id)?;
                         t.abandoned.clear();
+                        t.guns.clear();
                         t.cp += 10.;
                         t.hex.clone_from(&to);
                         t.attached = Some(unit);

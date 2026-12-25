@@ -38,6 +38,17 @@ pub struct PickOption {
     pub picked: Option<Vec<PieceId>>,
 }
 
+/// A weak unit that the withdrawal names, and the similar units at 75 %
+/// that may go in its place (20.85): what `Order::SubstituteWithdrawal`
+/// accepts, with the one chosen.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SubstituteOption {
+    pub piece: PieceId,
+    pub candidates: Vec<PieceId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub by: Option<PieceId>,
+}
+
 /// Motorisation points that left with an OpStage's withdrawals (R-157),
 /// kept until a return that names that OpStage brings them back.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -161,6 +172,101 @@ impl GameState {
                 })
             })
             .collect()
+    }
+
+    /// Whether a named unit is under 75 % of its TOE.
+    fn weak(&self, data: &Data, id: &PieceId) -> bool {
+        self.pieces.get(id).is_some_and(|p| {
+            p.kind == PieceKind::Combat && !ready(p.toe, self.toe_ceiling(data, p))
+        })
+    }
+
+    /// The units like `weak` that are at 75 % and that `named` leaves in
+    /// play (20.85): of the same line of the characteristics and size,
+    /// those in Cairo or Alexandria first, then the strongest.
+    fn stand_in_candidates(&self, data: &Data, weak: &PieceId, named: &[PieceId]) -> Vec<PieceId> {
+        let sort = |p: &Piece| {
+            let row = data.chars.row(p.nation?, p.id_code.as_deref()?)?;
+            Some((row.unit_type.clone(), p.equivalent))
+        };
+        let Some(like) = self.pieces.get(weak).and_then(sort) else {
+            return Vec::new();
+        };
+        let places = Self::withdrawal_hexes(data);
+        let mut out: Vec<&Piece> = self
+            .pieces
+            .values()
+            .filter(|p| p.side == Side::Cw && p.kind == PieceKind::Combat)
+            .filter(|p| p.location != Location::Eliminated && !named.contains(&p.id))
+            .filter(|p| p.toe > 0 && !self.weak(data, &p.id) && sort(p).as_ref() == Some(&like))
+            .collect();
+        out.sort_by_key(|p| {
+            (
+                !places.contains(&p.location),
+                std::cmp::Reverse(self.permille(data, p)),
+                p.id.clone(),
+            )
+        });
+        out.into_iter().map(|p| p.id.clone()).collect()
+    }
+
+    /// The substitutions `player` may order now (20.85): at the times of
+    /// `withdrawal_pick_options`.
+    pub fn substitute_options(&self, data: &Data, player: Side) -> Vec<SubstituteOption> {
+        if !self.modules.withdrawals
+            || player != Side::Cw
+            || self.to_act() != Some(player)
+            || self.pending_refusal().is_some()
+        {
+            return Vec::new();
+        }
+        let now = GameTime::new(self.clock.game_turn, self.clock.stage);
+        let named: Vec<PieceId> = data
+            .schedule
+            .withdrawals(Side::Cw, now)
+            .flat_map(|row| self.withdrawal_members(data, row))
+            .collect();
+        named
+            .iter()
+            .filter(|id| self.weak(data, id))
+            .filter_map(|id| {
+                let mut candidates = self.stand_in_candidates(data, id, &named);
+                candidates.retain(|c| !self.stand_ins.iter().any(|(w, s)| s == c && w != id));
+                (!candidates.is_empty()).then(|| SubstituteOption {
+                    piece: id.clone(),
+                    candidates,
+                    by: self.stand_ins.get(id).cloned(),
+                })
+            })
+            .collect()
+    }
+
+    /// `Order::SubstituteWithdrawal` (20.85).
+    pub(crate) fn substitute_withdrawal(
+        &mut self,
+        data: &Data,
+        player: Side,
+        piece: &PieceId,
+        by: Option<&PieceId>,
+    ) -> Result<Vec<Event>, Illegal> {
+        let open = self
+            .substitute_options(data, player)
+            .into_iter()
+            .find(|o| o.piece == *piece && by.is_none_or(|b| o.candidates.contains(b)));
+        if open.is_none() {
+            return Err(Illegal::new(
+                "20.85",
+                format!("no such unit goes in place of {piece} now"),
+            ));
+        }
+        match by {
+            Some(by) => self.stand_ins.insert(piece.clone(), by.clone()),
+            None => self.stand_ins.remove(piece),
+        };
+        Ok(vec![Event::WithdrawalSubstituted {
+            piece: piece.clone(),
+            by: by.cloned(),
+        }])
     }
 
     /// The units a `pick` sends when the player chose none: those in
@@ -294,7 +400,18 @@ impl GameState {
         events: &mut Vec<Event>,
     ) {
         let places = Self::withdrawal_hexes(data);
-        let named = self.withdrawal_members(data, row);
+        let mut named = self.withdrawal_members(data, row);
+        // 20.85: a similar unit goes for one that is still weak.
+        for id in &mut named {
+            let Some(by) = self.stand_ins.get(id).cloned() else {
+                continue;
+            };
+            if self.weak(data, id) && self.stand_in_candidates(data, id, &[]).contains(&by) {
+                *id = by;
+            } else {
+                self.stand_ins.remove(id);
+            }
+        }
         // The named units go as one; each picked unit alone (R-156).
         let mut groups: Vec<(Vec<PieceId>, bool)> = Vec::new();
         if !named.is_empty() {
@@ -350,6 +467,7 @@ impl GameState {
                     for id in &ids {
                         self.pieces.get_mut(id).expect("a piece").location = Location::Eliminated;
                     }
+                    self.stand_ins.retain(|_, by| !ids.contains(by));
                     events.push(Event::WithdrawalFailed {
                         pieces: ids,
                         reason,
@@ -888,5 +1006,51 @@ mod tests {
             ..Modules::ALL
         };
         assert_eq!(armoured_round_trip(modules), (35, 5, 5));
+    }
+
+    #[test]
+    fn a_similar_unit_at_75_goes_for_a_weak_one_and_comes_back_for_it_20_85() {
+        let (data, mut state, _) = guards();
+        let now = |s: &GameState| GameTime::new(s.clock.game_turn, s.clock.stage);
+        to_cw(&mut state, &data);
+        let r = Row {
+            units: vec![UnitId::parse("unit:cw:5-in-hq").unwrap()],
+            at: now(&state),
+            pick: None,
+            transport: None,
+            ..row(&data, 97, 2)
+        };
+        let ids = put(&mut state, &data, "unit:cw:5-in-hq", cairo(&data));
+        let weak = ids
+            .iter()
+            .find(|id| state.pieces[*id].kind == PieceKind::Combat && state.pieces[*id].toe > 1)
+            .unwrap()
+            .clone();
+        let named = state.withdrawal_members(&data, &r);
+        assert!(!state.weak(&data, &weak));
+        state.pieces.get_mut(&weak).unwrap().toe = 1;
+        assert!(state.weak(&data, &weak));
+        let by = state.stand_in_candidates(&data, &weak, &named)[0].clone();
+        let (a, b) = (&state.pieces[&weak], &state.pieces[&by]);
+        assert_eq!((a.equivalent, a.kind), (b.equivalent, b.kind));
+        // Nothing to order while the schedule does not name the weak unit.
+        let order = Order::SubstituteWithdrawal {
+            piece: weak.clone(),
+            by: Some(by.clone()),
+        };
+        assert_eq!(
+            state.apply(&data, Side::Cw, order).unwrap_err().case,
+            "20.85"
+        );
+        state.stand_ins.insert(weak.clone(), by.clone());
+        state.pieces.get_mut(&by).unwrap().location = cairo(&data);
+        let events = check(&mut state, &data, &r, None);
+        assert!(
+            matches!(&events[0], Event::Withdrawn { pieces, .. } if pieces.contains(&by) && !pieces.contains(&weak)),
+            "{events:?}"
+        );
+        assert!(state.pieces.contains_key(&weak));
+        assert!(state.withdrawn.contains_key(&by));
+        assert_eq!(state.stand_ins[&weak], by);
     }
 }

@@ -1,0 +1,19 @@
+file,part,kind,case,reason
+AIR-GAME.md,rated pilot assignments are automatic,choice,59.34,The program gives the listed pilots to squadrons where the owner may choose.
+AIR-GAME.md,The engine chooses compatible loadouts and combat pairings,choice,45.23,The program pairs the fighters under the limits of the case.
+AIR-GAME.md,Multiple waypoints and optional kill-based pilot ratings are omitted,open,37.12,A flight may count its hexes along any path. The program offers one point on the way. The pilot ratings are optional (40.18).
+AIR-GAME.md,Emergency escape and diversion use automatic nearby destinations,choice,37.23,The owner may choose between fields at the same distance.
+AIR-GAME.md,Route interceptions and pilot recovery choices are automatic,choice,37.23,The program chooses for the owner.
+COMBINED.md,The computer assigns some starting positions and aircrew,choice,59.34,The set-up lets the owner place these.
+COMBINED.md,It also simplifies timing for transport,open,,The sentence names no case. The shortcuts behind it have not been traced.
+COMBINED.md,The game limits flights to one outbound waypoint,open,37.12,The same limit as in AIR-GAME.md.
+COMBINED.md,The optional pilot ratings by kills,optional,40.18,The case is optional.
+LOGISTICS-GAME.md,with the following simplifications,heading,,It opens the list that follows.
+LOGISTICS-GAME.md,Flexible placement,choice,59.2,The set-up lets the owner divide these.
+LOGISTICS-GAME.md,Trucks attached to a unit do not leave,open,8.83,The engine takes the trucks off a unit that leaves the map.
+LOGISTICS-GAME.md,Final scoring stock checks are conservative,open,64.73,The supplies that a unit may count are estimated.
+LOGISTICS-GAME.md,The optional abstract air system of §58 is omitted,optional,58.0,The combined game always plays the air game.
+WORKS-GAME.md,The sealed order does not resolve until both players have answered,heading,,It describes play and is no limit.
+WORKS-GAME.md,Mixed construction and rebuilding in a single assignment are omitted,choice,24.0,Two orders do the same work.
+WORKS-GAME.md,Undeclared enemy control blocks work conservatively,open,24.0,Control that its owner has not declared stops the work too.
+WORKS-GAME.md,The construction engine does not resolve every stacking exception,open,24.16,Work stops only in the engineering window. The print lets it stop at any time.

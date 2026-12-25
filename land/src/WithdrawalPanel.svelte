@@ -71,6 +71,26 @@
   </section>
 {/each}
 
+{#each view.substitute_options ?? [] as o (o.piece)}
+  <section class="panel" data-testid="substitute-panel" data-unit={o.piece}>
+    <h2>Withdrawal · {name(o.piece)} (20.85)</h2>
+    <p>{name(o.piece)} is due to withdraw and has less than 75 % of its TOE. A similar unit may go in its place.</p>
+    <select
+      aria-label="Goes in place of {name(o.piece)}"
+      value={o.by ?? ""}
+      onchange={(e) => {
+        const by = (e.target as HTMLSelectElement).value;
+        void onsend({ "substitute-withdrawal": by ? { piece: o.piece, by } : { piece: o.piece } });
+      }}
+    >
+      <option value="">{name(o.piece)} itself</option>
+      {#each o.candidates as id (id)}
+        <option value={id}>{name(id)} {where(view.pieces[id]?.location)}</option>
+      {/each}
+    </select>
+  </section>
+{/each}
+
 {#if view.voluntary_options && view.voluntary_options.returnable.length > 0}
   {@const v = view.voluntary_options}
   <section class="panel" data-testid="voluntary-panel">

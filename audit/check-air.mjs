@@ -38,6 +38,11 @@ test('P9 Actual Aresca and CV33 eligibility, a 4/4/6 patrol, disclosure, stock a
     return events
   }
   const patrol=(id,exclude=[])=>({patrol:{target,sources:[[id,1]],exclude}})
+  // The motorcycle company has no fuel of its own (§49.12), so the 2 points come from its hex (§16.16).
+  run(s,(_,apply)=>assert.equal(apply(patrol(scout)).illegal.case,'16.16'))
+  const store=s.sandfront.logistics.axis.dumps,base=s.pieces[scout].location.hex
+  store[base]={ammo:0,fuel:0,stores:0,water:0,...store[base]}
+  store[base].fuel+=4
   run(s,(g,apply)=>{
     const stocks=JSON.stringify(g.state.logistics)
     const p=answered(apply,patrol(scout)).find(e=>e.patrolled).patrolled

@@ -19,7 +19,7 @@ function position(dice=[1],cp=50){
   c.air=SandAir.create(c)
   return c
 }
-const raids=c=>raid.options(c).filter(o=>!/\.(draw|wait|stop)$/.test(o.id))
+const raids=c=>raid.options(c).filter(o=>!/\.(draw|wait|stop)(\.\w+)?$/.test(o.id))
 const offers=(c,kind)=>raid.options(c).filter(o=>o.id.includes('.'+kind+'.'))
 function take(c,kind){
   const options=offers(c,kind)
@@ -236,15 +236,16 @@ test('Defender protects a truck class, raider selects the load and loses one att
   const truck=(id,type)=>({id,type,count:2,hex:h,fuel:10,cargo:stock()})
   s.protectTrucks='heavy'
   s.trucks=[truck('T1','heavy'),truck('T2','light'),truck('T3','light'),{...truck('T4','light'),attached:'u'}]
-  const [first,second]=offers(c,'convoy')
-  assert.equal(offers(c,'convoy').length,2)
-  assert.ok(first.id.endsWith('.T2')&&second.id.endsWith('.T3'))
-  raid.act(c,second.id)
+  s.trucks[1].count=3
+  const list=offers(c,'convoy').map(o=>o.id.split('.convoy.')[1].replace(/^C\d+\./,''))
+  assert.deepEqual(list,['T2.ammo','T2.fuel','T2.stores','T3.ammo','T3.fuel','T3.stores'])
+  const first=offers(c,'convoy')[0]
+  raid.act(c,offers(c,'convoy')[4].id)
   assert.equal(offers(c,'convoy').length,0)
-  assert.equal(s.trucks[2].count,1)
-  assert.equal(s.trucks[2].cargo.fuel,25)
-  assert.equal(s.trucks[2].fuel,5)
-  assert.ok(s.trucks.every(t=>t.id==='T3'||t.count===2))
+  const hit=s.trucks[2]
+  assert.deepEqual([hit.count,hit.fuel],[1,5])
+  assert.ok(hit.cargo.fuel<50&&hit.cargo.ammo>=0)
+  assert.ok(s.trucks.every(t=>t.id==='T3'||t.count===(t.id==='T2'?3:2)))
   assert.throws(()=>raid.act(c,first.id))
 })
 

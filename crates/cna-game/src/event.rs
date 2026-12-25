@@ -637,6 +637,13 @@ pub enum Event {
         fills: String,
         pieces: Vec<PieceId>,
     },
+    /// The Commonwealth named the unit that goes in place of a weak one,
+    /// or none after all (20.85).
+    WithdrawalSubstituted {
+        piece: PieceId,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        by: Option<PieceId>,
+    },
     /// A piece whose last TOE point went.
     Eliminated {
         piece: PieceId,
