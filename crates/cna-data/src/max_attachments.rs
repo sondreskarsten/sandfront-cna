@@ -34,6 +34,10 @@ pub struct Row {
     /// divisions'); empty where the row counts units only.
     #[serde(default)]
     pub alternatives: Vec<Alternative>,
+    /// Companies the row takes on top of its maximum, where it has a
+    /// number of its own (the battle groups, 19.72, 19.73).
+    #[serde(default)]
+    pub free_company_equivalents: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

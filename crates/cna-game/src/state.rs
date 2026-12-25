@@ -954,7 +954,10 @@ impl GameState {
             (None, Order::DesignateReserve { pieces }) => self.designate_reserve(player, pieces),
             (None, Order::ReleaseReserve { pieces }) => self.release_reserve(player, pieces),
             (None, Order::Attach { piece, to }) => self.attach(data, player, piece, to),
-            (None, Order::Detach { piece }) => self.detach(player, piece),
+            (None, Order::Detach { piece }) => self.detach(data, player, piece),
+            (None, Order::FormBattleGroup { group, units }) => {
+                self.form_battle_group(data, player, group, units)
+            }
             (None, Order::Reassign { piece }) => self.reassign(data, player, piece),
             (None, Order::ShiftParent { piece, to }) => {
                 self.shift_parent(data, player, piece, to.as_ref())

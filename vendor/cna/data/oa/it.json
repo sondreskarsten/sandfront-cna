@@ -178,7 +178,8 @@
       "game_turn": 18,
       "opstage": 1
      },
-     "toe_mark": "N"
+     "toe_mark": "N",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:3rd-bersaglieri-mitrg-bn",
@@ -479,7 +480,8 @@
      "notes": [
       "b: the regiment's 21st mitragliere bn was lost at sea and is not included"
      ],
-     "toe_mark": "N"
+     "toe_mark": "N",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:23rd-bersaglieri-mtr-bn",
@@ -686,7 +688,8 @@
        "points": 1
       }
      ],
-     "arrives": "deployed"
+     "arrives": "deployed",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:viii-libyan-bn",
@@ -747,7 +750,8 @@
        "points": 1
       }
      ],
-     "arrives": "deployed"
+     "arrives": "deployed",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:xi-libyan-bn",
@@ -875,7 +879,8 @@
        "points": 1
       }
      ],
-     "arrives": "deployed"
+     "arrives": "deployed",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:ii-libyan-bn",
@@ -936,7 +941,8 @@
        "points": 1
       }
      ],
-     "arrives": "deployed"
+     "arrives": "deployed",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:xiv-libyan-bn",
@@ -1317,7 +1323,8 @@
      "arrives": {
       "game_turn": 92,
       "opstage": 2
-     }
+     },
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-35-infantry-bn",
@@ -1390,7 +1397,8 @@
      "arrives": {
       "game_turn": 92,
       "opstage": 2
-     }
+     },
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-36-infantry-bn",
@@ -1573,7 +1581,8 @@
      "arrives": {
       "game_turn": 12,
       "opstage": 1
-     }
+     },
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-85-infantry-bn",
@@ -1646,7 +1655,8 @@
      "arrives": {
       "game_turn": 12,
       "opstage": 1
-     }
+     },
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-86-infantry-bn",
@@ -1845,7 +1855,8 @@
      ],
      "toe": [],
      "arrives": "deployed",
-     "toe_mark": "N"
+     "toe_mark": "N",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-libyan-mtr-bn",
@@ -1902,7 +1913,8 @@
      ],
      "toe": [],
      "arrives": "deployed",
-     "toe_mark": "N"
+     "toe_mark": "N",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:xvii-libyan-bn",
@@ -2101,7 +2113,8 @@
      "arrives": {
       "game_turn": 22,
       "opstage": 2
-     }
+     },
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-27-infantry-bn",
@@ -2174,7 +2187,8 @@
      "arrives": {
       "game_turn": 22,
       "opstage": 2
-     }
+     },
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-28-infantry-bn",
@@ -2393,7 +2407,8 @@
      "arrives": {
       "game_turn": 24,
       "opstage": 1
-     }
+     },
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-39-infantry-bn",
@@ -2466,7 +2481,8 @@
      "arrives": {
       "game_turn": 24,
       "opstage": 1
-     }
+     },
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-40-infantry-bn",
@@ -2669,7 +2685,8 @@
      "arrives": {
       "game_turn": 50,
       "opstage": 3
-     }
+     },
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-65-bn",
@@ -2754,7 +2771,8 @@
      "arrives": {
       "game_turn": 50,
       "opstage": 3
-     }
+     },
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-66-bn",
@@ -2851,7 +2869,8 @@
       "game_turn": 50,
       "opstage": 3
      },
-     "toe_mark": "N"
+     "toe_mark": "N",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:28th-bersaglieri-mtr-bn",
@@ -3082,7 +3101,8 @@
      "arrives": {
       "game_turn": 25,
       "opstage": 1
-     }
+     },
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-15-infantry-bn",
@@ -3155,7 +3175,8 @@
      "arrives": {
       "game_turn": 25,
       "opstage": 1
-     }
+     },
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-16-infantry-bn",
@@ -3365,7 +3386,8 @@
      "arrives": {
       "game_turn": 21,
       "opstage": 2
-     }
+     },
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-19-infantry-bn",
@@ -3438,7 +3460,8 @@
      "arrives": {
       "game_turn": 21,
       "opstage": 2
-     }
+     },
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-20-infantry-bn",
@@ -3642,7 +3665,8 @@
        "points": 1
       }
      ],
-     "arrives": "deployed"
+     "arrives": "deployed",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-141-infantry-bn",
@@ -3703,7 +3727,8 @@
        "points": 1
       }
      ],
-     "arrives": "deployed"
+     "arrives": "deployed",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-142-infantry-bn",
@@ -3878,7 +3903,8 @@
      "arrives": {
       "game_turn": 21,
       "opstage": 1
-     }
+     },
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-61-bn",
@@ -3963,7 +3989,8 @@
      "arrives": {
       "game_turn": 21,
       "opstage": 1
-     }
+     },
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-62-bn",
@@ -4045,7 +4072,8 @@
       "game_turn": 21,
       "opstage": 1
      },
-     "toe_mark": "N"
+     "toe_mark": "N",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:8th-bersaglieri-mitrg-bn",
@@ -4248,7 +4276,8 @@
      "arrives": {
       "game_turn": 97,
       "opstage": 1
-     }
+     },
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-136-infantry-bn",
@@ -4386,7 +4415,8 @@
      "arrives": {
       "game_turn": 94,
       "opstage": 2
-     }
+     },
+     "infantry_hq": true
     },
     {
      "id": "unit:it:v-186-bn",
@@ -4459,7 +4489,8 @@
      "arrives": {
       "game_turn": 94,
       "opstage": 2
-     }
+     },
+     "infantry_hq": true
     },
     {
      "id": "unit:it:ii-187-bn",
@@ -4673,7 +4704,8 @@
      ],
      "toe": [],
      "arrives": "deployed",
-     "toe_mark": "N"
+     "toe_mark": "N",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:1-saharan-libyan-bn",
@@ -4867,7 +4899,8 @@
      "fills": [],
      "toe": [],
      "arrives": "deployed",
-     "toe_mark": "N"
+     "toe_mark": "N",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-31-gaf-s-di-c-bn",
@@ -4922,7 +4955,8 @@
      "fills": [],
      "toe": [],
      "arrives": "deployed",
-     "toe_mark": "N"
+     "toe_mark": "N",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-32-gaf-s-di-c-bn",
@@ -4977,7 +5011,8 @@
      "fills": [],
      "toe": [],
      "arrives": "deployed",
-     "toe_mark": "N"
+     "toe_mark": "N",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:1st-marine-bn",
@@ -5287,7 +5322,8 @@
      "notes": [
       "uncertain: abbreviation printed '32GaF' although the unit is the 30th"
      ],
-     "toe_mark": "N"
+     "toe_mark": "N",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-30-gaf-s-di-c-bn",
@@ -6200,6 +6236,183 @@
    ]
   },
   {
+   "id": "italian-battle-groups",
+   "name": "Italian Battle Groups",
+   "basic_morale": null,
+   "basic_morale_alt": null,
+   "sources": [
+    "CNA1979:19.73",
+    "scan:p157"
+   ],
+   "notes": [
+    "Brigade-level headquarters of kind infantry, armour, infantry and armour, or artillery, named on the sheet without counters; morale is that of the attached units."
+   ],
+   "units": [
+    {
+     "id": "unit:it:bg-allegri",
+     "name": "Gruppo Allegri",
+     "abbreviation": "Allegri",
+     "id_code": null,
+     "echelon": "battle-group",
+     "attachment_parent": [
+      "battle-group"
+     ],
+     "organisation": null,
+     "parent": null,
+     "fills": [],
+     "toe": [],
+     "arrives": null,
+     "notes": [
+      "no counter, ID code or CPA printed; its kind and pace are those of the units attached"
+     ]
+    },
+    {
+     "id": "unit:it:bg-bignami",
+     "name": "Gruppo Bignami",
+     "abbreviation": "Bignami",
+     "id_code": null,
+     "echelon": "battle-group",
+     "attachment_parent": [
+      "battle-group"
+     ],
+     "organisation": null,
+     "parent": null,
+     "fills": [],
+     "toe": [],
+     "arrives": null,
+     "notes": [
+      "no counter, ID code or CPA printed; its kind and pace are those of the units attached"
+     ]
+    },
+    {
+     "id": "unit:it:bg-calpani",
+     "name": "Gruppo Calpani",
+     "abbreviation": "Calpani",
+     "id_code": null,
+     "echelon": "battle-group",
+     "attachment_parent": [
+      "battle-group"
+     ],
+     "organisation": null,
+     "parent": null,
+     "fills": [],
+     "toe": [],
+     "arrives": null,
+     "notes": [
+      "no counter, ID code or CPA printed; its kind and pace are those of the units attached"
+     ]
+    },
+    {
+     "id": "unit:it:bg-crucilla",
+     "name": "Gruppo Crucilla",
+     "abbreviation": "Crucilla",
+     "id_code": null,
+     "echelon": "battle-group",
+     "attachment_parent": [
+      "battle-group"
+     ],
+     "organisation": null,
+     "parent": null,
+     "fills": [],
+     "toe": [],
+     "arrives": null,
+     "notes": [
+      "no counter, ID code or CPA printed; its kind and pace are those of the units attached"
+     ]
+    },
+    {
+     "id": "unit:it:bg-fabrizi",
+     "name": "Gruppo Fabrizi",
+     "abbreviation": "Fabrizi",
+     "id_code": null,
+     "echelon": "battle-group",
+     "attachment_parent": [
+      "battle-group"
+     ],
+     "organisation": null,
+     "parent": null,
+     "fills": [],
+     "toe": [],
+     "arrives": null,
+     "notes": [
+      "no counter, ID code or CPA printed; its kind and pace are those of the units attached"
+     ]
+    },
+    {
+     "id": "unit:it:bg-ferrara",
+     "name": "Gruppo Ferrara",
+     "abbreviation": "Ferrara",
+     "id_code": null,
+     "echelon": "battle-group",
+     "attachment_parent": [
+      "battle-group"
+     ],
+     "organisation": null,
+     "parent": null,
+     "fills": [],
+     "toe": [],
+     "arrives": null,
+     "notes": [
+      "no counter, ID code or CPA printed; its kind and pace are those of the units attached"
+     ]
+    },
+    {
+     "id": "unit:it:bg-moech",
+     "name": "Gruppo Moech",
+     "abbreviation": "Moech",
+     "id_code": null,
+     "echelon": "battle-group",
+     "attachment_parent": [
+      "battle-group"
+     ],
+     "organisation": null,
+     "parent": null,
+     "fills": [],
+     "toe": [],
+     "arrives": null,
+     "notes": [
+      "no counter, ID code or CPA printed; its kind and pace are those of the units attached"
+     ]
+    },
+    {
+     "id": "unit:it:bg-pacquali",
+     "name": "Gruppo Pacquali",
+     "abbreviation": "Pacquali",
+     "id_code": null,
+     "echelon": "battle-group",
+     "attachment_parent": [
+      "battle-group"
+     ],
+     "organisation": null,
+     "parent": null,
+     "fills": [],
+     "toe": [],
+     "arrives": null,
+     "notes": [
+      "no counter, ID code or CPA printed; its kind and pace are those of the units attached"
+     ]
+    },
+    {
+     "id": "unit:it:bg-piana",
+     "name": "Gruppo Piana",
+     "abbreviation": "Piana",
+     "id_code": null,
+     "echelon": "battle-group",
+     "attachment_parent": [
+      "battle-group"
+     ],
+     "organisation": null,
+     "parent": null,
+     "fills": [],
+     "toe": [],
+     "arrives": null,
+     "notes": [
+      "no counter, ID code or CPA printed; its kind and pace are those of the units attached"
+     ]
+    }
+   ]
+  },
+  {
    "id": "unassigned-infantry-and-reconnaissance-units",
    "name": "Unassigned Infantry and Reconnaissance Units",
    "basic_morale": null,
@@ -6232,7 +6445,8 @@
       "opstage": 1
      },
      "morale": 1,
-     "toe_mark": "N"
+     "toe_mark": "N",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:16th-bersaglieri-mtr-bn",
@@ -6366,7 +6580,8 @@
       " cannot be paradropped",
       " not a garrison unit"
      ],
-     "toe_mark": "N"
+     "toe_mark": "N",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:1st-libyan-parachute-bn",
@@ -7173,7 +7388,8 @@
        "points": 1
       }
      ],
-     "arrives": "deployed"
+     "arrives": "deployed",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:138th-infantry-bn",
@@ -7234,7 +7450,8 @@
        "points": 1
       }
      ],
-     "arrives": "deployed"
+     "arrives": "deployed",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:131st-infantry-bn",
@@ -7391,7 +7608,8 @@
        "points": 1
       }
      ],
-     "arrives": "deployed"
+     "arrives": "deployed",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:129th-infantry-bn",
@@ -7452,7 +7670,8 @@
        "points": 1
       }
      ],
-     "arrives": "deployed"
+     "arrives": "deployed",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:114th-infantry-bn",
@@ -7605,7 +7824,8 @@
      "notes": [
       "b: independent brigade-level unit"
      ],
-     "toe_mark": "N"
+     "toe_mark": "N",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:81st-infantry-bn",
@@ -7753,7 +7973,8 @@
        "points": 1
       }
      ],
-     "arrives": "deployed"
+     "arrives": "deployed",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:70th-infantry-bn",
@@ -7814,7 +8035,8 @@
        "points": 1
       }
      ],
-     "arrives": "deployed"
+     "arrives": "deployed",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:3rd-infantry-bn",
@@ -7944,7 +8166,8 @@
      "notes": [
       "b: arrives attached to 55th Division"
      ],
-     "toe_mark": "N"
+     "toe_mark": "N",
+     "infantry_hq": true
     },
     {
      "id": "unit:it:7th-ccnn-bn",
@@ -7991,7 +8214,8 @@
      },
      "notes": [
       "c: arrives attached to 17th Division"
-     ]
+     ],
+     "infantry_hq": true
     },
     {
      "id": "unit:it:59th-ccnn-bn",
@@ -8167,7 +8391,8 @@
       "game_turn": 10,
       "opstage": 3
      },
-     "notes": []
+     "notes": [],
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-69-infantry-bn",
@@ -8244,7 +8469,8 @@
       "game_turn": 10,
       "opstage": 3
      },
-     "notes": []
+     "notes": [],
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-70-infantry-bn",
@@ -8460,7 +8686,8 @@
       }
      ],
      "arrives": "deployed",
-     "notes": []
+     "notes": [],
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-115-infantry-bn",
@@ -8525,7 +8752,8 @@
       }
      ],
      "arrives": "deployed",
-     "notes": []
+     "notes": [],
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-116-infantry-bn",
@@ -8710,7 +8938,8 @@
       }
      ],
      "arrives": "deployed",
-     "notes": []
+     "notes": [],
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-157-infantry-bn",
@@ -8775,7 +9004,8 @@
       }
      ],
      "arrives": "deployed",
-     "notes": []
+     "notes": [],
+     "infantry_hq": true
     },
     {
      "id": "unit:it:i-158-infantry-bn",

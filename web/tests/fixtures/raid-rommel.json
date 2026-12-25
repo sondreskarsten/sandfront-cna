@@ -2741,7 +2741,7 @@
       "kind": "combat",
       "nation": "cw",
       "id_code": "aa",
-      "parent": "unit:cw:4th-armored-bde-hq",
+      "parent": null,
       "attached_to": "unit:cw:4th-armored-bde-hq",
       "toe": 8,
       "weapons": [
@@ -2880,7 +2880,7 @@
       "kind": "combat",
       "nation": "cw",
       "id_code": "x",
-      "parent": "unit:cw:70th-infantry-div-hq",
+      "parent": "unit:cw:5-indian-div-hq",
       "toe": 6,
       "weapons": [
         {
@@ -3113,7 +3113,7 @@
       "kind": "combat",
       "nation": "cw",
       "id_code": "p",
-      "parent": "unit:cw:70th-infantry-div-hq",
+      "parent": "unit:cw:20-aus",
       "toe": 6,
       "cpa": "10",
       "morale": 1,
@@ -3466,7 +3466,7 @@
       "kind": "combat",
       "nation": "cw",
       "id_code": "x",
-      "parent": "unit:cw:4th-armored-bde-hq",
+      "parent": "unit:cw:2-spt",
       "attached_to": "unit:cw:4th-armored-bde-hq",
       "toe": 6,
       "weapons": [
@@ -4076,7 +4076,7 @@
       "kind": "combat",
       "nation": "cw",
       "id_code": "x",
-      "parent": "unit:cw:29-in-hq",
+      "parent": "unit:cw:2-sa-div-hq",
       "attached_to": "unit:cw:29-in-hq",
       "toe": 4,
       "weapons": [
@@ -4679,7 +4679,7 @@
       "kind": "combat",
       "nation": "cw",
       "id_code": "x",
-      "parent": "unit:cw:7th-armored-bde-hq",
+      "parent": "unit:cw:7-spt-hq",
       "attached_to": "unit:cw:7th-armored-bde-hq",
       "toe": 6,
       "weapons": [
@@ -5077,7 +5077,7 @@
       "kind": "combat",
       "nation": "cw",
       "id_code": "x",
-      "parent": "unit:cw:22-gds",
+      "parent": null,
       "attached_to": "unit:cw:22-gds",
       "toe": 6,
       "weapons": [
@@ -10152,7 +10152,7 @@
       "kind": "combat",
       "nation": "it",
       "id_code": null,
-      "parent": "unit:it:ariete-132nd-div-hq",
+      "parent": null,
       "attached_to": "unit:it:ariete-132nd-div-hq",
       "toe": 4,
       "weapons": [
@@ -10183,7 +10183,7 @@
       "kind": "combat",
       "nation": "it",
       "id_code": null,
-      "parent": "unit:it:ariete-132nd-div-hq",
+      "parent": null,
       "attached_to": "unit:it:ariete-132nd-div-hq",
       "toe": 4,
       "weapons": [

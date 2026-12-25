@@ -20,13 +20,13 @@
   {"nation": "de", "parent": "armour-division", "max_units": 4, "alternatives": [{"brigades": 1, "units": 1}, {"brigades": 0, "units": 4}], "restrictions": {"tank": 0}, "sources": ["CNA1979:19.5", "scan:p100"]},
   {"nation": "de", "parent": "infantry-division", "max_units": 3, "alternatives": [{"brigades": 1, "units": 0}, {"brigades": 0, "units": 3}], "restrictions": {"tank": 0}, "sources": ["CNA1979:19.5", "scan:p100"]},
   {"nation": "de", "parent": "infantry-or-armour-regiment", "max_units": 1, "sources": ["CNA1979:19.5", "scan:p100"]},
-  {"nation": "de", "parent": "battle-group", "max_units": 4, "sources": ["CNA1979:19.5", "scan:p100"]},
+  {"nation": "de", "parent": "battle-group", "max_units": 4, "restrictions": {"tank": 1, "infantry": 2, "artillery": 2}, "restriction_mode": "each", "free_company_equivalents": 2, "sources": ["CNA1979:19.5", "CNA1979:19.72", "scan:p100", "scan:p164"]},
   {"nation": "de", "parent": "artillery-brigade-hq", "max_units": 1, "unit_kind": "artillery", "sources": ["CNA1979:19.5", "scan:p100"]},
   {"nation": "de", "parent": "battalion", "max_units": 1, "unit_kind": "company", "sources": ["CNA1979:19.5", "scan:p100"]},
   {"nation": "it", "parent": "armour-division-or-tank-group", "max_units": 2, "sources": ["CNA1979:19.5", "scan:p100"]},
   {"nation": "it", "parent": "infantry-division", "max_units": 2, "restrictions": {"infantry": 1, "tank": 1}, "restriction_mode": "combined", "sources": ["CNA1979:19.5", "scan:p100"]},
   {"nation": "it", "parent": "brigade-or-regiment", "max_units": 1, "sources": ["CNA1979:19.5", "scan:p100"]},
-  {"nation": "it", "parent": "battle-group", "max_units": 3, "sources": ["CNA1979:19.5", "scan:p100"]},
+  {"nation": "it", "parent": "battle-group", "max_units": 3, "restrictions": {"tank": 1, "infantry": 2}, "restriction_mode": "each", "free_company_equivalents": 1, "sources": ["CNA1979:19.5", "CNA1979:19.73", "scan:p100"]},
   {"nation": "it", "parent": "battalion", "max_units": 0, "sources": ["CNA1979:19.5", "scan:p100"]}
  ]
 }

@@ -487,6 +487,15 @@ pub enum Event {
         piece: PieceId,
         from: PieceId,
     },
+    /// A battle group's HQ comes into play, or goes with the last unit
+    /// of its nation detached from it (19.7).
+    BattleGroupFormed {
+        piece: PieceId,
+        hex: HexId,
+    },
+    BattleGroupDisbanded {
+        piece: PieceId,
+    },
     /// A unit's parent was eliminated: it is independent now (19.2x).
     Unassigned {
         piece: PieceId,

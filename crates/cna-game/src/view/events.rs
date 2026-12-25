@@ -344,6 +344,8 @@ fn seen(state: &GameState, event: &Event) -> Seen {
         | E::TanksDestroyed { piece, .. }
         | E::Attached { piece, .. }
         | E::Detached { piece, .. }
+        | E::BattleGroupFormed { piece, .. }
+        | E::BattleGroupDisbanded { piece, .. }
         | E::Unassigned { piece, .. }
         | E::Reassigned { piece, .. }
         | E::MotorisationAttached { piece, .. }

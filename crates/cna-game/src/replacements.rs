@@ -54,7 +54,8 @@ impl GameState {
             .and_then(|m| m.value)
             .and_then(|v| u32::try_from(v).ok())
             .unwrap_or(0);
-        crate::setup::toe_points(unit, row).max(max).max(piece.toe)
+        let guns = self.augmented_points(piece);
+        crate::setup::toe_points(unit, row).max(max).max(piece.toe - guns) + guns
     }
 
     /// `Order::Absorb` (19.61, 20.41): in phase C `piece` takes `points`
@@ -69,13 +70,25 @@ impl GameState {
         weapon: &str,
         points: u32,
     ) -> Result<Vec<Event>, Illegal> {
-        self.absorb_points(data,player,piece,weapon,points,false)
+        self.absorb_points(data,player,piece,weapon,points,false,false)
+    }
+
+    /// Trained anti-tank gun points join a unit that is no anti-tank
+    /// unit (19.8, 19.9), at the CP of any replacement.
+    pub(crate) fn absorb_guns(&mut self, data: &Data, player: Side, piece: &PieceId,
+        weapon: &str, points: u32) -> Result<Vec<Event>, Illegal> {
+        let p = &self.pieces[piece];
+        self.check_guns(data, p, weapon, points)?;
+        let before = self.augmented(p);
+        let events = self.absorb_points(data, player, piece, weapon, points, true, true)?;
+        self.note_guns(data, piece, weapon, points, before);
+        Ok(events)
     }
 
     // The production ledger checks chart eligibility, landing, timing and
     // availability before issuing new points. Repair orders draw locally.
     pub(crate) fn absorb_points(&mut self, data:&Data, player:Side, piece:&PieceId,
-        weapon:&str, points:u32, production:bool) -> Result<Vec<Event>,Illegal> {
+        weapon:&str, points:u32, production:bool, guns:bool) -> Result<Vec<Event>,Illegal> {
         if self.clock.phase != Phase::Organisation {
             return Err(Illegal::new(
                 "20.41",
@@ -116,7 +129,7 @@ impl GameState {
                 format!("{weapon} points do not rebuild {piece}"),
             ));
         }
-        let ceiling = self.toe_ceiling(data, p);
+        let ceiling = self.toe_ceiling(data, p) + if guns { points } else { 0 };
         // Points broken down for the unit come back to it when repaired,
         // so they keep their room under the ceiling (61.38's `all_tanks`).
         let held = self.held_for(piece);
@@ -241,9 +254,12 @@ mod tests {
     fn a_unit_absorbs_repaired_points_in_its_hex_at_a_cp_per_two_19_61() {
         let data = graziani();
         let (mut state, _, weapon) = organising(&data, Modules::ALL);
-        let (tanks, hq) = (pid(TANKS), pid(MALETTI));
+        // II(M)'s own regiment, brought to it from Bardia.
+        let (tanks, hq) = (pid(TANKS), pid("unit:it:trivioli-2nd-regt-hq"));
+        assert_eq!(state.pieces[&tanks].parent, hq.unit());
+        let at = state.pieces[&tanks].location.clone();
+        state.put(&hq, at);
         let toe = state.pieces[&tanks].toe;
-        let parent_with = state.pieces[&hq].hex() == state.pieces[&tanks].hex();
         let before = (state.pieces[&tanks].cp_spent, state.pieces[&hq].cp_spent);
         state
             .apply(&data, Side::Axis, absorb(TANKS, &weapon, 3))
@@ -256,9 +272,7 @@ mod tests {
                 .any(|w| w.weapon == weapon && w.points >= 3)
         );
         assert_eq!(p.cp_spent, before.0 + Cp::whole(2));
-        if parent_with {
-            assert_eq!(state.pieces[&hq].cp_spent, before.1 + Cp::whole(2));
-        }
+        assert_eq!(state.pieces[&hq].cp_spent, before.1 + Cp::whole(2));
         assert!(state.repaired.is_empty());
     }
 

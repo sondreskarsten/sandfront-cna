@@ -195,6 +195,8 @@ export type Order =
   | { "destroy-supply": { hex: HexId } }
   | { attach: { piece: PieceId; to: PieceId } }
   | { detach: { piece: PieceId } }
+  /** Phase C, the Axis: a battle group's HQ formed in the units' hex, which attach to it (19.7). */
+  | { "form-battle-group": { group: PieceId; units: PieceId[] } }
   | { reassign: { piece: PieceId } }
   | { "swap-battalions": { piece: PieceId; with: PieceId } }
   | { "shift-parent": { piece: PieceId; to: PieceId | null } }
@@ -428,6 +430,8 @@ export type Event =
   | { attached: { piece: PieceId; to: PieceId } }
   | { detached: { piece: PieceId; from: PieceId } }
   /** Its parent was eliminated: the unit is independent (19.2x). */
+  | { "battle-group-formed": { piece: PieceId; hex: HexId } }
+  | { "battle-group-disbanded": { piece: PieceId } }
   | { unassigned: { piece: PieceId; from: PieceId } }
   /** Assigned to `to` (none: independent), leaving `from` (19.2x). */
   | { reassigned: { piece: PieceId; to: PieceId | null; from: PieceId | null } }
@@ -645,6 +649,8 @@ export interface View {
   anti_armour_releases?: { piece: PieceId; target: HexId; points: number }[];
   /** Phase C: the viewer's raider counters it may form now, each with a unit that may give the TOE point (27.13). */
   raider_formings?: { raider: PieceId; name: string | null; from: PieceId }[];
+  /** Phase C: the battle group HQs the Axis viewer may form now (19.7). */
+  battle_groups?: { group: PieceId; name: string | null }[];
   /** Phase C: the viewer's units whose O/A notes date a shift of parent to this month, and the parent each joins (null: independent); the engine judges attachment and slots (19.24). */
   parent_shifts?: { piece: PieceId; to: PieceId | null }[];
   /** Phase C: the Axis viewer may plan its chariot raid now (30.41). */

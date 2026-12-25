@@ -241,6 +241,8 @@ export function formatEvent(e: Event, name: Namer = plain): string {
   if ("supply-destroyed" in e) return `${name(e["supply-destroyed"].piece)} destroyed by its own side.`;
   if ("attached" in e) return `${name(e.attached.piece)} attaches to ${name(e.attached.to)}.`;
   if ("detached" in e) return `${name(e.detached.piece)} detaches from ${name(e.detached.from)}.`;
+  if ("battle-group-formed" in e) return `${name(e["battle-group-formed"].piece)} is formed at ${e["battle-group-formed"].hex}.`;
+  if ("battle-group-disbanded" in e) return `${name(e["battle-group-disbanded"].piece)} is disbanded.`;
   if ("unassigned" in e) return `${name(e.unassigned.piece)} is independent: ${name(e.unassigned.from)} is gone.`;
   if ("reassigned" in e) {
     const r = e.reassigned;

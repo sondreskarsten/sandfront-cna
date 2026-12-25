@@ -175,6 +175,7 @@ impl Game {
                 if let Some(kind)=cargo{row["carriable"]=json!(kind);}
             }
             result["replacement_room"]=json!(self.state.production_room(self.data));
+            result["gun_room"]=json!(self.state.gun_rooms(self.data));
         }
         Ok(result)
     }
@@ -838,7 +839,7 @@ mod tests {
         assert_eq!(r["illegal"]["case"], "15.82", "{r}");
     }
 
-    /// The `forced-retreat` fixture: standing still is two hexes short,
+    /// The `forced-retreat` fixture: standing still is three hexes short,
     /// and the preview says so with the loss `apply` then takes, the
     /// game unchanged in between.
     #[test]
@@ -853,7 +854,7 @@ mod tests {
         assert_eq!(game.save().unwrap(), fixture, "a preview changes nothing");
         assert_eq!(
             previewed["ok"][0],
-            json!({ "retreat-bought-out": { "pieces": ["unit:cw:1-krrc", "unit:cw:3-cldgds", "unit:cw:4-rha", "unit:cw:7-med"], "short": 2 } }),
+            json!({ "retreat-bought-out": { "pieces": ["unit:cw:1-krrc", "unit:cw:3-cldgds", "unit:cw:4-rha", "unit:cw:7-med"], "short": 3 } }),
             "{previewed}"
         );
         assert!(
@@ -1108,8 +1109,8 @@ mod tests {
         // Orders 0–71, the Commonwealth then listing its infantry at
         // Halfaya with no points (unlisted infantry would defend the hex
         // by default), so the assault (order 73) orders a three-hex
-        // retreat without a die (15.29): the stack stands one hex from
-        // its attackers, so Pass is two short and pays.
+        // retreat without a die (15.29): the stack has not left its hex, so
+        // Pass is three short and pays (15.82).
         let mut forced_retreat = golden_prefix(70);
         let withheld = ["unit:cw:1-krrc", "unit:cw:3-cldgds"]
             .into_iter()
@@ -1163,8 +1164,8 @@ mod tests {
                 .apply(graziani(), Side::Cw, Order::Pass)
                 .unwrap()
                 .iter()
-                .any(|e| matches!(e, Event::RetreatBoughtOut { short: 2, .. })),
-            "standing still is two hexes short"
+                .any(|e| matches!(e, Event::RetreatBoughtOut { short: 3, .. })),
+            "standing still is three hexes short"
         );
 
         // Phase J of GT1 OpStage 1: the Commonwealth's supply at Mersa
