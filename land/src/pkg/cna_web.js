@@ -578,19 +578,29 @@ export class Game {
         }
     }
     /**
+     * @param {string} part
      * @param {string} json
      */
-    supplyLoad(json) {
-        const ptr0 = passStringToWasm0(json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.game_supplyLoad(this.__wbg_ptr, ptr0, len0);
+    supplyLoad(part, json) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(part, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.game_supplyLoad(this.__wbg_ptr, ptr0, len0, ptr1, len1);
         if (ret[1]) {
             throw takeFromExternrefTable0(ret[0]);
         }
     }
     /**
-     * A supply call on a ledger that belongs to the caller.
-     * @param {string} ledger
+     * A support call on records that belong to the caller.
+     * @param {string} records
      * @param {string} name
      * @param {string} args
      * @param {string} window
@@ -599,13 +609,13 @@ export class Game {
      * @param {any} host
      * @returns {string}
      */
-    static supplyOn(ledger, name, args, window, view, after, host) {
+    static supplyOn(records, name, args, window, view, after, host) {
         let deferred8_0;
         let deferred8_1;
         try {
             let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5;
             try {
-                ptr0 = passStringToWasm0(ledger, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+                ptr0 = passStringToWasm0(records, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
                 len0 = WASM_VECTOR_LEN;
                 ptr1 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
                 len1 = WASM_VECTOR_LEN;
@@ -641,7 +651,7 @@ export class Game {
         }
     }
     /**
-     * One army of this game's ledger, or its wells.
+     * A support record of this game, or one of its armies or its wells.
      * @param {string} part
      * @returns {string}
      */
@@ -677,7 +687,7 @@ export class Game {
         return ret >>> 0;
     }
     /**
-     * A supply call on this game's own ledger.
+     * A support call on this game's own records.
      * @param {string} name
      * @param {string} args
      * @param {string} window
@@ -801,6 +811,14 @@ function __wbg_get_imports() {
         __wbg_error_dbf3adb3493f4696: function(arg0, arg1) {
             console.error(getStringFromWasm0(arg0, arg1));
         },
+        __wbg_landable_4bc871feb1e531e2: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4, arg5) {
+            const ret = arg0.landable(getStringFromWasm0(arg1, arg2), getStringFromWasm0(arg3, arg4), arg5 !== 0);
+            return ret;
+        }, arguments); },
+        __wbg_pick_77cbbb20c3d1bc05: function() { return handleError(function (arg0, arg1) {
+            const ret = arg0.pick(arg1);
+            return ret;
+        }, arguments); },
         __wbg_roll_3e4f991413e1fe4a: function() { return handleError(function (arg0) {
             const ret = arg0.roll();
             return ret;

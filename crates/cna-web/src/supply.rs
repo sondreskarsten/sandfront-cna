@@ -1,20 +1,23 @@
-//! Supply calls from the page. A combined game keeps its ledger in Rust.
-//! The library tests and the piece reader bring a ledger of their own.
+//! Support calls from the page. A combined game keeps its records in Rust.
+//! The library tests and the piece reader bring records of their own.
 use cna_data::scenario::Side;
-use cna_support::ledger::{Effect, Ledger};
-use cna_support::record::json;
+use cna_support::ledger::Effect;
+use cna_support::record::{Dict, json};
 use cna_support::run::{Host, Window};
 use cna_support::view::View;
-use cna_support::api;
+use cna_support::{PARTS, Support, api};
+use serde_json::value::RawValue;
 use std::cell::{OnceCell, RefCell};
 use std::rc::Rc;
 
 /// What the page answers during a call.
 pub trait Page {
     fn roll(&self) -> Result<f64, String>;
+    fn pick(&self, count: f64) -> Result<f64, String>;
     fn emit(&self, text: &str);
     fn effect(&self, json: &str);
     fn allowed(&self, hex: &str, side: &str) -> Result<Option<bool>, String>;
+    fn landable(&self, piece: &str, hex: &str, drop: bool) -> Result<bool, String>;
 }
 
 struct Board {
@@ -67,11 +70,11 @@ fn window(text: &str) -> Result<Window, String> {
     serde_json::from_str(text).map_err(|e| e.to_string())
 }
 
-pub fn attached(ledger: &mut Ledger, name: &str, args: &str, raw: &str, views: (u32, u32), host: &mut dyn Host) -> Result<String, String> {
+pub fn attached(records: &mut Support, name: &str, args: &str, raw: &str, views: (u32, u32), host: &mut dyn Host) -> Result<String, String> {
     let now = board(views.0).ok_or("Unknown land board.")?;
     let after = board(views.1);
     let after = after.as_ref().map(|b| b.read()).transpose()?;
-    api::call(ledger, now.read()?, after, &window(raw)?, host, name, args)
+    api::call(records, now.read()?, after, &window(raw)?, host, name, args)
 }
 
 struct Remote<'a>(&'a dyn Page);
@@ -79,6 +82,9 @@ struct Remote<'a>(&'a dyn Page);
 impl Host for Remote<'_> {
     fn roll(&mut self) -> Result<f64, String> {
         self.0.roll()
+    }
+    fn pick(&mut self, count: f64) -> Result<f64, String> {
+        self.0.pick(count)
     }
     fn emit(&mut self, text: String) {
         self.0.emit(&text);
@@ -89,16 +95,30 @@ impl Host for Remote<'_> {
     fn works_allowed(&self, hex: &str, side: Side) -> Result<Option<bool>, String> {
         self.0.allowed(hex, &side.to_string())
     }
+    fn air_landable(&self, piece: &str, hex: &str, drop: bool) -> Result<bool, String> {
+        self.0.landable(piece, hex, drop)
+    }
 }
 
-/// `{"value", "before", "after"}`: the ledger as read and as left.
-pub fn detached(ledger: &str, name: &str, args: &str, raw: &str, now: &str, after: &str, page: &dyn Page) -> Result<String, String> {
-    let mut ledger: Ledger = serde_json::from_str(ledger).map_err(|e| e.to_string())?;
+/// `{"value", "changed"}`, where `changed` has each record the call changed,
+/// as read and as left.
+pub fn detached(records: &str, name: &str, args: &str, raw: &str, now: &str, after: &str, page: &dyn Page) -> Result<String, String> {
+    let text = |e: serde_json::Error| e.to_string();
+    let parts: Dict<&RawValue> = serde_json::from_str(records).map_err(text)?;
+    let mut records = Support::default();
+    for (part, record) in &parts {
+        records.load(part, record.get()).map_err(text)?;
+    }
     let now = view(now)?;
     let after = if after.is_empty() { None } else { Some(view(after)?) };
-    let before = if api::reads(name) { String::new() } else { json(&ledger) };
-    let value = api::call(&mut ledger, &now, after.as_ref(), &window(raw)?, &mut Remote(page), name, args)?;
-    Ok(if before.is_empty() { format!("{{\"value\":{value}}}") } else {
-        format!("{{\"value\":{value},\"before\":{before},\"after\":{}}}", json(&ledger))
-    })
+    let before = if api::reads(name) { None } else { Some(records.clone()) };
+    let value = api::call(&mut records, &now, after.as_ref(), &window(raw)?, &mut Remote(page), name, args)?;
+    let mut changed = vec![];
+    for part in before.iter().flat_map(|_| PARTS).filter(|&p| parts.contains_key(p)) {
+        let (a, b) = (before.as_ref().and_then(|r| r.json(part)), records.json(part));
+        if a != b {
+            changed.push(format!("\"{part}\":[{},{}]", a.unwrap_or("null".into()), b.unwrap_or("null".into())));
+        }
+    }
+    Ok(format!("{{\"value\":{value},\"changed\":{{{}}}}}", changed.join(",")))
 }

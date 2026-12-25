@@ -201,15 +201,15 @@ impl Net {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Hop {
-    cp: f64,
-    cost: f64,
+    pub cp: f64,
+    pub cost: f64,
     water: f64,
     count: f64,
     to: String,
     from: String,
     truck: String,
-    arrived: f64,
-    stages: f64,
+    pub arrived: f64,
+    pub stages: f64,
 }
 
 /// A convoy loaded and sent in one order.

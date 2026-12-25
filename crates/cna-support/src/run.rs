@@ -1,5 +1,6 @@
 //! One support transaction: the board, the ledger it changes and its host.
 use crate::data::{data, unique};
+use crate::fleet::Extra;
 use crate::ledger::{Army, Effect, KINDS, Kind, Ledger, Lot, Receipt, Stock, Truck, Unit, TYPES};
 use crate::map::{distance, longitude, map, norm, on_map, valid};
 use crate::record::{Dict, num};
@@ -12,9 +13,11 @@ pub type Res<T> = Result<T, String>;
 /// What the caller supplies: dice, the field log and the land board.
 pub trait Host {
     fn roll(&mut self) -> Res<f64>;
+    fn pick(&mut self, count: f64) -> Res<f64>;
     fn emit(&mut self, text: String);
     fn effect(&mut self, effect: Effect);
     fn works_allowed(&self, hex: &str, side: Side) -> Res<Option<bool>>;
+    fn air_landable(&self, piece: &str, hex: &str, drop: bool) -> Res<bool>;
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -45,6 +48,13 @@ pub struct Window {
     pub sites: Vec<String>,
     pub zones: Option<Vec<String>>,
     pub air: Option<Fields>,
+    pub last_side: bool,
+    /// Harbour and coastal orders have windows of their own.
+    pub shipping_windows: bool,
+    /// Troops may be flown.
+    pub landable: bool,
+    /// The caller keeps no ledger.
+    pub bare: bool,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -59,6 +69,7 @@ pub struct Run<'a> {
     pub v: &'a View,
     pub side: Side,
     pub ledger: &'a mut Ledger,
+    pub x: &'a mut Extra,
     pub host: &'a mut dyn Host,
     pub quiet: bool,
 }
@@ -135,10 +146,14 @@ impl<'a> Run<'a> {
         }
     }
     pub fn effect(&mut self, kind: &'static str, piece: &str, amount: f64) {
-        self.host.effect(Effect { kind, piece: piece.into(), amount, cpa: None });
+        self.host.effect(Effect::piece(kind, piece, amount));
     }
     pub fn roll(&mut self) -> Res<f64> {
         self.host.roll()
+    }
+    /// A number from 1 to `count`.
+    pub fn pick(&mut self, count: f64) -> Res<f64> {
+        self.host.pick(count)
     }
     pub fn own(&self) -> impl Iterator<Item = &'a Piece> + use<'a> {
         self.v.side(self.side)

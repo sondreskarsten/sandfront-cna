@@ -1,6 +1,6 @@
 # Campaign replacements
 
-The combined Campaign Game, Short Campaign and Desert Fox Campaign use [the production module](production-game.js). All combined scenarios include Commonwealth morale training. The source data are the supplied [§17 rules](sandfront-rules/sandfront_rules_16-18.json), [§20 rules](sandfront-rules/sandfront_rules_19-24.json), [production and training tables](sandfront-rules/tables_01.json), [1979 corrections](sandfront-rules/errata_1979.json), [campaign adjustments](sandfront-rules/scenarios.json) and [§64 objectives](sandfront-rules/sandfront_rules_59-65.json).
+The combined Campaign Game, Short Campaign and Desert Fox Campaign use [the production rules](crates/cna-support/src/pools.rs). [Training](crates/cna-support/src/training.rs) has its own file, and production-game.js passes calls to both. All combined scenarios include Commonwealth morale training. The source data are the supplied [§17 rules](sandfront-rules/sandfront_rules_16-18.json), [§20 rules](sandfront-rules/sandfront_rules_19-24.json), [production and training tables](sandfront-rules/tables_01.json), [1979 corrections](sandfront-rules/errata_1979.json), [campaign adjustments](sandfront-rules/scenarios.json) and [§64 objectives](sandfront-rules/sandfront_rules_59-65.json).
 
 ## Commonwealth training
 

@@ -55,10 +55,13 @@ function bind(Native,map){
   static load(snapshot){
     const head=parse(snapshot),data=head.sandfront
     if(!data && !head.combined)return Native.load(snapshot)
+    let untrained=false
     check(head.combined===true && data?.version===1 && Array.isArray(data.pins),'Invalid campaign state.')
+    if(data.ready&&data.convoys)data.convoys.escorts??={}
     if(data.ready)for(const key of ['air','logistics','convoys'])check(mod(key).validate(data[key])!==false,'Invalid '+key+' record.')
     if(data.ready){
       mod('works').validate(data.works??=[])
+      untrained=!data.training
       data.training??={}
       data.raids??={}
       check(globalThis.SandRaids?.validate(data.raids)!==false,'Invalid raid record.')
@@ -68,6 +71,7 @@ function bind(Native,map){
     try{
       const {version,group,queue,actions,rng,...modules}=data
       const game=new this(raw,modules)
+      if(untrained)game.state.training={}
       if(data.ready){
         check(game.production===!!data.production,'Invalid production record.')
         if(game.production)check(mod('production').validate(data.production)!==false,'Invalid production record.')
@@ -89,13 +93,16 @@ function bind(Native,map){
     g.risk=this.risk;g.sent=this.sent
     return g
   }
-  // The supply ledger belongs to the native game, whose fork copies it.
-  snapshot(){return Object.fromEntries(Object.entries(this.state).map(([k,v])=>[k,k==='logistics'?null:structuredClone(v)]))}
-  restore(state){this.state=state;this.ledger={};if('logistics' in state)this.adopt()}
-  adopt(){
-    const ledger=mod('logistics').live(this)
-    Object.defineProperty(this.state,'logistics',{enumerable:true,configurable:true,get:()=>ledger,
-      set:value=>{this.raw.supplyLoad(json(value));this.ledger={}}})
+  // These records belong to the native game, whose fork copies them.
+  snapshot(){return Object.fromEntries(Object.entries(this.state).map(([k,v])=>[k,mod('logistics').records.includes(k)?null:structuredClone(v)]))}
+  restore(state){
+    this.state=state;this.records={}
+    for(const name of mod('logistics').records)if(name in state)this.adopt(name)
+  }
+  adopt(name){
+    const record=mod('logistics').live(this,name)
+    Object.defineProperty(this.state,name,{enumerable:true,configurable:true,get:()=>record,
+      set:value=>{this.raw.supplyLoad(name,json(value));this.records={}}})
   }
   get current(){return this.state.queue[0]}
   get board(){
@@ -109,7 +116,7 @@ function bind(Native,map){
   get ply(){return this.raw.campaignCount()}
   save(){
     const {group,queue,scenario,...modules}=this.state
-    if('logistics' in modules)modules.logistics=null
+    for(const name of mod('logistics').records)if(name in modules)modules[name]=null
     return this.raw.campaignSave(json(modules))
   }
   ctx(custom={}){
@@ -208,11 +215,16 @@ function bind(Native,map){
   setup(){
     const s=this.state
     for(const k of ['air','logistics','convoys']){
-      if(k==='logistics')this.adopt()
-      s[k]=mod(k).create(this.ctx({side:'axis',phase:'setup'}))
+      const record=mod(k).create(this.ctx({side:'axis',phase:'setup'}))
+      this.adopt(k);s[k]=record
     }
-    if(this.production)s.production=mod('production').create(this.ctx({side:'axis',phase:'setup'}))
-    s.works=[];s.training={};s.raids={}
+    if(this.production){
+      const record=mod('production').create(this.ctx({side:'axis',phase:'setup'}))
+      this.adopt('production');s.production=record
+    }
+    s.works=[]
+    this.adopt('training');s.training={}
+    s.raids={}
     s.ready=true
     this.flush();this.sync()
   }
@@ -312,7 +324,8 @@ function bind(Native,map){
       }
       for(const t of log.trucks||[])marker(t.hex,'truck',t.count)
       const ctx=this.ctx({side})
-      for(const f of s.air[side].squadrons||[])marker(f.base,'air',mod('air').ready(ctx,f))
+      const ready=mod('air').readiness(ctx)
+      s.air[side].squadrons.forEach((f,i)=>marker(f.base,'air',ready[i]))
       result.field.markers=[...markers.values()]
       for(const [id,unit] of Object.entries(log.units||{})){
         if(v.pieces[id]?.side!==side)continue
@@ -373,9 +386,10 @@ function bind(Native,map){
       add('transport',t.hex,title,(parent?'With '+(parent.name||t.attached)+' · ':'')+t.fuel+' vehicle fuel · '+(total(t.cargo)?cargo(t.cargo):'Empty'),
         t.transit?'In transit':t.attached?'Attached':t.cp+' CP spent',false,t.id)
     }
-    for(const q of a.squadrons){
+    const readiness=air.readiness(c)
+    for(const [i,q] of a.squadrons.entries()){
       if(!q.qty)continue
-      const n=air.ready(c,q)
+      const n=readiness[i]
       aircraft+=q.qty;ready+=n
       add('air',q.base,q.id+' · '+globalThis.SimData.aircraft.aircraft[q.model].name,
         q.fuelled+' fuelled · '+q.armed+' armed · '+q.flying+' flying',n+' / '+q.qty+' ready',!n,q.id)

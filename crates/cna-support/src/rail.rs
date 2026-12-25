@@ -22,7 +22,7 @@ pub struct Fare {
     count: f64,
     arrived: f64,
     stages: f64,
-    stacking: f64,
+    pub stacking: f64,
 }
 
 impl<'a> Run<'a> {

@@ -17,7 +17,19 @@ fn or_default<'de, D: Deserializer<'de>, T: Deserialize<'de> + Default>(d: D) ->
 #[serde(untagged)]
 enum Place {
     Hex { hex: String },
+    Port { port: String },
     Other(IgnoredAny),
+}
+
+/// What JavaScript takes for true.
+fn truth<'de, D: Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
+    Ok(match Value::deserialize(d)? {
+        Value::Null => false,
+        Value::Bool(b) => b,
+        Value::Number(n) => n.as_f64() != Some(0.),
+        Value::String(s) => !s.is_empty(),
+        _ => true,
+    })
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -70,6 +82,26 @@ pub struct Piece {
     pub parent: Option<String>,
     #[serde(default, deserialize_with = "or_default")]
     pub shell: bool,
+    #[serde(default, deserialize_with = "or_default")]
+    pub abbreviation: String,
+    #[serde(default, deserialize_with = "or_default")]
+    pub vehicle: String,
+    #[serde(default, deserialize_with = "or_default")]
+    pub status: String,
+    #[serde(default)]
+    pub morale: Option<f64>,
+    #[serde(default)]
+    pub max_morale: Option<f64>,
+    #[serde(default)]
+    pub toe_max: Option<f64>,
+    #[serde(default, deserialize_with = "truth")]
+    pub engineer: bool,
+    #[serde(default, deserialize_with = "truth")]
+    pub engineering: bool,
+    #[serde(default, deserialize_with = "truth")]
+    pub engaged: bool,
+    #[serde(default, deserialize_with = "truth")]
+    pub contact: bool,
     #[serde(skip)]
     pub face: Face,
 }
@@ -90,6 +122,27 @@ impl Piece {
         match &self.location {
             Some(Place::Hex { hex }) => Some(hex),
             _ => None,
+        }
+    }
+    pub fn port(&self) -> Option<&str> {
+        match &self.location {
+            Some(Place::Port { port }) => Some(port),
+            _ => None,
+        }
+    }
+    /// The hex of a combat unit with strength left.
+    pub fn land(&self) -> Option<&str> {
+        self.hex().filter(|_| self.kind == "combat" && self.toe > 0.)
+    }
+    pub fn weapon_points(&self) -> f64 {
+        self.weapons.iter().fold(0., |n, w| n + w.points)
+    }
+    /// The most CP it may spend, or infinity when none is printed.
+    pub fn cp_limit(&self) -> f64 {
+        match &self.cpa {
+            Value::Number(n) => n.as_f64().unwrap_or(f64::INFINITY),
+            Value::String(s) if s.starts_with(|c: char| c.is_ascii_digit()) => leading(&self.cpa),
+            _ => f64::INFINITY,
         }
     }
     pub fn at(&self) -> &str {
@@ -262,6 +315,33 @@ impl<T> Sides<T> {
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
+pub struct Warship {
+    #[serde(deserialize_with = "or_default")]
+    pub guns: f64,
+    #[serde(deserialize_with = "or_default")]
+    pub aa: f64,
+}
+
+/// Anti-tank guns a unit may take beyond its own points (§§19.8, 19.9).
+#[derive(Debug, Clone, Deserialize)]
+pub struct GunRoom {
+    pub least: f64,
+    pub most: f64,
+    #[serde(default)]
+    pub weapon: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct Upgrade {
+    #[serde(deserialize_with = "truth")]
+    pub infantry: bool,
+    #[serde(deserialize_with = "or_default")]
+    pub recce: f64,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct View {
     pub pieces: Dict<Piece>,
     #[serde(deserialize_with = "or_default")]
@@ -296,6 +376,17 @@ pub struct View {
     pub fortifications: Dict<f64>,
     #[serde(deserialize_with = "or_default")]
     pub projects: Dict<Value>,
+    pub initiative: Option<Side>,
+    pub to_act: Option<Side>,
+    #[serde(deserialize_with = "or_default")]
+    pub dummy_tanks: Sides<Vec<String>>,
+    #[serde(deserialize_with = "or_default")]
+    pub fleet: Dict<Warship>,
+    pub replacement_room: Option<Dict<f64>>,
+    #[serde(deserialize_with = "or_default")]
+    pub gun_room: Dict<GunRoom>,
+    #[serde(deserialize_with = "or_default")]
+    pub campaign_upgrades: Dict<Upgrade>,
     #[serde(skip)]
     pub serial: u32,
 }
@@ -357,6 +448,10 @@ impl View {
             None => self.zoc.iter().filter(|(_, v)| **v == Value::Bool(true)).map(|(h, _)| h.clone()).collect(),
         }
     }
+    /// The hexes a declaration affects, as the land engine lists them.
+    pub fn declared_zones(&self, side: Side) -> &[String] {
+        self.campaign_zoc.get(side).map_or(&[], Vec::as_slice)
+    }
     pub fn hot(&self) -> bool {
         matches!(&self.weather, Weather::Name(n) if n == "hot")
     }
@@ -365,6 +460,16 @@ impl View {
     }
     pub fn rain(&self, h: &str) -> bool {
         matches!(&self.weather, Weather::Storm { rainstorm: Some(s), .. } if s.sheets.iter().any(|x| h.starts_with(x.as_str())))
+    }
+    pub fn storm(&self) -> Option<&[String]> {
+        match &self.weather {
+            Weather::Storm { sandstorm: Some(s), .. } | Weather::Storm { rainstorm: Some(s), .. } => Some(&s.sheets),
+            _ => None,
+        }
+    }
+    /// A zone of control the acting player sees at a hex.
+    pub fn zoned(&self, h: &str) -> bool {
+        self.zoc.get(h).is_some_and(|v| !matches!(v, Value::Null | Value::Bool(false)))
     }
     pub fn sand(&self, h: &str) -> bool {
         matches!(&self.weather, Weather::Storm { sandstorm: Some(s), .. } if s.sheets.iter().any(|x| h.starts_with(x.as_str())))

@@ -1,15 +1,23 @@
-//! The ledger's calls by name, as the page and the other support modules
+//! The support calls by name, as the page and the other support modules
 //! make them. Arguments and answers are JSON.
+use crate::Support;
+use crate::air::validate::validate_air;
 use crate::events::cargo_of;
-use crate::ledger::{Kind, Ledger};
-use crate::record::json;
+use crate::choice::Choice;
+use crate::fleet::{Pools, Sea};
+use crate::ledger::Kind;
+use crate::pools::{product, validate_pools};
+use crate::record::{Dict, json};
 use crate::routes::Leg;
 use crate::run::{Host, Res, Run, Window};
+use crate::sea::{air_distance, validate_sea};
+use crate::training::validate_training;
 use crate::validate::validate;
 use crate::view::View;
 use cna_data::scenario::Side;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
+use std::sync::Arc;
 
 struct Args(Vec<Value>);
 
@@ -40,16 +48,40 @@ impl Args {
 
 const NOTHING: &str = "null";
 
-/// Calls that leave the ledger as it is.
+/// Calls that leave the records as they are.
 pub fn reads(name: &str) -> bool {
-    matches!(name, "options" | "summary" | "validate" | "available" | "builders" | "worksBuilders" | "worksOptions" | "repairAllowed"
-        | "railAllowed" | "escortAllowed" | "reachDraft" | "restrictions" | "scoreReady" | "movementCost" | "fireCost" | "route")
+    matches!(name.split_once('.').map_or(name, |n| n.1), "options" | "summary" | "validate" | "available" | "builders" | "worksBuilders"
+        | "worksOptions" | "repairAllowed" | "railAllowed" | "escortAllowed" | "reachDraft" | "restrictions" | "scoreReady"
+        | "movementCost" | "fireCost" | "route" | "raidTargets" | "targets" | "ready" | "readiness" | "convoyPlanes" | "flak"
+        | "intercept" | "ports" | "lanes" | "airDistance" | "forecast" | "distance" | "score" | "product" | "maltaAA")
 }
 
-pub fn call(ledger: &mut Ledger, view: &View, after: Option<&View>, window: &Window, host: &mut dyn Host, name: &str, args: &str) -> Res<String> {
+pub fn call(records: &mut Support, view: &View, after: Option<&View>, window: &Window, host: &mut dyn Host, name: &str, args: &str) -> Res<String> {
     let args = Args(serde_json::from_str(args).map_err(|e| e.to_string())?);
-    let mut r = Run { w: window, v: view, side: window.side.unwrap_or(Side::Axis), ledger, host, quiet: false };
-    let done = |r: Res<()>| r.map(|()| NOTHING.to_owned());
+    let ledger = Arc::make_mut(records.ledger.get_or_insert_default());
+    let mut r = Run { w: window, v: view, side: window.side.unwrap_or(Side::Axis), ledger, x: &mut records.extra, host, quiet: false };
+    match name.split_once('.') {
+        Some(("air", name)) => air(&mut r, after.unwrap_or(view), name, &args),
+        Some(("convoys", name)) => convoys(&mut r, name, &args),
+        Some(("production", name)) => production(&mut r, name, &args),
+        Some(("training", name)) => training(&mut r, name, &args),
+        _ => supply(&mut r, after.unwrap_or(view), name, &args),
+    }
+}
+
+fn done(r: Res<()>) -> Res<String> {
+    r.map(|()| NOTHING.to_owned())
+}
+
+fn valid<T>(record: &Option<Arc<T>>, check: impl FnOnce(&T) -> Res<()>) -> Res<String> {
+    check(record.as_deref().ok_or("No record.")?).map(|()| "true".into())
+}
+
+fn list<S>(orders: Dict<Choice<S>>) -> String {
+    json(&orders.into_values().collect::<Vec<_>>())
+}
+
+fn supply<'a>(r: &mut Run<'a>, after: &'a View, name: &str, args: &Args) -> Res<String> {
     match name {
         "create" => done(r.create()),
         "begin" => done(r.begin()),
@@ -58,7 +90,7 @@ pub fn call(ledger: &mut Ledger, view: &View, after: Option<&View>, window: &Win
         "act" => done(r.act(args.text(0))),
         "summary" => Ok(json(&r.summary())),
         "validate" => validate(r.ledger).map(|()| "true".into()),
-        "available" => Ok(json(&amount(r.available(args.text(0), args.kind(1)?, &args.ids(2))))),
+        "available" => Ok(json(&finite(r.available(args.text(0), args.kind(1)?, &args.ids(2))))),
         "consume" => done(r.consume(args.text(0), args.kind(1)?, args.num(2), &args.ids(3))),
         "deposit" => {
             let (cargo, trucks) = cargo_of(&args.get(1)?)?;
@@ -74,17 +106,17 @@ pub fn call(ledger: &mut Ledger, view: &View, after: Option<&View>, window: &Win
             Ok(NOTHING.into())
         }
         "breakPipe" => Ok(json(&r.break_pipe(args.get(0)?, args.text(1), args.at(2) == &Value::Bool(true)))),
-        "builders" => Ok(json(&r.builders(window.side))),
-        "worksBuilders" => Ok(json(&r.works_builders(window.side))),
+        "builders" => Ok(json(&r.builders(r.w.side))),
+        "worksBuilders" => Ok(json(&r.works_builders(r.w.side))),
         "worksOptions" => Ok(json(&r.facility_orders()?)),
         "worksAct" => done(r.works_act(args.text(0))),
-        "completeWorks" => done(r.complete_works(window.side, &args.ids(0))),
+        "completeWorks" => done(r.complete_works(r.w.side, &args.ids(0))),
         "facilityHit" => Ok(json(&r.facility_hit(args.get(0)?, args.text(1)))),
         "repairAllowed" => Ok(json(&r.repair_allowed(args.at(0)))),
         "chargeRepair" => done(r.charge_repair(args.at(0), args.at(1).as_array().map(Vec::as_slice))),
         "landEvents" => {
             let events: Vec<Value> = args.get(0)?;
-            done(r.land_events(&events, after.unwrap_or(view)))
+            done(r.land_events(&events, after))
         }
         "railAllowed" => Ok(json(&r.rail_allowed(args.text(0), args.text(1)))),
         "railHop" => Ok(json(&r.rail_hop(args.text(0), args.text(1), args.num(2), args.at(3) == &Value::Bool(true)))),
@@ -94,15 +126,125 @@ pub fn call(ledger: &mut Ledger, view: &View, after: Option<&View>, window: &Win
         }
         "escort" => done(r.escort(&args.ids(0), args.num(1), &args.path(2), args.at(3) == &Value::Bool(true))),
         "escortAllowed" => Ok(json(&r.escort_allowed(&args.ids(0), args.num(1), &args.path(2)))),
-        "reachDraft" => Ok(json(&r.reach_draft(args.text(0), class(&args, 1)).map_or(vec![], |p| p.legs().collect::<Vec<Leg>>()))),
+        "reachDraft" => Ok(json(&r.reach_draft(args.text(0), class(args, 1)).map_or(vec![], |p| p.legs().collect::<Vec<Leg>>()))),
         "truckHop" => r.truck_hop(args.text(0), args.text(1), args.num(2), args.at(3) == &Value::Bool(true)).map(|q| json(&q)),
         "restrictions" => Ok(json(&r.restrictions(&args.ids(0)))),
         "scoreReady" => Ok(json(&r.score_ready(args.text(0)))),
         "movementCost" => r.movement_cost(&args.ids(0), args.num(1)).map(|n| json(&n)),
         "recordMovement" => done(r.record_movement(&args.ids(0), args.num(1))),
         "fireCost" => Ok(json(&r.fire_cost(&args.ids(0), args.at(1)))),
-        "route" => Ok(json(&r.route(args.text(0), args.text(1), class(&args, 2)))),
+        "route" => Ok(json(&r.route(args.text(0), args.text(1), class(args, 2)))),
         _ => Err(format!("Unknown supply call {name}.")),
+    }
+}
+
+fn air<'a>(r: &mut Run<'a>, after: &'a View, name: &str, args: &Args) -> Res<String> {
+    match name {
+        "create" => r.create_air().map(|air| json(&air)),
+        "begin" => done(r.with_air(|r, air| r.begin_air(air))),
+        "deliver" => done(r.with_air(|r, air| r.deliver_air(air))),
+        "finish" => done(r.with_air(|r, air| r.finish_air(air))),
+        "options" => Ok(json(&r.air_orders(&*r.air()?)?)),
+        "act" => done(r.act_air(args.text(0))),
+        "summary" => Ok(json(&r.air_summary(&*r.air()?))),
+        "validate" => valid(&r.x.air, validate_air),
+        "builders" => Ok(json(&r.air_builders(&*r.air()?))),
+        "completeWorks" => done(r.with_air(|r, air| r.complete_air_works(air, after, &args.ids(0)))),
+        "emergency" => done(r.with_air(|r, air| r.emergency(air, after))),
+        "ready" => {
+            let air = r.air()?;
+            Ok(json(&r.squad_ready(&air, air.wing(r.side).squad(args.text(0))?)))
+        }
+        "readiness" => {
+            let air = r.air()?;
+            Ok(json(&air.wing(r.side).squadrons.iter().map(|q| r.squad_ready(&air, q)).collect::<Vec<_>>()))
+        }
+        "targets" => Ok(json(&r.facility_targets(&*r.air()?, args.get(0)?, args.text(1)))),
+        "raidTargets" => Ok(json(&r.raid_targets(&*r.air()?, args.get(0)?, args.text(1), args.at(2) == &Value::Bool(true)))),
+        "raidDamage" => {
+            let (side, pct) = (args.get(0)?, args.at(4).as_f64().unwrap_or(10.));
+            r.with_air(|r, air| r.raid_damage(air, side, args.text(1), args.text(2), args.at(3).as_f64(), pct)).map(|n| json(&n))
+        }
+        "artillery" => {
+            let (side, shift) = (args.get(0)?, args.at(4).as_f64().unwrap_or(0.));
+            r.with_air(|r, air| r.artillery(air, side, args.text(1), args.text(2), args.num(3), shift)).map(|n| json(&n))
+        }
+        "convoyPlanes" => Ok(json(&r.convoy_planes(&*r.air()?))),
+        "flyConvoy" => {
+            let mission = args.at(4).as_str().unwrap_or("bomb");
+            done(r.fly_convoy(args.text(0), args.num(1), args.at(2).as_f64().unwrap_or(0.), args.at(3) == &Value::Bool(true), mission))
+        }
+        "flak" => r.flak(args.num(0), args.num(1), args.at(2) == &Value::Bool(true), args.at(3) == &Value::Bool(true)).map(|f| json(&f)),
+        _ => Err(format!("Unknown air call {name}.")),
+    }
+}
+
+fn sea(r: &Run) -> Res<Arc<Sea>> {
+    r.x.sea.clone().ok_or("No convoy record.".into())
+}
+
+fn pools(r: &Run) -> Res<Arc<Pools>> {
+    r.x.pools.clone().ok_or("No production record.".into())
+}
+
+fn convoys(r: &mut Run, name: &str, args: &Args) -> Res<String> {
+    match name {
+        "create" => Ok(json(&r.create_sea())),
+        "begin" => done(r.with_sea(|r, s| r.begin_sea(s))),
+        "finish" => done(r.with_sea(|r, s| r.finish_sea(s))),
+        "closeStage" => done(r.with_sea(|r, s| {
+            r.recover_ports(s);
+            Ok(())
+        })),
+        "options" => Ok(list(r.sea_orders(&*sea(r)?))),
+        "act" => done(r.act_sea(args.text(0))),
+        "summary" => Ok(json(&r.sea_summary(&*sea(r)?))),
+        "validate" => valid(&r.x.sea, validate_sea),
+        "ports" => Ok(json(&r.harbours(&*sea(r)?))),
+        "damage" => r.with_sea(|r, s| r.damage_port(s, args.text(0), args.num(1), args.text(2) == "mine")).map(|n| json(&n)),
+        "lanes" => Ok(json(&r.lanes(&*sea(r)?, args.at(0).as_f64().unwrap_or(r.w.turn)))),
+        "airDistance" => Ok(json(&finite(air_distance(args.text(0), args.num(1) as u32)))),
+        "builders" => Ok(json(&r.sea_builders(&*sea(r)?))),
+        "forecast" => Ok(json(&r.forecast(&*sea(r)?, args.num(0)))),
+        "distance" => Ok(json(&crate::map::distance(args.text(0), args.text(1)))),
+        _ => Err(format!("Unknown convoy call {name}.")),
+    }
+}
+
+fn production(r: &mut Run, name: &str, args: &Args) -> Res<String> {
+    match name {
+        "create" => Ok(json(&r.create_pools())),
+        "begin" => done(r.with_pools(|r, p| r.begin_pools(p))),
+        "finish" => done(r.with_pools(|r, p| {
+            r.finish_pools(p);
+            Ok(())
+        })),
+        "options" if r.x.pools.is_none() => Ok("[]".into()),
+        "options" => r.pool_orders(&*pools(r)?).map(list),
+        "act" => done(r.act_pools(args.text(0))),
+        "summary" => Ok(json(&r.pool_summary(&*pools(r)?))),
+        "validate" => valid(&r.x.pools, validate_pools),
+        "score" => Ok(json(&r.x.pools.as_deref().map_or(0., |p| r.score(p)))),
+        "arrivals" => done(r.arrivals()),
+        "product" => Ok(product(args.text(0)).map_or(NOTHING.into(), json)),
+        "land" => {
+            let cargo = args.get(1)?;
+            done(r.with_pools(|r, p| r.land_drafts(p, args.text(0), &cargo)))
+        }
+        "maltaAA" => Ok(json(&r.malta_aa())),
+        "sendMaltaAA" => r.with_pools(|r, p| r.send_malta_aa(p, args.num(0))).map(|n| json(&n)),
+        _ => Err(format!("Unknown production call {name}.")),
+    }
+}
+
+fn training(r: &mut Run, name: &str, args: &Args) -> Res<String> {
+    match name {
+        "options" => Ok(json(&r.lessons())),
+        "act" => done(r.act_training(args.text(0))),
+        "summary" => Ok(json(&r.training_summary())),
+        "closeStage" => done(r.close_schools()),
+        "validate" => valid(&r.x.training, validate_training),
+        _ => Err(format!("Unknown training call {name}.")),
     }
 }
 
@@ -110,7 +252,7 @@ fn class<'v>(args: &'v Args, i: usize) -> &'v str {
     if args.at(i).is_null() { "medium" } else { args.text(i) }
 }
 
-/// JSON has no infinity. The page reads `null` as an unlimited stock.
-fn amount(n: f64) -> Option<f64> {
+/// JSON has no infinity. The page reads `null` as one.
+fn finite(n: f64) -> Option<f64> {
     n.is_finite().then_some(n)
 }

@@ -32,7 +32,20 @@ pub struct Cell {
     pub adj: Vec<Edge>,
 }
 
+/// A hex as printed, sea included.
+#[derive(Debug, Clone)]
+pub struct Raw {
+    pub terrain: String,
+    pub settlement: Option<String>,
+    pub coastal: bool,
+}
+
 pub struct Map {
+    raw: Vec<Raw>,
+    pub roads: HashSet<String>,
+    pub railroads: HashSet<String>,
+    /// Hexes with a road, a railway, a village, an oasis or a major city.
+    pub features: HashSet<String>,
     pub ids: Vec<String>,
     index: HashMap<String, usize>,
     cells: Vec<Option<Cell>>,
@@ -51,6 +64,8 @@ struct HexRow {
     sheet: String,
     terrain: String,
     settlement: Option<String>,
+    #[serde(default)]
+    coastal: bool,
 }
 
 #[derive(Deserialize)]
@@ -147,6 +162,9 @@ impl Map {
     }
     pub fn cell(&self, h: &str) -> Option<&Cell> {
         self.at(self.id(h)?)
+    }
+    pub fn raw(&self, h: &str) -> Option<&Raw> {
+        Some(&self.raw[self.id(h)?])
     }
     pub fn settlement(&self, h: &str) -> Option<&str> {
         self.cell(h)?.settlement.as_deref()
@@ -248,7 +266,31 @@ impl Map {
             }
             cells[i].as_mut().unwrap().adj = adj;
         }
-        Map { ids, index, cells, rail, unfinished }
+        let raw = hexes.hexes.iter().map(|h| Raw {
+            terrain: h.terrain.clone(),
+            settlement: h.settlement.clone(),
+            coastal: h.coastal,
+        }).collect();
+        let (mut roads, mut railroads) = (HashSet::new(), HashSet::new());
+        let mut features: HashSet<String> = hexes.hexes.iter()
+            .filter(|h| h.sheet != "M" && matches!(h.settlement.as_deref(), Some("village" | "major-city" | "oasis")))
+            .map(|h| h.id.clone()).collect();
+        for e in &sides.hexsides {
+            for kind in &e.features {
+                let line = match kind.as_str() {
+                    "road" => Some(&mut roads),
+                    "railroad" => Some(&mut railroads),
+                    "unfinished-road" | "unfinished-railroad" => None,
+                    _ => continue,
+                };
+                let ends = || std::iter::once(&e.a).chain(&e.b).cloned();
+                features.extend(ends());
+                if let Some(line) = line {
+                    line.extend(ends());
+                }
+            }
+        }
+        Map { raw, roads, railroads, features, ids, index, cells, rail, unfinished }
     }
 }
 

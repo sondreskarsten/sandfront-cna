@@ -2,14 +2,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import './sim-data.js'
-import './convoy-game.js'
+import './land-runtime.mjs'
 
 const api=globalThis.SandConvoys
 const hexes=JSON.parse(readFileSync(new URL('./vendor/cna/data/map/hexes.json',import.meta.url))).hexes
 function game(options={}){
   const ctx={scenario:'campaign-game',group:1,turn:1,stage:1,phase:'convoys',side:'axis',map:{hexes},
-    view:{pieces:{}},air:null,logistics:{axis:{},cw:{}},messages:[],roll:()=>1,...options}
+    view:{pieces:{}},air:null,messages:[],effects:[],roll:()=>1,...options}
+  ctx.effect=x=>ctx.effects.push(x)
   ctx.emit=text=>ctx.messages.push(text)
+  ctx.logistics=SandLogistics.create(ctx)
+  for(const s of ['axis','cw'])Object.assign(ctx.logistics[s],{dumps:{},trucks:[],dummies:[]})
   ctx.convoys=api.create(ctx)
   return ctx
 }
@@ -27,14 +30,15 @@ function play(c,...ids){
   }
 }
 const hull=(c,name)=>c.convoys.ports.find(p=>p.name===name)
-const store=(c,h)=>c.logistics[c.side][h]??={}
-globalThis.SandLogistics={
-  available:(c,h,k)=>store(c,h)[k]||0,
-  consume(c,h,k,n){assert.ok(this.available(c,h,k)>=n);store(c,h)[k]-=n},
-  deposit(c,h,cargo){for(const [k,n] of Object.entries(cargo)){
-    if(k==='trucks'){store(c,h).trucks=n;continue}
-    store(c,h)[k]=this.available(c,h,k)+n
-  }}
+const store=(c,h)=>c.logistics[c.side].dumps[h]??={ammo:0,fuel:0,stores:0,water:0}
+const seeded=x=>max=>{x=x*48271%2147483647;return x%max+1}
+const squad=(c,id)=>[...c.air.axis.squadrons,...c.air.cw.squadrons].find(q=>q.id===id)
+// Real squadrons, with twelve Bf. 110 in Sicily.
+function fleet(){
+  const c=game()
+  c.air=SandAir.create(c)
+  Object.assign(squad(c,'A1'),{nation:'de',model:68,base:'Sicily'})
+  return c
 }
 test('56.21 reproduces the November example and preplans September with exact chart limits',()=>{
   const c=game({turn:54,roll:dice(5,1,4)})
@@ -109,10 +113,10 @@ test('56.15 and 56.25 prevent rerouting, cancel lost ports and unload in the sel
   begin(c)
   play(c,'custom-1','lane-1-6','stage-1-6-2','load-1-6-2-fuel-10','load-1-6-2-stores-1','back','dispatch-2-front')
   api.finish(c)
-  begin(c,'arrivals');assert.deepEqual(c.logistics.axis,{})
+  begin(c,'arrivals');assert.deepEqual(c.logistics.axis.dumps,{})
   c.stage=2;begin(c,'arrivals')
   assert.deepEqual(store(c,'C4807'),{ammo:0,fuel:10,stores:1,water:0})
-  c.turn=2;c.stage=1;c.view.pieces.x={side:'cw',kind:'combat',toe:1,location:{hex:'C4807'}}
+  c.turn=2;c.stage=1;c.view.pieces.x={id:'x',side:'cw',kind:'combat',toe:1,location:{hex:'C4807'}}
   begin(c)
   assert.ok(c.messages.some(x=>x.includes('Lane 6 cancelled')))
   assert.ok(!c.convoys.sailing.some(x=>x.lane===6))
@@ -144,7 +148,7 @@ test('Controlled port engineering spends supplies once, keeps mines and delays r
   begin(c,'arrivals')
   play(c,'unblock-C4807')
   assert.equal(hull(c,'Tobruk').blocked,2)
-  assert.deepEqual(store(c,'C4807'),{ammo:175,stores:90})
+  assert.deepEqual(store(c,'C4807'),{ammo:175,fuel:0,stores:90,water:0})
   assert.throws(()=>api.act(c,'unblock-C4807'))
   api.damage(c,'C4807',4,'mine')
   assert.equal(hull(c,'Tobruk').mines,3)
@@ -234,11 +238,10 @@ test('Turn-limited truck orders reserve convoy tonnage two weeks in advance, the
   c.turn=8
   begin(c)
   api.finish(c);begin(c,'arrivals')
-  assert.deepEqual(store(c,'Tripoli').trucks,{medium:20})
+  assert.deepEqual(c.logistics.axis.trucks.map(t=>[t.hex,t.type,t.count]),[['Tripoli','medium',20]])
   assert.equal(hull(c,'Tripoli').used,7400*24)
 })
 test('Naval reconnaissance enables an attack by the production air squadrons with live range and readiness',async ()=>{
-  await import('./air-game.js')
   const c=game()
   c.air=SandAir.create(c)
   begin(c)
@@ -260,55 +263,39 @@ test('Naval reconnaissance enables an attack by the production air squadrons wit
   assert.equal(api.airDistance('Crete',1),Infinity)
   assert.throws(()=>api.act(c,'strike-all-6'))
 })
-test('Convoy CAP, flak, torpedo adjustment and cumulative type rounding apply once per lane',t=>{
-  const old=globalThis.SandAir,flights=[]
-  t.after(()=>{globalThis.SandAir=old})
-  globalThis.SandAir={
-    convoyPlanes(c){
-      return c.side==='axis'?[{id:'F',fighter:true,name:'F',base:'Sicily',range:100,quantity:14},
-        {id:'X',fighter:true,name:'X',base:'Sicily',range:30,reconRange:100,quantity:8}]:[
-        {id:'R',recon:true,name:'R',base:'Malta',range:100,quantity:8},
-        {id:'T',torpedo:100,name:'T',base:'Malta',range:100,quantity:6}]
-    },
-    intercept(c,cap,wave){
-      assert.equal(cap[0].count,12);assert.equal(wave[0].count,6)
-      return {fighters:{F:2},bombers:{T:1}}
-    },
-    flak(c,aa,n){assert.equal(aa,2);assert.equal(n,5);return {destroyed:0,aborted:1}},
-    flyConvoy(c,id,n,lost,recon=false){assert.equal(recon,id==='R');flights.push([c.side,id,n,lost])}
-  }
-  const c=game({air:{},roll:dice(1,1,6,6,6,6)})
+test('Convoy CAP, flak, torpedo adjustment and cumulative type rounding apply once per lane',()=>{
+  const c=fleet()
   begin(c)
   for(const stage of [1,2])
     play(c,'custom-1','lane-1-2','stage-1-2-'+stage,'load-1-2-'+stage+'-stores-1000','load-1-2-'+stage+'-ammo-1','back')
-  play(c,'cap-2-F')
+  play(c,'cap-2-A1')
   assert.equal(api.options(c).filter(o=>o.id.includes('cap-')).length,0)
   api.finish(c)
   begin(c,'convoys','cw')
-  play(c,'recon-2-R-8','strike-2-T-1')
+  play(c,'recon-2-C3-8')
+  c.roll=seeded(27)
+  play(c,'strike-2-C17-1')
   api.finish(c)
-  assert.deepEqual(flights,[['cw','R',8,0],['axis','F',12,2],['cw','T',6,1]])
-  assert.ok(c.messages.some(x=>x.includes('500 bomb points')&&x.includes('50% loss')))
+  assert.ok(c.messages.some(x=>x.includes('1 Axis fighters down · 2 AA (0 suppressed) · 5 Commonwealth aircraft lost · 0 aborted')))
+  assert.ok(c.messages.some(x=>x.includes('40 bomb points')&&x.includes('5% loss')))
+  assert.deepEqual([squad(c,'A1').qty,squad(c,'A1').fuelled,squad(c,'C17').qty],[11,0,7])
   assert.deepEqual(c.convoys.sailing.map(x=>x.cargo.ammo),[0,1])
-  assert.deepEqual(c.convoys.sailing.map(x=>x.cargo.stores),[500,500])
+  assert.deepEqual(c.convoys.sailing.map(x=>x.cargo.stores),[950,950])
 })
-test('Reconnaissance can pool several short squadrons into one guaranteed search',t=>{
-  const old=globalThis.SandAir,flights=[]
-  t.after(()=>{globalThis.SandAir=old})
-  globalThis.SandAir={
-    convoyPlanes:c=>c.side==='axis'?[]:[3,4,2].map((quantity,id)=>({id:'R'+id,recon:true,base:'Malta',quantity,range:35})),
-    flyConvoy(c,id,n,lost,recon){flights.push([id,n,lost,recon])}
+test('Reconnaissance can pool several short squadrons into one guaranteed search',()=>{
+  const c=fleet(),{model,base}=squad(c,'C3')
+  for(const [id,n] of [['C3',4],['C14',3],['C2',2]]){
+    const q=squad(c,id)
+    Object.assign(q,{model,base,qty:n,ready:n,fuelled:n,armed:n,pilots:q.pilots.slice(0,n)})
   }
-  const c=game({air:{},roll:dice(1,1,6,6)})
   begin(c);play(c,'dispatch-1-rear');api.finish(c)
   begin(c,'convoys','cw')
   play(c,'recon-2-group')
-  assert.deepEqual(flights,[['R1',4,0,true],['R0',3,0,true],['R2',1,0,true]])
+  assert.deepEqual(['C3','C14','C2'].map(id=>[squad(c,id).qty,squad(c,id).fuelled]),[[4,0],[3,0],[2,1]])
   assert.equal(c.convoys.reports[2],'medium')
   assert.throws(()=>api.act(c,'recon-2-group'))
 })
 test('CW fighter cover and suppression share a strike with live squadrons and cannot fly twice',async()=>{
-  await import('./air-game.js')
   const c=game()
   c.air=SandAir.create(c)
   begin(c)
@@ -328,38 +315,27 @@ test('CW fighter cover and suppression share a strike with live squadrons and ca
   assert.ok(SandAir.validate(c.air))
   assert.throws(()=>api.act(c,'strike-2-C17-1'))
 })
-test('A fighter sweep resolves combat before suppression and ship flak, leaves cargo intact',t=>{
-  const old=globalThis.SandAir,events=[]
-  t.after(()=>{globalThis.SandAir=old})
-  globalThis.SandAir={
-    convoyPlanes:c=>c.side==='axis'?[{id:'F',fighter:true,base:'Italy',quantity:9,range:1,capRange:82}]:[
-      {id:'R',recon:true,base:'Malta',quantity:8,range:35},
-      {id:'P',fighter:true,base:'Malta',quantity:8,range:2,capRange:35},
-      {id:'S',fighter:true,base:'Malta',quantity:6,range:2,capRange:36}],
-    intercept(c,guards,missions){
-      assert.deepEqual(missions.map(p=>p.mission),['cap','suppress'])
-      events.push('intercept')
-      return {fighters:{F:1},bombers:{S:1}}
-    },
-    flyConvoy(c,id,n,lost,recon,mission){events.push([id,n,lost,mission])},
-    flak(c,aa,n,fighter){events.push(['flak',aa,n,fighter]);return {destroyed:1,aborted:0}}
-  }
-  const c=game({air:{}})
+test('A fighter sweep resolves combat before suppression and ship flak, leaves cargo intact',()=>{
+  const c=fleet()
   begin(c)
-  play(c,'dispatch-1-rear','cap-2-F');api.finish(c)
+  play(c,'dispatch-1-rear','cap-2-A1');api.finish(c)
   const cargo=structuredClone(c.convoys.sailing)
   begin(c,'convoys','cw')
-  play(c,'recon-2-R-8','support-2','escort-2-P','suppress-2-S','sortie-2')
+  play(c,'recon-2-C3-8','support-2','escort-2-C16','suppress-2-C18')
+  c.roll=seeded(4)
+  play(c,'sortie-2')
   api.finish(c)
-  assert.deepEqual(events.slice(1),['intercept',['F',9,1,'cap'],['flak',8,8,true],['flak',8,5,true],['P',8,1,'cap'],['S',6,2,'suppress']])
+  assert.ok(c.messages.some(x=>x.includes('5 Axis fighters down · 8 AA (1 suppressed) · 1 Commonwealth aircraft lost · 0 aborted')))
+  assert.deepEqual(['A1','C16','C18'].map(id=>squad(c,id).qty),[7,15,2])
+  assert.deepEqual(['A1','C16','C18'].map(id=>squad(c,id).fuelled),[0,3,0])
   assert.deepEqual(c.convoys.sailing,cargo)
   assert.throws(()=>api.act(c,'sortie-2'))
-  events.length=0
-  const d=game({air:{}})
+  const d=fleet()
   begin(d)
-  play(d,'dispatch-1-rear','cap-2-F');api.finish(d)
+  play(d,'dispatch-1-rear','cap-2-A1');api.finish(d)
+  const before=structuredClone(d.air)
   begin(d,'convoys','cw');api.finish(d)
-  assert.deepEqual(events,[],'Unlocated convoys require no readying')
+  assert.deepEqual(d.air,before,'Unlocated convoys require no readying')
 })
 test('Refuse forged port, truck and manifest values',()=>{
   const c=game()
@@ -374,8 +350,6 @@ test('Refuse forged port, truck and manifest values',()=>{
   }
 })
 test('Four scenario groups dispatch and land supplies in the real logistics and air modules',async t=>{
-  const old=globalThis.SandLogistics
-  t.after(()=>{globalThis.SandLogistics=old})
   const {Game, LandOrders}=await import('./land-runtime.mjs')
   const read=key=>JSON.parse(readFileSync(new URL('./vendor/cna/data/map/'+key+'.json',import.meta.url)))[key]
   const map={hexes,edges:read('hexsides'),places:read('places')}

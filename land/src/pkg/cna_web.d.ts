@@ -83,13 +83,13 @@ export class Game {
      * `api::Game::sealed_options`). Throws only on malformed input.
      */
     sealedOptions(side: string): string;
-    supplyLoad(json: string): void;
+    supplyLoad(part: string, json: string): void;
     /**
-     * A supply call on a ledger that belongs to the caller.
+     * A support call on records that belong to the caller.
      */
-    static supplyOn(ledger: string, name: string, args: string, window: string, view: string, after: string, host: any): string;
+    static supplyOn(records: string, name: string, args: string, window: string, view: string, after: string, host: any): string;
     /**
-     * One army of this game's ledger, or its wells.
+     * A support record of this game, or one of its armies or its wells.
      */
     supplyPart(part: string): string;
     /**
@@ -97,7 +97,7 @@ export class Game {
      */
     static supplyView(json: string): number;
     /**
-     * A supply call on this game's own ledger.
+     * A support call on this game's own records.
      */
     supply(name: string, args: string, window: string, view: number, after: number, host: any): string;
     /**
@@ -142,7 +142,7 @@ export interface InitOutput {
     readonly game_scenarios: () => [number, number, number, number];
     readonly game_sealedOptions: (a: number, b: number, c: number) => [number, number, number, number];
     readonly game_supply: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: any) => [number, number, number, number];
-    readonly game_supplyLoad: (a: number, b: number, c: number) => [number, number];
+    readonly game_supplyLoad: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly game_supplyOn: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: any) => [number, number, number, number];
     readonly game_supplyPart: (a: number, b: number, c: number) => [number, number, number, number];
     readonly game_supplyView: (a: number, b: number) => number;

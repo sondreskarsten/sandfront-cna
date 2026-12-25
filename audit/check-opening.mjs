@@ -22,7 +22,9 @@ try {
  assert.equal(g.state.production.cw.roll.due,5)
  console.log('CW production opened GT1 for GT5')
  const ctx=g.ctx()
- const c={...ctx,side:'axis',phase:'convoys',roll:()=>2,emit:()=>{}}
+ // Copies of the campaign's records take the scripted dice below.
+ const records=Object.fromEntries(['logistics','air','convoys','production','training'].map(k=>[k,structuredClone(ctx[k])]))
+ const c={...ctx,...records,side:'axis',phase:'convoys',roll:()=>2,emit:()=>{}}
  C.begin(c)
  assert.equal(C.lanes(c).map(l=>l.lane).join(','),'2,3,6')
  assert.equal(table('56.18').rows.length,6)
