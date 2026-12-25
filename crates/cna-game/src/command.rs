@@ -12,7 +12,7 @@ use std::sync::Arc;
 #[serde(rename_all = "kebab-case")]
 pub enum Mission {
     Training, Works, Production, Replacement, Drafts, StrategicAir, Convoys,
-    Stores, Logistics, Harbour, Coastal, Arrivals, Air, TruckRepair, Convoy,
+    Lanes, Stores, Logistics, Harbour, Coastal, Arrivals, Air, TruckRepair, Convoy,
     Maintenance, Raid,
 }
 
@@ -121,6 +121,7 @@ impl Command {
                 self.push(StrategicAir, now, both);
                 if self.production() { self.push(Production, now, both); }
                 self.push(Convoys, now, both);
+                self.push(Lanes, now, both);
                 self.push(Stores, now, both);
             }
         }
@@ -291,10 +292,10 @@ mod tests {
         let mut cmd = Command::new("campaign-game", 7).unwrap();
         let old = Clock { stage: 3, phase: Phase::Patrol, half: Some(Half::B), ..Clock::start(9) };
         cmd.advance(Some(old), Clock::start(10), None);
-        assert_eq!(cmd.queue.len(), 10);
+        assert_eq!(cmd.queue.len(), 12);
         for (i, pair) in cmd.queue.chunks_exact(2).enumerate() {
             use Mission::*;
-            assert_eq!(pair[0].phase, [Maintenance, StrategicAir, Production, Convoys, Stores][i]);
+            assert_eq!(pair[0].phase, [Maintenance, StrategicAir, Production, Convoys, Lanes, Stores][i]);
             assert_eq!(pair[0].phase, pair[1].phase);
             assert_eq!((pair[0].side, pair[1].side), (Side::Axis, Side::Cw));
             assert!(!pair[0].last_side && pair[1].last_side);
@@ -304,7 +305,7 @@ mod tests {
         cmd.window(true).unwrap();
         assert!(cmd.window(true).is_err());
         cmd.window(false).unwrap();
-        assert_eq!(cmd.queue.len(), 9);
+        assert_eq!(cmd.queue.len(), 11);
     }
 
     #[test]

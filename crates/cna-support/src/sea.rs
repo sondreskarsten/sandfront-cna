@@ -370,6 +370,11 @@ impl Sea {
     fn sighted(&self, lane: u32) -> Option<&str> {
         self.reports.get(&lane).map(String::as_str).filter(|s| matches!(*s, "small" | "medium" | "large"))
     }
+    fn assign(&mut self, lane: u32, id: String, count: f64, mission: &str) {
+        let mut cover = Cover { id, count, ..Cover::default() };
+        cover.mission.set(mission.into());
+        self.escorts.entry(lane).or_default().push(cover);
+    }
     fn room(&self, plan: &Plan, lane: u32, stage: f64) -> f64 {
         let p = self.dest(lane);
         if p.owner != Some(Side::Axis) || p.level() == 0. {
@@ -693,13 +698,15 @@ impl<'a> Run<'a> {
         Ok(())
     }
 
-    fn strike_convoy(&mut self, s: &mut Sea, lane: u32, bombers: Vec<Raider>) -> Res<()> {
+    fn strike_convoy(&mut self, s: &mut Sea, lane: u32) -> Res<()> {
         let patrol = s.patrols.get(&lane).cloned().unwrap_or_default();
-        let sweep = bombers.is_empty();
-        let support = s.escorts.remove(&lane).unwrap_or_default();
-        let mut wave: Vec<Raider> = support.into_iter().map(|f| Raider {
-            id: f.id, count: f.count, mission: f.mission.text().into(), torpedoes: false, bomb: 0., torpedo: 0., lost: 0., aborted: 0.,
-        }).chain(bombers).collect();
+        let wing = self.wing();
+        let mut wave: Vec<Raider> = s.escorts.remove(&lane).unwrap_or_default().into_iter().map(|f| {
+            let torpedoes = f.mission.is("torpedo");
+            let (bomb, torpedo) = wing.iter().find(|p| p.id == f.id).map_or((0., 0.), |p| (p.bomb, p.torpedo));
+            Raider { id: f.id, count: f.count, mission: if torpedoes { "bomb" } else { f.mission.text() }.into(), torpedoes, bomb, torpedo, lost: 0., aborted: 0. }
+        }).collect();
+        let sweep = wave.iter().all(|w| w.mission != "bomb");
         let mut down = [Dict::new(), Dict::new()];
         if !patrol.is_empty() {
             let fighters: Vec<(String, f64)> = patrol.iter().map(|f| (f.id.clone(), f.count)).collect();
@@ -707,15 +714,15 @@ impl<'a> Run<'a> {
             down = self.convoy_battle(&*self.air()?, &fighters, &list)?;
         }
         self.launch_patrol(s, lane, &down[0])?;
-        s.menu = None;
         for w in &mut wave {
             w.lost = amount(&down[1], &w.id);
         }
         let guns = (s.lane_mass(lane) / 24000.).floor();
+        // §46.24. Flak does not fire at the fighters that suppress it.
         let quiet = wave.iter().filter(|w| w.mission == "suppress").fold(0., |n, w| n + w.surviving());
         let suppressed = guns.min((quiet / 3.).floor());
         let aa = guns - suppressed;
-        for kind in ["cap", "suppress", "bomb"] {
+        for kind in ["cap", "bomb"] {
             let count = wave.iter().filter(|w| w.mission == kind).fold(0., |n, w| n + w.surviving());
             if count == 0. || aa == 0. {
                 continue;
@@ -752,14 +759,14 @@ impl<'a> Run<'a> {
         self.bomb_convoy(s, lane, points)
     }
 
-    fn fighter_orders(&self, s: &Sea, out: &mut Orders, lane: u32, name: &str, ready: &[Flyer], wing: &[ConvoyPlane]) {
+    fn fighter_orders(&self, s: &Sea, out: &mut Orders, lane: u32, name: &str, ready: &[Flyer]) {
         let assigned = s.escorts.get(&lane).map_or(&[][..], Vec::as_slice);
         let fighters: Vec<&Flyer> = ready.iter().filter(|f| f.p.fighter && f.p.cap_range >= f.distance).collect();
         if s.menu.is_none() {
             if !fighters.is_empty() || !assigned.is_empty() {
                 let n = assigned.iter().fold(0., |n, f| n + f.count);
                 let lead = if assigned.is_empty() { String::new() } else { format!("{} assigned · ", num(n)) };
-                out.add(Order::new(format!("support-{lane}"), format!("Fighters · {name}"), format!("{lead}Escort, sweep or suppress flak"), move |_, s| {
+                out.add(Order::new(format!("support-{lane}"), format!("Aircraft · {name}"), format!("{lead}Escort, sweep, suppress flak or stand down"), move |_, s| {
                     s.menu(|m| m.support.set(lane));
                     Ok(())
                 }));
@@ -772,60 +779,43 @@ impl<'a> Run<'a> {
                 let plane = f.p.id.clone();
                 out.add(Order::new(format!("{id}-{lane}-{}", f.p.id), format!("{text} · {} × {}", num(count), f.p.name),
                     format!("{} · {} hexes · {note}", f.p.base, num(f.distance)), move |_, s| {
-                        let mut cover = Cover { id: plane, count, ..Cover::default() };
-                        cover.mission.set(mission.into());
-                        s.escorts.entry(lane).or_default().push(cover);
+                        s.assign(lane, plane, count, mission);
                         Ok(())
                     }));
             }
         }
+        self.stand_down(out, lane, assigned, false);
+    }
+
+    fn stand_down(&self, out: &mut Orders, lane: u32, assigned: &[Cover], axis: bool) {
+        let wing = self.air().map_or(vec![], |air| air.wing(self.side).squadrons.iter().map(|q| (q.id.clone(), q.label())).collect());
         for (i, f) in assigned.iter().enumerate() {
-            let label = wing.iter().find(|p| p.id == f.id).map_or(f.id.as_str(), |p| p.name);
+            let label = wing.iter().find(|(id, _)| *id == f.id).map_or(f.id.as_str(), |(_, name)| name);
             out.add(Order::new(format!("release-{lane}-{}", f.id), format!("Stand down {} × {label}", num(f.count)),
-                if f.mission.is("cap") { "Unassign escort" } else { "Cancel suppression" }, move |_, s| {
-                    if let Some(list) = s.escorts.get_mut(&lane) {
+                format!("Lane {lane}"), move |_, s| {
+                    let lanes = if axis { &mut s.patrols } else { &mut s.escorts };
+                    if let Some(list) = lanes.get_mut(&lane) {
                         list.remove(i);
                         if list.is_empty() {
-                            s.escorts.remove(&lane);
+                            lanes.remove(&lane);
                         }
                     }
                     Ok(())
                 }));
         }
-        if assigned.iter().any(|f| f.mission.is("cap")) {
-            out.add(Order::new(format!("sortie-{lane}"), format!("Launch fighter sweep · lane {lane}"),
-                "Commit assigned fighters without bombers. Ends this lane’s attack.", move |r, s| r.strike_convoy(s, lane, vec![])));
-        }
     }
 
-    fn convoy_air_orders(&self, s: &Sea, out: &mut Orders) {
-        let axis = self.side == Side::Axis;
+    /// §41.65B. The Commonwealth searches every lane before either side
+    /// assigns aircraft to the located convoys.
+    fn search_orders(&self, s: &Sea, out: &mut Orders) {
         let wing = self.wing();
-        if wing.is_empty() || !axis && s.sailing.is_empty() {
+        if wing.is_empty() || s.sailing.is_empty() {
             return;
         }
         let odds = |n: f64| num(charts().search[n as usize - 1]);
         for Route { lane, origin, port, .. } in self.lanes(s, self.w.turn) {
-            if s.menu.as_ref().and_then(|m| m.support.get()).is_some_and(|&l| l != lane) {
-                continue;
-            }
             let name = format!("Lane {lane} · {origin} → {port}");
             let ready = self.flyers(s, &wing, lane);
-            if axis {
-                let planned = s.scheduled.get(&(self.w.turn as u32)).is_some_and(|p| p.orders.iter().any(|o| o.lane == lane));
-                if s.lane_mass(lane) == 0. && !planned {
-                    continue;
-                }
-                for f in ready.iter().filter(|f| f.p.fighter && f.p.cap_range >= f.distance) {
-                    let (id, count) = (f.p.id.clone(), f.p.quantity.min(12.));
-                    out.add(Order::new(format!("cap-{lane}-{id}"), format!("Cover {name}"), format!("{} × {} from {}", num(count), f.p.name, f.p.base), move |r, s| {
-                        s.patrols.entry(lane).or_default().push(Cover { id, count, ..Cover::default() });
-                        r.emit(format!("{} fighters assigned to convoy cover.", num(count)));
-                        Ok(())
-                    }).priority(if s.patrols.contains_key(&lane) { 0. } else { 1. }));
-                }
-                continue;
-            }
             if !s.reports.contains_key(&lane) {
                 let scouts: Vec<&Flyer> = ready.iter().filter(|f| {
                     f.p.recon && if f.p.recon_range != 0. { f.p.recon_range } else { f.p.range } >= f.distance
@@ -872,29 +862,62 @@ impl<'a> Run<'a> {
                     }
                 }
             }
-            let Some(size) = s.sighted(lane).filter(|_| !s.raids.contains_key(&lane)) else { continue };
-            self.fighter_orders(s, out, lane, &name, &ready, &wing);
-            let bombers: Vec<(&Flyer, Raider)> = ready.iter().filter(|f| f.p.range >= f.distance && (f.p.bomb > 0. || f.p.torpedo > 0.)).map(|f| (f, Raider {
-                id: f.p.id.clone(), count: f.p.quantity, mission: "bomb".into(), torpedoes: f.p.torpedo > 0. && f.p.torpedo * 1.25 >= f.p.bomb,
-                bomb: f.p.bomb, torpedo: f.p.torpedo, lost: 0., aborted: 0.,
-            })).collect();
-            if bombers.len() > 1 {
-                let all: Vec<Raider> = bombers.iter().map(|b| b.1.clone()).collect();
-                let n = all.iter().fold(0., |n, b| n + b.count);
-                out.add(Order::new(format!("strike-all-{lane}"), format!("Massed strike · {name}"), format!("{} aircraft · {size} convoy", num(n)),
-                    move |r, s| r.strike_convoy(s, lane, all)).priority(8.));
+        }
+    }
+
+    /// §41.65C. Aircraft go only to lanes with a located convoy.
+    fn lane_orders(&self, s: &Sea, out: &mut Orders) {
+        let axis = self.side == Side::Axis;
+        let wing = self.wing();
+        for Route { lane, origin, port, .. } in self.lanes(s, self.w.turn) {
+            if s.menu.as_ref().and_then(|m| m.support.get()).is_some_and(|&l| l != lane) {
+                continue;
             }
-            for (f, b) in &bombers {
-                for torpedoes in [false, true] {
-                    let value = if torpedoes { b.torpedo } else { b.bomb };
+            let Some(size) = s.sighted(lane) else { continue };
+            let name = format!("Lane {lane} · {origin} → {port}");
+            let ready = self.flyers(s, &wing, lane);
+            if axis {
+                for f in ready.iter().filter(|f| f.p.fighter && f.p.cap_range >= f.distance) {
+                    let (id, count) = (f.p.id.clone(), f.p.quantity.min(12.));
+                    out.add(Order::new(format!("cap-{lane}-{id}"), format!("Cover {name}"), format!("{} × {} from {}", num(count), f.p.name, f.p.base), move |r, s| {
+                        s.patrols.entry(lane).or_default().push(Cover { id, count, ..Cover::default() });
+                        r.emit(format!("{} fighters assigned to convoy cover.", num(count)));
+                        Ok(())
+                    }).priority(if s.patrols.contains_key(&lane) { 0. } else { 1. }));
+                }
+                self.stand_down(out, lane, s.patrols.get(&lane).map_or(&[][..], Vec::as_slice), true);
+                continue;
+            }
+            self.fighter_orders(s, out, lane, &name, &ready);
+            let bombers: Vec<&Flyer> = ready.iter().filter(|f| f.p.range >= f.distance && (f.p.bomb > 0. || f.p.torpedo > 0.)).collect();
+            let torpedoes = |f: &Flyer| f.p.torpedo > 0. && f.p.torpedo * 1.25 >= f.p.bomb;
+            if bombers.len() > 1 {
+                let all: Vec<(String, f64, &str)> = bombers.iter().map(|f| (f.p.id.clone(), f.p.quantity, if torpedoes(f) { "torpedo" } else { "bomb" })).collect();
+                let n = all.iter().fold(0., |n, b| n + b.1);
+                out.add(Order::new(format!("strike-all-{lane}"), format!("Massed strike · {name}"), format!("{} aircraft · {size} convoy", num(n)),
+                    move |_, s| {
+                        for (id, count, mission) in all {
+                            s.assign(lane, id, count, mission);
+                        }
+                        s.menu = None;
+                        Ok(())
+                    }).priority(8.));
+            }
+            for f in &bombers {
+                for torpedo in [false, true] {
+                    let value = if torpedo { f.p.torpedo } else { f.p.bomb };
                     if value == 0. {
                         continue;
                     }
-                    let points = (b.count * value * if torpedoes { 1.25 } else { 1. }).ceil();
-                    let raider = Raider { torpedoes, ..b.clone() };
-                    out.add(Order::new(format!("strike-{lane}-{}-{}", b.id, u8::from(torpedoes)), format!("Attack {name}"),
-                        format!("{} × {} · {size} convoy · {} points{}", num(b.count), f.p.name, num(points), if torpedoes { " (torpedoes)" } else { "" }),
-                        move |r, s| r.strike_convoy(s, lane, vec![raider])).priority(if torpedoes == b.torpedoes { 6. } else { 0. }));
+                    let (id, count) = (f.p.id.clone(), f.p.quantity);
+                    let points = (count * value * if torpedo { 1.25 } else { 1. }).ceil();
+                    out.add(Order::new(format!("strike-{lane}-{id}-{}", u8::from(torpedo)), format!("Attack {name}"),
+                        format!("{} × {} · {size} convoy · {} points{}", num(count), f.p.name, num(points), if torpedo { " (torpedoes)" } else { "" }),
+                        move |_, s| {
+                            s.assign(lane, id, count, if torpedo { "torpedo" } else { "bomb" });
+                            s.menu = None;
+                            Ok(())
+                        }).priority(if torpedo == torpedoes(f) { 6. } else { 0. }));
                 }
             }
         }
@@ -1045,14 +1068,14 @@ impl<'a> Run<'a> {
                 if s.scheduled.contains_key(&(self.w.turn as u32)) {
                     self.sail(s);
                 }
-            } else {
-                for lane in s.patrols.keys().copied().collect::<Vec<_>>() {
-                    if s.sighted(lane).is_some() {
-                        self.launch_patrol(s, lane, &Dict::new())?;
-                    }
-                }
-                s.patrols.clear();
-                s.escorts.clear();
+            }
+        }
+        if self.w.phase == "lanes" && self.side == Side::Cw {
+            for lane in s.escorts.keys().copied().collect::<Vec<_>>() {
+                self.strike_convoy(s, lane)?;
+            }
+            for lane in s.patrols.keys().copied().collect::<Vec<_>>() {
+                self.launch_patrol(s, lane, &Dict::new())?;
             }
         }
         if self.w.phase == "arrivals" && self.side == Side::Cw {
@@ -1181,9 +1204,6 @@ impl<'a> Run<'a> {
                     Ok(())
                 }));
             }
-        }
-        if m.is_none() {
-            self.convoy_air_orders(s, out);
         }
     }
 
@@ -1511,8 +1531,11 @@ impl<'a> Run<'a> {
             if axis {
                 self.convoy_planning(s, &mut out);
             } else {
-                self.convoy_air_orders(s, &mut out);
+                self.search_orders(s, &mut out);
             }
+        }
+        if phase == "lanes" {
+            self.lane_orders(s, &mut out);
         }
         let shared = phase == "arrivals" && !self.w.shipping_windows;
         if idle && (phase == "harbour" || shared) {
@@ -1561,16 +1584,22 @@ impl<'a> Run<'a> {
                     lines.push("No further convoy capacity in this scenario.".into());
                 }
             }
-            "convoys" => {
+            "convoys" | "lanes" => {
                 lines.push(match menu.and_then(|m| m.support.get()) {
-                    Some(lane) => format!("Lane {lane} · Assigned fighters launch with your strike or a separate sweep."),
-                    None => "Search lanes first. Bombers can strike only located convoys.".into(),
+                    Some(lane) => format!("Lane {lane} · The missions resolve after both sides finish."),
+                    None if self.w.phase == "convoys" => "Search every lane you want before aircraft are assigned.".into(),
+                    None => "Aircraft go only to lanes with a located convoy. The missions resolve after both sides finish.".into(),
                 });
                 for (k, v) in &s.reports {
                     lines.push(format!("Lane {k} · {v}{}", if s.raids.contains_key(k) { " · attacked" } else { "" }));
                 }
-                for (k, list) in &s.escorts {
-                    let text: Vec<String> = list.iter().map(|f| format!("{}{}", num(f.count), if f.mission.is("cap") { " escort" } else { " suppression" })).collect();
+                for (k, list) in if axis { &s.patrols } else { &s.escorts } {
+                    let text: Vec<String> = list.iter().map(|f| format!("{} {}", num(f.count), match f.mission.text() {
+                        "suppress" => "suppression",
+                        "bomb" => "bombers",
+                        "torpedo" => "torpedo bombers",
+                        _ => "escort",
+                    })).collect();
                     lines.push(format!("Lane {k} · {}", text.join(" · ")));
                 }
             }
@@ -1672,14 +1701,18 @@ pub fn validate_sea(s: &Sea) -> Res<()> {
     }), "Invalid cover allocation.")?;
     let mut pilots = HashSet::new();
     for (&k, flights) in &s.escorts {
-        check(lane_key(k) && !s.raids.contains_key(&k) && s.sighted(k).is_some() && !flights.is_empty(), "Invalid fighter mission.")?;
+        check(lane_key(k) && !s.raids.contains_key(&k) && s.sighted(k).is_some() && !flights.is_empty(), "Invalid lane mission.")?;
         check(flights.iter().all(|f| {
-            !f.id.is_empty() && quantity(f.count) && f.count > 0. && f.count <= 18. && pilots.insert(&f.id) && matches!(f.mission.text(), "cap" | "suppress")
+            !f.id.is_empty() && quantity(f.count) && f.count > 0. && pilots.insert(&f.id) && match f.mission.text() {
+                "cap" | "suppress" => f.count <= 18.,
+                "bomb" | "torpedo" => true,
+                _ => false,
+            }
         }), "Invalid fighter assignment.")?;
     }
     check(s.stamps.iter().all(|(k, &v)| {
         let (phase, side) = k.strip_prefix("end-").unwrap_or(k).split_once('-').unwrap_or(("", ""));
-        matches!(phase, "convoys" | "arrivals" | "harbour" | "coastal") && matches!(side, "axis" | "cw") && quantity(v) && v <= 336.
+        matches!(phase, "convoys" | "lanes" | "arrivals" | "harbour" | "coastal") && matches!(side, "axis" | "cw") && quantity(v) && v <= 336.
     }), "Invalid shipping phase.")?;
     if let Some(m) = &s.menu {
         if !m.ship.text().is_empty() {

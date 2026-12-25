@@ -519,7 +519,7 @@ impl<'a> Run<'a> {
             if !self.can_use(air, self.side, q, true) || self.aircraft_ready(air, q) == 0. || axis && (!q.fighter() || !south(&q.base)) {
                 continue;
             }
-            let cap = if axis || maltese(&q.base) { naval_loadout(q, "cap") } else { None };
+            let cap = naval_loadout(q, "cap");
             let cap_range = cap.map_or(0., |c| c.range);
             let recon_range = naval_loadout(q, "recon").map_or(0., |c| c.range);
             let Some(fit) = (if axis { cap } else { naval_loadout(q, "bomb") }) else { continue };

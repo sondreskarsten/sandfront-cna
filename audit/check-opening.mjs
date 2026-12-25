@@ -18,7 +18,7 @@ try {
    console.log(side, 'squadrons, total, ready, Malta',expected.join(' / '))
  }
  assert.equal(d.aircraft.aircraft.filter(a=>a.nation==='Commonwealth').length,45)
- assert.deepEqual(g.state.queue.map(x=>x.side+'.'+x.phase),['cw.production','axis.convoys','cw.convoys','axis.stores','cw.stores'])
+ assert.deepEqual(g.state.queue.map(x=>x.side+'.'+x.phase),['cw.production','axis.convoys','cw.convoys','axis.lanes','cw.lanes','axis.stores','cw.stores'])
  assert.equal(g.state.production.cw.roll.due,5)
  console.log('CW production opened GT1 for GT5')
  const ctx=g.ctx()
@@ -49,6 +49,8 @@ try {
    assert.ok(C.options(lane).some(x=>x.id===choice))
    C.act(lane,choice)
    assert.equal(lane.convoys.reports[6],want)
+   C.finish(lane)
+   lane.phase='lanes';C.begin(lane)
    assert.equal(C.options(lane).some(x=>x.id.startsWith('strike-6-')),want!=='missed')
    console.log('4 scouts · d66',a*10+b,'limit',table('42.53').success[3],want)
  }
