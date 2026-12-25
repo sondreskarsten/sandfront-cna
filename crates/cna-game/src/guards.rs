@@ -11,7 +11,7 @@ use crate::clock::Phase;
 use crate::combat::strength::Class;
 use crate::data::Data;
 use crate::event::{Event, Illegal};
-use crate::piece::{PieceId, PieceKind};
+use crate::piece::{Piece, PieceId, PieceKind};
 use crate::prisoners::{PRISONER_CPA, add, held, take};
 use crate::state::GameState;
 use cna_data::cp::Cp;
@@ -214,13 +214,19 @@ impl GameState {
         }
     }
 
-    /// Whether a combat unit of `side` stands within `cpa` of `from` on
-    /// foot, enemy units and ZOC ignored (28.24).
+    /// A unit that escaped prisoners may reach: any friendly one, an HQ too
+    /// (28.24).
+    fn takes_escapees(p: &Piece, side: Side) -> bool {
+        p.side == side && matches!(p.kind, PieceKind::Combat | PieceKind::Hq)
+    }
+
+    /// Whether a unit of `side` stands within `cpa` of `from` on foot,
+    /// enemy units and ZOC ignored (28.24).
     fn friends_within(&self, data: &Data, side: Side, from: &HexId, cpa: Cp) -> bool {
         let friends: BTreeSet<&HexId> = self
             .pieces
             .values()
-            .filter(|p| p.side == side && p.kind == PieceKind::Combat)
+            .filter(|p| Self::takes_escapees(p, side))
             .filter_map(|p| p.hex())
             .collect();
         if friends.is_empty() {
@@ -252,7 +258,7 @@ impl GameState {
     }
 
     /// In their side's truck convoy phase escapees walk up to 8 CP
-    /// towards the nearest friendly combat unit or major city they can
+    /// towards the nearest friendly unit or major city they can
     /// reach clear of the enemy, and rejoin on arrival (28.24). A group
     /// that passes no settlement goes without water and loses 10 %,
     /// rounded up.
@@ -301,7 +307,9 @@ impl GameState {
         blocked: &BTreeSet<HexId>,
     ) -> (Vec<HexId>, bool) {
         let home = |h: &HexId| {
-            self.friendly_combat_in(h, side, &[])
+            self.pieces_at(h)
+                .into_iter()
+                .any(|p| Self::takes_escapees(p, side))
                 || data
                     .map
                     .hex(h)
@@ -565,6 +573,26 @@ mod tests {
             }
         }
         panic!("never home");
+    }
+
+    #[test]
+    fn a_headquarters_is_a_friendly_unit_to_escapees_28_24() {
+        let data = graziani();
+        let mut state = convoy_phase(&data);
+        let (from, near) = (hex("E2020"), hex("E2021"));
+        let hq = state
+            .pieces
+            .values()
+            .find(|p| p.side == Side::Axis && p.kind == PieceKind::Hq)
+            .unwrap()
+            .id
+            .clone();
+        assert!(!state.friends_within(&data, Side::Axis, &from, Cp::whole(PRISONER_CPA)));
+        state.put(&hq, crate::piece::Location::Hex(near));
+        assert!(state.friends_within(&data, Side::Axis, &from, Cp::whole(PRISONER_CPA)));
+        add(&mut state.escapees, Side::Axis, &from, 10);
+        state.walk_escapees(&data, Side::Axis, &mut vec![]);
+        assert!(state.escapees.is_empty() && state.escaped[&Side::Axis] >= 9);
     }
 
     #[test]

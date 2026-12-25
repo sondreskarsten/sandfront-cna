@@ -1272,16 +1272,19 @@ impl<'a> Run<'a> {
                 let text = if x.unit_type.is_empty() { &x.name } else { &x.unit_type };
                 x.kind == "combat" && x.toe != 0. && text.to_lowercase().contains("engineer")
             }).collect();
-            let hq = here.iter().find(|x| {
+            let staffs: Vec<&Piece> = here.iter().copied().filter(|x| {
                 let name = x.name.to_lowercase();
                 x.kind == "hq" && x.side == Side::Cw
                     && (x.engineering || name.contains("engineer") || name.contains("^e") || ENGINEERS.contains(&hq_name(&x.name).as_str()))
-            });
+            }).collect();
+            let hq = staffs.first();
             if engineers.is_empty() && hq.is_none() {
                 continue;
             }
             let port = p.name.clone();
-            if p.mines != 0. && let Some(first) = engineers.first() {
+            // §55.26: battalions and the Commonwealth's engineer headquarters.
+            let crews: Vec<&Piece> = engineers.iter().filter(|x| x.equivalent == "battalion").chain(&staffs).copied().collect();
+            if p.mines != 0. && let Some(first) = crews.first() {
                 let (id, port) = (first.id.clone(), port.clone());
                 out.at(Order::new(format!("sweep-{}", p.hex), format!("Sweep {}", p.name), format!("{} mines · remove on 1–3", num(p.mines)), move |r, s| {
                     r.host.effect(Effect::piece("pin", &id, 1.));
@@ -1302,7 +1305,7 @@ impl<'a> Run<'a> {
             for clear in [true, false] {
                 let (tobruk, benghazi) = (p.name == "Tobruk", p.name == "Benghazi");
                 let crew = if benghazi { 2 } else { 1 };
-                if if clear { p.blocked == 0. || engineers.len() < crew } else { p.level() == 0. || hq.is_none() && battalion.is_none() } {
+                if if clear { p.blocked == 0. || crews.len() < crew } else { p.level() == 0. || hq.is_none() && battalion.is_none() } {
                     continue;
                 }
                 let (ammo, stores) = match (clear, tobruk, benghazi) {
@@ -1313,7 +1316,7 @@ impl<'a> Run<'a> {
                 if self.available(&p.hex, Kind::Ammo, &[]) < ammo || self.available(&p.hex, Kind::Stores, &[]) < stores {
                     continue;
                 }
-                let workers: Vec<String> = if clear { engineers.iter().take(crew).map(|x| x.id.clone()).collect() } else {
+                let workers: Vec<String> = if clear { crews.iter().take(crew).map(|x| x.id.clone()).collect() } else {
                     hq.or(battalion).map(|x| x.id.clone()).into_iter().collect()
                 };
                 let (hex, port) = (p.hex.clone(), port.clone());
@@ -1323,8 +1326,16 @@ impl<'a> Run<'a> {
                         r.consume(&hex, Kind::Stores, stores, &[])?;
                         let p = s.port_mut(&port).ok_or("Unknown port.")?;
                         p.blocked += if clear { -1. } else { 1. };
+                        let open = p.blocked == 0.;
                         p.worked = now;
                         p.workers.set(workers);
+                        let wreck = if clear && open && r.side == Side::Cw {
+                            r.v.pieces.values().find(|x| x.kind == "blockship" && x.hex() == Some(hex.as_str())).map(|x| x.id.clone())
+                        } else { None };
+                        if let Some(id) = wreck {
+                            r.effect("wreck", &id, 1.);
+                        }
+                        let p = s.port_mut(&port).ok_or("Unknown port.")?;
                         r.emit(format!("{port} efficiency now {}/{}.", num(p.level()), num(p.max)));
                         Ok(())
                     }).priority(if clear { 2. } else { 0. }), &p.hex);

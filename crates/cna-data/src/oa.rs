@@ -212,6 +212,10 @@ pub struct Unit {
     /// O/A notes govern or for a non-HQ unit.
     #[serde(default)]
     pub organisation: Option<String>,
+    /// The stacking points printed on an HQ's counter where its chart row
+    /// does not give them (9.22).
+    #[serde(default)]
+    pub sp: Option<u32>,
     /// An Axis brigade-level HQ whose counter bears an infantry-type
     /// symbol, a German one also starred on the characteristics chart:
     /// it may hold anti-tank guns (19.81).

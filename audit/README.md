@@ -44,20 +44,32 @@ The entries above and the ledgers describe the reviewed release. These rows no l
 | 6:11:29 | §15.64, §6.27 | Units of the same largest size share their morale and cohesion. |
 | 6:18:34 | §6.24 | Attackers earn three points when the defender retreats from its hex. |
 | 6:30:13 | §16.11 | A headquarters patrols with its own light tanks. |
-| 6:16:11 | §15.73, §15.82 | A one-hex retreat moves one hex, or costs 10% of the raw points. Probe C checks it. |
+| 6:16:11 | §15.73, §15.82 | A one-hex retreat moves one hex, or costs 10% of the raw points. A stack in a major city may ignore it. Probe C checks it. |
 | 6:30:41 | §16.16 | A patrol costs one ammunition and two fuel per point. Probe P9 checks it. |
 | 6:34:12 | §16.42 | A dummy tank formation costs ten stores. Probe P10 checks it. |
-| 4:28:14 | §35.27, §36.15 | An overrun field and the planes on it pass to the captor. The planes fly from the next game-turn. |
+| 4:28:14 | §35.27, §36.15 | An overrun field and the planes on it pass to the captor. The planes fly from the next game-turn. The captor may destroy the planes, and with troops in the hex the field, in the construction segment. |
 | 4:27:17 | §38.33, §38.35 | Another squadron’s ground crew at the field refits planes without a crew, at +1 on the die. |
 | 6:45:49 | §27.41, §27.62 | A patrol enters the hex of Rommel, may be spotted there and then raids. Probe P11 checks it. |
-| 6:24:43, 6:25:00, 6:25:07 | §28.24 | Escaped prisoners walk to friends, lose 10% in a stage without water and return as untrained infantry after four game-turns. |
-| 6:49:38 | §27.84 | The SAS needs no stores or water for three stages after a flight. |
+| 6:24:43, 6:25:00, 6:25:07 | §28.24 | Escaped prisoners walk to friends, a headquarters included, lose 10% in a stage without water and return as untrained infantry after four game-turns. |
+| 6:49:38 | §27.84 | The SAS needs no stores or water for three stages after a flight or a landing from the sea. |
 | 3:41:20 | §30.35, §30.39 | Heavy and emplaced guns and the San Giorgio fire at ships. |
 | 3:28:01 | §30.5 | Commonwealth troops go by sea from port to port. |
-| 3:35:18 | §30.17 | The San Giorgio fires its six anti-air points while Axis troops hold Tobruk. |
-| 3:53:51 | §40.3 | A scramble with no enemy plane in reach stays on the ground and costs nothing. |
+| 3:35:18 | §30.17 | The San Giorgio fires its six anti-air points until Commonwealth engineers clear the harbour (§55.26). |
+| 3:53:51 | §40.3 | A scramble with no enemy plane in reach stays on the ground and costs nothing. One that flies goes round hexes with enemy fighters (§40.33). |
 | 1:21:11, 1:27:32 | §33.0, §41.0 | Both sides set squadrons aside for strategic missions before the roll for Malta. Those fly no land support in the game-turn. |
 | 1:58:46, 2:01:54, 2:02:32 | §41.65, §41.66 | Every search comes before aircraft are assigned to the lanes, and the bombers of a lane attack together. |
+
+A second check read every row above against the printed cases, sentence by sentence. It found faults that the review did not name:
+
+- A formation has the stacking points printed on it, 3 for some brigades (§9.4, §9.22). A shell counts one level lower: a division 3, a brigade 1, a battalion 0 (§9.28). This holds for stacking, zones of control (§10.11), pinning (§8.54), rail loads (§8.75), the holding-off barrage (§10.34) and landings.
+- At most five units without stacking points share a hex outside a major city (§9.25).
+- A unit moved by rail (§8.73, 1979 errata) or in training (§6.24) earns no reorganization points for a stage without movement.
+- Units in a major city, or that retreat into one, may ignore a retreat (§15.82).
+- A unit that must fall back because it neither attacked nor held off goes three hexes without doubling back (§10.36).
+- The San Giorgio needs no Axis troops beside it to fire. It lies in Tobruk in the scenarios that start with Rommel’s arrival too (§61.6). It goes when Commonwealth engineers have cleared the harbour, level by level and at the printed price (§30.17, §55.26).
+- Commonwealth headquarters with engineers clear harbours and mines (§55.26, §55.27).
+
+Still open: a headquarters with its attached units cannot react as one formation (§8.56). Its units react one by one.
 
 The review did not name four more faults. They were found by reading the printed cases that no source file cites by number. A side whose roll on the morale table reads surrender now surrenders (§17.25, §17.26). Adjusted morale stays between -3 and +3 (§17.23). Defenders with parenthesized ratings alone are captured when three times their points attack and they lose 20% (§15.18). A probe by recce units alone loses 10 percentage points less (§15.95).
 

@@ -166,6 +166,25 @@ test('Controlled port engineering spends supplies once, keeps mines and delays r
   begin(c,'arrivals','cw');api.finish(c)
   assert.equal(hull(c,'Benghazi').damage,0)
 })
+test('Commonwealth engineer headquarters clear Tobruk level by level and then the San Giorgio is gone (55.26, 30.17)',()=>{
+  for(const [side,gone] of [['cw',true],['axis',false]]){
+    const eng=side==='cw'
+      ?{id:'eng',kind:'hq',name:'2nd NZ Div ^E',engineering:true,toe:0,cp_spent:0,side,location:{hex:'C4807'}}
+      :{id:'eng',kind:'combat',equivalent:'battalion',unit_type:'Engineer Battalion',toe:1,cp_spent:0,side,location:{hex:'C4807'}}
+    const wreck={id:'wreck',kind:'blockship',nation:'it',toe:0,cp_spent:0,side:'axis',location:{hex:'C4807'}}
+    const c=game({view:{pieces:{eng,wreck}}})
+    begin(c,'arrivals',side)
+    hull(c,'Tobruk').owner=side
+    for(let left=3;left--;c.stage++){
+      assert.equal(c.effects.length,0)
+      Object.assign(store(c,'C4807'),{ammo:25,stores:10})
+      begin(c,'arrivals',side)
+      play(c,'unblock-C4807')
+      assert.equal(hull(c,'Tobruk').blocked,left)
+    }
+    assert.deepEqual(c.effects.map(x=>[x.kind,x.piece]),gone?[['wreck','wreck']]:[])
+  }
+})
 test('Coastal ship receives one type, spends load, transit and discharge CP and observes both port limits',()=>{
   const c=game();begin(c,'arrivals')
   store(c,'Tripoli').ammo=300

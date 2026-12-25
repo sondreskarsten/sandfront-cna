@@ -218,6 +218,41 @@ impl<'a> Run<'a> {
                     Ok(())
                 }), &job.hex);
         }
+        // §35.27. Captured planes may be destroyed at will.
+        for (i, q) in a.squadrons.iter().enumerate() {
+            if q.prize.get().is_none() || q.qty == 0. || q.flying != 0. {
+                continue;
+            }
+            offer(Order::new(format!("burn.{}", q.id), format!("Destroy {}× {} · {}", num(q.qty), q.label(), q.base),
+                "Captured planes · §35.27", move |r, air| {
+                    let a = air.wing_mut(side);
+                    let q = &mut a.squadrons[i];
+                    let text = format!("{} · {} captured {} destroyed (§35.27)", q.base, num(q.qty), q.label());
+                    q.disband();
+                    q.fuel_debt.clear();
+                    q.arm_debt = 0.;
+                    r.emit(text);
+                    Ok(())
+                }).priority(-4.), &q.base);
+        }
+        // §36.15. Land combat units may destroy the field in their hex.
+        for (h, field) in &a.bases {
+            if !battlefield(h) || !field.sites().any(|b| b.capacity != 0.) || self.troops(side, h).is_empty()
+                || a.squadrons.iter().any(|q| q.base == *h && q.qty != 0.) || a.building().iter().any(|j| j.hex == *h)
+            {
+                continue;
+            }
+            let hex = h.clone();
+            offer(Order::new(format!("raze.{h}"), format!("Destroy the air facility · {h}"), "Combat units in the hex · §36.15", move |r, air| {
+                let b = &mut air.wing_mut(side).bases[&hex];
+                b.capacity = 0.;
+                if let Some(second) = b.second.get_mut() {
+                    second.capacity = 0.;
+                }
+                r.emit(format!("{hex} · air facility destroyed (§36.15)"));
+                Ok(())
+            }).priority(-4.), h);
+        }
         if !self.has_logistics() {
             return Ok(out);
         }

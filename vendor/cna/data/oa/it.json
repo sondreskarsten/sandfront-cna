@@ -4242,6 +4242,7 @@
       "infantry-division"
      ],
      "organisation": "semi-motorised-infantry-division",
+     "sp": 3,
      "parent": null,
      "fills": [
       "semi-motorised-infantry-division"
