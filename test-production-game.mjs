@@ -206,7 +206,8 @@ test('A naval raid rounds replacement losses by nationality and type and never r
   p.begin(c);order(c,'buy-it18-1','buy-it19-1','buy-de17-1');p.finish(c)
   c.phase='convoys';c.turn=60;v.begin(c);v.finish(c)
   c.turn=61;v.begin(c);v.finish(c)
-  c.side='cw';v.begin(c)
+  c.side='cw';for(const q of c.air.cw.squadrons)q.assigned=c.turn
+  v.begin(c)
   v.act(c,'recon-2-C3-8');v.finish(c)
   c.phase='lanes';v.begin(c);v.act(c,'strike-2-C17-0')
   v.finish(c)

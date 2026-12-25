@@ -36,7 +36,7 @@ record!(Squadron {
     pilots as "pilots": Vec<f64>, flying as "flying": f64, strategic as "strategic": f64,
     tactical as "tactical": f64, fuel_debt as "fuelDebt": Vec<f64>, arm_debt as "armDebt": f64, ;
     relocated as "relocated": f64, rebased as "rebased": f64, served as "served": f64, service as "service": f64,
-    make as "make": String, prize as "prize": f64,
+    make as "make": String, prize as "prize": f64, assigned as "assigned": f64,
 });
 
 record!(Recall { condition as "condition": String, count as "count": f64, ; });

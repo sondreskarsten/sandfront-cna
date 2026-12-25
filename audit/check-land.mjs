@@ -96,6 +96,7 @@ test('C · live combined moves, breakdown, combat and prisoners', t=>{
       finally { branch.free() }
       gunsForward=true
     }
+    if(['air-plan','strategic-air','air'].includes(v.support?.phase)){play(g,v,{campaign:'end'});continue}
     const forced=v.pending?.['forced-retreat']
     if(forced?.hexes===1&&forced?.pieces.includes('unit:cw:1-krrc')){
       // Standing in a fork costs 10% of the raw points for the one hex (§15.73, §15.82).

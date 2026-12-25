@@ -17,7 +17,12 @@ function game(options={}){
   return ctx
 }
 function dice(...rolls){return ()=>{assert.ok(rolls.length,'Unexpected roll');return rolls.shift()}}
-function begin(c,phase='convoys',side='axis'){Object.assign(c,{phase,side});api.begin(c)}
+// Every squadron is set aside for strategic missions, as in the air planning before the convoys.
+function begin(c,phase='convoys',side='axis'){
+  Object.assign(c,{phase,side})
+  for(const q of c.air?.[side].squadrons||[])q.assigned=c.turn
+  api.begin(c)
+}
 function play(c,...ids){
   for(const id of ids){
     const before=JSON.stringify(c.convoys)
@@ -343,15 +348,16 @@ test('A fighter sweep resolves combat before suppression and ship flak, leaves c
   play(c,'support-2','escort-2-C16','suppress-2-C18')
   c.roll=seeded(4)
   api.finish(c)
-  assert.ok(c.messages.some(x=>x.includes('5 Axis fighters down · 8 AA (1 suppressed) · 1 Commonwealth aircraft lost · 0 aborted')))
-  assert.deepEqual(['A1','C16','C18'].map(id=>squad(c,id).qty),[7,15,2])
+  assert.ok(c.messages.some(x=>x.includes('5 Axis fighters down · 8 AA (1 suppressed) · 0 Commonwealth aircraft lost · 0 aborted')))
+  assert.deepEqual(['A1','C16','C18'].map(id=>squad(c,id).qty),[7,15,3])
   assert.deepEqual(['A1','C16','C18'].map(id=>squad(c,id).fuelled),[0,3,0])
   assert.deepEqual(c.convoys.sailing,cargo)
   const d=fleet()
   begin(d)
   play(d,'dispatch-1-rear');api.finish(d)
+  begin(d,'convoys','cw')
   const before=structuredClone(d.air)
-  begin(d,'convoys','cw');api.finish(d)
+  api.finish(d)
   for(const side of ['axis','cw']){
     begin(d,'lanes',side)
     assert.equal(api.options(d).length,0)

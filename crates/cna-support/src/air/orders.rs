@@ -57,15 +57,17 @@ fn malta_strength(a: &Wing, q: &Squadron, fit: f64) -> (f64, f64) {
     let same = |t: &&Squadron| t.model == q.model && t.nation == q.nation;
     let size = a.squadrons.iter().filter(same).filter(|t| italy(&t.base)).fold(0., |n, t| n + t.qty);
     let (real, extra) = ((size * row[0] / 100.).floor(), (size * row[1] / 100.).floor());
-    let used = a.orders.iter().filter(|o| {
-        a.squadrons.iter().filter(same).any(|t| t.id == o.id && italy(&t.base) == italy(&q.base))
-    }).fold(0., |n, o| n + o.count);
+    let flown = |t: &Squadron| a.orders.iter().filter(|o| o.id == t.id).fold([0., 0.], |n, o| [n[0] + o.count, n[1] + o.extra]);
+    let [used, sent] = a.squadrons.iter().filter(same).filter(|t| italy(&t.base) == italy(&q.base)).map(flown)
+        .fold([0., 0.], |n, x| [n[0] + x[0], n[1] + x[1]]);
     if !italy(&q.base) {
         return (fit.min((real + extra - used).max(0.)), 0.);
     }
-    let count = fit.min((real - used).max(0.));
-    let attached = if count != 0. { ((used + count) * extra / real).floor() - (used * extra / real).floor() } else { 0. };
-    (count, attached)
+    // The extra planes are a share of those in play, ready or not (44.25), so
+    // the squadrons that have not flown yet lead them out between them.
+    let left = a.squadrons.iter().filter(same).filter(|t| italy(&t.base) && !a.orders.iter().any(|o| o.id == t.id)).fold(0., |n, t| n + t.qty);
+    let lead = if left != 0. { ((extra - sent) * q.qty / left).ceil().min(extra - sent) } else { 0. };
+    (fit.min((real - used).max(0.)), lead)
 }
 
 fn pilot_choices<'w>(a: &'w Wing, from: &'w Squadron) -> impl Iterator<Item = (usize, &'w Squadron)> {
@@ -452,9 +454,57 @@ impl<'a> Run<'a> {
         }).collect()
     }
 
+    /// §§33.0, 41.0. Each squadron is kept for land support or set aside for
+    /// strategic missions before the roll for Malta.
+    fn assign_orders(&self, air: &Air) -> Vec<Order> {
+        let (side, turn) = (self.side, self.w.turn);
+        let a = air.wing(side);
+        let island: Vec<&Base> = air.cw.island().collect();
+        let raids = |q: &Squadron| side == Side::Axis && q.base != "Crete" && island.iter().any(|b| {
+            let range = routed(&q.base, &b.hex, None);
+            ["base", "cap", "suppress"].iter().any(|kind| loadout(q, kind, range, false).is_some())
+        });
+        let able = |q: &Squadron| self.can_fly(air, side, q, true) && self.aircraft_ready(air, q) != 0.
+            && (side == Side::Cw && maltese(&q.base) || raids(q) || self.convoy_plane(air, q).is_some());
+        let home = |q: &Squadron| if side == Side::Axis { italy(&q.base) } else { maltese(&q.base) };
+        let set = |ids: Vec<String>, on: bool| move |r: &mut Run, air: &mut Air| {
+            let a = air.wing_mut(side);
+            for q in a.squadrons.iter_mut().filter(|q| ids.contains(&q.id)) {
+                if on {
+                    q.assigned.set(turn);
+                } else {
+                    q.assigned.clear();
+                }
+            }
+            r.emit(format!("{} · {} {}", side_name(side), ids.join(", "), if on { "set aside for strategic missions (§41.0)" } else { "back to land support" }));
+            Ok(())
+        };
+        let (aside, free): (Vec<&Squadron>, Vec<&Squadron>) = a.squadrons.iter().filter(|q| able(q)).partition(|q| q.assigned.get() == Some(&turn));
+        let mut list = vec![];
+        let ids: Vec<String> = free.iter().filter(|q| home(q)).map(|q| q.id.clone()).collect();
+        if !ids.is_empty() {
+            let place = if side == Side::Axis { "Italy and Sicily" } else { MALTA };
+            list.push(Order::new("assign.home", format!("Set aside all squadrons in {place}"), format!("{} squadrons · strategic missions only this game turn", ids.len()), set(ids, true)).priority(6.));
+        }
+        let mut scouts = 0;
+        for q in free {
+            let scout = side == Side::Cw && !home(q) && scouts < 2 && naval_loadout(q, "recon").is_some();
+            scouts += usize::from(scout);
+            list.push(Order::new(format!("assign.{}", q.id), format!("{} · {} · {}", q.id, q.label(), q.base), "Set aside for strategic missions", set(vec![q.id.clone()], true))
+                .priority(if scout { 3. } else { 0. }).section("Land support"));
+        }
+        for q in aside {
+            list.push(Order::new(format!("release.{}", q.id), format!("{} · {} · {}", q.id, q.label(), q.base), "Back to land support", set(vec![q.id.clone()], false)).section("Strategic"));
+        }
+        by_priority(list)
+    }
+
     pub fn air_orders(&self, air: &Air) -> Res<Vec<Order>> {
         if self.w.phase == "works" {
             return self.project_orders(air);
+        }
+        if self.w.phase == "air-plan" {
+            return Ok(self.assign_orders(air));
         }
         let strategic = self.w.phase == "strategic-air";
         if !strategic && self.w.phase != "air" {
@@ -473,10 +523,14 @@ impl<'a> Run<'a> {
             return Ok(vec![]);
         }
         let available: Vec<usize> = (0..a.squadrons.len())
-            .filter(|&i| a.squadrons[i].fuelled != 0. && self.can_use(air, side, &a.squadrons[i], strategic)).collect();
+            .filter(|&i| {
+                let q = &a.squadrons[i];
+                q.fuelled != 0. && self.can_use(air, side, q, strategic)
+                    || strategic && side == Side::Axis && italy(&q.base) && q.qty != 0. && !a.orders.iter().any(|o| o.id == q.id)
+            }).collect();
         if strategic {
             if side == Side::Axis && a.commitment.is_none() {
-                if !available.iter().any(|&i| italy(&a.squadrons[i].base) && self.aircraft_ready(air, &a.squadrons[i]) != 0.) {
+                if !a.squadrons.iter().any(|q| italy(&q.base) && q.qty != 0.) {
                     return Ok(vec![]);
                 }
                 found.list.extend(self.malta_raids(a));
@@ -665,7 +719,8 @@ impl<'a> Run<'a> {
             if !range.is_finite() || !q.fuel().iter().any(|x| range <= x.range * stretch) {
                 continue;
             }
-            let usable = self.aircraft_ready(air, q);
+            // Planes from outside the game also raid with a squadron that stays behind.
+            let usable = if strategic && !self.can_use(air, side, q, true) { 0. } else { self.aircraft_ready(air, q) };
             if usable != 0. && h != q.base && battlefield(h) && !tags.has("enemy") && !lifted
                 && let Some(people) = desk.people.get(&q.base)
                 && q.fuel().iter().any(|x| x.transport.as_ref().is_some_and(|t| t.toe_points != 0.))
@@ -713,7 +768,7 @@ impl<'a> Run<'a> {
                         }
                     }
                     let cargo = if cargo_mission(kind) { self.air_cargo(q, fit, count, kind) } else { 0. };
-                    if cargo_mission(kind) && (cargo == 0. || q.base == h) || count == 0. || kind == "mine" && count < 6.
+                    if cargo_mission(kind) && (cargo == 0. || q.base == h) || count + extra == 0. || kind == "mine" && count < 6.
                         || kind == "transfer" && count != q.qty
                     {
                         continue;
@@ -780,7 +835,9 @@ impl<'a> Run<'a> {
         let q = &mut a.squadrons[i];
         q.flying += order.count;
         if strategic {
-            q.strategic = turn;
+            if order.count != 0. {
+                q.strategic = turn;
+            }
         } else {
             q.tactical = turn;
         }

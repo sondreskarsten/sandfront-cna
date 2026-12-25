@@ -269,6 +269,7 @@ impl GameState {
             return false;
         };
         record.damage = record.damage.saturating_add(amount).min(row.gun_rating);
+        record.crippled |= crate::fleet::below_half(row, record.damage);
         if record.damage < row.gun_rating {
             return false;
         }

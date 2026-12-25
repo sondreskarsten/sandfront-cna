@@ -9,6 +9,7 @@ const phases={
  production:['production','Production planning','20.0','Allocate replacement points and plan shipping to the front.'],
  replacement:['production','Unit replacements','20.4','Assign trained replacements to formations below strength.'],
  drafts:['production','Replacement transport','20.46','Move trained replacements to their receiving units.'],
+ 'air-plan':['air','Strategic air assignment','41.0','Set squadrons aside for Malta and the convoy lanes. They fly no land support this game turn.'],
  'strategic-air':['air','Strategic air planning','33.0','Assign strategic missions before the convoys sail.'],
  convoys:['convoys','Naval convoys','56.0','Plan the supply run and search the shipping lanes.'],
  lanes:['convoys','Convoy lanes','41.65','Assign aircraft to the lanes with a located convoy. The missions resolve after both sides finish.'],

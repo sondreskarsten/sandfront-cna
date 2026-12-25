@@ -474,7 +474,12 @@ impl<'a> Run<'a> {
         })
     }
 
+    /// A squadron flies strategic missions or land support in a game-turn, as
+    /// assigned before the roll for Malta (§§33.0, 39.16, 41.0).
     pub fn can_use(&self, air: &Air, side: Side, q: &Squadron, strategic: bool) -> bool {
+        strategic == (q.assigned.get() == Some(&self.w.turn)) && self.can_fly(air, side, q, strategic)
+    }
+    pub fn can_fly(&self, air: &Air, side: Side, q: &Squadron, strategic: bool) -> bool {
         let a = air.wing(side);
         let turn = self.w.turn;
         let Some(b) = a.station(q).filter(|b| b.open()) else { return false };
@@ -487,7 +492,8 @@ impl<'a> Run<'a> {
         if q.flying != 0. && (strategic || self.aircraft_ready(air, q) == 0.) {
             return false;
         }
-        if self.storm(&q.base) || self.threat(side, &q.base) {
+        // Weather belongs to an operations stage (29.0); strategic missions come before the first.
+        if !strategic && self.storm(&q.base) || self.threat(side, &q.base) {
             return false;
         }
         if maltese(&q.base) {
@@ -513,26 +519,32 @@ impl<'a> Run<'a> {
         if self.can_use(air, self.side, q, self.w.phase == "strategic-air") { self.aircraft_ready(air, q) } else { 0. }
     }
     pub fn convoy_planes(&self, air: &Air) -> Vec<ConvoyPlane> {
-        let axis = self.side == Side::Axis;
         let mut out = vec![];
         for q in &air.wing(self.side).squadrons {
-            if !self.can_use(air, self.side, q, true) || self.aircraft_ready(air, q) == 0. || axis && (!q.fighter() || !south(&q.base)) {
-                continue;
+            if self.can_use(air, self.side, q, true) {
+                out.extend(self.convoy_plane(air, q));
             }
-            let cap = naval_loadout(q, "cap");
-            let cap_range = cap.map_or(0., |c| c.range);
-            let recon_range = naval_loadout(q, "recon").map_or(0., |c| c.range);
-            let Some(fit) = (if axis { cap } else { naval_loadout(q, "bomb") }) else { continue };
-            if cap_range == 0. && recon_range == 0. && fit.bombload == 0. && fit.torpedo == 0. {
-                continue;
-            }
-            out.push(ConvoyPlane {
-                id: q.id.clone(), base: q.base.clone(), name: q.label(), quantity: self.aircraft_ready(air, q),
-                recon: recon_range != 0., recon_range, cap_range, bomb: fit.bombload, torpedo: fit.torpedo,
-                range: fit.range, fighter: q.fighter(), maneuver: fit.maneuver, tacair: fit.tacair,
-            });
         }
         out
+    }
+    /// What a squadron can do over the convoy lanes.
+    pub fn convoy_plane(&self, air: &Air, q: &Squadron) -> Option<ConvoyPlane> {
+        let axis = self.side == Side::Axis;
+        if self.aircraft_ready(air, q) == 0. || axis && (!q.fighter() || !south(&q.base)) {
+            return None;
+        }
+        let cap = naval_loadout(q, "cap");
+        let cap_range = cap.map_or(0., |c| c.range);
+        let recon_range = naval_loadout(q, "recon").map_or(0., |c| c.range);
+        let fit = if axis { cap } else { naval_loadout(q, "bomb") }?;
+        if cap_range == 0. && recon_range == 0. && fit.bombload == 0. && fit.torpedo == 0. {
+            return None;
+        }
+        Some(ConvoyPlane {
+            id: q.id.clone(), base: q.base.clone(), name: q.label(), quantity: self.aircraft_ready(air, q),
+            recon: recon_range != 0., recon_range, cap_range, bomb: fit.bombload, torpedo: fit.torpedo,
+            range: fit.range, fighter: q.fighter(), maneuver: fit.maneuver, tacair: fit.tacair,
+        })
     }
 
     pub fn has_logistics(&self) -> bool {

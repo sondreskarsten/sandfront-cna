@@ -18,13 +18,16 @@ try {
    console.log(side, 'squadrons, total, ready, Malta',expected.join(' / '))
  }
  assert.equal(d.aircraft.aircraft.filter(a=>a.nation==='Commonwealth').length,45)
- assert.deepEqual(g.state.queue.map(x=>x.side+'.'+x.phase),['cw.production','axis.convoys','cw.convoys','axis.lanes','cw.lanes','axis.stores','cw.stores'])
+ assert.deepEqual(g.state.queue.map(x=>x.side+'.'+x.phase),['axis.air-plan','cw.air-plan','axis.strategic-air','cw.strategic-air','axis.production','cw.production','axis.convoys','cw.convoys','axis.lanes','cw.lanes','axis.stores','cw.stores'])
+ for(let v=JSON.parse(g.view());!(v.support.phase==='production'&&v.to_act==='cw');v=JSON.parse(g.view()))
+  assert.ok(JSON.parse(g.apply(v.to_act,JSON.stringify({campaign:'end'}))).ok)
  assert.equal(g.state.production.cw.roll.due,5)
  console.log('CW production opened GT1 for GT5')
  const ctx=g.ctx()
  // Copies of the campaign's records take the scripted dice below.
  const records=Object.fromEntries(['logistics','air','convoys','production','training'].map(k=>[k,structuredClone(ctx[k])]))
  const c={...ctx,...records,side:'axis',phase:'convoys',roll:()=>2,emit:()=>{}}
+ for(const side of ['axis','cw'])for(const q of c.air[side].squadrons)q.assigned=c.turn
  C.begin(c)
  assert.equal(C.lanes(c).map(l=>l.lane).join(','),'2,3,6')
  assert.equal(table('56.18').rows.length,6)
