@@ -83,6 +83,26 @@ test('The current-side brief, legal orders and autoplay agree through an entire 
   } finally {game.free()}
 });
 
+test('A substitute that is chosen for a withdrawal (20.85) is not changed again and again',()=>{
+  const game=Game.newGame('grazianis-offensive',7n);
+  try{
+    let {view:v}=deploy(game);
+    while(v.clock.segment!=='movement' || v.pending){
+      play(game,v,candidates(game,v)[0]);
+      v=read(game);
+    }
+    const [piece,by,other]=Object.keys(v.pieces).filter(id=>v.pieces[id].side===v.to_act && v.pieces[id].kind==='combat');
+    // A player who must move first can end the segment and cannot pass.
+    const preview=(side,order)=>order==='"pass"'?JSON.stringify({illegal:{rule:'8.0',reason:'must move'}}):game.preview(side,order);
+    const held=new Proxy(game,{get:(g,key)=>key==='preview'?preview:typeof g[key]==='function'?g[key].bind(g):g[key]});
+    const list=chosen=>candidates(held,{...v,substitute_options:[{piece,candidates:[by,other],by:chosen}]}).map(e=>e.id);
+    const open=list(undefined), done=list(by);
+    assert.ok(open.indexOf('substitute-'+piece+'-'+by)<open.indexOf('end'));
+    assert.ok(done.includes('substitute-'+piece+'-'+other) && done.includes('substitute-'+piece));
+    for(const id of done.filter(id=>id.startsWith('substitute-'))) assert.ok(done.indexOf('end')<done.indexOf(id),id);
+  } finally {game.free()}
+});
+
 test('Optional full two-seat run ends with an engine result and an empty legal list',
   {skip:!process.env.LAND_LONG_TEST},()=>{
     const game=Game.newGame('grazianis-offensive',7n);
