@@ -23,8 +23,6 @@ with sync_playwright() as pw:
     T('seed').fill('7')
     T('deploy').click()
     p.locator('.sf3-perspective').wait_for()
-    for _ in range(2):
-        T('staff-pick').click()
     p.locator('g.stack[data-stack="C3919"]').click()
     expect(panel).to_be_visible()
     T('support-end').click()
@@ -34,7 +32,7 @@ with sync_playwright() as pw:
     p.locator('g.stack[data-stack="C3922"]').click()
     expect(panel).to_be_visible()
     assert 'Aresca' not in panel.inner_text()
-    print('PASS real handover after three accepted orders and new friendly selection')
+    print('PASS real handover after an accepted order and new friendly selection')
     p.close()
     start()
     p.get_by_label('Load a save').set_input_files(str(root/'units-example.json'))

@@ -992,13 +992,13 @@ impl<'a> Run<'a> {
         let groups = self.stacks();
         match self.w.phase.as_str() {
             "stores" => {
-                for (h, pieces) in &groups {
+                for (h, pieces) in &self.v.messes(self.side) {
                     let need = pieces.iter().fold(0., |n, p| n + p.stores_need());
                     let stock = self.balance(&self.office(h), Kind::Stores);
                     if stock < need && stock >= 2. && pieces.iter().any(|p| p.stores_need() >= 4.) && !s.half.contains_key(h) {
                         let at = h.clone();
                         list.push(Offer::new(format!("half-{h}"), format!("{h} · order half rations"),
-                            format!("{} of {} stores · movement restrictions apply", num(stock), num(need)), h, 4., "Rations", move |r| {
+                            format!("{} of {} stores · for as few units as it takes · movement restrictions apply", num(stock), num(need)), h, 4., "Rations", move |r| {
                                 r.mine().half.insert(at.clone(), true);
                                 r.emit(format!("{at} · half rations ordered for this turn."));
                                 Ok(())

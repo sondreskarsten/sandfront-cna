@@ -520,3 +520,63 @@ test('30.5 Commonwealth troops sail once a stage between two open friendly ports
   begin(c,'coastal','axis')
   assert.deepEqual(go(),[])
 })
+
+test('Replacements cut the tonnage of their port by a tenth for each five points, 30.57 as corrected in 1979',()=>{
+  const c=game({view:{pieces:{},replacement_room:{}}})
+  c.production=SandProduction.create(c)
+  const infantry='de0'
+  begin(c)
+  Object.assign(hull(c,'Tobruk'),{damage:0,blocked:0,mines:0})
+  c.convoys.sailing=[{lane:6,stage:1,cargo:{[infantry]:5,stores:1700}}]
+  begin(c,'arrivals')
+  assert.equal(store(c,'C4807').stores,1530)
+  assert.equal(c.convoys.sailing[0].cargo.stores,170)
+  c.stage=2;begin(c,'arrivals')
+  assert.equal(store(c,'C4807').stores,1700)
+})
+
+test('A port the enemy takes after the convoy sailed loses the cargo that was still to land, 56.15',()=>{
+  const c=game()
+  begin(c)
+  play(c,'custom-1','lane-1-6','stage-1-6-2','load-1-6-2-fuel-10','back','dispatch-2-front')
+  api.finish(c)
+  begin(c,'arrivals')
+  c.view.pieces.x={id:'x',side:'cw',kind:'combat',toe:1,location:{hex:'C4807'}}
+  c.stage=2;begin(c,'arrivals')
+  assert.ok(c.messages.some(x=>x.includes('Tobruk captured')))
+  assert.deepEqual(c.convoys.sailing,[])
+  delete c.view.pieces.x
+  c.stage=3;begin(c,'arrivals')
+  assert.equal(c.logistics.axis.dumps.C4807?.fuel??0,0)
+})
+
+test('Every open lane may be searched, whether or not a convoy sails, 41.65',()=>{
+  const c=fleet()
+  begin(c);api.finish(c)
+  assert.deepEqual(c.convoys.sailing,[])
+  begin(c,'convoys','cw')
+  assert.deepEqual([...new Set(api.options(c).filter(x=>x.id.startsWith('recon-')).map(x=>x.id.split('-')[1]))].sort(),['2','3','6'])
+})
+
+test('A scenario that starts in the third stage only plans its next convoys, 48.0, 61.44 and 62.47',async()=>{
+  const {Game,LandOrders}=await import('./land-runtime.mjs')
+  for(const [slug,turns] of [['operation-crusader',['58']],['rommels-arrival',['27','28']]]){
+    const g=Game.combinedGame(slug,3n)
+    try{
+      LandOrders.deploy(g)
+      const phases=new Set()
+      let planned
+      for(let n=0;n<60;n++){
+        const v=JSON.parse(g.view())
+        if(v.support){
+          phases.add(v.support.phase)
+          if(v.support.phase==='convoys')planned=Object.keys(g.state.convoys.scheduled)
+          else if(v.support.phase==='air')break
+        }
+        g.apply(v.to_act,JSON.stringify(LandOrders.candidates(g,v)[0].order))
+      }
+      assert.deepEqual(planned,turns,slug)
+      assert.ok(phases.has('logistics')&&!['air-plan','strategic-air','lanes','stores'].some(x=>phases.has(x)),slug+' '+[...phases])
+    }finally{g.free()}
+  }
+})

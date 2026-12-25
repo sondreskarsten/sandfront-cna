@@ -182,6 +182,11 @@ fn freight(cargo: &Dict<f64>) -> f64 {
     SUPPLIES.iter().fold(0., |n, k| n + amount(cargo, k) * weight(k))
 }
 
+/// The strength points among the replacements in a cargo.
+fn troops(cargo: &Dict<f64>) -> f64 {
+    drafts(cargo).iter().fold(0., |n, k| n + cargo[k])
+}
+
 fn tons(m: f64) -> String {
     let text = format!("{:.3}", m / 24.);
     let text = text.trim_end_matches('0').trim_end_matches('.');
@@ -319,6 +324,11 @@ impl Port {
     fn space(&self) -> f64 {
         (self.capacity() - self.used).max(0.)
     }
+    /// §30.57 as corrected in 1979. Each stacking point brought in, five
+    /// strength points (20.45), takes a tenth of the tonnage for the stage.
+    fn cut(&self, toe: f64) -> f64 {
+        24. * (self.tons * toe / 50.).ceil()
+    }
     /// §30.54 and §30.58. Stacking points of troops a port ships or takes in
     /// a stage, none below two thirds of its efficiency.
     fn troops(&self, landing: bool) -> Option<f64> {
@@ -384,7 +394,8 @@ impl Sea {
         if plan.rate == "G" && lane == 2 {
             return left;
         }
-        let filled = plan.orders.iter().filter(|o| o.stage == stage && self.dest(o.lane).name == p.name).fold(0., |n, o| n + freight(&o.cargo));
+        let filled = plan.orders.iter().filter(|o| o.stage == stage && self.dest(o.lane).name == p.name)
+            .fold(0., |n, o| n + freight(&o.cargo) + p.cut(troops(&o.cargo)));
         left.min(p.capacity() - filled).max(0.)
     }
     fn menu(&mut self, change: impl FnOnce(&mut SeaMenu)) {
@@ -809,7 +820,7 @@ impl<'a> Run<'a> {
     /// assigns aircraft to the located convoys.
     fn search_orders(&self, s: &Sea, out: &mut Orders) {
         let wing = self.wing();
-        if wing.is_empty() || s.sailing.is_empty() {
+        if wing.is_empty() {
             return;
         }
         let odds = |n: f64| num(charts().search[n as usize - 1]);
@@ -932,11 +943,10 @@ impl<'a> Run<'a> {
         let name = s.dest(o.lane).name.clone();
         let p = s.port_mut(&name).ok_or("Unknown port.")?;
         if p.owner != Some(Side::Axis) {
-            self.emit(format!("Lane {} cannot land at enemy-held {name}.", o.lane));
+            x.clear();
+            self.emit(format!("{name} captured. The convoy of lane {} is lost (§56.15).", o.lane));
             return Ok(());
         }
-        let mut allowed = if o.lane == 2 && open && p.level() != 0. { freight(x) } else { p.space() };
-        let before = p.used;
         let inbound = charts().ports[&name].inbound;
         let mut stacking = ((inbound * p.level() / p.max).ceil() * 10. - p.stack.num()).max(0.);
         let mut landed: Dict<f64> = Dict::new();
@@ -949,6 +959,13 @@ impl<'a> Run<'a> {
                 landed.insert(k, q);
             }
         }
+        // The cut of a stage is rounded once, over all its troops.
+        let ashore = troops(&landed);
+        let cut = p.cut(p.landed.num() + ashore) - p.cut(p.landed.num());
+        p.landed.set(p.landed.num() + ashore);
+        p.used += cut;
+        let mut allowed = if o.lane == 2 && open && p.level() != 0. { freight(x) } else { p.space() };
+        let before = p.used;
         let hex = p.hex.clone();
         if !landed.is_empty() {
             self.on(Side::Axis, |r| r.with_pools(|r, pools| r.land_drafts(pools, &hex, &landed)))?;
@@ -1040,6 +1057,7 @@ impl<'a> Run<'a> {
             for p in &mut s.ports {
                 p.used = 0.;
                 p.stack.set(0.);
+                p.landed.clear();
                 p.usage_stage = now;
             }
             for ship in &mut s.ships {

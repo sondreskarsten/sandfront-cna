@@ -36,7 +36,7 @@ record!(Squadron {
     pilots as "pilots": Vec<f64>, flying as "flying": f64, strategic as "strategic": f64,
     tactical as "tactical": f64, fuel_debt as "fuelDebt": Vec<f64>, arm_debt as "armDebt": f64, ;
     relocated as "relocated": f64, rebased as "rebased": f64, served as "served": f64, service as "service": f64,
-    make as "make": String, prize as "prize": f64, assigned as "assigned": f64,
+    make as "make": String, prize as "prize": f64, assigned as "assigned": f64, flown as "flown": f64,
 });
 
 record!(Recall { condition as "condition": String, count as "count": f64, ; });
@@ -99,7 +99,7 @@ record!(Port {
     max as "max": f64, tons as "tons": f64, blocked as "blocked": f64, mines as "mines": f64,
     damage as "damage": f64, hit as "hit": f64, worked as "worked": f64, used as "used": f64,
     usage_stage as "usageStage": f64, ;
-    workers as "workers": Vec<String>, stack as "stack": f64,
+    workers as "workers": Vec<String>, stack as "stack": f64, landed as "landed": f64,
 });
 record!(Ship {
     id as "id": String, hex as "hex": String, cp as "cp": f64, kind as "kind": Option<String>, amount as "amount": f64, ;
