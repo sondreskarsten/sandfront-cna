@@ -247,6 +247,18 @@ pub enum Order {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         exclude: Vec<PieceId>,
     },
+    /// Answers `Pending::PatrolReport`: the units described, each with a
+    /// strength within two points of the true one (16.51, 16.52), and a
+    /// dummy tank formation under the name of a tank battalion and with
+    /// any strength (16.45). A pass describes the first units truly.
+    DescribeToPatrol {
+        units: Vec<crate::patrol::Described>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dummy: Option<crate::patrol::Described>,
+    },
+    /// Answers `Pending::PatrolLoss`: the unit that loses the point
+    /// (16.34). A pass takes the first.
+    TakePatrolLoss { piece: PieceId },
     /// Phase H: `points` of the player's prisoners in `from` walk `path`
     /// (28.13).
     MarchPrisoners {

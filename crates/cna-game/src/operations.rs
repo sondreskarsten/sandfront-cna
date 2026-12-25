@@ -68,6 +68,9 @@ pub struct Support {
     pub flak_sites: Vec<(HexId,u32)>,
     /// Truck points in convoy by the hex they stand in (9.29).
     pub convoys: Vec<(cna_data::scenario::Side,HexId,u32)>,
+    /// The hexes in which a side has truck points of any line (16.34).
+    #[serde(default)]
+    pub trucks: BTreeSet<(cna_data::scenario::Side,HexId)>,
     /// Replacement points by the hex they wait in (20.42).
     pub drafts: Vec<(cna_data::scenario::Side,HexId,u32)>,
 }
@@ -262,7 +265,7 @@ impl GameState {
         let effects:Vec<Effect>=serde_json::from_str(raw)?;
         for e in &effects {
             ensure!(e.amount<=100000,"bad campaign effect");
-            if matches!(e.kind.as_str(),"fortification"|"dummy"|"road"|"railroad"|"road-repair"|"rail-repair"|"road-build"|"rail-build"){
+            if matches!(e.kind.as_str(),"fortification"|"bombed"|"dummy"|"road"|"railroad"|"road-repair"|"rail-repair"|"road-build"|"rail-build"){
                 ensure!(e.kind!="dummy" || e.side.is_some(),"dummy side needed");
                 ensure!(e.hex.as_ref().is_some_and(|h|data.map.hex(h).is_some()), "bad works hex");
                 continue
@@ -277,6 +280,10 @@ impl GameState {
         for e in effects {
             if e.kind=="dummy" {
                 self.expose_dummy_tank(e.side.unwrap(),&e.hex.unwrap(),&mut events);
+                continue
+            }
+            if e.kind=="bombed" {
+                if self.modules.patrols { self.stage_record.barraged.insert(e.hex.unwrap()); }
                 continue
             }
             if e.kind=="fortification" {

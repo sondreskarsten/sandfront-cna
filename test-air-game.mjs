@@ -19,8 +19,8 @@ const name=q=>SimData.aircraft.aircraft[q.model].name
 const total=(xs,key)=>xs.reduce((n,x)=>n+x[key],0)
 const game=(group=1,scenario='grazianis-offensive',die=3)=>{
   const c={group,scenario,phase:'air',stage:[1,3,3,1][group-1],turn:[1,26,57,102][group-1],side:'axis',
-    logs:[],effects:[],view:{weather:'normal',pieces:{},initiative:'axis'},roll:max=>Math.min(max,die),
-    emit:x=>c.logs.push(x),effect:x=>c.effects.push(x)}
+    logs:[],effects:[],bombed:[],view:{weather:'normal',pieces:{},initiative:'axis'},roll:max=>Math.min(max,die),
+    emit:x=>c.logs.push(x),effect:x=>x.kind==='bombed'?c.bombed.push(x.hex):c.effects.push(x)}
   c.air=air.create(c)
   return c
 }

@@ -326,6 +326,12 @@ pub fn view_for(
             json!({ "guns": state.harbour_guns(data), "usual": state.usual_spread(data, *points) }),
         );
     }
+    // Phase M: what the owner of a patrolled hex may answer (16.5x).
+    if let Some(Pending::PatrolReport { side, .. }) = &state.pending
+        && viewer == Some(*side)
+    {
+        obj.insert("patrol_question".into(), json!(state.patrol_question(data)));
+    }
     // Phase C: the Axis viewer may plan its chariot raid (30.41).
     if viewer.is_some_and(|side| state.chariot_raid_plannable(data, side)) {
         obj.insert("chariot_raid_plannable".into(), json!(true));
@@ -603,6 +609,15 @@ pub fn view_for(
         && let Some(o) = p.as_object_mut()
     {
         o.remove("raw");
+    }
+    if let Some(Pending::PatrolLoss { side, .. }) = &state.pending
+        && is_enemy(*side)
+        && let Some(o) = v
+            .get_mut("pending")
+            .and_then(|p| p.get_mut("patrol-loss"))
+            .and_then(Value::as_object_mut)
+    {
+        o.remove("pieces");
     }
     // The mover's CPA and stacking points (8.56) are its own.
     if let Some(o) = v

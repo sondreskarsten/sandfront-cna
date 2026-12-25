@@ -21,7 +21,7 @@ function scene(phase,side,slug='grazianis-offensive'){
 }
 function run(s,fn) {
   const g=Game.load(JSON.stringify(s))
-  try {return fn(g,order=>JSON.parse(g.apply(s.player_a,JSON.stringify(order))))}
+  try {return fn(g,(order,side=s.player_a)=>JSON.parse(g.apply(side,JSON.stringify(order))))}
   finally {g.free()}
 }
 test('P9 Actual Aresca and CV33 eligibility, a 4/4/6 patrol, disclosure, stock and exclusions',()=>{
@@ -32,12 +32,15 @@ test('P9 Actual Aresca and CV33 eligibility, a 4/4/6 patrol, disclosure, stock a
   assert.equal(s.pieces[tank].weapons[0].weapon,'CV33')
   assert.equal(s.pieces['unit:cw:3-cldgds'].toe,6)
   s.rng.seed=28
+  const answered=(apply,order)=>{
+    const events=[...apply(order).ok]
+    while(!events.some(e=>e.patrolled))events.push(...apply('pass','cw').ok)
+    return events
+  }
   const patrol=(id,exclude=[])=>({patrol:{target,sources:[[id,1]],exclude}})
   run(s,(g,apply)=>{
-    assert.equal(apply(patrol(hq)).illegal.case,'16.11')
-    assert.equal(apply(patrol(tank)).illegal.case,'16.11')
     const stocks=JSON.stringify(g.state.logistics)
-    const p=apply(patrol(scout)).ok.find(e=>e.patrolled).patrolled
+    const p=answered(apply,patrol(scout)).find(e=>e.patrolled).patrolled
     assert.deepEqual([p.survival_die,p.recon_die,p.objective_die],[4,4,6])
     assert.deepEqual([p.captured,p.killed,p.objective_killed],[0,0,1])
     assert.deepEqual(p.described,[{piece:'unit:cw:1-krrc',toe:6}])
@@ -45,8 +48,9 @@ test('P9 Actual Aresca and CV33 eligibility, a 4/4/6 patrol, disclosure, stock a
     const was=JSON.parse(stocks).axis,is=g.state.logistics.axis
     assert.deepEqual(['ammo','fuel','stores','water'].map(k=>total(was,k)-total(is,k)),[1,2,0,0])
   })
+  for(const id of [hq,tank])run(s,(_,apply)=>assert.ok(answered(apply,patrol(id)).some(e=>e.patrolled),id))
   run(s,(_,apply)=>{
-    const p=apply(patrol(scout,['unit:cw:1-krrc'])).ok.find(e=>e.patrolled).patrolled
+    const p=answered(apply,patrol(scout,['unit:cw:1-krrc'])).find(e=>e.patrolled).patrolled
     assert.equal(p.described.length,1)
     assert.notEqual(p.described[0].piece,'unit:cw:1-krrc')
   })

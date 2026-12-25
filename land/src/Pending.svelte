@@ -59,6 +59,24 @@
   });
   const laid = $derived(Object.values(hits).reduce((n, x) => n + x, 0));
   const spread = () => Object.fromEntries(Object.entries(hits).filter(([, n]) => n > 0));
+  /** The strength told of each unit a patrol asks about, and of a dummy tank formation under a borrowed name. */
+  let told: Record<PieceId, number> = $state({});
+  let alias: PieceId = $state("");
+  let aliasToe = $state(0);
+  $effect(() => {
+    const q = view.patrol_question;
+    told = Object.fromEntries((q?.units ?? []).slice(0, q?.least ?? 0).map((u) => [u.piece, u.toe]));
+    alias = "";
+  });
+  const toldCount = $derived(Object.keys(told).length + (alias ? 1 : 0));
+  function tell(id: PieceId, toe: number) {
+    const { [id]: was, ...rest } = told;
+    told = was === undefined ? { ...told, [id]: toe } : rest;
+  }
+  const description = () => ({
+    units: Object.entries(told).map(([piece, toe]) => ({ piece, toe })),
+    ...(alias ? { dummy: { piece: alias, toe: aliasToe } } : {}),
+  });
   const name = (id: PieceId) => (view.pieces[id] ? label(view.pieces[id]).long : id);
 </script>
 
@@ -130,6 +148,36 @@
         {/each}
       </ul>
       <p class="buttons"><button type="button" data-order="spread-harbour-damage" disabled={laid !== d.points} onclick={() => onorder({ "spread-harbour-damage": { hits: spread() } })}>Lay {laid} of {d.points}</button></p>
+    {:else if "patrol-report" in pending}
+      {@const q = view.patrol_question}
+      {#if q}
+        <p>A patrol looks into {pending["patrol-report"].report.target}. Tell it of {q.least === q.most ? q.least : `${q.least} to ${q.most}`} unit{q.most === 1 ? "" : "s"}, each strength within two points of the true one (16.5x).</p>
+        <ul class="pieces">
+          {#each q.units as u (u.piece)}
+            <li data-unit={u.piece}>
+              <label><input type="checkbox" checked={u.piece in told} onchange={() => tell(u.piece, u.toe)} /> {name(u.piece)}, {u.toe} TOE</label>
+              {#if u.piece in told}
+                <input type="number" aria-label="Strength told" min={Math.max(0, u.toe - 2)} max={u.toe + 2} value={told[u.piece]} onchange={(e) => (told = { ...told, [u.piece]: Number(e.currentTarget.value) })} />
+              {/if}
+            </li>
+          {/each}
+        </ul>
+        {#if q.dummy_names?.length}
+          <p>
+            <label>The dummy tank formation passes for <select bind:value={alias}><option value="">nothing</option>{#each q.dummy_names as id (id)}<option value={id}>{name(id)}</option>{/each}</select></label>
+            {#if alias}<input type="number" aria-label="Strength of the dummy" min="0" bind:value={aliasToe} />{/if}
+          </p>
+        {/if}
+        <p class="buttons"><button type="button" data-order="describe-to-patrol" disabled={toldCount < q.least || toldCount > q.most} onclick={() => onorder({ "describe-to-patrol": description() })}>Tell of {toldCount}</button></p>
+      {/if}
+    {:else if "patrol-loss" in pending}
+      {@const d = pending["patrol-loss"]}
+      <p>The patrol costs you {d.report.objective_killed + d.report.objective_captured} TOE point{d.report.objective_killed + d.report.objective_captured === 1 ? "" : "s"} in {d.report.target}. Choose the unit that loses (16.34).</p>
+      <p class="buttons">
+        {#each d.pieces ?? [] as id (id)}
+          <button type="button" data-order="take-patrol-loss" data-unit={id} onclick={() => onorder({ "take-patrol-loss": { piece: id } })}>{name(id)}</button>
+        {/each}
+      </p>
     {/if}
   </section>
 {/if}

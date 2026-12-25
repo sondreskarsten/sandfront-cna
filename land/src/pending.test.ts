@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { pendingKind, pendingTitle, zocQuestion } from "./pending";
-import type { Pending } from "./types";
+import type { PatrolReport, Pending } from "./types";
 
+const report: PatrolReport = { side: "cw", target: "C4020", sources: [], killed: 0, captured: 0, objective_die: 0, objective_killed: 0, objective_captured: 0 };
 const all: Pending[] = [
   { "set-up": { side: "axis" } },
   { "declare-zoc": { side: "cw", hexes: ["C3922"], at_start: true } },
@@ -11,11 +12,13 @@ const all: Pending[] = [
   { "forced-retreat": { side: "cw", pieces: [], hexes: 2, from: ["C4021"], reason: "assault-result", raw: 3, overrun: false } },
   { "fleet-strike": { side: "axis" } },
   { "harbour-damage": { side: "axis", points: 3, strike: false } },
+  { "patrol-report": { side: "axis", count: 2, report } },
+  { "patrol-loss": { side: "axis", pieces: [], report } },
 ];
 
 describe("pending", () => {
   it("names every variant", () => {
-    expect(all.map(pendingKind)).toEqual(["set-up", "declare-zoc", "reaction", "sealed", "retreat-before-assault", "forced-retreat", "fleet-strike", "harbour-damage"]);
+    expect(all.map(pendingKind)).toEqual(["set-up", "declare-zoc", "reaction", "sealed", "retreat-before-assault", "forced-retreat", "fleet-strike", "harbour-damage", "patrol-report", "patrol-loss"]);
     expect(all.map(pendingTitle)).toEqual([
       "Set-up · Axis",
       "ZOC declaration · Commonwealth",
@@ -25,6 +28,8 @@ describe("pending", () => {
       "Forced retreat · Commonwealth",
       "Strike on the fleet · Axis",
       "Damage in Alexandria · Axis",
+      "Answer to a patrol · Axis",
+      "Loss to a patrol · Axis",
     ]);
   });
   it("throws, not guesses, on a variant it does not know", () => {

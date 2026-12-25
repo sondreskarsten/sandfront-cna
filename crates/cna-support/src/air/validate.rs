@@ -48,6 +48,7 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
             && [q.arm_debt, q.strategic, q.tactical].into_iter().all(quantity)
             && [q.ready, q.flying, q.fuelled, q.armed].into_iter().all(|n| quantity(n) && n <= q.qty)
             && q.flown.get().is_none_or(|&n| quantity(n) && n <= 24.)
+            && q.away.get().is_none_or(|&n| quantity(n) && n + q.flying <= q.qty)
             && q.prize.get().is_none_or(|&n| quantity(n)) && q.make.get().is_none_or(|m| if cw { m == "de" || m == "it" } else { m == "cw" });
         ensure(ok, format!("Invalid squadron {}", q.id))?;
         ids.insert(&q.id);

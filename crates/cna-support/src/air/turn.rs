@@ -160,6 +160,9 @@ impl<'a> Run<'a> {
             air.wing_mut(side).commitment = None;
             return Ok(());
         }
+        if self.w.phase == "maintenance" {
+            return self.return_strategic(a);
+        }
         if self.w.phase != "air" {
             return Ok(());
         }

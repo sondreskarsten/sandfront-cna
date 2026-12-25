@@ -382,7 +382,7 @@ impl<'a> Run<'a> {
             }));
             let Some(from) = menu.from.get().and_then(Option::as_deref) else {
                 for q in &a.squadrons {
-                    if !q.fighter() || q.pilots.is_empty() || q.flying != 0. || pilot_choices(a, q).next().is_none() {
+                    if !q.fighter() || q.pilots.is_empty() || q.aloft() != 0. || pilot_choices(a, q).next().is_none() {
                         continue;
                     }
                     for rating in crate::choice::distinct(q.pilots.iter().copied()) {

@@ -92,6 +92,22 @@ pub enum Pending {
         #[serde(default)]
         strike: bool,
     },
+    /// The owner of a patrolled hex describes up to `count` of its units,
+    /// none of `exclude` (16.5x).
+    PatrolReport {
+        side: Side,
+        count: u32,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        exclude: Vec<PieceId>,
+        report: Box<crate::patrol::PatrolReport>,
+    },
+    /// The owner of a patrolled hex names which of `pieces` takes the
+    /// objective loss (16.34).
+    PatrolLoss {
+        side: Side,
+        pieces: Vec<PieceId>,
+        report: Box<crate::patrol::PatrolReport>,
+    },
 }
 
 impl Pending {
@@ -103,6 +119,8 @@ impl Pending {
             | Pending::RetreatBeforeAssault { side }
             | Pending::FleetStrike { side }
             | Pending::HarbourDamage { side, .. }
+            | Pending::PatrolReport { side, .. }
+            | Pending::PatrolLoss { side, .. }
             | Pending::ForcedRetreat { side, .. } => *side,
             Pending::Sealed { waiting, .. } => waiting[0],
         }
@@ -982,6 +1000,14 @@ impl GameState {
                 "30.46",
                 format!("{side} spreads {points} damage points: only SpreadHarbourDamage or Pass"),
             ),
+            Pending::PatrolReport { side, .. } => Illegal::new(
+                "16.5",
+                format!("{side} answers a patrol: only DescribeToPatrol or Pass"),
+            ),
+            Pending::PatrolLoss { side, .. } => Illegal::new(
+                "16.34",
+                format!("{side} takes the loss of a patrol: only TakePatrolLoss or Pass"),
+            ),
         })
     }
 
@@ -1040,8 +1066,28 @@ impl GameState {
                 let hits = self.usual_spread(data, *points);
                 self.spread_harbour_damage(data, hits)
             }
-            (Some(Pending::FleetStrike { .. } | Pending::HarbourDamage { .. }), _) => {
-                Err(self.pending_refusal().expect("pending"))
+            (Some(Pending::PatrolReport { .. }), Order::DescribeToPatrol { units, dummy }) => {
+                self.describe_to_patrol(data, Some((units, dummy.as_ref())))
+            }
+            (Some(Pending::PatrolReport { .. }), Order::Pass) => self.describe_to_patrol(data, None),
+            (Some(Pending::PatrolLoss { .. }), Order::TakePatrolLoss { piece }) => {
+                self.take_objective_loss(data, Some(piece))
+            }
+            (Some(Pending::PatrolLoss { .. }), Order::Pass) => self.take_objective_loss(data, None),
+            (
+                Some(
+                    Pending::FleetStrike { .. }
+                    | Pending::HarbourDamage { .. }
+                    | Pending::PatrolReport { .. }
+                    | Pending::PatrolLoss { .. },
+                ),
+                _,
+            ) => Err(self.pending_refusal().expect("pending")),
+            (None, Order::DescribeToPatrol { .. }) => {
+                Err(Illegal::new("16.5", "no patrol waits for a report"))
+            }
+            (None, Order::TakePatrolLoss { .. }) => {
+                Err(Illegal::new("16.34", "no patrol loss waits to be taken"))
             }
             (None, Order::StrikeFleet) => Err(Illegal::new("32.73", "no strike at the fleet is offered")),
             (None, Order::SpreadHarbourDamage { .. }) => {

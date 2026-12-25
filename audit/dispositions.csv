@@ -19,12 +19,12 @@ air,6:30:13,Conflict,fixed,16.11,Headquarters send their own light tanks on patr
 air,6:30:41,Missing,fixed,16.16,Patrols cost ammunition and fuel.
 air,6:31:18,Conflict,fixed,3.34,A headquarters without guns or tanks stays as a headquarters.
 air,6:32:00,Conflict,not a fault,16.13,"Two points from a hex and three against one, as printed."
-air,6:32:15,Missing,open,16.52,"The program, not the owner, picks the unit described."
+air,6:32:15,Missing,fixed,16.52,The owner picks the units he describes.
 air,6:32:31,Missing,not a fault,16.51,The exact strength lies within the two points that the rule allows.
 air,6:34:12,Conflict,fixed,16.42,A dummy tank formation costs ten stores.
-air,6:34:24,Missing,open,16.45,The owner cannot report a false tank battalion.
-air,6:34:32,Missing,open,16.45,The owner cannot report a false tank battalion.
-air,6:35:51,Conflict,open,38.32,"Strategic planes return at once, not in a common step."
+air,6:34:24,Missing,fixed,16.45,A dummy may be reported as a tank battalion of any strength.
+air,6:34:32,Missing,fixed,16.45,A dummy may be reported as a tank battalion of any strength.
+air,6:35:51,Conflict,fixed,38.32,Planes on strategic missions stay out until the Strategic Air Recovery Stage.
 air,6:38:16,Missing,outside,,Roles inside a team.
 air,6:43:32,Conflict,not a fault,27.31,The unit is hidden as soon as it moves.
 air,6:45:49,Conflict,fixed,27.62,The raider pays to enter the hex and may be spotted first.

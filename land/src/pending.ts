@@ -5,7 +5,7 @@
 import { sideName } from "./clock";
 import type { Pending, SealedStep } from "./types";
 
-export type PendingKind = "set-up" | "declare-zoc" | "reaction" | "sealed" | "retreat-before-assault" | "forced-retreat" | "fleet-strike" | "harbour-damage";
+export type PendingKind = "set-up" | "declare-zoc" | "reaction" | "sealed" | "retreat-before-assault" | "forced-retreat" | "fleet-strike" | "harbour-damage" | "patrol-report" | "patrol-loss";
 
 export function pendingKind(p: Pending): PendingKind {
   if ("set-up" in p) return "set-up";
@@ -16,6 +16,8 @@ export function pendingKind(p: Pending): PendingKind {
   if ("forced-retreat" in p) return "forced-retreat";
   if ("fleet-strike" in p) return "fleet-strike";
   if ("harbour-damage" in p) return "harbour-damage";
+  if ("patrol-report" in p) return "patrol-report";
+  if ("patrol-loss" in p) return "patrol-loss";
   return unreachable(p);
 }
 
@@ -31,6 +33,8 @@ export function pendingTitle(p: Pending): string {
   if ("forced-retreat" in p) return `Forced retreat · ${sideName(p["forced-retreat"].side)}`;
   if ("fleet-strike" in p) return `Strike on the fleet · ${sideName(p["fleet-strike"].side)}`;
   if ("harbour-damage" in p) return `Damage in Alexandria · ${sideName(p["harbour-damage"].side)}`;
+  if ("patrol-report" in p) return `Answer to a patrol · ${sideName(p["patrol-report"].side)}`;
+  if ("patrol-loss" in p) return `Loss to a patrol · ${sideName(p["patrol-loss"].side)}`;
   return unreachable(p);
 }
 
