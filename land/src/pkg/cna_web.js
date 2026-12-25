@@ -676,6 +676,43 @@ export class Game {
         }
     }
     /**
+     * @param {string} args
+     * @param {string} window
+     * @param {number} view
+     * @param {any} host
+     * @returns {string}
+     */
+    supplyRisk(args, window, view, host) {
+        let deferred5_0;
+        let deferred5_1;
+        try {
+            const val3 = +view;
+            let ptr0, len0, ptr1, len1;
+            try {
+                ptr0 = passStringToWasm0(args, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passStringToWasm0(window, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+                len1 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+                if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            const ret = wasm.game_supplyRisk(this.__wbg_ptr, ptr0, len0, ptr1, len1, val3, host);
+            var ptr4 = ret[0];
+            var len4 = ret[1];
+            if (ret[3]) {
+                ptr4 = 0; len4 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred5_0 = ptr4;
+            deferred5_1 = len4;
+            return getStringFromWasm0(ptr4, len4);
+        } finally {
+            wasm.__wbindgen_free(deferred5_0, deferred5_1, 1);
+        }
+    }
+    /**
      * Keep a land board for the supply calls that name its token.
      * @param {string} json
      * @returns {number}
@@ -811,12 +848,20 @@ function __wbg_get_imports() {
         __wbg_error_dbf3adb3493f4696: function(arg0, arg1) {
             console.error(getStringFromWasm0(arg0, arg1));
         },
+        __wbg_guard_0d7cd22563507e0b: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4) {
+            const ret = arg0.guard(getStringFromWasm0(arg1, arg2), getStringFromWasm0(arg3, arg4));
+            return ret;
+        }, arguments); },
         __wbg_landable_4bc871feb1e531e2: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4, arg5) {
             const ret = arg0.landable(getStringFromWasm0(arg1, arg2), getStringFromWasm0(arg3, arg4), arg5 !== 0);
             return ret;
         }, arguments); },
         __wbg_pick_77cbbb20c3d1bc05: function() { return handleError(function (arg0, arg1) {
             const ret = arg0.pick(arg1);
+            return ret;
+        }, arguments); },
+        __wbg_raider_c79b2a500e0c032c: function() { return handleError(function (arg0, arg1, arg2, arg3) {
+            const ret = arg0.raider(getStringFromWasm0(arg1, arg2), arg3);
             return ret;
         }, arguments); },
         __wbg_roll_3e4f991413e1fe4a: function() { return handleError(function (arg0) {

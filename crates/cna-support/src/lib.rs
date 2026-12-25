@@ -7,12 +7,15 @@ pub mod api;
 pub mod charts;
 pub mod choice;
 pub mod data;
+pub mod engineering;
 pub mod events;
 pub mod fleet;
+pub mod land;
 pub mod ledger;
 pub mod map;
 pub mod orders;
 pub mod pools;
+pub mod raids;
 pub mod rail;
 pub mod routes;
 pub mod run;
@@ -37,7 +40,7 @@ pub struct Support {
 }
 
 /// The names of the records in a saved game.
-pub const PARTS: [&str; 5] = ["logistics", "air", "convoys", "production", "training"];
+pub const PARTS: [&str; 7] = ["logistics", "air", "convoys", "production", "training", "works", "raids"];
 
 impl Support {
     pub fn load(&mut self, part: &str, text: &str) -> Result<(), serde_json::Error> {
@@ -66,7 +69,7 @@ impl PartialEq for Support {
     fn eq(&self, other: &Support) -> bool {
         let (a, b) = (&self.extra, &other.extra);
         same(&self.ledger, &other.ledger) && same(&a.air, &b.air) && same(&a.sea, &b.sea) && same(&a.pools, &b.pools)
-            && same(&a.training, &b.training)
+            && same(&a.training, &b.training) && same(&a.works, &b.works) && same(&a.raids, &b.raids)
     }
 }
 

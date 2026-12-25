@@ -18,6 +18,10 @@ pub trait Host {
     fn effect(&mut self, effect: Effect);
     fn works_allowed(&self, hex: &str, side: Side) -> Res<Option<bool>>;
     fn air_landable(&self, piece: &str, hex: &str, drop: bool) -> Res<bool>;
+    /// Whether a patrol may spend these CP on a raid now.
+    fn raid_allowed(&self, piece: &str, cp: f64) -> Res<bool>;
+    /// The raw defence of a hex, or -1 without guards.
+    fn raid_guard(&self, hex: &str, side: Side) -> Res<f64>;
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -45,7 +49,6 @@ pub struct Window {
     pub turn: f64,
     pub stage: f64,
     pub busy: Vec<String>,
-    pub sites: Vec<String>,
     pub zones: Option<Vec<String>>,
     pub air: Option<Fields>,
     pub last_side: bool,

@@ -40,6 +40,10 @@ extern "C" {
     fn allowed(this: &SupplyHost, hex: &str, side: &str) -> Result<Option<bool>, JsValue>;
     #[wasm_bindgen(method, catch)]
     fn landable(this: &SupplyHost, piece: &str, hex: &str, dropped: bool) -> Result<bool, JsValue>;
+    #[wasm_bindgen(method, catch)]
+    fn raider(this: &SupplyHost, piece: &str, cp: f64) -> Result<bool, JsValue>;
+    #[wasm_bindgen(method, catch)]
+    fn guard(this: &SupplyHost, hex: &str, side: &str) -> Result<f64, JsValue>;
 }
 
 impl supply::Page for SupplyHost {
@@ -60,6 +64,12 @@ impl supply::Page for SupplyHost {
     }
     fn landable(&self, piece: &str, hex: &str, drop: bool) -> Result<bool, String> {
         SupplyHost::landable(self, piece, hex, drop).map_err(|e| format!("{e:?}"))
+    }
+    fn raider(&self, piece: &str, cp: f64) -> Result<bool, String> {
+        SupplyHost::raider(self, piece, cp).map_err(|e| format!("{e:?}"))
+    }
+    fn guard(&self, hex: &str, side: &str) -> Result<f64, String> {
+        SupplyHost::guard(self, hex, side).map_err(|e| format!("{e:?}"))
     }
 }
 
@@ -125,6 +135,10 @@ impl Game {
     /// A support call on this game's own records.
     pub fn supply(&mut self, name: &str, args: &str, window: &str, view: u32, after: u32, host: &SupplyHost) -> Result<String, JsError> {
         self.0.supply(name, args, window, (view, after), host).map_err(plain)
+    }
+    #[wasm_bindgen(js_name = supplyRisk)]
+    pub fn supply_risk(&mut self, args: &str, window: &str, view: u32, host: &SupplyHost) -> Result<String, JsError> {
+        self.0.supply_risk(args, window, view, host).map_err(plain)
     }
     /// A support record of this game, or one of its armies or its wells.
     #[wasm_bindgen(js_name = supplyPart)]

@@ -1,0 +1,386 @@
+//! What land orders owe the support records, and what the records forbid
+//! the land engine to do.
+use crate::engineering::battlefield;
+use crate::ledger::{KINDS, Kind};
+use crate::record::{Dict, num};
+use crate::run::{Res, Run, ensure, quantity};
+use crate::view::{Piece, View};
+use cna_data::scenario::Side;
+use serde::Serialize;
+use serde_json::{Value, json};
+
+const SIDES: [Side; 2] = [Side::Axis, Side::Cw];
+
+fn ids(v: &Value) -> Vec<String> {
+    v.as_array().into_iter().flatten().filter_map(|x| x.as_str().map(str::to_owned)).collect()
+}
+
+fn amount(v: &Value) -> f64 {
+    v.as_f64().or_else(|| v.as_str()?.parse().ok()).unwrap_or(0.)
+}
+
+/// What JavaScript takes for true.
+fn given(v: &Value) -> bool {
+    match v {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64() != Some(0.),
+        Value::String(s) => !s.is_empty(),
+        _ => true,
+    }
+}
+
+struct Bill {
+    hex: String,
+    costs: Vec<(Kind, f64)>,
+    ids: Vec<String>,
+    rule: &'static str,
+}
+
+/// Why the records refuse a land order.
+#[derive(Serialize)]
+pub struct Refusal {
+    pub reason: String,
+    pub rule: &'static str,
+    /// Known before the land engine has seen the order.
+    pub early: bool,
+}
+
+/// What the land engine must know of the records.
+#[derive(Default, Serialize)]
+pub struct Risk {
+    #[serde(skip_serializing_if = "Dict::is_empty")]
+    aims: Dict<Dict<Vec<&'static str>>>,
+    pasta: Vec<String>,
+    armed_dumps: Vec<(Side, String)>,
+    pub pinned: Vec<String>,
+    immobile: Vec<String>,
+    rationed: Vec<String>,
+    no_entry: Vec<String>,
+    unarmed: Vec<String>,
+    no_fuel: Vec<String>,
+    half_defence: Vec<String>,
+    supplied: Vec<String>,
+    dumps: Vec<String>,
+    truck_repairs: Vec<Side>,
+    temporary_sites: Vec<(Side, String)>,
+    closed_sites: Vec<(Side, String)>,
+    workers: Vec<String>,
+    unused_axis: f64,
+    unused_cw: f64,
+}
+
+impl<'a> Run<'a> {
+    fn field_bills(&self, order: &Value) -> Vec<Bill> {
+        let dummy = &order["place-dummy-tank"];
+        if given(dummy) {
+            return vec![Bill { hex: dummy["hex"].as_str().unwrap_or("").into(), costs: vec![(Kind::Stores, 10.)], ids: vec![], rule: "16.42" }];
+        }
+        let mut bills: Dict<Bill> = Dict::new();
+        for row in order["patrol"]["sources"].as_array().into_iter().flatten() {
+            let Some((id, h)) = row[0].as_str().and_then(|id| Some((id, self.v.piece(id)?.hex()?))) else { continue };
+            let bill = bills.entry(h.into()).or_insert_with(|| Bill {
+                hex: h.into(), costs: vec![(Kind::Ammo, 0.), (Kind::Fuel, 0.)], ids: vec![], rule: "16.16",
+            });
+            let points = amount(&row[1]);
+            bill.costs[0].1 += points;
+            bill.costs[1].1 += 2. * points;
+            bill.ids.push(id.into());
+        }
+        bills.into_values().collect()
+    }
+    /// The first supply a land order needs and cannot have.
+    pub fn refusal(&self, order: &Value) -> Option<Refusal> {
+        if !self.repair_allowed(order) {
+            return Some(Refusal { reason: "Repairs require supplies at the site.".into(), rule: "22.0", early: true });
+        }
+        for b in self.field_bills(order) {
+            for (k, n) in b.costs {
+                let have = self.available(&b.hex, k, &b.ids);
+                if have < n {
+                    return Some(Refusal { reason: format!("{} needs {} {k} and has {}.", b.hex, num(n), num(have)), rule: b.rule, early: false });
+                }
+            }
+        }
+        None
+    }
+    fn pay_field(&mut self, order: &Value) -> Res<()> {
+        for Bill { hex, costs, ids, rule } in self.field_bills(order) {
+            for &(k, n) in &costs {
+                self.consume(&hex, k, n, &ids)?;
+            }
+            let text = match &costs[..] {
+                [(_, ammo), (_, fuel)] => format!("{} ammo and {} fuel for a patrol", num(*ammo), num(*fuel)),
+                _ => format!("{} stores for a dummy tank formation", num(costs[0].1)),
+            };
+            self.emit(format!("{hex} · {text} (§{rule})."));
+        }
+        Ok(())
+    }
+    /// The units whose last rounds are now committed to an assault.
+    fn pay_fire(&mut self, order: &Value, pinned: &[String]) -> Res<Vec<String>> {
+        let mut committed = vec![];
+        let barrage = given(&order["barrage"]);
+        let (key, sub) = if barrage { ("barrage", "fires") } else { ("assign-forces", "assignments") };
+        let rows = order[key][sub].as_array().map_or(&[][..], Vec::as_slice);
+        let first = self.v.player_a;
+        let acting = if self.v.clock.half == "A" { first } else { Some(if first == Some(Side::Axis) { Side::Cw } else { Side::Axis }) };
+        let offensive = barrage || acting == Some(self.side);
+        let mut groups: Dict<Vec<&Value>> = Dict::new();
+        for row in rows {
+            let Some(p) = row["piece"].as_str().and_then(|id| self.v.piece(id)) else { continue };
+            let Some(h) = p.hex().filter(|_| p.kind != "ship") else { continue };
+            let limits = self.restrictions(std::slice::from_ref(&p.id));
+            ensure(!offensive || !pinned.contains(&p.id), "§41.9 Pinned units cannot initiate combat.")?;
+            ensure(!limits.no_ammo && (!offensive || !limits.no_assault),
+                format!("§50.12 Insufficient supplies for {}", if p.name.is_empty() { &p.id } else { &p.name }))?;
+            groups.entry(h.into()).or_default().push(row);
+        }
+        for (h, group) in groups {
+            let ids: Vec<String> = group.iter().filter_map(|r| r["piece"].as_str().map(str::to_owned)).collect();
+            let n = self.fire_cost(&ids, &json!({ key: { sub: group } }));
+            if n != 0. {
+                self.consume(&h, Kind::Ammo, n, &ids)?;
+                if !barrage {
+                    committed.extend(ids);
+                }
+            }
+        }
+        Ok(committed)
+    }
+    fn strikes(&mut self, events: &[Value]) -> Res<()> {
+        for event in events {
+            let strike = &event["facility-barrage"];
+            if given(strike) {
+                let by: Side = serde_json::from_value(strike["side"].clone()).map_err(|e| e.to_string())?;
+                let (h, kind) = (strike["hex"].as_str().unwrap_or(""), strike["kind"].as_str().unwrap_or(""));
+                self.on(by, |r| r.with_air(|r, air| r.artillery(air, by.other(), h, kind, amount(&strike["points"]), amount(&strike["shift"]))))?;
+                continue;
+            }
+            let (barrage, assault) = (&event["barrage-plotted"], &event["forces-assigned"]);
+            let plotted = given(barrage);
+            let (record, key, rows) = if plotted { (barrage, "barrage", &barrage["fires"]) } else { (assault, "assign-forces", &assault["assignments"]) };
+            let ids: Vec<String> = rows.as_array().into_iter().flatten().filter_map(|r| r["piece"].as_str().map(str::to_owned)).collect();
+            if ids.is_empty() {
+                continue;
+            }
+            let cost = self.fire_cost(&ids, &json!({ key: record }));
+            if cost != 0. {
+                let side = record["side"].as_str().unwrap_or("").to_uppercase();
+                self.emit(format!("{side} · {} ammunition for {} (§50.2).", num(cost), if plotted { "barrage" } else { "combat" }));
+            }
+        }
+        Ok(())
+    }
+    fn pay_movement(&mut self, order: &Value, events: &[Value], pinned: &[String]) -> Res<()> {
+        struct Stack {
+            owner: Side,
+            ids: Vec<String>,
+            path: Vec<String>,
+            cp: f64,
+            hex: String,
+        }
+        let mut stacks: Vec<Stack> = vec![];
+        for step in events.iter().map(|e| &e["moved"]).filter(|m| given(m)) {
+            let list = ids(&step["pieces"]);
+            let Some(owner) = list.first().and_then(|id| self.v.piece(id)).map(|p| p.side) else { continue };
+            let Some(from) = step["from"].as_str() else { continue };
+            let i = stacks.iter().position(|s| s.owner == owner && s.ids == list).unwrap_or_else(|| {
+                stacks.push(Stack { owner, ids: list, path: vec![], cp: 0., hex: from.into() });
+                stacks.len() - 1
+            });
+            stacks[i].path.extend(step["to"].as_str().map(str::to_owned));
+            stacks[i].cp += amount(&step["cost"]);
+        }
+        let acting = self.side;
+        for Stack { owner, ids, path, cp, hex } in stacks {
+            if given(&order["move"]["assault"]) {
+                ensure(!ids.iter().any(|id| pinned.contains(id)) && !self.restrictions(&ids).no_assault,
+                    "§41.9 or §50.12 This stack cannot initiate an assault.")?;
+            }
+            let forced = given(&order["retreat"]) || given(&order["assault"]) || owner != acting;
+            self.on(owner, |r| {
+                let bill = r.movement_cost(&ids, cp)?;
+                if bill != 0. && forced {
+                    let paid = r.available(&hex, Kind::Fuel, &ids).min(bill);
+                    r.consume(&hex, Kind::Fuel, paid, &ids)?;
+                    r.emit(format!("Forced retreat · {} fuel at {hex}", num(paid)));
+                } else if bill != 0. {
+                    r.consume(&hex, Kind::Fuel, bill, &ids)?;
+                    r.emit(format!("{hex} · {} fuel for {} movement CP (§49.13).", num(bill), num(cp)));
+                }
+                r.escort(&ids, cp, &path, forced)?;
+                r.record_movement(&ids, cp)
+            })?;
+        }
+        Ok(())
+    }
+    /// Charge a land order that the engine has accepted. `after` is the
+    /// board it left.
+    pub fn charge_land(&mut self, order: &Value, events: &[Value], pinned: &[String], after: &'a View) -> Res<Vec<String>> {
+        self.pay_field(order)?;
+        self.charge_repair(order, Some(events))?;
+        if given(&order["build"]) {
+            self.start_field_work(&order["build"])?;
+        }
+        let committed = self.pay_fire(order, pinned)?;
+        self.strikes(events)?;
+        self.pay_movement(order, events, pinned)?;
+        self.land_events(events, after)?;
+        Ok(committed)
+    }
+
+    /// The fuel for each move the stack can pay for, by its place in `moves`.
+    pub fn affordable(&self, pieces: &[String], moves: &[Value]) -> Res<Vec<(usize, f64)>> {
+        let from = pieces.first().and_then(|id| self.v.piece(id)).map_or("", Piece::at);
+        let have = self.available(from, Kind::Fuel, pieces);
+        let mut out = vec![];
+        for (i, m) in moves.iter().enumerate() {
+            let cp = amount(&m["cp"]);
+            let fuel = self.movement_cost(pieces, cp)?;
+            if have >= fuel && self.escort_allowed(pieces, cp, &crate::api::path(&m["path"])) {
+                out.push((i, fuel));
+            }
+        }
+        Ok(out)
+    }
+    pub fn rail_stops(&self, from: &str, stops: &[String]) -> Vec<bool> {
+        stops.iter().map(|h| self.rail_allowed(from, h)).collect()
+    }
+    /// Limit a sealed plan to the ammunition at hand.
+    pub fn arm_options(&self, mut parts: Value, pinned: &[String]) -> Value {
+        let allowed = |id: &str, offensive: bool| {
+            let Some(p) = self.v.piece(id).filter(|p| p.kind != "ship") else { return true };
+            let limits = self.restrictions(std::slice::from_ref(&p.id));
+            !(offensive && pinned.iter().any(|x| x == id)) && !limits.no_ammo && (!offensive || !limits.no_assault)
+        };
+        let quote = |row: &Value, role: &str| {
+            let only = [row["piece"].as_str().unwrap_or("").to_owned()];
+            let points = amount(&row["points"]);
+            let rate = self.fire_cost(&only, &json!({ role: { "points": 1 } }));
+            let h = self.v.piece(&only[0]).map_or("", Piece::at);
+            (rate, if rate > 0. { points.min((self.available(h, Kind::Ammo, &only) / rate).floor()) } else { points })
+        };
+        for part in parts.as_object_mut().into_iter().flat_map(|o| o.values_mut()) {
+            let phasing = given(&part["phasing"]);
+            if let Some(firers) = part.get_mut("firers").and_then(Value::as_array_mut) {
+                firers.retain_mut(|f| {
+                    if given(&f["ship_points"]) {
+                        return true;
+                    }
+                    if !allowed(f["piece"].as_str().unwrap_or(""), true) {
+                        return false;
+                    }
+                    let (rate, max) = quote(f, "barrage");
+                    f["points"] = json!(max);
+                    f["ammo"] = json!(rate * max);
+                    max > 0.
+                });
+            }
+            if let Some(units) = part.get_mut("units").and_then(Value::as_array_mut) {
+                units.retain_mut(|u| {
+                    if !allowed(u["piece"].as_str().unwrap_or(""), phasing) {
+                        return false;
+                    }
+                    let (rate, close) = quote(u, "close_assault");
+                    let anti = if given(&u["anti_armour"]) { quote(u, "anti_armour").1 } else { 0. };
+                    u["close_max"] = json!(close);
+                    u["anti_max"] = json!(anti);
+                    u["ammo"] = json!(close * rate);
+                    close > 0. || anti > 0.
+                });
+            }
+        }
+        parts
+    }
+    /// The patrols and dummy tanks the local stocks can pay for.
+    pub fn field_options(&self, patrols: &[Value], dummies: &[String]) -> (Vec<Value>, Vec<String>) {
+        let patrols = patrols.iter().filter_map(|p| {
+            let (h, only) = (p["hex"].as_str()?, [p["piece"].as_str()?.to_owned()]);
+            let fuel = (self.available(h, Kind::Fuel, &only) / 2.).floor();
+            let points = amount(&p["points"]).min(self.available(h, Kind::Ammo, &only)).min(fuel);
+            let mut p = p.clone();
+            p["points"] = json!(points);
+            Some(p).filter(|_| points > 0.)
+        }).collect();
+        (patrols, dummies.iter().filter(|h| self.available(h, Kind::Stores, &[]) >= 10.).cloned().collect())
+    }
+
+    pub fn risk(&mut self, pins: &[String], committed: &[String]) -> Res<Risk> {
+        let v = self.v;
+        let mut out = Risk::default();
+        for side in SIDES {
+            if v.clock.segment == "barrage" {
+                out.aims.insert(side.to_string(), self.barrage_aims(side));
+            }
+            let s = self.ledger.army(side);
+            if s.wrecks.iter().any(|w| w.count > 0.) {
+                out.truck_repairs.push(side);
+            }
+            out.temporary_sites.extend(s.temporary_sites.list().iter().map(|h| (side, h.clone())));
+            out.closed_sites.extend(s.closed_sites.list().iter().chain(s.removed_sites.list()).map(|h| (side, h.clone())));
+            out.armed_dumps.extend(s.dumps.iter().filter(|(h, d)| d.ammo > 0. && battlefield(h)).map(|(h, _)| (side, h.clone())));
+            out.workers.extend(self.works_builders(Some(side)));
+            let air = self.x.air.clone();
+            out.workers.extend(self.on(side, |r| air.as_deref().map_or(vec![], |a| r.air_builders(a))));
+        }
+        out.workers.extend(self.x.works.iter().flat_map(|w| w.iter()).flat_map(|p| p.builders.iter().cloned()));
+        out.dumps = self.ledger.axis.dumps.iter().filter(|(h, d)| battlefield(h) && KINDS.into_iter().any(|k| d.get(k) > 0.))
+            .map(|(h, _)| h.clone()).collect();
+        let last = match self.w.scenario.as_str() {
+            "operation-crusader" => 65.,
+            "the-long-retreat" => 110.,
+            "italian-campaign" => 20.,
+            _ => 111.,
+        };
+        let end = self.w.turn == last;
+        for p in v.pieces.values().filter(|p| p.fights()) {
+            let id = || p.id.clone();
+            let limits = self.on(p.side, |r| r.restrictions(std::slice::from_ref(&p.id)));
+            if v.campaign_flights.get(&p.id).is_some_and(|f| f.0 == self.w.turn && f.1 == self.w.stage && !f.2) {
+                out.immobile.push(id());
+                out.pinned.push(id());
+            }
+            let own = Some(p.side) == v.player_a;
+            if pins.contains(&p.id) && !(v.clock.half == "B" && own) {
+                out.pinned.push(id());
+                if v.clock.half == "A" && !own {
+                    out.immobile.push(id());
+                }
+            }
+            if limits.no_move {
+                out.immobile.push(id());
+            }
+            let unit = self.ledger.army(p.side).units.get(&p.id);
+            if unit.is_some_and(|u| u.half) {
+                out.no_entry.push(id());
+            }
+            if unit.is_some_and(|u| u.pasta) {
+                out.pasta.push(id());
+            }
+            if limits.no_excess {
+                out.rationed.push(id());
+            }
+            if limits.no_ammo && !committed.contains(&p.id) {
+                out.unarmed.push(id());
+            }
+            if limits.fuel_shift != 0. {
+                out.no_fuel.push(id());
+            }
+            if limits.defence_multiplier < 1. {
+                out.half_defence.push(id());
+            }
+            if end && p.kind == "combat" && self.on(p.side, |r| r.score_ready(&p.id)) {
+                out.supplied.push(id());
+            }
+        }
+        if end && let Some(pools) = self.x.pools.clone() {
+            let mut unused = |side| {
+                let n = self.on(side, |r| r.score(&pools));
+                ensure(quantity(n) && n <= 1e7, "Invalid unused production points").map(|()| n)
+            };
+            (out.unused_axis, out.unused_cw) = (unused(Side::Axis)?, unused(Side::Cw)?);
+        }
+        Ok(out)
+    }
+}

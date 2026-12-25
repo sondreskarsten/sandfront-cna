@@ -16,6 +16,8 @@ pub struct Choice<S> {
     pub priority: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub section: Option<Cow<'static, str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub piece: Option<String>,
     #[serde(skip)]
     pub run: Option<Act<S>>,
 }
@@ -23,7 +25,7 @@ pub struct Choice<S> {
 impl<S> Choice<S> {
     pub fn new(id: impl Into<String>, title: impl Into<String>, detail: impl Into<String>,
         run: impl FnOnce(&mut Run, &mut S) -> Res<()> + 'static) -> Choice<S> {
-        Choice { id: id.into(), title: title.into(), detail: detail.into(), hex: None, priority: 0., section: None, run: Some(Box::new(run)) }
+        Choice { id: id.into(), title: title.into(), detail: detail.into(), hex: None, priority: 0., section: None, piece: None, run: Some(Box::new(run)) }
     }
     pub fn hex(mut self, hex: &str) -> Self {
         self.hex = Some(hex.into());
@@ -35,6 +37,10 @@ impl<S> Choice<S> {
     }
     pub fn section(mut self, name: impl Into<Cow<'static, str>>) -> Self {
         self.section = Some(name.into());
+        self
+    }
+    pub fn piece(mut self, id: &str) -> Self {
+        self.piece = Some(id.into());
         self
     }
 }

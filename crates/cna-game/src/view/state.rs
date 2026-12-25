@@ -240,6 +240,7 @@ pub fn view_for(
     viewer: Option<Side>,
     open: bool,
 ) -> Result<Value> {
+    let _indexed = state.index_hexes();
     let mut v = serde_json::to_value(state)?;
     let obj = v.as_object_mut().context("state is an object")?;
     obj.remove("log");
