@@ -39,6 +39,7 @@
   import WithdrawalPanel from "./WithdrawalPanel.svelte";
   import Ships from "./Ships.svelte";
   import { marchable } from "./prisoners";
+  import LaneStrip from "./LaneStrip.svelte";
   import StackPanel from "./StackPanel.svelte";
   import Toast from "./Toast.svelte";
   import type {Situation} from "./types"
@@ -952,6 +953,9 @@
             <Reachable {reaches} {from} hovered={hover} {custom} {occupied} part="labels" />
           {/snippet}
         </Map>
+        {#if view.lanes?.length && (view.support?.key==='convoys' || view.lanes.some(r=>r.sailing?.length||r.planned?.length||r.searched||r.cover||r.attacked))}
+          <LaneStrip lanes={view.lanes}/>
+        {/if}
       </main>
       <aside class="side" class:combined={!!view.combined}>
         <div class="panels" bind:this={ordersPanel}>
@@ -1213,6 +1217,7 @@
     flex: 1;
     min-width: 0;
     min-height: 0;
+    position: relative;
   }
   .side {
     width: 340px;
