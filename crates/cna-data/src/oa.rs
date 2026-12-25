@@ -212,6 +212,11 @@ pub struct Unit {
     /// O/A notes govern or for a non-HQ unit.
     #[serde(default)]
     pub organisation: Option<String>,
+    /// An Axis brigade-level HQ whose counter bears an infantry-type
+    /// symbol, a German one also starred on the characteristics chart:
+    /// it may hold anti-tank guns (19.81).
+    #[serde(default)]
+    pub infantry_hq: bool,
     /// The Formation Organisation Chart slots (`units` slugs) this
     /// counter fills on its own, one at a time (R-142).
     #[serde(default)]
@@ -550,12 +555,12 @@ mod tests {
     fn counts_per_nation() {
         let oa = Oa::load_all().unwrap();
         let count = |n| oa.units().filter(|u| u.id.nation() == n).count();
-        assert_eq!(count(Nation::It), 436);
+        assert_eq!(count(Nation::It), 445);
         // With the two LRDG counters (R-147).
         assert_eq!(count(Nation::Cw), 438);
         // With Rommel's own counter (R-135) and Almasy's (R-147).
-        assert_eq!(count(Nation::De), 150);
-        assert_eq!(oa.units().count(), 1024);
+        assert_eq!(count(Nation::De), 158);
+        assert_eq!(oa.units().count(), 1041);
         let raiders: Vec<_> = oa.units().filter_map(|u| u.raider.as_ref()).collect();
         assert_eq!(raiders.len(), 3);
         assert!(

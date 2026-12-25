@@ -579,3 +579,24 @@ test('Combined Graziani offers actual instructors and supports early release in 
     }finally{copy.free()}
   }finally{game.free()}
 })
+
+test('anti-tank guns are offered to an infantry headquarters and to no more than it may hold',()=>{
+  const c=ctx({phase:'replacement'})
+  const hq={id:'hq',side:'axis',nation:'de',kind:'hq',name:'155th Schutzen Regt HQ',abbreviation:'155',id_code:'b',
+    unit_type:'Headquarters',toe:0,location:{hex:'C4807'},weapons:[]}
+  c.view.pieces.hq=hq
+  c.view.gun_room={hq:{least:3,most:6}}
+  const now=(c.turn-1)*3+c.stage
+  c.production.axis.stocks=[{uid:1,id:'de12',n:4,hex:'C4807',ready:now,recipient:'hq'}]
+  const guns=()=>p.options(c).map(x=>x.id).filter(x=>x.startsWith('guns-'))
+  assert.deepEqual(guns(),['guns-de12-hq-4','guns-de12-hq-3'])
+  p.act(c,'guns-de12-hq-4')
+  assert.deepEqual(c.effects,[{kind:'anti-tank-guns',piece:'hq',amount:4,weapon:'5cm'}])
+  assert.equal(c.production.axis.stocks.length,0)
+  c.production.axis.stocks=[{uid:2,id:'de12',n:2,hex:'C4807',ready:now,recipient:'hq'}]
+  assert.deepEqual(guns(),[])
+  c.view.gun_room={hq:{least:1,most:2,weapon:'Pzjg1'}}
+  assert.deepEqual(guns(),[])
+  c.view.gun_room={}
+  assert.deepEqual(guns(),[])
+})

@@ -199,9 +199,14 @@ pub struct Piece {
     pub nation: Option<Nation>,
     /// The ID code on the sheet; none where the sheet prints none.
     pub id_code: Option<String>,
-    /// The unit this one is under: the OA parent, or the unit the set-up
-    /// attached or assigned it to.
+    /// The unit this one is assigned to: the OA parent, or the unit the
+    /// set-up assigned it to.
     pub parent: Option<UnitId>,
+    /// The unit a scenario entry starts this one attached to without
+    /// assigning it (61.3, 62.4, 64.3): it attaches there, not to its own
+    /// parent, while the set-up lasts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host: Option<UnitId>,
     /// The unit this one is attached to, merged into its counter (19.1x):
     /// usually `parent`, and always standing where this one does.
     #[serde(default, skip_serializing_if = "Option::is_none")]

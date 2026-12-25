@@ -132,7 +132,7 @@ mod tests {
     /// the phase: three draws in four come from here, the rest from all.
     fn kinds_for(state: &GameState) -> &'static [u32] {
         match state.clock.phase {
-            Phase::Organisation => &[0, 1, 2, 3, 4, 5, 6, 21, 22, 23, 24, 26, 27, 28, 31],
+            Phase::Organisation => &[0, 1, 2, 3, 4, 5, 6, 21, 22, 23, 24, 26, 27, 28, 31, 39],
             Phase::CwFleet => &[8, 16, 17, 18],
             Phase::ReserveDesignation => &[32, 18],
             Phase::MovementCombat if state.pending.is_none() => &[
@@ -196,7 +196,7 @@ mod tests {
         let unit = other.unit();
         let kind = match pick(rng, kinds_for(state)) {
             Some(k) if !rng.next_u32().is_multiple_of(4) => k,
-            _ => rng.next_u32() % 40,
+            _ => rng.next_u32() % 41,
         };
         Some(match kind {
             0 => Order::Attach {
@@ -332,6 +332,11 @@ mod tests {
                 piece: own,
                 target: hex,
                 points: small(rng),
+            },
+            39 => Order::FormBattleGroup {
+                group: pick(rng, &state.free_battle_groups(data, side))
+                    .unwrap_or_else(|| other.clone()),
+                units: vec![own],
             },
             _ => Order::Unplace { piece: own },
         })

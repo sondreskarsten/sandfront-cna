@@ -43,6 +43,8 @@
   let absorbing: Record<string, { piece: PieceId | null; points: number }> = $state({});
   /** Raiders the side to act may form here, from a unit in this hex (27.13). */
   const formings = $derived((view.raider_formings ?? []).filter((f) => pieces.some((p) => p.id === f.from)));
+  /** The battle group HQ picked for the ticked units (19.7). */
+  let grouping: PieceId | null = $state(null);
   /** Loss orders being rearranged, by unit, before Set sends them. */
   let lossDrafts: Record<string, string[]> = $state({});
   const sideName = (s: string) => (s === "axis" ? "Axis" : "Commonwealth");
@@ -106,6 +108,17 @@
         <input type="number" min="1" value={pick.points} aria-label="Guard points" oninput={(e) => (guarding = { ...pick, points: Number((e.target as HTMLInputElement).value) })} />
         <button type="button" data-order="detail-guards" title="Infantry TOE points become guards, one per five prisoners on the march (28.17, 28.21)" onclick={() => onorder({ "detail-guards": { piece: pick.piece, points: pick.points } })}>Detail</button>
         <button type="button" data-order="release-guards" title="Guards here rejoin the unit (28.22)" onclick={() => onorder({ "release-guards": { piece: pick.piece, points: pick.points } })}>Release</button>
+      </p>
+    {/if}
+    {#if onorder && view.battle_groups?.length && builders.length > 0}
+      {@const group = view.battle_groups.find((g) => g.group === grouping) ?? view.battle_groups[0]}
+      <p class="guarding" data-testid="battle-group-controls">
+        <select aria-label="Battle group" value={group.group} onchange={(e) => (grouping = (e.target as HTMLSelectElement).value)}>
+          {#each view.battle_groups as g (g.group)}
+            <option value={g.group}>{g.name ?? g.group}</option>
+          {/each}
+        </select>
+        <button type="button" data-order="form-battle-group" title="German: four battalions, at most one tank and two infantry, and two companies. Italian: three battalions, at most one tank and two infantry, and one company (19.72, 19.73). 2 CP a unit" onclick={() => onorder({ "form-battle-group": { group: group.group, units: builders } })}>Form with the ticked</button>
       </p>
     {/if}
     {#if onorder && view.clock?.phase === "organisation" && formings.length > 0}

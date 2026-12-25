@@ -17,8 +17,11 @@
   const truckTypes=['light','medium','heavy']
   const army=c=>c.production[c.side]
   const room=(c,p)=>c.view.replacement_room?.[p.id]||0
+  // §§19.8, 19.9. The native engine names the units which may take
+  // anti-tank guns beyond their own points, and how many.
+  const gunRoom=(c,p)=>c.view.gun_room?.[p?.id]
   const active=(c,p)=>p?.side===c.side&&['combat','hq'].includes(p.kind)&&p.location?.hex&&
-    (p.toe>0||p.kind==='combat'&&p.toe===0&&(c.view.replacement_room?.[p.id]??army(c).targets?.[p.id])>0)
+    (p.toe>0||p.kind==='combat'&&p.toe===0&&(c.view.replacement_room?.[p.id]??army(c).targets?.[p.id])>0||!!gunRoom(c,p))
   const own=c=>values(c.view.pieces).filter(p=>active(c,p))
   const at=p=>p.location?.hex
   const emit=(c,m)=>c.emit?.(m)
@@ -320,7 +323,11 @@
       (p.equivalent==='battalion'&&/engineer|pioneer/i.test(text)))return 2
     return 1
   }
-  const fits=(c,p,r)=>compatible(p,r)||recceTarget(c,p,r)||r.kind==='gun'&&p.nation===r.nation&&heavyWeapons(p)
+  function augments(c,p,r){
+    const g=gunRoom(c,p)
+    return !!g&&r.kind==='gun'&&r.stats.class==='anti-tank'&&p.nation===r.nation&&(!g.weapon||g.weapon===matchingWeapon(p,r))
+  }
+  const fits=(c,p,r)=>augments(c,p,r)||compatible(p,r)||recceTarget(c,p,r)||r.kind==='gun'&&p.nation===r.nation&&heavyWeapons(p)
   function chooseRecipient(c,r,h){
     const a=army(c)
     let best=null,rating=-1
@@ -368,10 +375,11 @@
       for(const p of units){
         if(p.id===x.recipient||!fits(c,p,r))continue
         const normal=compatible(p,r),upgradeOnly=!normal&&recceTarget(c,p,r)
-        const wanted=infantryTarget(c,p)&&x.id==='cwInf'?p.toe:upgradeOnly?1:Math.max(1,room(c,p))*conversion(c,p,r)
+        const guns=!normal&&augments(c,p,r)
+        const wanted=guns?gunRoom(c,p).most:infantryTarget(c,p)&&x.id==='cwInf'?p.toe:upgradeOnly?1:Math.max(1,room(c,p))*conversion(c,p,r)
         for(const n of unique([Math.min(wanted,x.n),x.n,1])){
           add('assign-'+x.uid+'-'+p.id+'-'+n,n+' → '+(p.abbreviation||p.name),
-            at(p)+' · '+(upgradeOnly?'recce upgrade':room(c,p)+' TOE below strength')+(at(p)===x.hex?' · same hex':''),()=>{
+            at(p)+' · '+(guns?'anti-tank guns, '+gunRoom(c,p).least+' to '+gunRoom(c,p).most+' points':upgradeOnly?'recce upgrade':room(c,p)+' TOE below strength')+(at(p)===x.hex?' · same hex':''),()=>{
               if(n===x.n){x.recipient=p.id;x.drills=0}
               else{x.n-=n;a.stocks.push({...x,n,uid:++a.serial,recipient:p.id,drills:0})}
               a.menu=null
@@ -403,6 +411,16 @@
             issue(a,id,p,1,now)
             emit(c,p.name+' received one upgraded recce point from '+r.name+'.')
           },0,h)
+        if(augments(c,p,r)){
+          const g=gunRoom(c,p),most=Math.min(g.most,stockAt(a,id,p,now))
+          for(const n of unique([most,g.least]).filter(n=>n>=g.least&&n<=most))
+            add('guns-'+id+'-'+p.id+'-'+n,'Add guns to '+(p.abbreviation||p.name)+' · +'+n,
+              h+' · '+n+' '+r.name+' · '+Math.ceil(n/2)+' CP',()=>{
+                c.effect({kind:'anti-tank-guns',piece:p.id,amount:n,weapon:matchingWeapon(p,r)})
+                issue(a,id,p,n,now)
+                emit(c,(p.abbreviation||p.name)+' received '+n+' points of '+r.name+'.')
+              },0,h)
+        }
         if(!space||!compatible(p,r))continue
         const cost=conversion(c,p,r),extra=r.kind==='infantry'&&heavyWeapons(p)
         const gun=extra?a.stocks.find(x=>x.hex===h&&x.recipient===p.id&&x.ready<=now&&category(x.id)==='gun'&&product(x.id).nation===p.nation):null
@@ -455,6 +473,7 @@
       const receiver=c.view.pieces[lot.recipient]
       if(!receiver||!at(receiver))continue
       const receivers=new Set(targets.filter(p=>p.id===receiver.id&&fits(c,p,r)).map(at))
+      if(augments(c,receiver,r))receivers.add(at(receiver))
       const inf=r.kind==='infantry'
       const carriers=inf?s.trucks.filter(t=>t.hex===h&&!t.attached&&!t.transit&&t.count):[null]
       if(!carriers.length)continue

@@ -15,9 +15,10 @@ use cna_data::scenario::Side;
 use std::collections::BTreeSet;
 
 impl GameState {
-    /// Attaches every unit standing with its parent, on a hex or in a
-    /// box (4.25), among `pieces` and the units assigned to them or, for
-    /// none, every piece; and marks attachment as tracked in this state.
+    /// Attaches every unit standing with the unit its set-up entry starts
+    /// it attached to, else with its parent, on a hex or in a box (4.25),
+    /// among `pieces` and the units under them or, for none, every
+    /// piece; and marks attachment as tracked in this state.
     pub(crate) fn attach_where_stacked(&mut self, pieces: Option<&[PieceId]>) {
         let ids: Vec<PieceId> = match pieces {
             Some(ids) => {
@@ -25,7 +26,12 @@ impl GameState {
                 let under = self
                     .pieces
                     .values()
-                    .filter(|q| q.parent.as_ref().is_some_and(|u| units.contains(u)))
+                    .filter(|q| {
+                        [&q.parent, &q.host]
+                            .into_iter()
+                            .flatten()
+                            .any(|u| units.contains(u))
+                    })
                     .map(|q| q.id.clone());
                 ids.iter().cloned().chain(under).collect()
             }
@@ -33,16 +39,16 @@ impl GameState {
         };
         for id in ids {
             let p = &self.pieces[&id];
-            let Some(parent) = p.parent.clone() else {
+            if !matches!(p.location, Location::Hex(_) | Location::Box(_)) {
                 continue;
-            };
-            let together = matches!(p.location, Location::Hex(_) | Location::Box(_))
-                && self
-                    .pieces
-                    .get(&PieceId::from(&parent))
-                    .is_some_and(|q| q.location == p.location);
-            if together {
-                self.pieces.get_mut(&id).expect("listed").attached_to = Some(parent);
+            }
+            let to = [&p.host, &p.parent].into_iter().flatten().find(|u| {
+                self.pieces
+                    .get(&PieceId::from(*u))
+                    .is_some_and(|q| q.location == p.location)
+            });
+            if let Some(to) = to.cloned() {
+                self.pieces.get_mut(&id).expect("listed").attached_to = Some(to);
             }
         }
         self.attachment_tracked = true;
@@ -202,7 +208,12 @@ impl GameState {
     }
 
     /// `Order::Detach`: `piece` stands on its own again (19.4x).
-    pub(crate) fn detach(&mut self, player: Side, piece: &PieceId) -> Result<Vec<Event>, Illegal> {
+    pub(crate) fn detach(
+        &mut self,
+        data: &Data,
+        player: Side,
+        piece: &PieceId,
+    ) -> Result<Vec<Event>, Illegal> {
         self.reorganising(player)?;
         let Some(on) = self.own_unit(player, piece)?.attached_to.clone() else {
             return Err(Illegal::new("19.4x", format!("{piece} is not attached")));
@@ -215,10 +226,12 @@ impl GameState {
         if self.clock.phase == Phase::MovementCombat {
             self.split.insert(piece.clone(), from.clone());
         }
-        Ok(vec![Event::Detached {
+        let mut events = vec![Event::Detached {
             piece: piece.clone(),
-            from,
-        }])
+            from: from.clone(),
+        }];
+        self.disband_battle_group(data, &from, &mut events);
+        Ok(events)
     }
 }
 
@@ -301,15 +314,45 @@ mod tests {
             })
     }
 
+    /// Every scenario with units attached to a host of another sheet.
+    const HOSTING: [&str; 4] = [
+        "grazianis-offensive",
+        "operation-crusader",
+        "rommels-arrival",
+        "the-last-chance",
+    ];
+
+    /// The units the scenario starts attached to a host they are not
+    /// assigned to, with that host.
+    fn hosted(data: &Data) -> Vec<(crate::piece::PieceId, Option<cna_data::oa::UnitId>)> {
+        [Side::Axis, Side::Cw]
+            .into_iter()
+            .flat_map(|side| &data.scenario.side(side).deployments)
+            .flat_map(|d| &d.units)
+            .flat_map(|e| {
+                let cna_data::scenario::Subject::Unit(head) = &e.subject else {
+                    return Vec::new();
+                };
+                e.attached
+                    .iter()
+                    .map(|a| (crate::piece::PieceId::from(a), Some(head.clone())))
+                    .collect()
+            })
+            .collect()
+    }
+
     #[test]
-    fn set_up_attaches_exactly_the_units_standing_with_their_parent() {
+    fn set_up_attaches_exactly_the_units_standing_with_their_parent_or_host() {
         let data = graziani();
         let state = moving(&data, 3, Side::Axis);
         assert!(state.attachment_tracked);
+        let hosts: std::collections::BTreeMap<_, _> = hosted(&data).into_iter().collect();
         let mut attached = 0;
         let mut apart = 0;
         for p in state.pieces.values() {
-            if with_parent(&state, p) {
+            if let Some(host) = hosts.get(&p.id) {
+                assert_eq!(&p.attached_to, host, "{}", p.id);
+            } else if with_parent(&state, p) {
                 assert_eq!(p.attached_to, p.parent, "{}", p.id);
                 attached += 1;
             } else {
@@ -319,9 +362,44 @@ mod tests {
         }
         assert!(attached > 0 && apart > 0, "{attached} {apart}");
         // Gruppo Maletti's tank battalion, attached in the set-up (4.25).
-        let tanks = &state.pieces[&pid("unit:it:iim-tank-bn")];
+        let tanks = &state.pieces[&pid(TANKS)];
         assert_eq!(tanks.hex(), Some(&hex("C3617")));
         assert!(tanks.attached_to.is_some());
+    }
+
+    #[test]
+    fn a_unit_the_set_up_attaches_keeps_the_parent_its_sheet_gives_it() {
+        // 19.0: attached is not assigned. Every scenario with such units.
+        let mut seen = 0;
+        for slug in HOSTING {
+            let data = Data::load(slug).unwrap();
+            let state = GameState::new(&data, 3).unwrap();
+            for (id, _) in hosted(&data) {
+                let p = &state.pieces[&id];
+                let sheet = data.oa.unit(&id.unit().unwrap()).unwrap();
+                assert_eq!(p.parent, sheet.parent, "{slug}: {id}");
+                seen += 1;
+            }
+        }
+        assert!(seen >= 30, "{seen}");
+    }
+
+    #[test]
+    fn a_host_s_extra_battalion_counts_in_its_row_and_costs_two_to_reattach() {
+        // 19.42, 19.5: II(M) is no part of Maletti, so it fills the row's
+        // one infantry or tank unit and goes back on for 2 CP.
+        let data = graziani();
+        let bn = "unit:it:viii-libyan-bn";
+        let mut state = organising_with(&data, MALETTI, &[bn]);
+        let before = state.pieces[&pid(TANKS)].cp_spent;
+        state
+            .apply(&data, Side::Axis, attach_to(MALETTI, TANKS))
+            .unwrap();
+        assert_eq!(state.pieces[&pid(TANKS)].cp_spent, before + Cp::whole(2));
+        let err = state
+            .apply(&data, Side::Axis, attach_to(MALETTI, bn))
+            .unwrap_err();
+        assert_eq!(err.case, "19.5");
     }
 
     #[test]
@@ -361,7 +439,11 @@ mod tests {
     #[test]
     fn an_older_save_reads_its_stacked_units_as_attached() {
         let data = graziani();
-        let state = moving(&data, 3, Side::Axis);
+        let mut state = moving(&data, 3, Side::Axis);
+        // Older saves gave a unit its host as its parent.
+        for (id, host) in hosted(&data) {
+            state.pieces.get_mut(&id).unwrap().parent = host;
+        }
         let mut json: serde_json::Value = serde_json::from_str(&state.to_json().unwrap()).unwrap();
         json.as_object_mut().unwrap().remove("attachment_tracked");
         for p in json["pieces"].as_object_mut().unwrap().values_mut() {
@@ -374,7 +456,11 @@ mod tests {
     /// Gruppo Maletti at C3617, its HQ and the II M tank battalion
     /// attached to it in the set-up.
     const MALETTI: &str = "unit:it:maletti-div-hq";
+    /// Attached to Maletti as the scenario starts, assigned to the
+    /// Libyan Tank Command's 4th regiment.
     const TANKS: &str = "unit:it:iim-tank-bn";
+    /// Maletti's own.
+    const ARTILLERY: &str = "unit:it:1st-maletti-artillery-bn";
 
     #[test]
     fn a_move_of_a_parent_carries_what_is_attached_to_it() {
@@ -412,7 +498,7 @@ mod tests {
     fn detaching_and_attaching_an_assigned_unit_cost_a_cp_each() {
         let data = graziani();
         let mut state = moving(&data, 3, Side::Axis);
-        let (tanks, hq) = (pid(TANKS), pid(MALETTI));
+        let (tanks, hq) = (pid(ARTILLERY), pid(MALETTI));
         let before = (state.pieces[&tanks].cp_spent, state.pieces[&hq].cp_spent);
         state
             .apply(
@@ -566,7 +652,7 @@ mod tests {
     fn a_unit_in_a_box_detaches_and_attaches_there() {
         let data = graziani();
         let mut state = moving(&data, 3, Side::Axis);
-        let (tanks, hq) = (pid(TANKS), pid(MALETTI));
+        let (tanks, hq) = (pid(ARTILLERY), pid(MALETTI));
         for id in [&tanks, &hq] {
             state.pieces.get_mut(id).unwrap().location =
                 Location::Box(cna_data::scenario::OffMapBox::Tripoli);
@@ -595,7 +681,7 @@ mod tests {
     }
 
     /// Phase C of the set-up state, with `ids` standing alone in `hq`'s
-    /// hex.
+    /// hex, and Maletti's extra tank battalion detached from it.
     fn organising_with(data: &Data, hq: &str, ids: &[&str]) -> GameState {
         let mut state = moving(data, 3, Side::Axis);
         state.clock.phase = crate::clock::Phase::Organisation;
@@ -605,6 +691,7 @@ mod tests {
         for id in ids {
             state.put(&pid(id), at.clone());
         }
+        state.stand_alone(&pid(TANKS));
         state
     }
 

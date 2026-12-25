@@ -20,6 +20,9 @@ impl GameState {
         self.place_tanks_with_units(data);
         self.hold_for_release(data);
         self.allow_set_up_overfills(data);
+        for p in self.pieces.values_mut() {
+            p.host = None;
+        }
         self.advance(data, &mut events);
         events
     }

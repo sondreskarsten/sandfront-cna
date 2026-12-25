@@ -95,7 +95,10 @@ impl GameState {
         if let Some(cpa) = self.riding_cpa(piece) {
             return Some(cpa);
         }
-        let own = piece.cpa.as_ref()?.value?;
+        let own = match self.gun_cpa(piece) {
+            Some(cpa) => cpa,
+            None => piece.cpa.as_ref()?.value?,
+        };
         let mut cpa = own;
         if piece.kind == PieceKind::Hq
             && let Some(unit) = piece.id.unit()

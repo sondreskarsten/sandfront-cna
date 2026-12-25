@@ -537,6 +537,8 @@ mod tests {
         for id in ids {
             state.put(&pid(id), at.clone());
         }
+        // Maletti's extra tank battalion would fill its row (19.5).
+        state.stand_alone(&pid("unit:it:iim-tank-bn"));
         state
     }
 

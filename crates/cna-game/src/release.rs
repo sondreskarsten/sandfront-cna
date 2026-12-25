@@ -123,6 +123,17 @@ impl GameState {
         }
     }
 
+    /// Whether the scenario starts `piece` attached to `host`.
+    fn starts_attached(data: &Data, side: Side, piece: &PieceId, host: &UnitId) -> bool {
+        data.scenario
+            .side(side)
+            .deployments
+            .iter()
+            .flat_map(|d| &d.units)
+            .filter(|e| matches!(&e.subject, cna_data::scenario::Subject::Unit(u) if u == host))
+            .any(|e| e.attached.iter().any(|a| &PieceId::from(a) == piece))
+    }
+
     /// Whether `piece` belongs to the formation headed by `hq`: its own
     /// parent or an OA ancestor of it is `hq`.
     pub(crate) fn in_formation(&self, data: &Data, piece: &PieceId, hq: &UnitId) -> bool {
@@ -313,6 +324,7 @@ impl GameState {
                     id.unit().as_ref() == Some(one)
                         || p.attached_to.as_ref() == Some(one)
                         || p.parent.as_ref() == Some(one)
+                        || Self::starts_attached(data, player, id, one)
                 })
                 .cloned()
                 .collect();

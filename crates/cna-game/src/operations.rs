@@ -8,6 +8,12 @@ use std::collections::BTreeMap;
 pub struct Upgrade {
     pub infantry: bool,
     pub recce: u32,
+    /// Anti-tank points held beyond the unit's own (19.8, 19.9).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub guns: BTreeMap<String,u32>,
+    /// The CPA of an HQ's guns (19.85).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gun_cpa: Option<i32>,
 }
 #[derive(Debug,Clone,Default,PartialEq,Eq,Deserialize,Serialize)]
 #[serde(default)]
@@ -205,7 +211,7 @@ impl GameState {
                 continue
             }
             ensure!(e.piece.as_ref().is_some_and(|id|self.pieces.contains_key(id)), "bad campaign target");
-            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"lose-raider"|"weapon"|"ship"|"replacement"|"motorise"|"airlift"|"airdrop"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"),"unknown effect");
+            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"lose-raider"|"weapon"|"ship"|"replacement"|"anti-tank-guns"|"motorise"|"airlift"|"airdrop"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"),"unknown effect");
         }
         let mut events=Vec::new();
         for e in effects {
@@ -307,7 +313,12 @@ impl GameState {
                 "replacement"=>{
                     let side=self.pieces[&id].side;
                     let weapon=e.weapon.as_deref().unwrap_or("Personnel");
-                    events.extend(self.absorb_points(data,side,&id,weapon,e.amount,true)?);
+                    events.extend(self.absorb_points(data,side,&id,weapon,e.amount,true,false)?);
+                },
+                "anti-tank-guns"=>{
+                    let side=self.pieces[&id].side;
+                    let weapon=e.weapon.as_deref().unwrap_or_default();
+                    events.extend(self.absorb_guns(data,side,&id,weapon,e.amount)?);
                 },
                 "weapon"=>{
                     let mut n=0;

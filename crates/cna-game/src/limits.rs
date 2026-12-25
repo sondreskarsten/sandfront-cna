@@ -29,7 +29,7 @@ enum Kind {
 
 impl GameState {
     /// The pieces attached to `unit`, nested attachments included.
-    fn attached_under(&self, unit: &UnitId) -> Vec<&Piece> {
+    pub(crate) fn attached_under(&self, unit: &UnitId) -> Vec<&Piece> {
         let mut out = Vec::new();
         let mut heads = vec![unit.clone()];
         while let Some(head) = heads.pop() {
@@ -54,6 +54,9 @@ impl GameState {
         piece: &PieceId,
         to: &PieceId,
     ) -> Option<String> {
+        if let Some(why) = self.italians_refusal(data, piece, to) {
+            return Some(why);
+        }
         let substitute = self.substitutes_for(data, to, Some(piece)).contains(piece);
         let carries = piece.unit().is_some_and(|u| {
             self.attached_under(&u)
@@ -139,12 +142,14 @@ impl GameState {
             }
             _ => {}
         }
-        let free = match sheet.and_then(|u| u.echelon) {
-            Some(Echelon::Division | Echelon::Brigade) => {
-                data.max_attachments.free_company_equivalents
-            }
-            _ => 0,
-        };
+        let free = row.free_company_equivalents.unwrap_or(
+            match sheet.and_then(|u| u.echelon) {
+                Some(Echelon::Division | Echelon::Brigade) => {
+                    data.max_attachments.free_company_equivalents
+                }
+                _ => 0,
+            },
+        );
         let companies = extra
             .iter()
             .filter(|q| q.equivalent == Some(Equivalent::Company))
@@ -161,10 +166,18 @@ impl GameState {
                 row.parent
             ));
         }
+        // A battle group's companies are outside its tank and infantry
+        // battalions (19.72), not outside its artillery (sheet note 3).
+        let apart = row.free_company_equivalents.is_some();
         let count = |k: Kind| {
             extra
                 .iter()
                 .filter(|q| self.attachment_kind(data, q) == k)
+                .filter(|q| {
+                    !apart
+                        || k == Kind::Artillery
+                        || q.equivalent != Some(Equivalent::Company)
+                })
                 .count() as u32
         };
         let combined = row.restriction_mode.as_deref() == Some("combined");
@@ -173,6 +186,7 @@ impl GameState {
             let kind = match name.as_str() {
                 "tank" => Kind::Tank,
                 "infantry" => Kind::Infantry,
+                "artillery" => Kind::Artillery,
                 "gun" => Kind::Gun,
                 "recce" => Kind::Recce,
                 _ => continue,
@@ -488,10 +502,12 @@ impl GameState {
                     return false;
                 }
                 let artillery = self.attachment_kind(data, p) == Kind::Artillery;
+                // Guns added to an infantry battalion do not count (19.98).
+                let toe = p.toe - self.augmented_points(p);
                 if artillery {
-                    4 * p.toe < printed
+                    4 * toe < printed
                 } else {
-                    2 * p.toe < printed
+                    2 * toe < printed
                 }
             }
             _ => false,

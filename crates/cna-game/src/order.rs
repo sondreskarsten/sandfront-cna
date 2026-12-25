@@ -105,6 +105,9 @@ pub enum Order {
     /// Phase C or the player's movement segment: `piece` detaches from
     /// the unit it is attached to, a CP each (19.4x).
     Detach { piece: PieceId },
+    /// Phase C, the Axis: `group`'s HQ is formed in the hex of `units`,
+    /// which attach to it (19.7).
+    FormBattleGroup { group: PieceId, units: Vec<PieceId> },
     /// Phase C: the independent `piece`, attached to a parent with a
     /// free slot it fills, becomes assigned to that parent (19.2x).
     Reassign { piece: PieceId },

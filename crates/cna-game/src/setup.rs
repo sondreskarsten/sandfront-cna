@@ -18,7 +18,7 @@ use anyhow::{Context, Result, bail};
 use cna_data::characteristics::{Characteristics, Equivalent, Rating, Row};
 use cna_data::cp::Cp;
 use cna_data::map::Map;
-use cna_data::oa::{Arrival, Nation, Oa, ToeMark, Unit, UnitId};
+use cna_data::oa::{Arrival, Echelon, Nation, Oa, ToeMark, Unit, UnitId};
 use cna_data::scenario::{
     Locator, Placement, Scenario, Side, Subject, SupplyKind, TruckClass, Trucks, UnitEntry,
 };
@@ -117,6 +117,7 @@ pub fn expand(
                         bail!("{}: placed twice (R-094)", m.id);
                     }
                     let mut piece = piece(side, unit, m.parent, e, chars, oa, location.clone());
+                    piece.host = m.host;
                     if d.placement.apart.is_some() {
                         piece.entry = Some(Entry {
                             block: blocks,
@@ -234,6 +235,7 @@ pub(crate) fn supply_piece(
         nation: None,
         id_code: None,
         parent: None,
+        host: None,
         attached_to: None,
         substitute: false,
         hidden: false,
@@ -273,6 +275,7 @@ pub(crate) fn supply_piece(
 struct Member {
     id: UnitId,
     parent: Option<UnitId>,
+    host: Option<UnitId>,
 }
 
 /// The sheet subtree under `head`, less members whose own arrival is
@@ -284,6 +287,7 @@ fn subtree(head: &UnitId, oa: &Oa, start: GameTime, out: &mut Vec<Member>) -> Re
     out.push(Member {
         id: head.clone(),
         parent: unit.parent.clone(),
+        host: None,
     });
     let mut stack: Vec<&UnitId> = oa.children(head).iter().rev().collect();
     while let Some(id) = stack.pop() {
@@ -296,6 +300,7 @@ fn subtree(head: &UnitId, oa: &Oa, start: GameTime, out: &mut Vec<Member>) -> Re
         out.push(Member {
             id: id.clone(),
             parent: u.parent.clone(),
+            host: None,
         });
         stack.extend(oa.children(id).iter().rev());
     }
@@ -387,6 +392,7 @@ fn members(
                 out.push(Member {
                     id: u.id.clone(),
                     parent: u.parent.clone(),
+                    host: None,
                 });
             }
             None
@@ -399,6 +405,7 @@ fn members(
                 out.push(Member {
                     id: u.clone(),
                     parent: unit.parent.clone(),
+                    host: None,
                 });
             } else if let Some(list) = &e.consists_of {
                 subtree(u, oa, start, &mut out)?;
@@ -409,6 +416,7 @@ fn members(
                     out.push(Member {
                         id: x.clone(),
                         parent: Some(u.clone()),
+                        host: None,
                     });
                 }
             } else {
@@ -431,6 +439,7 @@ fn members(
                 full.push(Member {
                     id: u.id.clone(),
                     parent: None,
+                    host: None,
                 });
             }
         }
@@ -462,10 +471,17 @@ fn members(
         }
     }
     out.retain(|m| Some(&m.id) == head.as_ref() || !named.contains(&m.id));
-    for a in e.attached.iter().chain(&e.assigned) {
+    let attached = e.attached.iter().map(|a| (a, false));
+    for (a, assigned) in attached.chain(e.assigned.iter().map(|a| (a, true))) {
         let mut added = Vec::new();
         subtree(a, oa, start, &mut added)?;
-        added[0].parent = head.clone();
+        // An attached unit keeps the parent its sheet gives it; only an
+        // assigned one changes parent (19.0, 19.42).
+        if assigned {
+            added[0].parent = head.clone();
+        } else {
+            added[0].host = head.clone();
+        }
         for m in added {
             if !out.iter().any(|x| x.id == m.id) {
                 out.push(m);
@@ -504,7 +520,7 @@ fn piece(
             PieceKind::Commander
         } else if unit.raider.is_some() {
             PieceKind::Raider
-        } else if equivalent == Some(Equivalent::Hq) {
+        } else if equivalent == Some(Equivalent::Hq) || unit.echelon == Some(Echelon::BattleGroup) {
             PieceKind::Hq
         } else {
             PieceKind::Combat
@@ -512,6 +528,7 @@ fn piece(
         nation: Some(unit.id.nation()),
         id_code: unit.id_code.clone(),
         parent,
+        host: None,
         attached_to: None,
         substitute: false,
         // A raider starts off the map in 27.31's sense, formed (R-147).
@@ -1094,17 +1111,19 @@ mod tests {
     }
 
     #[test]
-    fn attached_units_are_under_the_entry() {
+    fn attached_units_stand_with_the_entry_under_their_own_parent() {
         let f = graziani();
         let bn = f.piece("unit:it:im-tank-bn");
         assert_eq!(bn.location, Location::Hex(hex("C4218")));
-        assert_eq!(bn.parent, Some(uid("unit:it:1st-ccnn-div-hq")));
+        assert_eq!(bn.host, Some(uid("unit:it:1st-ccnn-div-hq")));
+        assert_eq!(bn.parent, Some(uid("unit:it:aresca-1st-regt-hq")));
         let essex = f.piece("unit:cw:1-essex");
         assert_eq!(essex.location, Location::Hex(hex("D3714")));
         assert_eq!(
-            essex.parent,
+            essex.host,
             Some(uid("unit:cw:selby-force-the-matruh-garrison"))
         );
+        assert_eq!(essex.parent, Some(uid("unit:cw:23rd-infantry-bde-hq")));
     }
 
     #[test]

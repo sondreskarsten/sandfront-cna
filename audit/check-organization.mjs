@@ -62,7 +62,7 @@ try {
   assert.ok(formation.every(q => q.location.hex === 'C4218'))
   assert.deepEqual(formation.filter(q => q.kind === 'hq').map(q => q.toe), [1,1,1])
   const tank = p['unit:it:im-tank-bn']
-  assert.deepEqual([tank.parent,tank.attached_to,tank.toe], [div,div,7])
+  assert.deepEqual([tank.parent,tank.attached_to,tank.toe], ['unit:it:aresca-1st-regt-hq',div,7])
   const bn = p['unit:it:129th-infantry-bn']
   assert.deepEqual([bn.id_code,bn.toe,bn.cpa,bn.attached_to], ['x',5,'10',leg])
   for (const id of ['unit:cw:4-rha','unit:cw:1-rtr']) {

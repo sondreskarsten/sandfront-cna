@@ -276,6 +276,19 @@ pub fn view_for(
     if !formings.is_empty() {
         obj.insert("raider_formings".into(), json!(formings));
     }
+    // The battle group HQs the viewer may form (19.7).
+    let groups: Vec<Value> = viewer
+        .map(|side| state.free_battle_groups(data, side))
+        .unwrap_or_default()
+        .into_iter()
+        .map(|id| {
+            let name = id.unit().and_then(|u| data.oa.unit(&u)).map(|u| &u.name);
+            json!({"group": id, "name": name})
+        })
+        .collect();
+    if !groups.is_empty() {
+        obj.insert("battle_groups".into(), json!(groups));
+    }
     // Phase C: the viewer's historical shifts of parent dated this
     // month (19.24).
     let shifts: Vec<Value> = viewer
