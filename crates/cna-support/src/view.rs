@@ -18,6 +18,7 @@ fn or_default<'de, D: Deserializer<'de>, T: Deserialize<'de> + Default>(d: D) ->
 enum Place {
     Hex { hex: String },
     Port { port: String },
+    Box { r#box: String },
     Other(IgnoredAny),
 }
 
@@ -134,6 +135,17 @@ impl Piece {
     pub fn port(&self) -> Option<&str> {
         match &self.location {
             Some(Place::Port { port }) => Some(port),
+            _ => None,
+        }
+    }
+    /// The supply dump of the off-map box it stands in (8.88).
+    pub fn depot(&self) -> Option<&'static str> {
+        match &self.location {
+            Some(Place::Box { r#box }) if self.kind == "combat" || self.kind == "hq" => match r#box.as_str() {
+                "tripoli" => Some("Tripoli"),
+                "tunisia" => Some("Tunisia"),
+                _ => None,
+            },
             _ => None,
         }
     }
@@ -480,6 +492,21 @@ impl View {
                 Some(list) => list.push(p),
                 None => {
                     out.insert(p.at().into(), vec![p]);
+                }
+            }
+        }
+        out
+    }
+    /// The stacks on the map and the units in the Tripoli and Tunisia boxes.
+    pub fn messes(&self, side: Side) -> Dict<Vec<&Piece>> {
+        let mut out = self.stacks(side);
+        for p in self.pieces.values().filter(|p| p.side == side) {
+            if let Some(h) = p.depot() {
+                match out.get_mut(h) {
+                    Some(list) => list.push(p),
+                    None => {
+                        out.insert(h.into(), vec![p]);
+                    }
                 }
             }
         }

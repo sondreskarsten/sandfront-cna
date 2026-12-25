@@ -83,7 +83,7 @@ test('A storm blocks departure and arrival, sand also disrupts 20% of fitted air
   assert.throws(()=>air.act(c,'sector.C4021'))
 })
 
-test('The 1979 early Commonwealth correction, range and one strategic assignment per turn are enforced',()=>{
+test('The 1979 early Commonwealth correction, range and one flight per plane and turn are enforced',()=>{
   const c=game()
   c.side='cw'
   assert.equal(air.convoyPlanes(c).length,0,'41.0: only squadrons set aside fly strategic missions')
@@ -95,6 +95,9 @@ test('The 1979 early Commonwealth correction, range and one strategic assignment
   assert.equal(bomber.quantity,12)
   assert.throws(()=>air.flyConvoy(c,bomber.id,13))
   air.flyConvoy(c,bomber.id,5,2)
+  assert.equal(air.convoyPlanes(c).find(o=>o.id===bomber.id).quantity,7,'39.16: the rest of the squadron may take another lane')
+  assert.throws(()=>air.flyConvoy(c,bomber.id,8))
+  air.flyConvoy(c,bomber.id,7)
   assert.ok(!air.convoyPlanes(c).some(o=>o.id===bomber.id))
   assert.throws(()=>air.flyConvoy(c,bomber.id,1))
   put(c,'axis','axis','C4020')

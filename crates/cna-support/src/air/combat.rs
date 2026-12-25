@@ -537,6 +537,7 @@ impl<'a> Run<'a> {
                 _ => false,
             }).ok_or("No matching aircraft configuration")?;
             let q = &mut a.squadrons[i];
+            q.flown.set(count + if q.strategic == turn { q.flown.num() } else { 0. });
             q.strategic = turn;
             Self::expend(q, fit, count, losses, mission == "bomb");
             a.sorties += count;

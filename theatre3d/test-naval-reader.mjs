@@ -64,7 +64,7 @@ try{
   assert.equal(read().metrics[3].ratio,0.25)
   assert.equal(read().metrics[2].level,'empty')
 
-  for(let i=0;i<24;i++)act(fleet)
+  for(let i=0;i<10;i++)act(fleet)
   // The native CW fleet exists while an Axis arrivals order is in progress.
   const arrivals=inspect(fleet)
   assert.ok(arrivals.view.station_options)
@@ -106,7 +106,7 @@ try{
   const opening=inspect(coastal)
   assert.equal(opening.rows.length,4)
   assert.ok(opening.rows.every(r=>r.hex===null&&r.location==='Tripoli'&&r.variant==='none'))
-  for(let i=0;i<58;i++)act(coastal)
+  for(let i=0;i<59;i++)act(coastal)
   for(const campaign of ['ship-A','embark-A-ammo-250','sail-A-A2703'])act(coastal,{campaign})
   const load=inspect(coastal).rows[0]
   assert.equal(load.hex,'A2703')

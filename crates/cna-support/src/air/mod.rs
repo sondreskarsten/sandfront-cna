@@ -483,7 +483,7 @@ impl<'a> Run<'a> {
         let a = air.wing(side);
         let turn = self.w.turn;
         let Some(b) = a.station(q).filter(|b| b.open()) else { return false };
-        if a.crew_works(q) || q.qty == 0. || q.rebased.get() == Some(&self.clock()) || q.strategic == turn
+        if a.crew_works(q) || q.qty == 0. || q.rebased.get() == Some(&self.clock()) || !strategic && q.strategic == turn
             || q.prize.get().is_some_and(|&from| from > turn)
             || strategic && q.tactical == turn
         {
@@ -504,7 +504,10 @@ impl<'a> Run<'a> {
             && a.squadrons.iter().filter(|x| x.base == q.base && x.flying != 0. && a.station_slot(x) == slot).count() as f64 >= b.capacity)
     }
     pub fn aircraft_ready(&self, air: &Air, q: &Squadron) -> f64 {
-        let n = (q.ready.min(q.fuelled).min(q.armed).min(limits(&q.nation, self.w.turn)[0]) - q.flying).max(0.);
+        // A squadron may split over targets (39.16), its limit of ready planes
+        // holds for all its strategic flights of the game-turn.
+        let flown = if q.strategic == self.w.turn { q.flown.num() } else { 0. };
+        let n = (q.ready.min(q.fuelled).min(q.armed).min(limits(&q.nation, self.w.turn)[0] - flown) - q.flying).max(0.);
         if maltese(&q.base) && let Some(b) = air.cw.bases.get(&q.base) {
             return n.min((b.capacity * 18. - air.cw.flying_from(&q.base)).max(0.));
         }

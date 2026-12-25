@@ -1302,3 +1302,35 @@ test('§§62.5 and 63.73 historical water lines are active raid targets in the c
     assert.ok(L.validate(persisted.logistics))
   }
 })
+
+test('§51.23 puts only as many units on half rations as the shortage takes',()=>{
+  const run=stores=>{
+    const c=mock([infantry('one'),infantry('two','C3919',{toe:6})])
+    c.logistics.axis.dumps.C3919={...empty(),stores}
+    L.begin(c)
+    const offered=L.options(c).some(x=>x.id==='half-C3919')
+    if(offered)L.act(c,'half-C3919')
+    L.finish(c)
+    const {one,two}=c.logistics.axis.units
+    return {offered,half:[one.half===true,two.half===true],short:[one.short,two.short],left:c.logistics.axis.dumps.C3919.stores}
+  }
+  assert.deepEqual(run(40),{offered:false,half:[false,false],short:[0,0],left:0})
+  assert.deepEqual(run(39),{offered:true,half:[true,false],short:[0,0],left:7})
+  assert.deepEqual(run(31),{offered:true,half:[false,true],short:[0,0],left:3})
+  assert.deepEqual(run(20),{offered:true,half:[true,true],short:[0,0],left:0})
+})
+
+test('§§8.88 and 51.11 units in the Tripoli box eat from its dump and go short without it',()=>{
+  const c=mock([infantry('unit','',{location:{box:'tripoli'}})])
+  c.logistics.axis.dumps.Tripoli={...empty(),stores:20}
+  end(c)
+  assert.equal(c.logistics.axis.dumps.Tripoli.stores,4)
+  assert.equal(c.logistics.axis.units.unit.short,0)
+  c.turn=2;end(c)
+  assert.equal(c.logistics.axis.units.unit.short,1)
+  assert.deepEqual(c.changes.map(x=>[x.effect??x.kind,x.piece??x.id]),[['cohesion','unit']])
+  c.logistics.axis.dumps.Tripoli.stores=8;c.turn=3
+  L.begin(c);choose(c,'half-Tripoli');L.finish(c)
+  assert.equal(c.logistics.axis.units.unit.short,0)
+  assert.equal(c.logistics.axis.dumps.Tripoli.stores,0)
+})
