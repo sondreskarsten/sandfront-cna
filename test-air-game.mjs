@@ -847,6 +847,53 @@ test('Against twelve hostile CAP a slower bomber needs three fighters, who canno
   }
 })
 
+test('Two defensive patrols that avoid combat cancel the missions over the hex (45.14)',()=>{
+  for(const both of [true,false]){
+    const c=game(1,undefined,6)
+    put(c,'troops','cw','C4021')
+    flight(c,'C4021','pin',o=>o.id.startsWith('A16.'))
+    flight(c,'C4021','escort',o=>o.id.startsWith('A7.'))
+    air.act(c,'recall.1')
+    air.act(c,'abort.contact.9')
+    finish(c,'axis');c.side='cw'
+    flight(c,'C4021','escort',o=>o.id.startsWith('C9.'))
+    if(both){
+      air.act(c,'recall.0')
+      air.act(c,ids(c).find(id=>id.startsWith('abort.contact.')))
+    }
+    finish(c,'cw')
+    assert.equal(c.logs.some(x=>x.includes('§45.14')),both)
+    assert.equal(c.logs.some(x=>x.includes('bomb points')),!both)
+    assert.ok(air.validate(c.air))
+  }
+})
+
+test('A target class, dropped tanks and held flak fire are sealed orders of their owner (41.31, 45.7, 46.27)',()=>{
+  const c=game(1,undefined,6)
+  put(c,'troops','cw','C4021')
+  flight(c,'C4021','pin',o=>o.id.startsWith('A16.'))
+  assert.deepEqual(ids(c).filter(id=>id.startsWith('aim.')),['aim.0.infantry','aim.0.armor','aim.0.gun'])
+  air.act(c,'aim.0.gun')
+  assert.equal(c.air.axis.orders[0].aim,'gun')
+  assert.ok(!ids(c).includes('aim.0.gun'))
+  c.air=JSON.parse(JSON.stringify(c.air))
+  assert.ok(air.validate(c.air))
+  const forged=structuredClone(c.air)
+  forged.axis.orders[0].aim='fleet'
+  assert.throws(()=>air.validate(forged))
+  forged.axis.orders[0].aim='gun'
+  forged.axis.orders[0].jettison=true
+  assert.throws(()=>air.validate(forged))
+  put(c,'guns','axis','C4030')
+  Object.assign(c.view.pieces.guns,{nation:'de',unit_type:'Heavy Anti-air Bn-Eq',weapons:[{weapon:'88mm',points:4}],toe:4})
+  air.act(c,'aa.hold')
+  assert.ok(c.air.axis.holdFire&&ids(c).includes('aa.fire'))
+  finish(c,'axis');c.side='cw'
+  assert.ok(!ids(c).some(id=>id.startsWith('aim.')||id==='aa.fire'))
+  finish(c,'cw')
+  assert.ok(!c.air.axis.holdFire)
+})
+
 test('A partial cargo recall returns stores to origin and lands only the balance',()=>{
   const c=game()
   inventory(c)

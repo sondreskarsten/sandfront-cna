@@ -4,7 +4,7 @@ air,3:52:23,Conflict,not a fault,42.27,The program follows the printed chart.
 air,3:53:51,Conflict,fixed,40.3,A scramble without an enemy in reach stays on the ground and costs nothing.
 air,3:54:10,Conflict,not a fault,40.4,The creator corrects the sign.
 air,3:57:47,Missing,open,37.1,Missions are resolved at once; no shared board of plane types.
-air,4:03:48,Missing,open,45.1,Defending models are not shown before pairing.
+air,4:03:48,Missing,fixed,45.1,"The log names the types of both sides before a combat; the pairing itself is automatic."
 air,4:12:01,Conflict,not a fault,45.4,The aircraft chart gives 3 and 25.
 air,4:15:01,Conflict,not a fault,45.4,The chart threshold holds; the example gives the same.
 air,4:17:08,Missing,not a fault,46.0,Groups are attacked apart and in any order; the order changes no result.
