@@ -20,6 +20,14 @@ describe("prisoners in a hex", () => {
   });
 });
 
+describe("prisoners just taken", () => {
+  it("may be placed at once, whatever the phase (28.12)", () => {
+    const taken = { ...view, clock: { ...view.clock, phase: "movement-combat" }, fresh_prisoners: { axis: { C4120: 3 } } } as View;
+    expect(marchable(taken)).toEqual([{ hex: "C4120", points: 3 }]);
+    expect(marchable({ ...taken, to_act: "cw" })).toEqual([]);
+  });
+});
+
 describe("prisoners that may march", () => {
   it("are the side to act's, in its truck convoy phase, not yet marched in (28.13)", () => {
     expect(marchable(view)).toEqual([{ hex: "C4021", points: 12 }]);

@@ -17,6 +17,32 @@ use cna_data::oa::{Nation, ToeEntry, UnitId};
 use cna_data::scenario::Side;
 use cna_rules::movement::Weather;
 
+/// The vehicles one roll covers (22.14): all of the Commonwealth's, but
+/// the Axis repairs German and Italian ones separately.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Lot {
+    All,
+    German,
+    Italian,
+}
+
+impl Lot {
+    pub(crate) fn of(side: Side) -> &'static [Lot] {
+        match side {
+            Side::Cw => &[Lot::All],
+            Side::Axis => &[Lot::German, Lot::Italian],
+        }
+    }
+
+    pub(crate) fn holds(self, wreck: &crate::breakdown::Wreck) -> bool {
+        match self {
+            Lot::All => true,
+            Lot::German => wreck.nation == Some(Nation::De),
+            Lot::Italian => wreck.nation != Some(Nation::De),
+        }
+    }
+}
+
 /// Points `take_wrecks` took from one wreck.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Taken {
@@ -144,7 +170,8 @@ impl GameState {
     }
 
     /// `Order::Repair`: one field roll for the phasing player's `weapon`
-    /// in `hex` (22.2x). With abstract supply each point attempted costs
+    /// in `hex` (22.2x), for the Axis one for the German and one for the
+    /// Italian vehicles (22.14). With abstract supply each point attempted costs
     /// a fuel from `fuel_from` (else the first in range), paid before the
     /// roll; only paid points are attempted.
     pub(crate) fn field_repair(
@@ -175,15 +202,19 @@ impl GameState {
                 format!("{weapon} at {hex} has had its roll this phase"),
             ));
         }
-        let points: u32 = self
-            .broken_down
-            .get(hex)
-            .into_iter()
-            .flatten()
-            .filter(|w| w.side == player && w.weapon == weapon)
-            .map(|w| w.points - w.towed)
-            .sum();
-        if points == 0 {
+        let lots: Vec<(Lot, u32)> = Lot::of(player)
+            .iter()
+            .map(|lot| {
+                let wrecks = self.broken_down.get(hex).into_iter().flatten();
+                let points = wrecks
+                    .filter(|w| w.side == player && w.weapon == weapon && lot.holds(w))
+                    .map(|w| w.points - w.towed)
+                    .sum();
+                (*lot, points)
+            })
+            .filter(|(_, points)| *points > 0)
+            .collect();
+        if lots.is_empty() {
             return Err(Illegal::new(
                 "22.21",
                 format!("no broken-down {weapon} of yours at {hex}"),
@@ -192,35 +223,44 @@ impl GameState {
         if let Some(u) = unit {
             self.wreck_owner_bar(hex, player, weapon, u, false)?;
         }
-        let (attempted, paid_by) = self.pay_repair_fuel(data, player, hex, points, fuel_from)?;
-        self.field_rolled.insert(key);
-        let die = self.rng.d6();
-        // A tank squadron in the hex takes one off (22.62, 22.7).
-        let less = u8::from(self.workshop_works(data, player, hex, weapon, false));
-        let row = data
-            .vehicle_repair
-            .row(die - less)
-            .expect("vehicle-repair.json has a row for every d6 roll");
         // Recce units' wrecks go by their class (R-125): armoured cars and
         // armoured recce, and trucks, as points; anything else is a tank
         // or gun model, as a percentage (22.8).
         let field =
             |n: Option<u32>| n.expect("vehicle-repair.json has a field column for every d6 roll");
-        let repaired = match weapon {
-            "armoured-car" | "armoured-recce" => field(row.field_armoured_car).min(attempted),
-            "truck" => field(row.field_truck).min(attempted),
-            _ => cna_rules::breakdown::losses(attempted, field(row.field_tank_percent)),
-        };
-        let taken = self.take_wrecks(hex, player, weapon, repaired, false, unit);
-        self.credit_repaired(data, player, hex, weapon, taken);
-        Ok(vec![Event::FieldRepaired {
-            hex: hex.clone(),
-            weapon: weapon.to_string(),
-            attempted,
-            die,
-            repaired,
-            fuel_from: paid_by,
-        }])
+        let mut events = Vec::new();
+        for (lot, points) in lots {
+            let (attempted, paid_by) =
+                match self.pay_repair_fuel(data, player, hex, points, fuel_from) {
+                    Ok(paid) => paid,
+                    Err(_) if !events.is_empty() => break,
+                    Err(e) => return Err(e),
+                };
+            self.field_rolled.insert(key.clone());
+            let die = self.rng.d6();
+            // A tank squadron in the hex takes one off (22.62, 22.7).
+            let less = u8::from(self.workshop_works(data, player, hex, weapon, false));
+            let row = data
+                .vehicle_repair
+                .row(die - less)
+                .expect("vehicle-repair.json has a row for every d6 roll");
+            let repaired = match weapon {
+                "armoured-car" | "armoured-recce" => field(row.field_armoured_car).min(attempted),
+                "truck" => field(row.field_truck).min(attempted),
+                _ => cna_rules::breakdown::losses(attempted, field(row.field_tank_percent)),
+            };
+            let taken = self.take_wrecks(hex, player, weapon, lot, repaired, false, unit);
+            self.credit_repaired(data, player, hex, weapon, taken);
+            events.push(Event::FieldRepaired {
+                hex: hex.clone(),
+                weapon: weapon.to_string(),
+                attempted,
+                die,
+                repaired,
+                fuel_from: paid_by,
+            });
+        }
+        Ok(events)
     }
 
     /// Pays a fuel a point for up to `points` attempted at `hex` under
@@ -376,16 +416,18 @@ impl GameState {
         Ok(())
     }
 
-    /// Removes `n` of `side`'s broken-down `weapon` points from `hex`
+    /// Removes `n` of `side`'s broken-down `weapon` points of `lot` from `hex`
     /// (only those that began the OpStage there if `settled_only`),
     /// `first`'s wrecks before the rest, which go in the order held;
     /// drops emptied entries and an emptied hex. Returns how many it
     /// took from each wreck, with the wreck's unit and nation.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn take_wrecks(
         &mut self,
         hex: &HexId,
         side: Side,
         weapon: &str,
+        lot: Lot,
         mut n: u32,
         settled_only: bool,
         first: Option<&UnitId>,
@@ -396,7 +438,7 @@ impl GameState {
         };
         let (mut ahead, behind): (Vec<_>, Vec<_>) = wrecks
             .iter_mut()
-            .filter(|w| w.side == side && w.weapon == weapon)
+            .filter(|w| w.side == side && w.weapon == weapon && lot.holds(w))
             .partition(|w| first.is_some() && w.unit.as_ref() == first);
         ahead.extend(behind);
         for w in ahead {
@@ -556,6 +598,57 @@ mod tests {
             "the first unit untouched"
         );
         assert_eq!(held_for(&state, &hex, &first), 4);
+    }
+
+    #[test]
+    fn the_axis_repairs_german_and_italian_trucks_on_a_roll_each_22_14() {
+        let data = Data::load("grazianis-offensive").unwrap();
+        let mut modules = Modules::ALL;
+        modules.abstract_supply = false;
+        let (mut state, hex) = at_repair(&data, modules);
+        let wreck = |nation| Wreck {
+            side: Side::Axis,
+            nation: Some(nation),
+            weapon: "truck".into(),
+            points: 4,
+            this_stage: 0,
+            towed: 0,
+            unit: None,
+        };
+        state.broken_down.insert(
+            hex.clone(),
+            vec![wreck(Nation::It), wreck(Nation::De)],
+        );
+        let order = Order::Repair {
+            hex: hex.clone(),
+            weapon: "truck".into(),
+            fuel_from: None,
+            unit: None,
+        };
+        let events = state.apply(&data, Side::Axis, order).unwrap();
+        let tried: Vec<u32> = events
+            .iter()
+            .filter_map(|e| match e {
+                Event::FieldRepaired { attempted, .. } => Some(*attempted),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(tried, [4, 4]);
+        let left = |nation| {
+            state.broken_down[&hex]
+                .iter()
+                .filter(|w| w.nation == Some(nation))
+                .map(|w| w.points)
+                .sum::<u32>()
+        };
+        let repaired: Vec<u32> = events
+            .iter()
+            .filter_map(|e| match e {
+                Event::FieldRepaired { repaired, .. } => Some(*repaired),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(repaired, [4 - left(Nation::De), 4 - left(Nation::It)]);
     }
 
     #[test]

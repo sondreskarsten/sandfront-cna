@@ -2,7 +2,7 @@
 //! assaults in the phasing player's order; the must-attack rule (10.3x)
 //! as the step ends.
 
-use super::cp::{BAD_ATTACK_REFUND, NON_PHASING_CEILING, PHASING_CEILING, assault_cp};
+use super::cp::{BAD_ATTACK_REFUND, NON_PHASING_CEILING, PHASING_CEILING, PROBE_CP};
 use super::losses::Share;
 use super::strength::{Class, Kind, Part};
 use super::terrain::{all_crossing_shift, down_escarpment, hexside_shift};
@@ -10,7 +10,7 @@ use super::{AssaultRecord, RetreatReason};
 use crate::clock::Segment;
 use crate::data::Data;
 use crate::event::{AssaultRoll, Event, Illegal};
-use crate::order::Allocation;
+use crate::order::{Allocation, Assignment};
 use crate::piece::{Piece, PieceId, PieceKind};
 use crate::state::{GameState, Pending};
 use cna_data::characteristics::Equivalent;
@@ -56,6 +56,29 @@ const DISORGANISING_DP: u32 = 3;
 /// The loss at which defenders with parenthesised ratings alone, swept
 /// by three times their raw points, are captured to the last (15.18).
 const SWEPT_PCT: u8 = 20;
+
+/// `lost` shared over the hexes in proportion to the points each
+/// `sent`, the odd points to the largest remainders (15.83e).
+fn in_proportion(lost: u32, sent: &BTreeMap<HexId, u32>) -> Vec<(HexId, u32)> {
+    let total: u32 = sent.values().sum();
+    if total == 0 {
+        return Vec::new();
+    }
+    let mut shares: Vec<(HexId, u32, u32)> = sent
+        .iter()
+        .map(|(h, n)| (h.clone(), lost * n / total, lost * n % total))
+        .collect();
+    let mut odd = lost - shares.iter().map(|(_, n, _)| n).sum::<u32>();
+    shares.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.0.cmp(&b.0)));
+    for share in &mut shares {
+        if odd == 0 {
+            break;
+        }
+        share.1 += 1;
+        odd -= 1;
+    }
+    shares.into_iter().map(|(h, n, _)| (h, n)).collect()
+}
 
 /// The parts `points` of a piece's TOE draw on, in order.
 fn allocated(parts: &[Part], points: u32) -> Vec<(Part, u32)> {
@@ -736,26 +759,70 @@ impl GameState {
         self.retreat_lone_rommel(target, 0, from, events);
     }
 
-    /// The 50 % rule (15.9x), applied as the assignments are revealed and
-    /// before anti-armour fire: a phasing unit none of whose assaults
-    /// takes half the TOE points it has now probes with all of them.
-    pub(super) fn record_probes(&mut self, phasing: Side) {
-        let mut probing = BTreeSet::new();
-        for a in self.combat.assignments.get(&phasing).into_iter().flatten() {
-            if a.close_assault.is_empty() {
+    /// The hexes `assignments` probe (15.25): the units that assault a
+    /// hex commit under half of their TOE points, whichever hexes the
+    /// points go to and to anti-armour fire as well: an assault is both
+    /// (3.1).
+    pub(crate) fn probed(&self, assignments: &[Assignment]) -> BTreeSet<HexId> {
+        let mut strength: BTreeMap<&HexId, (u32, u32)> = BTreeMap::new();
+        for a in assignments {
+            let Some(p) = self.pieces.get(&a.piece) else {
                 continue;
-            }
-            let most = a
+            };
+            let committed = a
                 .close_assault
                 .iter()
-                .map(|al| al.points)
-                .max()
-                .unwrap_or(0);
-            if most * 2 < self.pieces[&a.piece].toe {
-                probing.insert(a.piece.clone());
+                .chain(&a.anti_armour)
+                .fold(0u32, |n, al| n.saturating_add(al.points));
+            for h in a
+                .close_assault
+                .iter()
+                .filter_map(|al| al.target.as_ref())
+                .collect::<BTreeSet<_>>()
+            {
+                let e = strength.entry(h).or_default();
+                e.0 = e.0.saturating_add(committed);
+                e.1 += p.toe;
             }
         }
-        self.combat.probing = probing;
+        strength
+            .into_iter()
+            .filter(|(_, (committed, toe))| committed.saturating_mul(2) < *toe)
+            .map(|(h, _)| h.clone())
+            .collect()
+    }
+
+    /// The 50 % rule (15.25, 15.9x), applied as the assignments are
+    /// revealed and before anti-armour fire.
+    pub(super) fn record_probes(&mut self, phasing: Side) {
+        let assignments = self
+            .combat
+            .assignments
+            .get(&phasing)
+            .cloned()
+            .unwrap_or_default();
+        self.combat.probed = self.probed(&assignments);
+        self.record_probing(phasing);
+    }
+
+    /// The phasing units whose assaults are all probes.
+    fn record_probing(&mut self, phasing: Side) {
+        self.combat.probing = self
+            .combat
+            .assignments
+            .get(&phasing)
+            .into_iter()
+            .flatten()
+            .filter(|a| {
+                !a.close_assault.is_empty()
+                    && a.close_assault.iter().all(|al| {
+                        al.target
+                            .as_ref()
+                            .is_some_and(|h| self.combat.probed.contains(h))
+                    })
+            })
+            .map(|a| a.piece.clone())
+            .collect();
     }
 
     /// What the phasing player may still release under 14.23, as
@@ -861,17 +928,37 @@ impl GameState {
         }
         // Past its allowance a unit may add no more than a probe takes
         // (8.17, 15.25, 18.23, 18.24).
-        let committed = a
-            .close_assault
-            .iter()
-            .filter(|al| al.target.as_ref() == Some(target))
-            .map(|al| al.points)
-            .sum::<u32>();
         if self.may_spend_fighting(id, PHASING_CEILING).is_ok() {
             return Ok(aimed.min(p.toe));
         }
-        self.may_spend_fighting(id, assault_cp(committed + 1, p.toe))?;
-        Ok(aimed.min((p.toe.saturating_sub(1) / 2).saturating_sub(committed)))
+        self.may_spend_fighting(id, PROBE_CP)?;
+        let still_a_probe = |points: u32| {
+            let mut assignments = self.combat.assignments[&p.side].clone();
+            let a = assignments
+                .iter_mut()
+                .find(|a| a.piece == *id)
+                .expect("found above");
+            let mut moved = points;
+            for al in a
+                .anti_armour
+                .iter_mut()
+                .filter(|al| al.target.as_ref() == Some(target))
+            {
+                let n = al.points.min(moved);
+                al.points -= n;
+                moved -= n;
+            }
+            a.close_assault.push(Allocation {
+                target: Some(target.clone()),
+                points,
+            });
+            let probed = self.probed(&assignments);
+            targets.iter().all(|h| probed.contains(*h))
+        };
+        Ok((1..=aimed.min(p.toe))
+            .rev()
+            .find(|n| still_a_probe(*n))
+            .unwrap_or(0))
     }
 
     /// As at assignment, the attackers must be able to pay for the
@@ -981,20 +1068,22 @@ impl GameState {
         } else {
             self.combat.no_armour.insert(target.clone(), left - points);
         }
-        // The 50 % rule (15.9x) on the unit's assault as it now stands,
-        // judged on its TOE now (its assignment's TOE is not kept).
-        let most = a
+        // The 50 % rule (15.25) on the unit's assaults as they now stand,
+        // judged on the TOE now (the assignment's TOE is not kept).
+        let hexes: BTreeSet<HexId> = a
             .close_assault
             .iter()
-            .map(|al| al.points)
-            .max()
-            .unwrap_or(0);
-        let p = self.pieces.get_mut(piece).expect("checked");
-        if most * 2 < p.toe {
-            self.combat.probing.insert(piece.clone());
-        } else {
-            self.combat.probing.remove(piece);
+            .filter_map(|al| al.target.clone())
+            .collect();
+        let probed = self.probed(&self.combat.assignments[&player]);
+        for h in hexes {
+            if probed.contains(&h) {
+                self.combat.probed.insert(h);
+            } else {
+                self.combat.probed.remove(&h);
+            }
         }
+        self.record_probing(player);
         let p = self.pieces.get_mut(piece).expect("checked");
         if p.released.is_some() {
             p.released_assaulted = true;
@@ -1074,9 +1163,7 @@ impl GameState {
             .collect();
         self.identify(phasing, in_hex);
         self.identify(other, attacker_ids.clone());
-        let probe = attacker_ids
-            .iter()
-            .all(|id| self.combat.probing.contains(id));
+        let probe = self.combat.probed.contains(target);
 
         // Surrender when assaulted (15.88, E-009).
         let surrendering: Vec<PieceId> = self
@@ -1234,11 +1321,15 @@ impl GameState {
             }
         }
         // Morale (15.6x).
+        // 17.26b sets the enemy's raw offensive points against a side's
+        // own raw defensive ones, the attacker's too.
+        let a_defence = self.raw_sum(data, &attackers, Kind::Defence);
+        let d_offence = self.raw_sum(data, &defenders, Kind::Offence);
         let a_morale = self.adjusted_morale(
             data,
             &attacker_ids,
-            attacker_raw,
-            base_defender_raw,
+            a_defence,
+            d_offence,
             &mut events,
         );
         let d_morale = self.adjusted_morale(
@@ -1352,51 +1443,48 @@ impl GameState {
             d_exact.floor()
         } as u32;
 
-        let mut attacker_shares: Vec<Share> = attackers
-            .iter()
-            .map(|c| Share {
-                piece: c.piece.clone(),
-                points: c.points,
-            })
-            .collect();
-        let a_committed: u32 = attacker_shares.iter().map(|s| s.points).sum();
+        let a_committed: u32 = attackers.iter().map(|c| c.points).sum();
         let d_committed: u32 = defender_shares.iter().map(|s| s.points).sum::<u32>() - held_back;
         let paren_a = !attackers
             .iter()
             .any(|c| self.plain_in_hex(data, &c.hex, Kind::Offence));
         let paren_d = !self.plain_in_hex(data, target, Kind::Defence);
-        // What guns and vehicles the assault itself takes (R-152), not
-        // the vulnerability losses after, which are gone, not captured.
-        let a_spoils_before = self.spoil_toe(data, &attacker_ids);
-        let d_spoils_before = self.spoil_toe(data, &in_hex);
-        let (_, a_toe) = self.absorb(
-            data,
-            &mut attacker_shares,
-            |p| p.per_point(Kind::Offence, paren_a),
-            a_lost,
-            &mut events,
-        );
-        let (_, d_toe) = self.absorb(
+        // The attacker's loss is shared over the hexes it came from by
+        // the raw points each sent (15.83e).
+        let mut sent: BTreeMap<HexId, u32> = BTreeMap::new();
+        for c in &attackers {
+            *sent.entry(c.hex.clone()).or_default() +=
+                self.raw_points(data, &self.pieces[&c.piece], Kind::Offence, c.points);
+        }
+        let mut a_taken = Vec::new();
+        for (hex, lost) in in_proportion(a_lost, &sent) {
+            let mut shares: Vec<Share> = attackers
+                .iter()
+                .filter(|c| c.hex == hex)
+                .map(|c| Share {
+                    piece: c.piece.clone(),
+                    points: c.points,
+                })
+                .collect();
+            a_taken.extend(self.absorb_listed(
+                data,
+                &mut shares,
+                |_, p| p.per_point(Kind::Offence, paren_a),
+                lost,
+                None,
+                &mut events,
+            ));
+        }
+        let a_toe = a_taken.len() as u32;
+        let mut d_taken = self.absorb_listed(
             data,
             &mut defender_shares,
-            |p| p.per_point(Kind::Defence, paren_d),
+            |_, p| p.per_point(Kind::Defence, paren_d),
             d_lost,
+            None,
             &mut events,
         );
-        let lost_spoils = |before: BTreeMap<&'static str, (u32, u32)>,
-                           after: BTreeMap<&'static str, (u32, u32)>| {
-            before
-                .into_iter()
-                .map(|(k, (toe, pts))| {
-                    let (t, p) = after.get(k).copied().unwrap_or((0, 0));
-                    (k, (toe.saturating_sub(t), pts.saturating_sub(p)))
-                })
-                .filter(|(_, (toe, _))| *toe > 0)
-                .collect::<BTreeMap<_, _>>()
-        };
-        let a_spoils = lost_spoils(a_spoils_before, self.spoil_toe(data, &attacker_ids));
-        let d_spoils = lost_spoils(d_spoils_before, self.spoil_toe(data, &in_hex));
-        let (a_assault_toe, d_assault_toe) = (a_toe, d_toe);
+        let d_toe = d_taken.len() as u32;
         // Gun losses (15.84): forward guns pay vulnerability for half the
         // raw points lost, the attacker's in the assaulting hexes whether
         // or not they joined; in an overrun the defender's back guns too.
@@ -1411,55 +1499,38 @@ impl GameState {
             overrun,
             &mut events,
         );
-        let a_toe = a_toe + a_gun;
-        let d_toe = d_toe + d_gun;
+        let a_toe = a_toe + a_gun.len() as u32;
+        let d_toe = d_toe + d_gun.len() as u32;
+        a_taken.extend(a_gun);
+        d_taken.extend(d_gun);
 
         // Prisoners (15.89).
         // The captor holds them: the defender in the assaulted hex, the
         // attacker with its stack (28.12).
-        // With captured equipment (R-152) the share splits: infantry-type
-        // points are prisoners, guns and vehicles the captor's
-        // replacement points, and vulnerability losses are not captured.
-        for (side, hit, toe, assault_toe, spoils, held_in) in [
-            (
-                phasing,
-                a_roll.captured,
-                a_toe,
-                a_assault_toe,
-                a_spoils,
-                target.clone(),
-            ),
-            (
-                other,
-                d_roll.captured,
-                d_toe,
-                d_assault_toe,
-                d_spoils,
-                captor_hex.clone(),
-            ),
+        // The share is of the raw points lost, the guns' vulnerability
+        // points included (15.85, 15.86). With captured equipment (R-152)
+        // it splits: infantry-type points are prisoners, guns and
+        // vehicles the captor's replacement points.
+        for (side, hit, taken, held_in) in [
+            (phasing, a_roll.captured, a_taken, target.clone()),
+            (other, d_roll.captured, d_taken, captor_hex.clone()),
         ] {
-            if hit && toe > 0 {
+            if hit && !taken.is_empty() {
                 let die = self.rng.d6();
                 events.push(Event::DieRolled {
                     purpose: format!("prisoners from {side}"),
                     value: die,
                 });
                 let pct = data.prisoners.percent(die).unwrap_or(0);
-                if self.modules.captured_equipment {
-                    let (points, taken) = Self::captured_share(pct, assault_toe, &spoils);
-                    events.push(Event::Prisoners { side, points });
-                    self.capture_prisoners(data, side.other(), &held_in, points, &mut events);
-                    let tanks = taken
-                        .get(crate::captured::Spoil::Tank.key())
-                        .copied()
-                        .unwrap_or(0);
-                    self.capture_spoils(side.other(), &held_in, taken, &mut events);
-                    self.unmark_captured_tanks(side, tanks, &mut events);
-                } else {
-                    let points = (pct * toe).div_ceil(100);
-                    events.push(Event::Prisoners { side, points });
-                    self.capture_prisoners(data, side.other(), &held_in, points, &mut events);
-                }
+                let (points, taken) = self.captured_share(data, pct, &taken);
+                events.push(Event::Prisoners { side, points });
+                self.capture_prisoners(data, side.other(), &held_in, points, &mut events);
+                let tanks = taken
+                    .get(crate::captured::Spoil::Tank.key())
+                    .copied()
+                    .unwrap_or(0);
+                self.capture_spoils(side.other(), &held_in, taken, &mut events);
+                self.unmark_captured_tanks(side, tanks, &mut events);
             }
         }
         // Disorganisation (15.86).
@@ -1671,9 +1742,9 @@ impl GameState {
         joined: &BTreeSet<PieceId>,
         overrun: bool,
         events: &mut Vec<Event>,
-    ) -> u32 {
+    ) -> Vec<(PieceId, u32)> {
         if raw_lost == 0 {
-            return 0;
+            return Vec::new();
         }
         let needed = raw_lost.div_ceil(2).max(1);
         let mut shares: Vec<Share> = ids
@@ -1690,7 +1761,7 @@ impl GameState {
             })
             .collect();
         if shares.is_empty() {
-            return 0;
+            return Vec::new();
         }
         let rates: BTreeMap<PieceId, BTreeMap<Option<String>, u32>> = shares
             .iter()
@@ -1708,14 +1779,14 @@ impl GameState {
                 (sh.piece.clone(), by_weapon)
             })
             .collect();
-        let (_, removed) = self.absorb_by(
+        self.absorb_listed(
             data,
             &mut shares,
             |id, p| rates[id].get(&p.weapon).copied().unwrap_or(0),
             needed,
+            None,
             events,
-        );
-        removed
+        )
     }
 
     /// The CP of one assault (6.3): the attacking hexes pay 5 (2 for a
@@ -1858,10 +1929,24 @@ impl GameState {
                 })
                 .map(|p| p.id.clone())
                 .collect();
+            // Terrain alone kept it from the enemy: one hex (15.34).
+            let barred = sources.iter().all(|e| {
+                self.pieces
+                    .values()
+                    .filter(|p| {
+                        p.side == phasing
+                            && p.hex() == Some(&h)
+                            && p.kind == PieceKind::Combat
+                            && p.toe > 0
+                            && !self.is_gun_unit(data, p)
+                            && !self.combat.pinned.contains(&p.id)
+                    })
+                    .all(|p| self.check_assault_hexside(data, p, &h, e).is_err())
+            });
             self.order_retreat(
                 phasing,
                 pieces,
-                3,
+                if barred { 1 } else { 3 },
                 sources,
                 RetreatReason::MustAttack,
                 0,
@@ -3106,6 +3191,54 @@ mod tests {
         );
         assert_eq!(state.pieces[&rommel].location, Location::Eliminated);
         assert_eq!(state.pending, None);
+    }
+
+    #[test]
+    fn a_probe_is_judged_on_all_the_points_the_attackers_commit_15_25() {
+        let data = graziani();
+        let mut state = assigning(&data);
+        let krrc = pid("unit:cw:1-krrc");
+        state.pieces.get_mut(&krrc).unwrap().toe = 6;
+        let both = |a: u32, b: u32| {
+            vec![assign(
+                "unit:cw:1-krrc",
+                vec![],
+                vec![alloc(Some("C4020"), a), alloc(Some("C4019"), b)],
+            )]
+        };
+        // Two of six against one hex alone is a probe; two and one more
+        // elsewhere are half of the unit, so neither hex is probed.
+        assert_eq!(state.probed(&both(2, 0)).len(), 2);
+        assert!(state.probed(&both(2, 1)).is_empty());
+        // A second unit's points count for the hex it attacks.
+        let rtr = pid("unit:cw:1-rtr");
+        state.pieces.get_mut(&rtr).unwrap().toe = 4;
+        let mut two = vec![assign(
+            "unit:cw:1-krrc",
+            vec![],
+            vec![alloc(Some("C4020"), 2)],
+        )];
+        assert_eq!(state.probed(&two), BTreeSet::from([hex("C4020")]));
+        // So do points that fire at armour, which are in the assault too.
+        let mut fires = two.clone();
+        fires[0].anti_armour = vec![alloc(Some("C4020"), 1)];
+        assert!(state.probed(&fires).is_empty());
+        two.push(assign(
+            "unit:cw:1-rtr",
+            vec![],
+            vec![alloc(Some("C4020"), 3)],
+        ));
+        assert!(state.probed(&two).is_empty());
+    }
+
+    #[test]
+    fn the_attackers_loss_is_shared_over_its_hexes_15_83() {
+        let sent = BTreeMap::from([(hex("C4021"), 10), (hex("C3921"), 5)]);
+        assert_eq!(
+            in_proportion(4, &sent),
+            [(hex("C4021"), 3), (hex("C3921"), 1)]
+        );
+        assert_eq!(in_proportion(0, &sent).iter().map(|(_, n)| n).sum::<u32>(), 0);
     }
 
     #[test]
@@ -4513,8 +4646,8 @@ mod tests {
             .apply(&data, Side::Cw, release("unit:cw:1-rtr", "C4020", 3))
             .unwrap();
         assert_eq!(state.assaults_to_resolve(), [hex("C4020")]);
-        // Three of seven is under half: a probe (15.9x).
-        assert!(state.combat.probing.contains(&pid("unit:cw:1-rtr")));
+        // Six of its seven points fired or assault: no probe (15.25).
+        assert!(state.combat.probing.is_empty() && state.combat.probed.is_empty());
     }
 
     #[test]

@@ -167,7 +167,7 @@ impl GameState {
                 let Some(Pending::Reaction { eligible, .. }) = &self.pending else {
                     return Err(Illegal::new("8.5x", "no reaction is pending"));
                 };
-                owned = self.carried(pieces)?;
+                owned = self.carried_along(pieces)?;
                 for id in &owned {
                     if !eligible.contains(id) {
                         return Err(Illegal::new(
@@ -914,7 +914,7 @@ mod tests {
         let mut prefix = log.clone();
         prefix.orders.truncate(62);
         let state = crate::log::replay(&data, &prefix).unwrap();
-        let Some(Pending::Reaction { side, eligible }) = &state.pending else {
+        let Some(Pending::Reaction { side, eligible, .. }) = &state.pending else {
             panic!("order 61 offers a reaction");
         };
         assert_eq!(*side, Side::Cw);
@@ -1268,7 +1268,7 @@ mod tests {
         let mut prefix = log.clone();
         prefix.orders.truncate(62);
         let state = crate::log::replay(&data, &prefix).unwrap();
-        let Some(Pending::Reaction { side, eligible }) = &state.pending else {
+        let Some(Pending::Reaction { side, eligible, .. }) = &state.pending else {
             panic!("order 61 offers a reaction");
         };
         let side = *side;

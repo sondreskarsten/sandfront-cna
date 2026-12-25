@@ -135,15 +135,15 @@ impl GameState {
                     value: reading,
                 });
                 let result = resolve(&data.barrage, class.key(), points, shift, reading);
-                match (result, &unit) {
-                    (BarrageResult::Pinned, Some(u))
-                        if !self.is_gun_unit(data, &self.pieces[u])
-                            && !self.ignores_pins(data, &hex) =>
-                    {
-                        self.combat.pinned.insert(u.clone());
-                    }
-                    (BarrageResult::Lose(n), Some(u)) => losses.push((u.clone(), n)),
-                    _ => {}
+                // Chart 12.6: what loses points is pinned as well.
+                if let (BarrageResult::Pinned | BarrageResult::Lose(_), Some(u)) = (result, &unit)
+                    && !self.is_gun_unit(data, &self.pieces[u])
+                    && !self.ignores_pins(data, &hex)
+                {
+                    self.combat.pinned.insert(u.clone());
+                }
+                if let (BarrageResult::Lose(n), Some(u)) = (result, &unit) {
+                    losses.push((u.clone(), n));
                 }
                 *self.combat.barraged.entry(hex.clone()).or_default() += points;
                 self.combat
@@ -294,6 +294,43 @@ mod tests {
             state.clock.segment,
             Some(crate::clock::Segment::RetreatBeforeAssault)
         );
+    }
+
+    #[test]
+    fn a_barrage_that_takes_points_pins_too_12_6() {
+        let data = Data::load("grazianis-offensive").unwrap();
+        let mut base = at_sollum(&data);
+        let rha = pid("unit:cw:4-rha");
+        let target = pid("unit:it:viii-libyan-bn");
+        let guns = base.pieces.get_mut(&rha).unwrap();
+        guns.toe = 40;
+        guns.weapons.truncate(1);
+        guns.weapons.iter_mut().for_each(|w| w.points = 40);
+        base.pieces.get_mut(&target).unwrap().toe = 20;
+        for (side, forward) in [(Side::Cw, vec![rha.clone()]), (Side::Axis, vec![])] {
+            base.apply(&data, side, Order::GunPositions { forward }).unwrap();
+        }
+        let mut lost = 0;
+        for seed in 0..40 {
+            let mut state = base.clone();
+            state.rng = crate::rng::GameRng::new(seed);
+            let fires = vec![Fire {
+                piece: rha.clone(),
+                points: 40,
+                target: target.clone(),
+            }];
+            state.apply(&data, Side::Cw, Order::Barrage { fires }).unwrap();
+            let events = state
+                .apply(&data, Side::Axis, Order::Barrage { fires: vec![] })
+                .unwrap();
+            if events.iter().any(|e| {
+                matches!(e, Event::Barrage { result: BarrageResult::Lose(n), .. } if *n > 0)
+            }) {
+                lost += 1;
+                assert!(state.combat.pinned.contains(&target), "seed {seed}");
+            }
+        }
+        assert!(lost > 0);
     }
 
     #[test]

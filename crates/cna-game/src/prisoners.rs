@@ -20,6 +20,8 @@ use std::collections::BTreeMap;
 
 /// What prisoner points walk per phase H (28.13).
 pub const PRISONER_CPA: u32 = 8;
+/// How far prisoners go free of cost as they are taken (28.12).
+pub const FREE_HEXES: usize = 3;
 /// The most prisoner points in one hex (28.14).
 pub const MAX_PER_HEX: u32 = 40;
 
@@ -136,6 +138,163 @@ impl GameState {
             points,
         });
         self.add_prisoners(data, captor, hex, points, events);
+        let here = held(&self.prisoners, captor, hex);
+        if here == 0 {
+            return;
+        }
+        add(&mut self.fresh_prisoners, captor, hex, points);
+        self.spread_prisoners(data, captor, hex, here.saturating_sub(MAX_PER_HEX), events);
+    }
+
+    /// The points just taken in `hex` past the 40 it holds (28.14) go to
+    /// the nearest hexes the captor could place them in (28.12); what
+    /// finds no room stays.
+    fn spread_prisoners(
+        &mut self,
+        data: &Data,
+        captor: Side,
+        hex: &HexId,
+        mut over: u32,
+        events: &mut Vec<Event>,
+    ) {
+        let mut paths = std::collections::VecDeque::from([Vec::<HexId>::new()]);
+        let mut seen = std::collections::BTreeSet::from([hex.clone()]);
+        while over > 0
+            && let Some(path) = paths.pop_front()
+        {
+            let at = path.last().unwrap_or(hex).clone();
+            for to in data.map.neighbours(&at) {
+                if over == 0 || seen.contains(&to) || self.free_step(data, captor, &at, &to).is_err()
+                {
+                    continue;
+                }
+                seen.insert(to.clone());
+                let mut path = path.clone();
+                path.push(to.clone());
+                let room = if departure_hexes(data, captor).contains(&to) {
+                    over
+                } else {
+                    MAX_PER_HEX.saturating_sub(held(&self.prisoners, captor, &to))
+                };
+                let n = over.min(room).min(held(&self.fresh_prisoners, captor, hex));
+                if n > 0 {
+                    self.carry_prisoners(data, captor, hex, &path, n, events);
+                    over -= n;
+                }
+                if path.len() < FREE_HEXES && !departure_hexes(data, captor).contains(&to) {
+                    paths.push_back(path);
+                }
+            }
+        }
+    }
+
+    /// Whether prisoners may go from `at` into `to` as they are taken:
+    /// not through what foot cannot cross, nor into a hex an enemy unit
+    /// holds or controls (28.12).
+    fn free_step(&self, data: &Data, captor: Side, at: &HexId, to: &HexId) -> Result<(), Illegal> {
+        if !data.map.adjacent(at, to) {
+            return Err(Illegal::new(
+                "8.1x",
+                format!("{to} is not adjacent to {at}"),
+            ));
+        }
+        if let Some(enemy) = self
+            .pieces
+            .values()
+            .find(|q| q.side != captor && q.kind.holds_ground() && q.hex() == Some(to))
+        {
+            return Err(Illegal::new(
+                "28.12",
+                format!("{to} holds the enemy unit {}", enemy.id),
+            ));
+        }
+        if !self.friendly_combat_in(to, captor, &[]) && self.zoc_at(data, to, captor) != Zoc::Clear
+        {
+            return Err(Illegal::new(
+                "28.12",
+                format!("{to} is enemy-controlled: prisoners do not enter it"),
+            ));
+        }
+        if self
+            .trace_step(data, Mobility::Foot, &Default::default(), at, to)
+            .is_none()
+        {
+            return Err(Illegal::new(
+                "8.37",
+                format!("prisoners may not walk from {at} into {to}"),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Moves `points` just taken in `from` along `path`, free of cost.
+    fn carry_prisoners(
+        &mut self,
+        data: &Data,
+        captor: Side,
+        from: &HexId,
+        path: &[HexId],
+        points: u32,
+        events: &mut Vec<Event>,
+    ) {
+        take(&mut self.fresh_prisoners, captor, from, points);
+        take(&mut self.prisoners, captor, from, points);
+        events.push(Event::PrisonersMarched {
+            side: captor,
+            path: std::iter::once(from.clone())
+                .chain(path.iter().cloned())
+                .collect(),
+            points,
+            cp: Cp::ZERO,
+        });
+        self.add_prisoners(data, captor, path.last().expect("a path"), points, events);
+    }
+
+    /// `Order::MarchPrisoners` right after a surrender (28.12): the
+    /// captor places `points` of the prisoners just taken in `from` up
+    /// to three hexes away, free of cost and without guards.
+    pub(crate) fn place_prisoners(
+        &mut self,
+        data: &Data,
+        player: Side,
+        from: &HexId,
+        path: &[HexId],
+        points: u32,
+    ) -> Result<Vec<Event>, Illegal> {
+        let fresh = held(&self.fresh_prisoners, player, from).min(held(&self.prisoners, player, from));
+        if points == 0 || points > fresh {
+            return Err(Illegal::new(
+                "28.12",
+                format!("{player} has just taken {fresh} prisoner points in {from}, not {points}"),
+            ));
+        }
+        let Some(to) = path.last() else {
+            return Err(Illegal::new("28.12", "a placement needs a path"));
+        };
+        if path.len() > FREE_HEXES {
+            return Err(Illegal::new(
+                "28.12",
+                format!("prisoners go {FREE_HEXES} hexes at most as they are taken"),
+            ));
+        }
+        let mut at = from;
+        for step in path {
+            self.free_step(data, player, at, step)?;
+            at = step;
+        }
+        let there = held(&self.prisoners, player, to);
+        if !departure_hexes(data, player).contains(to) && there + points > MAX_PER_HEX {
+            return Err(Illegal::new(
+                "28.14",
+                format!(
+                    "{to} would hold {} prisoner points: at most {MAX_PER_HEX}",
+                    there + points
+                ),
+            ));
+        }
+        let mut events = Vec::new();
+        self.carry_prisoners(data, player, from, path, points, &mut events);
+        Ok(events)
     }
 
     fn add_prisoners(
@@ -279,30 +438,7 @@ impl GameState {
                     format!("the march comes back to {from}, where it started"),
                 ));
             }
-            if !data.map.adjacent(at, step) {
-                return Err(Illegal::new(
-                    "8.1x",
-                    format!("{step} is not adjacent to {at}"),
-                ));
-            }
-            if let Some(enemy) = self
-                .pieces
-                .values()
-                .find(|q| q.side != player && q.kind.holds_ground() && q.hex() == Some(step))
-            {
-                return Err(Illegal::new(
-                    "28.12",
-                    format!("{step} holds the enemy unit {}", enemy.id),
-                ));
-            }
-            if !self.friendly_combat_in(step, player, &[])
-                && self.zoc_at(data, step, player) != Zoc::Clear
-            {
-                return Err(Illegal::new(
-                    "28.12",
-                    format!("{step} is enemy-controlled: prisoners do not enter it"),
-                ));
-            }
+            self.free_step(data, player, at, step)?;
             let Some(c) = self.trace_step(data, Mobility::Foot, &none, at, step) else {
                 return Err(Illegal::new(
                     "8.37",
@@ -600,6 +736,64 @@ mod tests {
             .apply(&data, Side::Cw, march(start.as_str(), &["E3613"], 5))
             .unwrap_err();
         assert_eq!(err.case, "28.13");
+    }
+
+    #[test]
+    fn prisoners_just_taken_go_three_hexes_free_of_cost_28_12() {
+        let data = graziani();
+        let start = hex("E2020");
+        let mut state = moving(&data, 3, Side::Cw);
+        state.capture_prisoners(&data, Side::Cw, &start, 12, &mut Vec::new());
+        let step = |at: &HexId, not: &[HexId]| {
+            data.map
+                .neighbours(at)
+                .into_iter()
+                .find(|n| !not.contains(n) && state.free_step(&data, Side::Cw, at, n).is_ok())
+                .unwrap()
+        };
+        let mut path = vec![start.clone()];
+        for _ in 0..4 {
+            path.push(step(path.last().unwrap(), &path));
+        }
+        let names: Vec<&str> = path[1..].iter().map(HexId::as_str).collect();
+        let err = state
+            .clone()
+            .apply(&data, Side::Cw, march(start.as_str(), &names, 5))
+            .unwrap_err();
+        assert_eq!(err.case, "28.12");
+        let events = state
+            .apply(&data, Side::Cw, march(start.as_str(), &names[..3], 5))
+            .unwrap();
+        assert!(matches!(
+            events[..],
+            [Event::PrisonersMarched {
+                points: 5,
+                cp: Cp::ZERO,
+                ..
+            }]
+        ));
+        assert_eq!(state.prisoners[&Side::Cw][&path[3]], 5);
+        assert!(state.marched.is_empty(), "28.13 still lets them march");
+        // Its next order of another kind ends the placing.
+        state.apply(&data, Side::Cw, Order::EndSegment).unwrap();
+        assert!(state.fresh_prisoners.is_empty());
+    }
+
+    #[test]
+    fn prisoners_past_forty_go_to_the_hexes_around_28_14() {
+        let data = graziani();
+        let start = hex("E2020");
+        let mut state = moving(&data, 3, Side::Cw);
+        let mut events = Vec::new();
+        state.capture_prisoners(&data, Side::Cw, &start, 95, &mut events);
+        let held = &state.prisoners[&Side::Cw];
+        assert_eq!(held.values().sum::<u32>(), 95);
+        assert_eq!(held[&start], MAX_PER_HEX);
+        assert!(held.values().all(|n| *n <= MAX_PER_HEX));
+        assert!(
+            held.keys()
+                .all(|h| GameState::distance(&data, &start, h, 9) <= FREE_HEXES as u32)
+        );
     }
 
     #[test]

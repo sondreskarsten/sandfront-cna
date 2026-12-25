@@ -1017,6 +1017,7 @@ impl GameState {
             self.pending = Some(Pending::Reaction {
                 side: player.other(),
                 eligible,
+                pinner: assault.then(|| self.pinner(data, pieces)),
             });
             return Ok(events);
         }

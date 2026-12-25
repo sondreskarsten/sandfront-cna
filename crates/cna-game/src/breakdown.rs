@@ -3,7 +3,7 @@
 //! kind of move, until the OpStage ends (21.2x).
 
 use crate::data::Data;
-use crate::event::Event;
+use crate::event::{Event, Illegal};
 use crate::piece::{PieceId, PieceKind};
 use crate::state::GameState;
 use crate::state::Weather;
@@ -14,6 +14,7 @@ use cna_data::scenario::Side;
 use cna_data::weapons::WeaponClass;
 use cna_rules::movement::Step;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// Broken-down TOE points of one weapon system in a hex (21.4x): no CPA,
 /// no part in combat, until towed or repaired.
@@ -199,8 +200,8 @@ impl GameState {
     /// unless enemy combat units or HQs stand with them or an enemy ZOC
     /// covers them. With `captured_wrecks` on, a next hex's are taken
     /// only by a unit that could step into it (21.51). They become the
-    /// captor's where they stand (the three-hex placement is not
-    /// simulated).
+    /// captor's where they stand, and it may place them at once
+    /// (`place_wrecks`).
     pub(crate) fn capture_wrecks(
         &mut self,
         data: &Data,
@@ -244,6 +245,14 @@ impl GameState {
                 w.side = side;
                 w.unit = None;
                 taken += w.points;
+                *self
+                    .fresh_wrecks
+                    .entry(side)
+                    .or_default()
+                    .entry(hex.clone())
+                    .or_default()
+                    .entry(w.weapon.clone())
+                    .or_default() += w.points;
             }
             events.push(Event::WrecksCaptured {
                 by,
@@ -253,12 +262,109 @@ impl GameState {
         }
     }
 
+    /// How many `weapon` points in `hex`, broken down or `destroyed`,
+    /// `player` has just captured and may still place (21.55, 14.53).
+    pub(crate) fn just_captured(
+        &self,
+        player: Side,
+        hex: &HexId,
+        weapon: &str,
+        destroyed: bool,
+    ) -> u32 {
+        let fresh = if destroyed {
+            &self.fresh_tanks
+        } else {
+            &self.fresh_wrecks
+        };
+        fresh
+            .get(&player)
+            .and_then(|held| held.get(hex))
+            .and_then(|kinds| kinds.get(weapon))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// `Order::Tow` right after a capture (21.55, 14.53): the captor places
+    /// `points` of the vehicles just taken at `hex` up to three hexes
+    /// away, free of cost, through no enemy unit, enemy ZOC or terrain
+    /// vehicles cannot cross.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn place_wrecks(
+        &mut self,
+        data: &Data,
+        player: Side,
+        hex: &HexId,
+        weapon: &str,
+        points: u32,
+        path: &[HexId],
+        destroyed: bool,
+    ) -> Result<Vec<Event>, Illegal> {
+        let case = if destroyed { "14.53" } else { "21.55" };
+        let fresh = self.just_captured(player, hex, weapon, destroyed);
+        if points == 0 || points > fresh {
+            return Err(Illegal::new(
+                case,
+                format!("{fresh} {weapon} at {hex} have just been captured, not {points}"),
+            ));
+        }
+        if path.len() > 3 {
+            return Err(Illegal::new(
+                case,
+                "captured vehicles go three hexes at most as they are taken",
+            ));
+        }
+        self.tow_way(data, player, hex, path, Cp::whole(1000))?;
+        for step in path {
+            let held = self
+                .pieces
+                .values()
+                .any(|q| q.side != player && q.kind.holds_ground() && q.hex() == Some(step));
+            if held || self.tow_zoc(data, player, step) {
+                return Err(Illegal::new(
+                    case,
+                    format!("{step} is held or controlled by the enemy"),
+                ));
+            }
+        }
+        let to = path.last().expect("checked").clone();
+        let taken = if destroyed {
+            &mut self.fresh_tanks
+        } else {
+            &mut self.fresh_wrecks
+        };
+        let kinds = taken.get_mut(&player).expect("checked");
+        let left = kinds
+            .get_mut(hex)
+            .and_then(|k| k.get_mut(weapon))
+            .expect("checked");
+        *left -= points;
+        if *left == 0 {
+            kinds.get_mut(hex).expect("checked").remove(weapon);
+            kinds.retain(|_, k| !k.is_empty());
+            if kinds.is_empty() {
+                taken.remove(&player);
+            }
+        }
+        let event = self.tow_points(player, hex, &to, weapon, points, destroyed);
+        let markers = if destroyed {
+            &mut self.destroyed_tanks
+        } else {
+            &mut self.broken_down
+        };
+        for w in markers.get_mut(&to).into_iter().flatten() {
+            if w.side == player && w.weapon == weapon {
+                w.towed = 0;
+            }
+        }
+        Ok(vec![event])
+    }
+
     /// The pieces of a move that has stopped check for breakdown (21.2x):
-    /// each over 3 points in a higher column than its last check rolls
-    /// once per vehicle weapon system, the column shifted by the model's
-    /// BAR and the weather (21.3x): hot, or at least half the CP the unit
-    /// moved in this phase spent under a sandstorm (21.37); the points lost are removed.
-    /// Tanks, SP guns and self-propelled anti-tank guns by their models'
+    /// those over 3 points in a higher column than their last check roll
+    /// together, once per vehicle type and BAR in each column (21.28,
+    /// 21.29), the column shifted by the BAR and the weather (21.3x):
+    /// hot, or at least half the CP the unit moved in this phase spent
+    /// under a sandstorm (21.37); the points lost are removed. Tanks, SP guns and self-propelled anti-tank guns by their models'
     /// BARs; recce units' points by their vehicle class (R-125).
     pub(crate) fn check_breakdown(
         &mut self,
@@ -267,12 +373,15 @@ impl GameState {
         start: &HexId,
         events: &mut Vec<Event>,
     ) {
-        use cna_rules::breakdown::{column, losses, must_check, percent, weather_shift};
+        use cna_rules::breakdown::{column_at, losses, must_check, percent, weather_shift};
         if !self.modules.breakdown {
             return;
         }
         let t = &data.breakdown;
         let hot = matches!(self.weather, Weather::Hot);
+        // One roll for all the vehicles of the stack of one type and BAR
+        // in one column (21.28, 21.29): (recce, BAR, storm, column).
+        let mut rolls: BTreeMap<(bool, i32, bool, u8), Vec<(PieceId, Group)>> = BTreeMap::new();
         for id in pieces {
             let p = &self.pieces[id];
             if p.hex().is_none() {
@@ -284,11 +393,11 @@ impl GameState {
                 continue;
             }
             let now = t.band_index(points.ceil() as u32).expect("checked") as u8;
-            // One check per BAR (21.2x: per type, and per BAR within it;
-            // tanks and SP guns are one type), the losses spread over its
-            // models, the most numerous first (21.34); then a recce unit's
-            // unlisted TOE points by its vehicle class (R-125).
-            let mut bars: std::collections::BTreeMap<i32, Vec<String>> = Default::default();
+            let storm = p.storm_cp > Cp::ZERO && p.storm_cp + p.storm_cp >= p.phase_cp;
+            // Tanks and SP guns are one type, by their models' BARs; then
+            // a recce unit's unlisted TOE points by its vehicle class
+            // (R-125).
+            let mut bars: BTreeMap<i32, Vec<String>> = BTreeMap::new();
             for w in p.weapons.iter().filter(|w| w.points > 0) {
                 if let Some(bar) = p
                     .nation
@@ -298,86 +407,99 @@ impl GameState {
                     bars.entry(bar).or_default().push(w.weapon.clone());
                 }
             }
-            let mut groups: Vec<(i32, Group)> = bars
-                .into_iter()
-                .map(|(bar, models)| (bar, Group::Models(models)))
-                .collect();
+            for (bar, models) in bars {
+                rolls
+                    .entry((false, bar, storm, now))
+                    .or_default()
+                    .push((id.clone(), Group::Models(models)));
+            }
             if let Some(vehicle) =
                 p.id.unit()
                     .and_then(|u| data.oa.unit(&u))
                     .and_then(|u| u.vehicle)
                 && let Some(shift) = recce_shift(data, vehicle)
             {
-                groups.push((shift, Group::Unlisted(vehicle.as_str())));
+                rolls
+                    .entry((true, shift, storm, now))
+                    .or_default()
+                    .push((id.clone(), Group::Unlisted(vehicle.as_str())));
             }
-            let side = p.side;
-            let storm = p.storm_cp > Cp::ZERO && p.storm_cp + p.storm_cp >= p.phase_cp;
             self.pieces.get_mut(id).expect("listed").breakdown_checked = Some(now);
-            let near = self.began_near_the_enemy(data, start, side);
-            let mut lost = 0;
-            for (bar, group) in groups {
-                let Some(col) = column(t, points, bar + weather_shift(hot, storm)) else {
-                    continue;
-                };
+        }
+        let Some(side) = pieces.first().map(|id| self.pieces[id].side) else {
+            return;
+        };
+        let near = !rolls.is_empty() && self.began_near_the_enemy(data, start, side);
+        let mut lost: Vec<(PieceId, u32)> = Vec::new();
+        for ((_, bar, storm, now), groups) in rolls {
+            let shifted = i32::from(now) + bar + weather_shift(hot, storm);
+            let Some(col) = column_at(t, shifted) else {
+                continue;
+            };
+            // What may break down: piece, model (none: unlisted), points.
+            let mut lines: Vec<(PieceId, Option<String>, u32)> = Vec::new();
+            for (id, group) in &groups {
                 let p = &self.pieces[id];
-                let count: u32 = match &group {
-                    Group::Models(models) => p
-                        .weapons
-                        .iter()
-                        .filter(|w| models.contains(&w.weapon))
-                        .map(|w| w.points)
-                        .sum(),
+                match group {
+                    Group::Models(models) => lines.extend(
+                        p.weapons
+                            .iter()
+                            .filter(|w| models.contains(&w.weapon) && w.points > 0)
+                            .map(|w| (id.clone(), Some(w.weapon.clone()), w.points)),
+                    ),
                     Group::Unlisted(_) => {
-                        p.toe - p.weapons.iter().map(|w| w.points).sum::<u32>().min(p.toe)
+                        let listed = p.weapons.iter().map(|w| w.points).sum::<u32>();
+                        lines.push((id.clone(), None, p.toe - listed.min(p.toe)));
                     }
-                };
-                let reading = self.rng.d6() * 10 + self.rng.d6();
-                let pct = percent(t, col, reading);
-                let n = losses(count, pct);
-                // Near the enemy, at least half stays where the move
-                // began (21.41).
-                let behind = if near { n.div_ceil(2) } else { 0 };
+                }
+            }
+            let count: u32 = lines.iter().map(|(_, _, n)| n).sum();
+            let reading = self.rng.d6() * 10 + self.rng.d6();
+            let pct = percent(t, col, reading);
+            let n = losses(count, pct);
+            // Near the enemy, at least half stays where the move began
+            // (21.41).
+            let mut behind = if near { n.div_ceil(2) } else { 0 };
+            let gone = evenly(n, &lines.iter().map(|(_, _, n)| *n).collect::<Vec<_>>());
+            for (id, group) in &groups {
+                let points = lines
+                    .iter()
+                    .zip(&gone)
+                    .filter(|((piece, ..), _)| piece == id)
+                    .map(|(_, n)| n)
+                    .sum();
                 events.push(Event::BrokeDown {
                     piece: id.clone(),
-                    weapon: match &group {
+                    weapon: match group {
                         Group::Models(models) => models.join(", "),
                         Group::Unlisted(class) => (*class).to_string(),
                     },
                     reading,
                     percent: pct,
-                    points: n,
+                    points,
                 });
-                for i in 0..n {
-                    let weapon = match &group {
-                        Group::Models(models) => {
-                            let Some(weapon) = self.pieces[id]
-                                .weapons
-                                .iter()
-                                .filter(|w| models.contains(&w.weapon) && w.points > 0)
-                                .max_by_key(|w| w.points)
-                                .map(|w| w.weapon.clone())
-                            else {
-                                break;
-                            };
-                            if !self.take_loss_entry(id, Some(&weapon)) {
-                                break;
-                            }
-                            weapon
-                        }
-                        Group::Unlisted(class) => {
-                            if !self.take_loss_entry(id, None) {
-                                break;
-                            }
-                            (*class).to_string()
-                        }
-                    };
-                    lost += 1;
+            }
+            for ((id, model, _), n) in lines.into_iter().zip(gone) {
+                let weapon = match (&model, groups.iter().find(|(piece, _)| *piece == id)) {
+                    (Some(model), _) => model.clone(),
+                    (None, Some((_, Group::Unlisted(class)))) => (*class).to_string(),
+                    _ => continue,
+                };
+                for _ in 0..n {
+                    if !self.take_loss_entry(&id, model.as_deref()) {
+                        break;
+                    }
+                    match lost.iter_mut().find(|(piece, _)| *piece == id) {
+                        Some((_, k)) => *k += 1,
+                        None => lost.push((id.clone(), 1)),
+                    }
                     // They stay where the unit stopped, or where it began
                     // (21.41).
-                    let p = &self.pieces[id];
+                    let p = &self.pieces[&id];
                     let (side, nation) = (p.side, p.nation);
                     let Some(stop) = p.hex().cloned() else { break };
-                    let at = if i < behind { start.clone() } else { stop };
+                    let at = if behind > 0 { start.clone() } else { stop };
+                    behind = behind.saturating_sub(1);
                     let wrecks = self.broken_down.entry(at).or_default();
                     match wrecks.iter_mut().find(|w| {
                         w.side == side
@@ -392,7 +514,7 @@ impl GameState {
                         None => wrecks.push(Wreck {
                             side,
                             nation,
-                            weapon,
+                            weapon: weapon.clone(),
                             points: 1,
                             this_stage: 1,
                             towed: 0,
@@ -401,9 +523,28 @@ impl GameState {
                     }
                 }
             }
-            self.note_losses(id, lost, events);
+        }
+        for (id, n) in lost {
+            self.note_losses(&id, n, events);
         }
     }
+}
+
+/// `n` losses spread over groups of `counts` points in proportion, the
+/// odd ones to the largest remainders (21.36).
+fn evenly(n: u32, counts: &[u32]) -> Vec<u32> {
+    let total: u32 = counts.iter().sum();
+    if total == 0 {
+        return vec![0; counts.len()];
+    }
+    let mut out: Vec<u32> = counts.iter().map(|c| n * c / total).collect();
+    let mut order: Vec<usize> = (0..counts.len()).collect();
+    order.sort_by_key(|i| (std::cmp::Reverse(n * counts[*i] % total), *i));
+    let odd = n - out.iter().sum::<u32>();
+    for i in order.into_iter().take(odd as usize) {
+        out[i] += 1;
+    }
+    out
 }
 
 impl GameState {
@@ -955,6 +1096,24 @@ mod tests {
                 points: 2
             }));
             assert_eq!(s.broken_down[&beyond][0].side, Side::Axis);
+            // The captor places them up to three hexes away (21.55).
+            let tow = |path: Vec<cna_data::map::HexId>| Order::Tow {
+                hex: beyond.clone(),
+                weapon: "Mark VI Light".into(),
+                points: 2,
+                path,
+                destroyed: false,
+            };
+            let far = vec![n.clone(), at.clone(), n.clone(), at.clone()];
+            assert_eq!(s.clone().apply(&data, Side::Axis, tow(far)).unwrap_err().case, "21.55");
+            let mut later = s.clone();
+            later.apply(&data, Side::Axis, Order::EndSegment).unwrap();
+            assert!(later.fresh_wrecks.is_empty());
+            let cp = s.pieces[&tanks].cp_spent;
+            s.apply(&data, Side::Axis, tow(vec![n.clone()])).unwrap();
+            assert!(s.broken_down[&n].iter().any(|w| w.weapon == "Mark VI Light" && w.points == 2));
+            assert!(s.fresh_wrecks.is_empty() && !s.broken_down.contains_key(&beyond));
+            assert_eq!(s.pieces[&tanks].cp_spent, cp);
             return;
         }
         panic!("no step with wrecks beyond it");
@@ -1049,6 +1208,42 @@ mod tests {
         assert_eq!((state.weather_at(&data, &delta), state.weather_at(&data, &desert)), (Sky::Normal, Sky::Sandstorm));
         state.weather = crate::state::Weather::Rainstorm { sheets: vec!['E'] };
         assert_eq!(state.weather_at(&data, &delta), Sky::Rainstorm);
+    }
+
+    #[test]
+    fn the_vehicles_of_a_stack_break_down_on_one_roll_21_28_21_36() {
+        use crate::event::Event;
+        use crate::piece::{Location, PieceId};
+        let data = Data::load("grazianis-offensive").unwrap();
+        let mut state = movement(&data, Modules::ALL);
+        let named = |id: &str| PieceId::from(cna_data::oa::UnitId::parse(id).unwrap());
+        let first = named("unit:it:lxl-tank-bn");
+        let at = state.pieces[&first].hex().unwrap().clone();
+        let stack = vec![first, named("unit:it:lxiil-tank-bn")];
+        for id in &stack {
+            state.stand_alone(id);
+            state.put(id, Location::Hex(at.clone()));
+            let p = state.pieces.get_mut(id).unwrap();
+            p.breakdown_halves = 200;
+            p.breakdown_checked = None;
+            p.toe = 3;
+            p.weapons.truncate(1);
+            p.weapons[0].points = 3;
+        }
+        let mut events = Vec::new();
+        state.check_breakdown(&data, &stack, &at, &mut events);
+        let rolls: Vec<(u8, u32, u32)> = events
+            .iter()
+            .filter_map(|e| match e {
+                Event::BrokeDown { reading, percent, points, .. } => Some((*reading, *percent, *points)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(rolls.len(), 2);
+        assert_eq!(rolls[0].0, rolls[1].0);
+        assert_eq!(rolls[0].2 + rolls[1].2, (6 * rolls[0].1).div_ceil(100));
+        assert!(rolls[0].2.abs_diff(rolls[1].2) <= 1);
+        assert_eq!(super::evenly(3, &[1, 5, 4]), [0, 2, 1]);
     }
 
     #[test]

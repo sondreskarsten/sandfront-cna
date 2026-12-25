@@ -168,27 +168,36 @@ impl GameState {
             .collect()
     }
 
-    /// The captured share of close-assault losses (15.89, R-152): of
-    /// `lost` TOE points, `lost_spoils` (from `spoil_toe` before less
-    /// after) were guns and vehicles. `pct` of each class's lost points,
-    /// rounded up, is captured: the infantry-type share as prisoner
-    /// points, the rest as the captor's replacement points.
+    /// The captured share of close-assault losses (15.85, 15.86, 15.89):
+    /// `pct` of the raw points `lost` absorbed, rounded up, met by the
+    /// lost TOE points in the order they went. With captured equipment
+    /// (R-152) the infantry-type ones are prisoner points and the rest
+    /// the captor's replacement points; without it all are prisoners.
     pub(crate) fn captured_share(
+        &self,
+        data: &Data,
         pct: u32,
-        lost: u32,
-        lost_spoils: &BTreeMap<&'static str, (u32, u32)>,
+        lost: &[(PieceId, u32)],
     ) -> (u32, BTreeMap<&'static str, u32>) {
-        let vehicles: u32 = lost_spoils.values().map(|(toe, _)| toe).sum();
-        let prisoners = (pct * lost.saturating_sub(vehicles)).div_ceil(100);
-        let spoils = lost_spoils
-            .iter()
-            .map(|(k, (toe, points))| {
-                let taken = (pct * toe).div_ceil(100);
-                // Each lost point of the class gives `points / toe`.
-                (*k, taken * points / (*toe).max(1))
-            })
-            .filter(|(_, n)| *n > 0)
-            .collect();
+        let raw: u32 = lost.iter().map(|(_, r)| r).sum();
+        let mut left = (pct * raw).div_ceil(100);
+        let mut prisoners = 0;
+        let mut spoils: BTreeMap<&'static str, u32> = BTreeMap::new();
+        for (id, r) in lost {
+            if left == 0 {
+                break;
+            }
+            left = left.saturating_sub(*r);
+            match self
+                .modules
+                .captured_equipment
+                .then(|| self.spoil_of(data, &self.pieces[id]))
+                .flatten()
+            {
+                Some((key, each)) => *spoils.entry(key).or_default() += each,
+                None => prisoners += 1,
+            }
+        }
         (prisoners, spoils)
     }
 
@@ -431,20 +440,21 @@ mod tests {
 
     #[test]
     fn the_15_89_share_splits_into_prisoners_and_equipment_by_class_r152() {
-        let lost = BTreeMap::from([("captured tank", (4, 4)), (ARMOURED_RECCE, (3, 6))]);
-        // 10 TOE points lost, 7 of them vehicles; 50 % of each class.
-        let (prisoners, spoils) = GameState::captured_share(50, 10, &lost);
-        assert_eq!(prisoners, 2);
+        let data = graziani();
+        let mut state = GameState::with_modules(&data, 3, Modules::ALL).unwrap();
+        auto_place(&data, &mut state);
+        let tanks = pid("unit:cw:1-rtr");
+        let foot = pid("unit:cw:1-krrc");
+        // Two infantry points at 1 and two tanks at 4: ten raw points.
+        let lost = [(foot.clone(), 1), (tanks.clone(), 4), (foot, 1), (tanks, 4)];
         assert_eq!(
-            spoils,
-            BTreeMap::from([("captured tank", 2), (ARMOURED_RECCE, 4)])
+            state.captured_share(&data, 50, &lost),
+            (1, BTreeMap::from([("captured tank", 1)]))
         );
-        // No vehicles lost: the old count, all prisoners.
-        assert_eq!(
-            GameState::captured_share(30, 7, &BTreeMap::new()),
-            (3, BTreeMap::new())
-        );
-        assert_eq!(GameState::captured_share(0, 7, &lost), (0, BTreeMap::new()));
+        assert_eq!(state.captured_share(&data, 10, &lost), (1, BTreeMap::new()));
+        assert_eq!(state.captured_share(&data, 0, &lost), (0, BTreeMap::new()));
+        state.modules.captured_equipment = false;
+        assert_eq!(state.captured_share(&data, 50, &lost), (2, BTreeMap::new()));
     }
 
     #[test]

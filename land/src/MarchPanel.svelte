@@ -1,8 +1,9 @@
 <script lang="ts">
-  // Phase H (28.13): the side to act's prisoners that may march. Arm a
+  // The side to act's prisoners that may move: those just taken, three
+  // hexes free of cost (28.12), and in phase H by marching (28.13). Arm a
   // hex's march, click the path hex by hex on the map, then send; the
   // engine judges the path.
-  import { marchable } from "./prisoners";
+  import { marchable, placeable } from "./prisoners";
   import type { HexId, View } from "./types";
 
   export interface March {
@@ -26,24 +27,25 @@
   } = $props();
 
   const groups = $derived(marchable(view));
+  const fresh = $derived(placeable(view).length > 0);
   let counts: Record<HexId, number> = $state({});
 </script>
 
 {#if groups.length > 0 || march}
   <section class="panel" data-testid="march-panel">
-    <h2>Prisoners · march (28.13)</h2>
+    <h2>Prisoners · {fresh ? "just taken (28.12)" : "march (28.13)"}</h2>
     {#if march}
       <p>
-        Marching {march.points} from {march.from}{#if march.path.length > 0}: {march.path.join(" → ")}{:else}: click the hexes of the path, 8 CP as foot infantry{/if}.
+        Marching {march.points} from {march.from}{#if march.path.length > 0}: {march.path.join(" → ")}{:else}: click the hexes of the path, {fresh ? "three at most, free of cost" : "8 CP as foot infantry"}{/if}.
       </p>
-      <button type="button" data-testid="march-send" disabled={march.path.length === 0} onclick={onsend}>March</button>
+      <button type="button" data-testid="march-send" disabled={march.path.length === 0} onclick={onsend}>{fresh ? "Place" : "March"}</button>
       <button type="button" onclick={oncancel}>Cancel</button>
     {:else}
       <ul>
         {#each groups as g (g.hex)}
           <li>
             <label>{g.hex}: <input type="number" min="1" max={g.points} value={counts[g.hex] ?? g.points} oninput={(e) => (counts[g.hex] = Number((e.target as HTMLInputElement).value))} aria-label="Points to march from {g.hex}" /> of {g.points}</label>
-            <button type="button" data-testid="march-arm" onclick={() => onarm({ from: g.hex, points: counts[g.hex] ?? g.points, path: [] })}>March…</button>
+            <button type="button" data-testid="march-arm" onclick={() => onarm({ from: g.hex, points: counts[g.hex] ?? g.points, path: [] })}>{fresh ? "Place…" : "March…"}</button>
           </li>
         {/each}
       </ul>

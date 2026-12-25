@@ -59,6 +59,30 @@ impl GameState {
     /// listed unit attached to a parent left behind is refused, and so is
     /// one that stopped where another was detached (19.4x).
     pub(crate) fn carried(&self, listed: &[PieceId]) -> Result<Vec<PieceId>, Illegal> {
+        let all = self.carried_along(listed)?;
+        if let Some((id, parent)) = self.parting_from(&all).first() {
+            return Err(Illegal::new(
+                "19.4x",
+                format!("{id} is attached to {parent}: detach it first"),
+            ));
+        }
+        Ok(all)
+    }
+
+    /// Which of `pieces` are attached to a parent that is not among them.
+    pub(crate) fn parting_from(&self, pieces: &[PieceId]) -> Vec<(PieceId, PieceId)> {
+        pieces
+            .iter()
+            .filter_map(|id| {
+                let parent = PieceId::from(self.pieces.get(id)?.attached_to.as_ref()?);
+                (!pieces.contains(&parent)).then(|| (id.clone(), parent))
+            })
+            .collect()
+    }
+
+    /// `carried` for a stack whose units may leave their parents as they
+    /// go: a reaction (8.56).
+    pub(crate) fn carried_along(&self, listed: &[PieceId]) -> Result<Vec<PieceId>, Illegal> {
         let mut taken: BTreeSet<PieceId> = listed.iter().cloned().collect();
         let mut heads: Vec<PieceId> = listed.to_vec();
         let mut added = BTreeSet::new();
@@ -78,17 +102,6 @@ impl GameState {
                 "19.4x",
                 format!("{id} stopped where it was detached: the other went on without it"),
             ));
-        }
-        for id in listed {
-            let Some(parent) = self.pieces.get(id).and_then(|p| p.attached_to.as_ref()) else {
-                continue;
-            };
-            if !taken.contains(&PieceId::from(parent)) {
-                return Err(Illegal::new(
-                    "19.4x",
-                    format!("{id} is attached to {parent}: detach it first"),
-                ));
-            }
         }
         Ok(listed.iter().cloned().chain(added).collect())
     }
@@ -179,10 +192,30 @@ impl GameState {
     }
 
     /// A CP each from the unit and its parent (19.4x).
-    fn charge_attachment(&mut self, a: &PieceId, b: &PieceId) {
+    fn charge_attachment(&mut self, a: &PieceId, b: &PieceId, events: &mut Vec<Event>) {
         for id in [a, b] {
-            self.pieces.get_mut(id).expect("checked").cp_spent += Cp::whole(1);
+            let away = self.phasing().is_some_and(|side| side != self.pieces[id].side);
+            self.charge(id, Cp::whole(1), away, events);
         }
+    }
+
+    /// `piece` leaves `from` for a CP each (19.43, 8.56).
+    pub(crate) fn part(
+        &mut self,
+        data: &Data,
+        piece: &PieceId,
+        from: &PieceId,
+        events: &mut Vec<Event>,
+    ) {
+        self.charge_attachment(piece, from, events);
+        let p = self.pieces.get_mut(piece).expect("checked");
+        p.attached_to = None;
+        p.substitute = false;
+        events.push(Event::Detached {
+            piece: piece.clone(),
+            from: from.clone(),
+        });
+        self.disband_battle_group(data, from, events);
     }
 
     /// `Order::Attach`: `piece` merges into `to`'s counter in their hex
@@ -211,6 +244,7 @@ impl GameState {
         }
         let unit = to.unit().expect("a unit has a sheet id");
         let assigned = p.parent.as_ref() == Some(&unit);
+        let mut events = Vec::new();
         let substitute = !assigned && self.substitutes_for(data, to, Some(piece)).contains(piece);
         if !assigned {
             // A non-assigned unit attaches in phase C only, for 2 CP
@@ -226,16 +260,17 @@ impl GameState {
             if let Some(why) = self.attachment_cap_refusal(data, piece, to) {
                 return Err(Illegal::new("19.5", why));
             }
-            self.charge_attachment(piece, to);
+            self.charge_attachment(piece, to, &mut events);
         }
-        self.charge_attachment(piece, to);
+        self.charge_attachment(piece, to, &mut events);
         let p = self.pieces.get_mut(piece).expect("checked");
         p.attached_to = Some(unit);
         p.substitute = substitute;
-        Ok(vec![Event::Attached {
+        events.push(Event::Attached {
             piece: piece.clone(),
             to: to.clone(),
-        }])
+        });
+        Ok(events)
     }
 
     /// `Order::Detach`: `piece` stands on its own again (19.4x).
@@ -250,18 +285,11 @@ impl GameState {
         };
         let from = PieceId::from(&on);
         self.reorganising(player, [piece, &from])?;
-        self.charge_attachment(piece, &from);
-        let p = self.pieces.get_mut(piece).expect("checked");
-        p.attached_to = None;
-        p.substitute = false;
+        let mut events = Vec::new();
+        self.part(data, piece, &from, &mut events);
         if self.clock.segment == Some(Segment::Movement) {
-            self.split.insert(piece.clone(), from.clone());
+            self.split.insert(piece.clone(), from);
         }
-        let mut events = vec![Event::Detached {
-            piece: piece.clone(),
-            from: from.clone(),
-        }];
-        self.disband_battle_group(data, &from, &mut events);
         Ok(events)
     }
 }

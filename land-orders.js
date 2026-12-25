@@ -276,7 +276,7 @@
         return fronts.get(h);
       }
       const pool=react ? pending.reaction.eligible.map(id=>v.pieces[id]).filter(Boolean) : mine;
-      const available=pool.filter(p=>at(p) && !(leaving[p.id] && rear.includes(at(p)) && !excess) && !p.attached_to && (!p.garrison_of || excess) && p.status!=='in-training'
+      const available=pool.filter(p=>at(p) && !(leaving[p.id] && rear.includes(at(p)) && !excess) && (react || !p.attached_to) && (!p.garrison_of || excess) && p.status!=='in-training'
         && (p.kind!=='hq' || children.has(p.id))
         && (purpose!=='move' || (excess ? at(p)===excess : !moved.has(p.id) && (!v.cycle || continuing.has(p.id)))))
         .map(p=>{
@@ -345,6 +345,16 @@
           (v.motorisation?.[side]?.[at(p)]||0)>=p.toe && parseInt(p.cpa)<=10).slice(0,2).entries())
           check('motor-'+i,'Motorise '+label(p)+' at '+at(p),{'attach-motorisation':{piece:p.id}},-1);
       }
+      if(phase==='organisation' || (phase==='truck-convoy' && v.prisoners?.[side]))
+        // Prisoners without a guard escape as their captor's trucks have
+        // moved (28.23); one point keeps those that stand still.
+        for(const h of Object.keys(v.prisoners?.[side]||{}).filter(h=>!v.guards?.[side]?.[h]).slice(0,2))
+          for(const p of mine.filter(p=>p.kind==='combat' && at(p)===h && p.toe>1)){
+            const order={'detail-guards':{piece:p.id,points:1}};
+            if(!valid(order)) continue;
+            add('guard-'+h,'Guard the prisoners at '+h+' with '+label(p),order,2);
+            break;
+          }
       if(phase==='cw-fleet' && v.station_options?.ships.length){
         // Three ships at most go to shell the Axis on the coast, where a
         // Commonwealth unit is near enough to use the barrage. The others

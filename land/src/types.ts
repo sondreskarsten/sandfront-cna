@@ -664,6 +664,12 @@ export interface View {
   spot_tried?: PieceId[];
   /** Hexes prisoners marched into this phase H: they go no further (28.13). */
   marched?: HexId[];
+  /** The side to act's prisoner points just taken, by hex: placed up to three hexes away free of cost until its next other order (28.12). */
+  fresh_prisoners?: Partial<Record<Side, Record<HexId, number>>>;
+  /** Broken-down vehicles just captured, by hex and weapon system, placed likewise (21.55). */
+  fresh_wrecks?: Partial<Record<Side, Record<HexId, Record<string, number>>>>;
+  /** Destroyed tanks just captured, placed likewise (14.53). */
+  fresh_tanks?: Partial<Record<Side, Record<HexId, Record<string, number>>>>;
   /** Repaired points by hex and weapon system waiting for a unit there to absorb them (22.5, 20.41), the side to act's own only. */
   repaired?: Partial<Record<Side, Record<HexId, Record<string, number>>>>;
   to_act: Side | null;
