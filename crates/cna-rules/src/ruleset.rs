@@ -57,14 +57,16 @@ pub enum R012 {
 /// R-015: which side's anti-armour fire terrain weakens (SPI 14.0, 14.32,
 /// 14.33). Phasing fire is always shifted by the defended hex and the
 /// hexside crossed; the options differ on non-phasing fire at the
-/// assaulting armour.
+/// assaulting armour. The notes to chart 14.6 shift for the hex of the
+/// target, whoever fires, and for a hexside only where the attackers
+/// cross it, so the default is the first.
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum R015 {
     /// Shifted by the assaulting armour's own hex, not the hexside.
+    #[default]
     OwnHexBoth = 1,
     /// Not shifted (the literal 14.32).
-    #[default]
     PhasingOnly = 2,
     /// Shifted by the assaulting armour's own hex and the hexside.
     HexAndHexsideBoth = 3,
@@ -208,9 +210,18 @@ mod serde_tests {
         digits.parse().unwrap()
     }
 
+    /// Rulings on which this repository goes by the printed chart and not by
+    /// cna's Decision, with the option it takes.
+    const DEPARTURES: [(&str, u8); 1] = [("R-015", 1)];
+
     #[test]
     fn every_default_is_the_option_cna_decided() {
         for (id, option) in Ruleset::default().options() {
+            if let Some((_, ours)) = DEPARTURES.iter().find(|(r, _)| *r == id) {
+                assert_eq!(option, *ours, "{id}");
+                assert_ne!(option, decided_option(id), "{id} is no departure any more");
+                continue;
+            }
             assert_eq!(
                 option,
                 decided_option(id),
@@ -229,7 +240,7 @@ mod serde_tests {
         let json = serde_json::to_string(&rules).unwrap();
         assert_eq!(
             json,
-            r#"{"R-001":1,"R-009":1,"R-011":1,"R-012":1,"R-015":2,"R-018":2}"#
+            r#"{"R-001":1,"R-009":1,"R-011":1,"R-012":1,"R-015":1,"R-018":2}"#
         );
         let back: Ruleset = serde_json::from_str(&json).unwrap();
         assert_eq!(back, rules);

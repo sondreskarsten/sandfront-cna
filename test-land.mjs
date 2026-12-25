@@ -41,7 +41,7 @@ test('All nine land scenarios initialize, with every shipped default switch on a
   const expected = {
     'grazianis-offensive':[1,1,323], 'italian-campaign':[1,1,323], 'campaign-game':[1,1,323],
     'rommels-arrival':[26,3,232], 'short-campaign-game':[26,3,232], 'desert-fox-campaign':[26,3,232],
-    'operation-crusader':[57,3,358], 'the-last-chance':[102,1,498], 'the-long-retreat':[102,1,498]
+    'operation-crusader':[57,3,358], 'the-last-chance':[102,1,525], 'the-long-retreat':[102,1,525]
   }
   const slugs = JSON.parse(Game.scenarios()).map(s=>s.slug)
   assert.deepEqual(slugs.sort(),Object.keys(expected).sort())

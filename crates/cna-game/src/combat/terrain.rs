@@ -133,6 +133,14 @@ pub fn anti_armour_ban(side: &Hexside, from: &HexId, to: &HexId) -> Option<&'sta
     None
 }
 
+/// Whether the points assaulting from `from` into `to` go down an
+/// escarpment, where anti-armour fire does not harm them (chart 14.6).
+pub fn down_escarpment(data: &Data, from: &HexId, to: &HexId) -> bool {
+    data.map.hexside(from, to).is_some_and(|side| {
+        side.features.contains(&HexsideFeature::Escarpment) && !side.climbs(from, to)
+    })
+}
+
 /// The shift for fire from `from` into `to` across their hexside; none
 /// where that fire is prohibited (anti-armour fire across a hexside
 /// 14.34 bans). A hexside carrying two features gives both (15.3x: a
@@ -164,6 +172,19 @@ pub fn hexside_shift(data: &Data, from: &HexId, to: &HexId, kind: Kind) -> Optio
         total += pick(s, kind)?;
     }
     Some(total)
+}
+
+/// The hexside shift for anti-armour fire by points assaulting `to` from
+/// several hexes: the least of theirs, none if any crosses a hexside
+/// without one (chart 14.6: all the attackers).
+pub fn all_crossing_shift<'a>(
+    data: &Data,
+    from: impl Iterator<Item = &'a HexId>,
+    to: &HexId,
+) -> i32 {
+    from.map(|h| hexside_shift(data, h, to, Kind::AntiArmour).unwrap_or(0))
+        .max()
+        .unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -474,6 +495,20 @@ mod tests {
             up: Some(a.clone()),
         };
         assert_eq!(anti_armour_ban(&slope, &a, &b), None);
+    }
+
+    #[test]
+    fn a_hexside_shifts_anti_armour_fire_only_when_all_attackers_cross_one() {
+        // C3427|C3527 is a ridge with a track, L2; C3428 has no hexside
+        // feature towards C3427.
+        let data = Data::load("grazianis-offensive").unwrap();
+        let (ridge, plain, to) = (hex("C3527"), hex("C3428"), hex("C3427"));
+        assert_eq!(aa(&data, "C3428", "C3427"), Some(0));
+        assert_eq!(all_crossing_shift(&data, [&ridge].into_iter(), &to), -2);
+        assert_eq!(
+            all_crossing_shift(&data, [&ridge, &plain].into_iter(), &to),
+            0
+        );
     }
 
     #[test]

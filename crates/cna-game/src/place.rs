@@ -140,6 +140,13 @@ impl GameState {
                 format!("{hex} is outside {piece}'s placement area"),
             ));
         }
+        if self.pieces.values().any(|q| {
+            q.side != player
+                && matches!(q.kind, PieceKind::Combat | PieceKind::Hq)
+                && q.hex() == Some(hex)
+        }) {
+            return Err(Illegal::new("8.13", format!("{hex} holds an enemy unit")));
+        }
         if placement
             .locators
             .contains(&Locator::StackedWith(StackedWith::GermanUnit))
@@ -524,6 +531,31 @@ mod tests {
                 },
             )
             .unwrap();
+    }
+
+    /// 8.13: a unit is not set up in a hex that holds an enemy unit.
+    #[test]
+    fn a_hex_with_an_enemy_unit_is_no_place_to_set_up() {
+        let data = data();
+        let mut state = after(&data, 36);
+        let piece = state
+            .pieces
+            .values()
+            .find(|p| p.is_pending() && state.placements(&data, &p.id).len() > 1)
+            .map(|p| p.id.clone())
+            .expect("a Commonwealth piece with a choice");
+        let hex = state.placements(&data, &piece)[0].clone();
+        let enemy = state
+            .pieces
+            .values_mut()
+            .find(|p| p.side == Side::Axis && p.kind == PieceKind::Combat && p.hex().is_some())
+            .expect("an Axis unit on the map");
+        enemy.location = Location::Hex(hex.clone());
+        assert!(!state.placements(&data, &piece).contains(&hex));
+        let err = state
+            .apply(&data, Side::Cw, Order::Place { piece, hex })
+            .unwrap_err();
+        assert_eq!(err.case, "8.13");
     }
 
     fn supply_game(data: &Data) -> GameState {
