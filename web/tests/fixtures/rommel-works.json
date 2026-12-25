@@ -3150,6 +3150,30 @@
       "contact": false,
       "engaged": false
     },
+    "unit:cw:a": {
+      "id": "unit:cw:a",
+      "side": "cw",
+      "kind": "combat",
+      "nation": "cw",
+      "id_code": "h",
+      "parent": null,
+      "toe": 5,
+      "cpa": "15",
+      "morale": 1,
+      "status": null,
+      "equivalent": "battalion",
+      "location": {
+        "hex": "E3613"
+      },
+      "cp_spent": 0.0,
+      "cp_enemy_half": 0.0,
+      "cohesion": {
+        "level": 0,
+        "dp_tally": 0
+      },
+      "contact": false,
+      "engaged": false
+    },
     "unit:cw:kdgd": {
       "id": "unit:cw:kdgd",
       "side": "cw",
@@ -8463,6 +8487,15 @@
         "place": {
           "piece": "unit:cw:8-hus",
           "hex": "E3513"
+        }
+      }
+    },
+    {
+      "player": "cw",
+      "order": {
+        "place": {
+          "piece": "unit:cw:a",
+          "hex": "E3613"
         }
       }
     },

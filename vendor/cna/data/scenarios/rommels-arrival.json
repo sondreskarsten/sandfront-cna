@@ -998,11 +998,16 @@
       },
       {
        "unit": "unit:cw:13-laa"
+      },
+      {
+       "unit": "unit:cw:a",
+       "notes": [
+        "Printed as Layforce (infantry): A Battalion of the Special Service Brigade, by 27.71."
+       ]
       }
      ],
      "notes": [
-      "Printed under 'Anywhere within one hex of: Alexandria'.",
-      "\"Layforce\" (infantry); the OA sheets print no Layforce counter."
+      "Printed under 'Anywhere within one hex of: Alexandria'."
      ]
     },
     {

@@ -148,6 +148,8 @@ impl GameState {
         for (unit, parent) in &self.split {
             ids.pieces("a detachment this segment", [unit, parent])?;
         }
+        ids.pieces("a halt this segment", &self.halted)?;
+        ids.pieces("a return this OpStage", &self.returned)?;
         // 32.5x: points stand in a hex or a box, with the module on.
         if !self.modules.abstract_supply
             && !(self.motorisation.is_empty() && self.pending_motorisation.is_empty())
@@ -182,6 +184,7 @@ impl GameState {
         ids.pieces("probing", &c.probing)?;
         ids.pieces("pinned", &c.pinned)?;
         ids.pieces("retreated", &c.retreated)?;
+        ids.pieces("leaving", &c.leaving)?;
         ids.pieces("barrage_involved", &c.barrage_involved)?;
         c.charged
             .keys()

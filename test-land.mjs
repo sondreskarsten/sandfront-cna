@@ -40,7 +40,7 @@ function resume(g) {
 test('All nine land scenarios initialize, with every shipped default switch on and saves retrievable',()=>{
   const expected = {
     'grazianis-offensive':[1,1,323], 'italian-campaign':[1,1,323], 'campaign-game':[1,1,323],
-    'rommels-arrival':[26,3,243], 'short-campaign-game':[26,3,243], 'desert-fox-campaign':[26,3,243],
+    'rommels-arrival':[26,3,244], 'short-campaign-game':[26,3,244], 'desert-fox-campaign':[26,3,244],
     'operation-crusader':[57,3,380], 'the-last-chance':[102,1,537], 'the-long-retreat':[102,1,537]
   }
   const slugs = JSON.parse(Game.scenarios()).map(s=>s.slug)
@@ -160,7 +160,7 @@ test('Graziani’s Offensive runs from an unmodified new game to a verified Axis
       }
       if(order.detach) {
         const detached={move:{pieces:[order.detach.piece],path:['C4130'],assault:false}}
-        reject(g,'axis',detached,'19.4x')
+        assert.equal(JSON.parse(g.preview('axis',JSON.stringify(detached))).illegal,undefined)
       }
       events.push(...current)
     }

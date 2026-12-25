@@ -63,6 +63,7 @@ pub struct Risk {
     half_defence: Vec<String>,
     supplied: Vec<String>,
     dumps: Vec<String>,
+    flak_sites: Vec<(String, u32)>,
     convoys: Vec<(Side, String, u32)>,
     drafts: Vec<(Side, String, u32)>,
     truck_repairs: Vec<Side>,
@@ -331,6 +332,9 @@ impl<'a> Run<'a> {
         out.workers.extend(self.x.works.iter().flat_map(|w| w.iter()).flat_map(|p| p.builders.iter().cloned()));
         out.dumps = self.ledger.axis.dumps.iter().filter(|(h, d)| battlefield(h) && KINDS.into_iter().any(|k| d.get(k) > 0.))
             .map(|(h, _)| h.clone()).collect();
+        out.flak_sites = self.x.air.iter().flat_map(|a| [&a.axis, &a.cw]).flat_map(|a| a.bases.values()).flat_map(|b| [Some(b), b.second.get().map(|s| &**s)]).flatten()
+            .filter(|b| !b.water && on_map(&b.hex))
+            .map(|b| (b.hex.clone(), if b.maximum > 1. { 3 } else { 1 })).collect();
         let last = match self.w.scenario.as_str() {
             "operation-crusader" => 65.,
             "the-long-retreat" => 110.,

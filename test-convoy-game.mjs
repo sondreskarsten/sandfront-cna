@@ -521,6 +521,62 @@ test('30.5 Commonwealth troops sail once a stage between two open friendly ports
   assert.deepEqual(go(),[])
 })
 
+test('48.0 the Commonwealth ships supplies between its ports in the tactical shipping segment, within the tonnage of both',()=>{
+  const c=game({shippingWindows:true})
+  for(const p of c.convoys.ports)Object.assign(p,{blocked:0,damage:0,mines:0})
+  const alex=hull(c,'Alexandria').hex,matruh=hull(c,'Mersa Matruh').hex
+  const tobruk=hull(c,'Tobruk')
+  tobruk.owner='cw'
+  begin(c,'harbour','cw')
+  c.logistics.cw.dumps={[alex]:{ammo:100,fuel:0,stores:0,water:50},[matruh]:{ammo:1,fuel:0,stores:0,water:0}}
+  assert.deepEqual(api.options(c).filter(o=>o.id.startsWith('cargo-')).map(o=>o.id),['cargo-'+alex,'cargo-'+matruh,'cargo-'+tobruk.hex])
+  play(c,'cargo-'+alex,'back','cargo-'+alex)
+  const sent=api.options(c).filter(o=>o.id.startsWith(`cargo-${alex}-${matruh}-ammo-`))
+  assert.ok(sent.length)
+  play(c,sent[1].id)
+  const n=+sent[1].id.split('-').pop()
+  assert.equal(store(c,matruh).ammo,n+1)
+  assert.equal(hull(c,'Mersa Matruh').used,96*n)
+  assert.equal(hull(c,'Alexandria').used,96*n)
+  play(c,'cargo-'+matruh,`cargo-${matruh}-${tobruk.hex}-ammo-1`)
+  assert.equal(store(c,tobruk.hex).ammo,1)
+  assert.equal(store(c,matruh).ammo,n)
+  begin(c,'arrivals','cw')
+  assert.equal(hull(c,'Mersa Matruh').used,96*n+96)
+  c.stage=2
+  begin(c,'harbour','cw')
+  assert.equal(hull(c,'Mersa Matruh').used,0)
+  begin(c,'harbour','axis')
+  assert.ok(!api.options(c).some(o=>o.id.startsWith('cargo-')))
+})
+
+test('20.15 one battalion or two companies of the reinforcements land at Benghazi with ten of their truck points',()=>{
+  const unit=(id,equivalent)=>({id,name:id,side:'axis',kind:'combat',equivalent,cp_spent:0,toe:5,location:{box:'tripoli'}})
+  const pieces={a:unit('a','battalion'),b:unit('b','company'),d:unit('d','company'),e:unit('e','brigade')}
+  const c=game({group:3,turn:28,stage:2,shippingWindows:true,view:{pieces},seaLandable:()=>1})
+  Object.assign(hull(c,'Benghazi'),{owner:'axis',blocked:0,damage:0,mines:0})
+  c.logistics.axis.trucks.push({id:'T1',hex:'Tripoli',type:'light',count:40,fuel:0,cp:0,bp:0})
+  const go=()=>api.options(c).filter(o=>o.id.startsWith('divert-')).map(o=>o.id).sort()
+  begin(c,'arrivals')
+  assert.deepEqual(go(),['divert-a','divert-b','divert-d'])
+  play(c,'divert-b')
+  assert.ok(!go().includes('divert-a'))
+  assert.deepEqual(c.effects.at(-1),{kind:'divert',piece:'b',hex:'A4827',amount:1})
+  play(c,'divert-light-10')
+  assert.ok(!go().some(id=>id.includes('light')))
+  assert.deepEqual(c.logistics.axis.trucks.map(t=>[t.hex,t.count]),[['Tripoli',30],['A4827',10]])
+  play(c,'divert-d')
+  assert.deepEqual(go().filter(id=>/^divert-[abde]$/.test(id)),[])
+  assert.equal(hull(c,'Benghazi').used,2500*24/5)
+  begin(c,'convoys')
+  begin(c,'coastal')
+  assert.deepEqual(go(),[])
+  c.stage=c.stage%3+1
+  begin(c,'arrivals')
+  hull(c,'Benghazi').damage=9
+  assert.deepEqual(go(),[])
+})
+
 test('Replacements cut the tonnage of their port by a tenth for each five points, 30.57 as corrected in 1979',()=>{
   const c=game({view:{pieces:{},replacement_room:{}}})
   c.production=SandProduction.create(c)

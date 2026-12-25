@@ -102,12 +102,38 @@ impl GameState {
         if at != from {
             self.release_contact_around(data, &from, player);
         }
+        self.combat.leaving.retain(|id| !pieces.contains(id));
         self.combat.retreated.extend(pieces.iter().cloned());
         events.push(Event::RetreatedBeforeAssault {
             pieces: pieces.to_vec(),
             to: at,
         });
         Ok(events)
+    }
+
+    /// Whether `id` alone could still retreat before assault after
+    /// spending `cp` where it stands (54.14).
+    pub(crate) fn may_leave(&self, data: &Data, id: &PieceId, cp: Cp) -> bool {
+        let Some(p) = self.pieces.get(id) else {
+            return false;
+        };
+        let Some(Pending::RetreatBeforeAssault { side }) = &self.pending else {
+            return false;
+        };
+        if p.side != *side {
+            return false;
+        }
+        let mut state = self.clone();
+        state.pieces.get_mut(id).expect("checked").cp_spent += cp;
+        let from = p.hex().cloned();
+        from.is_some_and(|h| {
+            data.map.neighbours(&h).into_iter().any(|to| {
+                state
+                    .clone()
+                    .retreat_before_assault(data, p.side, std::slice::from_ref(id), &[to])
+                    .is_ok()
+            })
+        })
     }
 
     /// The hex a stack that would retreat before assault stands on,
@@ -550,6 +576,39 @@ mod tests {
                 .iter()
                 .any(|e| matches!(e, Event::BrokeDown { piece, .. } if *piece == tanks))
         );
+    }
+
+    #[test]
+    fn a_unit_that_tried_to_blow_a_dump_must_leave_its_hex_54_14() {
+        let data = Data::load("grazianis-offensive").unwrap();
+        let mut state = retreating(&data);
+        let bn = pid("unit:it:viii-libyan-bn");
+        state.stand_alone(&bn);
+        assert!(state.may_leave(&data, &bn, Cp::ZERO));
+        state.combat.leaving.insert(bn.clone());
+        let err = state.apply(&data, Side::Axis, Order::Pass).unwrap_err();
+        assert_eq!(err.case, "54.14");
+        let mut held = state.clone();
+        held.combat.pinned.insert(bn.clone());
+        held.apply(&data, Side::Axis, Order::Pass).unwrap();
+        let away = data
+            .map
+            .neighbours(&hex("C4020"))
+            .into_iter()
+            .find(|n| {
+                !data.map.adjacent(n, &hex("C4021"))
+                    && !state.pieces.values().any(|p| p.hex() == Some(n))
+            })
+            .unwrap();
+        state
+            .apply(
+                &data,
+                Side::Axis,
+                retreat(&["unit:it:viii-libyan-bn"], &[away.as_str()]),
+            )
+            .unwrap();
+        assert!(state.combat.leaving.is_empty());
+        state.apply(&data, Side::Axis, Order::Pass).unwrap();
     }
 
     #[test]

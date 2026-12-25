@@ -15,9 +15,9 @@ type Deed = Box<dyn FnOnce(&mut Run<'_>) -> Res<()>>;
 
 pub struct Offer {
     pub id: String,
-    title: String,
-    detail: String,
-    hex: String,
+    pub title: String,
+    pub detail: String,
+    pub hex: String,
     pub priority: f64,
     section: &'static str,
     works: bool,
@@ -559,8 +559,13 @@ impl<'a> Run<'a> {
         }
     }
 
+    fn site_open(&self, h: &str) -> bool {
+        !self.v.projects.contains_key(h) && self.host.works_allowed(h, self.side) != Ok(Some(false))
+    }
     fn construction_jobs(&self, h: &str, pieces: &[&Piece], list: &mut List) {
-        if self.has_dump(h) || self.v.rain(h) || self.v.sand(h) {
+        // The chart: not in an enemy zone of control, nor where a
+        // fortification is under way (24.46).
+        if self.has_dump(h) || self.v.rain(h) || self.v.sand(h) || !self.site_open(h) {
             return;
         }
         let Some(p) = pieces.iter().find(|p| p.toe != 0. && self.builder_free(p) && self.left(p) >= 2.) else { return };
@@ -606,21 +611,25 @@ impl<'a> Run<'a> {
         }
     }
 
-    fn demolition(&self, h: &str, pieces: &[&Piece], list: &mut List) {
+    /// Blowing a dump (§54.14): in any segment, or by a unit about to
+    /// retreat, which spends one third of its CPA only and then leaves.
+    pub fn demolition(&self, h: &str, pieces: &[&Piece], retreating: bool, list: &mut List) -> Res<()> {
         let s = self.me();
-        let Some(d) = s.dumps.get(h) else { return };
+        let Some(d) = s.dumps.get(h) else { return Ok(()) };
         let sum = d.total();
         if !self.has_dump(h) || s.blown.contains_key(h) || sum == 0. {
-            return;
+            return Ok(());
         }
         let mut best: Option<&Piece> = None;
         for p in pieces.iter().filter(|p| p.toe != 0.) {
             let kind = p.unit_type.to_lowercase();
-            if !(kind.contains("artillery") || anti(&kind, "tank") || anti(&kind, "air")) && best.is_none_or(|b| p.face.cpa > b.face.cpa) {
+            if !(kind.contains("artillery") || anti(&kind, "tank") || anti(&kind, "air")) && best.is_none_or(|b| p.face.cpa > b.face.cpa)
+                && (!retreating || self.host.raid_allowed(&p.id, (p.face.cpa / 3.).ceil())?)
+            {
                 best = Some(p);
             }
         }
-        let Some(p) = best.filter(|p| p.face.cpa != 0.) else { return };
+        let Some(p) = best.filter(|p| p.face.cpa != 0.) else { return Ok(()) };
         let stacking = pieces.iter().fold(0., |n, p| n + match p.equivalent.as_str() {
             "division" => 5.,
             "brigade" => 2.,
@@ -632,7 +641,7 @@ impl<'a> Run<'a> {
         let far = nearest(h, self.enemy_hexes()).is_none_or(|e| distance(h, e) >= 40.);
         let size = if map().city(h) { -2. } else if sum <= 500. { 1. } else if sum >= 4000. { -1. } else { 0. };
         let base = flag(pieces.iter().any(|p| p.equivalent == "division" && !p.shell)) - flag(stacking <= 1.) + size + flag(just) - flag(!just && far);
-        for thirds in 1..=3u8 {
+        for thirds in 1..=if retreating { 1 } else { 3u8 } {
             let thirds = f64::from(thirds);
             let cp = (p.face.cpa * thirds / 3.).ceil();
             if cp + self.cp_used(p) > p.face.cpa {
@@ -644,6 +653,9 @@ impl<'a> Run<'a> {
                 format!("{} · {} CP · d6 {}{}", p.name, num(cp), if shift >= 0. { "+" } else { "" }, num(shift)), h, -5., "Demolition",
                 move |r| {
                     r.spend(&id, cp)?;
+                    if retreating {
+                        r.effect("must-leave", &id, 1.);
+                    }
                     r.mine().blown.insert(at.clone(), true);
                     let d = r.roll()? + shift;
                     let pct = if d < -1. { 0. } else if d > 7. { 100. } else { data().demolition[&(d as i64)] };
@@ -653,6 +665,7 @@ impl<'a> Run<'a> {
                     Ok(())
                 }));
         }
+        Ok(())
     }
 
     fn water_jobs(&self, h: &str, pieces: &[&Piece], list: &mut List) {
@@ -706,7 +719,7 @@ impl<'a> Run<'a> {
                     }));
             }
         }
-        if s.pipe.contains_key(h) || s.pipeline.contains_key(h) || s.pipe_built.is(&self.status()) || self.v.rain(h) || self.v.sand(h) {
+        if s.pipe.contains_key(h) || s.pipeline.contains_key(h) || s.pipe_built.is(&self.status()) || self.v.rain(h) || self.v.sand(h) || !self.site_open(h) {
             return;
         }
         let Some(builder) = pieces.iter().find(|p| p.face.engineer && self.builder_free(p)) else { return };
@@ -1030,7 +1043,7 @@ impl<'a> Run<'a> {
                     if bulk {
                         self.construction_jobs(h, pieces, &mut list);
                     }
-                    self.demolition(h, pieces, &mut list);
+                    let _ = self.demolition(h, pieces, false, &mut list);
                 }
                 self.truck_jobs(&mut list);
                 if bulk {

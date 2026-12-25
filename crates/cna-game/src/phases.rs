@@ -225,6 +225,7 @@ impl GameState {
     pub(crate) fn start_stage(&mut self) {
         let railed = std::mem::take(&mut self.railed);
         self.field_rolled.clear();
+        self.returned.clear();
         self.destroyed_rolled.clear();
         for w in self.broken_down.values_mut().flatten() {
             w.this_stage = 0;

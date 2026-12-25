@@ -147,6 +147,12 @@ impl GameState {
     /// segment under way, which assume it stays on the map until the
     /// segment ends.
     fn engaged(&self, id: &PieceId) -> bool {
+        self.fighting(id) || self.moved.contains(id)
+    }
+
+    /// Whether `id` is in this segment's combat or in the middle of a
+    /// move.
+    pub(crate) fn fighting(&self, id: &PieceId) -> bool {
         let c = &self.combat;
         c.assignments.values().flatten().any(|a| &a.piece == id)
             || c.plots
@@ -159,7 +165,6 @@ impl GameState {
             || c.retreated.contains(id)
             || c.charged.contains_key(id)
             || c.barrage_involved.contains(id)
-            || self.moved.contains(id)
             || self.continuing.contains(id)
             || self.shifted.contains(id)
             || self.escorts.iter().any(|(k, v)| k == id || v.contains(id))
@@ -215,6 +220,7 @@ impl GameState {
                 .clone(),
         );
         self.pieces.insert(id.clone(), p);
+        self.returned.insert(id.clone());
         self.attach_where_stacked(Some(std::slice::from_ref(id)));
         Ok(vec![Event::ReturnedFromWithdrawal { piece: id.clone() }])
     }

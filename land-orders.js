@@ -29,6 +29,8 @@
     for(const x of hexes) if((d=Math.min(d,distance(h,x)))===0) break;
     return d;
   };
+  // Cairo and Alexandria, where units withdraw (20.83).
+  const rear=['E1730','E1829','E1830','E1930','E1931','E3613','E3714'];
   const frontEast=['E3002','E2805','E2403'];
   const approaches={
     axis:['C4120','C3919','C3918','C3617','C4321','C4118','C3917','C4218','C4017','C4507','C4807','B4933','B4921','B5925','A4827','A1816'],
@@ -267,19 +269,20 @@
       const moved=new Set(v.moved), continuing=new Set(v.continuing);
       const children=new Set(mine.map(p=>p.attached_to).filter(Boolean));
       const scored=(h)=>nearest(h,wanted.length?wanted:goals);
+      const leaving=v.withdrawals_due||{};
       const fronts=new Map();
       function contact(h){
         if(!fronts.has(h)) fronts.set(h,nearest(h,enemies));
         return fronts.get(h);
       }
       const pool=react ? pending.reaction.eligible.map(id=>v.pieces[id]).filter(Boolean) : mine;
-      const available=pool.filter(p=>at(p) && !p.attached_to && (!p.garrison_of || excess) && p.status!=='in-training'
+      const available=pool.filter(p=>at(p) && !(leaving[p.id] && rear.includes(at(p)) && !excess) && !p.attached_to && (!p.garrison_of || excess) && p.status!=='in-training'
         && (p.kind!=='hq' || children.has(p.id))
         && (purpose!=='move' || (excess ? at(p)===excess : !moved.has(p.id) && (!v.cycle || continuing.has(p.id)))))
         .map(p=>{
           const h=at(p), d=contact(h);
           const mobility=p.kind==='hq'?0:parseInt(p.cpa)||0;
-          const cost=(d===1 && !withdraw ? 8 : 0)+d+scored(h)*0.65+
+          const cost=(leaving[p.id]?-100:0)+(d===1 && !withdraw ? 8 : 0)+d+scored(h)*0.65+
             (goals.includes(h) && !withdraw?10:0)+(mobility>35?3:0)-(p.kind==='hq'?2:0);
           return {p,h,cost};
         }).sort((a,b)=>a.cost-b.cost);
@@ -296,9 +299,11 @@
         const options=reach(ids,purpose);
         const ranked=[];
         for(const r of options){
-          if(!r.path.length || r.hex===h || friendly.has(r.hex)) continue;
+          const due=leaving[p.id] && !react && !withdraw;
+          if(!r.path.length || r.hex===h || friendly.has(r.hex) && !(due && rear.includes(r.hex))) continue;
           if(purpose==='move' && r.may_be_interrupted && r.path.some(x=>friendly.has(x))) continue;
           if(!withdraw && !excess && r.dp>3) continue;
+          if(due){ranked.push({r,rating:20+nearest(h,rear)-nearest(r.hex,rear)-r.dp*3});continue}
           const progress=scored(h)-scored(r.hex);
           const near=contact(r.hex);
           const rating=withdraw ? near*2-r.dp-r.cp/10 :
@@ -313,7 +318,7 @@
           if((react || withdraw) && r.fuel && !valid(order)) continue;
           const desc=name(p.id)+' '+h+' → '+r.hex+' '+r.cp+' CP'+(r.dp?' +'+r.dp+' DP':'')+
             (r.fuel?' '+r.fuel+' fuel':'')+(r.ends_in_zoc?' ZOC':'')+(r.may_be_interrupted?' interruptible':'');
-          add(purpose+'-'+asked+'-'+r.hex,desc,order,auto && rating>0 && contact(h)>1 ? 4+rating/100 : -2);
+          add(purpose+'-'+asked+'-'+r.hex,desc,order,auto && rating>0 && (contact(h)>1 || leaving[p.id]) ? 4+rating/100 : -2);
           if(++shown===3) break;
         }
         if(shown) offered++;
@@ -327,6 +332,9 @@
         if(pieces.length===pick.count) add('withdraw-'+pick.fills,'Withdraw '+list(pieces.map(name)),
           {'pick-withdrawal':{fills:pick.fills,pieces}},8);
       }
+      const leaving=v.withdrawals_due||{};
+      for(const p of mine.filter(p=>leaving[p.id] && p.attached_to && !leaving[p.attached_to] && !rear.includes(at(p))).slice(0,2))
+        check('detach-'+p.id,'Detach '+name(p.id)+' to withdraw',{detach:{piece:p.id}},9);
       for(const raid of (v.raids||[]).slice(0,5))
         add('raid-'+raid.id,raid.title+' · '+raid.detail,{raid:raid.id},raid.priority??1)
       if(phase==='organisation'){

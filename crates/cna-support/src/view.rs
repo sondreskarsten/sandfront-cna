@@ -432,6 +432,9 @@ pub struct View {
     pub escaped: Sides<f64>,
     #[serde(deserialize_with = "or_default")]
     pub workers_rested: Vec<String>,
+    /// Withdrawn units back in Cairo this stage (20.14).
+    #[serde(deserialize_with = "or_default")]
+    pub returned: Vec<String>,
     #[serde(deserialize_with = "or_default")]
     pub repair_sites: Sides<Dict<String>>,
     #[serde(deserialize_with = "or_default")]

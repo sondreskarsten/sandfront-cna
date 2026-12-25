@@ -198,7 +198,7 @@ impl GameState {
     pub fn record_command(&mut self, side: Side, id: &str, raid: bool) -> Result<()> {
         ensure!(!self.is_over() && !id.is_empty(), "Invalid campaign order");
         let phase = if raid {
-            ensure!(self.command()?.queue.is_empty() && self.clock.segment == Some(Segment::Movement)
+            ensure!(self.command()?.queue.is_empty() && matches!(self.clock.segment, Some(Segment::Movement | Segment::RetreatBeforeAssault))
                 && self.to_act() == Some(side), "Raid outside movement");
             Mission::Raid
         } else {

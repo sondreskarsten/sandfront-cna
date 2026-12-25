@@ -223,7 +223,8 @@ function bind(Native,map){
   }
   raids(){
     const v=this.board
-    if(this.current||v.over||v.pending||v.clock.phase!=='movement-combat'||v.clock.segment!=='movement')return []
+    if(this.current||v.over||v.clock.phase!=='movement-combat')return []
+    if(v.pending?v.clock.segment!=='retreat-before-assault':v.clock.segment!=='movement')return []
     return globalThis.SandRaids?.options(this.ctx())||[]
   }
   presentation(){
@@ -247,7 +248,7 @@ function bind(Native,map){
         })
       }
     }
-    if(!item&&v.clock.segment==='movement')result.raids=this.raids()
+    if(!item&&(v.clock.segment==='movement'||v.clock.segment==='retreat-before-assault'))result.raids=this.raids()
     if(!item&&(v.patrol_options||v.dummy_tank_options)){
       const [patrols,dummies]=mod('logistics').call(this.ctx({side:v.to_act}),'land.field',[v.patrol_options||[],v.dummy_tank_options||[]])
       if(v.patrol_options)result.patrol_options=patrols

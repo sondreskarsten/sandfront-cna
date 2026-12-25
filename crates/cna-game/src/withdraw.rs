@@ -22,7 +22,7 @@ use cna_data::scenario::Side;
 use cna_data::schedule::{Pick, Row};
 use cna_data::time::GameTime;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A withdrawal pick the Commonwealth may make now (20.82, R-154): what
 /// `Order::PickWithdrawal` accepts. `candidates` are in the order the
@@ -76,15 +76,13 @@ impl GameState {
     pub(crate) fn withdrawal_hexes(data: &Data) -> Vec<Location> {
         PLACES
             .iter()
-            .map(|p| {
-                Location::Hex(
-                    data.map
-                        .place(p)
-                        .expect("places.json has Cairo and Alexandria")
-                        .hex
-                        .clone(),
-                )
+            .flat_map(|p| {
+                &data.map
+                    .place(p)
+                    .expect("places.json has Cairo and Alexandria")
+                    .hexes
             })
+            .map(|h| Location::Hex(h.clone()))
             .collect()
     }
 
@@ -240,6 +238,30 @@ impl GameState {
             fills: fills.to_owned(),
             pieces: pieces.to_vec(),
         }])
+    }
+
+    /// The units in play that the schedule names for withdrawal before
+    /// this many Game-Turns are out, with its OpStage.
+    pub(crate) fn withdrawals_due(&self, data: &Data) -> BTreeMap<PieceId, GameTime> {
+        const AHEAD: u8 = 6;
+        let mut due = BTreeMap::new();
+        if !self.modules.withdrawals {
+            return due;
+        }
+        for turn in self.clock.game_turn..=self.clock.game_turn.saturating_add(AHEAD) {
+            for stage in 1..=3 {
+                let at = GameTime::new(turn, stage);
+                if at < GameTime::new(self.clock.game_turn, self.clock.stage) || at >= data.scenario.end {
+                    continue;
+                }
+                for row in data.schedule.withdrawals(Side::Cw, at) {
+                    for id in self.withdrawal_members(data, row) {
+                        due.entry(id).or_insert(at);
+                    }
+                }
+            }
+        }
+        due
     }
 
     /// At phase A: the withdrawals of the OpStage just ended (R-155).
@@ -796,6 +818,36 @@ mod tests {
         state.arrive(&data, &mut events);
         assert_eq!(state.pieces[&hq].toe, 1);
         assert!(!state.withdrawn.contains_key(&hq));
+    }
+
+    #[test]
+    fn a_return_may_land_at_alexandria_20_14() {
+        let data = Data::load("campaign-game").unwrap();
+        let mut state = game(&data);
+        state.combined = true;
+        let r = row(&data, 13, 3);
+        let ids = put(&mut state, &data, "unit:cw:5-in-hq", cairo(&data));
+        motorise(&mut state, &data, 10);
+        assert!(state.withdrawals_due(&data).is_empty());
+        state.clock.game_turn = 9;
+        assert_eq!(state.withdrawals_due(&data)[&ids[0]], GameTime::new(13, 3));
+        check(&mut state, &data, &r, None);
+        state.clock.game_turn = 28;
+        state.clock.stage = 3;
+        state.arrive(&data, &mut Vec::new());
+        let alexandria = data.map.place("alexandria-west").unwrap().hex.clone();
+        state.pieces.retain(|_, p| p.hex() != Some(&alexandria));
+        let mut head = &ids[0];
+        while let Some(u) = &state.pieces[head].attached_to {
+            head = state.pieces.keys().find(|id| id.unit().as_ref() == Some(u)).unwrap();
+        }
+        let head = head.clone();
+        let order = serde_json::json!([{"kind": "divert", "piece": head, "amount": 1, "hex": alexandria}]).to_string();
+        let mut later = state.clone();
+        later.start_stage();
+        assert!(later.resolve_support(&data, &order).is_err());
+        state.resolve_support(&data, &order).unwrap();
+        assert_eq!(state.pieces[&ids[0]].hex(), Some(&alexandria));
     }
 
     /// The 1st Armoured Brigade leaves at GT23/3 with 30 motorisation

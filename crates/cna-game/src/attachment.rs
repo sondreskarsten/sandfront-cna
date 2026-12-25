@@ -57,8 +57,7 @@ impl GameState {
     /// The pieces a move of `listed` takes: those listed, then everything
     /// attached to them, nested attachments included, in id order. A
     /// listed unit attached to a parent left behind is refused, and so is
-    /// a unit detached this movement segment moving without its parent,
-    /// or the parent without it (19.4x).
+    /// one that stopped where another was detached (19.4x).
     pub(crate) fn carried(&self, listed: &[PieceId]) -> Result<Vec<PieceId>, Illegal> {
         let mut taken: BTreeSet<PieceId> = listed.iter().cloned().collect();
         let mut heads: Vec<PieceId> = listed.to_vec();
@@ -74,16 +73,11 @@ impl GameState {
                 }
             }
         }
-        for (unit, parent) in &self.split {
-            if taken.contains(unit) != taken.contains(parent) {
-                return Err(Illegal::new(
-                    "19.4x",
-                    format!(
-                        "{unit} detached from {parent} this movement segment: \
-                         both stop unless they go on together"
-                    ),
-                ));
-            }
+        if let Some(id) = taken.iter().find(|id| self.halted.contains(*id)) {
+            return Err(Illegal::new(
+                "19.4x",
+                format!("{id} stopped where it was detached: the other went on without it"),
+            ));
         }
         for id in listed {
             let Some(parent) = self.pieces.get(id).and_then(|p| p.attached_to.as_ref()) else {
@@ -97,6 +91,33 @@ impl GameState {
             }
         }
         Ok(listed.iter().cloned().chain(added).collect())
+    }
+
+    /// Where the units detached this movement segment and their parents
+    /// stand before an order.
+    pub(crate) fn parting(&self) -> Vec<(PieceId, PieceId, [Location; 2])> {
+        let at = |id: &PieceId| self.pieces.get(id).map(|p| p.location.clone());
+        self.split
+            .iter()
+            .filter_map(|(a, b)| Some((a.clone(), b.clone(), [at(a)?, at(b)?])))
+            .collect()
+    }
+
+    /// After an order that moved one of the two, the other stops: units
+    /// move singly or as a stack (19.4x).
+    pub(crate) fn halt_the_rest(&mut self, parting: Vec<(PieceId, PieceId, [Location; 2])>) {
+        for (unit, parent, [from, by]) in parting {
+            let gone = |id: &PieceId, at: &Location| {
+                self.pieces.get(id).is_none_or(|p| p.location != *at)
+            };
+            let left = match (gone(&unit, &from), gone(&parent, &by)) {
+                (true, false) => parent,
+                (false, true) => unit.clone(),
+                _ => continue,
+            };
+            self.split.remove(&unit);
+            self.halted.insert(left);
+        }
     }
 
     /// A piece gone from the map takes no attachments with it: what was
@@ -114,22 +135,32 @@ impl GameState {
         }
     }
 
-    /// Attachment changes in the player's phase C or its own movement
-    /// segment (19.4x).
-    fn reorganising(&self, player: Side) -> Result<(), Illegal> {
+    /// An assigned unit attaches and detaches at any time that finds
+    /// neither it nor its parent in a fight or in the middle of a move
+    /// (19.41, 19.43), any other in the player's phase C or its own
+    /// movement segment (19.44).
+    fn reorganising(&self, player: Side, pair: [&PieceId; 2]) -> Result<(), Illegal> {
         let own_segment = self.clock.phase == Phase::MovementCombat
             && self.clock.segment == Some(Segment::Movement)
             && self.phasing() == Some(player);
+        let assigned = self.pieces[pair[0]].parent == pair[1].unit();
         if self.clock.phase == Phase::Organisation || own_segment {
             Ok(())
-        } else {
+        } else if !assigned {
             Err(Illegal::new(
                 "19.4x",
                 format!(
-                    "units attach and detach in phase C or their own movement segment, not at {}",
+                    "a unit not assigned to its parent attaches and detaches in phase C or its own movement segment, not at {}",
                     self.clock
                 ),
             ))
+        } else if let Some(id) = pair.into_iter().find(|id| self.fighting(id)) {
+            Err(Illegal::new(
+                "19.4x",
+                format!("{id} is in this segment's combat: attach or detach once that ends"),
+            ))
+        } else {
+            Ok(())
         }
     }
 
@@ -163,9 +194,9 @@ impl GameState {
         piece: &PieceId,
         to: &PieceId,
     ) -> Result<Vec<Event>, Illegal> {
-        self.reorganising(player)?;
         let p = self.own_unit(player, piece)?;
         let parent = self.own_unit(player, to)?;
+        self.reorganising(player, [piece, to])?;
         if let Some(on) = &p.attached_to {
             return Err(Illegal::new(
                 "19.4x",
@@ -214,16 +245,16 @@ impl GameState {
         player: Side,
         piece: &PieceId,
     ) -> Result<Vec<Event>, Illegal> {
-        self.reorganising(player)?;
         let Some(on) = self.own_unit(player, piece)?.attached_to.clone() else {
             return Err(Illegal::new("19.4x", format!("{piece} is not attached")));
         };
         let from = PieceId::from(&on);
+        self.reorganising(player, [piece, &from])?;
         self.charge_attachment(piece, &from);
         let p = self.pieces.get_mut(piece).expect("checked");
         p.attached_to = None;
         p.substitute = false;
-        if self.clock.phase == Phase::MovementCombat {
+        if self.clock.segment == Some(Segment::Movement) {
             self.split.insert(piece.clone(), from.clone());
         }
         let mut events = vec![Event::Detached {
@@ -619,13 +650,16 @@ mod tests {
             )
             .unwrap();
         let near = data.map.neighbours(&hex("C3617"))[0].to_string();
-        for alone in [TANKS, MALETTI] {
+        for (first, second) in [(TANKS, MALETTI), (MALETTI, TANKS)] {
+            let mut state = state.clone();
+            state
+                .apply(&data, Side::Axis, mv(&[first], &[&near]))
+                .unwrap();
+            assert!(state.halted.contains(&pid(second)));
             let err = state
-                .clone()
-                .apply(&data, Side::Axis, mv(&[alone], &[&near]))
+                .apply(&data, Side::Axis, mv(&[second], &[&near]))
                 .unwrap_err();
-            assert_eq!(err.case, "19.4x", "{alone}");
-            assert!(err.reason.contains("together"), "{}", err.reason);
+            assert_eq!(err.case, "19.4x", "{second}");
         }
         state
             .apply(&data, Side::Axis, mv(&[MALETTI, TANKS], &[&near]))
