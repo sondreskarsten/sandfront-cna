@@ -405,6 +405,206 @@ function destroyer(p,c) {
   box(p,iron,.027,.79,0,.04,.03,.129)
 }
 
+
+// A low anti-tank piece: long thin barrel, wide flat shield, no trail crate.
+function antitank(p,c) {
+  for(const s of [-1,1]) {
+    beam(p,iron,[-.02,.13,s*.1],[-.56,.05,s*.3],.036)
+    wheel(p,.03,.25*s,.15,s)
+  }
+  box(p,olive,.02,.2,0,.2,.09,.34)
+  const shield=group(p,.1,.27,0)
+  shield.rotation.z=.42
+  box(shield,khaki,0,0,0,.05,.24,.66)
+  box(shield,c,.027,0,0,.012,.2,.1)
+  const tube=cyl(p,ink,.5,.27,0,.03,.95,8,.8)
+  tube.rotation.z=-half
+  box(p,iron,.99,.27,0,.07,.07,.1)
+  box(p,iron,.1,.27,0,.24,.09,.11)
+}
+// Light anti-air: a pedestal mount with paired barrels raised steeply.
+function flakLight(p,c) {
+  cyl(p,iron,0,.05,0,.3,.1,10)
+  for(let i=0;i<3;i++) {
+    const a=i*TAU/3
+    beam(p,iron,[0,.06,0],[.46*Math.cos(a),.03,.46*Math.sin(a)],.035)
+  }
+  cyl(p,olive,0,.23,0,.11,.28,8)
+  box(p,khaki,-.02,.42,0,.24,.16,.3)
+  box(p,c,-.15,.42,0,.014,.14,.12)
+  for(const s of [-1,1]) beam(p,ink,[.02,.44,s*.07],[.42,.92,s*.07],.022,true)
+  box(p,straw,-.16,.3,.2,.1,.1,.1)
+}
+// Heavy anti-air: cruciform platform, tall cradle, one long heavy barrel.
+function flakHeavy(p,c) {
+  box(p,iron,0,.05,0,1.2,.07,.13)
+  box(p,iron,0,.05,0,.13,.07,.9)
+  for(const [x,z] of [[.6,0],[-.6,0],[0,.45],[0,-.45]]) cyl(p,stone,x,.04,z,.07,.08,8)
+  cyl(p,olive,0,.24,0,.17,.3,9)
+  box(p,khaki,-.06,.5,0,.3,.26,.36)
+  box(p,c,-.22,.5,0,.014,.22,.14)
+  beam(p,ink,[.02,.52,0],[.62,1.22,0],.045,true)
+  beam(p,iron,[.02,.52,0],[.26,.8,0],.07,true)
+  for(const s of [-1,1]) box(p,khaki,.1,.46,s*.2,.3,.3,.02)
+}
+// Engineers: a tractor with a raised blade and a bridging girder on the bed.
+function sapper(p,c) {
+  box(p,iron,0,.17,0,.95,.09,.4)
+  for(const s of [-1,1]) {
+    box(p,rubber,0,.12,s*.23,.92,.2,.1)
+    for(const x of [-.36,-.12,.12,.36]) cyl(p,iron,x,.12,s*.285,.07,.02,8).rotation.x=half
+  }
+  box(p,ochre,-.1,.32,0,.5,.2,.38)
+  box(p,glass,-.2,.47,0,.22,.12,.34)
+  box(p,canvas,-.2,.55,0,.28,.04,.4)
+  box(p,c,.02,.47,.2,.2,.1,.02)
+  for(const s of [-1,1]) beam(p,iron,[.3,.3,s*.17],[.6,.16,s*.17],.03)
+  const blade=box(p,silver,.64,.19,0,.05,.28,.62)
+  blade.rotation.z=-.22
+  beam(p,gold,[-.52,.34,-.12],[.34,.62,-.12],.035)
+  beam(p,gold,[-.52,.34,.12],[.34,.62,.12],.035)
+  for(let i=0;i<4;i++) beam(p,ink,[-.42+i*.22,.38+i*.07,-.12],[-.42+i*.22,.38+i*.07,.12],.014)
+}
+// A raiding party: an open desert car loaded with cans, no pennant staff.
+function raider(p,c) {
+  box(p,iron,0,.17,0,.92,.08,.36)
+  for(const s of [-1,1]) for(const x of [-.3,.3]) wheel(p,x,s*.22,.15,s)
+  box(p,sand,0,.27,0,.96,.13,.42)
+  box(p,sand,.36,.36,0,.24,.07,.4)
+  box(p,glass,.2,.42,0,.02,.1,.36)
+  for(const [x,z] of [[-.34,.1],[-.34,-.1],[-.2,.1],[-.2,-.1]]) box(p,olive,x,.39,z,.1,.14,.14)
+  beam(p,ink,[0,.36,.1],[.26,.6,.1],.018,true)
+  box(p,c,-.44,.34,0,.03,.12,.3)
+  cyl(p,rubber,-.5,.36,0,.13,.08,10).rotation.z=half
+}
+// A supply column: the bed load and number of axles grow with the class.
+function lorry(p,c,size) {
+  const len=[.78,.98,1.22][size],bed=[.34,.5,.72][size]
+  box(p,iron,0,.17,0,len,.08,.38)
+  const axles=size===2?[-len*.38,-len*.16,len*.34]:[-len*.3,len*.32]
+  for(const s of [-1,1]) for(const x of axles) wheel(p,x,s*.23,.12,s)
+  box(p,khaki,len*.3,.32,0,.3,.22,.42)
+  box(p,glass,len*.3-.03,.46,0,.2,.1,.4)
+  box(p,ochre,len*.3+.19,.3,0,.12,.14,.4)
+  box(p,wood,-len*.5+bed*.5+.02,.25,0,bed,.05,.46)
+  box(p,canvas,-len*.5+bed*.5+.02,.42,0,bed*.96,.28,.44)
+  for(let i=0;i<=size+1;i++) box(p,webbing,-len*.5+.06+i*bed/(size+2),.42,0,.02,.3,.46)
+  box(p,c,-len*.5+.02,.42,0,.012,.18,.2)
+}
+// Fieldworks by level: a sandbag ring, then a roofed bunker, then walls.
+function fort(p,level) {
+  const ring=level===1?9:12,r=level===1?.5:.62
+  for(let i=0;i<ring;i++) {
+    if(i===0)continue
+    const a=i*TAU/ring
+    const bag=box(p,level===3?stone:sand,r*Math.cos(a),level===3?.11:.06,r*Math.sin(a),.3,level===3?.22:.12,.13)
+    bag.rotation.y=half-a
+    if(level>1&&i%2) box(p,level===3?chalk:straw,r*Math.cos(a),level===3?.26:.15,r*Math.sin(a),.16,.08,.13).rotation.y=half-a
+  }
+  if(level>1) {
+    box(p,level===3?stone:shade,-.05,.09,0,.42,.18,.36)
+    box(p,level===3?chalk:canvas,-.05,.2,0,.5,.05,.44)
+    box(p,ink,.17,.11,0,.02,.05,.24)
+  }
+  if(level===3) for(const [x,z] of [[.4,.4],[-.4,.4],[.4,-.4],[-.4,-.4]]) {
+    box(p,stone,x,.17,z,.2,.34,.2)
+    box(p,chalk,x,.36,z,.24,.05,.24)
+  }
+}
+// A mined belt: wire on short pickets and a warning board. One design
+// serves every minefield, so the model can never tell a real one apart.
+function mines(p) {
+  const posts=[[-.5,-.2],[-.18,-.3],[.16,-.22],[.5,-.28],[-.44,.22],[-.1,.3],[.24,.24],[.52,.2]]
+  for(const [x,z] of posts) cyl(p,timber,x,.09,z,.016,.18,5)
+  for(const row of [posts.slice(0,4),posts.slice(4)]) for(let i=0;i<3;i++) {
+    beam(p,iron,[row[i][0],.15,row[i][1]],[row[i+1][0],.15,row[i+1][1]],.007)
+    beam(p,iron,[row[i][0],.08,row[i][1]],[row[i+1][0],.08,row[i+1][1]],.007)
+  }
+  for(const [x,z] of [[-.3,0],[0,-.04],[.3,.03],[-.14,.1],[.16,-.1]]) cyl(p,shade,x,.012,z,.05,.024,8)
+  cyl(p,timber,0,.14,.36,.014,.28,5)
+  const board=box(p,gold,0,.27,.36,.18,.12,.016)
+  board.rotation.y=.2
+  box(p,ink,0,.27,.37,.1,.02,.01).rotation.y=.2
+}
+// A knocked-out tank: scorched hull heeled over, turret thrown beside it.
+function hulk(p) {
+  const body=group(p,0,.02,0)
+  body.rotation.z=.13
+  body.rotation.x=-.1
+  hull(body,shade,0,.17,0,.86,.2,.5,.9,.86)
+  for(const s of [-1,1]) box(body,ink,0,.08,s*.25,.84,.14,.09)
+  cyl(body,ink,-.02,.29,0,.14,.03,9)
+  const turret=group(p,.3,.03,.42,.9)
+  turret.rotation.z=.5
+  hull(turret,shade,0,.08,0,.34,.14,.3,.8,.8)
+  cyl(turret,ink,.26,.09,0,.026,.34,7).rotation.z=half
+  for(const [x,z] of [[-.36,-.3],[.44,-.2]]) box(p,ink,x,.02,z,.16,.03,.1).rotation.y=x
+}
+// A repair shop: an awning over a pit, with a lifting frame for the major one.
+function workshop(p,major) {
+  box(p,shade,0,.02,0,major?.9:.6,.04,.5)
+  for(const [x,z] of [[-.3,-.22],[.3,-.22],[-.3,.22],[.3,.22]]) cyl(p,timber,x*(major?1.35:1),.2,z,.018,.4,5)
+  const roof=box(p,canvas,0,.42,0,major?.94:.7,.03,.56)
+  roof.rotation.x=.12
+  box(p,iron,-.08,.1,0,.3,.14,.2)
+  crate(p,.2,.04,.12,.12)
+  cyl(p,clay,.2,.1,-.12,.05,.14,8)
+  if(major) {
+    for(const s of [-1,1]) beam(p,iron,[.62,0,s*.2],[.62,.7,0],.022)
+    beam(p,iron,[.62,.7,0],[.2,.7,0],.022)
+    beam(p,ink,[.24,.7,0],[.24,.46,0],.008)
+    box(p,gold,.24,.44,0,.05,.05,.05)
+    box(p,stone,-.62,.14,0,.3,.28,.44)
+    box(p,clay,-.62,.3,0,.34,.04,.48)
+  }
+}
+// Stock at a dump. Each commodity has its own container and stack height.
+const stockColor={fuel:gold,ammo:clay,stores:wood,water:water}
+function stock(p,kind,band) {
+  const n=[0,2,4,7][band]
+  for(let i=0;i<n;i++) {
+    const col=i%3,row=Math.floor(i/3),x=(col-1)*.13,y=row*.13
+    if(kind==='fuel') {
+      box(p,stockColor.fuel,x,y+.065,0,.09,.13,.06)
+      box(p,ink,x,y+.14,0,.04,.02,.02)
+    } else if(kind==='water') {
+      cyl(p,stockColor.water,x,y+.065,0,.055,.13,8)
+      cyl(p,cream,x,y+.1,0,.057,.016,8)
+    } else if(kind==='ammo') {
+      box(p,stockColor.ammo,x,y+.05,0,.12,.1,.08)
+      box(p,straw,x,y+.05,0,.02,.104,.084)
+    } else crate(p,x,y,0,.11)
+  }
+  if(!n) {
+    box(p,shade,0,.008,0,.3,.016,.12)
+    box(p,stockColor[kind],-.13,.03,0,.03,.045,.03)
+  }
+}
+// Work in hand: trestles, spoil and a marker pole.
+function site(p) {
+  for(const x of [-.28,.28]) {
+    beam(p,wood,[x-.08,0,-.1],[x,.18,0],.016)
+    beam(p,wood,[x+.08,0,.1],[x,.18,0],.016)
+  }
+  beam(p,gold,[-.34,.19,0],[.34,.19,0],.02)
+  dome(p,sand,.02,0,.24,.2,.1)
+  cyl(p,timber,-.3,.2,-.26,.012,.4,5)
+  box(p,clay,-.24,.36,-.26,.12,.07,.01)
+}
+export function fieldwork(kind,n=0) {
+  const root=group()
+  const g=group(root,0,0,0,-.3)
+  if(kind==='fort') fort(g,n)
+  else if(kind==='mines') mines(g)
+  else if(kind==='hulk') hulk(g)
+  else if(kind==='workshop') workshop(g,!!n)
+  else if(kind==='site') site(g)
+  else if(kind==='lorry') lorry(g,0x476354,n)
+  else if(stockColor[kind]) stock(g,kind,n)
+  else throw Error('Unknown fieldwork '+kind)
+  return root
+}
+
 export function army(kind,color,showFlag=true) {
   const root=group()
   const vehicle=group(root,0,0,0,-.38)
@@ -415,7 +615,12 @@ export function army(kind,color,showFlag=true) {
   else if(kind==='engineer') truck(vehicle,color)
   else if(kind==='infantry') squad(vehicle,color)
   else if(kind==='guns') gun(vehicle,color)
-  else if(kind==='hq') staffCar(vehicle,color)
+  else if(kind==='hq'||kind==='commander') staffCar(vehicle,color)
+  else if(kind==='antitank') antitank(vehicle,color)
+  else if(kind==='flak-light') flakLight(vehicle,color)
+  else if(kind==='flak-heavy') flakHeavy(vehicle,color)
+  else if(kind==='sapper') sapper(vehicle,color)
+  else if(kind==='raider') raider(vehicle,color)
   else if(kind==='air') fighter(vehicle,color)
   else if(kind==='ship') destroyer(vehicle,color)
   else throw Error('Unknown formation '+kind)
@@ -426,7 +631,9 @@ export function army(kind,color,showFlag=true) {
   }
   else if(kind==='air') return root
   else if(kind==='ship') banner(vehicle,color,-.629,.221,0,.815)
-  else if(kind==='hq') banner(root,color,-.501,0,-.268,.951)
+  else if(kind==='hq'||kind==='commander') banner(root,color,-.501,0,-.268,.951)
+  else if(kind==='raider') return root
+  else if(kind==='antitank'||kind==='flak-light'||kind==='flak-heavy') banner(root,color,-.5,0,-.4,.89)
   else if(kind==='guns') banner(root,color,-.443,0,-.337,.89)
   else banner(root,color,-.337,0,-.257,1.015)
   return root

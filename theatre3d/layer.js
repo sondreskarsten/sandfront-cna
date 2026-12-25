@@ -4,11 +4,20 @@ import {boardFacts} from './board-facts.js'
 import {atlas,fitMap,reliefInset} from './atlas.js'
 import {openScene} from './scene.js'
 import {inspect} from './inspect.js'
+import {traceFrom,clearTrace} from './field-overlay.js'
 
 
 // This script is mounted beside the existing SVG. All input still goes to
 // Sandfront. It neither reads the save nor calls any simulation interface.
-let attached=null,on=true,pitch=49,figures=true,perspective=true,grid=false
+let attached=null,on=true,pitch=49,figures=true,perspective=true,grid=false,frontLine=false
+// The page hands over the events of the order it has just applied, the
+// same list its log prints. They draw one still trace and are then dropped.
+globalThis.sandfrontEvents=result=>{
+  try{
+    if(Array.isArray(result?.ok)&&result.ok.length)traceFrom(result.ok)
+    document.dispatchEvent(new Event('sf3-trace'))
+  }catch(error){clearTrace();console.warn('Order trace unavailable',error)}
+}
 
 function attach(svg){
   const board=svg.parentElement,el=document.createElement('div')
@@ -19,10 +28,11 @@ function attach(svg){
     <button data-testid="sf3-figures" title="Switch between miniatures and exact counters"></button>
     <button data-testid="sf3-camera" aria-label="Perspective" title="Switch between perspective and overhead views" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 19 8 7l4 7 4-10 6 15zM6 11l2 1 1-1M14 9l2 1 2-1"/></svg><span>Perspective</span></button>
     <button data-testid="sf3-grid" aria-label="Hex grid" title="Show or hide hex boundaries" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m12 2 8.65 5v10L12 22l-8.65-5V7z"/></svg><span>Grid</span></button>
+    <button data-testid="sf3-front" aria-label="Front line" title="Show declared zones of control and the line between the armies" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 18c3-5 5 2 8-3s5 1 10-6M5 6v6M5 6l5 2-5 2"/></svg><span>Front</span></button>
     <button data-testid="sf3-inspect" title="Inspect top formation" hidden>Inspect ↗</button>
     <button data-testid="sf3-atlas" title="Compare campaign and geographic maps">Atlas</button>
     <span role="status" hidden></span>`
-  const [toggle,angle,style,camera,hexes,study,full]=el.querySelectorAll('button'),info=el.querySelector('[role=status]')
+  const [toggle,angle,style,camera,hexes,lines,study,full]=el.querySelectorAll('button'),info=el.querySelector('[role=status]')
   const make=name=>{const e=document.createElement('canvas');e.setAttribute('aria-hidden','true');e.className='sf3-'+name;board.insertBefore(e,svg);return e}
   const canvas=make('surface'),tags=make('tags')
   board.append(el)
@@ -98,6 +108,26 @@ function attach(svg){
     schedule()
   }
   document.addEventListener('sf3-unit-report',invalidate)
+  document.addEventListener('sf3-trace',schedule)
+  // With the orders column closed, say whose decision the game waits for
+  // and repeat the newest lines of the log. The text is the page's own.
+  const brief=document.createElement('div')
+  brief.className='sf3-brief';brief.dataset.testid='sf3-brief';brief.setAttribute('role','status');brief.hidden=true
+  board.append(brief)
+  function report(){
+    const side=layout.querySelector('aside.side')
+    const head=side?.querySelector('.sf-guide h2, .panel h2')?.textContent?.trim()||''
+    const who=side?.querySelector('.sf-guide-title small')?.textContent?.trim()||''
+    const lines=[...(side?.querySelectorAll('[data-testid=log-entries] li:not(.empty)')||[])].slice(-3).map(li=>li.textContent.trim())
+    const key=who+'|'+head+'|'+lines.join('|')
+    if(brief.dataset.key===key)return
+    brief.dataset.key=key
+    brief.replaceChildren()
+    if(!head&&!lines.length)return
+    const title=document.createElement('strong');title.textContent=[who,head].filter(Boolean).join(' · ')
+    brief.append(title)
+    for(const text of lines){const p=document.createElement('p');p.textContent=text;brief.append(p)}
+  }
   // The SVG resolves the target itself. Unproject only the pan / zoom
   // coordinates passed to the board's existing flat viewport handlers.
   function unproject(event){
@@ -118,6 +148,7 @@ function attach(svg){
   style.onclick=()=>{if(service.active)service.leave();figures=!figures;schedule()}
   camera.onclick=()=>{perspective=!perspective;schedule()}
   hexes.onclick=()=>{grid=!grid;show(true)}
+  lines.onclick=()=>{frontLine=!frontLine;schedule()}
   study.onclick=()=>{if(selected&&inspect)inspect(dock.unit||selected)}
   function fail(message){
     unavailable=true;on=false;toggle.disabled=true;info.textContent=message;info.hidden=false
@@ -137,7 +168,9 @@ function attach(svg){
     if(!active)svg.style.removeProperty('transform')
     camera.setAttribute('aria-pressed',String(perspective))
     hexes.setAttribute('aria-pressed',String(grid))
-    angle.hidden=style.hidden=camera.hidden=hexes.hidden=!active;study.hidden=!active||!selected||!inspect
+    lines.setAttribute('aria-pressed',String(frontLine))
+    brief.hidden=!active||!layout.classList.contains('sf3-expanded')||!brief.textContent
+    angle.hidden=style.hidden=camera.hidden=hexes.hidden=lines.hidden=!active;study.hidden=!active||!selected||!inspect
     angle.textContent=pitch+'°'
     style.textContent=figures?'Miniatures':'Counters'
   }
@@ -154,7 +187,8 @@ function attach(svg){
     if(!on||far||unavailable||!svg.clientWidth){show(false);return}
     try{
       scene??=openScene(board,svg,canvas,tags)
-      selected=scene.draw(pitch,figures,perspective,dock,service)
+      report()
+      selected=scene.draw(pitch,figures,perspective,dock,service,frontLine)
       show(true)
     }catch(e){console.warn('Sandfront 3D view',e);fail('3D unavailable · using map')}
   }
@@ -166,7 +200,7 @@ function attach(svg){
   const size=new ResizeObserver(schedule);size.observe(svg)
   document.fonts.ready.then(schedule)
   schedule()
-  return {svg,close(){service.close();dock.close();document.removeEventListener('sf3-unit-report',invalidate);document.removeEventListener('keydown',restore);expand(false);focus.remove();cancelAnimationFrame(frame);ob.disconnect();size.disconnect();dialog?.close();removeInset();regional.dispose();detail.dispose();scene?.dispose();el.remove();tags.remove();canvas.remove()}}
+  return {svg,close(){service.close();dock.close();document.removeEventListener('sf3-unit-report',invalidate);document.removeEventListener('sf3-trace',schedule);brief.remove();document.removeEventListener('keydown',restore);expand(false);focus.remove();cancelAnimationFrame(frame);ob.disconnect();size.disconnect();dialog?.close();removeInset();regional.dispose();detail.dispose();scene?.dispose();el.remove();tags.remove();canvas.remove()}}
 }
 function watch(){
   if(attached?.svg.isConnected)return

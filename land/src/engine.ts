@@ -9,6 +9,7 @@ declare global {
   interface Window {
     SandCampaign: {bind:(engine:typeof Game,map:typeof geography)=>typeof Game}
     sandfrontUnitView?: (view: View, report: () => Situation | null, coastal: () => Coastal | null) => void
+    sandfrontEvents?: (result: ApplyResult) => void
   }
 }
 function client(){return window.SandCampaign.bind(Game,geography)}
@@ -117,6 +118,9 @@ export class LocalEngine implements Engine {
   }
 
   async apply(side: Side, order: Order): Promise<ApplyResult> {
-    return JSON.parse(this.game.apply(side, JSON.stringify(order))) as ApplyResult;
+    const result = JSON.parse(this.game.apply(side, JSON.stringify(order))) as ApplyResult;
+    // The 3D layer draws a still trace of the order from the same events the log prints.
+    if (typeof window !== "undefined") window.sandfrontEvents?.(result);
+    return result;
   }
 }
