@@ -54,6 +54,8 @@ pub struct Support {
     pub unused_axis: i32,
     pub unused_cw: i32,
     pub dumps: BTreeSet<HexId>,
+    /// Truck points in convoy by the hex they stand in (9.29).
+    pub convoys: Vec<(cna_data::scenario::Side,HexId,u32)>,
 }
 
 #[derive(Deserialize)]
@@ -350,6 +352,7 @@ impl GameState {
                 _=>unreachable!()
             }
         }
+        self.pace_all(data);
         Ok(events)
     }
 }

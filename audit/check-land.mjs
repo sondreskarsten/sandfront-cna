@@ -36,7 +36,7 @@ test('O · actual order of battle, example hexes and table arithmetic', t=>{
   const tank=it('xxil-tank-bn'), army=g.state.logistics.axis
   assert.equal(tank.cpa,'30')
   assert.deepEqual(save.pieces[tank.id].weapons,[{weapon:'CV33',points:9}])
-  assert.equal(army.units[tank.id].fuel,54)
+  assert.equal(army.units[tank.id].fuel,45)
   assert.deepEqual(army.trucks.filter(x=>x.attached===hq.id).map(x=>[x.type,x.count]),[['light',10],['medium',15]])
   for(const hex of ['C3824','C3922']) assert.equal(data('map/hexes').hexes.find(x=>x.id===hex).terrain,'clear')
   const edges=data('map/hexsides').hexsides

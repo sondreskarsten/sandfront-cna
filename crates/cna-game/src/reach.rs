@@ -693,7 +693,7 @@ mod tests {
     fn the_coast_road_from_sidi_barrani_is_cheap_for_vehicles() {
         let data = graziani();
         let mut state = moving(&data, 3, Side::Cw);
-        // 7 Med (artillery, CPA 20, a vehicle) put at Sidi Barrani C4131.
+        // 7 Med (artillery, CPA 15 by its guns, a vehicle) put at Sidi Barrani C4131.
         let med = pid("unit:cw:7-med");
         state.put(&med, Location::Hex(hex("C4131")));
         let r = by_hex(
@@ -708,7 +708,7 @@ mod tests {
         // A motorised unit has no cap (8.1x): it may go into DP, up to
         // where it would collapse (6.26), which the query does not offer.
         assert!(r.values().any(|x| x.dp > 0));
-        assert!(r.values().all(|x| x.dp == 0 || x.cp > Cp::whole(20)));
+        assert!(r.values().all(|x| x.dp == 0 || x.cp > Cp::whole(15)));
         assert!(
             r.values().all(|x| x.dp < 26),
             "{:?}",
@@ -723,8 +723,8 @@ mod tests {
         let data = graziani();
         let mut state = moving(&data, 3, Side::Axis);
         state.stand_alone(&crate::movement::test_support::pid("unit:it:lxiil-tank-bn"));
-        // LXII(L) tanks (CPA 30) at C3918: the move test pins 4½ CP to
-        // C4120; the DP starts past 30 CP.
+        // LXII(L) tanks (CPA 25, their CV33s') at C3918: the move test pins 4½ CP to
+        // C4120; the DP starts past 25 CP.
         let r = by_hex(
             &state
                 .reachable(
@@ -739,9 +739,9 @@ mod tests {
         assert_eq!(r["C4120"].dp, 0);
         let far = r
             .values()
-            .find(|x| x.cp > Cp::whole(31))
+            .find(|x| x.cp > Cp::whole(26))
             .expect("a far hex");
-        assert_eq!(far.dp, far.cp.saturating_sub(Cp::whole(30)).floor());
+        assert_eq!(far.dp, far.cp.saturating_sub(Cp::whole(25)).floor());
     }
 
     #[test]

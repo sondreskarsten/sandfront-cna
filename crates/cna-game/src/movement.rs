@@ -11,6 +11,7 @@ use crate::piece::{Location, Piece, PieceId, PieceKind, Reserve};
 use crate::reach::Purpose;
 use crate::state::{GameState, Pending, Weather};
 use crate::zoc::Zoc;
+use cna_data::characteristics::{Mark, Rating};
 use cna_data::cp::Cp;
 use cna_data::map::HexId;
 use cna_data::scenario::{Side, Status};
@@ -57,6 +58,22 @@ pub(crate) enum Start {
     Undeclared(Vec<HexId>),
 }
 
+fn pace(data: &Data, p: &Piece) -> Option<Rating> {
+    let printed = p.cpa.as_ref()?;
+    // Emplaced guns, printed 0, never move whatever they are.
+    let fixed = printed.mark == Some(Mark::KeepsCpa) || printed.value == Some(0);
+    if !matches!(p.kind, PieceKind::Combat | PieceKind::Hq) || fixed {
+        return None;
+    }
+    let held = p.weapons.iter().filter(|w| w.points > 0);
+    let points: u32 = held.clone().map(|w| w.points).sum();
+    let slowest = held
+        .filter_map(|w| data.weapons.resolve(p.nation?, &w.weapon)?.cpa.clone())
+        .chain((points < p.toe).then(|| printed.clone()))
+        .min_by_key(|r| r.value)?;
+    (slowest.value != printed.value).then_some(slowest)
+}
+
 impl GameState {
     /// The weather over a hex, for movement (29.4x, 29.5x).
     pub(crate) fn weather_at(&self, hex: &HexId) -> StepWeather {
@@ -97,7 +114,7 @@ impl GameState {
         }
         let own = match self.gun_cpa(piece) {
             Some(cpa) => cpa,
-            None => piece.cpa.as_ref()?.value?,
+            None => piece.allowance()?.value?,
         };
         let mut cpa = own;
         if piece.kind == PieceKind::Hq
@@ -109,7 +126,7 @@ impl GameState {
                     if let Some(v) = self
                         .riding_cpa(q)
                         .map(|c| c as i32)
-                        .or_else(|| q.cpa.as_ref().and_then(|r| r.value))
+                        .or_else(|| q.allowance().and_then(|r| r.value))
                         && v > 0
                     {
                         cpa = cpa.min(v);
@@ -121,6 +138,14 @@ impl GameState {
             }
         }
         (cpa > 0).then_some(u32::try_from(cpa).unwrap_or(0))
+    }
+
+    /// Reads every unit's CPA off the weapons it holds now (4.46): the
+    /// slowest one's. Points beyond the listed weapons keep the row's.
+    pub(crate) fn pace_all(&mut self, data: &Data) {
+        for p in self.pieces.values_mut() {
+            p.pace = pace(data, p);
+        }
     }
 
     /// Enemy units at cohesion −26 or worse next to `at` surrender when

@@ -215,6 +215,7 @@ pub struct Data {
     pub ground: HashMap<String, Ground>,
     pub ammo: HashMap<String, f64>,
     rates: HashMap<String, f64>,
+    speeds: HashMap<String, f64>,
     units: HashMap<String, UnitType>,
     pub places: Dict<String>,
     pub bases: Vec<String>,
@@ -321,6 +322,11 @@ impl Data {
         let find = |n: &str| self.rates.get(&format!("{nation}:{n}")).copied();
         find(&name).or_else(|| find(alias(&name)?)).unwrap_or(1.)
     }
+    pub fn weapon_cpa(&self, nation: &str, name: &str) -> Option<f64> {
+        let name = weapon(name);
+        let find = |n: &str| self.speeds.get(&format!("{nation}:{n}")).copied();
+        find(&name).or_else(|| find(alias(&name)?))
+    }
     pub fn unit(&self, nation: &str, code: &str) -> Option<&UnitType> {
         self.units.get(&format!("{nation}:{code}"))
     }
@@ -372,6 +378,9 @@ impl Data {
             (format!("{}:{}", nation(w["nation"].as_str().unwrap()), weapon(w["name"].as_str().unwrap())),
                 if rate == 0. { 1. } else { rate })
         });
+        let speeds = weapons["weapons"].as_array().unwrap().iter()
+            .filter_map(|w| Some((format!("{}:{}", nation(w["nation"].as_str().unwrap()), weapon(w["name"].as_str().unwrap())), w["cpa"].as_f64()?)))
+            .collect();
         #[derive(Deserialize)]
         struct UnitTypes {
             unit_types: Vec<UnitType>,
@@ -419,6 +428,7 @@ impl Data {
             ammo: chart("50.2")["logistics_played"].as_object().unwrap().iter()
                 .map(|(k, v)| (k.clone(), number(v))).collect(),
             rates: rates.collect(),
+            speeds,
             units: units.unit_types.into_iter()
                 .map(|u| (format!("{}:{}", nation(&u.nation), u.id_code), u)).collect(),
             places,

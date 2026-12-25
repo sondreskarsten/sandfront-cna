@@ -36,12 +36,12 @@ creator-corrections,4:19:11,Conflict,open,46.3,Same as 4:19:11 in air.
 creator-corrections,4:20:27,Conflict,not a fault,45.4,A remark on history.
 creator-corrections,6:28:39,Conflict,open,54.43,Same as 6:28:46 in air.
 land,4:39:56,Conflict,not a fault,4.2,The unit sheet has a battalion.
-land,4:43:23,Missing,fixed,9.33,Five points on the road or track of a hex. Trucks in convoy are not counted yet (9.29).
+land,4:43:23,Missing,fixed,9.33,Five points on the road or track of a hex. Trucks in convoy take half a point for each five (9.29).
 land,4:44:42,Missing,fixed,9.33,A stack goes round a full road at the price of the terrain.
 land,4:53:47,Conflict,not a fault,49.1,The creator corrects the numbers.
 land,4:55:28,Conflict,not a fault,8.37,The chart gives other costs.
 land,5:03:47,Conflict,open,49.18,The order in which fuel is taken is fixed.
-land,5:04:02,Conflict,open,49.14,The allowance of the unit is used where that of the vehicle is asked.
+land,5:04:02,Conflict,fixed,49.14,Each weapon fills its tanks for its own allowance.
 land,5:06:13,Conflict,not a fault,10.1,The print asks more than one stacking point.
 land,5:12:44,Conflict,open,54.4,Rolling stock is bought at the line.
 land,5:21:00,Missing,open,22.6,Tank delivery and mobile repair units.

@@ -349,7 +349,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(err.case, "8.8x");
         assert_eq!(snapshot(&state), before);
-        // CPA 30: one stage to Nofilia, the whole CPA spent.
+        // CPA 25, its CV33s': one stage to Nofilia, the whole CPA spent.
         let events = state
             .apply(
                 &data,
@@ -364,7 +364,7 @@ mod tests {
                 location: Location::Hex(hex("A2703"))
             }
         );
-        assert_eq!(state.pieces[&tanks].cp_spent, Cp::whole(30));
+        assert_eq!(state.pieces[&tanks].cp_spent, Cp::whole(25));
         // Not again this stage; next stage it may leave from Nofilia.
         let err = state
             .apply(

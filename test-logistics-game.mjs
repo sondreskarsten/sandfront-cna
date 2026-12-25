@@ -595,6 +595,25 @@ test('§52.14 concealed poisoning and depletion require an enemy draw before dis
     if(poisoned)choose(c,'sweeten-C4020')
   }
 })
+test('§8.96 the trucks of a headquarters carry the units under it that stand in its hex',()=>{
+  const under=(hex,hq)=>mock([infantry('i',hex,{carriable:'infantry',attached_to:hq}),
+    infantry('div','C4020',{kind:'hq',unit_type:'Division HQ',equivalent:'hq',toe:1})])
+  for(const [hex,hq,able] of [['C4020','div',true],['C4021','div',false],['C4020',null,false]]){
+    const c=under(hex,hq),s=c.logistics.axis
+    for(const h of new Set([hex,'C4020']))L.deposit(c,h,{water:50})
+    L.deposit(c,'C4020',{trucks:{heavy:3}})
+    s.trucks[0].attached='div'
+    c.phase='logistics';L.begin(c)
+    assert.equal(L.options(c).some(x=>x.id==='mount-i-'+s.trucks[0].id),able,hex+' '+hq)
+  }
+})
+test('§49.14 a tank fills for the allowance of its own model',()=>{
+  const c=mock([infantry('t','C4020',{nation:'it',unit_type:'Tank Bn-Eq',cpa:'30',pace:'25',toe:9,weapons:[{weapon:'CV33',points:9}]})])
+  L.deposit(c,'C4020',{fuel:500,water:50})
+  c.phase='logistics';L.begin(c)
+  choose(c,'fill-fuel-C4020')
+  assert.equal(c.logistics.axis.units.t.fuel,45)
+})
 test('§§8.92–95 and 54.2 motorisation splits actual truck points by type and releases riders after a loss',()=>{
   for(const [type,points,cpa] of [['light',8,25],['medium',4,20],['heavy',2,20]]){
     const c=mock([infantry('i','C4020',{carriable:'infantry'})])

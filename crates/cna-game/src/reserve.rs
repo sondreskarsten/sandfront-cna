@@ -430,7 +430,7 @@ mod tests {
         assert_eq!(
             state.voluntary_cap(&pid("unit:cw:7-med")),
             Some((
-                Cp::whole(10),
+                Cp::whole(7),
                 "18.2x",
                 "released from Reserve II: it may not exceed half its CPA this stage"
             ))

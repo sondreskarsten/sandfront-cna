@@ -83,6 +83,7 @@ pub const ENEMY_PIECE_KEEPS: &[&str] = &[
 /// The `Piece` fields an enemy does not see (3.61: status, composition,
 /// attributes), so every field has a row.
 pub const ENEMY_PIECE_REMOVES: &[&str] = &[
+    "pace",
     "parent",
     "attached_to",
     "toe",

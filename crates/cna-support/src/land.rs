@@ -2,6 +2,7 @@
 //! the land engine to do.
 use crate::engineering::battlefield;
 use crate::ledger::{KINDS, Kind};
+use crate::map::on_map;
 use crate::record::{Dict, num};
 use crate::run::{Res, Run, ensure, quantity};
 use crate::view::{Piece, View};
@@ -62,6 +63,7 @@ pub struct Risk {
     half_defence: Vec<String>,
     supplied: Vec<String>,
     dumps: Vec<String>,
+    convoys: Vec<(Side, String, u32)>,
     truck_repairs: Vec<Side>,
     temporary_sites: Vec<(Side, String)>,
     closed_sites: Vec<(Side, String)>,
@@ -373,6 +375,15 @@ impl<'a> Run<'a> {
             if end && p.kind == "combat" && self.on(p.side, |r| r.score_ready(&p.id)) {
                 out.supplied.push(id());
             }
+        }
+        for side in [Side::Axis, Side::Cw] {
+            let mut on_road: Dict<f64> = Dict::new();
+            for t in &self.ledger.army(side).trucks {
+                if t.attached.is_none() && t.rider.is_none() && t.transit.is_none() && t.count > 0. && on_map(&t.hex) {
+                    *on_road.entry(t.hex.clone()).or_default() += t.count;
+                }
+            }
+            out.convoys.extend(on_road.into_iter().map(|(h, n)| (side, h, n.ceil() as u32)));
         }
         if end && let Some(pools) = self.x.pools.clone() {
             let mut unused = |side| {
