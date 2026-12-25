@@ -80,7 +80,7 @@ impl GameState {
                 .or_default()
                 .entry(hex.clone())
                 .or_default()
-                .entry(self.class_of(data, p).key().to_string())
+                .entry(self.target_class(data, p).key().to_string())
                 .or_default()
                 .push(Some(p.id.clone()));
         }

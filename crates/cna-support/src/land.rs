@@ -1,5 +1,6 @@
 //! What land orders owe the support records, and what the records forbid
 //! the land engine to do.
+use crate::data::unique;
 use crate::engineering::battlefield;
 use crate::ledger::{KINDS, Kind};
 use crate::map::on_map;
@@ -121,15 +122,19 @@ impl<'a> Run<'a> {
         }
         Ok(())
     }
-    /// The units whose last rounds are now committed to an assault.
+    /// The player whose half of the stage it is.
+    fn acting(&self) -> Option<Side> {
+        let first = self.v.player_a;
+        if self.v.clock.half == "A" { first } else { Some(if first == Some(Side::Axis) { Side::Cw } else { Side::Axis }) }
+    }
+    /// The units whose last rounds are now committed to an assault. The
+    /// defender only needs them at hand: it spends them when it fires (§50.15).
     fn pay_fire(&mut self, order: &Value, pinned: &[String]) -> Res<Vec<String>> {
         let mut committed = vec![];
         let barrage = given(&order["barrage"]);
         let (key, sub) = if barrage { ("barrage", "fires") } else { ("assign-forces", "assignments") };
         let rows = order[key][sub].as_array().map_or(&[][..], Vec::as_slice);
-        let first = self.v.player_a;
-        let acting = if self.v.clock.half == "A" { first } else { Some(if first == Some(Side::Axis) { Side::Cw } else { Side::Axis }) };
-        let offensive = barrage || acting == Some(self.side);
+        let offensive = barrage || self.acting() == Some(self.side);
         let mut groups: Dict<Vec<&Value>> = Dict::new();
         for row in rows {
             let Some(p) = row["piece"].as_str().and_then(|id| self.v.piece(id)) else { continue };
@@ -146,7 +151,9 @@ impl<'a> Run<'a> {
         for (h, group) in groups {
             let ids: Vec<String> = group.iter().filter_map(|r| r["piece"].as_str().map(str::to_owned)).collect();
             let n = self.fire_cost(&ids, &json!({ key: { sub: group } }));
-            if n != 0. {
+            if n != 0. && !offensive {
+                ensure(self.available(&h, Kind::Ammo, &ids) >= n, format!("§50.12 {h} has too little ammunition for its defenders."))?;
+            } else if n != 0. {
                 self.consume(&h, Kind::Ammo, n, &ids)?;
                 if !barrage {
                     committed.extend(ids);
@@ -155,8 +162,32 @@ impl<'a> Run<'a> {
         }
         Ok(committed)
     }
-    fn strikes(&mut self, events: &[Value]) -> Res<()> {
+    /// Spend what the defenders of a hex used (§50.14), as far as it lasts.
+    fn defend(&mut self, h: &str, rows: Vec<Value>) -> Res<Vec<String>> {
+        let ids: Vec<String> = unique(rows.iter().filter_map(|r| r["piece"].as_str().map(str::to_owned)));
+        let Some(side) = ids.first().and_then(|id| self.v.piece(id)).map(|p| p.side) else { return Ok(vec![]) };
+        let n = self.fire_cost(&ids, &json!({ "assign-forces": { "assignments": rows } }));
+        self.on(side, |r| {
+            let spent = n.min(r.available(h, Kind::Ammo, &ids));
+            if spent > 0. {
+                r.consume(h, Kind::Ammo, spent, &ids)?;
+                r.emit(format!("{side} · {h} · {} ammunition for defence (§50.2).", num(spent)));
+            }
+            Ok(ids)
+        })
+    }
+    fn strikes(&mut self, events: &[Value]) -> Res<Vec<String>> {
+        let mut defended: Dict<Vec<Value>> = Dict::new();
         for event in events {
+            let fired = &event["defender-fired"];
+            if given(fired) {
+                let id = fired["piece"].as_str().unwrap_or("");
+                if let Some(h) = self.v.piece(id).and_then(Piece::hex) {
+                    let role = if fired["anti_armour"] == true { "anti_armour" } else { "close_assault" };
+                    defended.entry(h.into()).or_default().push(json!({ "piece": id, role: [{ "points": fired["points"] }] }));
+                }
+                continue;
+            }
             let strike = &event["facility-barrage"];
             if given(strike) {
                 let by: Side = serde_json::from_value(strike["side"].clone()).map_err(|e| e.to_string())?;
@@ -167,6 +198,9 @@ impl<'a> Run<'a> {
             let (barrage, assault) = (&event["barrage-plotted"], &event["forces-assigned"]);
             let plotted = given(barrage);
             let (record, key, rows) = if plotted { (barrage, "barrage", &barrage["fires"]) } else { (assault, "assign-forces", &assault["assignments"]) };
+            if !plotted && given(assault) && serde_json::from_value(record["side"].clone()).ok() != self.acting() {
+                continue;
+            }
             let ids: Vec<String> = rows.as_array().into_iter().flatten().filter_map(|r| r["piece"].as_str().map(str::to_owned)).collect();
             if ids.is_empty() {
                 continue;
@@ -177,7 +211,11 @@ impl<'a> Run<'a> {
                 self.emit(format!("{side} · {} ammunition for {} (§50.2).", num(cost), if plotted { "barrage" } else { "combat" }));
             }
         }
-        Ok(())
+        let mut committed = vec![];
+        for (h, rows) in defended {
+            committed.extend(self.defend(&h, rows)?);
+        }
+        Ok(committed)
     }
     fn pay_movement(&mut self, order: &Value, events: &[Value], pinned: &[String]) -> Res<()> {
         struct Stack {
@@ -231,8 +269,8 @@ impl<'a> Run<'a> {
         if given(&order["build"]) {
             self.start_field_work(&order["build"])?;
         }
-        let committed = self.pay_fire(order, pinned)?;
-        self.strikes(events)?;
+        let mut committed = self.pay_fire(order, pinned)?;
+        committed.extend(self.strikes(events)?);
         self.pay_movement(order, events, pinned)?;
         self.land_events(events, after)?;
         Ok(committed)

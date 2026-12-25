@@ -576,7 +576,7 @@ mod tests {
         );
         assert_eq!(state.pending, None);
         assert_eq!(state.to_act(), Some(Side::Cw));
-        // Entering the ZOC costs nothing and ends the move: a path on
+        // Entering the ZOC costs the terrain alone and ends the move: a path on
         // past it is refused, and so is any later move this segment.
         let err = state
             .apply(
@@ -595,7 +595,7 @@ mod tests {
         state.apply(&data, Side::Axis, Order::Pass).unwrap();
         let krrc = &state.pieces[&pid("unit:cw:1-krrc")];
         assert_eq!(krrc.hex(), Some(&hex("C4021")));
-        assert_eq!(krrc.cp_spent, Cp::ZERO);
+        assert_eq!(krrc.cp_spent, Cp::whole(4), "10.22: the zone adds nothing");
         assert!(!krrc.contact, "not in contact until a segment starts");
         let err = state
             .apply(&data, Side::Cw, mv(&["unit:cw:1-krrc"], &["C4121"]))
@@ -645,7 +645,7 @@ mod tests {
             state.apply(&data, Side::Axis, Order::Pass).unwrap();
         }
         state.apply(&data, Side::Cw, Order::Pass).unwrap();
-        assert_eq!(state.pieces[&pid("unit:cw:1-krrc")].cp_spent, Cp::whole(2));
+        assert_eq!(state.pieces[&pid("unit:cw:1-krrc")].cp_spent, Cp::whole(6));
         state.apply(&data, Side::Cw, Order::EndSegment).unwrap();
         assert_eq!(state.clock.segment, Some(Segment::Movement));
         assert_eq!(
@@ -686,7 +686,7 @@ mod tests {
             }
         );
         let krrc = &state.pieces[&pid("unit:cw:1-krrc")];
-        assert_eq!(krrc.cp_spent, Cp::whole(7));
+        assert_eq!(krrc.cp_spent, Cp::whole(11));
         assert!(!krrc.contact);
     }
 

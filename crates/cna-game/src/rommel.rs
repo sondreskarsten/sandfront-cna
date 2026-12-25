@@ -181,6 +181,7 @@ impl GameState {
             from,
             RetreatReason::RommelAlone,
             0,
+            0,
             false,
             events,
         );

@@ -85,6 +85,22 @@
       "E3613": 15
     }
   },
+  "paused": {
+    "pieces": [
+      "unit:it:1st-libyan-anti-tank-coy",
+      "unit:it:1st-libyan-artillery-regt",
+      "unit:it:1st-libyan-infantry-hq",
+      "unit:it:1st-libyan-regt-hq",
+      "unit:it:2nd-libyan-regt-hq",
+      "unit:it:ix-libyan-bn",
+      "unit:it:viii-libyan-bn",
+      "unit:it:x-libyan-bn",
+      "unit:it:xi-libyan-bn",
+      "unit:it:xii-libyan-bn",
+      "unit:it:xiii-libyan-bn"
+    ],
+    "start": "C4020"
+  },
   "initiative": "axis",
   "player_a": "axis",
   "planned": [

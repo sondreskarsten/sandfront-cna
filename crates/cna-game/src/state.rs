@@ -73,6 +73,10 @@ pub enum Pending {
         /// The raw points the 10 % per hex short is taken of (15.82).
         #[serde(default)]
         raw: u32,
+        /// The loss percentage read, to which the 10 % per hex are added
+        /// before the points are rounded (15.83).
+        #[serde(default)]
+        read: u32,
         /// An overrun result: the loss rounds up, not down (15.83).
         #[serde(default)]
         overrun: bool,
@@ -414,6 +418,10 @@ pub struct GameState {
     /// schedule row that brings them back.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub withdrawn: BTreeMap<PieceId, Piece>,
+    /// A stack whose move waits on the enemy's answer: it has not stopped,
+    /// so its breakdown check waits too (21.24).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paused: Option<crate::movement::Paused>,
     /// Units that have had the points a scenario promises them (62.32).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub gained: BTreeSet<PieceId>,
@@ -781,6 +789,7 @@ impl GameState {
             fresh_prisoners: BTreeMap::new(),
             fresh_wrecks: BTreeMap::new(),
             fresh_tanks: BTreeMap::new(),
+            paused: None,
             fleet: BTreeMap::new(),
             fleet_strikes: BTreeMap::new(),
             strike_plotted: false,
@@ -886,14 +895,31 @@ impl GameState {
             self.fresh_tanks.clone(),
         );
         let clock = self.clock;
+        // A stack that does not move on after the enemy's answer has
+        // stopped where it stands, and checks before anything else (21.24).
+        let mut stopped = Vec::new();
+        let mut before_stop = None;
+        if self.pending.is_none()
+            && self.paused.is_some()
+            && !matches!(order, Order::Move { .. })
+        {
+            before_stop = Some(Box::new(self.clone()));
+            self.stop_paused(data, &[], &mut stopped);
+        }
         if !matches!(order, Order::MarchPrisoners { .. } | Order::Tow { .. }) {
             self.fresh_prisoners.remove(&player);
             self.fresh_wrecks.remove(&player);
             self.fresh_tanks.remove(&player);
         }
         let mut events = match self.apply_checked(data, player, &order) {
-            Ok(events) => events,
+            Ok(events) => {
+                stopped.extend(events);
+                stopped
+            }
             Err(e) => {
+                if let Some(state) = before_stop {
+                    *self = *state;
+                }
                 (self.fresh_prisoners, self.fresh_wrecks, self.fresh_tanks) = fresh;
                 return Err(e);
             }

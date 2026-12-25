@@ -246,6 +246,10 @@ export function formatEvent(e: Event, name: Namer = plain): string {
   if ("fuel-spent" in e) return `${name(e["fuel-spent"].piece)} burns ${e["fuel-spent"].fuel} fuel from ${name(e["fuel-spent"].from)}.`;
   if ("ammunition-spent" in e) return `${name(e["ammunition-spent"].piece)} fires ${e["ammunition-spent"].ammo} ammunition from ${name(e["ammunition-spent"].from)}.`;
   if ("ammunition-short" in e) return `${name(e["ammunition-short"].piece)} has no ammunition in range and does not defend.`;
+  if ("defender-fired" in e) {
+    const d = e["defender-fired"];
+    return `${name(d.piece)} defends with ${`${d.points} ${d.points === 1 ? "point" : "points"}`}${d.anti_armour ? " of anti-armour fire" : ""}.`;
+  }
   if ("supply-unit-spent" in e) return `${name(e["supply-unit-spent"].piece)} is empty and removed.`;
   if ("supply-destroyed" in e) return `${name(e["supply-destroyed"].piece)} destroyed by its own side.`;
   if ("attached" in e) return `${name(e.attached.piece)} attaches to ${name(e.attached.to)}.`;

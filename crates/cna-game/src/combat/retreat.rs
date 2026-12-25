@@ -256,6 +256,7 @@ impl GameState {
             from,
             reason,
             raw,
+            read,
             overrun,
         }) = self.pending.clone()
         else {
@@ -456,13 +457,15 @@ impl GameState {
                     short,
                 });
                 // The defender's loss rounds down, or up in an overrun
-                // (15.83).
-                let raw_pct = raw * 10 * short;
-                let lost = if overrun {
-                    raw_pct.div_ceil(100)
-                } else {
-                    raw_pct / 100
+                // (15.83), and the percentages are added first.
+                let points = |pct: u32| {
+                    if overrun {
+                        (raw * pct).div_ceil(100)
+                    } else {
+                        raw * pct / 100
+                    }
                 };
+                let lost = points(read + 10 * short) - points(read);
                 let paren_ok = !self.plain_in_hex(data, &start, Kind::Defence);
                 let mut shares: Vec<Share> = pieces
                     .iter()
@@ -720,11 +723,12 @@ mod tests {
     /// 15.83: the stand-and-pay loss rounds down like any defender loss,
     /// except in an overrun, where every defender loss rounds up. A
     /// stack that stands is two hexes short of two (15.73's one-hex example),
-    /// and 20 % of 42 raw is 8.4: 8 raw, or 9 overrun.
+    /// and 20 % of 42 raw is 8.4: 8 raw, or 9 overrun. The percentage read
+    /// first counts too: 4 % is 1.68 and 24 % is 10.08, so 9 more.
     #[test]
     fn a_bought_out_retreat_rounds_up_only_in_an_overrun() {
         let data = Data::load("grazianis-offensive").unwrap();
-        for (overrun, lost) in [(false, 8), (true, 9)] {
+        for (read, overrun, lost) in [(0, false, 8), (0, true, 9), (15, false, 8), (10, false, 8), (4, false, 9), (15, true, 8)] {
             let mut state = retreating(&data);
             let pieces: Vec<PieceId> = state
                 .pieces
@@ -740,6 +744,7 @@ mod tests {
                 from: vec![hex("C4021")],
                 reason: RetreatReason::AssaultResult,
                 raw: 42,
+                read,
                 overrun,
             });
             let events = state.apply(&data, Side::Axis, Order::Pass).unwrap();
@@ -871,6 +876,7 @@ mod tests {
             from: vec![hex("C4021")],
             reason: RetreatReason::AssaultResult,
             raw: 10,
+            read: 0,
             overrun: false,
         });
         (state, tanks, dump, away)

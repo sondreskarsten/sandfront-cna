@@ -407,6 +407,7 @@ impl GameState {
             if armour.is_empty() {
                 continue;
             }
+            self.defenders_fire(&firers, true, events);
             let hex_of_armour = armour
                 .iter()
                 .map(|c| {
@@ -594,6 +595,58 @@ impl GameState {
         best.map(|b| NAMES[b])
     }
 
+    /// The largest unit that fights (note to 15.53): a formation of what
+    /// it commits, not of all that stands in the hex, and one unit of a
+    /// formation as itself. Where nothing is committed all of `ids` count.
+    fn fighting_size(
+        &self,
+        data: &Data,
+        commits: &[Commit],
+        ids: &[PieceId],
+    ) -> Option<&'static str> {
+        if commits.is_empty() {
+            return self.largest(data, ids.iter().cloned());
+        }
+        let points: BTreeMap<&PieceId, u32> =
+            commits.iter().map(|c| (&c.piece, c.points)).collect();
+        // What commits, and every HQ on its hex that it fights under.
+        let mut fighting: BTreeSet<PieceId> = BTreeSet::new();
+        for c in commits {
+            let mut p = &self.pieces[&c.piece];
+            fighting.insert(p.id.clone());
+            while let Some(parent) = self.parent_on(p, &c.hex) {
+                fighting.insert(parent.id.clone());
+                p = parent;
+            }
+        }
+        let hexes: BTreeSet<&HexId> = commits.iter().map(|c| &c.hex).collect();
+        let mut fight = self.clone();
+        for p in self.pieces.values() {
+            if !p.hex().is_some_and(|h| hexes.contains(h)) {
+                continue;
+            }
+            let q = fight.pieces.get_mut(&p.id).expect("the same pieces");
+            if let Some(n) = points.get(&p.id) {
+                q.toe = q.toe.min(*n);
+            }
+            let company = p.attached_to.as_ref().map_or(0, |unit| {
+                self.pieces
+                    .values()
+                    .filter(|o| o.attached_to.as_ref() == Some(unit) && o.hex() == p.hex())
+                    .filter(|o| fighting.contains(&o.id))
+                    .count()
+            });
+            let lead_fires = p.hex().is_some_and(|h| {
+                self.parent_on(p, h)
+                    .is_some_and(|parent| points.contains_key(&parent.id))
+            });
+            if !fighting.contains(&p.id) || (company == 1 && !lead_fires) {
+                q.attached_to = None;
+            }
+        }
+        fight.largest(data, commits.iter().map(|c| c.piece.clone()))
+    }
+
     /// `id`'s size as an index into `largest`'s names, or None for a
     /// piece of no size.
     pub(crate) fn size_rank(&self, data: &Data, id: &PieceId) -> Option<usize> {
@@ -754,7 +807,7 @@ impl GameState {
             },
         );
         self.reward_victors(attackers.iter().map(|c| c.piece.clone()).collect());
-        self.charge_assault_cp(attackers, target, probe, false, events);
+        self.charge_assault_cp(attackers, target, probe, events);
         let from = attackers.iter().map(|c| c.hex.clone()).collect();
         self.retreat_lone_rommel(target, 0, from, events);
     }
@@ -1257,7 +1310,7 @@ impl GameState {
                     level: p.cohesion.level,
                 });
             }
-            self.charge_assault_cp(&attackers, target, probe, false, &mut events);
+            self.charge_assault_cp(&attackers, target, probe, &mut events);
             self.order_retreat(
                 other,
                 in_hex,
@@ -1265,6 +1318,7 @@ impl GameState {
                 attackers.iter().map(|c| c.hex.clone()).collect(),
                 RetreatReason::Withheld,
                 raw,
+                0,
                 false,
                 &mut events,
             );
@@ -1298,7 +1352,7 @@ impl GameState {
             && fighters.iter().all(|p| {
                 self.parts(data, p)
                     .iter()
-                    .all(|part| part.rating(Kind::Defence).is_none())
+                    .all(|part| part.per_point(Kind::Defence, true) == 0)
             });
         if all_pinned {
             shifts += 2;
@@ -1309,8 +1363,8 @@ impl GameState {
         } else if attacker_raw > 0 && base_defender_raw >= 2 * attacker_raw {
             shifts -= 2;
         }
-        let a_size = self.largest(data, attacker_ids.iter().cloned());
-        let d_size = self.largest(data, in_hex.iter().cloned());
+        let a_size = self.fighting_size(data, &attackers, &attacker_ids);
+        let d_size = self.fighting_size(data, &defenders, &in_hex);
         if let (Some(a), Some(d)) = (a_size, d_size)
             && a != d
         {
@@ -1320,6 +1374,9 @@ impl GameState {
                 shifts -= s;
             }
         }
+        // The CP of the fight, and what they cost in cohesion, come before
+        // the assault is resolved: the new level counts for morale (6.22).
+        self.charge_assault_cp(&attackers, target, probe, &mut events);
         // Morale (15.6x).
         // 17.26b sets the enemy's raw offensive points against a side's
         // own raw defensive ones, the attacker's too.
@@ -1351,7 +1408,6 @@ impl GameState {
                         column: column_for(&data.close_assault, basic).to_owned(),
                     },
                 );
-                self.charge_assault_cp(&attackers, target, probe, false, &mut events);
                 let mut pieces = attacker_ids;
                 pieces.extend(self.garrison(target, other));
                 for id in &pieces {
@@ -1371,7 +1427,6 @@ impl GameState {
                         column: column_for(&data.close_assault, basic).to_owned(),
                     },
                 );
-                self.charge_assault_cp(&attackers, target, probe, false, &mut events);
                 let all: BTreeSet<PieceId> = attacker_ids.into_iter().collect();
                 self.surrender_all(data, all.into_iter().collect(), other, target, &mut events);
             }
@@ -1389,6 +1444,7 @@ impl GameState {
             .column_index(&column)
             .is_some_and(|i| i >= data.close_assault.column_index("+11").unwrap_or(usize::MAX));
 
+        self.defenders_fire(&defenders, false, &mut events);
         // The rolls (15.7x).
         let a_reading = self.rng.two_dice_sequential();
         events.push(Event::DieRolled {
@@ -1586,7 +1642,10 @@ impl GameState {
                 column: column.clone(),
             },
         );
-        self.charge_assault_cp(&attackers, target, probe, adjusted <= -4, &mut events);
+        // A defender at -4 or worse gets 2 CP back (11.27, chart 6.3).
+        if adjusted <= -4 {
+            self.refund_combat_hex(target, BAD_ATTACK_REFUND, &mut events);
+        }
 
         // What is left in the hex decides the rest.
         self.eliminate_bare(target, other, &mut events);
@@ -1621,6 +1680,7 @@ impl GameState {
                 attackers.iter().map(|c| c.hex.clone()).collect(),
                 RetreatReason::AssaultResult,
                 defender_base,
+                u32::from(d_roll.pct),
                 overrun,
                 &mut events,
             );
@@ -1647,6 +1707,17 @@ impl GameState {
             }
         }
         Ok(events)
+    }
+
+    /// Tells the supply game what the defenders use (50.14, 50.15).
+    fn defenders_fire(&self, commits: &[Commit], anti_armour: bool, events: &mut Vec<Event>) {
+        if self.combined {
+            events.extend(commits.iter().map(|c| Event::DefenderFired {
+                piece: c.piece.clone(),
+                points: c.points,
+                anti_armour,
+            }));
+        }
     }
 
     /// Actual points lost to unsupported tanks (15.4): per hex, tank
@@ -1800,7 +1871,6 @@ impl GameState {
         attackers: &[Commit],
         target: &HexId,
         probe: bool,
-        bad: bool,
         events: &mut Vec<Event>,
     ) {
         let hexes: BTreeSet<HexId> = attackers.iter().map(|c| c.hex.clone()).collect();
@@ -1814,9 +1884,6 @@ impl GameState {
             NON_PHASING_CEILING
         };
         self.charge_combat_hex(target, defend, events);
-        if bad {
-            self.refund_combat_hex(target, BAD_ATTACK_REFUND, events);
-        }
     }
 
     /// The attackers of a hex the defender has left completely, dead or
@@ -1839,6 +1906,7 @@ impl GameState {
         from: Vec<HexId>,
         reason: RetreatReason,
         raw: u32,
+        read: u32,
         overrun: bool,
         events: &mut Vec<Event>,
     ) {
@@ -1854,6 +1922,7 @@ impl GameState {
             from,
             reason,
             raw,
+            read,
             overrun,
         });
     }
@@ -1949,6 +2018,7 @@ impl GameState {
                 if barred { 1 } else { 3 },
                 sources,
                 RetreatReason::MustAttack,
+                0,
                 0,
                 false,
                 events,
@@ -2136,6 +2206,22 @@ mod tests {
         assert!(!state.is_shell(&data, &division));
         assert_eq!(
             state.largest(&data, [battalion.clone()].into_iter()),
+            Some("division")
+        );
+        // The size is that of what fights (note to 15.53): one battalion of
+        // the division fights as itself, and at 2 of 6 points as a shell.
+        let fights = |points| {
+            let commits = [Commit {
+                piece: battalion.clone(),
+                hex: at.clone(),
+                points,
+            }];
+            state.fighting_size(&data, &commits, std::slice::from_ref(&battalion))
+        };
+        assert_eq!(fights(state.pieces[&battalion].toe), Some("battalion"));
+        assert_eq!(fights(1), Some("company"));
+        assert_eq!(
+            state.fighting_size(&data, &[], std::slice::from_ref(&battalion)),
             Some("division")
         );
         // Without its brigade HQs the division is a shell: a brigade (9.28)
@@ -2620,6 +2706,7 @@ mod tests {
                 from: vec![hex("C4021")],
                 reason: RetreatReason::Withheld,
                 raw: 40,
+                read: 0,
                 overrun: false,
             })
         );
@@ -2883,6 +2970,19 @@ mod tests {
             assert_eq!(gave_up(events).unwrap(), vec![krrc.clone()]);
             assert!(state.prisoners[&Side::Axis][&hex("C4020")] > 0);
         }
+        // The CP of the fight come first (6.22): spent out, the attacker
+        // rolls its morale at the level those points leave it at.
+        let mut spent = base.clone();
+        set_mood(&mut spent, std::slice::from_ref(&krrc), 0, 0);
+        let cpa = spent.cpa(&spent.pieces[&krrc]).unwrap();
+        spent.pieces.get_mut(&krrc).unwrap().cp_spent = Cp::whole(cpa);
+        let order = Order::Assault { target: hex("C4020") };
+        let events = spent.apply(&data, Side::Cw, order).unwrap();
+        let at = |f: &dyn Fn(&Event) -> bool| events.iter().position(f).unwrap();
+        assert!(
+            at(&|e| matches!(e, Event::CombatCp { piece, .. } if *piece == krrc))
+                < at(&|e| matches!(e, Event::DieRolled { purpose, .. } if purpose.contains("morale")))
+        );
         // Both at once: no assault, and all are engaged.
         let both = (0..40)
             .map(|seed| play(-16, -16, seed))
@@ -3406,6 +3506,7 @@ mod tests {
                 from: vec![hex("C4020")],
                 reason: RetreatReason::MustAttack,
                 raw: 0,
+                read: 0,
                 overrun: false,
             })
         );

@@ -84,7 +84,7 @@ impl GameState {
         id: &PieceId,
     ) -> Result<&Piece, Illegal> {
         let p = self.own_piece(player, id, "12.1x")?;
-        if !matches!(p.kind, PieceKind::Combat | PieceKind::Hq) || !self.is_gun_unit(data, p) {
+        if !matches!(p.kind, PieceKind::Combat | PieceKind::Hq) || !self.is_artillery(data, p) {
             return Err(Illegal::new(
                 "12.1x",
                 format!("{id} is not a gun-class unit: only artillery stands forward or back"),
@@ -105,6 +105,22 @@ impl GameState {
         }
     }
 
+    /// A unit at cohesion -26 or worse neither attacks nor defends (6.26).
+    fn organised(&self, p: &Piece) -> Result<(), Illegal> {
+        if p.cohesion.collapsed(&self.ruleset)
+            || (self.support.pasta.contains(&p.id) && p.cohesion.level <= -10)
+        {
+            return Err(Illegal::new(
+                "6.26",
+                format!(
+                    "{} is at cohesion {}: it cannot attack or defend",
+                    p.id, p.cohesion.level
+                ),
+            ));
+        }
+        Ok(())
+    }
+
     /// Whether one of the player's units may barrage at all (12.0): on
     /// the map with a barrage rating.
     pub(crate) fn barrage_firer(
@@ -117,6 +133,7 @@ impl GameState {
         if self.raw_of(data, p, Kind::Barrage) == 0 {
             return Err(Illegal::new("12.0", format!("{id} has no barrage rating")));
         }
+        self.organised(p)?;
         if self.phasing() == Some(player) {
             Self::out_of_reserve(p)?;
             self.may_spend_fighting(id, PHASING_CEILING)?;
@@ -268,7 +285,7 @@ impl GameState {
         for (id, ts) in targets {
             if ts.len() > 1
                 && !self.combat.forward.contains(id)
-                && self.is_gun_unit(data, &self.pieces[id])
+                && self.is_artillery(data, &self.pieces[id])
             {
                 return Err(Illegal::new(
                     "12.1x",
@@ -548,15 +565,7 @@ impl GameState {
                 format!("{id} retreated before assault: it adds nothing this segment"),
             ));
         }
-        if p.cohesion.collapsed(&self.ruleset) || (self.support.pasta.contains(&p.id) && p.cohesion.level <= -10) {
-            return Err(Illegal::new(
-                "6.26",
-                format!(
-                    "{id} is at cohesion {}: it cannot attack or defend",
-                    p.cohesion.level
-                ),
-            ));
-        }
+        self.organised(p)?;
         if self.is_gun_unit(data, p) && !self.combat.forward.contains(id) {
             return Err(Illegal::new(
                 "12.1x",

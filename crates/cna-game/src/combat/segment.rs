@@ -45,8 +45,9 @@ impl GameState {
     fn gun_positions_needed(&self, data: &Data) -> bool {
         self.pieces
             .values()
-            .filter(|p| p.kind == PieceKind::Combat && self.next_to_enemy(data, p))
-            .any(|p| self.is_gun_unit(data, p))
+            .filter(|p| matches!(p.kind, PieceKind::Combat | PieceKind::Hq))
+            .filter(|p| self.next_to_enemy(data, p))
+            .any(|p| self.is_artillery(data, p))
     }
 
     /// Whether a unit of either side with barrage points stands next to
@@ -162,11 +163,12 @@ impl GameState {
     }
 
     /// A unit released from Reserve II earns 1 DP for any voluntary
-    /// barrage, anti-armour fire or close assault (18.2x).
+    /// barrage, anti-armour fire or close assault, once a stage (18.24).
     fn reserve_ii_dp(&mut self, ids: &[PieceId], events: &mut Vec<Event>) {
         for id in ids {
             let p = self.pieces.get_mut(id).expect("assigned");
-            if p.released == Some(Reserve::II) {
+            if p.released == Some(Reserve::II) && !p.released_disorganised {
+                p.released_disorganised = true;
                 p.cohesion.earn_dp(1);
                 events.push(Event::Disorganised {
                     piece: id.clone(),
@@ -819,5 +821,20 @@ mod tests {
             dp: 1,
             level: -1,
         }));
+        // 18.24: one point a stage, however often it fights.
+        let mut again = Vec::new();
+        state.reserve_ii_dp(&[pid("unit:cw:1-krrc")], &mut again);
+        assert!(again.is_empty());
+    }
+
+    #[test]
+    fn a_unit_at_minus_26_does_not_barrage_6_26() {
+        let data = graziani();
+        let mut state = at_sollum(&data);
+        let rha = pid("unit:cw:4-rha");
+        assert!(state.barrage_firer(&data, Side::Cw, &rha).is_ok());
+        state.pieces.get_mut(&rha).unwrap().cohesion.level = -26;
+        let err = state.barrage_firer(&data, Side::Cw, &rha).unwrap_err();
+        assert_eq!(err.case, "6.26");
     }
 }

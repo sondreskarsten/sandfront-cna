@@ -255,6 +255,7 @@ impl GameState {
             p.reserve = None;
             p.released = None;
             p.released_assaulted = false;
+            p.released_disorganised = false;
             p.landed = false;
             p.flown = false;
             p.fuelled = false;

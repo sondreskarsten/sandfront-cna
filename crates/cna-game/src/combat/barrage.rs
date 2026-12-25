@@ -59,6 +59,21 @@ impl GameState {
             let mut pools: BTreeMap<(PieceId, Option<HexId>, Option<PieceId>), Pool> =
                 BTreeMap::new();
             let mut shore = BTreeSet::new();
+            // The hexes the forward guns at each target stand in: Italian
+            // ones join only what fires from their own hex (12.13, 12.14).
+            let mut stands: BTreeMap<PieceId, BTreeSet<HexId>> = BTreeMap::new();
+            for f in &plots {
+                let firer = &self.pieces[&f.piece];
+                if let Some(hex) = firer.hex()
+                    && !firer.kind.is_vessel()
+                    && self.combat.forward.contains(&f.piece)
+                {
+                    stands
+                        .entry(f.target.clone())
+                        .or_default()
+                        .insert(hex.clone());
+                }
+            }
             for f in plots {
                 let firer = &self.pieces[&f.piece];
                 let Some(hex) = firer.hex().cloned() else {
@@ -79,8 +94,9 @@ impl GameState {
                     pool.ship += f.points;
                     continue;
                 }
-                let pooled =
-                    self.combat.forward.contains(&f.piece) && firer.nation != Some(Nation::It);
+                let pooled = self.combat.forward.contains(&f.piece)
+                    && (firer.nation != Some(Nation::It)
+                        || stands.get(&f.target).is_some_and(|h| h.len() == 1));
                 let raw = self.raw_points(data, firer, Kind::Barrage, f.points);
                 let pool = pools
                     .entry((f.target.clone(), (!pooled).then_some(hex.clone()), None))
@@ -122,7 +138,7 @@ impl GameState {
                 let points = actual(pool.raw) + pool.ship;
                 let class = unit
                     .as_ref()
-                    .map_or(Class::Armour, |u| self.class_of(data, &self.pieces[u]));
+                    .map_or(Class::Armour, |u| self.target_class(data, &self.pieces[u]));
                 let shift = terrain_shift(
                     &self.ruleset,
                     self.in_hex_shift(data, &hex, Kind::Barrage, class == Class::Armour)
@@ -135,9 +151,12 @@ impl GameState {
                     value: reading,
                 });
                 let result = resolve(&data.barrage, class.key(), points, shift, reading);
-                // Chart 12.6: what loses points is pinned as well.
+                // Chart 12.6: what loses points is pinned as well; gun-class
+                // units and artillery HQs never are (12.44).
                 if let (BarrageResult::Pinned | BarrageResult::Lose(_), Some(u)) = (result, &unit)
-                    && !self.is_gun_unit(data, &self.pieces[u])
+                    && class != Class::Gun
+                    && !(self.pieces[u].kind == crate::piece::PieceKind::Hq
+                        && self.is_artillery(data, &self.pieces[u]))
                     && !self.ignores_pins(data, &hex)
                 {
                     self.combat.pinned.insert(u.clone());

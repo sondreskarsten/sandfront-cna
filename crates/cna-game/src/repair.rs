@@ -52,6 +52,11 @@ pub(crate) struct Taken {
     pub points: u32,
 }
 
+/// Field repair of trucks and recce points uses no supplies (22.23, 22.24).
+fn free_in_the_field(weapon: &str) -> bool {
+    matches!(weapon, "truck" | "armoured-car" | "armoured-recce")
+}
+
 impl GameState {
     /// Why no repair may touch `hex`'s vehicles yet: a set-up hold that
     /// runs until a later OpStage (62.32).
@@ -126,7 +131,10 @@ impl GameState {
                 if points == 0 {
                     continue;
                 }
-                if self.modules.abstract_supply && self.repair_fuel(data, side, hex).is_empty() {
+                if self.modules.abstract_supply
+                    && !free_in_the_field(&w.weapon)
+                    && self.repair_fuel(data, side, hex).is_empty()
+                {
                     continue;
                 }
                 out.push((hex.clone(), w.weapon.clone(), points));
@@ -171,9 +179,10 @@ impl GameState {
 
     /// `Order::Repair`: one field roll for the phasing player's `weapon`
     /// in `hex` (22.2x), for the Axis one for the German and one for the
-    /// Italian vehicles (22.14). With abstract supply each point attempted costs
-    /// a fuel from `fuel_from` (else the first in range), paid before the
-    /// roll; only paid points are attempted.
+    /// Italian vehicles (22.14). With abstract supply each tank or gun point
+    /// attempted costs a fuel from `fuel_from` (else the first in range),
+    /// paid before the roll; only paid points are attempted. Trucks and
+    /// recce points use no supplies in the field (22.23, 22.24).
     pub(crate) fn field_repair(
         &mut self,
         data: &Data,
@@ -230,12 +239,15 @@ impl GameState {
             |n: Option<u32>| n.expect("vehicle-repair.json has a field column for every d6 roll");
         let mut events = Vec::new();
         for (lot, points) in lots {
-            let (attempted, paid_by) =
+            let (attempted, paid_by) = if free_in_the_field(weapon) {
+                (points, None)
+            } else {
                 match self.pay_repair_fuel(data, player, hex, points, fuel_from) {
                     Ok(paid) => paid,
                     Err(_) if !events.is_empty() => break,
                     Err(e) => return Err(e),
-                };
+                }
+            };
             self.field_rolled.insert(key.clone());
             let die = self.rng.d6();
             // A tank squadron in the hex takes one off (22.62, 22.7).
@@ -746,6 +758,7 @@ mod tests {
         type Column = fn(&cna_data::repair::RepairRow) -> Option<u32>;
         let cars: Column = |r| r.field_armoured_car;
         let trucks: Column = |r| r.field_truck;
+        // They use no supplies in the field (22.23, 22.24).
         for (class, column) in [
             ("armoured-car", cars),
             ("armoured-recce", cars),
@@ -753,6 +766,11 @@ mod tests {
         ] {
             let (mut state, hex) = at_repair(&data, Modules::ALL);
             state.broken_down.get_mut(&hex).unwrap()[0].weapon = class.into();
+            for p in state.pieces.values_mut() {
+                if let Some(load) = p.load.as_mut() {
+                    load.fuel = 0;
+                }
+            }
             let order = Order::Repair {
                 hex: hex.clone(),
                 weapon: class.into(),

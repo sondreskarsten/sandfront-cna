@@ -439,6 +439,7 @@ export type Event =
   | { "fuel-spent": { piece: PieceId; from: PieceId; fuel: number } }
   | { "ammunition-spent": { piece: PieceId; from: PieceId; ammo: number } }
   | { "ammunition-short": { piece: PieceId } }
+  | { "defender-fired": { piece: PieceId; points: number; anti_armour: boolean } }
   | { "supply-unit-spent": { piece: PieceId } }
   | { "supply-destroyed": { piece: PieceId } }
   | { attached: { piece: PieceId; to: PieceId } }
