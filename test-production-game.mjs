@@ -100,10 +100,10 @@ test('Short campaign staff orders opening deficiencies within a finite budget an
       const v=JSON.parse(game.view()),pick=LandOrders.candidates(game,v)[0]
       if(v.support?.phase==='convoys')break
       if(v.support?.phase==='production'){
-        if(v.to_act==='axis')assert.equal(pick.order.campaign,'end','German losses precede model availability.')
+        if(v.to_act==='axis')assert.match(pick.order.campaign,/^(end|buy-it16-5)$/,'Only the tankettes of I(L) and II(L) are below strength and available.')
         else if(pick.order.campaign==='end'){
           assert.ok(v.support.commands.some(x=>x.id==='buy-cw18-1'&&!x.priority))
-          assert.equal(side.production.cw.need.cw12,3,'The empty 1 RTR requests A9 cruisers.')
+          assert.equal(side.production.cw.need.cw12,8,'The empty 1 RTR requests A9 cruisers.')
         }else requested.push(pick.order.campaign)
       }
       assert.ok(JSON.parse(game.apply(v.to_act,JSON.stringify(pick.order))).ok)

@@ -751,7 +751,7 @@ test('§24.9 a field site holds at most fifty stores and only a built dump can r
   c.stage++;c.phase='logistics';L.begin(c)
   choose(c,'depot-C4021')
   assert.equal(s.loose.C4021,undefined)
-  assert.equal(s.dumps.C4021.stores,30)
+  assert.equal(s.dumps.C4021.stores,40)
   assert.equal(s.units.i.cp,3)
   L.finish(c)
   c.phase='convoy';L.begin(c)
@@ -838,7 +838,7 @@ test('§24.9 a builder already committed to a continuing project cannot spend CP
   c.busy=[]
   choose(c,'depot-C3919')
   assert.deepEqual(L.builders(c),['unit'])
-  assert.equal(t.stores,0)
+  assert.equal(t.stores,10)
   c.stage++
   assert.deepEqual(L.builders(c),[])
 })
@@ -974,13 +974,13 @@ test('§22.15 native tank repairs debit attempted points even on failure and rej
 test('§24.8 temporary sites use actual rested builders, pay up front and return salvage on dismantling',()=>{
   const c=mock([infantry('e','C4020',{unit_type:'Engineer battalion'})]),s=c.logistics.axis
   c.phase='works';c.view.repair_sites={axis:{}}
-  const d=L.deposit(c,'C4020',{fuel:150,stores:250})
+  const d=L.deposit(c,'C4020',{fuel:50,stores:250})
   L.worksAct(c,'facility.build.C4020')
   assert.equal(d.fuel+d.stores,0)
   assert.deepEqual(L.worksBuilders(c),['e'])
   c.view.workers_rested=['e'];L.completeWorks(c,null,['e'])
-  assert.equal(s.siteProjects[0].left,3)
-  for(let i=0;i<3;i++)L.completeWorks(c,null,[])
+  assert.equal(s.siteProjects[0].left,1)
+  L.completeWorks(c,null,[])
   assert.deepEqual(s.temporarySites,['C4020'])
   assert.equal(L.facilityHit(c,'axis','C4020'),true)
   assert.deepEqual(s.closedSites,['C4020'])

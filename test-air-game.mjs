@@ -625,7 +625,7 @@ test('Engineers pay at construction start, spend three rested stages on an airfi
   const c=game()
   c.phase='works'
   inventory(c)
-  const h='C4221'
+  const h='C4122'
   const unit=put(c,'eng','axis',h)
   Object.assign(unit,{engineer:true,equivalent:'battalion',name:'Air engineers'})
   const depot=c.logistics.axis.dumps[h]={fuel:120,stores:220,water:50,ammo:0}
