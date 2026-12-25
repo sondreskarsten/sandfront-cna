@@ -110,6 +110,24 @@ impl GameState {
         self.stacked(data,to)+sp<=limit
     }
 
+    /// The stacking points of a Commonwealth unit and all attached to it, if
+    /// they may land from the sea in this hex (30.5): together in one hex, no
+    /// CP spent this stage and no lorries carrying them.
+    pub fn sea_landable(&self,data:&Data,id:&PieceId,to:&HexId)->Option<u32>{
+        let p=self.pieces.get(id)?;
+        let from=p.hex()?;
+        let h=data.map.hex(to)?;
+        if !self.combined || p.side!=cna_data::scenario::Side::Cw || from==to || h.terrain.name()=="sea" ||
+            self.holder(to)==Some(p.side.other()){return None}
+        let party=self.carried(std::slice::from_ref(id)).ok()?;
+        let party:Vec<_>=party.iter().map(|x|&self.pieces[x]).collect();
+        if !party.iter().all(|x|(x.kind==PieceKind::Hq || x.kind==PieceKind::Combat && x.toe>0) &&
+            x.hex()==Some(from) && x.cp_spent==Cp::whole(0) && x.motorised==0 && x.reserve.is_none()){return None}
+        let size=self.points_of(data,from,&party);
+        let limit=data.terrain.ceiling(h.terrain.name()).unwrap_or(0).max(self.stack_allowance.get(to).copied().unwrap_or(0));
+        (self.stacked(data,to)+self.points_of(data,to,&party)<=limit).then_some(size)
+    }
+
     pub fn logistics_traits(&self, data:&Data, p:&crate::piece::Piece)->(Option<&'static str>,bool) {
         let cargo=crate::organisation::carriable(p).map(|k|match k {
             cna_rules::supply::Carrying::Gun=>"gun", _=>"infantry"
@@ -211,7 +229,7 @@ impl GameState {
                 continue
             }
             ensure!(e.piece.as_ref().is_some_and(|id|self.pieces.contains_key(id)), "bad campaign target");
-            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"lose-raider"|"weapon"|"ship"|"replacement"|"anti-tank-guns"|"motorise"|"airlift"|"airdrop"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"),"unknown effect");
+            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"lose-raider"|"weapon"|"ship"|"replacement"|"anti-tank-guns"|"motorise"|"airlift"|"airdrop"|"sealift"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"),"unknown effect");
         }
         let mut events=Vec::new();
         for e in effects {
@@ -258,6 +276,18 @@ impl GameState {
                     p.contact=false;p.engaged=false;
                     if !drop {p.cp_spent=p.cp_spent.max(Cp::whole(allowance));}
                     self.theatre.flights.insert(id,(self.clock.game_turn,self.clock.stage,drop));
+                },
+                "sealift"=>{
+                    let Some(h)=e.hex else {anyhow::bail!("No landing hex")};
+                    ensure!(self.sea_landable(data,&id,&h).is_some(),"Ineligible sea transfer");
+                    let party=self.carried(&[id]).map_err(|e|anyhow::anyhow!(e.reason))?;
+                    for x in party {
+                        let allowance=self.cpa(&self.pieces[&x]).unwrap_or(0);
+                        let p=self.pieces.get_mut(&x).unwrap();
+                        p.location=Location::Hex(h.clone());
+                        p.contact=false;p.engaged=false;
+                        p.cp_spent=Cp::whole(allowance);
+                    }
                 },
                 "motorise"=>{
                     let p=self.pieces.get_mut(&id).unwrap();
@@ -345,5 +375,65 @@ impl GameState {
             }
         }
         Ok(events)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cna_data::scenario::Side;
+
+    #[test]
+    fn a_sea_transfer_lands_the_whole_party_at_the_cost_of_its_cpa_30_5() {
+        let data=Data::load("operation-crusader").unwrap();
+        let mut state=GameState::combined_game(&data,7).unwrap();
+        crate::state::test_support::auto_place(&data,&mut state);
+        let alexandria=HexId::parse("E3613").unwrap();
+        let matruh=HexId::parse("D3714").unwrap();
+        state.pieces.retain(|_,p|p.hex()!=Some(&matruh) && p.hex()!=Some(&alexandria));
+        let host=state.pieces.values().find(|p|p.side==Side::Cw && p.kind==PieceKind::Hq && state.cpa(p).is_some() &&
+            p.id.unit().is_some_and(|u|!state.has_sub_formation(&u) && state.pieces.values().any(|q|q.parent.as_ref()==Some(&u)))).unwrap().id.clone();
+        let guest=state.pieces.values().find(|p|p.parent==host.unit() && p.kind==PieceKind::Combat && p.toe>0).unwrap().id.clone();
+        for id in [&host,&guest]{
+            let p=state.pieces.get_mut(id).unwrap();
+            p.location=Location::Hex(alexandria.clone());
+            p.attached_to=None;p.cp_spent=Cp::whole(0);p.motorised=0;p.reserve=None;
+        }
+        state.pieces.retain(|id,p|id==&host || id==&guest || p.attached_to.as_ref().is_none_or(|u|Some(u)!=host.unit().as_ref() && Some(u)!=guest.unit().as_ref()));
+        state.pieces.get_mut(&guest).unwrap().attached_to=host.unit();
+        assert_eq!(state.sea_landable(&data,&host,&matruh),Some(state.points_of(&data,&alexandria,&[&state.pieces[&host],&state.pieces[&guest]])));
+        assert_eq!(state.sea_landable(&data,&guest,&matruh),None);
+        assert_eq!(state.sea_landable(&data,&host,&alexandria),None);
+        let mut tired=state.clone();
+        tired.pieces.get_mut(&guest).unwrap().cp_spent=Cp::whole(1);
+        assert_eq!(tired.sea_landable(&data,&host,&matruh),None);
+        let order=format!(r#"[{{"kind":"sealift","piece":"{host}","hex":"{matruh}","amount":1}}]"#);
+        assert!(tired.resolve_support(&data,&order).is_err());
+        state.resolve_support(&data,&order).unwrap();
+        for id in [&host,&guest]{
+            let p=&state.pieces[id];
+            assert_eq!(p.hex(),Some(&matruh));
+            assert_eq!(p.cp_spent,Cp::whole(state.cpa(p).unwrap()));
+        }
+        assert_eq!(state.sea_landable(&data,&host,&alexandria),None);
+    }
+
+    #[test]
+    fn a_company_attached_to_a_battalion_adds_no_size_9_21() {
+        use cna_data::characteristics::Equivalent;
+        let data=Data::load("operation-crusader").unwrap();
+        let mut state=GameState::combined_game(&data,7).unwrap();
+        crate::state::test_support::auto_place(&data,&mut state);
+        let hex=HexId::parse("D3714").unwrap();
+        let find=|size|state.pieces.values().find(|p|p.side==Side::Cw && p.kind==PieceKind::Combat && p.toe>0 &&
+            p.equivalent==Some(size) && p.id.unit().is_some()).unwrap().id.clone();
+        let (host,guest)=(find(Equivalent::Battalion),find(Equivalent::Company));
+        state.pieces.retain(|id,_|id==&host || id==&guest);
+        for p in state.pieces.values_mut(){p.location=Location::Hex(hex.clone());p.attached_to=None;}
+        let (points,rank)=(state.stacked(&data,&hex),state.size_rank(&data,&host));
+        state.pieces.get_mut(&guest).unwrap().attached_to=host.unit();
+        assert_eq!(state.stacked(&data,&hex),points);
+        assert_eq!(state.size_rank(&data,&host),rank);
+        assert_eq!(state.size_rank(&data,&guest),rank);
     }
 }

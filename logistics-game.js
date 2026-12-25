@@ -54,7 +54,8 @@
     allowed:(h,side)=>c.worksAllowed?.(h,side),
     landable:(id,h,drop)=>!!c.airLandable(id,h,drop),
     raider:(id,cp)=>!!c.raidAllowed?.(id,cp),
-    guard:(h,side)=>c.raidGuard(h,side)
+    guard:(h,side)=>c.raidGuard(h,side),
+    seaborne:(id,h)=>c.seaLandable?.(id,h)??-1
   })
   const object=v=>v!==null&&typeof v==='object'
   // Bring a caller's records up to date without replacing the objects it

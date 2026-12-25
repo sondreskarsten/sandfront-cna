@@ -22,6 +22,9 @@ pub trait Host {
     fn raid_allowed(&self, piece: &str, cp: f64) -> Res<bool>;
     /// The raw defence of a hex, or -1 without guards.
     fn raid_guard(&self, hex: &str, side: Side) -> Res<f64>;
+    /// The stacking points of a unit and all attached to it that may land
+    /// from the sea in a hex, or -1 if it may not go.
+    fn sea_landable(&self, piece: &str, hex: &str) -> Res<f64>;
 }
 
 #[derive(Debug, Clone, Deserialize)]

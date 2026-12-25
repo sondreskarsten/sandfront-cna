@@ -49,6 +49,9 @@ impl Host for Table {
     fn raid_guard(&self, _: &str, _: Side) -> Res<f64> {
         Ok(-1.)
     }
+    fn sea_landable(&self, _: &str, _: &str) -> Res<f64> {
+        Ok(-1.)
+    }
 }
 
 struct Scene {
@@ -180,22 +183,47 @@ fn p3_fighter_screen_and_bomber_formation() {
 }
 
 #[test]
-fn p4_failed_scramble_without_an_enemy_spends_readiness_and_fuel() {
-    let mut s = Scene::new();
-    let axis = &mut s.air().axis;
-    let i = axis.squadrons.iter().position(|q| q.model == BF109E as f64).unwrap();
-    let before = axis.squadrons[i].fuelled;
-    axis.squadrons[i].flying = 1.;
-    let id = axis.squadrons[i].id.clone();
-    axis.orders.push(crate::fleet::Flight {
-        id, mission: "scramble".into(), count: 1., h: "B5520".into(), ..crate::fleet::Flight::default()
-    });
-    s.dice(&[6.]);
-    s.run(|r| r.with_air(|r, air| r.resolve_air(air))).unwrap();
-    assert!(s.host.logs.iter().any(|x| x.contains("scramble fails")));
-    let axis = &s.air().axis;
-    let q = &axis.squadrons[i];
-    assert_eq!((axis.sorties, q.fuelled, q.fuel_debt.len(), q.armed), (1., before - 1., 1, before - 1.));
+fn p4_only_a_scramble_against_an_enemy_spends_readiness_and_fuel() {
+    for raid in [false, true] {
+        let mut s = Scene::new();
+        let flight = |id: String, mission: &str| crate::fleet::Flight {
+            id, mission: mission.into(), count: 1., h: "B5520".into(), ..crate::fleet::Flight::default()
+        };
+        if raid {
+            let cw = &mut s.air().cw;
+            let i = cw.squadrons.iter().position(|q| q.fighter() && q.qty > 0.).unwrap();
+            cw.squadrons[i].flying = 1.;
+            cw.orders.push(flight(cw.squadrons[i].id.clone(), "cap"));
+        }
+        let axis = &mut s.air().axis;
+        let i = axis.squadrons.iter().position(|q| q.model == BF109E as f64).unwrap();
+        let before = axis.squadrons[i].clone();
+        axis.squadrons[i].flying = 1.;
+        axis.orders.push(flight(before.id.clone(), "scramble"));
+        s.dice(if raid { &[6.] } else { &[] });
+        s.run(|r| r.with_air(|r, air| r.resolve_air(air))).unwrap();
+        assert!(s.host.logs.iter().any(|x| x.contains(if raid { "scramble fails" } else { "does not scramble" })));
+        let axis = &s.air().axis;
+        let (q, flown) = (&axis.squadrons[i], f64::from(u8::from(raid)));
+        assert_eq!((axis.sorties, q.fuelled, q.fuel_debt.len(), q.armed), (flown, before.fuelled - flown, raid as usize, before.armed - flown));
+        assert_eq!(q.flying, 0.);
+    }
+}
+
+#[test]
+fn the_san_giorgio_fires_at_planes_while_axis_troops_man_it_30_17() {
+    for (troops, lines) in [(false, 0), (true, 1)] {
+        let mut s = Scene::new();
+        let mut here = json!({"wreck": {"id": "wreck", "nation": "it", "side": "axis", "kind": "blockship", "location": {"hex": H}}});
+        if troops {
+            here["x"] = json!({"id": "x", "nation": "it", "side": "axis", "kind": "combat", "unit_type": "Infantry", "toe": 1, "location": {"hex": H}});
+        }
+        s.v = view(here);
+        s.host.rest = Some(3.);
+        let mut flights = [flight(JU88, 12., "pin", Side::Cw, &[])];
+        s.run(|r| r.with_air(|r, air| r.reaction_flak(air, &mut flights, &[0], H, Side::Cw, false))).unwrap();
+        assert_eq!(s.host.logs.iter().filter(|x| x.contains("6 AA vs")).count(), lines);
+    }
 }
 
 #[test]

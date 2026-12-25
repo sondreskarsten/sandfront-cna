@@ -551,6 +551,29 @@ export class Game {
         }
     }
     /**
+     * @param {string} piece
+     * @param {string} hex
+     * @returns {number}
+     */
+    seaLandable(piece, hex) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(piece, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(hex, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.game_seaLandable(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+    /**
      * What `side` may answer the sealed step now pending with, as
      * `{"ok": SealedOptions}` or `{"illegal": {...}}` JSON (see
      * `api::Game::sealed_options`). Throws only on malformed input.
@@ -866,6 +889,10 @@ function __wbg_get_imports() {
         }, arguments); },
         __wbg_roll_3e4f991413e1fe4a: function() { return handleError(function (arg0) {
             const ret = arg0.roll();
+            return ret;
+        }, arguments); },
+        __wbg_seaborne_61fe6dcd0a57b7c5: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4) {
+            const ret = arg0.seaborne(getStringFromWasm0(arg1, arg2), getStringFromWasm0(arg3, arg4));
             return ret;
         }, arguments); },
         __wbindgen_init_externref_table: function() {

@@ -93,6 +93,9 @@ struct Ace {
     dive: bool,
 }
 
+/// Anti-air points of the San Giorgio, which Axis troops in Tobruk man (§30.17).
+const SAN_GIORGIO: f64 = 6.;
+
 #[derive(PartialEq, Clone, Copy)]
 enum Duel {
     Single,
@@ -580,6 +583,8 @@ impl<'a> Run<'a> {
             } else { 0. };
             if enemy == Side::Cw {
                 points += self.warships(h).iter().fold(0., |n, s| n + s.aa);
+            } else if !units.is_empty() && self.v.pieces.values().any(|p| p.kind == "blockship" && p.hex() == Some(h)) {
+                points += SAN_GIORGIO;
             }
             let mut heavy = 0.;
             for p in &units {
@@ -1068,6 +1073,7 @@ impl<'a> Run<'a> {
             }
         }
         let mut works = HashSet::new();
+        let mut grounded = HashSet::new();
         for night in [false, true] {
             let list: Vec<usize> = (0..flights.len()).filter(|&i| flights[i].night == night).collect();
             if !night {
@@ -1077,6 +1083,15 @@ impl<'a> Run<'a> {
                 let mut active = vec![];
                 for &i in list.iter().filter(|&&i| flights[i].h == h) {
                     let f = &flights[i];
+                    // §40.3. Without an enemy in reach they stay on the ground.
+                    if f.mission == "scramble" && !list.iter().any(|&j| {
+                        let e = &flights[j];
+                        e.h == h && e.side != f.side && e.mission != "scramble" && e.remaining() > 0.
+                    }) {
+                        self.emit(format!("{h} · {} does not scramble: no enemy planes (§40.3)", f.id));
+                        grounded.insert(i);
+                        continue;
+                    }
                     if f.mission == "scramble" {
                         let (columns, limit) = &charts().scramble;
                         let need = limit.get(column(columns, distance(&f.base, &h)) as usize).copied().unwrap_or(0.);
@@ -1109,6 +1124,11 @@ impl<'a> Run<'a> {
                 }
             }
         }
+        for &i in &grounded {
+            air.wing_mut(flights[i].side).squadrons[flights[i].q].flying -= flights[i].real;
+        }
+        let mut place = 0..;
+        flights.retain(|_| !grounded.contains(&place.next().unwrap()));
         self.land_flights(air, flights)?;
         for side in SIDES {
             let a = air.wing_mut(side);

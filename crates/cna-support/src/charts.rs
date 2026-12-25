@@ -178,10 +178,18 @@ pub struct Lane {
     pub distances: Vec<Option<f64>>,
 }
 
+fn troops(v: &Value) -> Option<f64> {
+    if v.is_string() { Some(0.) } else { v.as_f64() }
+}
+
 #[derive(Debug, Clone)]
 pub struct PortRow {
     pub level: f64,
     pub inbound: f64,
+    /// Stacking points of troops a port ships or takes in a stage (55.3),
+    /// with 0 for one unit without stacking points.
+    pub ships: Option<f64>,
+    pub lands: Option<f64>,
     pub tons: f64,
 }
 
@@ -553,6 +561,8 @@ impl Charts {
             ports: ports["rows"].as_object().unwrap().iter().map(|(k, r)| (k.clone(), PortRow {
                 level: number(&r[0]),
                 inbound: r[1].as_f64().unwrap_or(0.),
+                ships: troops(&r[2]),
+                lands: troops(&r[1]),
                 tons: number(&r[3]),
             })).collect(),
             port_places,

@@ -53,6 +53,9 @@ The entries above and the ledgers describe the reviewed release. These rows no l
 | 6:24:43, 6:25:00, 6:25:07 | §28.24 | Escaped prisoners walk to friends, lose 10% in a stage without water and return as untrained infantry after four game-turns. |
 | 6:49:38 | §27.84 | The SAS needs no stores or water for three stages after a flight. |
 | 3:41:20 | §30.35, §30.39 | Heavy and emplaced guns and the San Giorgio fire at ships. |
+| 3:28:01 | §30.5 | Commonwealth troops go by sea from port to port. |
+| 3:35:18 | §30.17 | The San Giorgio fires its six anti-air points while Axis troops hold Tobruk. |
+| 3:53:51 | §40.3 | A scramble with no enemy plane in reach stays on the ground and costs nothing. |
 
 The review did not name four more faults. They were found by reading the printed cases that no source file cites by number. A side whose roll on the morale table reads surrender now surrenders (§17.25, §17.26). Adjusted morale stays between -3 and +3 (§17.23). Defenders with parenthesized ratings alone are captured when three times their points attack and they lose 20% (§15.18). A probe by recce units alone loses 10 percentage points less (§15.95).
 

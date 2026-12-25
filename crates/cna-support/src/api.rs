@@ -216,7 +216,7 @@ fn convoys(r: &mut Run, name: &str, args: &Args) -> Res<String> {
             r.recover_ports(s);
             Ok(())
         })),
-        "options" => Ok(list(r.sea_orders(&*sea(r)?))),
+        "options" => Ok(list(r.sea_orders(&*sea(r)?)?)),
         "act" => done(r.act_sea(args.text(0))),
         "summary" => Ok(json(&r.sea_summary(&*sea(r)?))),
         "validate" => valid(&r.x.sea, validate_sea),

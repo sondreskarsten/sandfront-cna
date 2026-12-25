@@ -58,6 +58,9 @@ impl cna_support::run::Host for Native<'_> {
     fn raid_guard(&self, hex: &str, side: Side) -> Result<f64, String> {
         self.game.raid_guard(hex, &side.to_string()).map(f64::from).map_err(|e| format!("{e:#}"))
     }
+    fn sea_landable(&self, piece: &str, hex: &str) -> Result<f64, String> {
+        self.game.sea_landable(piece, hex).map(f64::from).map_err(|e| format!("{e:#}"))
+    }
 }
 
 impl Game {
@@ -77,6 +80,9 @@ impl Game {
     }
     pub fn raid_guard(&self,h:&str,side:&str)->Result<i32>{
         Ok(self.state.raid_guard(self.data,&HexId::parse(h)?,Self::side(side)?))
+    }
+    pub fn sea_landable(&self,piece:&str,hex:&str)->Result<i32>{
+        Ok(self.state.sea_landable(self.data,&PieceId::from(piece.to_string()),&HexId::parse(hex)?).map_or(-1,|n|n as i32))
     }
     pub fn barrage_unit(&self,side:&str,target:&str)->Result<Option<String>>{
         Ok(self.state.barrage_unit(Self::side(side)?,&PieceId::from(target.to_string())).map(|p|p.to_string()))

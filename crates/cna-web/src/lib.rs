@@ -44,6 +44,8 @@ extern "C" {
     fn raider(this: &SupplyHost, piece: &str, cp: f64) -> Result<bool, JsValue>;
     #[wasm_bindgen(method, catch)]
     fn guard(this: &SupplyHost, hex: &str, side: &str) -> Result<f64, JsValue>;
+    #[wasm_bindgen(method, catch)]
+    fn seaborne(this: &SupplyHost, piece: &str, hex: &str) -> Result<f64, JsValue>;
 }
 
 impl supply::Page for SupplyHost {
@@ -71,6 +73,9 @@ impl supply::Page for SupplyHost {
     fn guard(&self, hex: &str, side: &str) -> Result<f64, String> {
         SupplyHost::guard(self, hex, side).map_err(|e| format!("{e:?}"))
     }
+    fn seaborne(&self, piece: &str, hex: &str) -> Result<f64, String> {
+        SupplyHost::seaborne(self, piece, hex).map_err(|e| format!("{e:?}"))
+    }
 }
 
 fn plain(e: String) -> JsError {
@@ -95,6 +100,8 @@ impl Game {
     pub fn raid_allowed(&self,id:&str,cp:u32)->bool{self.0.raid_allowed(id,cp)}
     #[wasm_bindgen(js_name=raidGuard)]
     pub fn raid_guard(&self,h:&str,side:&str)->Result<i32,JsError>{self.0.raid_guard(h,side).map_err(js)}
+    #[wasm_bindgen(js_name=seaLandable)]
+    pub fn sea_landable(&self,piece:&str,hex:&str)->Result<i32,JsError>{self.0.sea_landable(piece,hex).map_err(js)}
     #[wasm_bindgen(js_name=barrageUnit)]
     pub fn barrage_unit(&self,side:&str,target:&str)->Result<Option<String>,JsError>{
         self.0.barrage_unit(side,target).map_err(js)
