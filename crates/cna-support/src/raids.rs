@@ -5,7 +5,7 @@ use crate::choice::{Choice, take};
 use crate::engineering::battlefield;
 use crate::data::data;
 use crate::fleet::{Air, RaidEntry, Raids};
-use crate::ledger::{Army, KINDS, Truck};
+use crate::ledger::{Army, Effect, KINDS, Truck};
 use crate::map::{distance, map};
 use crate::orders::numbers;
 use crate::record::num;
@@ -18,6 +18,7 @@ use std::sync::Arc;
 type Order = Choice<Raids>;
 type Deed = Box<dyn FnOnce(&mut Run) -> Res<()>>;
 
+const LAYFORCE: &str = "unit:cw:a";
 const PATROLS: [&str; 5] = ["pipe", "field", "planes", "dump", "convoy"];
 
 fn month(turn: f64) -> f64 {
@@ -171,6 +172,7 @@ impl<'a> Run<'a> {
             return Ok(out);
         }
         self.fuel_orders(&mut out);
+        self.landing_orders(&mut out)?;
         let none = Raids::default();
         let s = self.x.raids.as_deref().unwrap_or(&none);
         let air = self.air()?;
@@ -188,6 +190,40 @@ impl<'a> Run<'a> {
             }
         }
         Ok(out)
+    }
+    /// Layforce and the SAS put ashore from a ship off a coastal hex, and
+    /// Layforce taken back aboard (§§27.72, 27.73, 27.77, 27.83).
+    fn landing_orders(&self, out: &mut Vec<Order>) -> Res<()> {
+        let ships: Vec<&str> = self.v.pieces.values().filter(|p| p.side == self.side && p.kind == "ship").filter_map(|p| p.hex()).collect();
+        if ships.is_empty() {
+            return Ok(());
+        }
+        for p in self.own().filter(|p| p.id == LAYFORCE || commandos(p)) {
+            for to in crate::data::unique(ships.iter().map(|h| (*h).to_owned())) {
+                let cp = self.host.commando_landing(&p.id, &to)?;
+                if cp < 0. {
+                    continue;
+                }
+                let (piece, hex, title) = (p.id.clone(), to.clone(), format!("{} · land from the sea", name_of(p)));
+                let said = title.clone();
+                out.push(Order::new(format!("{}.land.{to}", p.id), title, format!("{to} · {} CP · supplied for three stages", num(cp)), move |r, _| {
+                    r.host.effect(Effect { hex: Some(hex.clone()), ..Effect::piece("land-commandos", &piece, 1.) });
+                    r.emit(format!("{said} at {hex} · {} CP.", num(cp)));
+                    Ok(())
+                }).hex(&to).piece(&p.id));
+            }
+            if self.host.commando_landing(&p.id, "")? >= 0. {
+                let (piece, h) = (p.id.clone(), p.hex().unwrap_or_default().to_owned());
+                let title = format!("{} · go back aboard", name_of(p));
+                let said = title.clone();
+                out.push(Order::new(format!("{}.aboard", p.id), title, "The ship returns to Alexandria at once · §27.77".to_owned(), move |r, _| {
+                    r.effect("return-commandos", &piece, 1.);
+                    r.emit(format!("{said} and return to Alexandria."));
+                    Ok(())
+                }).hex(&h).piece(&p.id));
+            }
+        }
+        Ok(())
     }
     /// Fuel moved between two units, or taken from enemy vehicles, in the
     /// movement segment (§49.17). The print leaves the emergency to the

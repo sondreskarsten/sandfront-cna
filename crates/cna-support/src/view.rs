@@ -449,6 +449,9 @@ pub struct View {
     /// The game-turn and stage of a transfer by sea.
     #[serde(deserialize_with = "or_default")]
     pub campaign_sailings: Dict<(f64, f64)>,
+    /// The game-turn and stage of a commando landing.
+    #[serde(deserialize_with = "or_default")]
+    pub campaign_landings: Dict<(f64, f64)>,
     #[serde(deserialize_with = "or_default")]
     pub dummy_tanks: Sides<Vec<String>>,
     #[serde(deserialize_with = "or_default")]

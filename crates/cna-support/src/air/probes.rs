@@ -52,6 +52,9 @@ impl Host for Table {
     fn sea_landable(&self, _: &str, _: &str) -> Res<f64> {
         Ok(-1.)
     }
+    fn commando_landing(&self, _: &str, _: &str) -> Res<f64> {
+        Ok(-1.)
+    }
 }
 
 struct Scene {
@@ -404,6 +407,9 @@ fn p11_the_sas_brought_by_air_or_sea_is_in_supply_for_three_stages() {
         s.v = board(&p, way, trip);
         assert_eq!([(57., 2.), (57., 3.), (58., 1.), (58., 2.)].map(|(t, n)| fed(&mut s, t, n)), [true, true, true, false]);
     }
+    p["id"] = json!("unit:cw:a");
+    s.v = View::read(json!({"pieces": {"unit:cw:a": p}, "weather": "normal", "initiative": "axis", "campaign_landings": {"unit:cw:a": [57, 2]}})).unwrap();
+    assert!(fed(&mut s, 58., 1.) && !fed(&mut s, 58., 2.));
     p["id"] = json!("unit:cw:other");
     s.v = board(&p, "campaign_flights", json!([57, 2, true]));
     assert!(!fed(&mut s, 57., 2.));

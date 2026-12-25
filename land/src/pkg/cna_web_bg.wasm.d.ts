@@ -12,6 +12,7 @@ export const game_campaignSave: (a: number, b: number, c: number) => [number, nu
 export const game_campaignStatus: (a: number) => [number, number, number, number];
 export const game_campaignWindow: (a: number, b: number) => [number, number];
 export const game_combinedGame: (a: number, b: number, c: bigint) => [number, number, number];
+export const game_commandoLanding: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
 export const game_fork: (a: number) => number;
 export const game_fuelSources: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
 export const game_hasSupplyView: (a: number) => number;

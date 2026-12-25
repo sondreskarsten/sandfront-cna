@@ -21,6 +21,7 @@ pub trait Page {
     fn raider(&self, piece: &str, cp: f64) -> Result<bool, String>;
     fn guard(&self, hex: &str, side: &str) -> Result<f64, String>;
     fn seaborne(&self, piece: &str, hex: &str) -> Result<f64, String>;
+    fn ashore(&self, piece: &str, hex: &str) -> Result<f64, String>;
 }
 
 struct Board {
@@ -113,6 +114,9 @@ impl Host for Remote<'_> {
     }
     fn sea_landable(&self, piece: &str, hex: &str) -> Result<f64, String> {
         self.0.seaborne(piece, hex)
+    }
+    fn commando_landing(&self, piece: &str, hex: &str) -> Result<f64, String> {
+        self.0.ashore(piece, hex)
     }
 }
 

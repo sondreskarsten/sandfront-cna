@@ -51,7 +51,7 @@ The entries above and the ledgers describe the reviewed release. These rows no l
 | 4:27:17 | §38.33, §38.35 | Another squadron’s ground crew at the field refits planes without a crew, at +1 on the die. |
 | 6:45:49 | §27.41, §27.62 | A patrol enters the hex of Rommel, may be spotted there and then raids. Probe P11 checks it. |
 | 6:24:43, 6:25:00, 6:25:07 | §28.24 | Escaped prisoners walk to friends, a headquarters included, lose 10% in a stage without water and return as untrained infantry after four game-turns. |
-| 6:49:38 | §27.84 | The SAS needs no stores or water for three stages after a flight or a landing from the sea. |
+| 6:49:38 | §27.72 to §27.77, §27.83, §27.84 | Layforce, after a game-turn in Alexandria, and the SAS land from a ship placed off a coastal hex, for 5 CP per 50 sea hexes; Layforce also pays for the terrain. They need no stores or water for three stages. Layforce may go back aboard. |
 | 3:41:20 | §30.35, §30.39 | Heavy and emplaced guns and the San Giorgio fire at ships. |
 | 5:21:00 | §22.6, §22.7 | Three tank delivery squadrons and the German recovery squadron arrive, move and tow in the repair phase, hold three repaired tanks in reserve and repair tanks in the field. |
 | 3:28:01 | §30.5 | Commonwealth troops go by sea from port to port. |
@@ -79,6 +79,8 @@ A second check read every row above against the printed cases, sentence by sente
 - Commonwealth headquarters with engineers clear harbours and mines (§55.26, §55.27).
 
 Still open: a headquarters with its attached units cannot react as one formation (§8.56). Its units react one by one.
+
+Open: Layforce goes back aboard only as an order of its own, not in place of a retreat (§27.77). The print names no port for the SAS; here ships take it aboard in Alexandria, from which they are placed (§30.15).
 
 Replacement points in a hex count against its stacking limit, five to a battalion (§20.42, §20.45). Open: points still land in the hex the player named when that hex is full (§20.76, §9.14).
 
