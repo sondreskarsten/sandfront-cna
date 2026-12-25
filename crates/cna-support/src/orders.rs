@@ -560,7 +560,7 @@ impl<'a> Run<'a> {
     }
 
     fn construction_jobs(&self, h: &str, pieces: &[&Piece], list: &mut List) {
-        if self.has_dump(h) || self.v.rain(h) {
+        if self.has_dump(h) || self.v.rain(h) || self.v.sand(h) {
             return;
         }
         let Some(p) = pieces.iter().find(|p| p.toe != 0. && self.builder_free(p) && self.left(p) >= 3.) else { return };
@@ -704,17 +704,19 @@ impl<'a> Run<'a> {
                     }));
             }
         }
-        if s.pipe.contains_key(h) || s.pipeline.contains_key(h) || s.pipe_built.is(&self.status()) || self.v.rain(h) {
+        if s.pipe.contains_key(h) || s.pipeline.contains_key(h) || s.pipe_built.is(&self.status()) || self.v.rain(h) || self.v.sand(h) {
             return;
         }
         let Some(builder) = pieces.iter().find(|p| p.face.engineer && self.builder_free(p)) else { return };
         let repair = s.rail_pipe_cuts.at(h).is_some();
-        if self.stocked(h, Kind::Stores) >= 10. && self.can_pipe(h, repair) {
+        let water = if self.v.hot() { 10. } else { 0. };
+        if self.stocked(h, Kind::Stores) >= 10. && self.stocked(h, Kind::Water) >= water && self.can_pipe(h, repair) {
             let (id, at) = (builder.id.clone(), h.to_owned());
             list.push(Offer::new(format!("pipe-{h}"), format!("{h}{}", if repair { " · repair rail pipeline" } else { " · extend pipeline" }),
-                "Engineering · 10 stores · one pipeline hex this stage", h, 4., "Water", move |r| {
+                format!("Engineering · 10 stores{} · one pipeline hex this stage", if water != 0. { ", 10 water" } else { "" }), h, 4., "Water", move |r| {
                     r.assign_builder(&id);
                     r.draw_from(&at, Kind::Stores, 10.)?;
+                    r.draw_from(&at, Kind::Water, water)?;
                     r.lay_pipe(&at, repair);
                     r.emit(format!("{at}{}", if repair { " · rail pipeline repaired." } else { " · pipeline completed." }));
                     Ok(())

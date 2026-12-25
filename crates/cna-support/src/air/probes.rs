@@ -443,3 +443,68 @@ fn a_fighter_that_met_nobody_comes_home_armed_38_43_50_2() {
     assert_eq!(spent(bomber, 1., false), 6.);
     assert_eq!(spent(bomber, 1., true), 7.);
 }
+
+fn engineer_at(h: &str, weather: serde_json::Value) -> View {
+    View::read(json!({"weather": weather, "initiative": "axis", "pieces": {"b": {
+        "id": "b", "name": "b", "nation": "de", "side": "axis", "kind": "combat", "unit_type": "engineer", "equivalent": "battalion",
+        "toe": 6, "cpa": 25, "infantry_work": true, "engineer": true, "location": {"hex": h},
+    }}})).unwrap()
+}
+
+/// §§24.21, 29.32, 29.42 and 29.54.
+#[test]
+fn no_dump_or_pipeline_is_built_in_a_storm_and_heat_takes_ten_water() {
+    use crate::ledger::Stock;
+    const SITE: &str = "C4806";
+    let build = |weather: serde_json::Value| -> Vec<(&str, f64)> {
+        let mut out = vec![];
+        for kind in ["depot", "pipe-"] {
+            let mut s = Scene::new();
+            s.w.phase = "logistics".into();
+            s.v = engineer_at(SITE, weather.clone());
+            let a = s.ledger.army_mut(Side::Axis);
+            a.units.insert("b".into(), Default::default());
+            a.stock(SITE, &Stock { stores: 500., water: 500., ..Stock::default() });
+            a.pipe.insert("C4807".into(), true);
+            a.loose.set([(SITE.to_string(), true)].into_iter().collect());
+            let Some(offer) = s.run(|r| r.commands(true)).into_iter().find(|o| o.id.starts_with(kind)) else { continue };
+            s.run(|r| (offer.run)(r)).unwrap();
+            out.push((kind, 500. - s.ledger.axis.dumps[SITE].water));
+        }
+        out
+    };
+    assert_eq!(build(json!("normal")), [("depot", 0.), ("pipe-", 0.)]);
+    assert_eq!(build(json!("hot")), [("depot", 0.), ("pipe-", 10.)]);
+    for storm in ["sandstorm", "rainstorm"] {
+        assert!(build(json!({storm: {"sheets": ["C"]}})).is_empty(), "{storm}");
+    }
+}
+
+/// §§21.37 and 29.45: (breakdown, CP in the storm, CP) of each drive, and
+/// whether a new phase begins with it.
+#[test]
+fn the_storm_share_of_trucks_counts_the_phase() {
+    let shift = |drives: &[(f64, f64, f64, bool)]| {
+        let column = |sandy: bool| {
+            let mut s = Scene::new();
+            let truck = crate::ledger::Truck { id: "t".into(), hex: "C4029".into(), class: "medium".into(), count: 100., ..Default::default() };
+            s.ledger.army_mut(Side::Axis).trucks.push(truck);
+            let mut halves = ["A", "B"].into_iter();
+            s.v.clock.phase = "movement-combat".into();
+            for &(bp, storm, cp, fresh) in drives {
+                if fresh {
+                    s.v.clock.half = halves.next().unwrap().into();
+                }
+                s.dice(&[1., 1.]);
+                s.run(|r| r.breakdown("t", bp, if sandy { storm } else { 0. }, cp)).unwrap();
+            }
+            s.ledger.axis.trucks[0].column
+        };
+        column(true) - column(false)
+    };
+    assert_eq!(shift(&[(20., 5., 10., true)]), 1.);
+    assert_eq!(shift(&[(20., 4., 12., true)]), 0.);
+    assert_eq!(shift(&[(3., 0., 5., true), (17., 5., 5., false)]), 1.);
+    assert_eq!(shift(&[(3., 0., 10., true), (17., 4., 4., true)]), 1.);
+    assert_eq!(shift(&[(3., 10., 10., true), (17., 0., 4., true)]), 0.);
+}
