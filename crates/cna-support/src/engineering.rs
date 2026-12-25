@@ -320,7 +320,9 @@ impl<'a> Run<'a> {
                 }
                 if lost {
                     r.emit(format!("{} · Work lost when the site or crew became unavailable.", p.hex));
-                } else if p.builders.iter().any(|id| !r.v.workers_rested.contains(id) || pins.contains(id)) {
+                } else if p.builders.iter().any(|id| !r.v.workers_rested.contains(id) || pins.contains(id))
+                    || p.sites.iter().any(|h| r.v.rain(h) || r.v.sand(h))
+                {
                     r.emit(format!("{} · No progress this stage. Check weather, pinning and CP spent.", p.hex));
                     continue;
                 } else {

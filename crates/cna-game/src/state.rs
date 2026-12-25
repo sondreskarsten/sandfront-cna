@@ -1935,6 +1935,29 @@ mod tests {
         }
     }
 
+    /// 62.7 and 63.6 roll for initiative every OpStage once the set grant
+    /// is over; the other scenarios once a Game-Turn (7.12).
+    #[test]
+    fn crusader_and_the_last_chance_roll_initiative_every_stage() {
+        for (slug, each) in [("operation-crusader", true), ("the-last-chance", true), ("italian-campaign", false)] {
+            let data = Data::load(slug).unwrap();
+            let mut state = GameState::with_modules(&data, 7, Modules::ALL).unwrap();
+            test_support::auto_place(&data, &mut state);
+            let mut rolled = Vec::new();
+            for _ in 0..6 {
+                let events = test_support::pass_stage(&data, &mut state);
+                let hit = events.iter().any(|e| matches!(e, Event::InitiativeDetermined { rolled: true, .. }));
+                if state.is_over() {
+                    break;
+                }
+                rolled.push((state.clock.stage, hit));
+            }
+            for &(stage, hit) in &rolled[1..] {
+                assert_eq!(hit, each || stage == 1, "{slug} {rolled:?}");
+            }
+        }
+    }
+
     #[test]
     fn the_game_ends_after_game_turn_six() {
         let data = graziani();

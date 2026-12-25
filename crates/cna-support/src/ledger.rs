@@ -130,6 +130,7 @@ record!(Truck {
     bp as "bp": f64, storm as "storm": f64, column as "column": f64, ;
     moved as "moved": bool, drive as "drive": f64, driving as "driving": String, staged as "staged": bool,
     rider as "rider": String, transit as "transit": Transit, abandoned as "abandoned": String,
+    phase as "phase": String, phase_cp as "phaseCP": f64,
     siphon_cp as "siphonCP": f64, siphoned as "siphoned": String,
 });
 
