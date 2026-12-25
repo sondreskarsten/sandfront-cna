@@ -297,6 +297,8 @@ impl GameState {
                 }
                 Side::Axis => {
                     let (mut left, mut held) = (due, 0);
+                    let mut lanes = Vec::new();
+                    let announced = events.len();
                     for lane in self.convoy_lanes_in_use(data) {
                         if left == 0 {
                             break;
@@ -315,6 +317,7 @@ impl GameState {
                             held += sailing;
                             continue;
                         };
+                        lanes.push(lane);
                         // R-097: Game-Turn 1's convoy was bombed, if at
                         // all, before play began.
                         let landed = if self.modules.pre_play_convoys && turn == 1 {
@@ -323,6 +326,9 @@ impl GameState {
                             sailing - self.bomb_convoy(data, lane, sailing, events)
                         };
                         landings.push((at, landed, landed / 3));
+                    }
+                    if !lanes.is_empty() {
+                        events.insert(announced, Event::ConvoysAnnounced { lanes });
                     }
                     due - left - held
                 }
@@ -754,7 +760,9 @@ mod tests {
                 count(&state, at, PieceKind::DummySupplyUnit),
             )
         });
-        assert!(state.supply_arrivals(&data, &mut Vec::new()));
+        let mut events = Vec::new();
+        assert!(state.supply_arrivals(&data, &mut events));
+        assert_eq!(events[0], Event::ConvoysAnnounced { lanes: vec![6, 2] });
         let after = [&tobruk, &tripoli].map(|at| {
             (
                 count(&state, at, PieceKind::SupplyUnit),

@@ -560,6 +560,11 @@ pub enum Event {
         points: u32,
     },
     /// A supply unit's motorisation points back in its hex's pool.
+    /// The Axis tells the Commonwealth which lanes its convoys sail this
+    /// turn, before they are bombed (32.63).
+    ConvoysAnnounced {
+        lanes: Vec<u8>,
+    },
     /// The Commonwealth bombed an Axis convoy on `lane` (32.6x): the
     /// lowest `bomb_points` of the chart's band for its westernmost
     /// division HQ, the two dice read in order, the percentage lost and
