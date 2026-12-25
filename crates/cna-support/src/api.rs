@@ -2,11 +2,13 @@
 //! make them. Arguments and answers are JSON.
 use crate::Support;
 use crate::air::validate::validate_air;
+use crate::engineering::validate_works;
 use crate::events::cargo_of;
 use crate::choice::Choice;
 use crate::fleet::{Pools, Sea};
 use crate::ledger::Kind;
 use crate::pools::{product, validate_pools};
+use crate::raids::validate_raids;
 use crate::record::{Dict, json};
 use crate::routes::Leg;
 use crate::run::{Host, Res, Run, Window};
@@ -53,7 +55,8 @@ pub fn reads(name: &str) -> bool {
     matches!(name.split_once('.').map_or(name, |n| n.1), "options" | "summary" | "validate" | "available" | "builders" | "worksBuilders"
         | "worksOptions" | "repairAllowed" | "railAllowed" | "escortAllowed" | "reachDraft" | "restrictions" | "scoreReady"
         | "movementCost" | "fireCost" | "route" | "raidTargets" | "targets" | "ready" | "readiness" | "convoyPlanes" | "flak"
-        | "intercept" | "ports" | "lanes" | "airDistance" | "forecast" | "distance" | "score" | "product" | "maltaAA")
+        | "intercept" | "ports" | "lanes" | "airDistance" | "forecast" | "distance" | "score" | "product" | "maltaAA"
+        | "busy" | "aims" | "markers")
 }
 
 pub fn call(records: &mut Support, view: &View, after: Option<&View>, window: &Window, host: &mut dyn Host, name: &str, args: &str) -> Res<String> {
@@ -65,6 +68,8 @@ pub fn call(records: &mut Support, view: &View, after: Option<&View>, window: &W
         Some(("convoys", name)) => convoys(&mut r, name, &args),
         Some(("production", name)) => production(&mut r, name, &args),
         Some(("training", name)) => training(&mut r, name, &args),
+        Some(("works", name)) => works(&mut r, name, &args),
+        Some(("raids", name)) => raids(&mut r, name, &args),
         _ => supply(&mut r, after.unwrap_or(view), name, &args),
     }
 }
@@ -245,6 +250,30 @@ fn training(r: &mut Run, name: &str, args: &Args) -> Res<String> {
         "closeStage" => done(r.close_schools()),
         "validate" => valid(&r.x.training, validate_training),
         _ => Err(format!("Unknown training call {name}.")),
+    }
+}
+
+fn works(r: &mut Run, name: &str, args: &Args) -> Res<String> {
+    match name {
+        "options" => r.engineering_orders(),
+        "act" => done(r.act_engineering(args.text(0))),
+        "summary" => Ok(json(&r.engineering_summary())),
+        "build" => done(r.start_field_work(args.at(0))),
+        "validate" => valid(&r.x.works, validate_works),
+        "complete" => done(r.complete_engineering(&args.ids(0))),
+        "markers" => Ok(json(&r.field_markers())),
+        "busy" => Ok(json(&r.engaged_builders())),
+        "aims" => Ok(json(&r.barrage_aims(args.get(0)?))),
+        _ => Err(format!("Unknown engineering call {name}.")),
+    }
+}
+
+fn raids(r: &mut Run, name: &str, args: &Args) -> Res<String> {
+    match name {
+        "options" => Ok(json(&r.raid_orders()?)),
+        "act" => done(r.act_raid(args.text(0))),
+        "validate" => valid(&r.x.raids, validate_raids),
+        _ => Err(format!("Unknown raid call {name}.")),
     }
 }
 

@@ -811,12 +811,20 @@ function __wbg_get_imports() {
         __wbg_error_dbf3adb3493f4696: function(arg0, arg1) {
             console.error(getStringFromWasm0(arg0, arg1));
         },
+        __wbg_guard_0d7cd22563507e0b: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4) {
+            const ret = arg0.guard(getStringFromWasm0(arg1, arg2), getStringFromWasm0(arg3, arg4));
+            return ret;
+        }, arguments); },
         __wbg_landable_4bc871feb1e531e2: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4, arg5) {
             const ret = arg0.landable(getStringFromWasm0(arg1, arg2), getStringFromWasm0(arg3, arg4), arg5 !== 0);
             return ret;
         }, arguments); },
         __wbg_pick_77cbbb20c3d1bc05: function() { return handleError(function (arg0, arg1) {
             const ret = arg0.pick(arg1);
+            return ret;
+        }, arguments); },
+        __wbg_raider_c79b2a500e0c032c: function() { return handleError(function (arg0, arg1, arg2, arg3) {
+            const ret = arg0.raider(getStringFromWasm0(arg1, arg2), arg3);
             return ret;
         }, arguments); },
         __wbg_roll_3e4f991413e1fe4a: function() { return handleError(function (arg0) {

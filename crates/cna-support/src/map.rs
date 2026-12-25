@@ -172,6 +172,9 @@ impl Map {
     pub fn city(&self, h: &str) -> bool {
         self.settlement(h) == Some("major-city")
     }
+    pub fn cities(&self) -> impl Iterator<Item = &str> {
+        self.ids.iter().map(String::as_str).filter(|h| self.city(h))
+    }
     pub fn terrain(&self, h: &str) -> Option<&str> {
         self.cell(h).map(|c| c.terrain.as_str())
     }

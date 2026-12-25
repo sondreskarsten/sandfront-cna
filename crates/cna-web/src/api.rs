@@ -52,6 +52,12 @@ impl cna_support::run::Host for Native<'_> {
     fn air_landable(&self, piece: &str, hex: &str, drop: bool) -> Result<bool, String> {
         self.game.air_landable(piece, hex, drop).map_err(|e| format!("{e:#}"))
     }
+    fn raid_allowed(&self, piece: &str, cp: f64) -> Result<bool, String> {
+        Ok(self.game.raid_allowed(piece, cp as u32))
+    }
+    fn raid_guard(&self, hex: &str, side: Side) -> Result<f64, String> {
+        self.game.raid_guard(hex, &side.to_string()).map(f64::from).map_err(|e| format!("{e:#}"))
+    }
 }
 
 impl Game {
@@ -201,6 +207,13 @@ impl Game {
             result["destroyed_railroads"]=json!(theatre.rails);
             result["completed_roads"]=json!(theatre.new_roads);
             result["completed_railroads"]=json!(theatre.new_rails);
+            if !theatre.new_roads.is_empty() || !theatre.new_rails.is_empty() {
+                let text=|h:&HexId|h.to_string();
+                let mut built=serde_json::from_value(result["built_hexsides"].take()).unwrap_or_default();
+                let rails:Vec<_>=theatre.new_rails.iter().map(|(a,b)|[text(a),text(b)]).collect();
+                cna_support::view::connect(&mut built,&theatre.new_roads.iter().map(text).collect::<Vec<_>>(),&rails);
+                result["built_hexsides"]=json!(built);
+            }
             result["workers_rested"]=json!(theatre.rested);
             result["campaign_upgrades"]=json!(theatre.upgrades);
             result["campaign_flights"]=json!(theatre.flights);

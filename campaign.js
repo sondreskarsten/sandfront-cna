@@ -55,15 +55,13 @@ function bind(Native,map){
   static load(snapshot){
     const head=parse(snapshot),data=head.sandfront
     if(!data && !head.combined)return Native.load(snapshot)
-    let untrained=false
+    const fresh=[]
     check(head.combined===true && data?.version===1 && Array.isArray(data.pins),'Invalid campaign state.')
     if(data.ready&&data.convoys)data.convoys.escorts??={}
     if(data.ready)for(const key of ['air','logistics','convoys'])check(mod(key).validate(data[key])!==false,'Invalid '+key+' record.')
     if(data.ready){
-      mod('works').validate(data.works??=[])
-      untrained=!data.training
-      data.training??={}
-      data.raids??={}
+      for(const [k,none] of [['works',[]],['training',{}],['raids',{}]])if(!data[k]){data[k]=none;fresh.push(k)}
+      mod('works').validate(data.works)
       check(globalThis.SandRaids?.validate(data.raids)!==false,'Invalid raid record.')
       mod('production').validateTraining?.(data.training)
     }
@@ -71,7 +69,7 @@ function bind(Native,map){
     try{
       const {version,group,queue,actions,rng,...modules}=data
       const game=new this(raw,modules)
-      if(untrained)game.state.training={}
+      for(const k of fresh)game.state[k]=data[k]
       if(data.ready){
         check(game.production===!!data.production,'Invalid production record.')
         if(game.production)check(mod('production').validate(data.production)!==false,'Invalid production record.')
@@ -100,15 +98,15 @@ function bind(Native,map){
     for(const name of mod('logistics').records)if(name in state)this.adopt(name)
   }
   adopt(name){
-    const record=mod('logistics').live(this,name)
-    Object.defineProperty(this.state,name,{enumerable:true,configurable:true,get:()=>record,
+    const record=name==='works'?null:mod('logistics').live(this,name)
+    Object.defineProperty(this.state,name,{enumerable:true,configurable:true,get:()=>record||mod('logistics').live(this,name),
       set:value=>{this.raw.supplyLoad(name,json(value));this.records={}}})
   }
   get current(){return this.state.queue[0]}
   get board(){
     if(!this._view){
       const text=this.raw.view()
-      this._view=mod('works').network(parse(text),map)
+      this._view=parse(text)
       mod('logistics').board(this._view,text)
     }
     return this._view
@@ -222,9 +220,9 @@ function bind(Native,map){
       const record=mod('production').create(this.ctx({side:'axis',phase:'setup'}))
       this.adopt('production');s.production=record
     }
-    s.works=[]
-    this.adopt('training');s.training={}
-    s.raids={}
+    for(const [k,none] of [['works',[]],['training',{}],['raids',{}]]){
+      this.adopt(k);s[k]=none
+    }
     s.ready=true
     this.flush();this.sync()
   }
@@ -311,7 +309,7 @@ function bind(Native,map){
     const side=result.to_act
     if(side){
       const s=this.state,log=s.logistics[side]
-      result.field={markers:[],units:{},pins:s.pins,damage:mod('works').markers(v,s.works,side,s.air[side].construction,log)}
+      result.field={markers:[],units:{},pins:s.pins,damage:mod('works').markers(this.ctx({side}))}
       const markers=new Map()
       function marker(hex,key,n){
         if(!/^[A-EM]\d{4}$/.test(hex)||!n)return
@@ -394,7 +392,7 @@ function bind(Native,map){
       add('air',q.base,q.id+' · '+globalThis.SimData.aircraft.aircraft[q.model].name,
         q.fuelled+' fuelled · '+q.armed+' armed · '+q.flying+' flying',n+' / '+q.qty+' ready',!n,q.id)
     }
-    const marks=mod('works').markers(v,s.works,side,a.construction,l)
+    const marks=mod('works').markers(c)
     for(const m of marks){
       const cuts=[m.road&&'Road reduced to track',m.rail&&'Rail line cut',m.closed&&'Workshop closed'].filter(Boolean)
       add('works',m.hex,cuts.join(' · ')||'Work in progress',place.get(m.hex)||m.hex,m.work?'Under way':'Damaged',cuts.length)

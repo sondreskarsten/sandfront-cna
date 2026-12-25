@@ -12,13 +12,15 @@
     convoys:['ports','ships','bizerta','bizertaRoll','scheduled','sailing','stamps','reports','patrols','escorts','raids','production',
       'truckTotal','menu','lastUnloaded','rates','currentRate','recovered'],
     production:['scenario',...parts],
-    training:['roster','closed','arrivals_axis','arrivals_cw']
+    training:['roster','closed','arrivals_axis','arrivals_cw'],
+    works:[],
+    raids:['sas','stage','used','turn','fields']
   }
   const records=Object.keys(fields)
   const reads=new Set(['options','summary','validate','available','builders','worksBuilders','worksOptions','repairAllowed',
     'railAllowed','escortAllowed','reachDraft','restrictions','scoreReady','movementCost','fireCost','route','raidTargets','targets',
-    'ready','readiness','convoyPlanes','flak','ports','lanes','airDistance','forecast','distance','score','product','maltaAA'])
-  const facilities=new Set(['worksOptions','worksAct'])
+    'ready','readiness','convoyPlanes','flak','ports','lanes','airDistance','forecast','distance','score','product','maltaAA',
+    'busy','aims','markers'])
   let native=null
   const boards=new WeakMap()
 
@@ -37,7 +39,6 @@
       shipping_windows:!!c.shippingWindows,landable:!!c.airLandable,bare:!c.logistics}
     if(c.busy?.length)w.busy=c.busy
     if(zones)w.zones=zones
-    if(facilities.has(name))w.sites=(c.works||[]).flatMap(p=>p.sites)
     if(name==='create'&&c.air){
       w.air={}
       for(const side of parts)w.air[side]=Object.values(c.air[side]?.bases||{})
@@ -51,7 +52,9 @@
     emit:text=>c.emit?.(text),
     effect:text=>c.effect(parse(text)),
     allowed:(h,side)=>c.worksAllowed?.(h,side),
-    landable:(id,h,drop)=>!!c.airLandable(id,h,drop)
+    landable:(id,h,drop)=>!!c.airLandable(id,h,drop),
+    raider:(id,cp)=>!!c.raidAllowed?.(id,cp),
+    guard:(h,side)=>c.raidGuard(h,side)
   })
   const object=v=>v!==null&&typeof v==='object'
   // Bring a caller's records up to date without replacing the objects it
@@ -99,6 +102,7 @@
     for(const [k,[was,now]] of Object.entries(r.changed)){
       const keeper=c[k][OWNER]
       if(keeper)keeper.state[k]=now
+      else if(Array.isArray(now))list(c[k],was,now)
       else merge(c[k],was,now)
     }
     return r.value
@@ -111,6 +115,7 @@
   function live(owner,name){
     const part=k=>owner.records[k]??=parse(owner.raw.supplyPart(k))
     const get=k=>name==='logistics'?part(k):part(name)[k]
+    if(name==='works')return Object.defineProperty(part(name),OWNER,{value:owner,configurable:true})
     return Object.defineProperties(name==='logistics'?{version:1}:{},{
       [OWNER]:{value:owner},
       ...Object.fromEntries(fields[name].map(k=>[k,{enumerable:true,get:()=>get(k)}]))

@@ -40,6 +40,10 @@ extern "C" {
     fn allowed(this: &SupplyHost, hex: &str, side: &str) -> Result<Option<bool>, JsValue>;
     #[wasm_bindgen(method, catch)]
     fn landable(this: &SupplyHost, piece: &str, hex: &str, dropped: bool) -> Result<bool, JsValue>;
+    #[wasm_bindgen(method, catch)]
+    fn raider(this: &SupplyHost, piece: &str, cp: f64) -> Result<bool, JsValue>;
+    #[wasm_bindgen(method, catch)]
+    fn guard(this: &SupplyHost, hex: &str, side: &str) -> Result<f64, JsValue>;
 }
 
 impl supply::Page for SupplyHost {
@@ -60,6 +64,12 @@ impl supply::Page for SupplyHost {
     }
     fn landable(&self, piece: &str, hex: &str, drop: bool) -> Result<bool, String> {
         SupplyHost::landable(self, piece, hex, drop).map_err(|e| format!("{e:?}"))
+    }
+    fn raider(&self, piece: &str, cp: f64) -> Result<bool, String> {
+        SupplyHost::raider(self, piece, cp).map_err(|e| format!("{e:?}"))
+    }
+    fn guard(&self, hex: &str, side: &str) -> Result<f64, String> {
+        SupplyHost::guard(self, hex, side).map_err(|e| format!("{e:?}"))
     }
 }
 
