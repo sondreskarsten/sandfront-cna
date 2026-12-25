@@ -1202,8 +1202,10 @@ mod tests {
             p.location = Location::Eliminated;
         }
         // The engineers have 0/(1), the howitzers 0/0. Neither scores.
-        // The engineers can still reach Nofilia, so R-185 is not triggered.
+        // Infantry off the objectives can still reach Nofilia, so R-185 is
+        // not triggered; engineers are no combat units (23.11).
         put(&mut state, "unit:it:64th-engineer-bn", "A4827");
+        put(&mut state, "unit:it:fort-maddalenna-garrison-bn", "C3019");
         put(&mut state, "unit:cw:25-fld", "C4807");
         let r = evaluate(&data, &state);
         assert!(r.scored.iter().all(|s| s.holder.is_none()));

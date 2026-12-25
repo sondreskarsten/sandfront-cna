@@ -37,7 +37,7 @@
 //! | `axis_held_since` | the Axis only (layer 1): it starts only while the holders trace to loaded supply units (64.71) |
 //! | `dummy_tanks` | own only (layer 1): a formation looks like a unit of any strength until it is found out (16.45) |
 //! | `works_to_place` | own entries only (layer 1): its counts of real fields placed would tell which are dummies |
-//! | `withdrawn`, `withdrawal_picks` | the Commonwealth only (layer 1): a withdrawn unit's TOE, and the pick before its check (20.8x) |
+//! | `withdrawn`, `withdrawal_picks`, `stand_ins` | the Commonwealth only (layer 1): a withdrawn unit's TOE, and the pick before its check (20.8x) |
 //! | `voluntary` | as is: which units left or came back voluntarily, and when, is on the board, and its points follow from those dates (64.75) |
 //! | `transport_out` | as is: the printed motorisation that left with a withdrawal, as the public `withdrawn` event shows it |
 //! | `planned`, `broken_down`, `field_rolled`, `destroyed_tanks`, `destroyed_rolled` | own entries only: the enemy's plans, wrecks' and destroyed tanks' contents and repair rolls are its own |
@@ -100,6 +100,7 @@ pub const ENEMY_PIECE_REMOVES: &[&str] = &[
     "rommel_cpa",
     "cp_spent",
     "cp_enemy_half",
+    "cp_barraged",
     "cohesion",
     "released",
     "released_assaulted",
@@ -195,6 +196,7 @@ const STATE_FILTERS: &[&str] = &[
     "works_to_place",
     "withdrawn",
     "withdrawal_picks",
+    "stand_ins",
     "planned",
     "broken_down",
     "field_rolled",
@@ -238,7 +240,8 @@ const COMBAT_FILTERS: &[&str] = &[
 /// on with their guns while the viewer is to spread it (30.46), and `dummy_tank_options`, the hexes
 /// it may note a dummy tank formation in (16.4x), and, whenever the Commonwealth viewer
 /// is to act in an OpStage whose withdrawal has a `pick`,
-/// `withdrawal_pick_options`, the picks it may make (20.82),
+/// `withdrawal_pick_options`, the picks it may make (20.82), and
+/// `substitute_options`, the units that may go for weak ones (20.85),
 /// and, whenever the Commonwealth viewer is to act in a campaign game,
 /// `voluntary_options`, the units it may withdraw voluntarily or bring
 /// back and its net withdrawal half-points (20.9, 64.75),
@@ -367,6 +370,12 @@ pub fn view_for(
     if !picks.is_empty() {
         obj.insert("withdrawal_pick_options".into(), json!(picks));
     }
+    let substitutes = viewer
+        .map(|side| state.substitute_options(data, side))
+        .unwrap_or_default();
+    if !substitutes.is_empty() {
+        obj.insert("substitute_options".into(), json!(substitutes));
+    }
     // Commonwealth units that a withdrawal of the next Game-Turns takes,
     // which wait in Cairo or Alexandria for it (20.83).
     if viewer == Some(Side::Cw) {
@@ -461,6 +470,7 @@ pub fn view_for(
     {
         o.remove("withdrawn");
         o.remove("withdrawal_picks");
+        o.remove("stand_ins");
     }
     // 64.71's count starts only while the Axis holder traces supply to a
     // loaded supply unit: shown to the Commonwealth, it would tell real

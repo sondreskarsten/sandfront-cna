@@ -117,7 +117,7 @@ fn flight(model: usize, count: f64, mission: &str, side: Side, pilots: &[f64]) -
         id: String::new(), side, q: 0, model, base: String::new(), fit, mission: mission.into(), h: H.into(), count,
         real: count, extra: 0., bare: 0., night: false, cargo: 0., via: None, strafe: None, personnel: None, abort: None,
         lost: vec![], crew: vec![], pilots: pilots.to_vec(), recalled: 0., checked: false, fought: false, survivors: count,
-        aim: None, jettison: false, left_with: None,
+        aim: None, jettison: false, left_with: None, stay: false,
     }
 }
 

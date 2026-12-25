@@ -294,9 +294,12 @@
       for(const {p,h} of available){
         if((origins.has(h)&&!excess) || (withdraw && contact(h)>2)) continue;
         origins.add(h);
-        if(++asked>5 || offered>=2) break;
+        if(offered>=2) break;
         const ids=[p.id];
-        const options=reach(ids,purpose);
+        const options=rail || asked<5 ? reach(ids,purpose) : null;
+        if(!options) break;
+        if(rail && !options.length) continue;
+        asked++;
         const ranked=[], alone=react && p.kind==='ground-support' && !mine.some(x=>x.kind==='combat' && at(x)===h);
         for(const r of options){
           const due=leaving[p.id] && !react && !withdraw;
@@ -318,12 +321,33 @@
           if((react || withdraw) && r.fuel && !valid(order)) continue;
           const desc=name(p.id)+' '+h+' → '+r.hex+' '+r.cp+' CP'+(r.dp?' +'+r.dp+' DP':'')+
             (r.fuel?' '+r.fuel+' fuel':'')+(r.ends_in_zoc?' ZOC':'')+(r.may_be_interrupted?' interruptible':'');
-          add(purpose+'-'+asked+'-'+r.hex,desc,order,alone ? 5 : auto && rating>0 && (contact(h)>1 || leaving[p.id]) ? 4+rating/100 : -2);
+          add(purpose+'-'+asked+'-'+r.hex,desc,order,alone ? 5 : (auto || rail) && rating>0 && (contact(h)>1 || leaving[p.id]) ? 4+rating/100 : -2);
           if(++shown===3) break;
         }
         if(shown) offered++;
       }
       if(react || withdraw) pass(react?'Decline reaction':'Keep positions');
+    }
+    // Axis units come from the Tripoli and Tunisia boxes by the road to Nofilia (8.84).
+    function offMap(){
+      const groups=new Map();
+      const pace=p=>Math.min(p.kind==='hq'?Infinity:parseInt(p.pace??p.cpa)||0,...own.filter(q=>q.attached_to===p.id).map(pace));
+      for(const p of own){
+        const l=p.location||{}, from=l.box||(l.transit&&l.transit.from+' '+l.transit.to);
+        if(!unit(p) || p.attached_to || !['tripoli','tunisia','tripolitania'].includes(l.box) && !l.transit) continue;
+        const to=l.transit?.to||'nofilia';
+        if(!valid({'move-off-map':{pieces:[p.id],to}})) continue;
+        const key=from+' '+(pace(p)>=25?2:pace(p)>=15?1:0);
+        if(!groups.has(key)) groups.set(key,{to,from,pieces:[]});
+        groups.get(key).pieces.push(p.id);
+      }
+      let i=0;
+      for(const {to,from,pieces} of groups.values()){
+        const send=ids=>({'move-off-map':{pieces:ids,to}});
+        let n=pieces.length;
+        while(n>1 && !valid(send(pieces.slice(0,n)))) n=Math.ceil(n/2);
+        add('road-'+(++i),list(pieces.slice(0,n).map(name))+' '+from+' → '+to,send(pieces.slice(0,n)),6);
+      }
     }
     function optional(){
       for(const pick of (v.withdrawal_pick_options||[]).slice(0,2)){
@@ -332,10 +356,15 @@
         if(pieces.length===pick.count) add('withdraw-'+pick.fills,'Withdraw '+list(pieces.map(name)),
           {'pick-withdrawal':{fills:pick.fills,pieces}},8);
       }
+      for(const o of v.substitute_options||[]){
+        for(const by of o.candidates.slice(0,3)) if(by!==o.by)
+          add('substitute-'+o.piece+'-'+by,'Withdraw '+name(by)+' in place of '+name(o.piece),{'substitute-withdrawal':{piece:o.piece,by}},o.by?-1:7);
+        if(o.by) add('substitute-'+o.piece,'Withdraw '+name(o.piece)+' after all',{'substitute-withdrawal':{piece:o.piece}},-1);
+      }
       const leaving=v.withdrawals_due||{};
       for(const p of mine.filter(p=>leaving[p.id] && p.attached_to && !leaving[p.attached_to] && !rear.includes(at(p))).slice(0,2))
         check('detach-'+p.id,'Detach '+name(p.id)+' to withdraw',{detach:{piece:p.id}},9);
-      for(const raid of (v.raids||[]).filter(r=>!r.id.endsWith('.stop')).slice(0,5))
+      for(const raid of (v.raids||[]).filter(r=>!/\.stop$|\.wait\./.test(r.id)).slice(0,5))
         add('raid-'+raid.id,raid.title+' · '+raid.detail,{raid:raid.id},raid.priority??1)
       if(phase==='organisation'){
         for(const [i,o] of (v.parent_shifts||[]).slice(0,2).entries())
@@ -472,6 +501,7 @@
       optional();
       if(phase==='movement-combat'){
         const end=parse(game.preview(side,encode('end-segment')));
+        if(seg==='movement') offMap();
         if(seg==='movement') movement('move',end.illegal?.reason.match(/^[A-E]\d{4}/)?.[0]);
         if(seg==='close-assault'){
           for(const h of (v.assaults_to_resolve||[]).slice(0,8))

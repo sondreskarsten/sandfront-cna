@@ -338,6 +338,10 @@ export function formatEvent(e: Event, name: Namer = plain): string {
     const d = e["withdrawal-picked"];
     return `${list(d.pieces, name)} picked to withdraw as ${d.fills} (20.82).`;
   }
+  if ("withdrawal-substituted" in e) {
+    const d = e["withdrawal-substituted"];
+    return d.by ? `${name(d.by)} goes in place of ${name(d.piece)} (20.85).` : `${name(d.piece)} withdraws after all (20.85).`;
+  }
   if ("forces-assigned" in e) {
     const d = e["forces-assigned"];
     if (d.assignments === undefined) return `${sideName(d.side)} forces assigned.`;

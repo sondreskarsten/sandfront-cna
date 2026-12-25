@@ -6,7 +6,7 @@ import {writeFileSync} from 'node:fs'
 const game=Game.combinedGame('grazianis-offensive',7n)
 try{
   LandOrders.deploy(game)
-  for(let i=0;i<66;i++){
+  for(let i=0;i<69;i++){
     const view=JSON.parse(game.view())
     const {order}=LandOrders.candidates(game,view)[0]
     assert.ok(JSON.parse(game.apply(view.to_act,JSON.stringify(order))).ok)

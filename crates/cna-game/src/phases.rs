@@ -187,7 +187,10 @@ impl GameState {
                     events.push(Event::PhaseStarted { clock });
                     return;
                 }
-                Phase::Rail if self.rail_to_move(data) => {
+                Phase::Rail if {
+                    self.rail_runs.clear();
+                    self.rail_to_move(data)
+                } => {
                     events.push(Event::PhaseStarted { clock });
                     return;
                 }
@@ -253,6 +256,7 @@ impl GameState {
             }
             p.cp_spent = Cp::ZERO;
             p.cp_enemy_half = Cp::ZERO;
+            p.cp_barraged = Cp::ZERO;
             p.reserve = None;
             p.released = None;
             p.released_assaulted = false;

@@ -236,6 +236,7 @@ pub struct Data {
     pub demolition: HashMap<i64, f64>,
     pub shops: Vec<(String, String)>,
     pub road_stages: HashMap<&'static str, f64>,
+    off_map: Vec<([String; 2], Vec<f64>)>,
 }
 
 fn ranges(row: &Dict<String>) -> Ranges {
@@ -317,6 +318,11 @@ fn nation(name: &str) -> &'static str {
 }
 
 impl Data {
+    /// Chart 8.89. The stages between two places off the map.
+    pub fn journey(&self, a: &str, b: &str, cpa: f64) -> f64 {
+        let column = if cpa >= 25. { 0 } else if cpa >= 15. { 1 } else { 2 };
+        self.off_map.iter().find(|(ends, _)| ends.iter().all(|e| e == a || e == b)).map_or(0., |(_, stages)| stages[column])
+    }
     pub fn fuel_rate(&self, nation: &str, name: &str) -> f64 {
         let name = weapon(name);
         let find = |n: &str| self.rates.get(&format!("{nation}:{n}")).copied();
@@ -451,6 +457,8 @@ impl Data {
                 .map(|(k, v)| (k.parse().unwrap(), number(v))).collect(),
             shops: chart("22.8")["rows"].as_array().unwrap().iter().map(|r| (cell(&r[4]), cell(&r[5]))).collect(),
             road_stages: [("Tripoli", stages("Tripoli")), ("Tunis", stages("Tunis"))].into(),
+            off_map: chart("8.89")["rows"].as_array().unwrap().iter()
+                .map(|r| ([cell(&r[0]).to_lowercase(), cell(&r[1]).to_lowercase()], list(&r[2]))).collect(),
         }
     }
 }

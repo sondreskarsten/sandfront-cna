@@ -469,6 +469,10 @@ pub struct GameState {
     /// (20.82, R-154), by the row's slot kind.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub withdrawal_picks: BTreeMap<String, Vec<PieceId>>,
+    /// The units that go, or went, in place of a weak one the schedule
+    /// names (20.85), by that one.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub stand_ins: BTreeMap<PieceId, PieceId>,
     /// Who holds initiative this Game-Turn (7.1x).
     pub initiative: Option<Side>,
     /// Rommel recalled to Germany for this Game-Turn (31.0).
@@ -785,6 +789,7 @@ impl GameState {
             transport_out: Vec::new(),
             voluntary: BTreeMap::new(),
             withdrawal_picks: BTreeMap::new(),
+            stand_ins: BTreeMap::new(),
             losses: Default::default(),
             initiative: None,
             rommel_recalled: false,
@@ -1383,6 +1388,9 @@ impl GameState {
             (None, Order::RaidRommel { piece }) => self.raid_rommel(data, player, piece),
             (None, Order::PickWithdrawal { fills, pieces }) => {
                 self.pick_withdrawal(data, player, fills, pieces)
+            }
+            (None, Order::SubstituteWithdrawal { piece, by }) => {
+                self.substitute_withdrawal(data, player, piece, by.as_ref())
             }
             (None, Order::WithdrawVoluntarily { piece }) => {
                 self.withdraw_voluntarily(data, player, piece)

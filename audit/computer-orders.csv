@@ -1,0 +1,26 @@
+order,reason
+absorb,Repaired tanks join a unit only when a player says so.
+air-lift,The air controller orders transport flights in the combined game.
+assign-forces,The computer builds it from the step of the sealed combat orders.
+attach,The computer keeps the organisation of the set-up.
+build,The works controller orders construction in the combined game.
+convoy-lanes,The convoy controller chooses the lanes in the combined game.
+destroy-supply,The logistics controller blows up dumps in the combined game.
+detach-motorisation,The computer keeps trucks with the units that have them.
+form-battle-group,The computer keeps the organisation of the set-up.
+form-raider,The computer forms no raiders.
+march-prisoners,The logistics controller moves prisoners in the combined game.
+move-workshop,The computer leaves workshops where they stand.
+place-dummy-tank,The computer places no dummies.
+raid-dump,The raids controller orders raids in the combined game.
+raid-rommel,The raid is a choice of the Commonwealth player.
+reassign,The computer keeps the organisation of the set-up.
+release-guards,The computer keeps guards on duty.
+return-withdrawn,The return is a choice of the Commonwealth player.
+set-loss-order,The computer keeps the order of the engine.
+swap-battalions,The computer keeps the organisation of the set-up.
+tow,The computer tows nothing.
+transfer-load,The logistics controller moves loads in the combined game.
+try-spot,The computer does not spot raiders.
+unplace,The computer does not take back a placement.
+withdraw-voluntarily,The computer withdraws only what the schedule names.

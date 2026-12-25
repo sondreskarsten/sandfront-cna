@@ -288,7 +288,7 @@ mod tests {
         state
             .pieces
             .values()
-            .filter(|p| p.side == side && p.kind == PieceKind::Combat && p.toe >= 1)
+            .filter(|p| p.side == side && state.is_combatant(p) && p.toe >= 1)
             .nth(skip)
             .unwrap()
             .id

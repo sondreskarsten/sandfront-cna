@@ -4,18 +4,22 @@
 //! a journey longer than a stage is in transit between its ends, and may
 //! turn round. The map end is Nofilia, the road hex nearest the
 //! Tripolitania box; more than 5 SP arriving together, or more than five
-//! units of no stacking points (9.25), are strung along the road from it. Fuel and breakdown are not simulated.
+//! units of no stacking points (9.25), are strung along the road from it.
+//! A unit may leave its box in the stage it lands there (8.86 as the
+//! 1979 errata have it). The combined game charges the fuel
+//! (8.83, 8.88); no breakdown is checked there (8.83).
 
 use crate::clock::{Phase, Segment};
 use crate::cycle::ZERO_POINT_UNITS;
 use crate::data::Data;
 use crate::event::{Event, Illegal};
-use crate::piece::{Location, PieceId, PieceKind};
+use crate::piece::{Location, Piece, PieceId, PieceKind};
 use crate::state::GameState;
 use cna_data::cp::Cp;
 use cna_data::map::{HexId, HexsideFeature, Map};
 use cna_data::off_map::OffMapPlace;
 use cna_data::scenario::{OffMapBox, Side};
+use std::collections::BTreeMap;
 
 /// SP that fit in one hex of an arriving column (8.8x).
 const COLUMN_SP: u32 = 5;
@@ -168,12 +172,6 @@ impl GameState {
             if !squadrons {
                 self.able_to_move(p)?;
             }
-            if p.landed {
-                return Err(Illegal::new(
-                    "8.8x",
-                    format!("{id} landed this OpStage and may not leave its box until the next"),
-                ));
-            }
             if p.cp_spent != Cp::ZERO {
                 return Err(Illegal::new(
                     "8.8x",
@@ -267,27 +265,45 @@ impl GameState {
     }
 
     /// Where an arriving column stands: 5 SP a hex along the road from
-    /// Nofilia (8.8x), in the order given.
+    /// Nofilia (8.8x), in the order given. A formation enters as one: what
+    /// is attached stands with its parent (19.41).
     fn column_from(&self, data: &Data, nofilia: &HexId, pieces: &[PieceId]) -> Vec<Location> {
         let road = road_from(&data.map, nofilia);
-        let mut out = Vec::new();
+        let mut formations: Vec<(PieceId, Vec<PieceId>)> = Vec::new();
+        for id in pieces {
+            let mut root = id.clone();
+            while let Some(on) = self.pieces[&root].attached_to.as_ref().map(PieceId::from)
+                && pieces.contains(&on)
+            {
+                root = on;
+            }
+            match formations.iter_mut().find(|(r, _)| *r == root) {
+                Some((_, members)) => members.push(id.clone()),
+                None => formations.push((root, vec![id.clone()])),
+            }
+        }
+        let mut placed: BTreeMap<PieceId, HexId> = BTreeMap::new();
         let (mut i, mut filled) = (0, 0);
         let mut small = self.small_units(data, &road[0]);
-        for id in pieces {
-            let p = &self.pieces[id];
-            let sp = self.own_points(data, p);
-            let none = self.is_small(data, p, &road[i]);
-            let full = filled > 0 && filled + sp > COLUMN_SP || none && small >= ZERO_POINT_UNITS;
+        for (_, members) in &formations {
+            let mut arrived = self.clone();
+            for id in members {
+                arrived.pieces.get_mut(id).expect("checked").location = Location::Hex(road[i].clone());
+            }
+            let party: Vec<&Piece> = members.iter().map(|id| &arrived.pieces[id]).collect();
+            let sp = arrived.points_of(data, &road[i], &party);
+            let none = party.iter().filter(|p| arrived.is_small(data, p, &road[i])).count();
+            let full = filled > 0 && filled + sp > COLUMN_SP || none > 0 && small + none > ZERO_POINT_UNITS;
             if full && i + 1 < road.len() {
                 i += 1;
                 filled = 0;
                 small = self.small_units(data, &road[i]);
             }
             filled += sp;
-            small += usize::from(none);
-            out.push(Location::Hex(road[i].clone()));
+            small += none;
+            placed.extend(members.iter().map(|id| (id.clone(), road[i].clone())));
         }
-        out
+        pieces.iter().map(|id| Location::Hex(placed[id].clone())).collect()
     }
 }
 
@@ -344,6 +360,8 @@ mod tests {
         let mut state = moving(&data, 3, Side::Axis);
         let tanks = pid("unit:it:lxiil-tank-bn");
         state.put(&tanks, Location::Box(OffMapBox::Tripolitania));
+        // Landing this stage does not hold it back (8.86, 1979 errata).
+        state.pieces.get_mut(&tanks).unwrap().landed = true;
         state.stand_alone(&pid("unit:it:xvii-libyan-bn"));
         let before = snapshot(&state);
         // Not the Commonwealth's; not from the map except at Nofilia; not
@@ -584,6 +602,30 @@ mod tests {
         let column = state.column_from(&data, &hex("A2703"), &ids.map(pid));
         assert_eq!(column[4], Location::Hex(hex("A2703")));
         assert_eq!(column[5], Location::Hex(hex("A2704")));
+    }
+
+    #[test]
+    fn a_formation_enters_the_map_in_one_hex() {
+        let data = graziani();
+        let mut state = moving(&data, 3, Side::Axis);
+        // The 1st CCNN division (5 SP) behind one Libyan battalion: too
+        // much for A2703 together, so the whole division stands at A2704.
+        let first = pid("unit:it:ix-libyan-bn");
+        state.put(&first, Location::Box(OffMapBox::Tripolitania));
+        let hq = state
+            .pieces
+            .values()
+            .find(|p| p.kind == PieceKind::Hq && p.hex() == Some(&hex("C4218")) && p.attached_to.is_none())
+            .unwrap()
+            .id
+            .clone();
+        let division = state.carried(std::slice::from_ref(&hq)).unwrap();
+        assert!(division.len() > 4);
+        let mut ids = vec![first];
+        ids.extend(division.iter().cloned());
+        let column = state.column_from(&data, &hex("A2703"), &ids);
+        assert_eq!(column[0], Location::Hex(hex("A2703")));
+        assert!(column[1..].iter().all(|at| *at == Location::Hex(hex("A2704"))));
     }
 
     #[test]

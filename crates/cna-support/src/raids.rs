@@ -8,7 +8,7 @@ use crate::fleet::{Air, RaidEntry, Raids};
 use crate::ledger::{Army, Effect, KINDS, Kind, Truck};
 use crate::map::{distance, map};
 use crate::orders::numbers;
-use crate::record::num;
+use crate::record::{Dict, num};
 use crate::routes::Leg;
 use crate::run::{Res, Run, ensure, quantity};
 use crate::view::{Piece, word};
@@ -242,19 +242,30 @@ impl<'a> Run<'a> {
         if s.waits.list().contains(&p.id) {
             return;
         }
-        let order = if s.watch.list().contains(&p.id) {
-            Order::new(format!("{id}.stop"), format!("{name} · stop lying in wait"), format!("{h} · no CP · §27.59"), move |_, s| {
+        if s.watch.list().contains(&p.id) {
+            out.push(Order::new(format!("{id}.stop"), format!("{name} · stop lying in wait"), format!("{h} · no CP · §27.59"), move |_, s| {
                 s.watch.or_set(Vec::new).retain(|x| *x != id);
+                s.prey.or_set(Dict::default).shift_remove(&id);
                 Ok(())
-            })
-        } else {
-            Order::new(format!("{id}.wait"), format!("{name} · lie in wait for convoys"),
-                format!("{h} · halts the first unescorted convoy that passes within 4 CP in its owner's truck convoy phase · 5 CP · §27.59"), move |_, s| {
+            }).hex(h).priority(-4.).piece(&p.id));
+            return;
+        }
+        for prey in [None].into_iter().chain(KINDS.map(Some)) {
+            let id = p.id.clone();
+            let (key, title, goal) = match prey {
+                None => (format!("{id}.wait"), format!("{name} · lie in wait for convoys"), "the main cargo".to_owned()),
+                Some(k) => (format!("{id}.wait.{}", k.name()), format!("{name} · lie in wait for {}", k.name()), format!("{} first", k.name())),
+            };
+            out.push(Order::new(key, title,
+                format!("{h} · halts the first unescorted convoy that passes within 4 CP in its owner's truck convoy phase and goes for {goal} · 5 CP · §27.59"),
+                move |_, s| {
+                    if let Some(k) = prey {
+                        s.prey.or_set(Dict::default).insert(id.clone(), k.name().into());
+                    }
                     s.watch.or_set(Vec::new).push(id);
                     Ok(())
-                })
-        };
-        out.push(order.hex(h).priority(-4.).piece(&p.id));
+                }).hex(h).priority(-4.).piece(&p.id));
+        }
     }
     /// §27.59. The first hex on a convoy's way where a patrol that lies in
     /// wait halts it. A patrol spotted on its way in halts nothing.
@@ -305,7 +316,8 @@ impl<'a> Run<'a> {
         mark(self, Arc::make_mut(&mut raids), &a.raider, h, "ambush");
         self.x.raids = Some(raids);
         let die = self.roll()?;
-        let lost = if charts().raids.convoy.success.contains(&die) { self.raid_truck(self.side, truck) } else { 0. };
+        let prey = self.x.raids.as_deref().and_then(|s| s.prey.at(&a.raider)).and_then(|name| KINDS.into_iter().find(|k| k.name() == name));
+        let lost = if charts().raids.convoy.success.contains(&die) { self.raid_truck(self.side, truck, prey) } else { 0. };
         self.emit(format!("{h} · {} halts a convoy · roll {} · {} truck points lost with cargo (§27.59).", a.raider, num(die), num(lost)));
         if a.home != *h {
             self.host.effect(Effect { hex: Some(a.home.clone()), ..Effect::piece("raider-back", &a.raider, 1.) });
@@ -534,19 +546,24 @@ impl<'a> Run<'a> {
             return Ok(out);
         }
         for t in exposed(stock, h) {
-            let cargo: Vec<&str> = KINDS.into_iter().filter(|&k| t.cargo.get(k) > 0.).map(|k| k.name()).collect();
-            let cargo = if cargo.is_empty() { "empty".into() } else { cargo.join(", ") };
-            let (at, id) = (h.to_owned(), t.id.clone());
-            out.push(Plan {
-                kind: "convoy", hex: h.into(), label: format!("Raid {} trucks", t.class),
-                info: format!("{} · {cargo} · 1–2 destroys one truck point", t.id), cp: rules.convoy.cp, priority: 3.,
-                key: Some(t.id.clone()), entry: 0., watched: false, run: Box::new(move |r| {
-                    let die = r.roll()?;
-                    let lost = if charts().raids.convoy.success.contains(&die) { r.raid_truck(enemy, &id) } else { 0. };
-                    r.emit(format!("{at} · convoy roll {} · {} truck points lost with cargo (§27.58).", num(die), num(lost)));
-                    Ok(())
-                }),
-            });
+            let held: Vec<Kind> = KINDS.into_iter().filter(|&k| t.cargo.get(k) > 0.).collect();
+            let picks = if held.len() > 1 { held.into_iter().map(Some).collect() } else { vec![held.first().copied()] };
+            for pick in &picks {
+                let (at, id, pick) = (h.to_owned(), t.id.clone(), *pick);
+                let cargo = pick.map_or("empty", |k| k.name());
+                out.push(Plan {
+                    kind: "convoy", hex: h.into(),
+                    label: if picks.len() > 1 { format!("Raid {} trucks for the {cargo}", t.class) } else { format!("Raid {} trucks", t.class) },
+                    info: format!("{} · {cargo} · 1–2 destroys one truck point", t.id), cp: rules.convoy.cp, priority: 3.,
+                    key: Some(if picks.len() > 1 { format!("{}.{cargo}", t.id) } else { t.id.clone() }),
+                    entry: 0., watched: false, run: Box::new(move |r| {
+                        let die = r.roll()?;
+                        let lost = if charts().raids.convoy.success.contains(&die) { r.raid_truck(enemy, &id, pick) } else { 0. };
+                        r.emit(format!("{at} · convoy roll {} · {} truck points lost with {cargo} (§27.58).", num(die), num(lost)));
+                        Ok(())
+                    }),
+                });
+            }
         }
         Ok(out)
     }

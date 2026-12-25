@@ -494,7 +494,7 @@ test('30.5 Commonwealth troops sail once a stage between two open friendly ports
   const at=(id,h,extra={})=>({id,name:id,side:'cw',kind:'combat',equivalent:'battalion',cp_spent:0,toe:5,location:{hex:h},...extra})
   const alex='E3613',size={big:2,none:0}
   const pieces={a:at('a',alex),b:at('b',alex),big:at('big',alex),none:at('none',alex),spent:at('spent',alex,{cp_spent:1}),held:at('held',alex,{attached_to:'a'})}
-  const c=game({group:3,shippingWindows:true,view:{pieces},seaLandable:id=>size[id]??1})
+  const c=game({group:3,shippingWindows:true,view:{pieces},seaLandable:id=>id==='spent'?-1:size[id]??1})
   for(const p of c.convoys.ports)Object.assign(p,{blocked:0,damage:0,mines:0})
   const go=()=>api.options(c).filter(o=>o.id.startsWith('passage-'))
   const to=name=>go().filter(o=>o.title.endsWith(' to '+name)).map(o=>o.piece).sort()
@@ -519,6 +519,28 @@ test('30.5 Commonwealth troops sail once a stage between two open friendly ports
   assert.deepEqual(to('Tobruk'),['a','b','none'])
   begin(c,'coastal','axis')
   assert.deepEqual(go(),[])
+})
+
+test('30.57 supplies already landed leave a port less room for troops, and troops take a tenth of its tonnage',()=>{
+  const at=id=>({id,name:id,side:'cw',kind:'combat',equivalent:'battalion',cp_spent:0,toe:5,location:{hex:'E3613'}})
+  const c=game({group:3,shippingWindows:true,view:{pieces:{a:at('a'),b:at('b'),d:at('d')}},seaLandable:()=>1})
+  for(const p of c.convoys.ports)Object.assign(p,{owner:'cw',blocked:0,damage:0,mines:0})
+  const to=name=>api.options(c).filter(o=>o.id.startsWith('passage-')&&o.title.endsWith(' to '+name))
+  const room=name=>+(to(name)[0]?.detail.match(/ of ([\d.]+) stacking/)?.[1]??0)
+  begin(c,'harbour','cw')
+  begin(c,'coastal','cw')
+  const tobruk=hull(c,'Tobruk'),benghazi=hull(c,'Benghazi')
+  const whole=room('Benghazi')
+  assert.ok(whole>1&&room('Tobruk')===1)
+  benghazi.supplied=12*benghazi.tons
+  assert.equal(room('Benghazi'),Math.floor(whole*2/3))
+  tobruk.supplied=21*tobruk.tons
+  assert.equal(room('Tobruk'),1)
+  tobruk.supplied=22*tobruk.tons
+  assert.equal(room('Tobruk'),0)
+  tobruk.supplied=0
+  play(c,to('Tobruk')[0].id)
+  assert.equal(tobruk.used,24*Math.ceil(tobruk.tons/10))
 })
 
 test('48.0 the Commonwealth ships supplies between its ports in the tactical shipping segment, within the tonnage of both',()=>{

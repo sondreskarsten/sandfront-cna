@@ -43,6 +43,8 @@ pub struct Sortie {
     pub jettison: bool,
     /// The load and mission it left with, once it has dropped them.
     pub left_with: Option<(&'static Fit, String)>,
+    /// Transports that remain in the hex where they land (§42.32).
+    pub stay: bool,
 }
 
 impl Sortie {
@@ -61,7 +63,7 @@ impl Sortie {
         self.fought || self.recalled < self.count && (self.strafe.is_some() || self.mission.starts_with("strafe") || self.mission == "suppress")
     }
     fn whole(&self) -> bool {
-        self.extra != 0. || self.personnel.is_some() || self.mission == "transfer"
+        self.extra != 0. || self.personnel.is_some() || self.mission == "transfer" || self.stay
     }
     fn maneuver(&self) -> f64 {
         if !self.night && matches!(self.model, 2 | 68 | 69) {
@@ -581,7 +583,7 @@ impl<'a> Run<'a> {
                 h: String::new(), count, real: count, extra: 0., bare: 0., night: false, cargo: 0., via: None, strafe: None,
                 personnel: None, abort: None, lost: vec![], crew: vec![],
                 pilots: q.pilots.iter().copied().take(count as usize).collect(), recalled: 0., checked: false, fought: false, survivors: 0.,
-                aim: None, jettison: false, left_with: None,
+                aim: None, jettison: false, left_with: None, stay: false,
             });
         }
         let all: Vec<usize> = (0..flights.len()).collect();
@@ -1060,9 +1062,12 @@ impl<'a> Run<'a> {
                     let text = p.unit_type.to_lowercase();
                     if text.starts_with("tank") { 0 } else if text.contains("infantry") { 1 } else { 2 }
                 });
+                let stated = &air.wing(enemy).stated;
                 // §42.24. A dummy tank unit counts three strength points.
                 let dummies = self.v.dummy_tanks.get(enemy).into_iter().flatten().filter(|x| *x == h).map(|_| "Tank Bn-Eq 3".to_owned());
-                let seen: Vec<String> = dummies.chain(units.iter().map(|p| format!("{} {}", p.unit_type, num(p.toe))))
+                let seen: Vec<String> = dummies.chain(units.iter().map(|p| {
+                    format!("{} {}", p.unit_type, num((p.toe + stated.at(&p.id).copied().unwrap_or(0.)).max(0.)))
+                }))
                     .take(if n.is_finite() { n as usize } else { usize::MAX }).collect();
                 let seen = if seen.is_empty() { "No identification".to_owned() } else { seen.join(", ") };
                 self.emit(format!("{task}{seen} (§42.27)"));
@@ -1236,7 +1241,7 @@ impl<'a> Run<'a> {
                 let i = a.at(&o.id)?;
                 let q = &a.squadrons[i];
                 let via = o.via.get().map(String::as_str);
-                let fit = loadout(q, &o.mission, routed(&q.base, &o.h, via), o.night).ok_or("Unavailable aircraft configuration.")?;
+                let fit = loadout(q, &o.mission, stretched(routed(&q.base, &o.h, via), o.stay.yes()), o.night).ok_or("Unavailable aircraft configuration.")?;
                 let crew: Vec<f64> = q.pilots.iter().copied().skip(used[i] as usize).take(o.count as usize).collect();
                 used[i] += o.count;
                 flights.push(Sortie {
@@ -1245,7 +1250,7 @@ impl<'a> Run<'a> {
                     via: o.via.get().cloned(), strafe: o.strafe.get().cloned(), personnel: o.personnel.get().cloned(),
                     abort: o.abort.get().map(|a| (a.condition.clone(), a.count)), lost: vec![], pilots: crew.clone(), crew,
                     recalled: 0., checked: false, fought: false, survivors: 0.,
-                    aim: o.aim.get().cloned(), jettison: o.jettison.yes(), left_with: None,
+                    aim: o.aim.get().cloned(), jettison: o.jettison.yes(), left_with: None, stay: o.stay.yes(),
                 });
             }
         }
@@ -1368,9 +1373,16 @@ impl<'a> Run<'a> {
             let slot = a.station_slot(q).ok_or("No airfield to land on.")?;
             let capacity = a.station(q).map_or(0., |b| b.capacity);
             let key = (side, q.base.clone(), slot);
-            let here = seen(&mut landed, &key);
             let survived = real - hits;
-            let divert = survived > 0. && short || survived > 0. && !here.contains(&q.id) && if maltese(&q.base) {
+            let stays = f.stay && f.recalled == 0. && survived > 0.;
+            let room = stays && !self.threat(side, &f.h) && a.facility(&f.h, q.boat()).is_some_and(|b| {
+                let slot = a.slot(&f.h, q.boat());
+                let parked = a.squadrons.iter().filter(|x| x.base == f.h && x.qty != 0. && a.station_slot(x) == slot).count();
+                (parked as f64) < b.capacity
+            });
+            let q = &a.squadrons[f.q];
+            let here = seen(&mut landed, &key);
+            let divert = stays || survived > 0. && short || survived > 0. && !here.contains(&q.id) && if maltese(&q.base) {
                 a.squadrons.iter().filter(|x| here.contains(&x.id)).fold(0., |n, x| n + x.qty) + survived > capacity * 18.
             } else {
                 here.len() as f64 >= capacity
@@ -1399,7 +1411,11 @@ impl<'a> Run<'a> {
                 a.squadrons[f.q].stay_out(survived);
             }
             if divert {
-                match self.alternate(a, f.q, &f.h, f.fit.range) {
+                let goal = if room { Some((f.h.clone(), f.fit)) } else {
+                    let left = if stays { 2. * f.fit.range - distance(&a.squadrons[f.q].base, &f.h) } else { f.fit.range };
+                    self.alternate(a, f.q, &f.h, left)
+                };
+                match goal {
                     Some((dest, _)) => {
                         let unit = Self::relocate(a, f.q, &dest, survived, &f.crew, f.fit);
                         let slot = a.station_slot(&a.squadrons[unit]).unwrap_or(false);
@@ -1408,7 +1424,9 @@ impl<'a> Run<'a> {
                         if !used.contains(&unit) {
                             used.push(unit);
                         }
-                        self.emit(format!("{id} · {} diverted to {dest} (§37.23)", num(survived)));
+                        self.emit(if room { format!("{id} · {} stay at {dest} (§42.32)", num(survived)) } else {
+                            format!("{id} · {} diverted to {dest} (§37.23)", num(survived))
+                        });
                     }
                     None => self.crash(a, &f, survived)?,
                 }

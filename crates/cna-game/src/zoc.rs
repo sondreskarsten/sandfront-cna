@@ -24,6 +24,13 @@ pub enum Zoc {
     Undeclared(Vec<HexId>),
 }
 
+/// Engineer and construction counters are not combat units in any sense
+/// (23.11), known by the ID code of their chart row.
+fn is_engineer(p: &Piece) -> bool {
+    use cna_data::oa::Nation;
+    matches!((p.nation, p.id_code.as_deref()), (Some(Nation::De), Some("gg")) | (Some(Nation::It), Some("bbb")) | (Some(Nation::Cw), Some("uu")))
+}
+
 impl GameState {
     /// The player working through phases F–L, if any.
     pub fn phasing(&self) -> Option<Side> {
@@ -37,7 +44,17 @@ impl GameState {
     /// Whether `p` acts as a combat unit: with `zero_toe` on, one with no
     /// TOE points left is a non-combat unit until it absorbs one (R-164).
     pub(crate) fn is_combatant(&self, p: &Piece) -> bool {
-        p.kind == PieceKind::Combat && (p.toe > 0 || !self.modules.zero_toe)
+        p.kind == PieceKind::Combat && !is_engineer(p) && (p.toe > 0 || !self.modules.zero_toe)
+    }
+
+    /// Whether `pieces` are engineers alone and a friendly unit of any kind
+    /// stands in `hex`: they may enter it in an enemy zone of control
+    /// (23.11 as corrected in 1979).
+    pub(crate) fn engineers_join(&self, hex: &HexId, pieces: &[PieceId]) -> bool {
+        pieces.iter().all(|id| is_engineer(&self.pieces[id]))
+            && self.pieces_at(hex).iter().any(|p| {
+                p.kind.holds_ground() && !pieces.contains(&p.id) && p.side == self.pieces[&pieces[0]].side
+            })
     }
 
     /// Raw close-assault defence points of pieces standing together
@@ -968,6 +985,34 @@ mod tests {
         let err = krrc_into_c4020_s_zoc(&data, &mut state).unwrap_err();
         assert_eq!(err.case, "10.29");
         assert_ne!(state.pieces[&krrc].hex(), Some(&hex("C4021")));
+    }
+
+    #[test]
+    fn engineers_enter_an_enemy_zoc_only_where_a_friend_stands_23_11() {
+        let (data, mut state, krrc) = bare_krrc(true);
+        let p = state.pieces.get_mut(&krrc).unwrap();
+        p.id_code = Some("uu".into());
+        p.toe = 1;
+        assert!(!state.is_combatant(&state.pieces[&krrc]));
+        let mut joined = state.clone();
+        let err = krrc_into_c4020_s_zoc(&data, &mut state).unwrap_err();
+        assert_eq!(err.case, "10.29");
+        joined.put(&pid("unit:cw:7th-armored-div-hq"), Location::Hex(hex("C4021")));
+        krrc_into_c4020_s_zoc(&data, &mut joined).unwrap();
+        assert_eq!(joined.pieces[&krrc].hex(), Some(&hex("C4021")));
+        let rows: BTreeSet<_> = data
+            .chars
+            .rows()
+            .filter(|r| r.unit_type.contains("Engineer") || r.unit_type.contains("Construction"))
+            .map(|r| (r.nation, r.id_code.clone()))
+            .collect();
+        assert_eq!(rows.len(), 3);
+        for (nation, code) in rows {
+            let p = joined.pieces.get_mut(&krrc).unwrap();
+            p.nation = Some(nation);
+            p.id_code = Some(code);
+            assert!(is_engineer(p));
+        }
     }
 
     #[test]

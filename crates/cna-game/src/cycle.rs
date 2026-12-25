@@ -304,6 +304,27 @@ impl GameState {
         })
     }
 
+    /// A stack that enters an enemy ZOC stops there for the segment
+    /// (10.23) unless a friendly combat unit holds the hex (10.26), so
+    /// one over the ceiling by itself would end its movement in
+    /// violation (9.31) with no way out.
+    pub(crate) fn held_over_ceiling(&self, data: &Data, pieces: &[PieceId], hex: &HexId) -> Option<Illegal> {
+        let party: Vec<&Piece> = pieces.iter().map(|id| &self.pieces[id]).collect();
+        if self.friendly_combat_in(hex, party.first()?.side, pieces) {
+            return None;
+        }
+        let terrain = data.map.hex(hex)?.terrain.name();
+        let ceiling = data.terrain.ceiling(terrain).unwrap_or(0);
+        // Points waiting in the hex (19.61) keep their room beside it.
+        let sp = self.stacked_with(data, hex, &party);
+        (sp > ceiling).then(|| {
+            Illegal::new(
+                "9.31",
+                format!("{sp} SP would stop in an enemy ZOC at {hex}, over the {terrain} ceiling of {ceiling}"),
+            )
+        })
+    }
+
     /// As play starts, with `setup_stacking` on: each hex the set-up
     /// left over its ceiling may hold what it holds now (R-189).
     pub(crate) fn allow_set_up_overfills(&mut self, data: &Data) {

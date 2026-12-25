@@ -113,6 +113,7 @@
 //! | `withdrawn-voluntarily` | public | | the counter leaves the board from Cairo or Alexandria (20.9, 64.75) |
 //! | `returned-from-withdrawal` | public | | the counter reappears in Cairo (64.75) |
 //! | `withdrawal-picked` | own | Commonwealth | which units go is the player's until the check (20.82) |
+//! | `withdrawal-substituted` | own | Commonwealth | as `withdrawal-picked` (20.85) |
 //! | `forces-assigned` | reduced | `side` | `assignments`: per-piece role allocations, written down secretly; the types that took part show in `assault` |
 //! | `combat-cp` | own | `piece` | CP, status |
 //! | `combat-cp-refunded` | own | `piece` | CP and DP, status |
@@ -371,7 +372,7 @@ fn seen(state: &GameState, event: &Event) -> Seen {
         E::SupplyPlanned { side, .. } | E::MotorisationLost { side, .. } => Own(Some(*side)),
         // 32.63: the lanes are announced when the convoys sail.
         E::ConvoyLanesSet { .. } | E::ConvoyCancelled { .. } => Own(Some(Side::Axis)),
-        E::WithdrawalPicked { .. } => Own(Some(Side::Cw)),
+        E::WithdrawalPicked { .. } | E::WithdrawalSubstituted { .. } => Own(Some(Side::Cw)),
         // 32.72: the number of strikes is rolled secretly.
         E::FleetStrikesRolled { .. } => Own(Some(Side::Axis)),
         // 30.41: the raid is noted secretly; made, it is public.

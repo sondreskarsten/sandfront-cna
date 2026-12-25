@@ -70,6 +70,20 @@ impl UnitId {
     pub fn nation(&self) -> Nation {
         Nation::parse(&self.0[5..7]).expect("checked at parse")
     }
+
+    pub fn motorcycle(&self) -> bool {
+        motorcycle(&self.0)
+    }
+}
+
+/// The units with the motorcycle symbol on their counters (4.22, 3.4).
+pub fn motorcycle(id: &str) -> bool {
+    match id {
+        "unit:de:15-krad-bn" | "unit:it:3rd-bersaglieri-mitrg-bn" | "unit:it:8th-bersaglieri-mitrg-bn"
+        | "unit:it:32nd-bersaglieri-mitrg-bn" => true,
+        "unit:it:57th-bersaglieri-mitrg-coy" => false,
+        _ => id.ends_with("-bersaglieri-mitrg-coy"),
+    }
 }
 
 fn slug_ok(s: &str) -> bool {

@@ -126,13 +126,27 @@ impl<'a> Run<'a> {
         }
         Ok(n)
     }
-    pub fn raid_truck(&mut self, side: Side, id: &str) -> f64 {
+    /// §27.58. One truck point goes with one truck point's worth of the
+    /// cargo the raider picks, else of the cargo that fills most trucks.
+    pub fn raid_truck(&mut self, side: Side, id: &str, pick: Option<Kind>) -> f64 {
         let s = self.ledger.army_mut(side);
         let Some(t) = s.trucks.iter_mut().find(|t| t.id == id) else { return 0. };
         if t.count == 0. || !on_map(&t.hex) || t.attached.is_some() || !t.parked() || t.rider.is_some() {
             return 0.;
         }
-        t.lose(1.);
+        let load = data().load(&t.class);
+        let filled = |k: Kind| t.cargo.get(k) / load.get(k);
+        let k = pick.filter(|&k| filled(k) > 0.).unwrap_or_else(|| KINDS.into_iter().rev().max_by(|a, b| filled(*a).total_cmp(&filled(*b))).unwrap());
+        *t.cargo.slot(k) -= t.cargo.get(k).min(load.get(k));
+        t.fuel -= (t.fuel / t.count).ceil();
+        t.count -= 1.;
+        let over = load.space(&t.cargo) / t.count;
+        if t.count == 0. || over > 1. {
+            for k in KINDS {
+                let slot = t.cargo.slot(k);
+                *slot = if t.count == 0. { 0. } else { (*slot / over).floor() };
+            }
+        }
         if t.count == 0. {
             s.trucks.retain(|t| t.id != id);
         }
@@ -443,11 +457,13 @@ impl<'a> Run<'a> {
             let kind = p.unit_type.to_lowercase();
             let tank = !kind.contains("anti")
                 && ["tank", "armored car", "armoured car", "recc", "recon"].iter().any(|w| kind.contains(w));
-            out.no_move |= dry && (p.vehicle() || u.carrier.is_some());
+            // §53.31. Guns left in a salt marsh wait for engineers.
+            let stuck = self.me().trucks.iter().any(|t| t.guns.is(id) && t.hex == h);
+            out.no_move |= stuck || dry && (p.vehicle() || u.carrier.is_some());
             out.no_assault |= dry || no_ammo || no_fuel && (tank || p.face.infantry);
             out.no_enemy_zoc |= u.half || no_ammo;
             out.no_excess |= u.half || u.pasta || dry;
-            out.no_ammo |= no_ammo;
+            out.no_ammo |= no_ammo || stuck;
             out.half_rations |= u.half;
             out.pasta |= u.pasta;
             if no_fuel && tank {

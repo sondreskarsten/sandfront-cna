@@ -118,7 +118,7 @@ fn supply<'a>(r: &mut Run<'a>, after: &'a View, name: &str, args: &Args) -> Res<
         }
         "damage" => r.damage(args.get(0)?, args.text(1), args.num(2), f64::ceil).map(|n| json(&n)),
         "truckLoss" => r.truck_loss(args.get(0)?, args.text(1), args.num(2), args.text(3) == "unattached").map(|n| json(&n)),
-        "raidTruck" => Ok(json(&r.raid_truck(args.get(0)?, args.text(1)))),
+        "raidTruck" => Ok(json(&r.raid_truck(args.get(0)?, args.text(1), None))),
         "riderLoss" => r.rider_loss(args.get(0)?, args.text(1), args.num(2)).map(|n| json(&n)),
         "reveal" => {
             let (side, h): (Side, String) = (args.get(0)?, args.get(1)?);

@@ -94,16 +94,18 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
     ensure(a.last_drop.get().is_none_or(|d| d.values().copied().all(quantity)), "Invalid airborne calendar")?;
     let (mut assigned, mut loaded): (HashMap<&str, f64>, HashMap<&str, f64>) = (HashMap::new(), HashMap::new());
     let (mut scrambled, mut passengers) = (HashSet::new(), HashSet::new());
+    ensure(a.stated.get().into_iter().flat_map(|m| m.values()).all(|n| matches!(n.abs(), 1. | 2.)), "Invalid reconnaissance report")?;
     for o in &a.orders {
         let q = find(&o.id).ok_or("Invalid flight")?;
         let via = o.via.get().map(String::as_str).filter(|v| !v.is_empty());
-        let range = routed(&q.base, &o.h, via);
-        let whole = o.extra != 0. || o.personnel.is_some() || o.mission == "transfer";
+        let range = stretched(routed(&q.base, &o.h, via), o.stay.yes());
+        let whole = o.extra != 0. || o.personnel.is_some() || o.mission == "transfer" || o.stay.yes();
         let ok = !o.missing && title(&o.mission).is_some() && quantity(o.count) && o.count + o.extra != 0. && o.count <= q.flying
             && quantity(o.extra) && o.extra <= 3. * q.qty && quantity(o.cargo)
             && (!o.night || matches!(o.mission.as_str(), "port" | "cap" | "escort" | "scramble" | "fort" | "workshop" | "road"))
             && via.is_none_or(battlefield) && range.is_finite() && cargo_mission(&o.mission) == (o.cargo > 0.)
-            && (o.mission != "transfer" || a.bases.contains_key(&o.h) && o.count == q.qty);
+            && (o.mission != "transfer" || a.bases.contains_key(&o.h) && o.count == q.qty)
+            && (!o.stay.yes() || (o.mission.starts_with("carry-") || o.mission == "airlift") && a.bases.contains_key(&o.h) && !o.night);
         ensure(ok && loadout(q, &o.mission, range, o.night).is_some(), "Invalid flight")?;
         if let Some(x) = o.abort.get() {
             ensure(combat::may_recall(&o.mission) && matches!(x.condition.as_str(), "now" | "contact") && quantity(x.count) && x.count != 0.

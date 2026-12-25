@@ -186,7 +186,7 @@ impl Command {
         }
         let done = self.queue.remove(0);
         if done.phase == Mission::Air && done.last_side && let Some(air) = self.support.extra.air.as_deref().filter(|a| a.scrambling()) {
-            let sides: Vec<Side> = [Side::Axis, Side::Cw].into_iter().filter(|s| air.scrambles(*s).next().is_some()).collect();
+            let sides: Vec<Side> = [Side::Axis, Side::Cw].into_iter().filter(|s| air.decides(*s)).collect();
             for (i, &side) in sides.iter().enumerate() {
                 self.queue.insert(i, Window { phase: Mission::Scramble, side, last_side: i + 1 == sides.len(), started: false, ..done.clone() });
             }

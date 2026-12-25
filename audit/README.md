@@ -96,6 +96,8 @@ The review did not name four more faults. They were found by reading the printed
 
 [Dispositions](dispositions.csv) says for every Conflict and Missing row whether it is open, fixed, not a fault of the program, or outside the printed rules. An open row says why the printed page does not settle it. `check-dispositions.mjs` fails when a row has none, or an open row no such reason.
 
+[Limits](limits.csv) lists every sentence of the guides that says something is left out or chosen by the program, with its kind: a choice the player would have, an optional case, or an open rule. [Computer orders](computer-orders.csv) lists the orders of the engine that the computer player never gives. `check-limits.mjs` fails when either list and the program differ.
+
 ## Reproduce the checks
 
 Run these commands in the extracted game root. Node runs the bundled runtime. The report builder uses Python’s standard library. The visual test also uses Playwright and Chrome.

@@ -286,6 +286,10 @@ pub struct Piece {
     /// (8.1x).
     #[serde(default)]
     pub cp_enemy_half: Cp,
+    /// The part of `cp_spent` charged only for being barraged:
+    /// it does not keep the unit from going by sea (30.55, errata).
+    #[serde(default, skip_serializing_if = "Cp::is_zero")]
+    pub cp_barraged: Cp,
     /// The cohesion level and DP tally (6.2x).
     #[serde(default)]
     pub cohesion: cna_rules::cohesion::Unit,
@@ -313,7 +317,7 @@ pub struct Piece {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub released_disorganised: bool,
     /// Arrived as a reinforcement this OpStage (20.1x): its first hex is
-    /// free, and it may not leave the box it landed in (8.8x).
+    /// free (20.12), and it may land elsewhere (20.15).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub landed: bool,
     /// Paid fuel for a land move this OpStage (32.22); a second move

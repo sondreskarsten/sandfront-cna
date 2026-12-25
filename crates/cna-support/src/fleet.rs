@@ -47,6 +47,7 @@ record!(Flight {
     extra as "extra": f64, night as "night": bool, cargo as "cargo": f64, ;
     via as "via": String, strafe as "strafe": String, personnel as "personnel": String, abort as "abort": Recall,
     aim as "aim": String, jettison as "jettison": bool, bare as "bare": f64,
+    stay as "stay": bool,
 });
 
 record!(Repair { id as "id": String, plane as "plane": bool, pilot as "pilot": f64, due as "due": f64, ; crash as "crash": bool, });
@@ -76,6 +77,7 @@ record!(Wing {
     pilot_menu as "pilotMenu": Option<PilotPick>, abort_menu as "abortMenu": Option<f64>,
     training as "training": Option<Vec<Posting>>, construction as "construction": Option<Vec<AirProject>>,
     suez as "suez": Suez, last_drop as "lastDrop": Dict<f64>, hold_fire as "holdFire": bool,
+    scouted as "scouted": Vec<String>, stated as "stated": Dict<f64>,
 });
 
 record!(WorksHit { stage as "stage": f64, hexes as "hexes": Vec<String>, ; });
@@ -101,6 +103,11 @@ impl Air {
             Side::Cw => &self.cw,
         }
     }
+    /// Whether a side has something to decide with the counters down: a
+    /// scramble (40.32), or what to tell enemy reconnaissance (42.24).
+    pub fn decides(&self, side: Side) -> bool {
+        self.scrambles(side).next().is_some() || !self.wing(side).scouted.list().is_empty()
+    }
     pub fn wing_mut(&mut self, side: Side) -> &mut Wing {
         match side {
             Side::Axis => &mut self.axis,
@@ -114,7 +121,7 @@ record!(Port {
     max as "max": f64, tons as "tons": f64, blocked as "blocked": f64, mines as "mines": f64,
     damage as "damage": f64, hit as "hit": f64, worked as "worked": f64, used as "used": f64,
     usage_stage as "usageStage": f64, ;
-    workers as "workers": Vec<String>, stack as "stack": f64, landed as "landed": f64,
+    workers as "workers": Vec<String>, stack as "stack": f64, landed as "landed": f64, supplied as "supplied": f64,
 });
 record!(Ship {
     id as "id": String, hex as "hex": String, cp as "cp": f64, kind as "kind": Option<String>, amount as "amount": f64, ;
@@ -199,7 +206,7 @@ record!(RaidEntry { piece as "piece": String, hex as "hex": String, kind as "kin
 record!(Raids { ;
     sas as "sas": f64, stage as "stage": f64, used as "used": Vec<RaidEntry>, turn as "turn": f64, fields as "fields": Vec<String>,
     week as "week": f64, drew as "drew": Vec<String>, drank as "drank": Vec<String>,
-    waits as "waits": Vec<String>, watch as "watch": Vec<String>,
+    waits as "waits": Vec<String>, watch as "watch": Vec<String>, prey as "prey": Dict<String>,
 });
 
 /// The records beside the ledger. Forks share each until it changes.
