@@ -57,7 +57,7 @@ function checkPartial(g,id,key,target,rounds){
 }
 
 test('Combined Graziani quotes and charges fuel and ammunition consistently',async t=>{
-  const g=own(t,Game.combinedGame('grazianis-offensive',2n))
+  const g=own(t,Game.combinedGame('grazianis-offensive',9n))
   LandOrders.deploy(g)
   const visited=new Set()
   for(let n=0;n<110&&visited.size<3;n++){

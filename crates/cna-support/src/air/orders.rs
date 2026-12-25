@@ -836,6 +836,7 @@ impl<'a> Run<'a> {
         q.flying += order.count;
         if strategic {
             if order.count != 0. {
+                q.flown.set(order.count + if q.strategic == turn { q.flown.num() } else { 0. });
                 q.strategic = turn;
             }
         } else {

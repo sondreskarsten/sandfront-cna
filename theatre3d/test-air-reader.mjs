@@ -51,17 +51,17 @@ function replay(game,opening){
 
   // Follow the same orders offered to a player through flight sealing, handover
   // and resolution. Flying aircraft are committed, even before combat rolls.
-  for(let i=1;i<=37;i++){
+  for(let i=1;i<=38;i++){
     const v=JSON.parse(game.view()),action=LandOrders.candidates(game,v)[0]
     assert.ok(JSON.parse(game.apply(v.to_act,JSON.stringify(action.order))).ok)
-    if(i===25||i===37){
+    if(i===26||i===38){
       const row=inspect(game).rows.find(r=>r.id==='A7')
       assert.equal(row.location,'Gambut · C4414')
-      assert.deepEqual(row.metrics.map(m=>m.ratio),i===25?[1,1,9/12,0]:[3/11,3/11,0,3/11])
-      assert.deepEqual(row.metrics.map(m=>m.level),i===25?
+      assert.deepEqual(row.metrics.map(m=>m.ratio),i===26?[1,1,9/12,0]:[3/10,3/10,0,3/10])
+      assert.deepEqual(row.metrics.map(m=>m.level),i===26?
         ['full','full','info','empty']:['low','low','info','low'])
     }
-    if(i===30){
+    if(i===32){
       const current=inspect(game)
       assert.deepEqual(airReader(current.view,report),[])
       assert.ok(current.rows.every(r=>r.side==='cw'&&r.id.startsWith('C')))
@@ -79,4 +79,4 @@ for(const file of files){
     if(file==='grazianis-offensive.json')replay(game,opening)
   }finally{game.free()}
 }
-console.log('PASS',files.length,'air rosters, 37 orders, assignment, handover, depletion, incomplete reports and save integrity')
+console.log('PASS',files.length,'air rosters, 38 orders, assignment, handover, depletion, incomplete reports and save integrity')

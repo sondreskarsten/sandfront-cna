@@ -10,19 +10,21 @@ for(const key of ['grazianis-offensive','operation-crusader']){
   LandOrders.deploy(game)
   const view=()=>JSON.parse(game.view())
   const act=(order=LandOrders.candidates(game,view())[0].order)=>assert.ok(JSON.parse(game.apply(view().to_act,JSON.stringify(order))).ok)
+  const until=phase=>{while(view().support?.phase!==phase)act()}
   if(key==='grazianis-offensive'){
+   until('convoys')
    write(game,'opening')
-   for(let i=1;i<=53;i++){
-    act()
-    if(i===19)write(game,'assigned')
-    if(i===31)write(game,'air')
-   }
+   while(!game.state.air.axis.squadrons.some(q=>q.id==='A7'&&q.flying))act()
+   write(game,'assigned')
+   while(game.state.air.axis.squadrons.some(q=>q.id==='A7'&&q.flying))act()
+   write(game,'air')
+   until('coastal')
    for(const campaign of ['ship-A','embark-A-ammo-250','sail-A-A2703'])act({campaign})
    write(game,'cargo')
    act({campaign:'discharge-A'})
    write(game,'port')
   }else{
-   for(let i=0;i<13;i++)act()
+   while(!view().station_options||view().to_act!=='cw')act()
    write(game,'fleet')
    act({station:{ship:'ship:cw:barham',hex:view().station_options.hexes[0]}})
    write(game,'sea')

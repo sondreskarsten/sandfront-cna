@@ -506,17 +506,21 @@ impl<'a> Run<'a> {
         let now = self.status();
         self.mine().prisoners.set(now);
         let (mut hungry, mut rations, mut losses, mut short_water) = (0., 0., 0., 0.);
-        for (h, pieces) in self.stacks() {
+        for (h, pieces) in self.v.messes(self.side) {
+            for p in &pieces {
+                self.mine().units.entry(p.id.clone()).or_insert_with(|| unit_for(p));
+            }
             let (free, pieces): (Vec<_>, Vec<_>) = pieces.into_iter().partition(|p| self.carried(p));
             for p in free {
                 self.unit_mut(&p.id)?.short = 0.;
             }
             let office = self.office(&h);
             let need = pieces.iter().fold(0., |n, p| n + p.stores_need());
-            let half = self.me().half.get(&h).copied().unwrap_or(false) && self.balance(&office, Kind::Stores) < need;
+            let short = need - self.balance(&office, Kind::Stores);
+            let half = if self.me().half.get(&h).copied().unwrap_or(false) { halved(&pieces, short) } else { vec![] };
             for p in pieces {
                 let n = p.stores_need();
-                let halved = half && n >= 4.;
+                let halved = half.contains(&p.id);
                 let dry_pasta = p.pasta() && !self.pay(&office, Kind::Water, 1., None);
                 if dry_pasta {
                     short_water += 1.;
@@ -900,4 +904,19 @@ impl Truck {
         self.drive.set(0.);
         self.driving.set(stage.into());
     }
+}
+
+/// §51.23. The units that go on half rations when a hex is `short` of stores:
+/// no more than it takes for the rest to eat in full.
+fn halved(pieces: &[&Piece], mut short: f64) -> Vec<String> {
+    let mut full: Vec<(&str, f64)> = pieces.iter().map(|p| (p.id.as_str(), p.stores_need() / 2.)).filter(|x| x.1 >= 2.).collect();
+    full.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let mut out = vec![];
+    while short > 0. && !full.is_empty() {
+        let i = full.iter().position(|x| x.1 >= short).unwrap_or(full.len() - 1);
+        let (id, saved) = full.remove(i);
+        out.push(id.to_owned());
+        short -= saved;
+    }
+    out
 }
