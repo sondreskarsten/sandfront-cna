@@ -43,7 +43,7 @@ Each campaign starts with both commanders set to Human. The built-in player uses
 
 ## What is simulated
 
-The main game has nine selectable scenarios, from one turn at El Alamein to the 111-turn full campaign. Combined operations links the ground engine to playable air missions, shipping, replacement planning for the long campaigns and detailed logistics. Some rules remain simplified or missing. See [combined coverage](COMBINED.md) and the [ground rules and scoring notes](LAND-COVERAGE.md). The optional Land Game uses abstract supply (§32).
+The main game has nine selectable scenarios, from one turn at El Alamein to the 111-turn full campaign. Combined operations links the ground engine to playable air missions, shipping, replacement planning and detailed logistics. Some rules remain simplified or missing. See [combined coverage](COMBINED.md) and the [ground rules and scoring notes](LAND-COVERAGE.md). The optional Land Game uses abstract supply (§32).
 
 The field reference indexes the twenty files in [sandfront-rules](sandfront-rules). The ground rules come from the [CNA engine](https://github.com/basmith7/cna-engine/tree/e6f2de4428b294604a456695cd4c7d6ed56231e1) with local corrections, using its pinned [Living Rules data](https://github.com/basmith7/cna/tree/d4fae30aba400ea3a199aa20569b94c628dbb413/data). The [online tables](https://basmith.net/cna/tables/) may change independently. Air, supply, production and convoy calculations also read the supplied tables and parameters directly. Changing a text description alone does not change an adjudication.
 

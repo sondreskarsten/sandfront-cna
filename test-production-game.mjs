@@ -101,16 +101,23 @@ test('Short campaign staff orders opening deficiencies within a finite budget an
       if(v.support?.phase==='convoys')break
       if(v.support?.phase==='production'){
         if(v.to_act==='axis')assert.match(pick.order.campaign,/^(end|buy-it16-5)$/,'Only the tankettes of I(L) and II(L) are below strength and available.')
-        else if(pick.order.campaign==='end'){
-          assert.ok(v.support.commands.some(x=>x.id==='buy-cw18-1'&&!x.priority))
-          assert.equal(side.production.cw.need.cw12,8,'The empty 1 RTR requests A9 cruisers.')
-        }else requested.push(pick.order.campaign)
+        else requested.push(pick.order.campaign)
       }
       assert.ok(JSON.parse(game.apply(v.to_act,JSON.stringify(pick.order))).ok)
     }
-    assert.deepEqual(requested,['buy-cw0-2','buy-cw3-4'])
-    assert.equal(before-p.score(side),6)
+    assert.deepEqual(requested,[],'§61.38: the Commonwealth plans no points before play.')
+    assert.equal(p.score(side),before)
     const next=game.ctx({phase:'production',side:'cw',turn:27,stage:1})
+    p.begin(next)
+    assert.ok(p.options(next).some(x=>x.id==='buy-cw18-1'&&!x.priority))
+    assert.equal(next.production.cw.need.cw12,8,'The empty 1 RTR requests A9 cruisers.')
+    for(let i=0;i<9;i++){
+      const pick=p.options(next).filter(x=>x.priority>0).sort((a,b)=>b.priority-a.priority)[0]
+      if(!pick)break
+      requested.push(pick.id);p.act(next,pick.id)
+    }
+    assert.deepEqual(requested,['buy-cw0-2','buy-cw3-4'])
+    assert.equal(before-p.score(next),6)
     p.begin(next)
     assert.ok(!p.options(next).some(x=>x.id.startsWith('buy-cw3-')&&x.priority>0),'Guns in transit cover existing demand.')
   }finally{game.free()}
@@ -517,6 +524,25 @@ test('SAS receives one TOE only after training three assigned points for twelve 
   p.begin(c);order(c,'attach-cwInf-sas-1')
   assert.equal(a.stocks.length,0)
   assert.equal(c.effects[0].amount,1)
+})
+test('§§60.47, 61.38, 62.47, 63.38, 63.47: replacement points in the shorter scenarios',()=>{
+  const total=(o,id)=>{
+    const c=ctx(o);p.begin(c)
+    const n=p.options(c).map(x=>x.id.match(new RegExp('^buy-'+id+'-(\\d+)$'))).filter(Boolean).map(m=>+m[1])
+    return n.length?Math.max(...n):0
+  }
+  assert.equal(total({scenario:'operation-crusader',side:'cw',turn:58},'cw0')>0,true)
+  assert.equal(total({scenario:'grazianis-offensive',side:'cw',turn:2},'cw0'),0,'60.47: none before November 1940')
+  assert.equal(total({scenario:'italian-campaign',side:'cw',turn:2},'cw0'),0)
+  assert.ok(total({scenario:'italian-campaign',side:'cw',turn:3},'cw0')>0,'game-turn 7 is the first of November')
+  assert.ok(total({scenario:'operation-crusader',side:'axis',turn:56,stage:3},'de0')>0,'62.47')
+  assert.equal(total({scenario:'the-last-chance',side:'axis',turn:102},'de0'),0,'63.47 of the last chance')
+  const cw=(scenario,id)=>total({scenario,side:'cw',turn:101},id)
+  assert.deepEqual(['cw9','cw17','cw22'].map(id=>cw('campaign-game',id)),[3,6,12])
+  assert.deepEqual(['cw9','cw17','cw22'].map(id=>cw('the-long-retreat',id)),[1,2,7],'63.38: a tenth, rounded up')
+  const axis=(scenario,id)=>total({scenario,turn:102},id)
+  assert.deepEqual(['de1','de3','de11','de17'].map(id=>axis('campaign-game',id)),[2,1,3,5])
+  assert.deepEqual(['de1','de3','de11','de17'].map(id=>axis('the-long-retreat',id)),[1,0,0,1],'63.47: a twentieth, rounded down')
 })
 test('§20.3 recognises abbreviated heavy weapons and parent HQs of airborne battalions',()=>{
   function trained(unit,points){

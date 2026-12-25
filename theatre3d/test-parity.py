@@ -150,7 +150,10 @@ def exercise(browser, path, errors, perspective=False):
             click('suggest')
             pg.locator('[data-suggestion="first-axis"]').click()
             history.append(saved(pg))
-            for _ in range(3):
+            # The Axis may plot a strike on the fleet before the ships sail (32.73).
+            for _ in range(4):
+                if 'movement' in pg.get_by_test_id('clock').inner_text():
+                    break
                 pg.locator('[data-order="pass"]').first.click()
                 history.append(saved(pg))
             assert 'movement' in pg.get_by_test_id('clock').inner_text()

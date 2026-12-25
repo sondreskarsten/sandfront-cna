@@ -151,6 +151,7 @@ record!(Pool {
     lane as "lane": u32, stage as "stage": f64, hex as "hex": String, split as "split": bool, ;
     targets as "targets": Dict<f64>, roll as "roll": Draw, tiger as "tiger": bool,
     escaped as "escaped": f64, returning as "returning": Vec<Draft>,
+    released as "released": Dict<f64>,
 });
 record!(Pools { scenario as "scenario": String, axis as "axis": Pool, cw as "cw": Pool, ; });
 

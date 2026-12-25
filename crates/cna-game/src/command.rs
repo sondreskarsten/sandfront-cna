@@ -42,6 +42,10 @@ pub struct Command {
     // Extension fields owned by the remaining modules, in v1 insertion order.
     #[serde(skip)]
     extension: Arc<String>,
+    /// Replacement points in a scenario shorter than a campaign (61.38,
+    /// 62.38, 63.38). Older saves of these scenarios have none.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    replacements: bool,
     /// Supply, air, convoys, production and training, each saved in the
     /// field of its name.
     #[serde(skip)]
@@ -68,6 +72,10 @@ fn group(slug: &str) -> Result<u8> {
     })
 }
 
+fn campaign(slug: &str) -> bool {
+    matches!(slug, "campaign-game" | "short-campaign-game" | "desert-fox-campaign")
+}
+
 impl Command {
     pub fn new(slug: &str, seed: u64) -> Result<Self> {
         let rng = (seed ^ (seed >> 32) ^ 0x31d46f72) as u32;
@@ -75,12 +83,13 @@ impl Command {
             version: 1, scenario: slug.into(), group: group(slug)?, rng: rng.max(1),
             queue: vec![], actions: Arc::default(),
             extension: Arc::new(r#"{"pins":[],"ready":false}"#.into()),
+            replacements: !campaign(slug) && slug != "the-last-chance",
             support: Support::default(),
         })
     }
 
     pub fn production(&self) -> bool {
-        matches!(self.scenario.as_str(), "campaign-game" | "short-campaign-game" | "desert-fox-campaign")
+        self.replacements || campaign(&self.scenario)
     }
 
     pub fn action_count(&self) -> usize { self.actions.len() }
@@ -119,10 +128,18 @@ impl Command {
             }
             // A scenario that starts in its third stage (61.2, 62.2) is past the
             // stages before the first. Its next convoys and replacements are
-            // still planned before play (61.44, 62.47).
+            // still planned before play (61.44, 62.47): the Axis points for the
+            // next two game-turns, and none for the Commonwealth (61.38).
             if before.is_none() && now.stage > 1 {
-                if self.production() { self.push(Production, now, both); }
+                if self.production() {
+                    self.push(Production, Clock { game_turn: now.game_turn - 1, ..now }, &[Axis]);
+                    self.push(Production, now, &[Axis]);
+                }
                 self.push(Convoys, now, both);
+            }
+            // 63.38: the Commonwealth points of game-turn 105.
+            if before.is_none() && self.production() && self.scenario == "the-long-retreat" {
+                self.push(Production, Clock { game_turn: 101, ..now }, &[Cw]);
             }
             if now.stage == 1 {
                 self.push(AirPlan, now, both);
@@ -225,7 +242,7 @@ impl GameState {
         let mut cmd: Command = serde_json::from_str(raw.get()).context("Invalid campaign state")?;
         ensure!(cmd.version == 1 && cmd.scenario == self.scenario && cmd.group == group(&self.scenario)?
             && !self.modules.abstract_supply && !self.modules.pre_play_convoys, "Campaign rules mismatch");
-        ensure!(cmd.rng != 0 && cmd.queue.len() <= 12, "Invalid campaign state");
+        ensure!(cmd.rng != 0 && cmd.queue.len() <= 13, "Invalid campaign state");
         let deploying = matches!(self.pending, Some(Pending::SetUp { .. }));
         ensure!(!(deploying || self.is_over()) || cmd.queue.is_empty(), "Inactive campaign queue");
         for (i, w) in cmd.queue.iter().enumerate() {
@@ -278,7 +295,7 @@ impl<'de> Deserialize<'de> for Extension<'de> {
                 let mut ready = None;
                 while let Some((key, value)) = map.next_entry::<String, &'de serde_json::value::RawValue>()? {
                     match key.as_str() {
-                        "version" | "scenario" | "group" | "rng" | "queue" | "actions" => continue,
+                        "version" | "scenario" | "group" | "rng" | "queue" | "actions" | "replacements" => continue,
                         "ready" => ready = serde_json::from_str(value.get()).ok(),
                         _ => {}
                     }
@@ -322,11 +339,32 @@ mod tests {
             let mut cmd = Command::new("grazianis-offensive", 7).unwrap();
             let now = Clock { phase: Phase::TruckConvoy, half: Some(Half::A), ..Clock::start(2) };
             cmd.advance(Some(Clock::start(2)), now, Some(side));
-            assert_eq!(cmd.queue.len(), 2);
             assert!(cmd.queue.iter().all(|w| w.side == side && w.last_side));
-            assert_eq!(cmd.queue[0].phase, Mission::Convoy);
-            assert_eq!(cmd.queue[1].phase, Mission::Coastal);
+            let phases: Vec<Mission> = cmd.queue.iter().map(|w| w.phase).collect();
+            assert_eq!(phases, [Mission::Convoy, Mission::Drafts, Mission::Coastal]);
         }
+    }
+
+    /// 61.38, 62.47, 63.38, 63.47: what is planned before play.
+    #[test]
+    fn replacement_points_planned_before_play_follow_the_scenario() {
+        let planned = |slug: &str, turn: u8, stage: u8| {
+            let mut cmd = Command::new(slug, 7).unwrap();
+            cmd.advance(None, Clock { stage, ..Clock::start(turn) }, None);
+            cmd.queue.iter().filter(|w| w.phase == Mission::Production).map(|w| (w.turn, w.side)).collect::<Vec<_>>()
+        };
+        assert_eq!(planned("operation-crusader", 57, 3), [(56, Side::Axis), (57, Side::Axis)]);
+        assert_eq!(planned("rommels-arrival", 26, 3), [(25, Side::Axis), (26, Side::Axis)]);
+        assert_eq!(planned("the-long-retreat", 102, 1), [(101, Side::Cw), (102, Side::Axis), (102, Side::Cw)]);
+        assert_eq!(planned("the-last-chance", 102, 1), []);
+        let saved = Command::new("operation-crusader", 7).unwrap().save(None).unwrap();
+        let extension = serde_json::from_str::<Extension>(&saved).unwrap().json();
+        let mut again: Command = serde_json::from_str(&saved).unwrap();
+        again.extension = Arc::new(extension);
+        assert_eq!(again.save(None).unwrap(), saved);
+        let mut old = Command::new("operation-crusader", 7).unwrap();
+        old.replacements = false;
+        assert!(!old.production(), "a save from before has no pools");
     }
 
     #[test]

@@ -687,7 +687,7 @@ export interface View {
   /** Phase L: the viewer's units that may patrol now, the points each may send and the hexes it may send them against (16.x). */
   patrol_options?: PatrolSource[];
   /** Phase E: the Commonwealth's ships that may be placed at sea and the hexes open to them (30.1x, `cna_game::fleet::StationOptions`). */
-  station_options?: { ships: PieceId[]; hexes: HexId[]; transfers?: [PieceId, "alexandria" | "valletta"][] };
+  station_options?: { ships: PieceId[]; hexes: HexId[]; transfers?: [PieceId, "alexandria" | "valletta"][]; guns?: Record<PieceId, number> };
   /** Set-up: the hexes open to each of the viewer's set-up works, how many required ones are left, and whether a pass ends its set-up (59.12). */
   work_options?: WorkOptions;
   /** The scenario's roads and railroads finished at set-up, which the base map draws unfinished (`roads_built`). */
