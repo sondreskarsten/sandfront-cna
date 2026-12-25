@@ -59,7 +59,7 @@ use std::collections::{BTreeMap, VecDeque};
 
 /// Alexandria's two hexes: the sea hexes touching them are 1 sea hex
 /// out (R-019's count). Alexandria is not in `places.json`.
-const ALEXANDRIA: [&str; 2] = ["E3613", "E3714"];
+pub(crate) const ALEXANDRIA: [&str; 2] = ["E3613", "E3714"];
 
 /// The farthest west a ship goes: hex row xx29 on sheet B (R-019).
 const WESTERN_SHEET: char = 'B';
@@ -196,6 +196,14 @@ fn sea_distances(map: &Map) -> BTreeMap<HexId, u32> {
         }
     }
     dist
+}
+
+/// Sea hexes a ship from Alexandria passes to stand in `hex`.
+pub(crate) fn sea_hexes_to(map: &Map, hex: &HexId) -> Option<u32> {
+    let dist = sea_distances(map);
+    dist.get(hex)
+        .copied()
+        .or_else(|| map.neighbours(hex).iter().filter_map(|n| dist.get(n)).min().map(|d| d + 1))
 }
 
 /// Why a ship may not be placed in `hex`, if it may not (30.1x, R-019).
@@ -436,6 +444,7 @@ impl GameState {
     /// Phase E opens: with the module on, ships due arrive, and the phase
     /// waits for the Commonwealth when some ship is free to sail.
     pub(crate) fn fleet_phase_opens(&mut self, data: &Data, events: &mut Vec<Event>) -> bool {
+        self.berth_commandos();
         if !self.modules.fleet {
             return false;
         }

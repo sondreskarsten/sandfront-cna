@@ -46,6 +46,8 @@ extern "C" {
     fn guard(this: &SupplyHost, hex: &str, side: &str) -> Result<f64, JsValue>;
     #[wasm_bindgen(method, catch)]
     fn seaborne(this: &SupplyHost, piece: &str, hex: &str) -> Result<f64, JsValue>;
+    #[wasm_bindgen(method, catch)]
+    fn ashore(this: &SupplyHost, piece: &str, hex: &str) -> Result<f64, JsValue>;
 }
 
 impl supply::Page for SupplyHost {
@@ -76,6 +78,9 @@ impl supply::Page for SupplyHost {
     fn seaborne(&self, piece: &str, hex: &str) -> Result<f64, String> {
         SupplyHost::seaborne(self, piece, hex).map_err(|e| format!("{e:?}"))
     }
+    fn ashore(&self, piece: &str, hex: &str) -> Result<f64, String> {
+        SupplyHost::ashore(self, piece, hex).map_err(|e| format!("{e:?}"))
+    }
 }
 
 fn plain(e: String) -> JsError {
@@ -102,6 +107,8 @@ impl Game {
     pub fn raid_guard(&self,h:&str,side:&str)->Result<i32,JsError>{self.0.raid_guard(h,side).map_err(js)}
     #[wasm_bindgen(js_name=seaLandable)]
     pub fn sea_landable(&self,piece:&str,hex:&str)->Result<f64,JsError>{self.0.sea_landable(piece,hex).map_err(js)}
+    #[wasm_bindgen(js_name=commandoLanding)]
+    pub fn commando_landing(&self,piece:&str,hex:&str)->Result<f64,JsError>{self.0.commando_landing(piece,hex).map_err(js)}
     #[wasm_bindgen(js_name=barrageUnit)]
     pub fn barrage_unit(&self,side:&str,target:&str)->Result<Option<String>,JsError>{
         self.0.barrage_unit(side,target).map_err(js)

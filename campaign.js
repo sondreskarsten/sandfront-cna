@@ -127,6 +127,7 @@ function bind(Native,map){
       raidAllowed(id,cp){return self.raw.raidAllowed(id,cp)},
       raidGuard(h,side){return self.raw.raidGuard(h,side)},
       seaLandable(id,h){return self.raw.seaLandable(id,h)},
+      commandoLanding(id,h){return self.raw.commandoLanding(id,h)},
       worksAllowed(h,side=ctx.side){return self.raw.worksAllowed(h,side)},
       roll(max=6){return self.raw.campaignRoll(max)},
       emit(text){self.report.push({campaign:String(text)})},

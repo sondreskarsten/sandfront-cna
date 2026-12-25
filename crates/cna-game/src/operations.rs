@@ -29,6 +29,12 @@ pub struct Theatre {
     /// The game-turn and stage in which a unit last went by sea (30.5).
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
     pub sailings: BTreeMap<PieceId,(u8,u8)>,
+    /// The game-turn and stage in which commandos last landed (27.74, 27.84).
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    pub landings: BTreeMap<PieceId,(u8,u8)>,
+    /// Stages in a row that Layforce opened in Alexandria (27.73).
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    pub berthed: BTreeMap<PieceId,u8>,
 }
 impl Theatre {
     pub fn empty(&self)->bool{self==&Self::default()}
@@ -240,7 +246,7 @@ impl GameState {
             // its sixth stage of training earned (17.34).
             let schooled=matches!(e.kind.as_str(),"morale"|"release-training");
             ensure!(e.piece.as_ref().is_some_and(|id|self.pieces.contains_key(id) || schooled && self.withdrawn.contains_key(id)), "bad campaign target");
-            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"lose-raider"|"weapon"|"ship"|"replacement"|"anti-tank-guns"|"motorise"|"airlift"|"airdrop"|"sealift"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"|"wreck"),"unknown effect");
+            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"lose-raider"|"weapon"|"ship"|"replacement"|"anti-tank-guns"|"motorise"|"airlift"|"airdrop"|"sealift"|"land-commandos"|"return-commandos"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"|"wreck"),"unknown effect");
         }
         let mut events=Vec::new();
         for e in effects {
@@ -286,6 +292,7 @@ impl GameState {
                     p.location=Location::Hex(h);
                     p.contact=false;p.engaged=false;
                     if !drop {p.cp_spent=p.cp_spent.max(Cp::whole(allowance));}
+                    else {self.charge(&id,Cp::whole(5),false,&mut events);}
                     self.theatre.flights.insert(id,(self.clock.game_turn,self.clock.stage,drop));
                 },
                 "sealift"=>{
@@ -300,6 +307,16 @@ impl GameState {
                         p.cp_spent=Cp::whole(allowance);
                         self.theatre.sailings.insert(x,(self.clock.game_turn,self.clock.stage));
                     }
+                },
+                "land-commandos"=>{
+                    let Some(h)=e.hex else {anyhow::bail!("No landing hex")};
+                    let Some(cost)=self.commando_landing(data,&id,&h) else {anyhow::bail!("Ineligible landing")};
+                    self.charge(&id,cost,false,&mut events);
+                    self.land_commandos(&id,h);
+                },
+                "return-commandos"=>{
+                    ensure!(self.commando_return(&id),"No ship to go aboard");
+                    self.return_commandos(&id);
                 },
                 "motorise"=>{
                     let p=self.pieces.get_mut(&id).unwrap();
