@@ -24,7 +24,7 @@ for(const key of ['grazianis-offensive','operation-crusader']){
    act({campaign:'discharge-A'})
    write(game,'port')
   }else{
-   while(!view().station_options||view().to_act!=='cw')act()
+   while(view().support||!view().station_options||view().to_act!=='cw')act()
    write(game,'fleet')
    act({station:{ship:'ship:cw:barham',hex:view().station_options.hexes[0]}})
    write(game,'sea')

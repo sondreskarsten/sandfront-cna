@@ -59,6 +59,14 @@ The entries above and the ledgers describe the reviewed release. These rows no l
 | 3:53:51 | §40.3 | A scramble with no enemy plane in reach stays on the ground and costs nothing. One that flies goes round hexes with enemy fighters (§40.33). |
 | 1:21:11, 1:27:32 | §33.0, §41.0 | Both sides set squadrons aside for strategic missions before the roll for Malta. Those fly no land support in the game-turn. |
 | 1:58:46, 2:01:54, 2:02:32 | §41.65, §41.66 | Every search comes before aircraft are assigned to the lanes, and the bombers of a lane attack together. |
+| 3:57:47 | §37.13, §34.73, §40.32 | Both sides see which class of plane is over a hex. The defender then chooses where each scramble goes, or that it stays on the ground. |
+| 5:03:47, 6:17:41 | §49.16, §50.15 | The player says for each hex whether its own supplies or the local stocks are used first. |
+| 6:21:45 | §14.43, §15.83 | The loser picks the points that absorb the damage, after the dice. |
+| 6:24:34 | §28.22 | A guard is a counter of its own that moves, reacts and fights. |
+| 2:20:30 | §48.0 | Water can be given out at any moment of the logistics steps. |
+| 2:23:53 | §52.11 | B3406 is a bir on the printed map. Every village, bir and oasis was compared with the five map sheets. |
+| 3:49:12 | §30.43 | The raid on Alexandria is made after the air missions of its stage. |
+| 3:49:23 | §30.46 | The Axis spreads the hits over the ships. |
 
 A second check read every row above against the printed cases, sentence by sentence. It found faults that the review did not name:
 
@@ -86,7 +94,7 @@ Replacement points in a hex count against its stacking limit, five to a battalio
 
 The review did not name four more faults. They were found by reading the printed cases that no source file cites by number. A side whose roll on the morale table reads surrender now surrenders (§17.25, §17.26). Adjusted morale stays between -3 and +3 (§17.23). Defenders with parenthesized ratings alone are captured when three times their points attack and they lose 20% (§15.18). A probe by recce units alone loses 10 percentage points less (§15.95).
 
-[Dispositions](dispositions.csv) says for every Conflict and Missing row whether it is open, fixed, not a fault of the program, or outside the printed rules. `check-dispositions.mjs` fails when a row has none.
+[Dispositions](dispositions.csv) says for every Conflict and Missing row whether it is open, fixed, not a fault of the program, or outside the printed rules. An open row says why the printed page does not settle it. `check-dispositions.mjs` fails when a row has none, or an open row no such reason.
 
 ## Reproduce the checks
 

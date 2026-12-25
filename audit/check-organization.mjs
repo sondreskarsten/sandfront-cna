@@ -47,8 +47,8 @@ try {
   console.log('EF.1, EG.1, EK.3 · identical opening squadrons, Cairo inland, abort roll independent')
 
   const {hexes} = g.ctx().map
-  assert.equal(hexes.find(h => h.id === 'B3406').settlement, 'village')
-  assert.deepEqual(hexes.filter(h => h.settlement === 'bir').map(h => h.id).sort(), ['C3419','C4108','C4419'])
+  assert.equal(hexes.find(h => h.id === 'B3406').settlement, 'bir')
+  assert.deepEqual(hexes.filter(h => h.settlement === 'bir').map(h => h.id).sort(), ['A1622','A1825','B3406','B4223','C0812','C3020','C3029','C3419','C3630','C4102','C4108','D2814','D2903','D2909','D3015','E2520'])
   const p = read(g).pieces, div = 'unit:it:1st-ccnn-div-hq', leg = 'unit:it:219th-legion-hq'
   const members = id => Object.values(p).filter(q => q.attached_to === id)
   const legion2 = 'unit:it:233rd-legion-hq'
@@ -73,7 +73,7 @@ try {
   assert.deepEqual([aus.location.hex,aus.status,aus.morale,aus.max_morale], ['E1730','in-training',-3,1])
   const wreck = p['unit:it:the-san-giorgio']
   assert.deepEqual([wreck.kind,wreck.location.hex,wreck.cpa], ['blockship','C4807',null])
-  console.log('B3406 village · 3 birs · 14 CCNN pieces · both I(M) links to CCNN · Tobruk 5 less 3')
+  console.log('B3406 bir · 16 birs · 14 CCNN pieces · both I(M) links to CCNN · Tobruk 5 less 3')
 
   const {SandProduction: prod} = globalThis
   assert.deepEqual(['de0','de16','it0','it2','it13'].map(id => prod.product(id).periods[0].first_turn),

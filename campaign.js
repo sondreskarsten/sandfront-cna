@@ -19,6 +19,7 @@ const phases={
  coastal:['convoys','Coastal shipping','55.0','Arrange local cargo runs along the coast, or carry Commonwealth troops from port to port.'],
  arrivals:['convoys','Ports and arrivals','55.0','Unload incoming cargo and arrange coastal shipping.'],
  air:['air','Land support air','39.0','Select a target and assign aircraft. The missions resolve after both sides finish.'],
+ scramble:['air','Scramble','40.3','The counters are down. Send each squadron that waits for a scramble at one enemy hex in reach, or keep it on the ground.'],
  'truck-repair':['logistics','Truck repairs','22.23','Allocate available maintenance crews to damaged vehicles.'],
  convoy:['logistics','Truck transport','53.0','Dispatch cargo to the front and manage transport.'],
  maintenance:['air','Aircraft maintenance','38.0','Check returns and prepare your air groups for the next turn.']
@@ -120,7 +121,7 @@ function bind(Native,map){
   }
   ctx(custom={}){
     const self=this, s=this.state, view=this.board,c=view.clock
-    const ctx={shippingWindows:true,scenario:s.scenario,group:s.group,view,map,
+    const ctx={shippingWindows:true,crews:true,scenario:s.scenario,group:s.group,view,map,
       turn:c.game_turn,stage:c.stage,phase:c.phase,side:view.to_act,
       raids:s.raids,training:s.training,works:s.works,air:s.air,logistics:s.logistics,convoys:s.convoys,production:s.production,...this.current,...custom,
       airLandable(id,h,drop){return self.raw.airLandable(id,h,!!drop)},
@@ -137,7 +138,7 @@ function bind(Native,map){
       effect(effect){
         const {piece,kind,amount=1}=effect
         const terrain=['fortification','bombed','dummy','road','railroad','road-repair','rail-repair','road-build','rail-build'].includes(kind)
-        const unseen=['lose-raider','intercept','raider-back'].includes(kind)
+        const unseen=['ground-support','dismiss-ground-support','drive-ground-support','lose-raider','intercept','raider-back'].includes(kind)
         check((terrain?!!effect.hex:unseen||view.pieces[piece]||ctx.view.pieces[piece]) && Number.isInteger(amount)&&amount>=0,'Invalid campaign effect')
         if(kind==='pin'){if(!s.pins.includes(piece))s.pins.push(piece)}
         else if(kind==='ammo'||kind==='fuel'){
@@ -199,6 +200,11 @@ function bind(Native,map){
     }
     this.advance()
   }
+  note(events){
+    const list=parse(events)
+    if(!list.length)return
+    this.report.push(...list);this._view=null
+  }
   choices(){
     if(!this.current)return []
     const ctx=this.ctx(), m=mod(phases[ctx.phase][0])
@@ -221,7 +227,7 @@ function bind(Native,map){
         m.begin?.(this.ctx());this.raw.campaignWindow(true);this.refreshCommand();this.flush()
       }
       if(this.choices().length)break
-      m.finish?.(this.ctx());this.flush();this.raw.campaignWindow(false);this.refreshCommand()
+      m.finish?.(this.ctx());this.flush();this.note(this.raw.campaignWindow(false));this.refreshCommand()
     }
     this.sync()
   }
@@ -514,9 +520,9 @@ function bind(Native,map){
         if(order.campaign==='end'){
           m.finish?.(ctx)
         }else m.act(ctx,order.campaign)
-        this.raw.campaignRecord(side,order.campaign,false)
+        const landed=this.raw.campaignRecord(side,order.campaign,false)
         this.refreshCommand()
-        this.flush();this.advance()
+        this.flush();this.note(landed);this.advance()
         if(!this.report.length)this.report.push({campaign:phases[item.phase][1]+(order.campaign==='end'?' complete.':' · Orders recorded.')})
       }else if(order?.raid){
         if(!this.raids().some(o=>o.id===order.raid))return bad('Choose a current raid.','27.5')
@@ -524,8 +530,10 @@ function bind(Native,map){
         this.raw.campaignRecord(side,order.raid,true)
         this.flush();this.sync()
       }else{
-        const before=this.board,ctx=this.ctx({side})
-        const refusal=mod('logistics').call(ctx,'land.refusal',[order])
+        // An order held for its loser's choice is settled when it is played.
+        const held=parse(this.raw.heldOrder()),played=held?.order??order
+        const before=this.board,ctx=this.ctx({side:held?.player??side})
+        const refusal=held?null:mod('logistics').call(ctx,'land.refusal',[order])
         if(refusal?.early)return bad(refusal.reason,refusal.rule)
         const result=parse(this.raw.apply(side,raw))
         if(!result.ok)return json(result)
@@ -534,6 +542,11 @@ function bind(Native,map){
           return bad(refusal.reason,refusal.rule)
         }
         this._view=null
+        if(result.ok.some(e=>e['losses-due'])){
+          this.report.unshift(...result.ok)
+          this.sync()
+          return json({ok:this.report})
+        }
         // Match blind plots against the pre-reveal numbering for transport
         // losses. Keep that identity out of the player's log and brief.
         const remaining=new Map()
@@ -547,9 +560,9 @@ function bind(Native,map){
           remaining.set(victim,left-losses)
           return {barrage:{...hit,victim,losses}}
         })
-        const committed=mod('logistics').call(ctx,'land.settle',[order,effects,this.pinned||[]],this.board)
+        const committed=mod('logistics').call(ctx,'land.settle',[played,effects,this.pinned||[]],this.board)
         if(committed.length)(this.state.committed??=[]).push(...committed)
-        if(result.ok.some(e=>e.moved))mod('air').emergency?.(this.ctx({side}),before)
+        if(result.ok.some(e=>e.moved||e.captured))mod('air').emergency?.(this.ctx({side}),before)
         this.report.unshift(...result.ok)
         this.flush()
         this.transitions(before)

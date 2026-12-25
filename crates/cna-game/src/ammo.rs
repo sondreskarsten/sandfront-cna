@@ -380,7 +380,7 @@ mod tests {
                 },
             )
             .unwrap();
-        state
+        let mut events = state
             .apply(
                 data,
                 Side::Cw,
@@ -388,7 +388,11 @@ mod tests {
                     target: hex("C4020"),
                 },
             )
-            .unwrap()
+            .unwrap();
+        while matches!(events.last(), Some(Event::LossesDue { .. })) {
+            events = state.apply(data, state.to_act().unwrap(), Order::Pass).unwrap();
+        }
+        events
     }
 
     fn at_capuzzo(state: &GameState) -> Vec<PieceId> {

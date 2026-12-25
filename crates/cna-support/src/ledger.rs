@@ -90,7 +90,7 @@ record!(Unit {
     cp as "cp": f64, issue as "issue": f64, ;
     used as "used": String, carrier as "carrier": String, water_receipt as "waterReceipt": Vec<Receipt>,
     engine_dry as "engineDry": bool, move_cp as "moveCP": f64, move_stage as "moveStage": String,
-    issue_hex as "issueHex": String,
+    issue_hex as "issueHex": String, own_first as "ownFirst": bool,
 });
 
 impl Lot for Unit {
@@ -193,6 +193,7 @@ record!(Army {
     removed_sites as "removedSites": Vec<String>, rolling as "rolling": Dict<f64>,
     rail_pipe_cuts as "railPipeCuts": Dict<bool>, closed as "closed": f64, transfer as "transfer": Transfer,
     plot as "plot": Plot, pipe_built as "pipeBuilt": String, protect_trucks as "protectTrucks": String,
+    watered as "watered": String,
 });
 
 impl Army {

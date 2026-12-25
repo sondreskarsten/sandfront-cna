@@ -8,7 +8,7 @@ use crate::clock::Phase;
 use crate::combat::strength::Class;
 use crate::data::Data;
 use crate::event::{Event, Illegal};
-use crate::piece::{PieceId, PieceKind};
+use crate::piece::{Location, PieceId, PieceKind};
 use crate::state::GameState;
 use crate::zoc::Zoc;
 use cna_data::cp::Cp;
@@ -371,7 +371,7 @@ impl GameState {
     /// or guards it may release (28.22).
     pub(crate) fn prisoners_to_handle(&self) -> bool {
         self.phasing().is_some_and(|side| {
-            self.guards.contains_key(&side)
+            self.pieces.values().any(|p| p.side == side && p.guard.is_some() && p.hex().is_some())
                 || self
                     .prisoners
                     .get(&side)
@@ -418,7 +418,7 @@ impl GameState {
             return Err(Illegal::new("28.13", "a march needs a path"));
         };
         let guards = crate::guards::guards_needed(points);
-        let guarding = held(&self.guards, player, from);
+        let guarding = self.guards_at(player, from);
         if guarding < guards {
             return Err(Illegal::new(
                 "28.17",
@@ -460,6 +460,18 @@ impl GameState {
             }
             at = step;
         }
+        let escort: Vec<PieceId> = self
+            .guards_in(player, from)
+            .into_iter()
+            .filter(|id| self.pieces[id].cp_spent + cp <= Cp::whole(crate::guards::GUARD_CPA as u32))
+            .take(guards as usize)
+            .collect();
+        if escort.len() < guards as usize {
+            return Err(Illegal::new(
+                "28.22",
+                format!("only {} of the {guards} guards have {cp} CP left", escort.len()),
+            ));
+        }
         let there = held(&self.prisoners, player, to);
         if !departures.contains(to) && there + points > MAX_PER_HEX {
             return Err(Illegal::new(
@@ -471,8 +483,11 @@ impl GameState {
             ));
         }
         take(&mut self.prisoners, player, from, points);
-        take(&mut self.guards, player, from, guards);
-        add(&mut self.guards, player, to, guards);
+        for id in escort {
+            let guard = self.pieces.get_mut(&id).expect("listed");
+            guard.location = Location::Hex(to.clone());
+            guard.cp_spent = guard.cp_spent + cp;
+        }
         let mut events = vec![Event::PrisonersMarched {
             side: player,
             path: std::iter::once(from.clone())
@@ -492,7 +507,6 @@ mod tests {
     use super::*;
     use crate::movement::test_support::{hex, moving, mv, pid};
     use crate::order::Order;
-    use crate::piece::Location;
     use crate::state::test_support::{set_up, through_combat};
 
     fn graziani() -> Data {
@@ -510,11 +524,10 @@ mod tests {
             .entry(Side::Cw)
             .or_default()
             .insert(hex(at), points);
-        state
-            .guards
-            .entry(Side::Cw)
-            .or_default()
-            .insert(hex(at), crate::guards::guards_needed(points));
+        let from = pid("unit:cw:1-krrc");
+        for _ in 0..crate::guards::guards_needed(points) {
+            state.add_guard(&from, &hex(at));
+        }
         state
     }
 
@@ -720,11 +733,9 @@ mod tests {
             .get_mut(&Side::Cw)
             .unwrap()
             .insert(next.clone(), 15);
-        state
-            .guards
-            .get_mut(&Side::Cw)
-            .unwrap()
-            .insert(next.clone(), 3);
+        for _ in 0..3 {
+            state.add_guard(&pid("unit:cw:1-krrc"), &next);
+        }
         let err = state
             .apply(&data, Side::Cw, march(next.as_str(), &[start.as_str()], 15))
             .unwrap_err();

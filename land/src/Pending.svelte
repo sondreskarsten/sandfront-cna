@@ -59,6 +59,16 @@
   });
   const laid = $derived(Object.values(hits).reduce((n, x) => n + x, 0));
   const spread = () => Object.fromEntries(Object.entries(hits).filter(([, n]) => n > 0));
+  /** The points given up of each option, starting from the usual pick. */
+  let lost: number[] = $state([]);
+  const offer = $derived("losses" in pending ? pending.losses.ask : null);
+  $effect(() => {
+    lost = (offer?.options ?? []).map((o) => offer?.usual?.find((u) => u.piece === o.piece && u.weapon === o.weapon && u.rate === o.rate)?.points ?? 0);
+  });
+  const absorbed = $derived((offer?.options ?? []).reduce((n, o, i) => n + o.rate * (lost[i] ?? 0), 0));
+  const overdrawn = $derived(
+    Object.entries(offer?.limits ?? {}).some(([id, most]) => (offer?.options ?? []).reduce((n, o, i) => n + (o.piece === id ? (lost[i] ?? 0) : 0), 0) > most),
+  );
   /** The strength told of each unit a patrol asks about, and of a dummy tank formation under a borrowed name. */
   let told: Record<PieceId, number> = $state({});
   let alias: PieceId = $state("");
@@ -148,6 +158,22 @@
         {/each}
       </ul>
       <p class="buttons"><button type="button" data-order="spread-harbour-damage" disabled={laid !== d.points} onclick={() => onorder({ "spread-harbour-damage": { hits: spread() } })}>Lay {laid} of {d.points}</button></p>
+    {:else if "losses" in pending}
+      {@const d = pending.losses.ask}
+      <p>Remove TOE points that absorb at least {d.needed} (14.43, 15.83).</p>
+      {#if d.options}
+        <ul class="pieces">
+          {#each d.options as o, i (i)}
+            <li data-unit={o.piece}>
+              <label><input type="number" min="0" max={o.points} value={lost[i] ?? 0} onchange={(e) => (lost = lost.with(i, Number(e.currentTarget.value)))} /> {o.weapon ?? "TOE"} of {name(o.piece)}, {o.points} left, each absorbs {o.rate}</label>
+            </li>
+          {/each}
+        </ul>
+        <p class="buttons">
+          <button type="button" data-order="take-losses" disabled={absorbed < d.needed || overdrawn} onclick={() => onorder({ "take-losses": { losses: d.options!.map((o, i) => ({ ...o, points: lost[i] ?? 0 })).filter((o) => o.points > 0) } })}>Absorb {absorbed} of {d.needed}</button>
+          <button type="button" data-order="pass" onclick={() => onorder("pass")}>Leave it to the engine</button>
+        </p>
+      {/if}
     {:else if "patrol-report" in pending}
       {@const q = view.patrol_question}
       {#if q}

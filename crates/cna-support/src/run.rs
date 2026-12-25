@@ -35,6 +35,12 @@ pub trait Host {
     /// The CP of a commando landing in a hex, or with no hex 0 when a ship
     /// may take the unit back to Alexandria; -1 if it may not go.
     fn commando_landing(&self, piece: &str, hex: &str) -> Res<f64>;
+    /// How far a ground support unit gets in this phase on its way to each
+    /// of these hexes, empty when no nearer. Only the way to `home` may
+    /// take more than this phase.
+    fn crew_ways(&self, _piece: &str, _home: Option<&str>, to: &[String]) -> Vec<String> {
+        vec![String::new(); to.len()]
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -67,6 +73,8 @@ pub struct Window {
     pub last_side: bool,
     /// Harbour and coastal orders have windows of their own.
     pub shipping_windows: bool,
+    /// Ground support units are counters of the land board (§35.1).
+    pub crews: bool,
     /// Troops may be flown.
     pub landable: bool,
     /// The caller keeps no ledger.
@@ -327,10 +335,18 @@ impl<'a> Run<'a> {
         };
         ensure(n >= amount, format!("§{case}. {h} needs {} {k} and has {}.", num(amount), num(n)))?;
         let (trucks, units) = (self.attached_cargo(h, ids), self.carriers_here(h, ids));
+        let first: Vec<String> = units.iter().filter(|id| self.own_first(id)).cloned().collect();
+        let loads = self.attached_cargo(h, &first);
         let s = self.mine();
         let mut left = amount;
+        for id in &first {
+            left -= s.units[id].paid(k, left);
+        }
+        for i in loads {
+            left -= s.trucks[i].cargo.paid(k, left);
+        }
         if let Some(d) = s.dumps.get_mut(h) {
-            left -= d.paid(k, amount);
+            left -= d.paid(k, left);
         }
         for i in trucks {
             left -= s.trucks[i].cargo.paid(k, left);
@@ -341,6 +357,11 @@ impl<'a> Run<'a> {
             }
         }
         Ok(())
+    }
+    /// Whether a unit spends what it carries before the stocks of its hex. The
+    /// player may take from any source there (§49.16, §50.15).
+    fn own_first(&self, id: &str) -> bool {
+        self.me().units.get(id).is_some_and(|u| u.own_first.yes())
     }
     pub fn draw_from(&mut self, h: &str, k: Kind, amount: f64) -> Res<()> {
         self.consume(h, k, amount, &[])
@@ -385,7 +406,7 @@ impl<'a> Run<'a> {
             stock -= drawn;
             (id.clone(), from_tank, drawn)
         }).collect();
-        for (_, from_tank, drawn) in &mut out {
+        for (_, from_tank, drawn) in out.iter_mut().filter(|(id, ..)| !self.own_first(id)) {
             let spare = from_tank.min(stock.max(0.));
             *from_tank -= spare;
             *drawn += spare;
@@ -404,14 +425,19 @@ impl<'a> Run<'a> {
         }
         let paid = self.fuel_paid(h, bills, ids);
         let trucks = self.attached_cargo(h, ids);
+        let loads: Vec<Vec<usize>> = paid.iter()
+            .map(|(id, ..)| if self.own_first(id) { self.attached_cargo(h, std::slice::from_ref(id)) } else { vec![] }).collect();
         let s = self.mine();
         let mut paid_all = 0.;
-        for (id, tank, drawn) in paid {
+        for ((id, tank, drawn), loads) in paid.into_iter().zip(loads) {
             paid_all += tank + drawn;
             if let Some(u) = s.units.get_mut(&id) {
                 u.paid(Kind::Fuel, tank);
             }
             let mut left = drawn;
+            for i in loads {
+                left -= s.trucks[i].cargo.paid(Kind::Fuel, left);
+            }
             if let Some(d) = s.dumps.get_mut(h) {
                 left -= d.paid(Kind::Fuel, left);
             }
@@ -520,7 +546,7 @@ impl<'a> Run<'a> {
             for p in &pieces {
                 self.mine().units.entry(p.id.clone()).or_insert_with(|| unit_for(p));
             }
-            let (free, pieces): (Vec<_>, Vec<_>) = pieces.into_iter().partition(|p| self.carried(p));
+            let (free, pieces): (Vec<_>, Vec<_>) = pieces.into_iter().filter(|p| !p.is_guard()).partition(|p| self.carried(p));
             for p in free {
                 self.unit_mut(&p.id)?.short = 0.;
             }
@@ -652,12 +678,20 @@ impl<'a> Run<'a> {
         self.emit(format!("{h} · drew {} water on {}.", num(hold), num(die)));
         Ok(())
     }
+    /// §48.0: the segments of the organisation phase go in any order, so the
+    /// water may be given out before the other orders of the phase.
+    pub fn give_water(&mut self) -> Res<()> {
+        self.hydrate()?;
+        let now = self.status();
+        self.mine().watered.set(now);
+        Ok(())
+    }
     fn hydrate(&mut self) -> Res<()> {
         self.feed_prisoners();
         let daily = self.v.daily();
         let (mut thirsty, mut losses, mut issued) = (0., 0., 0.);
         for (h, pieces) in self.stacks() {
-            let (free, pieces): (Vec<_>, Vec<_>) = pieces.into_iter().partition(|p| self.carried(p));
+            let (free, pieces): (Vec<_>, Vec<_>) = pieces.into_iter().filter(|p| !p.is_guard()).partition(|p| self.carried(p));
             for p in free {
                 let u = self.unit_mut(&p.id)?;
                 (u.dry, u.issue) = (0., 0.);
@@ -877,7 +911,7 @@ impl<'a> Run<'a> {
         }
         match self.w.phase.as_str() {
             "stores" => self.feed()?,
-            "logistics" => self.hydrate()?,
+            "logistics" if !self.me().watered.is(&self.status()) => self.hydrate()?,
             "convoy" => {
                 self.release_unused()?;
                 let (month, last) = self.period();

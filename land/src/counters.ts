@@ -8,7 +8,7 @@ import type { Equivalent, HexId, OffMapBox, Piece, PieceId, PieceKind, Side, Vie
 export const COUNTER = 0.8 * W;
 
 /** The branch glyph in the NATO frame, keyed from the characteristics chart's `unit_type`. */
-export type Glyph = "infantry" | "armour" | "artillery" | "hq" | "recce" | "engineer" | "anti-tank" | "anti-air" | "supply" | "commander" | "workshop" | "other";
+export type Glyph = "infantry" | "armour" | "artillery" | "hq" | "recce" | "engineer" | "anti-tank" | "anti-air" | "supply" | "commander" | "workshop" | "ground-support" | "other";
 
 /**
  * The chart's unit types are prose ("Infantry Bn-Eq", "Reconnaissance
@@ -32,7 +32,7 @@ export function glyphFor(kind: PieceKind, unitType: string | null): Glyph {
   // A raider (§27) is a desert patrol of recce vehicles; it has no chart row.
   if (kind === "raider") return "recce";
   // A tank delivery or recovery squadron (22.6, 22.7) has none either.
-  if (kind === "workshop") return "workshop";
+  if (kind === "workshop" || kind === "ground-support") return kind;
   if (unitType) {
     for (const [re, glyph] of BY_WORD) if (re.test(unitType)) return glyph;
   }
@@ -92,7 +92,7 @@ export function label(p: Piece): { short: string; long: string } {
 }
 
 /** Rommel on top, then HQs, combat units and supply, the San Giorgio's wreck at the bottom; ties by id so a stack is stable. */
-const KIND_ORDER: Record<PieceKind, number> = { commander: 0, hq: 1, combat: 2, raider: 2, workshop: 2, "supply-unit": 3, "dummy-supply-unit": 3, ship: 4, blockship: 4 };
+const KIND_ORDER: Record<PieceKind, number> = { commander: 0, hq: 1, combat: 2, raider: 2, workshop: 2, "ground-support": 3, "supply-unit": 3, "dummy-supply-unit": 3, ship: 4, blockship: 4 };
 
 /**
  * Supply units tie-break on a hash of the id, not the id itself: a dummy's

@@ -87,6 +87,7 @@ pub const ENEMY_PIECE_KEEPS: &[&str] = &[
 pub const ENEMY_PIECE_REMOVES: &[&str] = &[
     "pace",
     "parent",
+    "guard",
     "attached_to",
     "toe",
     "weapons",
@@ -260,6 +261,10 @@ pub fn view_for(
     let _indexed = state.index_hexes();
     let mut v = serde_json::to_value(state)?;
     let obj = v.as_object_mut().context("state is an object")?;
+    // The order held back while its loser chooses may be a sealed one.
+    if matches!(state.pending, Some(Pending::Losses { .. })) {
+        obj["pending"]["losses"].as_object_mut().context("losses")?.remove("held");
+    }
     obj.remove("log");
     obj.remove("rng");
     obj.insert("to_act".into(), json!(state.to_act()));
@@ -420,6 +425,12 @@ pub fn view_for(
     };
     let names: Vec<String> = enemies.iter().map(|s| s.to_string()).collect();
 
+    // The points the loser may give up are its own to see (3.61).
+    if let Some(Pending::Losses { ask, .. }) = &state.pending
+        && is_enemy(ask.side)
+    {
+        v["pending"]["losses"] = json!({ "ask": { "side": ask.side, "needed": ask.needed } });
+    }
     // Layer 1: sealed answers not yet revealed.
     if let Some(Pending::Sealed { step, .. }) = &state.pending {
         let combat = v["combat"].as_object_mut().context("combat")?;
@@ -743,6 +754,10 @@ fn strip_hidden(v: &mut Value, hidden: &BTreeSet<&str>) {
 
 /// The labels every piece carries, and the shell flag (9.26).
 fn label(state: &GameState, data: &Data, v: &mut Value) -> Result<()> {
+    let guards = state.guard_points();
+    if !guards.is_empty() {
+        v["guards"] = json!(guards);
+    }
     for p in state.pieces.values() {
         let unit_type = p
             .nation
@@ -753,6 +768,19 @@ fn label(state: &GameState, data: &Data, v: &mut Value) -> Result<()> {
         let o = v["pieces"][p.id.as_str()]
             .as_object_mut()
             .context("a piece is an object")?;
+        if p.guard.is_some() {
+            o.insert("unit_type".into(), json!("Infantry guard"));
+            o.insert("name".into(), json!("Guards"));
+            o.insert("abbreviation".into(), json!("Guard"));
+            continue;
+        }
+        if p.kind == PieceKind::GroundSupport {
+            let number = p.id.as_str().rsplit('-').next();
+            o.insert("unit_type".into(), json!("Squadron ground support unit"));
+            o.insert("name".into(), json!(format!("Ground support unit {}", number.unwrap_or_default())));
+            o.insert("abbreviation".into(), json!("SGSU"));
+            continue;
+        }
         o.insert("unit_type".into(), json!(unit_type));
         o.insert("name".into(), json!(oa.map(|u| u.name.clone())));
         o.insert(
@@ -1045,7 +1073,8 @@ mod tests {
         let h = cna_data::map::HexId::parse("C4807").unwrap();
         for side in [Side::Axis, Side::Cw] {
             s.prisoners.entry(side).or_default().insert(h.clone(), 3);
-            s.guards.entry(side).or_default().insert(h.clone(), 1);
+            let from = s.pieces.values().find(|p| p.side == side && p.kind == PieceKind::Combat).unwrap().id.clone();
+            s.add_guard(&from, &h);
             s.prisoners_out.insert(side, 2);
             s.escaped.insert(side, 4);
         }

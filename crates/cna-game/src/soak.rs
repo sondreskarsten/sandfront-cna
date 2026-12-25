@@ -397,9 +397,9 @@ mod tests {
                     assignments: vec![],
                 },
             },
-            Some(Pending::RetreatBeforeAssault { .. }) | Some(Pending::ForcedRetreat { .. }) => {
-                Order::Pass
-            }
+            Some(Pending::RetreatBeforeAssault { .. })
+            | Some(Pending::ForcedRetreat { .. })
+            | Some(Pending::Losses { .. }) => Order::Pass,
             None if state.clock.segment == Some(Segment::CloseAssault) => Order::Pass,
             _ => return,
         };

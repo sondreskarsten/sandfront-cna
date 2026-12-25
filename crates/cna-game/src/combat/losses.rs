@@ -251,12 +251,30 @@ impl GameState {
         mut halftracks: Option<&mut u32>,
         events: &mut Vec<Event>,
     ) -> Vec<(PieceId, u32)> {
+        let ask = (self.losses.on && needed > 0)
+            .then(|| self.loss_ask(data, shares, &rate, needed, halftracks.as_deref().copied()))
+            .flatten();
+        let mut plan = None;
+        let mut open = false;
+        if ask.is_some() {
+            match self.losses.answers.pop_front() {
+                Some(answer) => plan = answer,
+                None => open = self.losses.ask.is_none(),
+            }
+        }
+        let mut plan = plan.map(|list| {
+            list.into_iter()
+                .flat_map(|t| std::iter::repeat_n((t.piece, t.weapon, t.rate), t.points as usize))
+                .collect::<std::collections::VecDeque<_>>()
+        });
+        let mut usual: Vec<super::choice::Take> = Vec::new();
         let mut absorbed = 0;
         let mut taken = Vec::new();
         // Per piece: TOE points and motorisation points lost.
         let mut per_piece: Vec<(PieceId, u32, u32)> = Vec::new();
         let mut destroyed = Vec::new();
-        while absorbed < needed {
+        while plan.as_ref().map_or(absorbed < needed, |p| !p.is_empty()) {
+            let wanted = plan.as_mut().and_then(|p| p.pop_front());
             // (share, weapon, rate, tank, capped, rank in the loss order)
             let mut best: Option<(usize, Option<String>, u32, bool, bool, usize)> = None;
             for (i, share) in shares.iter().enumerate() {
@@ -268,6 +286,11 @@ impl GameState {
                     let r = rate(&share.piece, &part);
                     let capped = part.halftrack && halftracks.is_some();
                     if r == 0 || part.points == 0 || (capped && halftracks.as_deref() == Some(&0)) {
+                        continue;
+                    }
+                    if wanted.as_ref().is_some_and(|(id, weapon, rate)| {
+                        *id != share.piece || *weapon != part.weapon || *rate != r
+                    }) {
                         continue;
                     }
                     // The owner's standing order first (14.4x: any points
@@ -311,6 +334,12 @@ impl GameState {
             }
             shares[i].points -= 1;
             absorbed += r;
+            if open {
+                match usual.iter_mut().find(|t| t.piece == id && t.weapon == weapon && t.rate == r) {
+                    Some(t) => t.points += 1,
+                    None => usual.push(super::choice::Take { piece: id.clone(), weapon: weapon.clone(), rate: r, points: 1 }),
+                }
+            }
             taken.push((id.clone(), r));
             match per_piece.iter_mut().find(|(p, ..)| *p == id) {
                 Some((_, n, m)) => {
@@ -323,6 +352,9 @@ impl GameState {
         events.extend(destroyed);
         for (id, n, m) in per_piece {
             self.note_losses_with(&id, n, m, events);
+        }
+        if open {
+            self.losses.ask = ask.map(|a| super::choice::Ask { usual, ..a });
         }
         taken
     }

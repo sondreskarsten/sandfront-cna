@@ -61,6 +61,7 @@ impl GameState {
     /// hand-edited save is an error, never a panic.
     pub fn from_json(json: &str, data: &Data) -> Result<GameState> {
         let mut state: GameState = serde_json::from_str(json).context("parsing the state")?;
+        state.guards_from_points();
         if !state.attachment_tracked {
             state.attach_where_stacked(None);
         }
@@ -226,6 +227,15 @@ impl GameState {
         match &self.pending {
             None | Some(Pending::SetUp { .. }) | Some(Pending::RetreatBeforeAssault { .. })
             | Some(Pending::FleetStrike { .. }) | Some(Pending::HarbourDamage { .. }) => {}
+            Some(Pending::Losses { ask, held }) => {
+                for t in ask.options.iter().chain(&ask.usual) {
+                    ids.piece("the losses", &t.piece)?;
+                    ids.of_side("the losses", &t.piece, ask.side)?;
+                }
+                if matches!(held.pending, Some(Pending::Losses { .. })) {
+                    bail!("a choice of losses holds another");
+                }
+            }
             Some(Pending::PatrolReport { side, exclude, report, .. }) => {
                 ids.hex("the patrol", &report.target)?;
                 for id in exclude {

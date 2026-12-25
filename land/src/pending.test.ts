@@ -12,13 +12,14 @@ const all: Pending[] = [
   { "forced-retreat": { side: "cw", pieces: [], hexes: 2, from: ["C4021"], reason: "assault-result", raw: 3, overrun: false } },
   { "fleet-strike": { side: "axis" } },
   { "harbour-damage": { side: "axis", points: 3, strike: false } },
+  { losses: { ask: { side: "cw", needed: 7 } } },
   { "patrol-report": { side: "axis", count: 2, report } },
   { "patrol-loss": { side: "axis", pieces: [], report } },
 ];
 
 describe("pending", () => {
   it("names every variant", () => {
-    expect(all.map(pendingKind)).toEqual(["set-up", "declare-zoc", "reaction", "sealed", "retreat-before-assault", "forced-retreat", "fleet-strike", "harbour-damage", "patrol-report", "patrol-loss"]);
+    expect(all.map(pendingKind)).toEqual(["set-up", "declare-zoc", "reaction", "sealed", "retreat-before-assault", "forced-retreat", "fleet-strike", "harbour-damage", "losses", "patrol-report", "patrol-loss"]);
     expect(all.map(pendingTitle)).toEqual([
       "Set-up · Axis",
       "ZOC declaration · Commonwealth",
@@ -28,6 +29,7 @@ describe("pending", () => {
       "Forced retreat · Commonwealth",
       "Strike on the fleet · Axis",
       "Damage in Alexandria · Axis",
+      "Losses · Commonwealth",
       "Answer to a patrol · Axis",
       "Loss to a patrol · Axis",
     ]);

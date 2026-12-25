@@ -74,6 +74,12 @@ impl cna_support::run::Host for Native<'_> {
     fn commando_landing(&self, piece: &str, hex: &str) -> Result<f64, String> {
         self.game.commando_landing(piece, hex).map_err(|e| format!("{e:#}"))
     }
+    fn crew_ways(&self, piece: &str, home: Option<&str>, to: &[String]) -> Vec<String> {
+        let home = home.map(|h| HexId::parse(h).expect("a hex of the map"));
+        let goals: Vec<HexId> = to.iter().map(|h| HexId::parse(h).expect("a hex of the map")).collect();
+        let stops = self.game.state.ground_support_reach(self.game.data, &PieceId::from(piece.to_string()), home.as_ref(), &goals);
+        stops.into_iter().map(|h| h.map_or(String::new(), |h| h.to_string())).collect()
+    }
 }
 
 impl Game {
@@ -127,16 +133,33 @@ impl Game {
         Ok(self.state.command()?.action_count())
     }
 
+    pub fn held_order(&self) -> Result<String> {
+        Ok(json!(self.state.held_order().map(|(player, order)| json!({"player": player, "order": order}))).to_string())
+    }
+
     pub fn campaign_roll(&mut self, max: f64) -> Result<f64> {
         self.state.command_mut()?.roll(max)
     }
 
-    pub fn campaign_window(&mut self, start: bool) -> Result<()> {
-        self.state.command_mut()?.window(start)
+    pub fn campaign_window(&mut self, start: bool) -> Result<String> {
+        let flown = !start && self.state.command()?.completes_missions();
+        self.state.command_mut()?.window(start)?;
+        self.missions_flown(flown)
     }
 
-    pub fn campaign_record(&mut self, side: &str, order: &str, raid: bool) -> Result<()> {
-        self.state.record_command(Self::side(side)?, order, raid)
+    /// The Axis's torpedoes go in once the air missions are flown (30.43).
+    fn missions_flown(&mut self, flown: bool) -> Result<String> {
+        let mut events = vec![];
+        if flown {
+            self.state.make_chariot_raid(self.data, &mut events);
+        }
+        Ok(serde_json::to_string(&events)?)
+    }
+
+    pub fn campaign_record(&mut self, side: &str, order: &str, raid: bool) -> Result<String> {
+        let flown = !raid && order == "end" && self.state.command()?.completes_missions();
+        self.state.record_command(Self::side(side)?, order, raid)?;
+        self.missions_flown(flown)
     }
 
     pub fn campaign_save(&self, modules: &str) -> Result<String> {

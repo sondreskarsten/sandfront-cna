@@ -69,7 +69,7 @@ try{
   const arrivals=inspect(fleet)
   assert.ok(arrivals.view.station_options)
   assert.deepEqual(arrivals.rows.map(r=>r.kind),Array(4).fill('merchant'))
-  act(fleet)
+  while(JSON.parse(fleet.view()).support)act(fleet)
   const dock=inspect(fleet)
   const schedule=JSON.parse(readFileSync(new URL('../vendor/cna/data/tables/cw-fleet-schedule.json',import.meta.url))).rows
   assert.equal(dock.rows.length,schedule.length)

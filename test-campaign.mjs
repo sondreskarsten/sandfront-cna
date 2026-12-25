@@ -186,3 +186,122 @@ test('Controlled final-stage fixture includes §64.74 before computing the campa
   }
   restored(fixture)
 })
+test('§§30.43, 40.32 the scramble window follows the last air window, and the torpedoes go in after it',t=>{
+  const g=setup(t)
+  let seen
+  for(let i=0;i<400&&!seen;i++){
+    const v=read(g)
+    if(v.support?.phase==='air'){
+      const s=v.to_act,wing=g.state.air[s]
+      const base=Object.keys(wing.bases).find(h=>/^[A-E]\d{4}$/.test(h)&&wing.squadrons.some(q=>q.base===h&&q.ready&&q.nation!=='x'))
+      const want=s==='axis'?'.scramble.':'.cap.'
+      const send=id=>JSON.parse(g.apply(s,JSON.stringify({campaign:id})))
+      const home=g.state.air.axis.squadrons.map(q=>q.base).find(h=>/^[A-E]\d{4}$/.test(h))
+      send('sector.'+home)
+      const pick=read(g).support.commands.find(o=>o.id.includes(want))
+      if(pick)assert.ok(send(pick.id).ok)
+      const r=JSON.parse(g.apply(s,JSON.stringify({campaign:'end'})))
+      assert.ok(r.ok,JSON.stringify(r))
+      if(s==='cw'){
+        seen=read(g).support?.phase
+        assert.ok(pick,'no Commonwealth patrol over '+home)
+        assert.equal(seen,'scramble')
+        restored(g)
+        assert.equal(JSON.parse(g.save()).sandfront.air.placed,true)
+        assert.ok(JSON.parse(g.apply('axis',JSON.stringify({campaign:'end'}))).ok)
+        assert.notEqual(read(g).support?.phase,'scramble')
+        assert.equal(JSON.parse(g.save()).sandfront.air.placed,undefined)
+      }
+    }else play(g,v)
+  }
+  assert.ok(seen,'no air window')
+})
+test('§§34.82, 35.12 ground support units are counters that follow their planes and can be lost',t=>{
+  const g=setup(t),onMap=h=>/^[A-E]\d{4}$/.test(h),counters=v=>Object.values(v.pieces).filter(p=>p.kind==='ground-support')
+  const crews=air=>['axis','cw'].flatMap(s=>air[s].squadrons.map(q=>({s,...q})))
+  const based=crews(g.state.air).filter(q=>q.qty&&onMap(q.base)),v=read(g)
+  assert.equal(counters(v).length,based.length)
+  for(const q of based)assert.equal(v.pieces[q.crew].location.hex,q.base)
+  assert.ok(crews(g.state.air).every(q=>onMap(q.base)||!q.crew))
+  restored(g)
+
+  // A game saved before the counters keeps each crew with its planes.
+  const old=JSON.parse(g.save())
+  for(const q of [...old.sandfront.air.axis.squadrons,...old.sandfront.air.cw.squadrons])delete q.crew
+  delete old.sandfront.air.crews
+  for(const id of Object.keys(old.pieces))if(id.includes(':sgsu-'))delete old.pieces[id]
+  const before=Game.load(JSON.stringify(old))
+  try{
+    while(read(before).support?.phase!=='convoys')play(before)
+    assert.equal(counters(read(before)).length,0)
+    assert.ok(!read(before).support.commands.some(c=>c.id.startsWith('crew')))
+  }finally{before.free()}
+
+  // A replacement waits one complete game-turn and keeps to the limit (§34.82).
+  const wing=structuredClone(g.state.air),first=wing.axis.squadrons.find(q=>q.crew)
+  delete first.crew
+  const landed=(turn,lost)=>{
+    if(lost)first.crewLost=lost
+    const ctx=g.ctx({side:'axis',phase:'arrivals',turn,stage:1,air:wing})
+    return SandConvoys.options(ctx).map(c=>c.id).filter(id=>id.startsWith('crew.'+first.id+'.')).sort()
+  }
+  const boxes=['crew.'+first.id+'.Tripoli','crew.'+first.id+'.Tunisia']
+  assert.deepEqual(landed(1),boxes)
+  assert.deepEqual(landed(2,1),[])
+  assert.deepEqual(landed(3,1),boxes)
+  for(const q of wing.axis.squadrons)if(!q.crew)q.qty=Math.min(q.qty,1)
+  for(const q of wing.axis.squadrons)if(q.crew)q.qty=1
+  assert.deepEqual(landed(3,1),[])
+
+  let taken=0
+  while(read(g).support?.phase!=='convoy'){
+    const {events}=play(g)
+    for(const e of events.filter(e=>e.captured?.piece.includes(':sgsu-'))){
+      taken++
+      const side=e.captured.piece.startsWith('unit:cw')?'cw':'axis'
+      assert.ok(!read(g).pieces[e.captured.piece]?.location.hex)
+      assert.ok(events.some(x=>x.campaign?.startsWith(e.captured.hex)&&x.campaign.includes('ground support unit')))
+      assert.ok(g.state.air[side].squadrons.some(x=>x.crewLost===1&&!x.crew))
+    }
+  }
+  assert.ok(taken)
+  const side=read(g).to_act,air=structuredClone(g.state.air),force=air[side]
+  const fields=Object.keys(force.bases).filter(h=>onMap(h)&&force.bases[h].capacity)
+  const moved=force.squadrons.filter(q=>q.qty&&q.crew).slice(0,2)
+  for(const q of moved)q.base=fields.find(h=>h!==q.base&&h.slice(0,3)!==q.base.slice(0,3))
+  g.state.air=air
+  g.sync()
+  const from=moved.map(q=>read(g).pieces[q.crew].location.hex)
+  assert.ok(JSON.parse(g.apply(side,JSON.stringify({campaign:'crews'}))).ok)
+  const at=moved.map(q=>read(g).pieces[q.crew])
+  at.forEach((p,i)=>{
+    assert.notEqual(p.location.hex,from[i])
+    assert.ok(p.cp_spent>0&&p.cp_spent<=parseInt(p.cpa))
+  })
+  restored(g)
+})
+test('§15.83 supplies and air support of an assault are settled once when its losses are held for their owner',t=>{
+  const g=setup(t)
+  let seen=0
+  for(let i=0;i<200&&seen<2;i++){
+    const save=g.save(),v=read(g),{pick,events}=play(g,v)
+    if(!events.some(e=>e['losses-due']))continue
+    seen++
+    const old=JSON.parse(save)
+    old.modules.loss_choices=false
+    const at=Game.load(JSON.stringify(old))
+    try{
+      assert.deepEqual(g.state.logistics,JSON.parse(save).sandfront.logistics)
+      restored(g)
+      while(read(g).pending?.losses){
+        const asked=read(g)
+        assert.ok(JSON.parse(g.apply(asked.to_act,'"pass"')).ok)
+      }
+      assert.ok(JSON.parse(at.apply(v.to_act,JSON.stringify(pick.order))).ok)
+      const [held,plain]=[g,at].map(x=>JSON.parse(x.save()))
+      assert.deepEqual(held.sandfront,plain.sandfront)
+      assert.deepEqual(held.pieces,plain.pieces)
+    }finally{at.free()}
+  }
+  assert.equal(seen,2)
+})

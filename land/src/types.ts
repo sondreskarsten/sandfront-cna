@@ -81,7 +81,7 @@ export type Location =
   | { port: string }
   | "eliminated";
 
-export type PieceKind = "combat" | "hq" | "commander" | "supply-unit" | "dummy-supply-unit" | "raider" | "workshop" | "ship" | "blockship";
+export type PieceKind = "combat" | "hq" | "commander" | "supply-unit" | "dummy-supply-unit" | "raider" | "workshop" | "ground-support" | "ship" | "blockship";
 export type Equivalent = "brigade" | "battalion" | "company" | "hq" | "by-unit";
 export type Reserve = "I" | "II";
 
@@ -157,10 +157,28 @@ export type Pending =
   | { "fleet-strike": { side: Side } }
   /** The Axis spreads damage points over the ships in Alexandria harbour (30.46, 32.74). */
   | { "harbour-damage": { side: Side; points: number; strike: boolean } }
+  /** The losing player picks the points that absorb the damage (14.43, 15.83d); the points on offer are his own to see. */
+  | { losses: { ask: { side: Side; needed: number } & Partial<LossOffer> } }
   /** The owner of a patrolled hex says what stands there (16.5x). */
   | { "patrol-report": { side: Side; count: number; exclude?: PieceId[]; report: PatrolReport } }
   /** The owner of a patrolled hex names the unit that loses the point (16.34); `pieces` is his own to see. */
   | { "patrol-loss": { side: Side; pieces?: PieceId[]; report: PatrolReport } };
+
+/** TOE points of one part of a unit, each absorbing `rate`. */
+export interface LossTake {
+  piece: PieceId;
+  weapon?: string;
+  rate: number;
+  points: number;
+}
+
+/** What may absorb a loss: at most `limits` points a unit, at most `halftracks[0]` of the options listed after it. */
+export interface LossOffer {
+  options: LossTake[];
+  limits: Record<PieceId, number>;
+  halftracks?: [number, number[]];
+  usual: LossTake[];
+}
 
 export interface Fire {
   piece: PieceId;
@@ -243,6 +261,8 @@ export type Order =
   | "strike-fleet"
   /** Answers `harbour-damage`: the points on each ship in harbour (30.46, 32.74). */
   | { "spread-harbour-damage": { hits: Record<PieceId, number> } }
+  /** Answers `losses`: the points that go (15.83d). */
+  | { "take-losses": { losses: LossTake[] } }
   /** Answers `patrol-report`: the units told of with their stated strengths, and a dummy tank formation under a battalion's name (16.45, 16.5x). */
   | { "describe-to-patrol": { units: { piece: PieceId; toe: number }[]; dummy?: { piece: PieceId; toe: number } } }
   /** Answers `patrol-loss`: the unit that loses the point (16.34). */
@@ -377,6 +397,7 @@ export type Event =
   /** The Axis's roll for its strikes on the fleet (32.72): its secret, sent to the Axis alone. */
   | { "fleet-strikes-rolled": { strikes: number } }
   /** An Axis strike on the ships in Alexandria (32.73, 32.74): gun points laid per ship, and those sunk. */
+  | { "losses-due": { side: Side; points: number } }
   | { "harbour-damaged": { hits: Record<PieceId, number>; sunk?: PieceId[] } }
   | { "fleet-struck": { column: number; reading: number; damage: number; hits?: Record<PieceId, number>; sunk?: PieceId[] } }
   /** The Axis noted its chariot raid (30.41): its secret, sent to the Axis alone. */

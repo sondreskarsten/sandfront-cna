@@ -23,9 +23,23 @@
    "port": true
   },
   {
+   "id": "acroma",
+   "hex": "C4704",
+   "name": "Acroma",
+   "kind": "village",
+   "port": false
+  },
+  {
    "id": "agedabia",
    "hex": "A2629",
    "name": "Agedabia",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "ain-melfa",
+   "hex": "C1118",
+   "name": "Ain Melfa",
    "kind": "village",
    "port": false
   },
@@ -58,11 +72,67 @@
    "port": false
   },
   {
+   "id": "antelat",
+   "hex": "A3233",
+   "name": "Antelat",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "apollonia",
+   "hex": "B6117",
+   "name": "Apollonia",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "augila",
+   "hex": "B0707",
+   "name": "Augila",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "baltim",
+   "hex": "E4227",
+   "name": "Baltim",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "barce",
+   "hex": "B5504",
+   "name": "Barce",
+   "kind": "village",
+   "port": false
+  },
+  {
    "id": "bardia",
    "hex": "C4321",
    "name": "Bardia",
    "kind": "major-city",
    "port": true
+  },
+  {
+   "id": "beda-fomm",
+   "hex": "A3331",
+   "name": "Beda Fomm",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "belindah",
+   "hex": "A2332",
+   "name": "Belindah",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "ben-gania",
+   "hex": "B3715",
+   "name": "Ben Gania",
+   "kind": "village",
+   "port": false
   },
   {
    "id": "benghazi",
@@ -79,6 +149,48 @@
    "port": false
   },
   {
+   "id": "bilbeis",
+   "hex": "E2632",
+   "name": "Bilbeis",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "bir",
+   "hex": "B3406",
+   "name": "Bir",
+   "kind": "bir",
+   "port": false
+  },
+  {
+   "id": "bir-bu-salama",
+   "hex": "C0812",
+   "name": "Bir Bu Salama",
+   "kind": "bir",
+   "port": false
+  },
+  {
+   "id": "bir-el-esc-scegga",
+   "hex": "C3020",
+   "name": "Bir el esc Scegga",
+   "kind": "bir",
+   "port": false
+  },
+  {
+   "id": "bir-el-gellaz",
+   "hex": "D2909",
+   "name": "Bir el Gellaz",
+   "kind": "bir",
+   "port": false
+  },
+  {
+   "id": "bir-el-ginn",
+   "hex": "A1825",
+   "name": "Bir el Ginn",
+   "kind": "bir",
+   "port": false
+  },
+  {
    "id": "bir-el-gubi",
    "hex": "C4108",
    "name": "Bir el Gubi",
@@ -88,7 +200,49 @@
   {
    "id": "bir-el-menastir",
    "hex": "C4419",
-   "name": "Bir el Menastir",
+   "name": "Menastir",
+   "kind": "feature",
+   "port": false
+  },
+  {
+   "id": "bir-el-qatrani",
+   "hex": "D2903",
+   "name": "Bir el Qatrani",
+   "kind": "bir",
+   "port": false
+  },
+  {
+   "id": "bir-enba",
+   "hex": "C3630",
+   "name": "Bir Enba",
+   "kind": "bir",
+   "port": false
+  },
+  {
+   "id": "bir-es-suera",
+   "hex": "A1622",
+   "name": "Bir es Suera",
+   "kind": "bir",
+   "port": false
+  },
+  {
+   "id": "bir-hacheim",
+   "hex": "C4102",
+   "name": "Bir Hacheim",
+   "kind": "bir",
+   "port": false
+  },
+  {
+   "id": "bir-khadir",
+   "hex": "D2814",
+   "name": "Bir Khadir",
+   "kind": "bir",
+   "port": false
+  },
+  {
+   "id": "bir-khamsa",
+   "hex": "C3029",
+   "name": "Bir Khamsa",
    "kind": "bir",
    "port": false
   },
@@ -97,6 +251,34 @@
    "hex": "C3419",
    "name": "Bir Scheferzen",
    "kind": "bir",
+   "port": false
+  },
+  {
+   "id": "bir-talab",
+   "hex": "D3015",
+   "name": "Bir Talab",
+   "kind": "bir",
+   "port": false
+  },
+  {
+   "id": "bir-tengeder",
+   "hex": "B4223",
+   "name": "Bir Tengeder",
+   "kind": "bir",
+   "port": false
+  },
+  {
+   "id": "bir-victoria",
+   "hex": "E2520",
+   "name": "Bir Victoria",
+   "kind": "bir",
+   "port": false
+  },
+  {
+   "id": "bomba",
+   "hex": "B5331",
+   "name": "Bomba",
+   "kind": "village",
    "port": false
   },
   {
@@ -128,6 +310,41 @@
    "port": false
   },
   {
+   "id": "carcura",
+   "hex": "A3727",
+   "name": "Carcura",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "charing-cross",
+   "hex": "D3612",
+   "name": "Charing Cross",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "charuba",
+   "hex": "B4810",
+   "name": "Charuba",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "chaulan",
+   "hex": "B5518",
+   "name": "Chaulan",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "cyrene",
+   "hex": "B5916",
+   "name": "Cyrene",
+   "kind": "village",
+   "port": false
+  },
+  {
    "id": "dekheila",
    "hex": "E3512",
    "name": "Dekheila",
@@ -140,6 +357,13 @@
    "name": "Derna",
    "kind": "village",
    "port": true
+  },
+  {
+   "id": "el-abiar",
+   "hex": "B4901",
+   "name": "el-Abiar",
+   "kind": "village",
+   "port": false
   },
   {
    "id": "el-adem",
@@ -156,6 +380,13 @@
    "port": false
   },
   {
+   "id": "el-al-eqs",
+   "hex": "C0233",
+   "name": "El Al Eqs",
+   "kind": "oasis",
+   "port": false
+  },
+  {
    "id": "el-al-thed",
    "hex": "C0224",
    "name": "El Al Thed",
@@ -163,9 +394,86 @@
    "port": false
   },
   {
+   "id": "el-alamein",
+   "hex": "E3002",
+   "name": "El Alamein",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "el-berca",
+   "hex": "A4728",
+   "name": "El Berca",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "el-cuasc",
+   "hex": "C3111",
+   "name": "El Cuasc",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "el-daba",
+   "hex": "D3329",
+   "name": "El Daba",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "el-ebia",
+   "hex": "B5610",
+   "name": "El Ebia",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "el-ergh",
+   "hex": "B0712",
+   "name": "El Ergh",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "el-garib",
+   "hex": "B5607",
+   "name": "El Garib",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "el-ghegab",
+   "hex": "B5717",
+   "name": "El Ghegab",
+   "kind": "village",
+   "port": false
+  },
+  {
    "id": "el-grein",
    "hex": "C1715",
    "name": "el Grein",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "el-gtafia",
+   "hex": "A1829",
+   "name": "El Gtafia",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "el-gubba",
+   "hex": "B5919",
+   "name": "El Gubba",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "el-hamia",
+   "hex": "B6012",
+   "name": "El Hamia",
    "kind": "village",
    "port": false
   },
@@ -177,10 +485,52 @@
    "port": false
   },
   {
+   "id": "el-hamra",
+   "hex": "C3125",
+   "name": "El Hamra",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "el-hosaiet",
+   "hex": "A2032",
+   "name": "El Hosaiet",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "el-magrun",
+   "hex": "A3729",
+   "name": "El Magrun",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "el-meseeca",
+   "hex": "C0805",
+   "name": "El Meseeca",
+   "kind": "village",
+   "port": false
+  },
+  {
    "id": "el-qaqa",
    "hex": "C0716",
    "name": "El Qaqa",
    "kind": "oasis",
+   "port": false
+  },
+  {
+   "id": "emr-elvallis",
+   "hex": "C4122",
+   "name": "Emr Elvallis",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "er-regina",
+   "hex": "A4830",
+   "name": "Er Regina",
+   "kind": "village",
    "port": false
   },
   {
@@ -198,9 +548,58 @@
    "port": false
   },
   {
+   "id": "fuka",
+   "hex": "D3323",
+   "name": "Fuka",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "gabr-saleh",
+   "hex": "C3714",
+   "name": "Gabr Saleh",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "galal",
+   "hex": "D3326",
+   "name": "Galal",
+   "kind": "village",
+   "port": false
+  },
+  {
    "id": "gambut",
    "hex": "C4414",
    "name": "Gambut",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "gazala",
+   "hex": "B4933",
+   "name": "Gazala",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "gerawla",
+   "hex": "D3516",
+   "name": "Gerawla",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "ghaza",
+   "hex": "D3328",
+   "name": "Ghaza",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "ghemines",
+   "hex": "A4127",
+   "name": "Ghemines",
    "kind": "village",
    "port": false
   },
@@ -213,16 +612,37 @@
   },
   {
    "id": "giarabub-oasis-north",
-   "hex": "C0918",
+   "hex": "C0919",
    "name": "Giarabub Oasis (north hex)",
    "kind": "oasis",
    "port": false
   },
   {
    "id": "giarabub-oasis-south",
-   "hex": "C0817",
+   "hex": "C0718",
    "name": "Giarabub Oasis (south hex)",
    "kind": "oasis",
+   "port": false
+  },
+  {
+   "id": "giardina",
+   "hex": "A4329",
+   "name": "Giardina",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "giovanni-berta",
+   "hex": "B5920",
+   "name": "Giovanni Berta",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "giuf-el-matar",
+   "hex": "B2602",
+   "name": "Giuf el-Matar",
+   "kind": "village",
    "port": false
   },
   {
@@ -233,10 +653,24 @@
    "port": false
   },
   {
+   "id": "heliopolis",
+   "hex": "E2031",
+   "name": "Heliopolis",
+   "kind": "village",
+   "port": false
+  },
+  {
    "id": "helwan",
    "hex": "E1430",
    "name": "Helwan",
    "kind": "major-city",
+   "port": false
+  },
+  {
+   "id": "idku",
+   "hex": "E3817",
+   "name": "Idku",
+   "kind": "village",
    "port": false
   },
   {
@@ -247,11 +681,39 @@
    "port": false
   },
   {
+   "id": "jebel-hamzi",
+   "hex": "E2024",
+   "name": "Jebel Hamzi",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "kafr-el-douwar",
+   "hex": "E3516",
+   "name": "Kafr el Douwar",
+   "kind": "village",
+   "port": false
+  },
+  {
    "id": "kalafrana",
    "hex": "M0506",
    "name": "Kalafrana",
    "kind": "feature",
    "port": true
+  },
+  {
+   "id": "knightsbridge",
+   "hex": "C4303",
+   "name": "Knightsbridge",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "libyan-omar",
+   "hex": "C3617",
+   "name": "Libyan Omar",
+   "kind": "village",
+   "port": false
   },
   {
    "id": "luqa",
@@ -261,9 +723,79 @@
    "port": false
   },
   {
+   "id": "maaten-baggush",
+   "hex": "D3520",
+   "name": "Maaten Baggush",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "maaten-belclerbat",
+   "hex": "A1520",
+   "name": "Maaten Belclerbat",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "maaten-el-grara",
+   "hex": "B3208",
+   "name": "Maaten el-Grara",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "maaten-groter",
+   "hex": "A1318",
+   "name": "Maaten Groter",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "maddelena",
+   "hex": "B5605",
+   "name": "Maddelena",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "maradah",
+   "hex": "A0817",
+   "name": "Maradah",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "maraua",
+   "hex": "B5410",
+   "name": "Maraua",
+   "kind": "village",
+   "port": false
+  },
+  {
    "id": "marble-arch",
    "hex": "A2109",
    "name": "Marble Arch",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "martuba",
+   "hex": "B5526",
+   "name": "Martuba",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "mechili",
+   "hex": "B4921",
+   "name": "Mechili",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "mena",
+   "hex": "E1728",
+   "name": "Mena",
    "kind": "village",
    "port": false
   },
@@ -275,6 +807,20 @@
    "port": false
   },
   {
+   "id": "mersa-gobes",
+   "hex": "C4716",
+   "name": "Mersa Gobes",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "mersa-lucah",
+   "hex": "C4717",
+   "name": "Mersa Lucah",
+   "kind": "village",
+   "port": false
+  },
+  {
    "id": "mersa-matruh",
    "hex": "D3714",
    "name": "Mersa Matruh",
@@ -282,11 +828,46 @@
    "port": true
   },
   {
+   "id": "minqar-qaim",
+   "hex": "D3115",
+   "name": "Minqar Qaim",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "msus",
+   "hex": "B4004",
+   "name": "Msus",
+   "kind": "village",
+   "port": false
+  },
+  {
    "id": "nofilia",
    "hex": "A2703",
    "name": "Nofilia",
    "kind": "village",
    "port": true
+  },
+  {
+   "id": "qara",
+   "hex": "D1109",
+   "name": "Qara",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "qasara",
+   "hex": "D3517",
+   "name": "Qasara",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "qotifya",
+   "hex": "D3227",
+   "name": "Qotifya",
+   "kind": "village",
+   "port": false
   },
   {
    "id": "ras-el-ali",
@@ -303,6 +884,13 @@
    "port": true
   },
   {
+   "id": "rotunda-segnali",
+   "hex": "B4432",
+   "name": "Rotunda Segnali",
+   "kind": "village",
+   "port": false
+  },
+  {
    "id": "safi",
    "hex": "M0604",
    "name": "Safi",
@@ -310,9 +898,51 @@
    "port": false
   },
   {
+   "id": "saunu",
+   "hex": "B3002",
+   "name": "Saunu",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "sceleidima",
+   "hex": "A3933",
+   "name": "Sceleidima",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "sidi-abd-el-rahman",
+   "hex": "D3232",
+   "name": "Sidi Abd el Rahman",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "sidi-azeiz",
+   "hex": "C4218",
+   "name": "Sidi Azeiz",
+   "kind": "village",
+   "port": false
+  },
+  {
    "id": "sidi-barrani",
    "hex": "C4131",
    "name": "Sidi Barrani",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "sidi-brabrin",
+   "hex": "A4232",
+   "name": "Sidi Brabrin",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "sidi-haneish",
+   "hex": "D3418",
+   "name": "Sidi Haneish",
    "kind": "village",
    "port": false
   },
@@ -324,10 +954,31 @@
    "port": false
   },
   {
+   "id": "sidi-rezegh",
+   "hex": "C4409",
+   "name": "Sidi Rezegh",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "sidi-suleiman",
+   "hex": "C3721",
+   "name": "Sidi Suleiman",
+   "kind": "village",
+   "port": false
+  },
+  {
    "id": "siwa",
    "hex": "C0127",
    "name": "Siwa",
    "kind": "oasis",
+   "port": false
+  },
+  {
+   "id": "sofafi",
+   "hex": "C3427",
+   "name": "Sofafi",
+   "kind": "village",
    "port": false
   },
   {
@@ -352,6 +1003,27 @@
    "port": false
   },
   {
+   "id": "tanta",
+   "hex": "E3027",
+   "name": "Tanta",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "teonis",
+   "hex": "B5407",
+   "name": "Teonis",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "tmimi",
+   "hex": "B5229",
+   "name": "Tmimi",
+   "kind": "village",
+   "port": false
+  },
+  {
    "id": "tobruk",
    "hex": "C4807",
    "name": "Tobruk",
@@ -359,11 +1031,46 @@
    "port": true
   },
   {
+   "id": "tocra",
+   "hex": "B5501",
+   "name": "Tocra",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "tolmeta",
+   "hex": "B5805",
+   "name": "Tolmeta",
+   "kind": "village",
+   "port": false
+  },
+  {
    "id": "valletta",
    "hex": "M0805",
    "name": "Valletta",
    "kind": "feature",
    "port": true
+  },
+  {
+   "id": "wadi-natrun",
+   "hex": "E2418",
+   "name": "Wadi Natrun",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "zagazig",
+   "hex": "E2829",
+   "name": "Zagazig",
+   "kind": "village",
+   "port": false
+  },
+  {
+   "id": "zt-tert",
+   "hex": "B5917",
+   "name": "Zt. Tert",
+   "kind": "village",
+   "port": false
   },
   {
    "id": "zuetina",

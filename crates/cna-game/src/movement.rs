@@ -355,6 +355,13 @@ impl GameState {
                     format!("{}: a tank squadron moves in phase K, with the towing", p.id),
                 ));
             }
+            PieceKind::GroundSupport if matches!(self.pending, Some(Pending::Reaction { .. })) => {}
+            PieceKind::GroundSupport => {
+                return Err(Illegal::new(
+                    "35.12",
+                    format!("{}: a ground support unit moves in the truck convoy phase", p.id),
+                ));
+            }
             PieceKind::Ship => {
                 return Err(Illegal::new(
                     "30.1x",

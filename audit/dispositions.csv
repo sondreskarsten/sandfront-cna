@@ -1,9 +1,9 @@
 file,time,status,disposition,case,note
-air,3:51:55,Missing,open,34,No camels as air cargo.
+air,3:51:55,Missing,not a fault,42.37,A camel unit is refused for airlift; nothing in the rules or the game makes a cargo of camels.
 air,3:52:23,Conflict,not a fault,42.27,The program follows the printed chart.
 air,3:53:51,Conflict,fixed,40.3,A scramble without an enemy in reach stays on the ground and costs nothing.
 air,3:54:10,Conflict,not a fault,40.4,The creator corrects the sign.
-air,3:57:47,Missing,open,37.1,Missions are resolved at once; no shared board of plane types.
+air,3:57:47,Missing,fixed,37.1,
 air,4:03:48,Missing,fixed,45.1,"The log names the types of both sides before a combat; the pairing itself is automatic."
 air,4:12:01,Conflict,not a fault,45.4,The aircraft chart gives 3 and 25.
 air,4:15:01,Conflict,not a fault,45.4,The chart threshold holds; the example gives the same.
@@ -14,7 +14,7 @@ air,4:24:50,Conflict,not a fault,41.9,The creator withdraws the claim.
 air,4:27:17,Missing,fixed,38.33,A crewed squadron at the same field refits planes without a crew at +1.
 air,4:28:14,Missing,fixed,38.35,Captured planes fly for their new owner from the next game-turn.
 air,4:29:08,Missing,outside,38.39,Optional rule.
-air,6:28:46,Conflict,open,54.43,Which convoy stage carries Axis rail freight is not printed.
+air,6:28:46,Conflict,open,54.43,"The print contradicts itself: it names the Convoy Stage but gives the capacity per Operations Stage, and 54.46 does not settle it."
 air,6:30:13,Conflict,fixed,16.11,Headquarters send their own light tanks on patrol.
 air,6:30:41,Missing,fixed,16.16,Patrols cost ammunition and fuel.
 air,6:31:18,Conflict,fixed,3.34,A headquarters without guns or tanks stays as a headquarters.
@@ -34,16 +34,16 @@ air,6:53:04,Missing,outside,,Roles inside a team.
 air,6:57:43,Missing,outside,,Shared editing.
 creator-corrections,4:19:11,Conflict,not a fault,46.0,Same as 4:19:11 in air.
 creator-corrections,4:20:27,Conflict,not a fault,45.4,A remark on history.
-creator-corrections,6:28:39,Conflict,open,54.43,Same as 6:28:46 in air.
+creator-corrections,6:28:39,Conflict,open,54.43,The print contradicts itself; same as 6:28:46 in air.
 land,4:39:56,Conflict,not a fault,4.2,The unit sheet has a battalion.
 land,4:43:23,Missing,fixed,9.33,Five points on the road or track of a hex. Trucks in convoy take half a point for each five (9.29).
 land,4:44:42,Missing,fixed,9.33,A stack goes round a full road at the price of the terrain.
 land,4:53:47,Conflict,not a fault,49.1,The creator corrects the numbers.
 land,4:55:28,Conflict,not a fault,8.37,The chart gives other costs.
-land,5:03:47,Conflict,open,49.18,The order in which fuel is taken is fixed.
+land,5:03:47,Conflict,fixed,49.16,
 land,5:04:02,Conflict,fixed,49.14,Each weapon fills its tanks for its own allowance.
 land,5:06:13,Conflict,not a fault,10.1,The print asks more than one stacking point.
-land,5:12:44,Conflict,open,54.4,Rolling stock is bought at the line.
+land,5:12:44,Conflict,not a fault,54.43,The rolling stock is paid for where it is used. Captured supplies are not told apart from the others.
 land,5:21:00,Missing,fixed,22.6,Tank delivery and mobile repair units.
 land,5:26:09,Conflict,fixed,3.34,Headquarters may place their guns forward.
 land,5:26:28,Conflict,fixed,3.34,A headquarters that loses its guns stays.
@@ -55,20 +55,20 @@ land,6:11:29,Conflict,fixed,15.64,Units of the same largest size share their mor
 land,6:15:45,Conflict,not a fault,15.81,The creator corrects the claim.
 land,6:16:11,Conflict,fixed,15.82,Hexes short count from the hex left and from the attackers.
 land,6:17:24,Conflict,not a fault,50.2,The sum of the example includes headquarters that were not played.
-land,6:17:41,Conflict,open,50.13,The order in which ammunition is taken is fixed.
+land,6:17:41,Conflict,fixed,50.15,
 land,6:17:55,Conflict,not a fault,50.2,The example uses other holdings.
 land,6:18:34,Conflict,fixed,6.24,Attackers earn three points when the defender retreats from its hex.
 land,6:19:31,Conflict,not a fault,15.83,Only the defender adds pinned units.
 land,6:19:41,Conflict,not a fault,15.83,The rounding is as printed.
 land,6:21:15,Conflict,not a fault,15.84,A house rule.
-land,6:21:45,Conflict,open,15.83,The program picks the losses unless an order is set before.
+land,6:21:45,Conflict,fixed,15.83,
 land,6:22:03,Conflict,not a fault,15.84,The example reads the case in another way.
 land,6:24:09,Missing,not a fault,28.14,The camp marker is optional.
-land,6:24:34,Missing,open,28.22,Guards do not fight.
+land,6:24:34,Missing,fixed,28.22,
 land,6:24:43,Conflict,not a fault,28.17,The errata gives one guard for five prisoners.
 land,6:25:00,Missing,fixed,28.24,They return as untrained infantry after four game-turns.
 land,6:25:07,Missing,fixed,28.24,They lose 10% in a stage without water.
-land,6:25:46,Missing,open,28.24,Prisoners may be left in the desert.
+land,6:25:46,Missing,open,28.24,"The print does not say where the deep desert begins, and the case turns on what the captor means to do."
 opening,0:34:15,Missing,outside,,A scenario made by players.
 opening,1:14:41,Missing,outside,,Messages inside a team.
 opening,1:18:00,Conflict,not a fault,60.2,The scenario gives the initiative.
@@ -82,8 +82,8 @@ opening,2:01:54,Conflict,fixed,41.65,Aircraft go to the lanes after the search.
 opening,2:05:55,Conflict,not a fault,52.44,Weekly and hot weather losses are apart.
 opening,2:06:12,Conflict,not a fault,52.44,Weekly and hot weather losses are apart.
 organization,2:16:00,Conflict,not a fault,29.5,Roads cross as printed.
-organization,2:20:30,Conflict,open,48.0,Water is paid at the end of the logistics steps.
-organization,2:23:53,Conflict,open,52.3,Whether B3406 is a bir.
+organization,2:20:30,Conflict,fixed,48.0,
+organization,2:23:53,Conflict,fixed,52.11,
 organization,2:24:16,Conflict,outside,52.3,A house rule.
 organization,2:46:13,Conflict,not a fault,19.3,The chart has an anti-air company.
 organization,2:56:16,Conflict,not a fault,9.31,Only a hex that a set-up overfilled is let be.
@@ -94,13 +94,13 @@ organization,3:11:15,Conflict,not a fault,20.7,The schedule has dates.
 organization,3:19:21,Conflict,not a fault,64.71,As printed.
 organization,3:19:45,Conflict,not a fault,64.72,As printed.
 organization,3:21:50,Conflict,not a fault,64.7,Only equal scores draw.
-organization,3:27:15,Conflict,open,56.32,The stage of coastal shipping is printed in two ways.
+organization,3:27:15,Conflict,not a fault,56.32,The numbered case stands over the outline.
 organization,3:28:01,Missing,fixed,30.5,Commonwealth troops go by sea at coastal shipping.
-organization,3:29:39,Conflict,open,56.32,The stage of coastal shipping is printed in two ways.
+organization,3:29:39,Conflict,not a fault,56.32,The numbered case stands over the outline.
 organization,3:29:58,Conflict,outside,56.3,A house rule.
 organization,3:33:50,Conflict,not a fault,20.72,The errata gives one month.
 organization,3:35:18,Missing,fixed,30.17,Its six anti-air points fire while Axis troops hold Tobruk.
 organization,3:37:12,Conflict,outside,30.17,A variant.
 organization,3:41:20,Missing,fixed,30.39,It fires at ships in its hex and across sea hexsides.
-organization,3:49:12,Conflict,open,30.4,The step in which the raid on Alexandria is resolved.
-organization,3:49:23,Conflict,open,30.44,The program shares the hits among the ships.
+organization,3:49:12,Conflict,fixed,30.43,
+organization,3:49:23,Conflict,fixed,30.46,

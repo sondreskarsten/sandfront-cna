@@ -1702,6 +1702,13 @@ impl<'a> Run<'a> {
             self.truck_orders(s, &mut out);
             self.diversions(s, &mut out)?;
         }
+        if idle && phase == "arrivals" && let Some(air) = &self.x.air {
+            for c in self.crew_arrivals(air) {
+                let Some(run) = c.run else { continue };
+                let run = move |r: &mut Run, _: &mut Sea| r.with_air(|r, air| run(r, air));
+                out.0.insert(c.id.clone(), Choice { id: c.id, title: c.title, detail: c.detail, hex: c.hex, priority: c.priority, section: c.section, piece: c.piece, run: Some(Box::new(run)) });
+            }
+        }
         if !axis && phase == "arrivals" {
             self.returns(&mut out)?;
         }

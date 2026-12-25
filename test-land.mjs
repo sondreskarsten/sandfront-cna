@@ -46,7 +46,7 @@ test('All nine land scenarios initialize, with every shipped default switch on a
   const slugs = JSON.parse(Game.scenarios()).map(s=>s.slug)
   assert.deepEqual(slugs.sort(),Object.keys(expected).sort())
   assert.equal(script.rules_commit,Game.rulesCommit())
-  assert.equal(Object.keys(script.modules).length,38)
+  assert.equal(Object.keys(script.modules).length,39)
   assert.ok(Object.values(script.modules).every(value=>value===true))
   for(const slug of slugs) {
     const g = Game.newGame(slug,7n)

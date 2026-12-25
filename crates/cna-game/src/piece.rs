@@ -79,6 +79,9 @@ pub enum PieceKind {
     /// squadron (22.6, 22.7): no ratings, no stacking points, no ZOC;
     /// moves and tows in phase K.
     Workshop,
+    /// A squadron ground support unit (35.1): no ratings, no stacking
+    /// points, no ZOC; moves in phase H.
+    GroundSupport,
     /// A Commonwealth warship (30.1x): no stacking value, no ZOC, never
     /// affects land movement; stationed each OpStage in phase E.
     Ship,
@@ -253,6 +256,10 @@ pub struct Piece {
     /// The hex this garrison unit takes no stacking space in (9.16).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub garrison_of: Option<HexId>,
+    /// The unit a guard point was taken from (28.22); none for every other
+    /// piece.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guard: Option<PieceId>,
     /// A set-up block that goes into one hex (`together` in cna's
     /// placement): every piece of the block has the same group.
     #[serde(default, skip_serializing_if = "Option::is_none")]

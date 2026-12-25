@@ -232,6 +232,11 @@ pub enum Order {
     /// Answers `Pending::HarbourDamage`: the damage points on each ship in
     /// Alexandria harbour (30.46, 32.74). A pass takes the usual spread.
     SpreadHarbourDamage { hits: BTreeMap<PieceId, u32> },
+    /// Answers `Pending::Losses`: the TOE points that absorb the damage
+    /// (14.43, 15.83d). A pass takes the engine's pick.
+    TakeLosses {
+        losses: Vec<crate::combat::choice::Take>,
+    },
     /// Phase C, the Axis in a campaign game from July 1941, once a game:
     /// it notes secretly a chariot raid on Alexandria, made in the
     /// seventh OpStage after (30.4x).

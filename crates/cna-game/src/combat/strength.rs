@@ -110,6 +110,23 @@ fn per_point(r: Option<&Rating>) -> u32 {
 /// code of the nation.
 pub fn parts(data: &Data, piece: &Piece, game_turn: u8) -> Result<Vec<Part>> {
     let mut out = Vec::new();
+    if piece.guard.is_some() {
+        let rating = |v: i32| Some(Rating { value: Some(v), mark: None, raw: v.to_string() });
+        return Ok(vec![Part {
+            weapon: None,
+            points: piece.toe,
+            class: Class::Infantry,
+            tank: false,
+            flak: false,
+            barrage: None,
+            anti_armour: None,
+            offence: rating(0),
+            defence: rating(1),
+            protection: 0,
+            vulnerability: 0,
+            halftrack: false,
+        }]);
+    }
     let (Some(nation), Some(code)) = (piece.nation, piece.id_code.as_deref()) else {
         return Ok(out);
     };

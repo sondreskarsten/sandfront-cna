@@ -12,7 +12,7 @@ async function source(key){
 const hexes=await source('hexes')
 const places=new Map((await source('places')).map(p=>[p.hex,p]))
 assert.equal(hexes.length,7073)
-assert.equal(places.size,51)
+assert.equal(places.size,152)
 
 const entry=fileURLToPath(new URL('./interiors.js',import.meta.url))
 const {code}=await transform(await readFile(entry,'utf8'),{legalComments:'none',minifyWhitespace:true})
