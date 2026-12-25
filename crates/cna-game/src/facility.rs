@@ -145,7 +145,7 @@ impl GameState {
                 format!("{hex} is in an enemy ZOC: its temporary facility stops"),
             ));
         }
-        if self.weather_at(hex) != Weather::Normal {
+        if self.weather_at(data, hex) != Weather::Normal {
             return Err(Illegal::new(
                 "22.13",
                 format!("a storm at {hex} stops its temporary facility"),
@@ -372,7 +372,7 @@ impl GameState {
                 to: data.map.hex(next).expect("on the map"),
                 hexside,
                 climbs: hexside.is_some_and(|hs| hs.climbs(at, next)),
-                weather: self.weather_at(next),
+                weather: self.weather_at(data, next),
             };
             cost += step_cost(&data.terrain, Mobility::Vehicle, &step).map_err(|p| {
                 Illegal::new(

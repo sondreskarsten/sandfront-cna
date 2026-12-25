@@ -10,3 +10,6 @@ cna-data = { path = "../cna-data" }
 serde.workspace = true
 serde_json.workspace = true
 indexmap = { version = "2", features = ["serde"] }
+
+[dev-dependencies]
+cna-rules = { path = "../cna-rules" }

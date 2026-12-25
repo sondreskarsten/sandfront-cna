@@ -62,7 +62,7 @@ impl GameState {
         if !matches!(self.zoc_at(data, hex, side), Zoc::Clear) {
             return Some(Illegal::new("22.13", format!("{hex} is in an enemy ZOC")));
         }
-        if self.weather_at(hex) != Weather::Normal {
+        if self.weather_at(data, hex) != Weather::Normal {
             return Some(Illegal::new(
                 "22.13",
                 format!("no field repair under a storm at {hex}"),

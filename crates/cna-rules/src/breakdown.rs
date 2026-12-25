@@ -23,7 +23,14 @@ fn value(chart: &Terrain, kind: &str, name: &str) -> f64 {
 pub fn step_points(chart: &Terrain, step: &Step) -> f64 {
     let mode = along(step.hexside, step.weather);
     let to = step.to.terrain;
+    let has = |f| step.hexside.is_some_and(|hs| hs.has(f));
+    // By road through a flooded wadi: still the road's figure (8.41).
+    if mode == Along::Track && has(HexsideFeature::Road) && has(HexsideFeature::Wadi) {
+        return value(chart, "hex", "road");
+    }
+    let halved = if mode == Along::Track { 0.5 } else { 1.0 };
     let hex = match mode {
+        Along::Track if to == Fill::Swamp && has(HexsideFeature::Road) => value(chart, "hex", "clear") / 2.0,
         Along::Road => value(chart, "hex", "road"),
         _ if to == Fill::Swamp => value(chart, "hex", "road"),
         Along::Track => value(chart, "hex", to.name()) / 2.0,
@@ -34,21 +41,21 @@ pub fn step_points(chart: &Terrain, step: &Step) -> f64 {
         (_, Some(hs)) => {
             hs.features
                 .iter()
-                .map(|f| match f {
+                .map(|f| halved * match f {
                     HexsideFeature::Ridge => value(chart, "hexside", "ridge"),
                     HexsideFeature::Slope if step.climbs => value(chart, "hexside", "up-slope"),
                     HexsideFeature::Slope => value(chart, "hexside", "down-slope"),
                     HexsideFeature::Escarpment if step.climbs => {
                         value(chart, "hexside", "up-escarpment")
                     }
-                    HexsideFeature::Escarpment => value(chart, "hexside", "down-escarpment"),
+                    // Footnote 8: a track does not ease the way down.
+                    HexsideFeature::Escarpment => value(chart, "hexside", "down-escarpment") / halved,
                     HexsideFeature::Wadi => value(chart, "hexside", "wadi"),
                     HexsideFeature::MajorRiver => value(chart, "hexside", "major-river"),
                     HexsideFeature::MinorRiver => value(chart, "hexside", "minor-river"),
                     _ => 0.0,
                 })
                 .sum::<f64>()
-                * if mode == Along::Track { 0.5 } else { 1.0 }
         }
     };
     hex + side
@@ -128,6 +135,7 @@ mod tests {
             terrain: fill,
             settlement: None,
             coastal: false,
+            shore: false,
         };
         let (clear, rough) = (hex(Fill::Clear), hex(Fill::Rough));
         let road = Hexside {
