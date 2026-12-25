@@ -5,10 +5,11 @@ use crate::choice::{Choice, take};
 use crate::engineering::battlefield;
 use crate::data::data;
 use crate::fleet::{Air, RaidEntry, Raids};
-use crate::ledger::{Army, Effect, KINDS, Truck};
+use crate::ledger::{Army, Effect, KINDS, Kind, Truck};
 use crate::map::{distance, map};
 use crate::orders::numbers;
 use crate::record::num;
+use crate::routes::Leg;
 use crate::run::{Res, Run, ensure, quantity};
 use crate::view::{Piece, word};
 use cna_data::scenario::Side;
@@ -19,7 +20,7 @@ type Order = Choice<Raids>;
 type Deed = Box<dyn FnOnce(&mut Run) -> Res<()>>;
 
 const LAYFORCE: &str = "unit:cw:a";
-const PATROLS: [&str; 5] = ["pipe", "field", "planes", "dump", "convoy"];
+const PATROLS: [&str; 6] = ["pipe", "field", "planes", "dump", "convoy", "ambush"];
 
 fn month(turn: f64) -> f64 {
     ((turn + 1.) / 4.).floor()
@@ -57,6 +58,17 @@ struct Plan {
     priority: f64,
     key: Option<String>,
     run: Deed,
+    /// What entering the hex of the target costs, and whether the patrol
+    /// may be spotted there (§§27.41, 27.42).
+    entry: f64,
+    watched: bool,
+}
+
+/// Where a convoy is halted, and by which patrol (§27.59).
+pub(crate) struct Ambush {
+    pub leg: Leg,
+    raider: String,
+    home: String,
 }
 
 fn mark(r: &Run, s: &mut Raids, p: &str, h: &str, kind: &str) {
@@ -101,7 +113,8 @@ impl<'a> Run<'a> {
         if guarded {
             let check = self.roll()? + self.roll()?;
             self.emit(format!("{h} · guard roll {} vs {} raw defence (§27.55).", num(check), num(guard)));
-            if check <= guard {
+            // Table 27.91 stands over the case text: an equal total passes.
+            if check < guard {
                 self.lose_patrol(p, h);
                 return Ok(());
             }
@@ -157,6 +170,152 @@ impl<'a> Run<'a> {
         Ok(())
     }
 
+    /// The week's record of supplies drawn, opened afresh each game-turn.
+    fn open_week(&self, s: &mut Raids) {
+        if s.week.get() != Some(&self.w.turn) {
+            s.week.set(self.w.turn);
+            s.drew.set(vec![]);
+            s.drank.set(vec![]);
+        }
+    }
+    fn had(&self, s: &Raids, list: &crate::record::Opt<Vec<String>>, id: &str) -> bool {
+        s.week.get() == Some(&self.w.turn) && list.list().iter().any(|x| x == id)
+    }
+    fn patrol_issue(&self, h: &str) -> bool {
+        self.has_dump(h) && self.stocked(h, Kind::Ammo) >= 1. && self.stocked(h, Kind::Fuel) >= 2.
+    }
+    fn patrol_water(&self, h: &str) -> bool {
+        matches!(map().settlement(h), Some("oasis" | "bir")) || self.has_dump(h) && self.stocked(h, Kind::Water) >= 1.
+    }
+    /// §27.35. One ammunition and two fuel points a week from a friendly
+    /// dump, and water from there, an oasis or a bir.
+    fn provision(&mut self, s: &mut Raids, id: &str, h: &str) -> Res<()> {
+        self.open_week(s);
+        let (fed, wet) = (self.had(s, &s.drew, id), self.had(s, &s.drank, id));
+        if !wet && self.patrol_water(h) {
+            s.drank.or_set(Vec::new).push(id.into());
+        }
+        if !fed && self.patrol_issue(h) {
+            self.draw_from(h, Kind::Ammo, 1.)?;
+            self.draw_from(h, Kind::Fuel, 2.)?;
+            s.drew.or_set(Vec::new).push(id.into());
+            s.waits.or_set(Vec::new).retain(|x| x != id);
+            self.emit(format!("{h} · {id} draws the supplies of the week (§27.35)."));
+        }
+        Ok(())
+    }
+    /// The close of the game-turn: a patrol draws what its hex offers, one
+    /// without water is lost, and one without its fuel waits for it.
+    pub fn close_patrols(&mut self) -> Res<()> {
+        if self.w.stage != 3. {
+            return Ok(());
+        }
+        let own: Vec<(String, String)> = self.v.pieces.values().filter(|p| p.kind == "raider" && p.side == self.side)
+            .filter_map(|p| Some((p.id.clone(), p.hex().filter(|h| battlefield(h))?.to_owned()))).collect();
+        let mut raids = self.x.raids.take().unwrap_or_default();
+        let s = Arc::make_mut(&mut raids);
+        self.open_week(s);
+        for (id, h) in own {
+            self.provision(s, &id, &h)?;
+            if !self.had(s, &s.drank, &id) {
+                self.effect("lose-raider", &id, 2.);
+                self.emit(format!("{h} · {id} drew no water this game-turn and is eliminated (§27.35)."));
+                s.waits.or_set(Vec::new).retain(|x| *x != id);
+                s.watch.or_set(Vec::new).retain(|x| *x != id);
+            } else if !self.had(s, &s.drew, &id) && !s.waits.list().contains(&id) {
+                s.waits.or_set(Vec::new).push(id);
+            }
+        }
+        self.x.raids = Some(raids);
+        Ok(())
+    }
+    /// Orders that cost no CP: the draw of the week, and lying in wait for
+    /// convoys (§27.59). The owner decides on an interception beforehand.
+    fn patrol_orders(&self, s: &Raids, p: &Piece, h: &str, out: &mut Vec<Order>) {
+        let (id, at, name) = (p.id.clone(), h.to_owned(), name_of(p));
+        let fuel = !self.had(s, &s.drew, &p.id) && self.patrol_issue(h);
+        if fuel || !self.had(s, &s.drank, &p.id) && self.patrol_water(h) {
+            let what = if fuel { "1 ammunition, 2 fuel and water for the game-turn" } else { "Water for the game-turn" };
+            let (id, at) = (id.clone(), at.clone());
+            out.push(Order::new(format!("{id}.draw"), format!("{name} · draw supplies"), format!("{h} · {what} · §27.35"),
+                move |r, s| r.provision(s, &id, &at)).hex(h).priority(10.).piece(&p.id));
+        }
+        if s.waits.list().contains(&p.id) {
+            return;
+        }
+        let order = if s.watch.list().contains(&p.id) {
+            Order::new(format!("{id}.stop"), format!("{name} · stop lying in wait"), format!("{h} · no CP · §27.59"), move |_, s| {
+                s.watch.or_set(Vec::new).retain(|x| *x != id);
+                Ok(())
+            })
+        } else {
+            Order::new(format!("{id}.wait"), format!("{name} · lie in wait for convoys"),
+                format!("{h} · halts the first unescorted convoy that passes within 4 CP in its owner's truck convoy phase · 5 CP · §27.59"), move |_, s| {
+                    s.watch.or_set(Vec::new).push(id);
+                    Ok(())
+                })
+        };
+        out.push(order.hex(h).priority(-4.).piece(&p.id));
+    }
+    /// §27.59. The first hex on a convoy's way where a patrol that lies in
+    /// wait halts it. A patrol spotted on its way in halts nothing.
+    pub(crate) fn waylaid(&mut self, path: &[Leg]) -> Res<Option<Ambush>> {
+        let Some(s) = self.x.raids.clone().filter(|s| !s.watch.list().is_empty()) else { return Ok(None) };
+        let Some(from) = path.first() else { return Ok(None) };
+        let enemy = self.side.other();
+        let patrols: Vec<(String, String)> = self.v.pieces.values().filter(|p| p.kind == "raider" && p.side == enemy && s.watch.list().contains(&p.id)
+                && !s.waits.list().contains(&p.id) && !self.raided(&s, p, &from.hex, "convoy"))
+            .filter_map(|p| Some((p.id.clone(), p.hex()?.to_owned()))).collect();
+        let mut gone: Vec<String> = vec![];
+        for leg in &path[1..] {
+            if city(&leg.hex) || self.host.raid_guard(&leg.hex, self.side)? >= 0. {
+                continue;
+            }
+            for (id, home) in &patrols {
+                if gone.contains(id) {
+                    continue;
+                }
+                let way = self.host.raider_way(id, &leg.hex)?;
+                if !(0. ..=4.).contains(&way) || self.busy_patrol(id)? {
+                    continue;
+                }
+                if home != &leg.hex && self.host.raider_watched(id, &leg.hex)? && self.roll()? == 6. {
+                    self.effect("lose-raider", id, 1.);
+                    self.emit(format!("{} · {id} is spotted and eliminated (§27.43).", leg.hex));
+                    gone.push(id.clone());
+                    continue;
+                }
+                return Ok(Some(Ambush { leg: leg.clone(), raider: id.clone(), home: home.clone() }));
+            }
+        }
+        Ok(None)
+    }
+    /// Whether a patrol has halted a convoy already this stage.
+    fn busy_patrol(&self, id: &str) -> Res<bool> {
+        Ok(self.x.raids.as_deref().is_some_and(|s| s.stage.get() == Some(&self.step())
+            && s.used.list().iter().any(|x| x.piece == id && x.kind == "ambush")))
+    }
+    /// The raid on a halted convoy, five CP for both, after which the
+    /// patrol goes back where it lay (§§27.58, 27.59).
+    pub(crate) fn ambushed(&mut self, truck: &str, a: &Ambush) -> Res<()> {
+        let h = &a.leg.hex;
+        if let Ok(t) = self.truck_mut(truck) {
+            let most = data().load(&t.class).cpa_convoy;
+            t.cp = t.cp.max(most.min(t.cp + 5.));
+        }
+        self.host.effect(Effect { hex: Some(h.clone()), ..Effect::piece("intercept", &a.raider, 1.) });
+        let mut raids = self.x.raids.take().unwrap_or_default();
+        mark(self, Arc::make_mut(&mut raids), &a.raider, h, "ambush");
+        self.x.raids = Some(raids);
+        let die = self.roll()?;
+        let lost = if charts().raids.convoy.success.contains(&die) { self.raid_truck(self.side, truck) } else { 0. };
+        self.emit(format!("{h} · {} halts a convoy · roll {} · {} truck points lost with cargo (§27.59).", a.raider, num(die), num(lost)));
+        if a.home != *h {
+            self.host.effect(Effect { hex: Some(a.home.clone()), ..Effect::piece("raider-back", &a.raider, 1.) });
+        }
+        Ok(())
+    }
+
     fn rested_sas(&self, s: &Raids) -> bool {
         let Some(&previous) = s.sas.get() else { return true };
         self.step() - previous >= charts().raids.sas_rest && month(self.w.turn) != month((previous / 3.).ceil())
@@ -186,11 +345,14 @@ impl<'a> Run<'a> {
         for p in v.pieces.values() {
             let sas = commandos(p);
             let Some(h) = p.hex().filter(|h| p.side == self.side && battlefield(h) && (sas || p.kind == "raider")) else { continue };
+            if !sas {
+                self.patrol_orders(s, p, h, &mut out);
+            }
             if !self.host.raid_allowed(&p.id, if sas { 3. } else { 5. })? {
                 continue;
             }
             for plan in if sas { self.sas_plans(s, &air, h)? } else { self.patrol_plans(s, &air, p, h)? } {
-                if !self.host.raid_allowed(&p.id, plan.cp)? {
+                if !self.host.raid_allowed(&p.id, plan.entry + plan.cp)? {
                     continue;
                 }
                 out.push(order(p, plan));
@@ -296,7 +458,7 @@ impl<'a> Run<'a> {
         let at = h.to_owned();
         Ok(vec![Plan {
             kind: "sas", hex: h.into(), label: "Raid grounded aircraft".into(), info: "SAS · up to 50% of each model".into(),
-            cp: charts().raids.sas_cp, priority: 9., key: None, run: Box::new(move |r| r.raid_sas(enemy, &at)),
+            cp: charts().raids.sas_cp, priority: 9., key: None, entry: 0., watched: false, run: Box::new(move |r| r.raid_sas(enemy, &at)),
         }])
     }
     fn patrol_plans(&self, s: &Raids, air: &Air, p: &Piece, h: &str) -> Res<Vec<Plan>> {
@@ -309,16 +471,22 @@ impl<'a> Run<'a> {
             {
                 continue;
             }
+            let (entry, watched) = if target == h { (0., false) } else {
+                (self.host.raider_way(&p.id, &target)?, self.host.raider_watched(&p.id, &target)?)
+            };
+            if entry < 0. {
+                continue;
+            }
             let guard = self.host.raid_guard(&target, enemy)?;
             let info = if guard < 0. {
                 "Unguarded · 1–2 destroys 10%".into()
             } else {
-                format!("Guards · exceed {} on two dice or lose patrol", num(guard))
+                format!("Guards · roll {} or more on two dice or lose patrol", num(guard))
             };
             let (party, at) = (Party::new(p), target.clone());
             out.push(Plan {
                 kind: "dump", hex: target, label: "Raid suspected dump".into(), info, cp: rules.dump.cp,
-                priority: if guard > 6. { 0. } else { 4. }, key: None, run: Box::new(move |r| r.raid_dump(&party, enemy, &at, guard)),
+                priority: if guard > 6. { 0. } else { 4. }, key: None, entry, watched, run: Box::new(move |r| r.raid_dump(&party, enemy, &at, guard)),
             });
         }
         if city(h) || self.host.raid_guard(h, enemy)? >= 0. {
@@ -328,7 +496,7 @@ impl<'a> Run<'a> {
             let at = h.to_owned();
             out.push(Plan {
                 kind: "pipe", hex: h.into(), label: "Cut water pipeline".into(), info: "1–4 destroys the pipe".into(), cp: rules.pipe.cp,
-                priority: 7., key: None, run: Box::new(move |r| {
+                priority: 7., key: None, entry: 0., watched: false, run: Box::new(move |r| {
                     let die = r.roll()?;
                     let cut = charts().raids.pipe.success.contains(&die) && r.break_pipe(enemy, &at, true);
                     r.emit(format!("{at} · pipeline roll {} · {} (§27.52).", num(die), if cut { "water line cut" } else { "no damage" }));
@@ -343,7 +511,7 @@ impl<'a> Run<'a> {
                 let at = h.to_owned();
                 out.push(Plan {
                     kind: "field", hex: h.into(), label: "Sabotage airfield".into(), info: "1–2 reduces capacity by one".into(),
-                    cp: rules.field.cp, priority: 6., key: None, run: Box::new(move |r| r.raid_field(enemy, &at)),
+                    cp: rules.field.cp, priority: 6., key: None, entry: 0., watched: false, run: Box::new(move |r| r.raid_field(enemy, &at)),
                 });
             }
             for m in target.models.iter().filter(|_| !self.raided(s, p, h, "planes")) {
@@ -351,13 +519,13 @@ impl<'a> Run<'a> {
                 let (party, at) = (Party::new(p), h.to_owned());
                 out.push(Plan {
                     kind: "planes", hex: h.into(), label: format!("Raid {} first", m.name), info: info.into(), cp: rules.planes.cp,
-                    priority: 5., key: Some(num(model)), run: Box::new(move |r| r.raid_planes(&party, enemy, &at, model)),
+                    priority: 5., key: Some(num(model)), entry: 0., watched: false, run: Box::new(move |r| r.raid_planes(&party, enemy, &at, model)),
                 });
                 if field {
                     let (party, at) = (Party::new(p), h.to_owned());
                     out.push(Plan {
                         kind: "both", hex: h.into(), label: format!("Airfield + {}", m.name), info: format!("Runway first · {info}"),
-                        cp: rules.field.cp + rules.planes.cp, priority: 8., key: Some(num(model)), run: Box::new(move |r| {
+                        cp: rules.field.cp + rules.planes.cp, priority: 8., key: Some(num(model)), entry: 0., watched: false, run: Box::new(move |r| {
                             r.raid_field(enemy, &at)?;
                             r.raid_planes(&party, enemy, &at, model)
                         }),
@@ -375,7 +543,7 @@ impl<'a> Run<'a> {
             out.push(Plan {
                 kind: "convoy", hex: h.into(), label: format!("Raid {} trucks", t.class),
                 info: format!("{} · {cargo} · 1–2 destroys one truck point", t.id), cp: rules.convoy.cp, priority: 3.,
-                key: Some(t.id.clone()), run: Box::new(move |r| {
+                key: Some(t.id.clone()), entry: 0., watched: false, run: Box::new(move |r| {
                     let die = r.roll()?;
                     let lost = if charts().raids.convoy.success.contains(&die) { r.raid_truck(enemy, &id) } else { 0. };
                     r.emit(format!("{at} · convoy roll {} · {} truck points lost with cargo (§27.58).", num(die), num(lost)));
@@ -399,17 +567,29 @@ fn name_of(p: &Piece) -> &str {
 }
 
 fn order(p: &Piece, plan: Plan) -> Order {
-    let Plan { kind, hex, label, info, cp, priority, key, run } = plan;
+    let Plan { kind, hex, label, info, cp, priority, key, run, entry, watched } = plan;
     let id = [Some(p.id.as_str()), Some(kind), Some(&hex), key.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(".");
     let title = format!("{} · {label}", name_of(p));
-    let (piece, h, said) = (p.id.clone(), hex.clone(), title.clone());
-    Order::new(id, title, format!("{hex} · {} CP · {info}", num(cp)), move |r, s| {
+    let (piece, h, said, party) = (p.id.clone(), hex.clone(), title.clone(), Party::new(p));
+    let inside = p.hex() == Some(&hex);
+    Order::new(id, title, format!("{hex} · {} CP · {info}", num(cp + entry)), move |r, s| {
+        if !inside {
+            r.host.effect(Effect { hex: Some(h.clone()), ..Effect::piece("raider-enter", &piece, 1.) });
+            if watched {
+                let die = r.roll()?;
+                r.emit(format!("{h} · spotting roll {} (§27.41).", num(die)));
+                if die == 6. {
+                    r.lose_patrol(&party, &h);
+                    return Ok(());
+                }
+            }
+        }
         r.effect("raid", &piece, cp);
         let kinds = if kind == "both" { vec!["field", "planes"] } else { vec![kind] };
         for kind in kinds {
             mark(r, s, &piece, &h, kind);
         }
-        r.emit(format!("{said} at {h} · {} CP.", num(cp)));
+        r.emit(format!("{said} at {h} · {} CP.", num(cp + entry)));
         run(r)
     }).hex(&hex).priority(priority).piece(&p.id)
 }
@@ -431,5 +611,8 @@ pub fn validate_raids(r: &Raids) -> Res<()> {
             ensure(seen.insert((&x.piece, &x.kind, if x.kind == "pipe" { "" } else { &x.hex })), "Duplicate patrol entry")?;
         }
     }
+    let once = |list: &[String]| list.iter().collect::<HashSet<_>>().len() == list.len() && list.iter().all(|x| !x.is_empty() && x.len() <= 160);
+    ensure((r.week.is_none() || time(r.week.get()) && r.week.num() <= 111.)
+        && [&r.drew, &r.drank, &r.waits, &r.watch].into_iter().all(|x| once(x.list())), "Invalid patrol supplies")?;
     Ok(())
 }

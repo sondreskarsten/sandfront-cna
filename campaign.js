@@ -125,6 +125,8 @@ function bind(Native,map){
       raids:s.raids,training:s.training,works:s.works,air:s.air,logistics:s.logistics,convoys:s.convoys,production:s.production,...this.current,...custom,
       airLandable(id,h,drop){return self.raw.airLandable(id,h,!!drop)},
       raidAllowed(id,cp){return self.raw.raidAllowed(id,cp)},
+      raiderWay(id,h){return self.raw.raiderWay(id,h)},
+      raiderWatched(id,h){return self.raw.raiderWatched(id,h)},
       raidGuard(h,side){return self.raw.raidGuard(h,side)},
       seaLandable(id,h){return self.raw.seaLandable(id,h)},
       commandoLanding(id,h){return self.raw.commandoLanding(id,h)},

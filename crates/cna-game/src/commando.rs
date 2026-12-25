@@ -19,7 +19,20 @@ const SAS: &str = "unit:cw:sas";
 /// the full game-turn of 27.73, and the unit starts a fourth there (27.72).
 const BERTHED: u8 = 4;
 
+/// Its CPA beside an LRDG unit (27.88).
+pub(crate) const SAS_CPA_WITH_LRDG: u32 = 30;
+
 impl GameState {
+    /// The SAS Brigade in one hex with an LRDG unit, on foot (27.81, 27.88).
+    pub(crate) fn escorted_sas(&self, p: &Piece) -> bool {
+        self.combined
+            && p.id.as_str() == SAS
+            && p.motorised == 0
+            && p.hex().is_some_and(|h| {
+                self.pieces_at(h).iter().any(|q| q.kind == PieceKind::Raider && q.side == p.side)
+            })
+    }
+
     fn commando_ship(&self, at: &HexId) -> Option<PieceId> {
         self.fleet
             .iter()
@@ -172,6 +185,64 @@ mod tests {
         state.resolve_support(&data, &format!(r#"[{{"kind":"return-commandos","piece":"{id}","amount":1}}]"#)).unwrap();
         assert!(state.pieces[&id].hex().is_some_and(|h| ALEXANDRIA.contains(&h.as_str())));
         assert!(state.commando_ship(&to).is_none());
+    }
+
+    #[test]
+    fn the_sas_ride_with_a_patrol_at_a_cpa_of_thirty_and_raid_beyond_it_27_81_27_86_27_88() {
+        let (data, mut state, layforce, to) = off_shore(19);
+        let sas = PieceId::from(SAS.to_string());
+        let mut brigade = state.pieces[&layforce].clone();
+        brigade.id = sas.clone();
+        state.pieces.insert(sas.clone(), brigade);
+        state.player_a = Some(Side::Cw);
+        let patrol = crate::raiders::tests::raider(&mut state, &to);
+        for id in [&sas, &patrol] {
+            let p = state.pieces.get_mut(id).unwrap();
+            p.location = Location::Hex(to.clone());
+            p.cp_spent = Cp::ZERO;
+            p.motorised = 0;
+        }
+        state.pieces.get_mut(&sas).unwrap().toe = 1;
+        state.support.immobile.clear();
+        assert_eq!(state.cpa(&state.pieces[&sas]), Some(SAS_CPA_WITH_LRDG));
+        let out = data
+            .map
+            .neighbours(&to)
+            .into_iter()
+            .find(|h| state.pieces_at(h).is_empty() && state.raid_entry(&data, &patrol, &to, h, false).is_ok())
+            .unwrap();
+        state.command.as_mut().unwrap().queue.clear();
+        let order = crate::order::Order::Move { pieces: vec![patrol.clone(), sas.clone()], path: vec![out.clone()], assault: false, fuel_from: None };
+        state.apply(&data, Side::Cw, order).unwrap();
+        assert_eq!(state.pieces[&sas].hex(), Some(&out));
+        assert_eq!(state.pieces[&patrol].hex(), Some(&out));
+        state.pieces.get_mut(&patrol).unwrap().location = Location::Hex(to);
+        let own = state.cpa(&state.pieces[&sas]).unwrap();
+        assert!(own < SAS_CPA_WITH_LRDG);
+        state.pieces.get_mut(&sas).unwrap().cp_spent = Cp::whole(own);
+        assert!(state.raid_allowed(&data, &sas, Cp::whole(3)));
+    }
+
+    #[test]
+    fn a_patrol_halts_a_convoy_within_four_cp_for_five_and_goes_back_27_59() {
+        let (data, mut state, _, far) = off_shore(19);
+        let id = crate::raiders::tests::raider(&mut state, &far);
+        let near = data.map.neighbours(&far).into_iter().find(|h| state.raider_way(&data, &id, h).is_some()).unwrap();
+        let way = state.raider_way(&data, &id, &near).unwrap();
+        assert!(way > Cp::ZERO && way <= Cp::whole(4), "{way:?}");
+        assert_eq!(state.raider_way(&data, &id, &far), Some(Cp::ZERO));
+        let order = |kind: &str, to: &HexId| format!(r#"[{{"kind":"{kind}","piece":"{id}","hex":"{to}","amount":1}}]"#);
+        state.resolve_support(&data, &order("intercept", &near)).unwrap();
+        assert_eq!(state.pieces[&id].hex(), Some(&near));
+        assert_eq!(state.pieces[&id].cp_spent, Cp::whole(5));
+        assert!(!state.pieces[&id].hidden);
+        state.resolve_support(&data, &order("raider-back", &far)).unwrap();
+        assert_eq!(state.pieces[&id].hex(), Some(&far));
+        assert!(state.pieces[&id].hidden);
+        state.pieces.get_mut(&id).unwrap().cp_spent = Cp::whole(48);
+        assert!(state.resolve_support(&data, &order("intercept", &near)).is_err());
+        state.resolve_support(&data, &format!(r#"[{{"kind":"lose-raider","piece":"{id}","amount":2}}]"#)).unwrap();
+        assert_eq!(state.pieces[&id].location, Location::Eliminated);
     }
 
     #[test]

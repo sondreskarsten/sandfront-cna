@@ -19,6 +19,7 @@ function position(dice=[1],cp=50){
   c.air=SandAir.create(c)
   return c
 }
+const raids=c=>raid.options(c).filter(o=>!/\.(draw|wait|stop)$/.test(o.id))
 const offers=(c,kind)=>raid.options(c).filter(o=>o.id.includes('.'+kind+'.'))
 function take(c,kind){
   const options=offers(c,kind)
@@ -55,7 +56,7 @@ test('Both raider sides pay 5 CP, can reveal adjacent dummies and cannot repeat 
     assert.deepEqual(c.raids,before)
     raid.act(c,real.id)
     assert.deepEqual(enemy.dumps.C4415,{ammo:9,fuel:45,water:0,stores:90})
-    assert.deepEqual(c.effects,[{kind:'raid',piece:patrol,amount:5}])
+    assert.deepEqual(c.effects,[{kind:'raider-enter',piece:patrol,amount:1,hex:'C4415'},{kind:'raid',piece:patrol,amount:5}])
     assert.throws(()=>raid.act(c,real.id))
     raid.act(c,fake.id)
     assert.equal(enemy.dummies.length,0)
@@ -66,13 +67,49 @@ test('Both raider sides pay 5 CP, can reveal adjacent dummies and cannot repeat 
   }
 })
 
-test('A guard roll must exceed raw defence. A surviving patrol still risks elimination on a six',()=>{
-  for(const [dice,dead,damaged] of [[[3,4],true,false],[[4,4,6],true,false],[[5,4,1],false,true]]){
+test('§§27.41, 27.42 a patrol that enters a watched hex to raid may be spotted before the raid',()=>{
+  const c=position([6])
+  c.logistics.axis.dumps.C4415=stock()
+  c.raiderWay=()=>1.5
+  c.raiderWatched=()=>true
+  assert.ok(offers(c,'dump')[0].detail.includes('6.5 CP'))
+  take(c,'dump')
+  assert.deepEqual(c.effects.map(e=>e.kind),['raider-enter','lose-raider'])
+  assert.equal(c.logistics.axis.dumps.C4415.fuel,50)
+})
+
+test('§27.35 a patrol draws once a game-turn, waits when it could not, and is lost without water',()=>{
+  const c=position()
+  const close=turn=>{c.turn=turn;c.stage=3;SandConvoys.closeStage(c)}
+  c.convoys=SandConvoys.create(c)
+  c.logistics.cw.dumps[h]={ammo:3,fuel:5,water:2,stores:0}
+  raid.act(c,patrol+'.draw')
+  assert.deepEqual([c.logistics.cw.dumps[h].ammo,c.logistics.cw.dumps[h].fuel],[2,3])
+  assert.ok(!raid.options(c).some(o=>o.id===patrol+'.draw'))
+  close(1)
+  assert.deepEqual([c.raids.waits||[],c.effects],[[],[]])
+  c.logistics.cw.dumps[h].fuel=1
+  close(2)
+  assert.deepEqual(c.raids.waits,[patrol])
+  assert.deepEqual(c.effects,[])
+  c.turn=3
+  c.logistics.cw.dumps[h].fuel=4
+  raid.act(c,patrol+'.draw')
+  assert.deepEqual(c.raids.waits,[])
+  c.logistics.cw.dumps={}
+  c.view.pieces[patrol].location.hex='C4415'
+  close(4)
+  assert.deepEqual(c.effects,[{kind:'lose-raider',piece:patrol,amount:2}])
+  assert.ok(raid.validate(c.raids))
+})
+
+test('A guard roll must reach raw defence. A surviving patrol still risks elimination on a six',()=>{
+  for(const [dice,dead,damaged] of [[[3,3],true,false],[[3,4,1],false,true],[[4,4,6],true,false],[[5,4,1],false,true]]){
     const c=position(dice)
     field(c)
     c.raidGuard=()=>7
     c.logistics.axis.dumps[h]=stock()
-    assert.equal(raid.options(c).length,1)
+    assert.equal(raids(c).length,1)
     take(c,'dump')
     assert.equal(c.effects[0].kind,'raid')
     assert.equal(c.effects.some(e=>e.kind==='lose-raider'),dead)
@@ -92,7 +129,7 @@ test('Airfield and plane attacks are ordered, spend 10 CP and restrict further r
   assert.equal(first.qty,12)
   assert.equal(second.qty,before-3)
   assert.equal(a.losses,3)
-  assert.equal(raid.options(c).length,0)
+  assert.equal(raids(c).length,0)
   c.stage++
   assert.equal(offers(c,'field').length,0)
   assert.equal(offers(c,'planes').length,2)
@@ -119,7 +156,7 @@ test('Landing strips allow aircraft sabotage only, flying boats are immune and m
   c.view.pieces[patrol].location.hex=second.base=tobruk
   a.bases[tobruk]={...a.bases[h],hex:tobruk}
   c.logistics.axis.dumps[tobruk]=stock()
-  assert.equal(raid.options(c).length,0)
+  assert.equal(raids(c).length,0)
   c.view.pending={choice:'test'}
   assert.throws(()=>raid.act(c,'anything'))
   assert.deepEqual(c.effects,[])

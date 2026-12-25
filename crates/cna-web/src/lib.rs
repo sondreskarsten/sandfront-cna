@@ -43,6 +43,10 @@ extern "C" {
     #[wasm_bindgen(method, catch)]
     fn raider(this: &SupplyHost, piece: &str, cp: f64) -> Result<bool, JsValue>;
     #[wasm_bindgen(method, catch)]
+    fn way(this: &SupplyHost, piece: &str, hex: &str) -> Result<f64, JsValue>;
+    #[wasm_bindgen(method, catch)]
+    fn watched(this: &SupplyHost, piece: &str, hex: &str) -> Result<bool, JsValue>;
+    #[wasm_bindgen(method, catch)]
     fn guard(this: &SupplyHost, hex: &str, side: &str) -> Result<f64, JsValue>;
     #[wasm_bindgen(method, catch)]
     fn seaborne(this: &SupplyHost, piece: &str, hex: &str) -> Result<f64, JsValue>;
@@ -71,6 +75,12 @@ impl supply::Page for SupplyHost {
     }
     fn raider(&self, piece: &str, cp: f64) -> Result<bool, String> {
         SupplyHost::raider(self, piece, cp).map_err(|e| format!("{e:?}"))
+    }
+    fn way(&self, piece: &str, hex: &str) -> Result<f64, String> {
+        SupplyHost::way(self, piece, hex).map_err(|e| format!("{e:?}"))
+    }
+    fn watched(&self, piece: &str, hex: &str) -> Result<bool, String> {
+        SupplyHost::watched(self, piece, hex).map_err(|e| format!("{e:?}"))
     }
     fn guard(&self, hex: &str, side: &str) -> Result<f64, String> {
         SupplyHost::guard(self, hex, side).map_err(|e| format!("{e:?}"))
@@ -102,7 +112,11 @@ impl Game {
     #[wasm_bindgen(js_name=worksAllowed)]
     pub fn works_allowed(&self,hex:&str,side:&str)->Result<bool,JsError>{self.0.works_allowed(hex,side).map_err(js)}
     #[wasm_bindgen(js_name=raidAllowed)]
-    pub fn raid_allowed(&self,id:&str,cp:u32)->bool{self.0.raid_allowed(id,cp)}
+    pub fn raid_allowed(&self,id:&str,cp:f64)->bool{self.0.raid_allowed(id,cp)}
+    #[wasm_bindgen(js_name=raiderWay)]
+    pub fn raider_way(&self,id:&str,h:&str)->Result<f64,JsError>{self.0.raider_way(id,h).map_err(js)}
+    #[wasm_bindgen(js_name=raiderWatched)]
+    pub fn raider_watched(&self,id:&str,h:&str)->Result<bool,JsError>{self.0.raider_watched(id,h).map_err(js)}
     #[wasm_bindgen(js_name=raidGuard)]
     pub fn raid_guard(&self,h:&str,side:&str)->Result<i32,JsError>{self.0.raid_guard(h,side).map_err(js)}
     #[wasm_bindgen(js_name=seaLandable)]

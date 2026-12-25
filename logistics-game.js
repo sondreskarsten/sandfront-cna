@@ -14,7 +14,7 @@
     production:['scenario',...parts],
     training:['roster','closed','arrivals_axis','arrivals_cw'],
     works:[],
-    raids:['sas','stage','used','turn','fields']
+    raids:['sas','stage','used','turn','fields','week','drew','drank','waits','watch']
   }
   const records=Object.keys(fields)
   const reads=new Set(['options','summary','validate','available','builders','worksBuilders','worksOptions','repairAllowed',
@@ -54,6 +54,8 @@
     allowed:(h,side)=>c.worksAllowed?.(h,side),
     landable:(id,h,drop)=>!!c.airLandable(id,h,drop),
     raider:(id,cp)=>!!c.raidAllowed?.(id,cp),
+    way:(id,h)=>c.raiderWay?.(id,h)??0,
+    watched:(id,h)=>!!c.raiderWatched?.(id,h),
     guard:(h,side)=>c.raidGuard(h,side),
     seaborne:(id,h)=>c.seaLandable?.(id,h)??-1,
     ashore:(id,h)=>c.commandoLanding?.(id,h)??-1

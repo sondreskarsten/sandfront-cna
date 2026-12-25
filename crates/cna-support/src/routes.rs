@@ -2,6 +2,7 @@
 use crate::data::data;
 use crate::ledger::{KINDS, Kind, Lot, Plot, Stock, Transit, Truck, Wreck};
 use crate::map::{Edge, feature::*, map, on_map};
+use crate::raids::Ambush;
 use crate::record::num;
 use crate::run::{Res, Run, ensure};
 use crate::view::{Piece, Weather};
@@ -49,6 +50,17 @@ impl Plans {
     fn at(&self, n: usize) -> Leg {
         let q = &self.nodes[n];
         Leg { hex: map().ids[q.hex].clone(), cp: q.cp, bp: q.bp, storm: q.storm }
+    }
+    /// The way to a hex, from the start.
+    pub fn way(&self, h: usize) -> Vec<Leg> {
+        let mut out = vec![];
+        let mut at = self.best.get(&h).copied();
+        while let Some(n) = at {
+            out.push(self.at(n));
+            at = self.nodes[n].prev;
+        }
+        out.reverse();
+        out
     }
     pub fn legs(&self) -> impl Iterator<Item = Leg> {
         self.best.values().map(|&n| self.at(n))
@@ -666,6 +678,18 @@ impl<'a> Run<'a> {
             *self.truck_mut(&dest)?.cargo.slot(k) = job.n;
         }
         let (from, to) = (&job.from, &job.to);
+        let caught = if job.stages != 0. { None } else { self.ambush_on(from, to, &class)? };
+        let (cut, back, halted);
+        let (job, to) = match &caught {
+            Some(a) => {
+                cut = Job { leg: a.leg.clone(), keep: true, cp: job.cp - job.leg.cp + a.leg.cp, ..job.clone() };
+                back = job.count * ((job.leg.cp / 5.).ceil() - (a.leg.cp / 5.).ceil());
+                halted = a.leg.hex.clone();
+                self.refuel(&dest, back)?;
+                (&cut, &halted)
+            }
+            None => (job, to),
+        };
         let t = self.truck_mut(&dest)?;
         if job.stages != 0. {
             let mut q = Transit::default();
@@ -703,7 +727,23 @@ impl<'a> Run<'a> {
         let load = job.kind.map_or(String::new(), |k| format!(", {} {k}", num(delivered.unwrap())));
         self.emit(format!("{from} → {to} · {} {class} trucks{load}, {} CP, {} fuel, {} water.",
             num(job.count - lost), num(job.cp), num(job.cost), num(job.water)));
+        if let Some(a) = &caught {
+            self.ambushed(&dest, a)?;
+        }
         Ok(None)
+    }
+    fn ambush_on(&mut self, from: &str, to: &str, class: &str) -> Res<Option<Ambush>> {
+        if self.x.raids.as_deref().is_none_or(|s| s.watch.list().is_empty()) {
+            return Ok(None);
+        }
+        let way = self.reach_draft(from, class).and_then(|p| Some(p.way(map().id(to)?))).unwrap_or_default();
+        self.waylaid(&way)
+    }
+    /// The fuel a convoy halted on its way has left.
+    fn refuel(&mut self, id: &str, n: f64) -> Res<()> {
+        let t = self.truck_mut(id)?;
+        t.fuel = (t.fuel + n).min(t.count * data().load(&t.class).fuel_capacity);
+        Ok(())
     }
     pub fn manual_quote(&self, t: &Truck, plan: &Plot, leg: &Leg) -> Option<Quote> {
         let row = data().load(&t.class);
@@ -754,6 +794,24 @@ impl<'a> Run<'a> {
         })
     }
     pub fn send_manual(&mut self, id: &str, q: &Quote) -> Res<(String, f64)> {
+        let t = self.truck(id)?;
+        let (class, prior) = (t.class.clone(), t.drive.num());
+        let Some(a) = self.ambush_on(&q.from, &q.to, &class)? else { return self.send(id, q) };
+        // §27.59. Halted short of its goal, the convoy keeps what it carries.
+        let spent = |leg: f64| self.blocks(prior, leg) * data().load(&class).fuel_rate * q.count;
+        let back = spent(q.leg.cp) - spent(a.leg.cp);
+        let short = Quote {
+            to: a.leg.hex.clone(), leg: a.leg.clone(), unload: false,
+            cp: q.cp - q.leg.cp + a.leg.cp - if q.unload { 2. } else { 0. }, ..q.clone()
+        };
+        let out = self.send(id, &short)?;
+        if out.1 != 0. {
+            self.refuel(&out.0, back)?;
+            self.ambushed(&out.0, &a)?;
+        }
+        Ok(out)
+    }
+    fn send(&mut self, id: &str, q: &Quote) -> Res<(String, f64)> {
         let now = self.status();
         let m = self.split(id, q.count)?;
         self.draw_from(&q.from, Kind::Fuel, q.fuel_at_source)?;
@@ -814,7 +872,9 @@ impl<'a> Run<'a> {
             return Ok(None);
         }
         q.cp += 4.;
-        let (truck, arrived) = if commit { self.send_manual(id, &q)? } else { (id.into(), count) };
+        // Trucks with replacements aboard drive on: a patrol that met a
+        // convoy of them would be lost (§27.58).
+        let (truck, arrived) = if commit { self.send(id, &q)? } else { (id.into(), count) };
         Ok(Some(Hop { cp: q.cp, cost: q.cost, water: q.water, count, to: to.into(), from: q.from, truck, arrived, stages: 0. }))
     }
 

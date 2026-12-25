@@ -335,7 +335,7 @@
       const leaving=v.withdrawals_due||{};
       for(const p of mine.filter(p=>leaving[p.id] && p.attached_to && !leaving[p.attached_to] && !rear.includes(at(p))).slice(0,2))
         check('detach-'+p.id,'Detach '+name(p.id)+' to withdraw',{detach:{piece:p.id}},9);
-      for(const raid of (v.raids||[]).slice(0,5))
+      for(const raid of (v.raids||[]).filter(r=>!r.id.endsWith('.stop')).slice(0,5))
         add('raid-'+raid.id,raid.title+' · '+raid.detail,{raid:raid.id},raid.priority??1)
       if(phase==='organisation'){
         for(const [i,o] of (v.parent_shifts||[]).slice(0,2).entries())

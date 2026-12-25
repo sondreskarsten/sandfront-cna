@@ -400,6 +400,33 @@ test('Manual truck orders draft a split, a precise cargo and a legal path to an 
   assert.equal(L.available(c,'C4020','water'),7)
   assert.equal(c.logistics.axis.trucks.reduce((n,x)=>n+x.count,0),4)
 })
+test('§27.59 a patrol that lies in wait halts a convoy on its way, which keeps the rest of its load',()=>{
+  const lay=(die,way)=>{
+    const patrol={id:'unit:cw:lrdg-1',name:'LRDG',kind:'raider',side:'cw',toe:0,location:{hex:'C4021'},nation:'cw'}
+    const c=mock([patrol],[die]),s=c.logistics.axis
+    L.deposit(c,'C4020',{stores:300,fuel:60,water:8,trucks:{medium:4}})
+    Object.assign(c,{raids:{watch:[patrol.id]},raidGuard:()=>-1,raiderWay:(id,h)=>way(h),raiderWatched:()=>false,raidAllowed:()=>true})
+    c.phase='convoy';L.begin(c)
+    const t=s.trucks[0]
+    choose(c,'plot-'+t.id);choose(c,'cargo-stores');choose(c,'step-C4021');choose(c,'step-C4121');choose(c,'dispatch-route')
+    assert.ok(L.validate(c.logistics))
+    return [c,s,t]
+  }
+  const [free,,gone]=lay(1,()=>-1)
+  assert.equal(gone.hex,'C4121')
+  assert.deepEqual(free.changes,[])
+  const [c,,t]=lay(1,h=>h==='C4021'?0:-1)
+  const [missed,,whole]=lay(6,h=>h==='C4021'?0:-1)
+  assert.equal(t.hex,'C4021')
+  assert.deepEqual(c.changes.map(e=>[e.kind,e.piece,e.hex]),[['intercept','unit:cw:lrdg-1','C4021']])
+  assert.ok(t.count<4&&t.cargo.stores<whole.cargo.stores&&t.cargo.stores>0)
+  assert.ok(t.cp>=5)
+  assert.ok(t.fuel/t.count>=gone.fuel/gone.count)
+  assert.equal(L.available(c,'C4121','stores'),0)
+  assert.equal(whole.hex,'C4021')
+  assert.equal(whole.count,4)
+  assert.equal(missed.raids.used.length,1)
+})
 test('Retained cargo stays on board until a later leg and cannot be relayed that stage',()=>{
   const c=mock([]),s=c.logistics.axis
   const d=L.deposit(c,'C4020',{ammo:50,fuel:5,water:5,trucks:{medium:1}})

@@ -57,6 +57,8 @@ export class Game {
     preview(side: string, order_json: string): string;
     raidAllowed(id: string, cp: number): boolean;
     raidGuard(h: string, side: string): number;
+    raiderWatched(id: string, h: string): boolean;
+    raiderWay(id: string, h: string): number;
     /**
      * The hexes a stack of `side`'s (`pieces_json`, a JSON array of
      * piece ids) can end a move of `purpose` (`move`, `react`,
@@ -139,6 +141,8 @@ export interface InitOutput {
     readonly game_preview: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly game_raidAllowed: (a: number, b: number, c: number, d: number) => number;
     readonly game_raidGuard: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly game_raiderWatched: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly game_raiderWay: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly game_reachable: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly game_resolveSupport: (a: number, b: number, c: number) => [number, number, number, number];
     readonly game_rulesCommit: () => [number, number];

@@ -140,6 +140,9 @@ impl GameState {
         if piece.kind == PieceKind::Raider {
             return Some(crate::raiders::RAIDER_CPA);
         }
+        if self.escorted_sas(piece) {
+            return Some(crate::commando::SAS_CPA_WITH_LRDG);
+        }
         if piece.kind.is_supply() {
             return (self.modules.abstract_supply && piece.motorised > 0 && !piece.flown)
                 .then_some(15);
@@ -247,6 +250,9 @@ impl GameState {
     pub(crate) fn mobility(&self, data: &Data, piece: &Piece) -> Mobility {
         // A raider moves as a recce vehicle (27.32).
         if piece.kind == PieceKind::Raider {
+            return Mobility::Recce;
+        }
+        if self.escorted_sas(piece) {
             return Mobility::Recce;
         }
         if self.base_cpa(piece).is_none_or(|c| c <= 10) {
@@ -508,6 +514,14 @@ impl GameState {
         Ok(plan)
     }
 
+    /// Whether the stack is desert raiders, or an LRDG with the SAS Brigade
+    /// it escorts out of sight (27.32, 27.88).
+    pub(crate) fn on_patrol(&self, pieces: &[PieceId]) -> bool {
+        let raider = |id: &PieceId| self.pieces[id].kind == PieceKind::Raider;
+        pieces.iter().any(raider)
+            && pieces.iter().all(|id| raider(id) || self.escorted_sas(&self.pieces[id]))
+    }
+
     /// The fixed facts about a stack a plan for `purpose` prices.
     pub(crate) fn mover(&self, data: &Data, pieces: &[PieceId], purpose: Purpose) -> Mover {
         // Raiders need not stop in enemy ZOC (27.32), at the risk of
@@ -519,13 +533,11 @@ impl GameState {
             && pieces
                 .iter()
                 .all(|id| self.pieces[id].kind == PieceKind::Commander))
-            || pieces
-                .iter()
-                .all(|id| self.pieces[id].kind == PieceKind::Raider);
+            || self.on_patrol(pieces);
         Mover {
             voluntary: matches!(purpose, Purpose::Move | Purpose::React),
             side: self.pieces[&pieces[0]].side,
-            combat: pieces.iter().any(|id| self.is_combatant(&self.pieces[id])),
+            combat: !free_of_zoc && pieces.iter().any(|id| self.is_combatant(&self.pieces[id])),
             // A stack in contact or engaged breaks off before it moves
             // (8.6x). Contact only exists in an enemy ZOC; an engaged
             // unit need not be in one, so this is the pieces' state, not
@@ -633,6 +645,9 @@ impl GameState {
         };
         if self.combined && mover.voluntary {
             for id in &mover.pieces {
+                if self.support.immobile.contains(id) && self.pieces[id].kind == PieceKind::Raider {
+                    return Err(Illegal::new("27.35",format!("{id} waits for one ammunition and two fuel points from a friendly dump.")));
+                }
                 if self.support.immobile.contains(id) {
                     return Err(Illegal::new("52.5",format!("{id} cannot move while out of water or pinned.")));
                 }
@@ -679,9 +694,10 @@ impl GameState {
         id: &PieceId,
         at: &HexId,
         to: &HexId,
+        raiding: bool,
     ) -> Result<Cp, Illegal> {
         let mut mover = self.mover(data, std::slice::from_ref(id), Purpose::Move);
-        mover.raiding = true;
+        mover.raiding = raiding;
         Ok(self.step_into(data, &mover, at, to, false)?.0)
     }
 
@@ -932,7 +948,7 @@ impl GameState {
         if plan.break_off && !plan.steps.is_empty() {
             self.pay_break_off(pieces, false, &mut events);
         }
-        let combat = pieces.iter().any(|id| self.is_combatant(&self.pieces[id]));
+        let combat = !self.on_patrol(pieces) && pieces.iter().any(|id| self.is_combatant(&self.pieces[id]));
         let mut at = from.clone();
         let mut reaction = None;
         let last = plan.steps.last().map(|(h, _)| h.clone());

@@ -214,7 +214,7 @@ fn convoys(r: &mut Run, name: &str, args: &Args) -> Res<String> {
         "finish" => done(r.with_sea(|r, s| r.finish_sea(s))),
         "closeStage" => done(r.with_sea(|r, s| {
             r.recover_ports(s);
-            Ok(())
+            r.close_patrols()
         })),
         "options" => Ok(list(r.sea_orders(&*sea(r)?)?)),
         "act" => done(r.act_sea(args.text(0))),

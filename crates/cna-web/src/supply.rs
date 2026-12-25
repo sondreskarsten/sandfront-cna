@@ -19,6 +19,8 @@ pub trait Page {
     fn allowed(&self, hex: &str, side: &str) -> Result<Option<bool>, String>;
     fn landable(&self, piece: &str, hex: &str, drop: bool) -> Result<bool, String>;
     fn raider(&self, piece: &str, cp: f64) -> Result<bool, String>;
+    fn way(&self, piece: &str, hex: &str) -> Result<f64, String>;
+    fn watched(&self, piece: &str, hex: &str) -> Result<bool, String>;
     fn guard(&self, hex: &str, side: &str) -> Result<f64, String>;
     fn seaborne(&self, piece: &str, hex: &str) -> Result<f64, String>;
     fn ashore(&self, piece: &str, hex: &str) -> Result<f64, String>;
@@ -108,6 +110,12 @@ impl Host for Remote<'_> {
     }
     fn raid_allowed(&self, piece: &str, cp: f64) -> Result<bool, String> {
         self.0.raider(piece, cp)
+    }
+    fn raider_way(&self, piece: &str, hex: &str) -> Result<f64, String> {
+        self.0.way(piece, hex)
+    }
+    fn raider_watched(&self, piece: &str, hex: &str) -> Result<bool, String> {
+        self.0.watched(piece, hex)
     }
     fn raid_guard(&self, hex: &str, side: Side) -> Result<f64, String> {
         self.0.guard(hex, &side.to_string())
