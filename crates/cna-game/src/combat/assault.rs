@@ -3325,6 +3325,32 @@ mod tests {
     }
 
     #[test]
+    fn a_must_attack_retreat_goes_three_hexes_without_doubling_back_10_36() {
+        let data = graziani();
+        let (mut state, before) = under_a_declared_zoc(&data);
+        assign_nothing(&data, &mut state);
+        let start = hex("C4021");
+        let ways = state
+            .reachable(&data, Side::Cw, &before, Purpose::ForcedRetreat)
+            .unwrap();
+        assert!(!ways.is_empty());
+        for w in &ways {
+            assert_eq!(w.path.len(), 3, "{:?}", w.path);
+            for (h, n) in w.path.iter().zip(1..) {
+                assert_eq!(GameState::distance(&data, &start, h, 3), n);
+            }
+        }
+        let mut back = way_out(&data, &state, &before);
+        back.insert(1, start.clone());
+        back.insert(2, back[0].clone());
+        let err = state
+            .apply(&data, Side::Cw, Order::Retreat { path: back })
+            .unwrap_err();
+        assert_eq!(err.case, "10.36");
+        assert!(err.reason.contains("doubling back"), "{}", err.reason);
+    }
+
+    #[test]
     fn a_must_attack_stack_with_a_way_out_may_not_pass_and_surrender() {
         // 10.36: the whole unit surrenders only when the route is forced
         // into enemy ZOC; while a full retreat exists, Pass is refused

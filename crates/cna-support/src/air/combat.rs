@@ -93,7 +93,7 @@ struct Ace {
     dive: bool,
 }
 
-/// Anti-air points of the San Giorgio, which Axis troops in Tobruk man (§30.17).
+/// Anti-air points of the San Giorgio, until enemy engineers remove it (§30.17).
 const SAN_GIORGIO: f64 = 6.;
 
 #[derive(PartialEq, Clone, Copy)]
@@ -583,7 +583,7 @@ impl<'a> Run<'a> {
             } else { 0. };
             if enemy == Side::Cw {
                 points += self.warships(h).iter().fold(0., |n, s| n + s.aa);
-            } else if !units.is_empty() && self.v.pieces.values().any(|p| p.kind == "blockship" && p.hex() == Some(h)) {
+            } else if self.v.pieces.values().any(|p| p.kind == "blockship" && p.hex() == Some(h)) {
                 points += SAN_GIORGIO;
             }
             let mut heavy = 0.;

@@ -234,7 +234,7 @@ impl GameState {
                 continue
             }
             ensure!(e.piece.as_ref().is_some_and(|id|self.pieces.contains_key(id)), "bad campaign target");
-            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"lose-raider"|"weapon"|"ship"|"replacement"|"anti-tank-guns"|"motorise"|"airlift"|"airdrop"|"sealift"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"),"unknown effect");
+            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"lose-raider"|"weapon"|"ship"|"replacement"|"anti-tank-guns"|"motorise"|"airlift"|"airdrop"|"sealift"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"|"wreck"),"unknown effect");
         }
         let mut events=Vec::new();
         for e in effects {
@@ -367,6 +367,10 @@ impl GameState {
                 "lose-raider"=>{
                     ensure!(self.pieces[&id].kind==PieceKind::Raider,"Not a raider");
                     self.lose_raider(&id);
+                }
+                "wreck"=>{
+                    ensure!(self.pieces[&id].kind==PieceKind::Blockship,"Not a wreck");
+                    self.remove_blockship(&id,&mut events);
                 }
                 "surrender"=>{
                     let p=&self.pieces[&id];
