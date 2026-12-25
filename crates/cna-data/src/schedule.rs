@@ -23,6 +23,9 @@ pub struct Row {
     pub at: GameTime,
     pub kind: Kind,
     pub units: Vec<UnitId>,
+    /// Where it lands when the print names another place than its side's
+    /// (20.14).
+    pub place: Option<String>,
     pub trucks: Option<Trucks>,
     /// Units printed "HQ": the counter alone, without its sheet (R-154).
     #[serde(default)]
