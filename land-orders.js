@@ -142,6 +142,15 @@
     const add=(id,description,order,priority=0)=>entries.push({id,description,order,priority});
     const valid=order=>!parse(game.preview(side,encode(order))).illegal;
     const check=(id,text,order,priority=0)=>{if(valid(order)) add(id,text,order,priority)};
+    // No unit ends its movement in a hex over the stacking limit (9.14, 9.31).
+    function fits(order,hex){
+      const trial=game.fork?game.fork():game.constructor.load(game.save());
+      try{
+        if(parse(trial.apply(side,encode(order))).illegal) return false;
+        trial.apply(side==='axis'?'cw':'axis',encode('pass')); // the enemy may react first
+        return !parse(trial.preview(side,encode('end-segment'))).illegal?.reason.startsWith(hex);
+      } finally {trial.free()}
+    }
     const pass=(text='Finish this phase',priority=0)=>add('pass',text,'pass',priority);
     const name=id=>label(v.pieces[id])==='?'?id:label(v.pieces[id]);
     function setup(){
@@ -304,7 +313,7 @@
         const ranked=[], alone=react && p.kind==='ground-support' && !mine.some(x=>x.kind==='combat' && at(x)===h);
         for(const r of options){
           const due=leaving[p.id] && !react && !withdraw;
-          if(!r.path.length || r.hex===h || friendly.has(r.hex) && !(due && rear.includes(r.hex))) continue;
+          if(!r.path.length || r.hex===h || friendly.has(r.hex) && !excess && !(due && rear.includes(r.hex))) continue;
           if(purpose==='move' && r.may_be_interrupted && r.path.some(x=>friendly.has(x))) continue;
           if(!withdraw && !excess && r.dp>3) continue;
           if(due){ranked.push({r,rating:20+nearest(h,rear)-nearest(r.hex,rear)-r.dp*3});continue}
@@ -320,6 +329,7 @@
         for(const {r,rating} of ranked.slice(0,4)){
           const order={[purpose]:{pieces:ids,path:r.path}};
           if((react || withdraw) && r.fuel && !valid(order)) continue;
+          if(purpose==='move' && !fits(order,r.hex)) continue;
           const desc=name(p.id)+' '+h+' → '+r.hex+' '+r.cp+' CP'+(r.dp?' +'+r.dp+' DP':'')+
             (r.fuel?' '+r.fuel+' fuel':'')+(r.ends_in_zoc?' ZOC':'')+(r.may_be_interrupted?' interruptible':'');
           add(purpose+'-'+asked+'-'+r.hex,desc,order,alone ? 5 : (auto || rail) && rating>0 && (contact(h)>1 || leaving[p.id]) ? 4+rating/100 : -2);
@@ -359,8 +369,8 @@
       }
       for(const o of v.substitute_options||[]){
         for(const by of o.candidates.slice(0,3)) if(by!==o.by)
-          add('substitute-'+o.piece+'-'+by,'Withdraw '+name(by)+' in place of '+name(o.piece),{'substitute-withdrawal':{piece:o.piece,by}},o.by?-1:7);
-        if(o.by) add('substitute-'+o.piece,'Withdraw '+name(o.piece)+' after all',{'substitute-withdrawal':{piece:o.piece}},-1);
+          add('substitute-'+o.piece+'-'+by,'Withdraw '+name(by)+' in place of '+name(o.piece),{'substitute-withdrawal':{piece:o.piece,by}},o.by?-2:7);
+        if(o.by) add('substitute-'+o.piece,'Withdraw '+name(o.piece)+' after all',{'substitute-withdrawal':{piece:o.piece}},-2);
       }
       const leaving=v.withdrawals_due||{};
       for(const p of mine.filter(p=>leaving[p.id] && p.attached_to && !leaving[p.attached_to] && !rear.includes(at(p))).slice(0,2))
