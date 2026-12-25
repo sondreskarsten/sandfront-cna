@@ -53,6 +53,9 @@ const SURRENDER_LEVEL: i32 = -17;
 /// Losing this share of committed TOE points costs 3 DP (15.86).
 const DISORGANISING_PCT: u32 = 30;
 const DISORGANISING_DP: u32 = 3;
+/// The loss at which defenders with parenthesised ratings alone, swept
+/// by three times their raw points, are captured to the last (15.18).
+const SWEPT_PCT: u8 = 20;
 
 /// The parts `points` of a piece's TOE draw on, in order.
 fn allocated(parts: &[Part], points: u32) -> Vec<(Part, u32)> {
@@ -599,39 +602,127 @@ impl GameState {
         })
     }
 
-    /// Adjusted morale for a side (15.6x): the largest unit's basic
-    /// morale plus the Morale Modifier Table roll at its cohesion, and
-    /// Rommel's bonus where he shares the hex (17.28).
-    fn adjusted_morale(&mut self, data: &Data, ids: &[PieceId], events: &mut Vec<Event>) -> i32 {
-        let Some(lead) = ids
+    /// The units whose morale and cohesion stand for a side: the largest
+    /// (15.63, 6.27), a formation by its HQ.
+    fn largest_units(&self, data: &Data, ids: &[PieceId]) -> Vec<PieceId> {
+        let sizes: Vec<(usize, PieceId)> = ids
             .iter()
-            .max_by_key(|id| match self.pieces[*id].equivalent {
-                Some(Equivalent::Brigade) => 3,
-                Some(Equivalent::Battalion) => 2,
-                Some(Equivalent::Company) => 1,
-                _ => 0,
+            .filter_map(|id| {
+                let p = &self.pieces[id];
+                let lead = p.hex().and_then(|h| self.top_formation(p, h));
+                Some((self.size_rank(data, id)?, lead.unwrap_or(p).id.clone()))
             })
-            .cloned()
-        else {
-            return 0;
+            .collect();
+        let most = sizes.iter().map(|(rank, _)| *rank).max();
+        let mut lead: Vec<PieceId> = Vec::new();
+        for (rank, id) in sizes {
+            if Some(rank) == most && !lead.contains(&id) {
+                lead.push(id);
+            }
+        }
+        lead
+    }
+
+    /// Adjusted morale for a side (15.6x), or none where the Morale
+    /// Modifier Table has it surrender (17.25): the basic morale of the
+    /// largest unit, or the average of several (15.64), plus the roll at
+    /// their cohesion (6.27), between -3 and +3 (17.23), and Rommel's
+    /// bonus where he shares the hex (17.28). A side of basic morale +1
+    /// or better reads a surrender as -4, unless its cohesion is -11 or
+    /// worse or the enemy has three times its `own` raw points (17.26).
+    fn adjusted_morale(
+        &mut self,
+        data: &Data,
+        ids: &[PieceId],
+        own: u32,
+        enemy: u32,
+        events: &mut Vec<Event>,
+    ) -> Option<i32> {
+        let leads = self.largest_units(data, ids);
+        let Some(lead) = leads.first() else {
+            return Some(0);
         };
-        let p = &self.pieces[&lead];
-        let basic = p.morale.unwrap_or(0);
-        let level = p.cohesion.level;
+        let average = |of: &dyn Fn(&Piece) -> i32| {
+            let n = leads.len() as i32;
+            let sum: i32 = leads.iter().map(|id| of(&self.pieces[id])).sum();
+            (2 * sum + n).div_euclid(2 * n)
+        };
+        let basic = average(&|p| p.morale.unwrap_or(0));
+        let level = average(&|p| p.cohesion.level);
         let reading = self.rng.two_dice_sequential();
         events.push(Event::DieRolled {
             purpose: format!("morale of {lead}"),
             value: reading,
         });
-        // A `surrender` cell reads as the worst modifier: the automatic
-        // surrender of 15.88 is the −17 threshold above.
         let modifier = match lookup(&data.morale, level, reading) {
-            MoraleLookup::Modifier(m) => m.parse::<i32>().unwrap_or(-4),
+            MoraleLookup::Modifier(m) => match m.parse::<i32>() {
+                Ok(m) => m,
+                Err(_) if basic >= 1 && level > -11 && enemy < 3 * own => -4,
+                Err(_) => return None,
+            },
             // The printed gap at −4, reading 56, is −2 (R-024).
             MoraleLookup::Gap if level.clamp(-17, 8) == -4 && reading == 56 => -2,
             MoraleLookup::Gap | MoraleLookup::Overlap(_) => 0,
         };
-        basic + modifier + self.rommel_morale_bonus(data, ids)
+        Some((basic + modifier).clamp(-3, 3) + self.rommel_morale_bonus(data, ids))
+    }
+
+    /// Units surrender to `captor`, whose stack in `hex` takes the
+    /// prisoners and the equipment (15.88, 17.25, 28.12).
+    fn surrender_all(
+        &mut self,
+        data: &Data,
+        pieces: Vec<PieceId>,
+        captor: Side,
+        hex: &HexId,
+        events: &mut Vec<Event>,
+    ) {
+        let prisoners = self.prisoner_points(data, &pieces);
+        let spoils = self.spoils(data, &pieces);
+        for id in &pieces {
+            self.surrender(id, events);
+        }
+        events.push(Event::Surrendered { pieces });
+        self.capture_prisoners(data, captor, hex, prisoners, events);
+        self.capture_spoils(captor, hex, spoils, events);
+    }
+
+    /// `side`'s combat units and HQs in a hex: what surrenders there.
+    fn garrison(&self, hex: &HexId, side: Side) -> Vec<PieceId> {
+        self.pieces
+            .values()
+            .filter(|p| {
+                p.side == side
+                    && p.hex() == Some(hex)
+                    && matches!(p.kind, PieceKind::Combat | PieceKind::Hq)
+            })
+            .map(|p| p.id.clone())
+            .collect()
+    }
+
+    /// Nothing in the hex is left to fight: it is taken without a roll.
+    fn take_without_roll(
+        &mut self,
+        data: &Data,
+        target: &HexId,
+        attackers: &[Commit],
+        probe: bool,
+        events: &mut Vec<Event>,
+    ) {
+        let side = self.pieces[&attackers[0].piece].side;
+        self.eliminate_bare(target, side.other(), events);
+        self.combat.assaults.insert(
+            target.clone(),
+            AssaultRecord {
+                probe,
+                basic: 0,
+                column: column_for(&data.close_assault, 0).to_owned(),
+            },
+        );
+        self.reward_victors(attackers.iter().map(|c| c.piece.clone()).collect());
+        self.charge_assault_cp(attackers, target, probe, false, events);
+        let from = attackers.iter().map(|c| c.hex.clone()).collect();
+        self.retreat_lone_rommel(target, 0, from, events);
     }
 
     /// The 50 % rule (15.9x), applied as the assignments are revealed and
@@ -984,16 +1075,7 @@ impl GameState {
             .cloned()
             .unwrap_or_else(|| target.clone());
         if !surrendering.is_empty() {
-            let prisoners = self.prisoner_points(data, &surrendering);
-            let spoils = self.spoils(data, &surrendering);
-            for id in &surrendering {
-                self.surrender(id, &mut events);
-            }
-            events.push(Event::Surrendered {
-                pieces: surrendering,
-            });
-            self.capture_prisoners(data, phasing, &captor_hex, prisoners, &mut events);
-            self.capture_spoils(phasing, &captor_hex, spoils, &mut events);
+            self.surrender_all(data, surrendering, phasing, &captor_hex, &mut events);
         }
 
         let mut defenders = self.defending_commits(data, other, target, true);
@@ -1010,24 +1092,8 @@ impl GameState {
             events.push(Event::AmmunitionShort { piece });
         }
         if !out.is_empty() && !paid_any {
-            let all: Vec<PieceId> = self
-                .pieces
-                .values()
-                .filter(|p| {
-                    p.side == other
-                        && p.hex() == Some(target)
-                        && matches!(p.kind, PieceKind::Combat | PieceKind::Hq)
-                })
-                .map(|p| p.id.clone())
-                .collect();
-            let prisoners = self.prisoner_points(data, &all);
-            let spoils = self.spoils(data, &all);
-            for id in &all {
-                self.surrender(id, &mut events);
-            }
-            events.push(Event::Surrendered { pieces: all });
-            self.capture_prisoners(data, phasing, &captor_hex, prisoners, &mut events);
-            self.capture_spoils(phasing, &captor_hex, spoils, &mut events);
+            let all = self.garrison(target, other);
+            self.surrender_all(data, all, phasing, &captor_hex, &mut events);
             defenders.clear();
         } else {
             defenders.retain(|c| !out.contains(&c.piece));
@@ -1047,22 +1113,7 @@ impl GameState {
             .filter(|p| self.can_fight(p))
             .collect();
         if fighters.is_empty() {
-            // Nothing left to fight: the hex is taken without a roll.
-            self.eliminate_bare(target, other, &mut events);
-            self.combat.assaults.insert(
-                target.clone(),
-                AssaultRecord {
-                    probe,
-                    basic: 0,
-                    column: column_for(&data.close_assault, 0).to_owned(),
-                },
-            );
-            for id in &attacker_ids {
-                self.pieces.get_mut(id).expect("listed").cohesion.victory();
-            }
-            self.charge_assault_cp(&attackers, target, probe, false, &mut events);
-            let from = attackers.iter().map(|c| c.hex.clone()).collect();
-            self.retreat_lone_rommel(target, 0, from, &mut events);
+            self.take_without_roll(data, target, &attackers, probe, &mut events);
             return Ok(events);
         }
         let all_pinned =
@@ -1107,6 +1158,7 @@ impl GameState {
                 false,
                 &mut events,
             );
+            self.combat.victors = attacker_ids;
             return Ok(events);
         }
 
@@ -1159,8 +1211,58 @@ impl GameState {
             }
         }
         // Morale (15.6x).
-        let a_morale = self.adjusted_morale(data, &attacker_ids, &mut events);
-        let d_morale = self.adjusted_morale(data, &in_hex, &mut events);
+        let a_morale = self.adjusted_morale(
+            data,
+            &attacker_ids,
+            attacker_raw,
+            base_defender_raw,
+            &mut events,
+        );
+        let d_morale = self.adjusted_morale(
+            data,
+            &in_hex,
+            base_defender_raw,
+            attacker_raw,
+            &mut events,
+        );
+        let (Some(a_morale), Some(d_morale)) = (a_morale, d_morale) else {
+            // A side whose morale breaks surrenders at once; when both
+            // do, no assault occurs and all are engaged (17.25).
+            if a_morale.is_none() == d_morale.is_none() {
+                self.combat.assaults.insert(
+                    target.clone(),
+                    AssaultRecord {
+                        probe,
+                        basic,
+                        column: column_for(&data.close_assault, basic).to_owned(),
+                    },
+                );
+                self.charge_assault_cp(&attackers, target, probe, false, &mut events);
+                let mut pieces = attacker_ids;
+                pieces.extend(self.garrison(target, other));
+                for id in &pieces {
+                    self.pieces.get_mut(id).expect("listed").engaged = true;
+                }
+                events.push(Event::Engaged { pieces });
+            } else if d_morale.is_none() {
+                let all = self.garrison(target, other);
+                self.surrender_all(data, all, phasing, &captor_hex, &mut events);
+                self.take_without_roll(data, target, &attackers, probe, &mut events);
+            } else {
+                self.combat.assaults.insert(
+                    target.clone(),
+                    AssaultRecord {
+                        probe,
+                        basic,
+                        column: column_for(&data.close_assault, basic).to_owned(),
+                    },
+                );
+                self.charge_assault_cp(&attackers, target, probe, false, &mut events);
+                let all: BTreeSet<PieceId> = attacker_ids.into_iter().collect();
+                self.surrender_all(data, all.into_iter().collect(), other, target, &mut events);
+            }
+            return Ok(events);
+        };
         shifts += a_morale - d_morale;
         let column = shift(
             &data.close_assault,
@@ -1202,10 +1304,22 @@ impl GameState {
                 defender_base as f64,
             )
         };
+        // Parenthesised ratings alone against three times their points
+        // (15.18), and a probe by recce units only (15.95): the attacker
+        // is spared 20 and 10 percentage points.
+        let swept = base_defender_raw > 0
+            && attacker_raw >= 3 * base_defender_raw
+            && !self.plain_in_hex(data, target, Kind::Defence);
+        let scouts = probe
+            && attacker_ids
+                .iter()
+                .all(|id| self.is_recce(data, &self.pieces[id]));
+        let spared = if swept { 20 } else { 0 } + if scouts { 10 } else { 0 };
+        let a_pct = a_roll.pct.saturating_sub(spared);
         let a_lost = if no_defence {
             0
         } else {
-            (a_roll.pct as f64 * attacker_raw as f64 * factor(CrtSide::Attacker) / 100.0).ceil()
+            (a_pct as f64 * attacker_raw as f64 * factor(CrtSide::Attacker) / 100.0).ceil()
                 as u32
         };
         let d_exact = d_roll.pct as f64 * defender_base as f64 * factor(CrtSide::Defender) / 100.0;
@@ -1382,6 +1496,15 @@ impl GameState {
 
         // What is left in the hex decides the rest.
         self.eliminate_bare(target, other, &mut events);
+        if swept
+            && d_roll.pct >= SWEPT_PCT
+            && attacker_ids.iter().any(|id| self.pieces[id].hex().is_some())
+        {
+            let rest = self.garrison(target, other);
+            if !rest.is_empty() {
+                self.surrender_all(data, rest, phasing, &captor_hex, &mut events);
+            }
+        }
         let survivors: Vec<PieceId> = in_hex
             .iter()
             .filter(|id| self.pieces[*id].hex() == Some(target))
@@ -1391,12 +1514,7 @@ impl GameState {
             .iter()
             .any(|id| self.is_combatant(&self.pieces[id]));
         if cleared {
-            // A hex cleared is a victory for every attacker (6.24).
-            for id in &attacker_ids {
-                if let Some(p) = self.pieces.get_mut(id) {
-                    p.cohesion.victory();
-                }
-            }
+            self.reward_victors(attacker_ids);
             let from = attackers.iter().map(|c| c.hex.clone()).collect();
             self.retreat_lone_rommel(target, d_roll.retreat, from, &mut events);
             return Ok(events);
@@ -1412,6 +1530,7 @@ impl GameState {
                 overrun,
                 &mut events,
             );
+            self.combat.victors = attacker_ids;
         } else if !probe {
             let engaged = a_roll.engaged;
             let mut locked = Vec::new();
@@ -1603,6 +1722,16 @@ impl GameState {
         self.charge_combat_hex(target, defend, events);
         if bad {
             self.refund_combat_hex(target, BAD_ATTACK_REFUND, events);
+        }
+    }
+
+    /// The attackers of a hex the defender has left completely, dead or
+    /// in retreat, each earn three reorganisation points (6.24).
+    pub(crate) fn reward_victors(&mut self, victors: Vec<PieceId>) {
+        for id in &victors {
+            if let Some(p) = self.pieces.get_mut(id).filter(|p| p.hex().is_some()) {
+                p.cohesion.victory();
+            }
         }
     }
 
@@ -2403,6 +2532,12 @@ mod tests {
             })
             .unwrap();
         let before: u32 = all.iter().map(|id| state.pieces[id].toe).sum();
+        let krrc = pid("unit:cw:1-krrc");
+        let level = state.pieces[&krrc].cohesion.level;
+        // Standing in the hex earns the attacker nothing (6.24).
+        let mut stands = state.clone();
+        stands.apply(&data, Side::Axis, Order::Pass).unwrap();
+        assert_eq!(stands.pieces[&krrc].cohesion.level, level);
         let events = state
             .apply(
                 &data,
@@ -2418,6 +2553,8 @@ mod tests {
         }));
         let after: u32 = all.iter().map(|id| state.pieces[id].toe).sum();
         assert_eq!(before - after, 8);
+        // Leaving it does, whatever the retreat is short.
+        assert_eq!(state.pieces[&krrc].cohesion.level, level + 3);
         assert!(
             all.iter()
                 .filter(|id| state.pieces[*id].toe > 0)
@@ -2545,6 +2682,248 @@ mod tests {
             state.pieces[&pid(WRECK)].location,
             Location::Hex(hex("C4021"))
         );
+    }
+
+    /// 1 KRRC assaults C4020, whose units are all pinned.
+    fn assault_on_the_pinned(data: &Data) -> GameState {
+        let mut state = assigning(data);
+        state
+            .apply(
+                data,
+                Side::Cw,
+                Order::AssignForces {
+                    assignments: vec![assign(
+                        "unit:cw:1-krrc",
+                        vec![],
+                        vec![alloc(Some("C4020"), 6)],
+                    )],
+                },
+            )
+            .unwrap();
+        for id in c4020_ids(&state) {
+            state.combat.pinned.insert(id);
+        }
+        state
+            .apply(
+                data,
+                Side::Axis,
+                Order::AssignForces {
+                    assignments: vec![],
+                },
+            )
+            .unwrap();
+        state
+    }
+
+    fn set_mood(state: &mut GameState, ids: &[PieceId], morale: i32, level: i32) {
+        for id in ids {
+            let p = state.pieces.get_mut(id).unwrap();
+            p.morale = Some(morale);
+            p.cohesion.level = level;
+        }
+    }
+
+    #[test]
+    fn a_side_whose_morale_breaks_surrenders_at_once_17_25() {
+        let data = graziani();
+        let base = assault_on_the_pinned(&data);
+        let krrc = pid("unit:cw:1-krrc");
+        let theirs = c4020_ids(&base);
+        let play = |ours: i32, level: i32, seed: u64| {
+            let mut state = base.clone();
+            set_mood(&mut state, std::slice::from_ref(&krrc), 0, ours);
+            set_mood(&mut state, &theirs, 0, level);
+            state.rng = crate::rng::GameRng::new(seed);
+            let events = state
+                .apply(
+                    &data,
+                    Side::Cw,
+                    Order::Assault {
+                        target: hex("C4020"),
+                    },
+                )
+                .unwrap();
+            (state, events)
+        };
+        let gave_up = |events: &[Event]| {
+            events.iter().find_map(|e| match e {
+                Event::Surrendered { pieces } => Some(pieces.clone()),
+                _ => None,
+            })
+        };
+        // A steady side against a broken one: the hex is taken.
+        let taken = (0..20)
+            .map(|seed| play(0, -16, seed))
+            .filter(|(_, e)| gave_up(e).is_some())
+            .collect::<Vec<_>>();
+        assert!(!taken.is_empty());
+        for (state, events) in &taken {
+            assert!(find_assault(events).is_none());
+            assert!(!gave_up(events).unwrap().contains(&krrc));
+            assert!(theirs.iter().all(|id| state.pieces[id].hex().is_none()));
+            assert_eq!(state.pieces[&krrc].cohesion.level, 3);
+        }
+        // The other way round the attacker is the one to go.
+        let lost = (0..20)
+            .map(|seed| play(-16, 0, seed))
+            .filter(|(_, e)| gave_up(e).is_some())
+            .collect::<Vec<_>>();
+        assert!(!lost.is_empty());
+        for (state, events) in &lost {
+            assert!(find_assault(events).is_none());
+            assert_eq!(gave_up(events).unwrap(), vec![krrc.clone()]);
+            assert!(state.prisoners[&Side::Axis][&hex("C4020")] > 0);
+        }
+        // Both at once: no assault, and all are engaged.
+        let both = (0..40)
+            .map(|seed| play(-16, -16, seed))
+            .find(|(_, e)| gave_up(e).is_none() && find_assault(e).is_none())
+            .expect("both sides break");
+        assert!(both.0.pieces[&krrc].engaged);
+        assert!(theirs.iter().any(|id| both.0.pieces[id].engaged));
+    }
+
+    #[test]
+    fn parenthesised_defenders_are_swept_by_three_times_their_points_15_18() {
+        let data = graziani();
+        let mut base = assigning(&data);
+        let krrc = pid("unit:cw:1-krrc");
+        // Alone in C4020: an Italian unit with a parenthesised rating.
+        for id in c4020_ids(&base) {
+            base.pieces.get_mut(&id).unwrap().location = Location::Eliminated;
+        }
+        let soft = base
+            .pieces
+            .values()
+            .find(|p| {
+                let parts = base.parts(&data, p);
+                p.side == Side::Axis
+                    && p.kind == PieceKind::Combat
+                    && p.toe > 0
+                    && p.hex().is_some()
+                    && parts.iter().all(|part| !part.plain(Kind::Defence))
+                    && parts.iter().any(|part| part.per_point(Kind::Defence, true) > 0)
+            })
+            .expect("a unit with a parenthesised rating")
+            .id
+            .clone();
+        base.stand_alone(&soft);
+        let p = base.pieces.get_mut(&soft).unwrap();
+        p.location = Location::Hex(hex("C4020"));
+        p.cohesion.level = 0;
+        let points = p.toe;
+        base.apply(
+            &data,
+            Side::Cw,
+            Order::AssignForces {
+                assignments: vec![assign(
+                    "unit:cw:1-krrc",
+                    vec![],
+                    vec![alloc(Some("C4020"), 6)],
+                )],
+            },
+        )
+        .unwrap();
+        base.apply(
+            &data,
+            Side::Axis,
+            Order::AssignForces {
+                assignments: vec![assign(
+                    soft.as_str(),
+                    vec![],
+                    vec![alloc(None, points)],
+                )],
+            },
+        )
+        .unwrap();
+        let mut taken = 0;
+        for seed in 0..30 {
+            let mut state = base.clone();
+            state.rng = crate::rng::GameRng::new(seed);
+            let events = state
+                .apply(
+                    &data,
+                    Side::Cw,
+                    Order::Assault {
+                        target: hex("C4020"),
+                    },
+                )
+                .unwrap();
+            let Some(Event::Assault {
+                attacker,
+                defender,
+                attacker_raw,
+                defender_raw,
+                ..
+            }) = find_assault(&events)
+            else {
+                continue;
+            };
+            assert!(attacker_raw >= 3 * defender_raw, "{attacker_raw} {defender_raw}");
+            if attacker.pct <= 20 {
+                assert_eq!(attacker.raw_lost, 0);
+            }
+            if defender.pct >= 20 && state.pieces[&krrc].hex().is_some() {
+                assert_eq!(state.pieces[&soft].hex(), None);
+                taken += 1;
+            }
+        }
+        assert!(taken > 0);
+    }
+
+    #[test]
+    fn a_steady_side_reads_a_surrender_as_minus_four_17_26() {
+        let data = graziani();
+        let base = assault_on_the_pinned(&data);
+        let krrc = pid("unit:cw:1-krrc");
+        let rolls = |morale: i32, level: i32, own: u32, enemy: u32| {
+            let mut state = base.clone();
+            set_mood(&mut state, std::slice::from_ref(&krrc), morale, level);
+            (0..300)
+                .map(|_| {
+                    let ids = [krrc.clone()];
+                    state.adjusted_morale(&data, &ids, own, enemy, &mut Vec::new())
+                })
+                .collect::<BTreeSet<_>>()
+        };
+        assert!(rolls(0, -10, 10, 10).contains(&None));
+        assert!(!rolls(1, -10, 10, 29).contains(&None));
+        assert!(rolls(1, -10, 10, 30).contains(&None));
+        assert!(rolls(1, -11, 10, 10).contains(&None));
+        // Never above +3 or below -3 (17.23).
+        assert_eq!(rolls(3, 8, 10, 10), BTreeSet::from([Some(3)]));
+        assert_eq!(rolls(-3, -5, 10, 10), BTreeSet::from([Some(-3)]));
+    }
+
+    #[test]
+    fn units_of_the_same_size_share_their_morale_and_cohesion_15_64_6_27() {
+        let data = graziani();
+        let mut state = assault_on_the_pinned(&data);
+        let bns: Vec<PieceId> = state
+            .pieces
+            .values()
+            .filter(|p| {
+                p.side == Side::Cw
+                    && p.equivalent == Some(Equivalent::Battalion)
+                    && p.kind == PieceKind::Combat
+                    && p.hex().is_some()
+            })
+            .map(|p| p.id.clone())
+            .take(3)
+            .collect();
+        for id in &bns {
+            state.stand_alone(id);
+        }
+        // -4, -1 and +3 make -1, as 6.27 has it: 0, -1 or -2 on a morale
+        // of +3, +1 and +2 together, which is 2.
+        for (id, (morale, level)) in bns.iter().zip([(3, -4), (1, -1), (2, 3)]) {
+            set_mood(&mut state, std::slice::from_ref(id), morale, level);
+        }
+        assert_eq!(state.largest_units(&data, &bns), bns);
+        let seen: BTreeSet<_> = (0..300)
+            .map(|_| state.adjusted_morale(&data, &bns, 10, 10, &mut Vec::new()))
+            .collect();
+        assert_eq!(seen, BTreeSet::from([Some(0), Some(1), Some(2)]));
     }
 
     #[test]

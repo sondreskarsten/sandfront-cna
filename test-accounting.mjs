@@ -66,12 +66,13 @@ test('Combined Graziani quotes and charges fuel and ammunition consistently',asy
     if(v.to_act==='axis'&&!v.support){
       if(!visited.has('move')&&!v.pending&&v.clock.segment==='movement'&&v.pieces[hq]?.location.hex==='C3920'){
         visited.add('move')
-        await t.test('§49.13 one two-CP march and two one-CP clicks pay the same fuel',t=>{
+        await t.test('§49.13 one three-CP march and the same march in two clicks pay the same fuel',t=>{
           const direct=own(t,g.fork()),split=own(t,g.fork())
           const one=reach(split,'C4020'),two=reach(direct,'C4021')
           assert.deepEqual(two.path,['C4020','C4021'])
-          assert.equal(one.cp,1)
-          assert.equal(two.cp,2)
+          // The 1st Libyan Division fills the road in C4020 (§9.33).
+          assert.equal(one.cp,2)
+          assert.equal(two.cp,3)
           assert.equal(two.fuel,23)
           assert.equal(one.fuel,two.fuel)
           move(direct,two.path)

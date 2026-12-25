@@ -60,7 +60,8 @@ pub(crate) fn recce_shift(data: &Data, vehicle: cna_data::oa::ReconVehicle) -> O
 impl GameState {
     /// The step from `from` to `to` adds its breakdown points to each
     /// motorised piece in `pieces` (21.2x). Supply units' motorisation
-    /// points never break down (32.5x).
+    /// points never break down (32.5x). Every kind of move takes its
+    /// steps through here, so what stands off the road is noted (9.33).
     pub(crate) fn collect_breakdown(
         &mut self,
         data: &Data,
@@ -68,13 +69,14 @@ impl GameState {
         from: &HexId,
         to: &HexId,
     ) {
+        self.note_road(data, pieces, from, to);
         if !self.modules.breakdown {
             return;
         }
         let (Some(f), Some(t)) = (data.map.hex(from), data.map.hex(to)) else {
             return;
         };
-        let built = self.hexside(data, from, to);
+        let built = self.hexside_round(data, pieces, from, to);
         let hexside = built.as_deref();
         let step = Step {
             from: f,

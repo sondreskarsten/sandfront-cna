@@ -56,6 +56,7 @@ mod repair;
 mod replacements;
 mod reserve;
 pub mod rng;
+mod road;
 mod rommel;
 #[cfg(test)]
 mod scenarios;
