@@ -392,6 +392,16 @@ pub enum Event {
         to: HexId,
         weapon: String,
         points: u32,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        destroyed: bool,
+    },
+    /// Repaired tank points a squadron took with it in reserve (22.64).
+    ReserveMoved {
+        piece: PieceId,
+        from: HexId,
+        to: HexId,
+        weapon: String,
+        points: u32,
     },
     /// A warship placed at sea for this OpStage (30.1x).
     Stationed {

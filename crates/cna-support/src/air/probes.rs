@@ -104,7 +104,7 @@ fn flight(model: usize, count: f64, mission: &str, side: Side, pilots: &[f64]) -
     Sortie {
         id: String::new(), side, q: 0, model, base: String::new(), fit, mission: mission.into(), h: H.into(), count,
         real: count, extra: 0., night: false, cargo: 0., via: None, strafe: None, personnel: None, abort: None,
-        lost: vec![], crew: vec![], pilots: pilots.to_vec(), recalled: 0., checked: false, survivors: count,
+        lost: vec![], crew: vec![], pilots: pilots.to_vec(), recalled: 0., checked: false, fought: false, survivors: count,
     }
 }
 
@@ -205,7 +205,7 @@ fn p4_only_a_scramble_against_an_enemy_spends_readiness_and_fuel() {
         assert!(s.host.logs.iter().any(|x| x.contains(if raid { "scramble fails" } else { "does not scramble" })));
         let axis = &s.air().axis;
         let (q, flown) = (&axis.squadrons[i], f64::from(u8::from(raid)));
-        assert_eq!((axis.sorties, q.fuelled, q.fuel_debt.len(), q.armed), (flown, before.fuelled - flown, raid as usize, before.armed - flown));
+        assert_eq!((axis.sorties, q.fuelled, q.fuel_debt.len(), q.armed), (flown, before.fuelled - flown, raid as usize, before.armed));
         assert_eq!(q.flying, 0.);
     }
 }
@@ -407,4 +407,39 @@ fn p11_the_sas_brought_by_air_or_sea_is_in_supply_for_three_stages() {
     p["id"] = json!("unit:cw:other");
     s.v = board(&p, "campaign_flights", json!([57, 2, true]));
     assert!(!fed(&mut s, 57., 2.));
+}
+
+/// §§38.43–38.45 and 50.2: the bombs of a plane are used up in every
+/// flight, the TacAir only by planes that fired.
+#[test]
+fn a_fighter_that_met_nobody_comes_home_armed_38_43_50_2() {
+    let spent = |model: usize, bombs: f64, fired: bool| {
+        let mut s = Scene::new();
+        s.w.turn = 58.;
+        s.w.bare = false;
+        let cargo = [("ammo", 500.), ("fuel", 5000.), ("stores", 500.), ("water", 500.)];
+        let cargo = cargo.iter().map(|&(k, n)| (k.to_owned(), n)).collect();
+        s.run(|r| r.on(Side::Cw, |r| r.deposit(H, &cargo, &Default::default()))).unwrap();
+        let crew = Squadron {
+            id: "C999".into(), nation: "cw".into(), model: model as f64, base: H.into(), qty: 12., ready: 12., fuelled: 12.,
+            armed: 12., ..Squadron::default()
+        };
+        s.air().cw.add_base(H, 6., false, 6.);
+        s.air().cw.squadrons = vec![crew];
+        let q = &mut s.air().cw.squadrons[0];
+        let fit = q.fuel().iter().find(|f| (f.bombload != 0.) == (bombs != 0.)).unwrap();
+        Run::expend(q, fit, 6., 0., bombs != 0., fired);
+        assert_eq!(q.armed, if fired || bombs != 0. { 6. } else { 12. });
+        s.host.rest = Some(1.);
+        let ammo = |s: &mut Scene| s.run(|r| r.field_stock(Side::Cw, H, Kind::Ammo));
+        let before = ammo(&mut s);
+        s.run(|r| r.with_air(|r, air| r.refit(air, Side::Cw, false))).unwrap();
+        assert_eq!(s.air().cw.squadrons[0].armed, 12.);
+        before - ammo(&mut s)
+    };
+    assert_eq!(spent(HURRICANE, 0., false), 0.);
+    assert_eq!(spent(HURRICANE, 0., true), 1.);
+    let bomber = charts().planes.iter().position(|p| !p.fighter && p.name.contains("Blenheim")).unwrap();
+    assert_eq!(spent(bomber, 1., false), 6.);
+    assert_eq!(spent(bomber, 1., true), 7.);
 }

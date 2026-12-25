@@ -10,6 +10,8 @@ export function armOf(p){
   if(p.kind==='hq')return 'hq'
   if(p.kind==='commander')return 'commander'
   if(p.kind==='raider')return 'raider'
+  // A tank delivery or recovery squadron stands as its trucks (22.6, 22.7).
+  if(p.kind==='workshop')return 'engineer'
   const type=p.unit_type||p.name||''
   return arms.find(([test])=>test.test(type))?.[1]||'infantry'
 }

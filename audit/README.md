@@ -53,6 +53,7 @@ The entries above and the ledgers describe the reviewed release. These rows no l
 | 6:24:43, 6:25:00, 6:25:07 | §28.24 | Escaped prisoners walk to friends, a headquarters included, lose 10% in a stage without water and return as untrained infantry after four game-turns. |
 | 6:49:38 | §27.84 | The SAS needs no stores or water for three stages after a flight or a landing from the sea. |
 | 3:41:20 | §30.35, §30.39 | Heavy and emplaced guns and the San Giorgio fire at ships. |
+| 5:21:00 | §22.6, §22.7 | Three tank delivery squadrons and the German recovery squadron arrive, move and tow in the repair phase, hold three repaired tanks in reserve and repair tanks in the field. |
 | 3:28:01 | §30.5 | Commonwealth troops go by sea from port to port. |
 | 3:35:18 | §30.17 | The San Giorgio fires its six anti-air points until Commonwealth engineers clear the harbour (§55.26). |
 | 3:53:51 | §40.3 | A scramble with no enemy plane in reach stays on the ground and costs nothing. One that flies goes round hexes with enemy fighters (§40.33). |
@@ -67,9 +68,18 @@ A second check read every row above against the printed cases, sentence by sente
 - Units in a major city, or that retreat into one, may ignore a retreat (§15.82).
 - A unit that must fall back because it neither attacked nor held off goes three hexes without doubling back (§10.36).
 - The San Giorgio needs no Axis troops beside it to fire. It lies in Tobruk in the scenarios that start with Rommel’s arrival too (§61.6). It goes when Commonwealth engineers have cleared the harbour, level by level and at the printed price (§30.17, §55.26).
+- Destroyed tanks may be towed to a repair facility, as broken-down vehicles are (§21.61).
+- Layforce lands at Alexandria (§20.14, §4.43).
+- An instruction battalion needs a third of its strength to train other units, not half (§17.35).
+- Reconnaissance units are upgraded from game-turn 39 on, not before (§20.55).
+- Planes spend their TacAir only when they fire. A fighter that met nobody comes home armed (§38.43, §40.75, §50.2).
+- The Ramcke battalions are heavy weapons parachute infantry (§19.33).
+- A unit of no stacking points takes half a point on the railway and between ports (§54.5).
 - Commonwealth headquarters with engineers clear harbours and mines (§55.26, §55.27).
 
 Still open: a headquarters with its attached units cannot react as one formation (§8.56). Its units react one by one.
+
+Also open: replacement points in a hex do not count against its stacking limit, five points to a battalion (§20.42, §20.45, §9.14).
 
 The review did not name four more faults. They were found by reading the printed cases that no source file cites by number. A side whose roll on the morale table reads surrender now surrenders (§17.25, §17.26). Adjusted morale stays between -3 and +3 (§17.23). Defenders with parenthesized ratings alone are captured when three times their points attack and they lose 20% (§15.18). A probe by recce units alone loses 10 percentage points less (§15.95).
 

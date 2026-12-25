@@ -184,11 +184,11 @@ test('SGSU servicing, aircraft fuel consumption and bomb ammunition are separate
   assert.equal(q.ready,3)
   c.stage++
   finish(c,'axis');finish(c,'cw')
-  assert.deepEqual(bin,{fuel:90,ammo:90,stores:98,water:99})
+  assert.deepEqual(bin,{fuel:90,ammo:91,stores:98,water:99}) // 9 planes with bombs, no gun fired (§50.2).
   assert.equal(q.ready,6) // Italian 6+2 means 33% refitted, round up.
   c.stage++
   finish(c,'axis');finish(c,'cw')
-  assert.deepEqual(bin,{fuel:89,ammo:90,stores:97,water:98})
+  assert.deepEqual(bin,{fuel:89,ammo:91,stores:97,water:98})
 })
 test('Airdropped stores are immediately available. A fuel airlift waits for distribution.',()=>{
   for(const kind of ['drop-stores','carry-fuel']){

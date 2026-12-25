@@ -127,6 +127,9 @@ const cases: [Event, string][] = [
   [{ "destroyed-tanks-captured": { by: "u:b", hex: "C3920", points: 1 } }, "B captures 1 destroyed tank point at C3920."],
   [{ "destroyed-tanks-repaired": { hex: "E3613", weapon: "Matilda", kind: "major", attempted: 3, dice: [1, 4, 6], repaired: 1, junked: 1 } }, "Major facility, destroyed Matilda at E3613: 1, 4, 6 → 1 repaired, 1 junked of 3."],
   [{ towed: { side: "cw", from: "D3513", to: "D3714", weapon: "Matilda", points: 3 } }, "3 broken-down Matilda towed D3513 → D3714."],
+  [{ towed: { side: "cw", from: "D3513", to: "D3714", weapon: "Matilda", points: 1, destroyed: true } }, "1 destroyed Matilda towed D3513 → D3714."],
+  [{ "reserve-moved": { piece: "u:a", from: "D3513", to: "D3714", weapon: "Matilda", points: 3 } }, "A takes 3 Matilda in reserve D3513 → D3714."],
+  [{ "destroyed-tanks-repaired": { hex: "E3613", weapon: "Matilda", kind: "field", attempted: 2, dice: [1, 4], repaired: 1, junked: 0 } }, "Tank squadron, destroyed Matilda at E3613: 1, 4 → 1 repaired, 0 junked of 2."],
   [{ "broke-down": { piece: "u:b", weapon: "CV33", reading: 64, percent: 33, points: 3 } }, "B breakdown check, CV33: 64 → 33 %, 3 broken down."],
   [{ eliminated: { piece: "u:b" } }, "B eliminated."],
   [{ withdrawn: { pieces: ["u:a", "u:b"], motorisation: 10 } }, "A, B are withdrawn with 10 motorisation points (20.8x)."],
@@ -153,9 +156,9 @@ const names: Record<string, string> = { "u:a": "A", "u:b": "B", "u:s": "S" };
 const name = (id: string) => names[id] ?? id;
 
 describe("the log line of every event variant", () => {
-  it("covers all 109 variants", () => {
+  it("covers all 110 variants", () => {
     const tags = new Set(cases.map(([e]) => (typeof e === "string" ? e : Object.keys(e)[0])));
-    expect(tags.size).toBe(109);
+    expect(tags.size).toBe(110);
   });
 
   it.each(cases)("%j", (event, line) => {

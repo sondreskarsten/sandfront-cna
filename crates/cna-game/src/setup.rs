@@ -524,6 +524,8 @@ fn piece(
             PieceKind::Commander
         } else if unit.raider.is_some() {
             PieceKind::Raider
+        } else if unit.workshop.is_some() {
+            PieceKind::Workshop
         } else if equivalent == Some(Equivalent::Hq) || unit.echelon == Some(Echelon::BattleGroup) {
             PieceKind::Hq
         } else {
@@ -545,6 +547,7 @@ fn piece(
             .as_ref()
             .map(|c| c.cpa)
             .or(unit.raider.as_ref().map(|r| r.cpa))
+            .or(unit.workshop.as_ref().map(|w| w.cpa))
         {
             Some(cpa) => Some(Rating {
                 value: i32::try_from(cpa).ok(),
@@ -650,6 +653,7 @@ pub fn reinforcement(
                 && unit.toe.is_empty()
                 && unit.commander.is_none()
                 && unit.raider.is_none()
+                && unit.workshop.is_none()
             {
                 return None;
             }

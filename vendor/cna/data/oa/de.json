@@ -1672,7 +1672,7 @@
      "infantry_type": "heavy-weapons",
      "parent": "unit:de:ramcke-bde-hq",
      "fills": [
-      "infantry-battalion"
+      "heavy-weapons-parachute-battalion"
      ],
      "toe": [
       {
@@ -1697,7 +1697,7 @@
      "infantry_type": "heavy-weapons",
      "parent": "unit:de:ramcke-bde-hq",
      "fills": [
-      "infantry-battalion"
+      "heavy-weapons-parachute-battalion"
      ],
      "toe": [
       {
@@ -1722,7 +1722,7 @@
      "infantry_type": "heavy-weapons",
      "parent": "unit:de:ramcke-bde-hq",
      "fills": [
-      "infantry-battalion"
+      "heavy-weapons-parachute-battalion"
      ],
      "toe": [
       {
@@ -1747,7 +1747,7 @@
      "infantry_type": "heavy-weapons",
      "parent": "unit:de:ramcke-bde-hq",
      "fills": [
-      "infantry-battalion"
+      "heavy-weapons-parachute-battalion"
      ],
      "toe": [
       {
@@ -3553,6 +3553,41 @@
      },
      "notes": [
       "Not a row of any OA sheet: a 27.1x desert raider, a piece of its own (R-147). Formed in play from one recce or armoured-car TOE point (27.13); a set-up that places it starts it formed. German units only (27.2b)."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tank-recovery",
+   "name": "Mobile Tank Recovery Squadron",
+   "basic_morale": null,
+   "sources": [
+    "CNA1979:22.7"
+   ],
+   "notes": [
+    "Not an OA sheet: the one counter of 22.7. No combat ratings, so no morale applies."
+   ],
+   "units": [
+    {
+     "id": "unit:de:tank-recovery",
+     "name": "Mobile Tank Recovery Squadron",
+     "abbreviation": "TRS",
+     "id_code": null,
+     "parent": null,
+     "fills": [],
+     "toe": [],
+     "arrives": null,
+     "workshop": {
+      "cpa": 25,
+      "combat_ratings": false,
+      "stacking_points": 0,
+      "reserve": 3,
+      "tow_points": 3,
+      "tow_cp": 20,
+      "returns_after": 8
+     },
+     "notes": [
+      "Not a row of any OA sheet: 22.7's squadron, treated as the Commonwealth's are, for German tanks only. It arrives by the reinforcement schedule (4.43)."
      ]
     }
    ]

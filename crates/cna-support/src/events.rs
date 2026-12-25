@@ -309,7 +309,7 @@ impl<'a> Run<'a> {
         }
         let found = |key: &str| event.get(key).filter(|v| v.is_object());
         let capture = found("wrecks-captured");
-        let tow = found("towed");
+        let tow = found("towed").filter(|t| t["destroyed"] != true);
         let repair = found("field-repaired").or_else(|| found("facility-repaired"));
         if capture.is_none() && tow.is_none() && repair.is_none() {
             return;
@@ -367,7 +367,7 @@ impl<'a> Run<'a> {
             }
             let pieces = ids(&step["pieces"]);
             let (from, to) = (text(step, "from"), text(step, "to"));
-            let raider = |id: &String| before.piece(id).or_else(|| after.piece(id)).is_some_and(|p| p.kind == "raider");
+            let raider = |id: &String| before.piece(id).or_else(|| after.piece(id)).is_some_and(|p| p.kind == "raider" || p.kind == "workshop");
             if !pieces.is_empty() && pieces.iter().all(raider) {
                 continue;
             }

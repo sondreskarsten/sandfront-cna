@@ -32,6 +32,8 @@ pub struct Sortie {
     pub pilots: Vec<f64>,
     pub recalled: f64,
     pub checked: bool,
+    /// Any of its planes fired in air combat.
+    pub fought: bool,
     pub survivors: f64,
 }
 
@@ -44,6 +46,11 @@ impl Sortie {
     }
     pub fn remaining(&self) -> f64 {
         (self.count - self.lost.len() as f64 - self.recalled).max(0.)
+    }
+    /// Whether it used its TacAir: in air combat, strafing or flak
+    /// suppression (§38.43, §40.75, §50.2).
+    fn fired(&self) -> bool {
+        self.fought || self.recalled < self.count && (self.strafe.is_some() || self.mission.starts_with("strafe") || self.mission == "suppress")
     }
     fn whole(&self) -> bool {
         self.extra != 0. || self.personnel.is_some() || self.mission == "transfer"
@@ -399,6 +406,7 @@ impl<'a> Run<'a> {
         let mut fallen: Vec<usize> = vec![];
         let mut down = |aces: &[Ace], pair: [usize; 2], flights: &mut [Sortie]| {
             for i in pair {
+                flights[aces[i].flight].fought = true;
                 if aces[i].dead && !fallen.contains(&i) {
                     fallen.push(i);
                     flights[aces[i].flight].lost.push(aces[i].pilot);
@@ -453,8 +461,9 @@ impl<'a> Run<'a> {
         Ok(Flak { destroyed, aborted })
     }
 
-    /// One convoy battle: patrols against the attacking wave.
-    pub fn convoy_battle(&mut self, air: &Air, fighters: &[(String, f64)], wave: &[(String, f64, String)]) -> Res<[Dict2; 2]> {
+    /// One convoy battle: patrols against the attacking wave. The losses of
+    /// each side, and the flights that fired.
+    pub fn convoy_battle(&mut self, air: &Air, fighters: &[(String, f64)], wave: &[(String, f64, String)]) -> Res<([Dict2; 2], Vec<String>)> {
         let mut flights = vec![];
         let roles = fighters.iter().map(|(id, n)| (Side::Axis, id, *n, "cap"))
             .chain(wave.iter().map(|(id, n, m)| (Side::Cw, id, *n, m.as_str())));
@@ -467,19 +476,27 @@ impl<'a> Run<'a> {
                 id: id.clone(), side, q: i, model: q.model as usize, base: q.base.clone(), fit, mission: mission.into(),
                 h: String::new(), count, real: count, extra: 0., night: false, cargo: 0., via: None, strafe: None,
                 personnel: None, abort: None, lost: vec![], crew: vec![],
-                pilots: q.pilots.iter().copied().take(count as usize).collect(), recalled: 0., checked: false, survivors: 0.,
+                pilots: q.pilots.iter().copied().take(count as usize).collect(), recalled: 0., checked: false, fought: false, survivors: 0.,
             });
         }
         let all: Vec<usize> = (0..flights.len()).collect();
         self.wave(&mut flights, &all)?;
         let tally = |side: Side| flights.iter().filter(|f| f.side == side).map(|f| (f.id.clone(), f.lost.len() as f64)).collect();
-        Ok([tally(Side::Axis), tally(Side::Cw)])
+        let fought = flights.iter().filter(|f| f.fought).map(|f| f.id.clone()).collect();
+        Ok(([tally(Side::Axis), tally(Side::Cw)], fought))
     }
 
-    pub fn expend(q: &mut Squadron, fit: &Fit, count: f64, losses: f64, bombs: bool) {
+    /// What `count` planes used up in a flight. The bombload goes on every
+    /// one (§38.45), the TacAir only when they `fired` (§50.2).
+    pub fn expend(q: &mut Squadron, fit: &Fit, count: f64, losses: f64, bombs: bool, fired: bool) {
         q.fuelled -= count;
         q.ready = (q.ready - count).max(0.);
-        q.armed = (q.armed - count).max(0.);
+        if fired || bombs || fit.bombload != 0. {
+            q.armed = (q.armed - count).max(0.);
+        }
+        if fired {
+            q.guns.set(true);
+        }
         for _ in 0..(count - losses) as usize {
             q.fuel_debt.push(fit.fuel);
         }
@@ -520,7 +537,7 @@ impl<'a> Run<'a> {
         self.recover(a, i, pilot, ground)
     }
 
-    pub fn fly_convoy(&mut self, id: &str, count: f64, losses: f64, recon: bool, mission: &str) -> Res<()> {
+    pub fn fly_convoy(&mut self, id: &str, count: f64, losses: f64, recon: bool, mission: &str, fired: bool) -> Res<()> {
         self.with_air(|r, air| {
             let offer = r.convoy_planes(air).into_iter().find(|x| x.id == id);
             let whole = |n: f64| n.fract() == 0.;
@@ -539,7 +556,7 @@ impl<'a> Run<'a> {
             let q = &mut a.squadrons[i];
             q.flown.set(count + if q.strategic == turn { q.flown.num() } else { 0. });
             q.strategic = turn;
-            Self::expend(q, fit, count, losses, mission == "bomb");
+            Self::expend(q, fit, count, losses, mission == "bomb", fired || mission == "suppress");
             a.sorties += count;
             for _ in 0..losses as usize {
                 let pilot = a.squadrons[i].pilots.first().copied().unwrap_or(0.);
@@ -1069,7 +1086,7 @@ impl<'a> Run<'a> {
                     h: o.h.clone(), count: o.count + o.extra, real: o.count, extra: o.extra, night: o.night, cargo: o.cargo,
                     via: o.via.get().cloned(), strafe: o.strafe.get().cloned(), personnel: o.personnel.get().cloned(),
                     abort: o.abort.get().map(|a| (a.condition.clone(), a.count)), lost: vec![], pilots: crew.clone(), crew,
-                    recalled: 0., checked: false, survivors: 0.,
+                    recalled: 0., checked: false, fought: false, survivors: 0.,
                 });
             }
         }
@@ -1187,7 +1204,7 @@ impl<'a> Run<'a> {
                 here.push(q.id.clone());
             }
             let id = q.id.clone();
-            Self::expend(&mut a.squadrons[f.q], f.fit, if divert { hits } else { real }, hits, bombs(&f.mission));
+            Self::expend(&mut a.squadrons[f.q], f.fit, if divert { hits } else { real }, hits, bombs(&f.mission), f.fired());
             for i in 0..hits as usize {
                 let pilot = f.lost[i];
                 if let Some(at) = f.crew.iter().position(|&p| p == pilot) {
@@ -1241,7 +1258,7 @@ impl<'a> Run<'a> {
             a.squadrons.push(Squadron { id, ..group });
         }
         a.squadrons[to].base = h.into();
-        Self::expend(&mut a.squadrons[to], fit, n, 0., false);
+        Self::expend(&mut a.squadrons[to], fit, n, 0., false, false);
         to
     }
 
@@ -1269,7 +1286,7 @@ impl<'a> Run<'a> {
 
     fn crash(&mut self, a: &mut Wing, f: &Sortie, count: f64) -> Res<()> {
         let q = &mut a.squadrons[f.q];
-        Self::expend(q, f.fit, count, count, false);
+        Self::expend(q, f.fit, count, count, false, f.fired());
         q.qty -= count;
         let id = q.id.clone();
         let mut returned = 0;

@@ -204,6 +204,20 @@ pub enum Order {
         weapon: String,
         points: u32,
         path: Vec<HexId>,
+        /// The points are destroyed tanks (21.61), not broken-down ones.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        destroyed: bool,
+    },
+    /// Phase K: a tank delivery or recovery squadron moves along `path`,
+    /// towing `tow` on 20 CP toward the nearest repair facility and taking
+    /// `reserve`, repaired tank points of its hex, with it (22.64, 22.65).
+    MoveWorkshop {
+        piece: PieceId,
+        path: Vec<HexId>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        tow: Vec<crate::workshop::Load>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        reserve: Vec<(String, u32)>,
     },
     /// Phase E: the Commonwealth places `ship` at sea in `hex` for this
     /// OpStage (30.1x).

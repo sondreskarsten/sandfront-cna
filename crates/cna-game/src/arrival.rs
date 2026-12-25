@@ -1,6 +1,7 @@
 //! Reinforcements (SPI 20.1x, 4.42): in phase D of the OpStage the
 //! schedule names, a listed unit lands with its sheet subtree, the
-//! Commonwealth at Cairo and the Axis in the Tripoli box, paying nothing
+//! Commonwealth at Cairo, or at Alexandria where the schedule prints it
+//! (20.14), and the Axis in the Tripoli box, paying nothing
 //! to land or for its first hex. Stacking does not bind an arrival
 //! (only returning withdrawn units, out of scope). A unit withdrawn
 //! under the `withdrawals` module returns as it left. The Benghazi
@@ -65,10 +66,18 @@ impl GameState {
             // (head, where, motorisation points, OA arrival cut-off, by
             // the scenario's own row)
             let mut landings: Vec<(&UnitId, Location, u32, GameTime, bool)> = Vec::new();
+            if self.workshops_return(data, side, now, &at, events) {
+                any = true;
+            }
             for row in data.schedule.arrivals(side, now) {
                 // A return brings back the transport that left on the
                 // withdrawals it names (R-157), with its first unit.
                 let mut points = self.transport_back(row);
+                let at = row
+                    .place
+                    .as_deref()
+                    .and_then(|p| data.map.place(p))
+                    .map_or_else(|| at.clone(), |p| Location::Hex(p.hex.clone()));
                 for head in &row.units {
                     if !named(head) {
                         landings.push((head, at.clone(), points, now, false));
@@ -186,6 +195,20 @@ mod tests {
 
     fn graziani() -> Data {
         Data::load("grazianis-offensive").unwrap()
+    }
+
+    #[test]
+    fn layforce_lands_at_alexandria_and_the_others_at_cairo_20_14() {
+        let data = Data::load("campaign-game").unwrap();
+        let mut state = GameState::new(&data, 7).unwrap();
+        let mut landed = |turn, stage, unit: &str| {
+            state.clock.game_turn = turn;
+            state.clock.stage = stage;
+            state.arrive(&data, &mut Vec::new());
+            state.pieces[&pid(unit)].hex().cloned()
+        };
+        assert_eq!(landed(19, 2, "unit:cw:a"), Some(hex("E3714")));
+        assert_eq!(landed(33, 1, "unit:cw:4-fld"), Some(hex("E1730")));
     }
 
     #[test]

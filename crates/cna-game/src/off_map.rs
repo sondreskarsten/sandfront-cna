@@ -9,7 +9,7 @@
 use crate::clock::{Phase, Segment};
 use crate::data::Data;
 use crate::event::{Event, Illegal};
-use crate::piece::{Location, PieceId};
+use crate::piece::{Location, PieceId, PieceKind};
 use crate::state::GameState;
 use cna_data::cp::Cp;
 use cna_data::map::{HexId, HexsideFeature, Map};
@@ -106,8 +106,16 @@ impl GameState {
         pieces: &[PieceId],
         to: OffMapPlace,
     ) -> Result<Vec<Event>, Illegal> {
-        if self.clock.phase != Phase::MovementCombat
-            || self.clock.segment != Some(Segment::Movement)
+        // Tank squadrons move in phase K (5.2).
+        let squadrons = self.modules.breakdown
+            && self.clock.phase == Phase::Repair
+            && self.phasing() == Some(player)
+            && pieces
+                .iter()
+                .all(|id| self.pieces.get(id).is_some_and(|p| p.kind == PieceKind::Workshop));
+        if !squadrons
+            && (self.clock.phase != Phase::MovementCombat
+                || self.clock.segment != Some(Segment::Movement))
         {
             return Err(Illegal::new(
                 "8.8x",
@@ -149,7 +157,9 @@ impl GameState {
             if p.side != player {
                 return Err(Illegal::new("8.8x", format!("{id} is not {player}'s")));
             }
-            self.able_to_move(p)?;
+            if !squadrons {
+                self.able_to_move(p)?;
+            }
             if p.landed {
                 return Err(Illegal::new(
                     "8.8x",

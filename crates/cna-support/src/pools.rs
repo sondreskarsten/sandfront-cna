@@ -441,7 +441,8 @@ impl<'a> Run<'a> {
         false
     }
     fn recce_target(&self, p: &'a Piece, r: &Product) -> bool {
-        if p.nation != r.nation || !armoured(p) || self.v.campaign_upgrades.get(&p.id).map_or(0., |u| u.recce) >= p.toe + self.space(p) {
+        // No upgrade before July 1941 (20.55).
+        if self.w.turn < 39. || p.nation != r.nation || !armoured(p) || self.v.campaign_upgrades.get(&p.id).map_or(0., |u| u.recce) >= p.toe + self.space(p) {
             return false;
         }
         let code = p.id_code.as_str();

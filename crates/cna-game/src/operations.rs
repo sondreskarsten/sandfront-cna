@@ -117,8 +117,9 @@ impl GameState {
 
     /// The stacking points of a Commonwealth unit and all attached to it, if
     /// they may land from the sea in this hex (30.5): together in one hex, no
-    /// CP spent this stage and no lorries carrying them.
-    pub fn sea_landable(&self,data:&Data,id:&PieceId,to:&HexId)->Option<u32>{
+    /// CP spent this stage and no lorries carrying them. A unit of no
+    /// stacking points takes half a point aboard (54.5).
+    pub fn sea_landable(&self,data:&Data,id:&PieceId,to:&HexId)->Option<f64>{
         let p=self.pieces.get(id)?;
         let from=p.hex()?;
         let h=data.map.hex(to)?;
@@ -128,7 +129,7 @@ impl GameState {
         let party:Vec<_>=party.iter().map(|x|&self.pieces[x]).collect();
         if !party.iter().all(|x|(x.kind==PieceKind::Hq || x.kind==PieceKind::Combat && x.toe>0) &&
             x.hex()==Some(from) && x.cp_spent==Cp::whole(0) && x.motorised==0 && x.reserve.is_none()){return None}
-        let size=self.formation_points(data,&party);
+        let size=f64::from(self.transport_tenths(data,&party))/10.;
         let limit=data.terrain.ceiling(h.terrain.name()).unwrap_or(0).max(self.stack_allowance.get(to).copied().unwrap_or(0));
         (self.stacked(data,to)+self.points_of(data,to,&party)<=limit).then_some(size)
     }
@@ -412,7 +413,7 @@ mod tests {
         }
         state.pieces.retain(|id,p|id==&host || id==&guest || p.attached_to.as_ref().is_none_or(|u|Some(u)!=host.unit().as_ref() && Some(u)!=guest.unit().as_ref()));
         state.pieces.get_mut(&guest).unwrap().attached_to=host.unit();
-        assert_eq!(state.sea_landable(&data,&host,&matruh),Some(state.points_of(&data,&alexandria,&[&state.pieces[&host],&state.pieces[&guest]])));
+        assert_eq!(state.sea_landable(&data,&host,&matruh),Some(f64::from(state.points_of(&data,&alexandria,&[&state.pieces[&host],&state.pieces[&guest]]))));
         assert_eq!(state.sea_landable(&data,&guest,&matruh),None);
         assert_eq!(state.sea_landable(&data,&host,&alexandria),None);
         let mut tired=state.clone();

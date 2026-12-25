@@ -12,7 +12,7 @@ use crate::state::GameState;
 use cna_data::map::HexId;
 use cna_data::oa::UnitId;
 use cna_data::scenario::Side;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// The printed stacking points of a formation whose sheet and chart row
 /// give none (9.4): a division, or a brigade equivalent.
@@ -172,6 +172,24 @@ impl GameState {
             sp += self.size_rank(data, &hq).map_or(0, size_points);
         }
         sp
+    }
+
+    /// The size of what goes together by rail or between ports, in tenths of
+    /// a stacking point: a unit of none takes half a point there (54.5).
+    pub(crate) fn transport_tenths(&self, data: &Data, pieces: &[&Piece]) -> u32 {
+        let mut whole: BTreeMap<&PieceId, u32> = BTreeMap::new();
+        for p in pieces {
+            let head = p.hex().and_then(|hex| self.top_parent(p, hex)).unwrap_or(p);
+            if matches!(head.kind, PieceKind::Combat | PieceKind::Hq) {
+                let sp = match head.kind {
+                    PieceKind::Combat => self.own_points(data, head),
+                    _ => self.formation_points(data, &[p]),
+                };
+                let size = whole.entry(&head.id).or_default();
+                *size = sp.max(*size);
+            }
+        }
+        whole.values().map(|sp| if *sp == 0 { 5 } else { 10 * sp }).sum()
     }
 
     /// The stacking points of a unit by itself, one level lower for a shell

@@ -71,6 +71,7 @@ pub mod victory;
 pub mod view;
 pub mod voluntary;
 pub mod withdraw;
+pub mod workshop;
 pub mod zoc;
 
 pub mod operations;

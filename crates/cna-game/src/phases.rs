@@ -229,6 +229,10 @@ impl GameState {
             w.this_stage = 0;
             w.towed = 0;
         }
+        for w in self.destroyed_tanks.values_mut().flatten() {
+            w.towed = 0;
+        }
+        self.workshops_overdrawn();
         self.stage_record = Default::default();
         self.rail_runs.clear();
         self.rail_supply_way = None;

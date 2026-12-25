@@ -21,7 +21,8 @@ use cna_data::scenario::Side;
 /// Supply units the Commonwealth may run by rail in one stage (32.3x).
 const RAIL_SUPPLY: usize = 2;
 
-/// Stacking points of units in one rail run (8.7x).
+/// Stacking points of units in one rail run (8.7x), counted as by the
+/// chart of equivalent weights (54.5).
 const RAIL_SP: u32 = 2;
 
 /// Which way a rail run goes along the line.
@@ -405,11 +406,11 @@ impl GameState {
             .iter()
             .filter_map(|id| self.pieces.get(id))
             .collect();
-        let sp = self.formation_points(data, &riders);
-        if sp > RAIL_SP {
+        let sp = self.transport_tenths(data, &riders);
+        if sp > 10 * RAIL_SP {
             return Err(Illegal::new(
                 "8.7x",
-                format!("a rail run carries at most {RAIL_SP} SP of units, not {sp}"),
+                format!("a rail run carries at most {RAIL_SP} SP of units, not {}", f64::from(sp) / 10.),
             ));
         }
         let mut start = None;
@@ -543,12 +544,13 @@ impl GameState {
                 return Err(e);
             }
             let riders: Vec<&Piece> = aboard.iter().map(|(id, _)| &self.pieces[id]).collect();
-            let sp = self.formation_points(data, &riders);
-            if sp > RAIL_SP {
+            let sp = self.transport_tenths(data, &riders);
+            if sp > 10 * RAIL_SP {
                 return refuse(
                     "8.7x",
                     format!(
-                        "a rail run carries at most {RAIL_SP} SP of units, not {sp} after {}",
+                        "a rail run carries at most {RAIL_SP} SP of units, not {} after {}",
+                        f64::from(sp) / 10.,
                         stop.at
                     ),
                 );
@@ -1015,6 +1017,34 @@ mod tests {
         assert_eq!(state, before);
         // Two battalions are 2 SP: they go.
         state.apply(&data, Side::Cw, run(&ids[..2], &path)).unwrap();
+    }
+
+    #[test]
+    fn a_unit_of_no_stacking_points_takes_half_a_point_of_the_train_54_5() {
+        let data = graziani();
+        let (state, ids) = units_at_alexandria(&data, &["unit:cw:1-krrc", "unit:cw:3-cldgds"]);
+        let of = |ids: &[PieceId]| {
+            let pieces: Vec<&Piece> = ids.iter().map(|id| &state.pieces[id]).collect();
+            state.transport_tenths(&data, &pieces)
+        };
+        let small = state
+            .pieces
+            .values()
+            .find(|p| {
+                p.side == Side::Cw
+                    && p.kind == PieceKind::Combat
+                    && p.hex().is_some()
+                    && p.attached_to.is_none()
+                    && state.own_points(&data, p) == 0
+            })
+            .unwrap();
+        assert_eq!(of(&ids[..1]), 10);
+        assert_eq!(of(&ids[..2]), 20);
+        assert_eq!(state.transport_tenths(&data, &[small]), 5);
+        assert_eq!(
+            state.transport_tenths(&data, &[&state.pieces[&ids[0]], small]),
+            15
+        );
     }
 
     #[test]

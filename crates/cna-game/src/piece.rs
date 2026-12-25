@@ -75,6 +75,10 @@ pub enum PieceKind {
     /// no ratings, no stacking points, no ZOC; never fights or breaks
     /// down.
     Raider,
+    /// A tank delivery squadron, or the German mobile tank recovery
+    /// squadron (22.6, 22.7): no ratings, no stacking points, no ZOC;
+    /// moves and tows in phase K.
+    Workshop,
     /// A Commonwealth warship (30.1x): no stacking value, no ZOC, never
     /// affects land movement; stationed each OpStage in phase E.
     Ship,

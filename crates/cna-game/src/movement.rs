@@ -314,6 +314,12 @@ impl GameState {
     pub(crate) fn able_to_move(&self, p: &Piece) -> Result<(), Illegal> {
         match p.kind {
             PieceKind::Combat | PieceKind::Hq | PieceKind::Raider => {}
+            PieceKind::Workshop => {
+                return Err(Illegal::new(
+                    "5.2",
+                    format!("{}: a tank squadron moves in phase K, with the towing", p.id),
+                ));
+            }
             PieceKind::Ship => {
                 return Err(Illegal::new(
                     "30.1x",

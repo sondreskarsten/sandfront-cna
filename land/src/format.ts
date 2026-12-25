@@ -281,8 +281,8 @@ export function formatEvent(e: Event, name: Namer = plain): string {
   }
   if ("destroyed-tanks-repaired" in e) {
     const d = e["destroyed-tanks-repaired"];
-    const kind = d.kind === "major" ? "Major" : "Temporary";
-    return `${kind} facility, destroyed ${d.weapon} at ${d.hex}: ${d.dice.join(", ")} → ${d.repaired} repaired, ${d.junked} junked of ${d.attempted}.`;
+    const kind = d.kind === "field" ? "Tank squadron" : d.kind === "major" ? "Major facility" : "Temporary facility";
+    return `${kind}, destroyed ${d.weapon} at ${d.hex}: ${d.dice.join(", ")} → ${d.repaired} repaired, ${d.junked} junked of ${d.attempted}.`;
   }
   if ("broke-down" in e) {
     const d = e["broke-down"];
@@ -299,7 +299,11 @@ export function formatEvent(e: Event, name: Namer = plain): string {
   }
   if ("towed" in e) {
     const d = e.towed;
-    return `${d.points} broken-down ${d.weapon} towed ${d.from} → ${d.to}.`;
+    return `${d.points} ${d.destroyed ? "destroyed" : "broken-down"} ${d.weapon} towed ${d.from} → ${d.to}.`;
+  }
+  if ("reserve-moved" in e) {
+    const d = e["reserve-moved"];
+    return `${name(d.piece)} takes ${d.points} ${d.weapon} in reserve ${d.from} → ${d.to}.`;
   }
   if ("air-lifted" in e) {
     const d = e["air-lifted"];

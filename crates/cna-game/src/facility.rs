@@ -255,6 +255,7 @@ impl GameState {
                 ("temporary_facility_percent", row.temporary_facility_percent)
             }
             FacilityKind::Major => ("major_facility_percent", row.major_facility_percent),
+            FacilityKind::Field => unreachable!("facility_bar names a facility"),
         };
         let percent = percent.expect("vehicle-repair.json has facility columns for every roll");
         // A starred 10 % is ignored for a single point (22.8).
@@ -290,7 +291,7 @@ impl GameState {
         };
         let facilities = self.repair_facilities(data, player);
         !facilities.is_empty()
-            && self.broken_down.iter().any(|(hex, wrecks)| {
+            && self.broken_down.iter().chain(&self.destroyed_tanks).any(|(hex, wrecks)| {
                 !facilities.contains_key(hex)
                     && wrecks
                         .iter()
@@ -301,11 +302,13 @@ impl GameState {
     }
 
     /// `Order::Tow`: the phasing player's broken-down `weapon` points at
-    /// `hex` move along `path` as a medium truck on 10 CP, ending nearer
-    /// the repair facility nearest `hex`; not out of an enemy ZOC no
-    /// friendly unit cancels, nor through one, nor after a repair roll
-    /// on them this phase. They arrive as not having begun the OpStage
-    /// there and are not repaired this phase (21.6x, 22.13).
+    /// `hex`, or with `destroyed` its destroyed tanks (21.61), move along
+    /// `path` as a medium truck on 10 CP, ending nearer the repair
+    /// facility nearest `hex`; not out of an enemy ZOC no friendly unit
+    /// cancels, nor through one, nor after a repair roll on them this
+    /// phase. They arrive as not having begun the OpStage there and are
+    /// not repaired this phase (21.6x, 22.13).
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn tow(
         &mut self,
         data: &Data,
@@ -314,7 +317,18 @@ impl GameState {
         weapon: &str,
         points: u32,
         path: &[HexId],
+        destroyed: bool,
     ) -> Result<Vec<Event>, Illegal> {
+        self.tow_time(player)?;
+        self.tow_bar(player, hex, weapon, points, destroyed)?;
+        self.tow_way(data, player, hex, path, TOW_CP)?;
+        self.toward_facility(data, player, hex, path)?;
+        let to = path.last().expect("checked").clone();
+        Ok(vec![self.tow_points(player, hex, &to, weapon, points, destroyed)])
+    }
+
+    /// Phase K of the player towing (21.62).
+    pub(crate) fn tow_time(&self, player: Side) -> Result<(), Illegal> {
         if !self.modules.breakdown || self.clock.phase != Phase::Repair {
             return Err(Illegal::new(
                 "21.6x",
@@ -324,17 +338,30 @@ impl GameState {
         if self.phasing() != Some(player) {
             return Err(Illegal::new("21.6x", "only the phasing player tows"));
         }
-        if self
-            .field_rolled
-            .contains(&(player, hex.clone(), weapon.to_string()))
-        {
+        Ok(())
+    }
+
+    /// Why `points` of `player`'s `weapon` at `hex` may not be towed.
+    pub(crate) fn tow_bar(
+        &self,
+        player: Side,
+        hex: &HexId,
+        weapon: &str,
+        points: u32,
+        destroyed: bool,
+    ) -> Result<(), Illegal> {
+        let (markers, rolled, what) = if destroyed {
+            (&self.destroyed_tanks, &self.destroyed_rolled, "destroyed")
+        } else {
+            (&self.broken_down, &self.field_rolled, "broken-down")
+        };
+        if rolled.contains(&(player, hex.clone(), weapon.to_string())) {
             return Err(Illegal::new(
                 "21.6x",
                 format!("{weapon} at {hex} had a repair roll this phase"),
             ));
         }
-        let free: u32 = self
-            .broken_down
+        let free: u32 = markers
             .get(hex)
             .into_iter()
             .flatten()
@@ -344,22 +371,37 @@ impl GameState {
         if points == 0 || points > free {
             return Err(Illegal::new(
                 "21.6x",
-                format!("{free} broken-down {weapon} of yours at {hex} may be towed, not {points}"),
+                format!("{free} {what} {weapon} of yours at {hex} may be towed, not {points}"),
             ));
         }
-        let Some(to) = path.last() else {
+        Ok(())
+    }
+
+    /// An enemy ZOC over `hex` that no friendly unit cancels (21.64).
+    pub(crate) fn tow_zoc(&self, data: &Data, player: Side, hex: &HexId) -> bool {
+        self.zoc_at(data, hex, player) != Zoc::Clear && !self.friendly_combat_in(hex, player, &[])
+    }
+
+    /// The cost of each step of `path` from `hex` for a medium truck
+    /// (21.63), within `cap`.
+    pub(crate) fn tow_way(
+        &self,
+        data: &Data,
+        player: Side,
+        hex: &HexId,
+        path: &[HexId],
+        cap: Cp,
+    ) -> Result<Vec<Cp>, Illegal> {
+        if path.is_empty() {
             return Err(Illegal::new("21.6x", "an empty path"));
-        };
-        let in_zoc = |state: &GameState, h: &HexId| {
-            state.zoc_at(data, h, player) != Zoc::Clear && !state.friendly_combat_in(h, player, &[])
-        };
-        if in_zoc(self, hex) {
+        }
+        if self.tow_zoc(data, player, hex) {
             return Err(Illegal::new(
                 "21.6x",
                 format!("{hex} is enemy-controlled: nothing is towed out of it"),
             ));
         }
-        let mut cost = Cp::ZERO;
+        let mut costs = Vec::new();
         let mut at = hex;
         for (i, next) in path.iter().enumerate() {
             if !data.map.adjacent(at, next) {
@@ -374,13 +416,15 @@ impl GameState {
                 climbs: hexside.is_some_and(|hs| hs.climbs(at, next)),
                 weather: self.weather_at(data, next),
             };
-            cost += step_cost(&data.terrain, Mobility::Vehicle, &step).map_err(|p| {
-                Illegal::new(
-                    p.case,
-                    format!("a tow may not enter {next} from {at}: {}", p.reason),
-                )
-            })?;
-            if i + 1 < path.len() && in_zoc(self, next) {
+            costs.push(
+                step_cost(&data.terrain, Mobility::Vehicle, &step).map_err(|p| {
+                    Illegal::new(
+                        p.case,
+                        format!("a tow may not enter {next} from {at}: {}", p.reason),
+                    )
+                })?,
+            );
+            if i + 1 < path.len() && self.tow_zoc(data, player, next) {
                 return Err(Illegal::new(
                     "21.6x",
                     format!("{next} is in an enemy ZOC: the tow ends there"),
@@ -388,14 +432,26 @@ impl GameState {
             }
             at = next;
         }
-        if cost > TOW_CP {
+        let cost = costs.iter().fold(Cp::ZERO, |n, c| n + *c);
+        if cost > cap {
             return Err(Illegal::new(
                 "21.6x",
-                format!("the tow costs {cost} CP, more than {TOW_CP}"),
+                format!("the tow costs {cost} CP, more than {cap}"),
             ));
         }
-        // Toward the nearest facility: closer to one of those nearest
-        // `hex` than `hex` is.
+        Ok(costs)
+    }
+
+    /// Whether `path` ends closer to one of the repair facilities nearest
+    /// `hex` than `hex` is (21.61).
+    pub(crate) fn toward_facility(
+        &self,
+        data: &Data,
+        player: Side,
+        hex: &HexId,
+        path: &[HexId],
+    ) -> Result<(), Illegal> {
+        let to = path.last().expect("checked");
         let facilities: Vec<HexId> = self.repair_facilities(data, player).into_keys().collect();
         let limit = 200;
         let near = facilities
@@ -414,14 +470,31 @@ impl GameState {
                 format!("{to} is no nearer the repair facility nearest {hex}"),
             ));
         }
-        // Move the points, keeping each wreck's nation.
+        Ok(())
+    }
+
+    /// Moves the points, keeping each wreck's nation.
+    pub(crate) fn tow_points(
+        &mut self,
+        player: Side,
+        hex: &HexId,
+        to: &HexId,
+        weapon: &str,
+        points: u32,
+        destroyed: bool,
+    ) -> Event {
         let mut moved: Vec<(
             Option<cna_data::oa::Nation>,
             Option<cna_data::oa::UnitId>,
             u32,
         )> = Vec::new();
         let mut left = points;
-        let wrecks = self.broken_down.get_mut(hex).expect("checked above");
+        let markers = if destroyed {
+            &mut self.destroyed_tanks
+        } else {
+            &mut self.broken_down
+        };
+        let wrecks = markers.get_mut(hex).expect("checked above");
         for w in wrecks
             .iter_mut()
             .filter(|w| w.side == player && w.weapon == weapon)
@@ -437,16 +510,17 @@ impl GameState {
         }
         wrecks.retain(|w| w.points > 0);
         if wrecks.is_empty() {
-            self.broken_down.remove(hex);
+            markers.remove(hex);
         }
-        let dest = self.broken_down.entry(to.clone()).or_default();
+        let dest = markers.entry(to.clone()).or_default();
         for (nation, unit, k) in moved {
+            let began = if destroyed { 0 } else { k };
             match dest.iter_mut().find(|w| {
                 w.side == player && w.weapon == weapon && w.nation == nation && w.unit == unit
             }) {
                 Some(w) => {
                     w.points += k;
-                    w.this_stage += k;
+                    w.this_stage += began;
                     w.towed += k;
                 }
                 None => dest.push(Wreck {
@@ -454,19 +528,20 @@ impl GameState {
                     nation,
                     weapon: weapon.to_string(),
                     points: k,
-                    this_stage: k,
+                    this_stage: began,
                     towed: k,
                     unit,
                 }),
             }
         }
-        Ok(vec![Event::Towed {
+        Event::Towed {
             side: player,
             from: hex.clone(),
             to: to.clone(),
             weapon: weapon.to_string(),
             points,
-        }])
+            destroyed,
+        }
     }
 }
 
@@ -767,6 +842,7 @@ mod tests {
             weapon: "Matilda".into(),
             points,
             path: path.iter().map(|h| (*h).clone()).collect(),
+            destroyed: false,
         }
     }
 

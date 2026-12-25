@@ -33,7 +33,7 @@
   import { NetworkEngine } from "./network";
   import { RETURN_KEY, parseRoute } from "./route";
   import MarchPanel, { type March } from "./MarchPanel.svelte";
-  import TowPanel, { type Tow, towable } from "./TowPanel.svelte";
+  import TowPanel, { type Tow, squadrons, towable } from "./TowPanel.svelte";
   import PatrolPanel from "./PatrolPanel.svelte";
   import FleetPanel from "./FleetPanel.svelte";
   import WithdrawalPanel from "./WithdrawalPanel.svelte";
@@ -289,7 +289,10 @@
   let tow: Tow | null = $state(null);
   // An armed tow lapses once its points can no longer be towed.
   $effect(() => {
-    if (tow && (!view || !towable(view).some((g) => g.hex === tow!.hex && g.weapon === tow!.weapon))) tow = null;
+    if (!tow) return;
+    const there = tow.points === 0 || (view && towable(view).some((g) => g.hex === tow!.hex && g.weapon === tow!.weapon && g.destroyed === !!tow!.destroyed));
+    const crew = !tow.squadron || (view && squadrons(view).some((q) => q.id === tow!.squadron && q.hex === tow!.hex));
+    if (!view || !there || !crew) tow = null;
   });
   /** The assault toggle for the next move. */
   let assault = $state(false);
@@ -1107,7 +1110,13 @@
             {tow}
             onarm={(t) => (tow = t)}
             onsend={async () => {
-              if (tow && (await send({ tow: { hex: tow.hex, weapon: tow.weapon, points: tow.points, path: tow.path } }))) tow = null;
+              if (!tow) return;
+              const { hex, weapon, points, path, destroyed, squadron, reserve } = tow;
+              const load = { weapon, points, ...(destroyed ? { destroyed } : {}) };
+              const order = squadron
+                ? { "move-workshop": { piece: squadron, path, ...(points > 0 ? { tow: [load] } : {}), ...(reserve ? { reserve } : {}) } }
+                : { tow: { hex, path, ...load } };
+              if (await send(order)) tow = null;
             }}
             oncancel={() => (tow = null)}
           />

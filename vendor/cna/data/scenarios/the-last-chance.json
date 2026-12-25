@@ -967,6 +967,26 @@
      "notes": [
       "Read as still under the el Alamein heading; unconfirmed."
      ]
+    },
+    {
+     "placement": {
+      "place": "cairo",
+      "constraint": "any hex of Cairo"
+     },
+     "units": [
+      {
+       "unit": "unit:cw:tank-delivery-a"
+      },
+      {
+       "unit": "unit:cw:tank-delivery-b"
+      },
+      {
+       "unit": "unit:cw:tank-delivery-c"
+      }
+     ],
+     "notes": [
+      "63.31: September 1979 errata."
+     ]
     }
    ],
    "trucks": [
@@ -2093,6 +2113,22 @@
      ],
      "notes": [
       "The set-up does not name Rommel; he is present (arrived 2/20) and starts with any German unit (R-135)."
+     ]
+    },
+    {
+     "placement": {
+      "hexes": [
+       "A4827"
+      ],
+      "constraint": "Benghazi"
+     },
+     "units": [
+      {
+       "unit": "unit:de:tank-recovery"
+      }
+     ],
+     "notes": [
+      "63.41: September 1979 errata."
      ]
     }
    ],

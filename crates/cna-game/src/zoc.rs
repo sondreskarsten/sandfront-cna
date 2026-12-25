@@ -389,6 +389,9 @@ impl GameState {
         } else {
             p.location = Location::Eliminated;
         }
+        if self.pieces[id].kind == PieceKind::Workshop {
+            self.workshops.entry(id.clone()).or_default().lost = Some(self.clock.game_turn);
+        }
         events.push(Event::Captured {
             piece: id.clone(),
             hex: hex.clone(),

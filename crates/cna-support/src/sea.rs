@@ -702,9 +702,9 @@ impl<'a> Run<'a> {
             .filter(|f| f.p.range.max(f.p.recon_range).max(f.p.cap_range) >= f.distance).collect()
     }
 
-    fn launch_patrol(&mut self, s: &mut Sea, lane: u32, losses: &Dict<f64>) -> Res<()> {
+    fn launch_patrol(&mut self, s: &mut Sea, lane: u32, losses: &Dict<f64>, fought: &[String]) -> Res<()> {
         for f in s.patrols.remove(&lane).unwrap_or_default() {
-            self.on(Side::Axis, |r| r.fly_convoy(&f.id, f.count, amount(losses, &f.id), false, "cap"))?;
+            self.on(Side::Axis, |r| r.fly_convoy(&f.id, f.count, amount(losses, &f.id), false, "cap", fought.contains(&f.id)))?;
         }
         Ok(())
     }
@@ -719,12 +719,13 @@ impl<'a> Run<'a> {
         }).collect();
         let sweep = wave.iter().all(|w| w.mission != "bomb");
         let mut down = [Dict::new(), Dict::new()];
+        let mut fought = vec![];
         if !patrol.is_empty() {
             let fighters: Vec<(String, f64)> = patrol.iter().map(|f| (f.id.clone(), f.count)).collect();
             let list: Vec<(String, f64, String)> = wave.iter().map(|w| (w.id.clone(), w.count, w.mission.clone())).collect();
-            down = self.convoy_battle(&*self.air()?, &fighters, &list)?;
+            (down, fought) = self.convoy_battle(&*self.air()?, &fighters, &list)?;
         }
-        self.launch_patrol(s, lane, &down[0])?;
+        self.launch_patrol(s, lane, &down[0], &fought)?;
         for w in &mut wave {
             w.lost = amount(&down[1], &w.id);
         }
@@ -749,7 +750,7 @@ impl<'a> Run<'a> {
         }
         let (mut total, mut torpedoes, mut points) = (0., 0., 0.);
         for w in &wave {
-            self.fly_convoy(&w.id, w.count, w.lost, false, &w.mission)?;
+            self.fly_convoy(&w.id, w.count, w.lost, false, &w.mission, fought.contains(&w.id))?;
             if w.mission == "bomb" {
                 let n = w.surviving() - w.aborted;
                 total += n;
@@ -849,7 +850,7 @@ impl<'a> Run<'a> {
                     out.add(Order::new(format!("recon-{lane}-group"), format!("Combined search · {name}"),
                         format!("{} · succeeds on {} or less", list.join(", "), odds(n)), move |r, s| {
                             for (id, count) in group {
-                                r.fly_convoy(&id, count, 0., true, "bomb")?;
+                                r.fly_convoy(&id, count, 0., true, "bomb", false)?;
                             }
                             r.search(s, lane, n)
                         }));
@@ -867,7 +868,7 @@ impl<'a> Run<'a> {
                         };
                         out.add(Order::new(format!("recon-{lane}-{id}-{}", num(n)), format!("Search {name}"),
                             format!("{} × {} · {} · {} hexes · succeeds on {} or less", num(n), f.p.name, f.p.base, num(f.distance), odds(n)), move |r, s| {
-                                r.fly_convoy(&id, n, 0., true, "bomb")?;
+                                r.fly_convoy(&id, n, 0., true, "bomb", false)?;
                                 r.search(s, lane, n)
                             }).priority(if n == max { urgency + if attackers { 4. } else { 1. } } else { 0. }));
                     }
@@ -1093,7 +1094,7 @@ impl<'a> Run<'a> {
                 self.strike_convoy(s, lane)?;
             }
             for lane in s.patrols.keys().copied().collect::<Vec<_>>() {
-                self.launch_patrol(s, lane, &Dict::new())?;
+                self.launch_patrol(s, lane, &Dict::new(), &[])?;
             }
         }
         if self.w.phase == "arrivals" && self.side == Side::Cw {

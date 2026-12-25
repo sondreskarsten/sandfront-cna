@@ -394,6 +394,11 @@ test('Recce upgrades reject CW infantry divisions, non-armoured reconnaissance a
     u.vehicle='armoured-car';u.unit_type='Engineer Bn/Coy-Eq'
     assert.throws(()=>p.act(c,key))
     u.unit_type='Reconnaissance Battalion-Eq'
+    // §20.55: no upgrade before game-turn 39.
+    const now=c.turn
+    c.turn=38
+    assert.throws(()=>p.act(c,key))
+    c.turn=now
     order(c,key)
     assert.deepEqual(c.effects,[{kind:'recce-upgrade',piece:'car',amount:1}])
     assert.equal(c.production[side].stocks.length,0)
@@ -541,10 +546,11 @@ test('§20.3 recognises abbreviated heavy weapons and parent HQs of airborne bat
 test('Morale instruction needs a qualified battalion and six quiet stages, preserving completed work after an interruption',()=>{
   const c=ctx({training:{},side:'cw',phase:'training'})
   const unit={kind:'combat',id:'A',name:'Trainees',nation:'cw',side:'cw',toe:4,location:{hex:'E1730'},unit_type:'Infantry',status:'in-training',morale:0,max_morale:1}
-  const instructor={...unit,id:'B',name:'Mentor',toe:2,toe_max:6,status:null,equivalent:'battalion',morale:1}
+  const instructor={...unit,id:'B',name:'Mentor',toe:1,toe_max:6,status:null,equivalent:'battalion',morale:1}
   c.view.pieces={A:unit,B:instructor}
   assert.throws(()=>p.trainingAct(c,'study-A'))
-  instructor.toe=3;instructor.unit_type='Tank Bn-Eq'
+  // §17.35: a third of its assigned strength teaches.
+  instructor.toe=2;instructor.unit_type='Tank Bn-Eq'
   assert.throws(()=>p.trainingAct(c,'study-A'))
   instructor.unit_type='Infantry'
   for(let stage=1;stage<=7;stage++){

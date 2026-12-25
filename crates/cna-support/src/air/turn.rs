@@ -96,11 +96,15 @@ impl<'a> Run<'a> {
             q.fuel_debt.truncate((q.qty - q.fuelled) as usize);
             q.arm_debt = q.arm_debt.min(q.qty - q.armed);
             if q.armed < q.qty {
-                let bombs = q.arm_debt.min((self.field_stock(side, &h, Kind::Ammo) - 1.).max(0.));
+                // One point for the squadron's TacAir if it used any, and
+                // one for each plane's bombs (§38.43, §38.44, §50.2).
+                let guns = f64::from(u8::from(q.guns.yes() || q.qty - q.armed > q.arm_debt));
+                let bombs = q.arm_debt.min((self.field_stock(side, &h, Kind::Ammo) - guns).max(0.));
                 let armed = q.qty - q.armed - q.arm_debt + bombs;
-                if armed != 0. && self.bill(side, &h, &[(Kind::Ammo, 1. + bombs)])? {
+                if armed != 0. && self.bill(side, &h, &[(Kind::Ammo, guns + bombs)])? {
                     q.armed += armed;
                     q.arm_debt -= bombs;
+                    q.guns.clear();
                 }
             }
             let q = &air.wing(side).squadrons[i];
