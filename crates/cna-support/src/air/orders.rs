@@ -165,12 +165,17 @@ impl<'a> Run<'a> {
         (count * lift / tons).floor().min(self.available(&q.base, k, &[]))
     }
 
-    fn terrain_tags(&self, h: &str, tags: Option<&Tags>) -> Tags {
+    fn terrain_tags(&self, air: &Air, h: &str, tags: Option<&Tags>) -> Tags {
         let mut tags = tags.cloned().unwrap_or_default();
         if !battlefield(h) || map().raw(h).is_none() {
             return tags;
         }
         let v = self.v;
+        // §§42.43, 42.46. Friendly troops in the hex lift the limits of enemy zones and landmarks, not that of the terrain.
+        let open = map().raw(h).is_some_and(|c| matches!(c.terrain.as_str(), "clear" | "gravel" | "desert"));
+        if open && !tags.has("enemy") && (tags.has("friendly") || self.drop_zone(air, h)) {
+            tags.add("drop");
+        }
         for (kind, printed, built, lost) in [
             ("road", &map().roads, &v.built_hexsides.roads, &v.destroyed_roads),
             ("railroad", &map().railroads, &v.built_hexsides.railroads, &v.destroyed_railroads),
@@ -295,7 +300,7 @@ impl<'a> Run<'a> {
         if tags.has("friendlyBase") {
             list.extend(["transfer", "carry-fuel", "carry-water", "carry-stores", "carry-ammo"]);
         }
-        if tags.has("friendly") && !tags.has("enemy") {
+        if tags.has("drop") {
             list.extend(["drop-stores", "drop-ammo"]);
         }
         if tags.has("enemy") {
@@ -636,7 +641,7 @@ impl<'a> Run<'a> {
                     Ok(())
                 })).section("Route"));
         }
-        let tags = self.terrain_tags(current, targets.get(current));
+        let tags = self.terrain_tags(air, current, targets.get(current));
         self.match_flights(air, &desk, current, &tags, Some(&mut found))?;
         let chosen = a.flight_size();
         if chosen != 0. && !found.sizes.contains(&0.) {
@@ -693,7 +698,7 @@ impl<'a> Run<'a> {
             if self.storm(next) {
                 continue;
             }
-            let tags = self.terrain_tags(next, targets.get(next));
+            let tags = self.terrain_tags(air, next, targets.get(next));
             if !self.match_flights(air, desk, next, &tags, None)? {
                 continue;
             }
@@ -789,10 +794,11 @@ impl<'a> Run<'a> {
             }
             // Planes from outside the game also raid with a squadron that stays behind.
             let usable = if strategic && !self.can_use(air, side, q, true) { 0. } else { self.aircraft_ready(air, q) };
-            if usable != 0. && h != q.base && battlefield(h) && !tags.has("enemy") && !lifted
+            let most = if strategic { usable } else { self.flyable(air, q) };
+            if most != 0. && h != q.base && battlefield(h) && !tags.has("enemy") && !lifted
                 && let Some(people) = desk.people.get(&q.base)
                 && q.fuel().iter().any(|x| x.transport.as_ref().is_some_and(|t| t.toe_points != 0.))
-                && self.lifts(air, i, people, h, tags, range, usable, found.as_deref_mut())?
+                && self.lifts(air, i, people, h, tags, range, most, found.as_deref_mut())?
             {
                 return Ok(true);
             }
@@ -813,7 +819,9 @@ impl<'a> Run<'a> {
                         continue;
                     }
                     let Some(fit) = loadout(q, kind, range, night) else { continue };
-                    let mut count = if kind == "transfer" { q.fuelled.min(q.qty) } else { usable };
+                    // §37.17. Planes without ammunition may fly where nothing is bombed or strafed.
+                    let most = if fights_ground(kind) { usable } else { most };
+                    let mut count = if kind == "transfer" { q.fuelled.min(q.qty) } else if usable != 0. { usable } else { most };
                     let mut extra = 0.;
                     if strategic && side == Side::Axis {
                         (count, extra) = malta_strength(a, q, count);
@@ -821,7 +829,7 @@ impl<'a> Run<'a> {
                     if !strategic && let Some(found) = found.as_deref_mut() {
                         if kind != "transfer" {
                             let mut k = if kind == "mine" { 6. } else { 1. };
-                            while k < count {
+                            while if usable == most { k < count } else { k <= most } {
                                 if !found.sizes.contains(&k) && (!cargo_mission(kind) || q.base != h && self.air_cargo(q, fit, k, kind) != 0.) {
                                     found.sizes.push(k);
                                 }
@@ -829,7 +837,7 @@ impl<'a> Run<'a> {
                             }
                         }
                         if chosen != 0. {
-                            if kind == "transfer" || count < chosen {
+                            if kind == "transfer" || most.max(count) < chosen {
                                 continue;
                             }
                             count = chosen;
@@ -854,6 +862,8 @@ impl<'a> Run<'a> {
                             _ => 0.,
                         }
                     };
+                    let bare = if strategic || kind == "transfer" { 0. } else { (count - usable).max(0.) };
+                    let priority = if bare > 0. && priority < 6. { 0. } else { priority };
                     let id = format!("{}.{kind}.{}.{h}{}", q.id, if night { "night" } else { "day" },
                         if chosen != 0. { format!(".{}", num(count)) } else { String::new() });
                     let strafe = combined_target(kind).filter(|_| {
@@ -869,7 +879,8 @@ impl<'a> Run<'a> {
                     } else {
                         format!("TacAir {}", num(fit.tacair))
                     };
-                    let detail = format!("{} · {} → {} · {} hexes · {load}", q.id, q.base, name.unwrap_or(h), num(range));
+                    let bald = if bare > 0. { format!(" · {} without ammunition", num(bare)) } else { String::new() };
+                    let detail = format!("{} · {} → {} · {} hexes · {load}{bald}", q.id, q.base, name.unwrap_or(h), num(range));
                     for second in [None, strafe].into_iter().take(if strafe.is_some() { 2 } else { 1 }) {
                         let mut order = Flight { id: q.id.clone(), mission: kind.into(), h: h.into(), count, extra, night, cargo, ..Flight::default() };
                         if let Some(via) = via {
@@ -877,6 +888,9 @@ impl<'a> Run<'a> {
                         }
                         if let Some(second) = second {
                             order.strafe.set(second.into());
+                        }
+                        if bare > 0. {
+                            order.bare.set(bare);
                         }
                         let text = format!("{}{}{} · {}× {}", title(kind).unwrap_or(""), if second.is_some() { " + strafe" } else { "" },
                             if night { " · night" } else { "" }, num(count + extra), q.label());
@@ -942,6 +956,10 @@ impl<'a> Run<'a> {
                 let Some(found) = found.as_deref_mut() else { return Ok(true) };
                 let mut order = Flight { id: q.id.clone(), mission: mode.into(), h: h.into(), count: needed, ..Flight::default() };
                 order.personnel.set(p.id.clone());
+                let bare = (needed - self.aircraft_ready(air, q)).max(0.);
+                if bare > 0. {
+                    order.bare.set(bare);
+                }
                 if let Some(via) = a.via() {
                     order.via.set(via.into());
                 }

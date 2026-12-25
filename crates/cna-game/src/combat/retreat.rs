@@ -151,6 +151,10 @@ impl GameState {
             if self.combat.pinned.contains(id) {
                 return Err(Illegal::new("12.44", format!("{id} is pinned")));
             }
+            // A retreat before assault is a voluntary move (13.21).
+            if self.combined && self.support.immobile.contains(id) {
+                return Err(Illegal::new("41.92", format!("{id} is out of water or pinned from the air")));
+            }
             if self.combat.retreated.contains(id) {
                 return Err(Illegal::new(
                     "13.28",
@@ -628,6 +632,13 @@ mod tests {
             .unwrap();
         state.combat.pinned.insert(bn.clone());
         state.stand_alone(&bn);
+        // From the air (41.92) as by artillery (12.44).
+        let mut bombed = state.clone();
+        bombed.combat.pinned.clear();
+        bombed.combined = true;
+        bombed.support.immobile.insert(bn.clone());
+        let held = bombed.retreating_stack(Side::Axis, std::slice::from_ref(&bn)).unwrap_err();
+        assert_eq!(held.case, "41.92");
         let err = state
             .apply(
                 &data,

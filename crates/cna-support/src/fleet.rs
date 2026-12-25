@@ -46,7 +46,7 @@ record!(Flight {
     id as "id": String, mission as "mission": String, h as "h": String, count as "count": f64,
     extra as "extra": f64, night as "night": bool, cargo as "cargo": f64, ;
     via as "via": String, strafe as "strafe": String, personnel as "personnel": String, abort as "abort": Recall,
-    aim as "aim": String, jettison as "jettison": bool,
+    aim as "aim": String, jettison as "jettison": bool, bare as "bare": f64,
 });
 
 record!(Repair { id as "id": String, plane as "plane": bool, pilot as "pilot": f64, due as "due": f64, ; crash as "crash": bool, });

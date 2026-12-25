@@ -89,7 +89,7 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
         ensure(quantity(s.month) && quantity(s.used) && s.used <= 4., "Invalid Crete calendar")?;
     }
     ensure(a.last_drop.get().is_none_or(|d| d.values().copied().all(quantity)), "Invalid airborne calendar")?;
-    let mut assigned: HashMap<&str, f64> = HashMap::new();
+    let (mut assigned, mut loaded): (HashMap<&str, f64>, HashMap<&str, f64>) = (HashMap::new(), HashMap::new());
     let (mut scrambled, mut passengers) = (HashSet::new(), HashSet::new());
     for o in &a.orders {
         let q = find(&o.id).ok_or("Invalid flight")?;
@@ -120,10 +120,15 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
             passengers.insert(p) && battlefield(&o.h) && !o.night && o.extra == 0.
         }), "Invalid personnel flight")?;
         ensure(o.mission != "scramble" || scrambled.insert(&o.id), "Second scramble order")?;
+        let bare = o.bare.num();
+        ensure(o.bare.get().is_none_or(|&n| quantity(n) && n != 0. && n <= o.count && o.extra == 0.
+            && o.mission != "transfer" && !fights_ground(&o.mission)), "Invalid unarmed flight")?;
         let n = assigned.entry(&o.id).or_default();
         *n += o.count;
-        let most = q.armed.min(q.ready).min(limits(&q.nation, 111.)[0]);
-        ensure(*n <= q.fuelled && (o.mission == "transfer" || *n <= most), "Unavailable flight strength")?;
+        let most = q.ready.min(limits(&q.nation, 111.)[0]);
+        let armed = loaded.entry(&o.id).or_default();
+        *armed += o.count - bare;
+        ensure(*n <= q.fuelled && (o.mission == "transfer" || *n <= most && *armed <= q.armed), "Unavailable flight strength")?;
     }
     ensure(a.squadrons.iter().all(|q| q.flying == assigned.get(q.id.as_str()).copied().unwrap_or(0.)), "Missing flight")?;
     for x in &a.queue {
