@@ -23,11 +23,21 @@ function order(c,...ids){
     assert.equal(p.validate(structuredClone(c.production)),true)
   }
 }
-function mock(t,key,obj){
-  const old=globalThis[key]
-  t.after(()=>{globalThis[key]=old})
-  globalThis[key]=obj
+const records=['logistics','air','convoys','production','training']
+// A campaign rolls its own dice for the records it keeps. Copies of the
+// records can be edited and take the dice of the test.
+function copies(c,roll=c.roll){
+  for(const k of records)if(c[k])c[k]=structuredClone(c[k])
+  return Object.assign(c,{roll})
 }
+const keep=(game,c)=>{for(const k of records)if(c[k])game.state[k]=c[k]}
+// A ledger without its starting supplies and trucks.
+function empty(c){
+  c.logistics=SandLogistics.create(c)
+  for(const side of ['axis','cw'])Object.assign(c.logistics[side],{dumps:{},trucks:[],dummies:[]})
+  return c
+}
+const landed=(c,side)=>c.logistics[side].trucks.map(t=>[t.hex,t.type,t.count])
 test('All 67 production chart rows and native weapon aliases resolve by nation',()=>{
   const native=JSON.parse(readFileSync(new URL('./vendor/cna/data/tables/weapon-systems.json',import.meta.url)))
   let total=0
@@ -127,7 +137,7 @@ test('A stocked Nofilia enables one automatic onward leg for a Tripoli replaceme
   const game=Game.combinedGame('short-campaign-game',7n)
   try{
     LandOrders.deploy(game)
-    const c=game.ctx({phase:'replacement',side:'axis',turn:43,stage:1})
+    const c=copies(game.ctx({phase:'replacement',side:'axis',turn:43,stage:1}))
     c.production.axis.orders.de16={41:1}
     p.land(c,'Tripoli',{de16:1})
     c.turn=45;p.begin(c);p.finish(c)
@@ -163,10 +173,8 @@ test('An eligible on-map zero-strength 1 RTR can absorb its first trained A9',()
     assert.ok(game.board.pieces[id].weapons.some(w=>w.weapon==='A9'&&w.points===1))
   }finally{game.free()}
 })
-test('Priority reservations reduce actual lift, land once, train for three stages, then absorb locally',t=>{
-  const deposits=[]
-  mock(t,'SandLogistics',{deposit:(c,h,x)=>deposits.push([h,x])})
-  const c=ctx({turn:5})
+test('Priority reservations reduce actual lift, land once, train for three stages, then absorb locally',()=>{
+  const c=empty(ctx({turn:5}))
   p.begin(c);order(c,'destination','port-6-1','buy-it0-5');p.finish(c)
   c.turn=6;c.phase='convoys';v.begin(c)
   const plan=c.convoys.scheduled[7]
@@ -176,9 +184,8 @@ test('Priority reservations reduce actual lift, land once, train for three stage
   v.act(c,'dispatch-7-rear');v.finish(c)
   c.turn=7;v.begin(c);v.finish(c)
   c.phase='arrivals';v.begin(c);v.begin(c)
-  assert.equal(deposits.length,1)
-  const [h,{ammo,fuel,stores}]=deposits[0]
-  assert.equal(h,'Tripoli')
+  assert.deepEqual(Object.keys(c.logistics.axis.dumps),['Tripoli'])
+  const {ammo,fuel,stores}=c.logistics.axis.dumps.Tripoli
   assert.equal(4*ammo+fuel/8+stores,9000-5*30)
   assert.equal(c.production.axis.stocks[0].n,5)
   const unit={id:'I',side:'axis',nation:'it',kind:'combat',unit_type:'Infantry Bn-Eq',name:'Bersaglieri',location:{hex:'C4807'},toe:3}
@@ -192,18 +199,17 @@ test('Priority reservations reduce actual lift, land once, train for three stage
   assert.throws(()=>p.act(c,'attach-it0-I-1'))
   assert.equal(p.options(c).length,0,'Never recommend a zero-point rebuild')
 })
-test('A naval raid rounds replacement losses by nationality and type and never refunds points',t=>{
-  mock(t,'SandAir',{
-    convoyPlanes:c=>c.side==='axis'?[]:[{id:'A',base:'Malta',quantity:8,range:100,recon:true},{id:'B',base:'Malta',quantity:6,range:100,bomb:100}],
-    flyConvoy(){},flak:()=>({destroyed:0,aborted:0})
-  })
-  const c=ctx({turn:59,air:{},roll:()=>6})
+test('A naval raid rounds replacement losses by nationality and type and never refunds points',()=>{
+  const c=ctx({turn:59,roll:()=>6})
+  c.air=SandAir.create(c)
+  Object.assign(c.air.cw.squadrons.find(q=>q.id==='C17'),{model:24,qty:18,ready:18,fuelled:18,armed:18})
   p.begin(c);order(c,'buy-it18-1','buy-it19-1','buy-de17-1');p.finish(c)
   c.phase='convoys';c.turn=60;v.begin(c);v.finish(c)
   c.turn=61;v.begin(c);v.finish(c)
   c.side='cw';v.begin(c)
-  v.act(c,'recon-2-A-8');v.act(c,'strike-2-B-0')
+  v.act(c,'recon-2-C3-8');v.act(c,'strike-2-C17-0')
   v.finish(c)
+  assert.ok(c.events.some(x=>x.includes('444 bomb points')&&x.includes('40% loss')))
   c.side='axis';c.phase='arrivals';v.begin(c)
   const lots=c.production.axis.stocks
   assert.equal(lots.length,1)
@@ -211,10 +217,8 @@ test('A naval raid rounds replacement losses by nationality and type and never r
   assert.equal(lots[0].ready,(61-1)*3+7)
   assert.equal(p.score(c),2490)
 })
-test('CW four-turn delay, even stage distribution, one infantry city and restricted Alexandria truck share',t=>{
-  const trucks={}
-  mock(t,'SandLogistics',{deposit:(c,h,x)=>{trucks[h]=(trucks[h]||0)+Object.values(x.trucks)[0]}})
-  const c=ctx({turn:11,side:'cw',roll:()=>6})
+test('CW four-turn delay, even stage distribution, one infantry city and restricted Alexandria truck share',()=>{
+  const c=empty(ctx({turn:11,side:'cw',roll:()=>6}))
   p.begin(c);order(c,'trucks','destination','city-E3714','buy-cw3-4')
   p.finish(c);p.finish(c)
   const a=c.production.cw
@@ -223,6 +227,8 @@ test('CW four-turn delay, even stage distribution, one infantry city and restric
   assert.ok(Math.max(...totals)-Math.min(...totals)<=1)
   c.turn=15
   for(const stage of [1,2,3]){c.stage=stage;p.arrivals(c);p.arrivals(c)}
+  const trucks={}
+  for(const [h,,n] of landed(c,'cw'))trucks[h]=(trucks[h]||0)+n
   assert.deepEqual(trucks,{E1730:22,E3613:7})
   assert.ok(a.stocks.filter(x=>x.id==='cwInf').every(x=>x.hex==='E3714'))
   assert.equal(a.stocks.filter(x=>x.id==='cwInf').reduce((n,x)=>n+x.n,0),20)
@@ -235,9 +241,10 @@ test('Combined short campaign restores two TOE to an actual unit, charges native
     LandOrders.deploy(game)
     // Seed an earlier order with the real production, arrivals and truck code.
     const c=game.ctx({turn:21,stage:1,side:'cw',phase:'production'})
-    c.roll=()=>6
+    copies(c,()=>6)
     p.begin(c);p.finish(c)
     for(let stage=1;stage<=3;stage++)p.arrivals({...c,turn:25,stage,phase:'arrivals'})
+    keep(game,c)
     const victim=game.board.pieces['unit:cw:1-essex']
     assert.equal(victim.location.hex,'E1730')
     game.raw.resolveSupport(JSON.stringify([{kind:'loss',piece:victim.id,amount:2}]))
@@ -303,7 +310,7 @@ test('Trained gun crews move over the actual Commonwealth railroad and reserve w
   try{
     LandOrders.deploy(game)
     const c=game.ctx({phase:'production',turn:31,stage:1,side:'cw'})
-    c.roll=()=>1
+    copies(c,()=>1)
     p.begin(c);order(c,'destination','city-E3613','buy-cw3-4');p.finish(c)
     for(let stage=1;stage<=3;stage++)p.arrivals({...c,turn:35,stage})
     c.turn=36;c.phase='drafts'
@@ -444,9 +451,8 @@ test('Real Alexandria units consume Stuarts and July infantry and retain native 
     }finally{copy.free()}
   }finally{game.free()}
 })
-test('Malta accepts trained AA stock once and leaves production already spent',t=>{
-  mock(t,'SandLogistics',{deposit(){}})
-  const c=ctx({side:'cw',turn:11})
+test('Malta accepts trained AA stock once and leaves production already spent',()=>{
+  const c=empty(ctx({side:'cw',turn:11}))
   p.begin(c);order(c,'buy-cw1-1','buy-cw2-1');p.finish(c)
   const score=p.score(c)
   c.turn=15
@@ -462,17 +468,15 @@ test('Malta accepts trained AA stock once and leaves production already spent',t
   assert.equal(p.score(c),score)
   assert.ok(p.validate(c.production))
 })
-test('Scheduled trucks arrive once per side even without a production phase',t=>{
-  const trucks=[]
-  mock(t,'SandLogistics',{deposit(c,h,x){trucks.push([c.side,h,x.trucks])}})
-  const c=ctx({training:{},scenario:'rommels-arrival',group:2,turn:27,stage:3})
+test('Scheduled trucks arrive once per side even without a production phase',()=>{
+  const c=empty(ctx({training:{},scenario:'rommels-arrival',group:2,turn:27,stage:3}))
   delete c.production
   p.arrivals(c);p.arrivals(c)
-  assert.deepEqual(trucks,[['axis','Tripoli',{light:0,medium:40,heavy:0}]])
+  assert.deepEqual(landed(c,'axis'),[['Tripoli','medium',40]])
   c.turn=28;c.side='cw'
   p.arrivals(c);p.arrivals(c)
-  assert.deepEqual(trucks[1],['cw','E1730',{light:30,medium:74,heavy:16}])
-  assert.equal(trucks.length,2)
+  assert.deepEqual(landed(c,'cw'),[['E1730','light',30],['E1730','medium',74],['E1730','heavy',16]])
+  assert.equal(landed(c,'axis').length,1)
   assert.ok(p.validateTraining(c.training))
 })
 test('Tiger convoy provides 47 additional specified tanks without charging production or duplicating landings',()=>{

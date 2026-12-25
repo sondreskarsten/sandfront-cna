@@ -1,6 +1,6 @@
 # Sandfront engine integration
 
-Combined operations is the default. A player opening the rebuilt Sandfront-3D.html runs the Rust engine through WebAssembly. The same engine runs in the terminal. Support decisions suspend the existing land clock inside Rust. Rust also holds the supply ledger and resolves the logistics rules. JavaScript still resolves works, production, convoy, air and raid missions.
+Combined operations is the default. A player opening the rebuilt Sandfront-3D.html runs the Rust engine through WebAssembly. The same engine runs in the terminal. Support decisions suspend the existing land clock inside Rust. Rust also holds the supply ledger, squadrons, shipping, replacements and training, and resolves their rules. JavaScript still resolves works and raids.
 
 ## Where to make a change
 
@@ -9,7 +9,8 @@ Combined operations is the default. A player opening the rebuilt Sandfront-3D.ht
 | Scenario, unit and map definitions | [cna-data](crates/cna-data/src/lib.rs), [vendored data](vendor/cna/data), [cna-embed](crates/cna-embed/build.rs) | Load the pinned data into native and WebAssembly builds. The supplied [20 reference files](sandfront-rules) are a separate input to [build-data.mjs](build-data.mjs). |
 | Pure rules | [cna-rules](crates/cna-rules/src) | Resolve movement costs, combat tables and supply calculations without changing the board. |
 | Board and adjudication | [GameState](crates/cna-game/src/state.rs), [orders](crates/cna-game/src/order.rs), [events](crates/cna-game/src/event.rs) | Validate and apply ground orders. Maintain the clock, map occupancy, combat, casualties and victory. |
-| Supply ledger and logistics | [cna-support](crates/cna-support/src), [supply bindings](crates/cna-web/src/supply.rs), [logistics-game.js](logistics-game.js) | Hold stocks, trucks, wells, rail and truck convoys in typed Rust state and resolve §§48–54. The JavaScript file only passes calls on. |
+| Supply ledger and logistics | [cna-support](crates/cna-support/src), [support bindings](crates/cna-web/src/supply.rs), [logistics-game.js](logistics-game.js) | Hold stocks, trucks, wells, rail and truck convoys in typed Rust state and resolve §§48–54. The JavaScript file only passes calls on. |
+| Air, convoys, production and training | [air](crates/cna-support/src/air), [sea.rs](crates/cna-support/src/sea.rs), [pools.rs](crates/cna-support/src/pools.rs), [training.rs](crates/cna-support/src/training.rs) | Hold these records in typed Rust state and resolve §§33–46, §§30 and 55–56, §20 and §17.3. air-game.js, convoy-game.js and production-game.js only pass calls on. |
 | Combined turn sequence | [Command](crates/cna-game/src/command.rs), [save handling](crates/cna-game/src/log.rs) | Schedule both commanders, guard land orders, preserve support dice and interleave support actions with the ground log. |
 | Cross-domain effects | [operations.rs](crates/cna-game/src/operations.rs), [campaign.js](campaign.js) | Rust applies losses, movement restrictions and infrastructure changes. The adapter sends the effects of support missions to Rust and collects movement, fire and repair payments. |
 | Browser and model bridge | [cna-web](crates/cna-web/src/api.rs), [bindings](crates/cna-web/src/lib.rs), [land-runtime](land-runtime.mjs), [LocalEngine](land/src/engine.ts) | Use the same bindings and campaign adapter. Keep the original seed as a 64-bit integer. |
@@ -31,21 +32,20 @@ The v1 save contains two deterministic random streams. Land uses ChaCha8. Suppor
 
 For live combined games use the [campaign adapter](campaign.js) through [land-runtime](land-runtime.mjs) or LocalEngine. It supplies the current module fields to `campaignSave` and rebuilds the derived ledger after load. The native layer can reopen an intact combined snapshot. Its retained extension fields alone cannot resolve new missions. A land-only `Log` omits mission effects and cannot reconstruct a combined match. A full save contains both sides' private information. Never send it as a model brief.
 
-## How the supply ledger is read and changed
+## How the support records are read and changed
 
-A campaign keeps one ledger in Rust. `game.state.logistics` reads a copy of it, one side at a time. A change to that copy does not reach the campaign. Clone the ledger, change the clone and assign it to `game.state.logistics`.
+A campaign keeps five records in Rust: `logistics`, `air`, `convoys`, `production` and `training`. `game.state.logistics` and the other four read a copy. A change to that copy does not reach the campaign. Clone the record, change the clone and assign it to `game.state`.
 
-A caller without a campaign, such as a test or the unit panel, can pass a plain ledger to `SandLogistics`. It is updated in place. Load [land-runtime](land-runtime.mjs) or call `SandLogistics.bind` first, because the rules are in WebAssembly.
+A caller without a campaign, such as a test or the unit panel, can pass plain records to `SandLogistics`, `SandAir`, `SandConvoys` and `SandProduction`. They are updated in place and take the caller's dice. The records of a campaign always take the campaign's dice. Pass copies of all five to test with chosen dice. Load [land-runtime](land-runtime.mjs) or call `SandLogistics.bind` first, because the rules are in WebAssembly.
 
 ## Remaining simulation work
 
 | Priority | JavaScript still running | Destination and verification |
 | --- | --- | --- |
 | 1 | The adapter's movement, fire and repair payments | The ledger and its rules are in Rust. Quote and apply the payments there too. Check interrupted moves, sealed fire, rejected payments and victory supply. |
-| 2 | [Works](works-game.js) and [production](production-game.js) | Use the existing construction, replacement, training and victory code. Test builder reservations, rail continuity, replacements and unused production at the final clock. |
-| 3 | [Convoys](convoy-game.js) | Integrate cargo and port throughput with the same inventory transaction. Keep combat fleet and merchant cargo distinct. Compare the captured cargo and discharge saves byte for byte. |
-| 4 | [Air](air-game.js) and [raids](raids-game.js) | Move mission planning, sealed orders, losses, refits, sabotage and countermeasures into typed orders and events. Verify hidden information at handovers and preserve the support draw order. |
-| 5 | Remaining adapter and display calculations | Move support choice validation, projections, batch checks and replay into one Rust entry point. Replace text parsing in [air-reader.js](theatre3d/air-reader.js) and simulated issue calculations in [unit-state.js](theatre3d/unit-state.js) with structured reports. Keep drawing and input in the client. |
+| 2 | [Works](works-game.js) | Use the existing construction code. Test builder reservations and rail continuity. |
+| 3 | [Raids](raids-game.js) | Move sabotage and countermeasures into typed orders and events. Verify hidden information at handovers and preserve the support draw order. |
+| 4 | Remaining adapter and display calculations | Move support choice validation, projections, batch checks and replay into one Rust entry point. Replace text parsing in [air-reader.js](theatre3d/air-reader.js) and simulated issue calculations in [unit-state.js](theatre3d/unit-state.js) with structured reports. Keep drawing and input in the client. |
 
 Each module should have a single writer. Compare each port against v1 before removing its JavaScript implementation. Finish by replaying a complete combined campaign on native Rust and WebAssembly from the same seed. These changes should preserve the existing decisions, map and rule interpretations. Matching v1 does not establish that it implemented every historical rule correctly.
 
@@ -64,4 +64,4 @@ python theatre3d/test-delivery.py
 python test-finish.py
 ```
 
-The comparison runs in separate Node processes to avoid shared JavaScript globals. With seed 7 it checks deployment and the first 48 decisions of all nine scenarios, including ordered events, save bytes, views, briefs and periodic reloads. This samples 432 orders. The final-decision browser test independently checks the archived end-of-campaign save.
+The comparison runs in separate Node processes to avoid shared JavaScript globals. With seed 7 it checks deployment and the first 48 decisions of all nine scenarios, including ordered events, saves, views, briefs and periodic reloads. It ignores the order of keys inside an object, because Rust writes the keys of some new records in another order. This samples 432 orders. The final-decision browser test independently checks the archived end-of-campaign save.

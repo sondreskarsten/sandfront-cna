@@ -1,6 +1,6 @@
 # Air operations in Sandfront
 
-The combined game loads air-game.js in both the browser and the local controller runtime. The uploaded scenario, aircraft and chart data in sim-data.js drive the initial forces, aircraft configurations and dice tables. The six Malta sites use the symbols and capacities in vendor/cna/data/tables/fixed-air-facilities.json. Hal Far's airfield symbol is at M0505, next to its place label. The campaign saves all orders and random state.
+The combined game uses the Rust air rules in [crates/cna-support/src/air](crates/cna-support/src/air) in both the browser and the local controller runtime. air-game.js passes calls to them. The uploaded scenario, aircraft and chart data in sim-data.js drive the initial forces, aircraft configurations and dice tables. The six Malta sites use the symbols and capacities in vendor/cna/data/tables/fixed-air-facilities.json. Hal Far's airfield symbol is at M0505, next to its place label. The campaign saves all orders and random state.
 
 ## Give an air order
 
@@ -40,7 +40,7 @@ Keep fuel, water, ammunition and stores at the home field. Ground support, refit
 
 ## Scope and assumptions
 
-- Starting fields and rated pilot assignments are automatic where discretionary. Each squadron uses one aircraft type. Aircraft aliases in air-game.js record substitutions for missing ratings, such as using Baltimore I for Baltimore II and III. The engine chooses compatible loadouts, combat pairings and damage allocation. Orders allow one outbound waypoint. Multiple waypoints, tank jettison and optional kill-based pilot ratings are omitted.
+- Starting fields and rated pilot assignments are automatic where discretionary. Each squadron uses one aircraft type. Aircraft aliases in setup.rs record substitutions for missing ratings, such as using Baltimore I for Baltimore II and III. The engine chooses compatible loadouts, combat pairings and damage allocation. Orders allow one outbound waypoint. Multiple waypoints, tank jettison and optional kill-based pilot ratings are omitted.
 - Ground support remains attached to its squadron. Crews can work at their field but cannot travel as independent truck counters. Emergency escape and diversion use automatic nearby destinations. Occupation destroys aircraft left behind. Crash survivors return through the original squadron's recovery queue. On rough terrain the game follows §24.73, which differs from chart §24.17. Builder qualifications include the supplied 1979 correction to §24.72.
 - One transport flight carries one whole unit, with one troop arrival reserved per destination per phase. Aircraft losses reduce carried strength. If the remaining transports abort and cannot land the full surviving unit, the survivors return to origin. Troop and supply transports return to base. Combined one-way cargo delivery with rebasing is omitted. Reconnaissance reports contacts on a shared board.
 - The Malta starting levels, AA and aircraft are distributed deterministically among the printed sites. Off-board distances use chart entry points. Additional Axis strategic aircraft fly alongside eligible in-play aircraft of the same type. Availability and mandatory Mediterranean transfers are resolved in squadron groups. Route interceptions and pilot recovery choices are automatic.

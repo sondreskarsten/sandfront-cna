@@ -241,8 +241,24 @@ impl Ledger {
 #[derive(Debug, Clone, Serialize)]
 pub struct Effect {
     pub kind: &'static str,
+    #[serde(skip_serializing_if = "String::is_empty")]
     pub piece: String,
     pub amount: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cpa: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub weapon: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hex: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub side: Option<Side>,
+}
+
+impl Effect {
+    pub fn piece(kind: &'static str, piece: &str, amount: f64) -> Effect {
+        Effect { kind, piece: piece.into(), amount, cpa: None, weapon: None, hex: None, side: None }
+    }
+    pub fn hex(kind: &'static str, hex: &str) -> Effect {
+        Effect { hex: Some(hex.into()), ..Effect::piece(kind, "", 1.) }
+    }
 }

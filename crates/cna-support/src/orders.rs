@@ -803,7 +803,7 @@ impl<'a> Run<'a> {
                         t.rider.set(unit.clone());
                         let note = format!("{name} · {} {} trucks assigned · {} motorisation points.", num(t.count), t.class, num(toe));
                         r.unit_mut(&unit)?.carrier.set(m);
-                        r.host.effect(crate::ledger::Effect { kind: "motorise", piece: unit, amount: toe, cpa: Some(allowance) });
+                        r.host.effect(crate::ledger::Effect { cpa: Some(allowance), ..crate::ledger::Effect::piece("motorise", &unit, toe) });
                         r.emit(note);
                         Ok(())
                     }));
