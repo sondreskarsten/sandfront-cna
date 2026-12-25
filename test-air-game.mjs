@@ -870,3 +870,28 @@ test('Pilot reassignments skip this stage or strategic phase, conversions requir
     assert.ok(air.validate(c.air))
   }
 })
+
+test('§§41.34 and 44.21 land support attacks ships at Valletta, the strategic raid does not',()=>{
+  const c=game(2,'rommels-arrival')
+  c.view.pieces['ship:cw:valiant']={id:'ship:cw:valiant',side:'cw',kind:'ship',location:{port:'valletta'},toe:0,unit_type:'Warship'}
+  c.view.fleet={'ship:cw:valiant':{guns:6,aa:12}}
+  assert.ok(ids(c).includes('sector.M0805'))
+  const o=flight(c,'M0805','fleet')
+  assert.equal(o.h,'M0805')
+  finish(c,'axis')
+  finish(c,'cw')
+  assert.ok(c.logs.some(x=>/bomb pts, .*gun points lost/.test(x)))
+  const raid=game(2,'rommels-arrival')
+  Object.assign(raid.view,{pieces:c.view.pieces,fleet:c.view.fleet})
+  raid.phase='strategic-air'
+  for(let i=0;i<4;i++){
+    const list=air.options(raid)
+    assert.ok(!list.some(x=>/\.(fleet|torpedo)\./.test(x.id)))
+    const next=list.find(x=>/raid|level|commit/i.test(x.id))
+    if(!next)break
+    air.act(raid,next.id)
+  }
+  delete c.view.pieces['ship:cw:valiant']
+  const none=game(2,'rommels-arrival')
+  assert.ok(!ids(none).includes('sector.M0805')||(air.act(none,'sector.M0805'),!ids(none).some(x=>/\.fleet\./.test(x))))
+})

@@ -5,7 +5,7 @@
 use crate::clock::Clock;
 use crate::combat::{RetreatReason, SealedStep};
 use crate::order::{Assignment, Fire};
-use crate::piece::{Location, PieceId, Reserve};
+use crate::piece::{Location, PieceId, Port, Reserve};
 use crate::state::Weather;
 use crate::victory::VictoryReport;
 use cna_data::cp::Cp;
@@ -397,6 +397,11 @@ pub enum Event {
     Stationed {
         ship: PieceId,
         hex: HexId,
+    },
+    /// A warship on its way to the other port (30.18).
+    Transferred {
+        ship: PieceId,
+        to: Port,
     },
     /// Warships back in Alexandria, not placed this OpStage (30.1x).
     InPort {

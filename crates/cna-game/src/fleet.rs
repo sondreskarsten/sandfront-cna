@@ -41,7 +41,11 @@
 //! it is sunk and leaves play. Repair (30.37): a damaged ship gets a gun
 //! point back for each six OpStages in a row it spends in Alexandria,
 //! counted as phase E closes, the count starting again whenever it sails.
-//! The Valletta shuttle is not simulated (`NOT_SIMULATED.md`).
+//! In phase E a ship may go from Alexandria to Valletta, which holds five,
+//! or back (30.18): the trip takes the OpStage and is neither time at sea
+//! nor time in port. Port time counts in Valletta too, but a ship that
+//! bombarded serves its two OpStages in Alexandria (30.25), and only
+//! Alexandria repairs (30.37).
 
 use crate::data::Data;
 use crate::event::{Event, Illegal};
@@ -70,6 +74,9 @@ pub const PORT_PER_SEA: u8 = 2;
 /// OpStages in Alexandria owed by a ship that fired (30.25).
 pub const PORT_AFTER_FIRING: u8 = 2;
 
+/// Most ships in Valletta (30.18).
+pub const VALLETTA_HOLDS: usize = 5;
+
 /// OpStages in a row in Alexandria for a gun point of repair (30.37).
 pub const STAGES_PER_REPAIR: u8 = 6;
 
@@ -93,6 +100,12 @@ pub struct PortRecord {
     /// Alexandria for the next two.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub fired: bool,
+    /// Serving the port time of a bombardment, in Alexandria (30.25).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub recalled: bool,
+    /// On the way between the ports this OpStage (30.18).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub under_way: bool,
     /// Gun points lost (30.3x).
     #[serde(default, skip_serializing_if = "crate::raiders::is_zero")]
     pub damage: u32,
@@ -236,6 +249,10 @@ fn station_hexes(map: &Map) -> Vec<HexId> {
 pub struct StationOptions {
     pub ships: Vec<PieceId>,
     pub hexes: Vec<HexId>,
+    /// The ships that may go to the other port (30.18): what
+    /// `Order::Transfer` accepts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub transfers: Vec<(PieceId, Port)>,
 }
 
 impl GameState {
@@ -256,12 +273,14 @@ impl GameState {
             .filter(|(id, r)| r.stationed || self.free_to_sail(data, id))
             .map(|(id, _)| id.clone())
             .collect();
-        if ships.is_empty() {
+        let transfers = self.transfers(data);
+        if ships.is_empty() && transfers.is_empty() {
             return None;
         }
         Some(StationOptions {
             ships,
             hexes: station_hexes(&data.map),
+            transfers,
         })
     }
 }
@@ -305,12 +324,99 @@ impl GameState {
             return false;
         };
         match self.pieces.get(ship).map(|p| &p.location) {
-            Some(Location::Port(_)) => {
+            Some(Location::Port(Port::Alexandria)) => {
                 r.owed == 0 && ship_row(data, ship).is_some_and(|row| !below_half(row, r.damage))
             }
             Some(Location::Hex(_)) => !r.fired && r.at_sea < MAX_AT_SEA,
             _ => false,
         }
+    }
+
+    /// The ships that may go to the other port this phase E (30.18).
+    fn transfers(&self, data: &Data) -> Vec<(PieceId, Port)> {
+        self.fleet
+            .keys()
+            .filter_map(|id| match self.pieces[id].location {
+                Location::Port(Port::Alexandria) => Some((id.clone(), Port::Valletta)),
+                Location::Port(Port::Valletta) => Some((id.clone(), Port::Alexandria)),
+                _ => None,
+            })
+            .filter(|(id, to)| self.transfer_refusal(data, id, *to).is_none())
+            .collect()
+    }
+
+    /// Why `ship` may not go to `to`; `None` when it may (30.18).
+    fn transfer_refusal(&self, data: &Data, ship: &PieceId, to: Port) -> Option<Illegal> {
+        let r = self.fleet[ship];
+        let from = match self.pieces[ship].location {
+            Location::Port(port) if port != to => port,
+            _ => {
+                return Some(Illegal::new(
+                    "30.1x",
+                    format!("{ship} goes only from Alexandria to Valletta or back"),
+                ));
+            }
+        };
+        if r.under_way {
+            return Some(Illegal::new(
+                "30.1x",
+                format!("{ship} is on its way this OpStage"),
+            ));
+        }
+        if ship_row(data, ship).is_some_and(|row| below_half(row, r.damage)) {
+            return Some(Illegal::new(
+                "30.3x",
+                format!("{ship} is below half its guns: it may not leave port until repaired"),
+            ));
+        }
+        if r.recalled {
+            return Some(Illegal::new(
+                "30.25",
+                format!("{ship} bombarded: it serves its port time in {from:?}"),
+            ));
+        }
+        let there = |p: &crate::piece::Piece| p.location == Location::Port(Port::Valletta);
+        if to == Port::Valletta
+            && self.fleet.keys().filter(|id| there(&self.pieces[*id])).count() >= VALLETTA_HOLDS
+        {
+            return Some(Illegal::new(
+                "30.1x",
+                format!("Valletta holds {VALLETTA_HOLDS} ships"),
+            ));
+        }
+        None
+    }
+
+    /// Phase E: `ship` goes to the other port, which takes the OpStage
+    /// (30.18).
+    pub(crate) fn transfer_ship(
+        &mut self,
+        data: &Data,
+        player: Side,
+        ship: &PieceId,
+        to: Port,
+    ) -> Result<Vec<Event>, Illegal> {
+        if self.clock.phase != crate::clock::Phase::CwFleet {
+            return Err(Illegal::new(
+                "30.1x",
+                format!("ships leave port in phase E, not at {}", self.clock),
+            ));
+        }
+        if player != Side::Cw || !self.fleet.contains_key(ship) {
+            return Err(Illegal::new(
+                "30.1x",
+                format!("{ship} is not a Commonwealth ship in play"),
+            ));
+        }
+        if let Some(e) = self.transfer_refusal(data, ship, to) {
+            return Err(e);
+        }
+        self.pieces.get_mut(ship).expect("checked").location = Location::Port(to);
+        self.fleet.get_mut(ship).expect("checked").under_way = true;
+        Ok(vec![Event::Transferred {
+            ship: ship.clone(),
+            to,
+        }])
     }
 
     /// Phase E opens: with the module on, ships due arrive, and the phase
@@ -325,7 +431,7 @@ impl GameState {
             return false;
         }
         let ids: Vec<PieceId> = self.fleet.keys().cloned().collect();
-        ids.iter().any(|id| self.free_to_sail(data, id))
+        ids.iter().any(|id| self.free_to_sail(data, id)) || !self.transfers(data).is_empty()
     }
 
     /// Whether the scenario still bars every warship from sailing
@@ -485,12 +591,16 @@ impl GameState {
                 .expect("a ship's record has its piece");
             if matches!(p.location, Location::Hex(_)) {
                 p.location = Location::Port(Port::Alexandria);
+                r.recalled = r.fired;
                 r.owed = (PORT_PER_SEA * r.at_sea).max(if r.fired { PORT_AFTER_FIRING } else { 0 });
                 r.fired = false;
                 r.at_sea = 0;
                 back.push(id.clone());
             }
-            r.owed = r.owed.saturating_sub(1);
+            if !std::mem::take(&mut r.under_way) {
+                r.owed = r.owed.saturating_sub(1);
+                r.recalled &= r.owed > 0;
+            }
         }
         if !back.is_empty() {
             events.push(Event::InPort { ships: back });
@@ -546,7 +656,11 @@ impl GameState {
                 } else {
                     Illegal::new(
                         "30.1x",
-                        format!("{ship} owes {} more OpStages in port", r.owed),
+                        if self.pieces[ship].location == Location::Port(Port::Valletta) {
+                            format!("from Valletta {ship} goes only to Alexandria")
+                        } else {
+                            format!("{ship} owes {} more OpStages in port", r.owed)
+                        },
                     )
                 },
             );
@@ -833,7 +947,7 @@ mod tests {
         let mut state = set_up(&data, fleet_on());
         to_phase_e(&data, &mut state);
         for r in state.fleet.values_mut() {
-            r.owed = 4;
+            (r.owed, r.recalled) = (4, true);
         }
         state.apply(&data, Side::Cw, Order::Pass).unwrap();
         pass_stage(&data, &mut state);
@@ -1007,6 +1121,59 @@ mod tests {
         state
             .apply(&data, Side::Cw, station(&valiant, sea.as_str()))
             .unwrap();
+    }
+
+    #[test]
+    fn ships_go_to_valletta_and_back_by_the_stage_30_18() {
+        let data = graziani();
+        let mut state = set_up(&data, fleet_on());
+        let to = |ship: &PieceId, to| Order::Transfer { ship: ship.clone(), to };
+        let sea = off_alexandria(&data);
+        to_phase_e(&data, &mut state);
+        let ships: Vec<PieceId> = state.fleet.keys().cloned().collect();
+        assert_eq!(state.station_options(&data, Side::Cw).unwrap().transfers.len(), ships.len());
+        for ship in &ships[..5] {
+            state.apply(&data, Side::Cw, to(ship, Port::Valletta)).unwrap();
+        }
+        let err = state.apply(&data, Side::Cw, to(&ships[5], Port::Valletta)).unwrap_err();
+        assert!(err.reason.contains("holds 5"), "{}", err.reason);
+        // The trip takes the OpStage.
+        let err = state.apply(&data, Side::Cw, to(&ships[0], Port::Alexandria)).unwrap_err();
+        assert!(err.reason.contains("on its way"), "{}", err.reason);
+        state.apply(&data, Side::Cw, Order::Pass).unwrap();
+        to_phase_e(&data, &mut state);
+        assert_eq!(state.fleet[&ships[0]], PortRecord::default());
+        // From Valletta to Alexandria only.
+        let err = state.apply(&data, Side::Cw, station(&ships[0], sea.as_str())).unwrap_err();
+        assert!(err.reason.contains("only to Alexandria"), "{}", err.reason);
+        // Below half its guns a ship stays in port (30.36).
+        state.fleet.get_mut(&ships[1]).unwrap().damage = ship_row(&data, &ships[1]).unwrap().gun_rating;
+        let err = state.apply(&data, Side::Cw, to(&ships[1], Port::Alexandria)).unwrap_err();
+        assert_eq!(err.case, "30.3x");
+        state.apply(&data, Side::Cw, to(&ships[0], Port::Alexandria)).unwrap();
+        state.apply(&data, Side::Cw, Order::Pass).unwrap();
+        to_phase_e(&data, &mut state);
+        state.apply(&data, Side::Cw, station(&ships[0], sea.as_str())).unwrap();
+    }
+
+    #[test]
+    fn port_time_counts_in_valletta_but_not_for_a_ship_that_fired_30_18_30_25() {
+        let data = graziani();
+        let mut state = set_up(&data, fleet_on());
+        to_phase_e(&data, &mut state);
+        let ships: Vec<PieceId> = state.fleet.keys().cloned().collect();
+        state.fleet.get_mut(&ships[0]).unwrap().owed = 4;
+        let r = state.fleet.get_mut(&ships[1]).unwrap();
+        (r.owed, r.recalled) = (2, true);
+        let to = |ship: &PieceId| Order::Transfer { ship: ship.clone(), to: Port::Valletta };
+        assert_eq!(state.apply(&data, Side::Cw, to(&ships[1])).unwrap_err().case, "30.25");
+        state.apply(&data, Side::Cw, to(&ships[0])).unwrap();
+        state.apply(&data, Side::Cw, Order::Pass).unwrap();
+        assert_eq!(state.fleet[&ships[0]].owed, 4, "the trip is no time in port");
+        to_phase_e(&data, &mut state);
+        state.apply(&data, Side::Cw, Order::Pass).unwrap();
+        assert_eq!(state.fleet[&ships[0]].owed, 3);
+        assert!(!state.fleet[&ships[1]].recalled);
     }
 
     #[test]
