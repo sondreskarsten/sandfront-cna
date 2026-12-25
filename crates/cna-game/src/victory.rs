@@ -587,9 +587,8 @@ impl<'a> Tracer<'a> {
                 let mut battalions = 0;
                 for id in &holders {
                     let p = &self.state.pieces[id];
-                    if let Some(hq) = self.state.top_formation(p, h)
-                        && !seen.insert(hq.id.clone())
-                    {
+                    let lead = self.state.top_formation(p, h).unwrap_or(p);
+                    if !seen.insert(lead.id.clone()) {
                         continue;
                     }
                     // Company 0, battalion 1, brigade or larger enough alone.

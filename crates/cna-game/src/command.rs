@@ -142,7 +142,7 @@ impl Command {
                     } else {
                         self.push(Convoy, now, &[side]);
                         if self.production() { self.push(Drafts, now, &[side]); }
-                        if side == Axis { self.push(Coastal, now, &[Axis]); }
+                        self.push(Coastal, now, &[side]);
                     }
                 }
             }
@@ -313,10 +313,10 @@ mod tests {
             let mut cmd = Command::new("grazianis-offensive", 7).unwrap();
             let now = Clock { phase: Phase::TruckConvoy, half: Some(Half::A), ..Clock::start(2) };
             cmd.advance(Some(Clock::start(2)), now, Some(side));
-            assert_eq!(cmd.queue.len(), if side == Side::Axis { 2 } else { 1 });
+            assert_eq!(cmd.queue.len(), 2);
             assert!(cmd.queue.iter().all(|w| w.side == side && w.last_side));
             assert_eq!(cmd.queue[0].phase, Mission::Convoy);
-            if side == Side::Axis { assert_eq!(cmd.queue[1].phase, Mission::Coastal); }
+            assert_eq!(cmd.queue[1].phase, Mission::Coastal);
         }
     }
 

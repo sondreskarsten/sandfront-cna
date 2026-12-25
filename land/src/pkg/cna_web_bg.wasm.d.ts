@@ -28,6 +28,7 @@ export const game_resolveSupport: (a: number, b: number, c: number) => [number, 
 export const game_rulesCommit: () => [number, number];
 export const game_save: (a: number) => [number, number, number, number];
 export const game_scenarios: () => [number, number, number, number];
+export const game_seaLandable: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
 export const game_sealedOptions: (a: number, b: number, c: number) => [number, number, number, number];
 export const game_supply: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: any) => [number, number, number, number];
 export const game_supplyLoad: (a: number, b: number, c: number, d: number, e: number) => [number, number];

@@ -117,13 +117,14 @@ record!(SeaMenu { ;
     lane as "lane": u32, stage as "stage": f64, ship as "ship": String, transfer as "transfer": String,
     kind as "kind": String, qty as "qty": f64,
 });
+record!(Passage { from as "from": String, to as "to": String, stage as "stage": f64, size as "size": f64, ; });
 record!(Sea {
     ports as "ports": Vec<Port>, ships as "ships": Vec<Ship>, bizerta as "bizerta": bool,
     bizerta_roll as "bizertaRoll": f64, scheduled as "scheduled": Lanes<Plan>, sailing as "sailing": Vec<Cargo>,
     stamps as "stamps": Dict<f64>, reports as "reports": Lanes<String>, patrols as "patrols": Lanes<Vec<Cover>>,
     escorts as "escorts": Lanes<Vec<Cover>>, raids as "raids": Lanes<bool>, production as "production": Vec<TruckOrder>,
     truck_total as "truckTotal": Dict<f64>, menu as "menu": Option<SeaMenu>, last_unloaded as "lastUnloaded": Vec<String>, ;
-    rates as "rates": Vec<String>, current_rate as "currentRate": Option<String>, recovered as "recovered": f64,
+    passages as "passages": Vec<Passage>, rates as "rates": Vec<String>, current_rate as "currentRate": Option<String>, recovered as "recovered": f64,
 });
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
