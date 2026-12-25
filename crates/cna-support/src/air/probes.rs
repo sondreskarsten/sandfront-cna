@@ -1,0 +1,258 @@
+//! Worked examples behind audit/air.md, P1–P8.
+use super::*;
+use crate::fleet::Extra;
+use crate::ledger::Ledger;
+use crate::run::{Host, Window};
+use serde_json::json;
+
+const H: &str = "C4029";
+const HURRICANE: usize = 5;
+const CR32: usize = 45;
+const BF109E: usize = 65;
+const JU88: usize = 77;
+
+#[derive(Default)]
+struct Table {
+    rolls: Vec<f64>,
+    /// The number of every die once the script has ended.
+    rest: Option<f64>,
+    thrown: usize,
+    logs: Vec<String>,
+    effects: Vec<Effect>,
+}
+
+impl Host for Table {
+    fn roll(&mut self) -> Res<f64> {
+        self.pick(6.)
+    }
+    fn pick(&mut self, count: f64) -> Res<f64> {
+        self.thrown += 1;
+        let n = if self.rolls.is_empty() { self.rest.ok_or("No die left")? } else { self.rolls.remove(0) };
+        assert!((1. ..=count).contains(&n), "{n} on a die of {count}");
+        Ok(n)
+    }
+    fn emit(&mut self, text: String) {
+        self.logs.push(text);
+    }
+    fn effect(&mut self, effect: Effect) {
+        self.effects.push(effect);
+    }
+    fn works_allowed(&self, _: &str, _: Side) -> Res<Option<bool>> {
+        Ok(Some(true))
+    }
+    fn air_landable(&self, _: &str, _: &str, _: bool) -> Res<bool> {
+        Ok(true)
+    }
+}
+
+struct Scene {
+    w: Window,
+    v: View,
+    ledger: Ledger,
+    x: Extra,
+    host: Table,
+}
+
+impl Scene {
+    fn new() -> Scene {
+        let w = Window {
+            scenario: "operation-crusader".into(), group: 3, phase: "air".into(), side: Some(Side::Axis),
+            turn: 57., stage: 3., bare: true, ..Window::default()
+        };
+        let mut s = Scene {
+            w, v: view(json!({})), ledger: Ledger::default(), x: Extra::default(),
+            host: Table { rest: Some(3.), ..Table::default() },
+        };
+        let air = s.run(|r| r.create_air()).unwrap();
+        s.x.air = Some(Arc::new(air));
+        s.host = Table::default();
+        s
+    }
+    fn run<T>(&mut self, f: impl FnOnce(&mut Run) -> T) -> T {
+        let side = self.w.side.unwrap();
+        f(&mut Run { w: &self.w, v: &self.v, side, ledger: &mut self.ledger, x: &mut self.x, host: &mut self.host, quiet: false })
+    }
+    fn air(&mut self) -> &mut Air {
+        Arc::make_mut(self.x.air.as_mut().unwrap())
+    }
+    fn dice(&mut self, rolls: &[f64]) {
+        self.host.rolls = rolls.to_vec();
+    }
+    fn put(&mut self, units: &[(&str, &str)]) {
+        self.v = view(units.iter().map(|&(id, class)| (id.to_owned(), json!({
+            "id": id, "nation": "cw", "side": "cw", "kind": "combat", "unit_type": class, "toe": 6, "location": {"hex": H},
+        }))).collect::<serde_json::Map<_, _>>().into());
+    }
+}
+
+fn view(pieces: serde_json::Value) -> View {
+    View::read(json!({"pieces": pieces, "weather": "normal", "initiative": "axis"})).unwrap()
+}
+
+fn flight(model: usize, count: f64, mission: &str, side: Side, pilots: &[f64]) -> Sortie {
+    let q = Squadron { model: model as f64, ..Squadron::default() };
+    let fit = loadout(&q, mission, 1., false).unwrap();
+    Sortie {
+        id: String::new(), side, q: 0, model, base: String::new(), fit, mission: mission.into(), h: H.into(), count,
+        real: count, extra: 0., night: false, cargo: 0., via: None, strafe: None, personnel: None, abort: None,
+        lost: vec![], crew: vec![], pilots: pilots.to_vec(), recalled: 0., checked: false, survivors: count,
+    }
+}
+
+fn ace(f: &Sortie, bonus: f64) -> Ace {
+    Ace {
+        flight: 0, maneuver: f.maneuver(), tacair: f.fit.tacair + bonus,
+        pilot: f.pilots.first().copied().unwrap_or(0.), dead: false, dive: f.plane().dive,
+    }
+}
+
+#[test]
+fn p1_crusader_opening_rosters_pilots_and_squadron_sizes() {
+    let mut s = Scene::new();
+    let air = s.air().clone();
+    let stats = |wing: &Wing, keep: &dyn Fn(&Squadron) -> bool| -> Vec<f64> {
+        let own: Vec<&Squadron> = wing.squadrons.iter().filter(|q| keep(q)).collect();
+        let mut out = vec![own.iter().map(|q| q.qty).sum()];
+        out.extend((1..=6).map(|k| own.iter().flat_map(|q| &q.pilots).filter(|&&p| p == f64::from(k)).count() as f64));
+        out
+    };
+    assert_eq!(stats(&air.cw, &|q| !q.base.starts_with('M')), [628., 20., 15., 5., 1., 0., 0.]);
+    assert_eq!(stats(&air.cw, &|_| true)[0], 702.);
+    assert_eq!(stats(&air.axis, &|q| q.nation == "de"), [286., 12., 6., 3., 2., 0., 1.]);
+    assert_eq!(stats(&air.axis, &|q| q.nation == "it"), [145., 11., 5., 0., 0., 0., 0.]);
+    assert!(!air.axis.squadrons.iter().any(|q| q.model == CR32 as f64));
+    for (nation, turn, ready, total) in [("it", 57., 9., 12.), ("de", 57., 12., 16.), ("cw", 62., 12., 16.), ("cw", 63., 18., 24.)] {
+        assert_eq!(limits(nation, turn), [ready, total]);
+    }
+}
+
+#[test]
+fn p2_duel_order_of_fire_and_two_dice_limits() {
+    let mut s = Scene::new();
+    let hurricane = ace(&flight(HURRICANE, 1., "cap", Side::Cw, &[4.]), 0.);
+    let bf = ace(&flight(BF109E, 1., "escort", Side::Axis, &[]), 0.);
+    assert_eq!([bf.pilot, bf.tacair, bf.maneuver, hurricane.tacair, hurricane.maneuver], [0., 6., 34., 4., 32.]);
+    assert_eq!(matchup(&hurricane, &bf), 1.);
+    assert_eq!([-13., -12., -5., -1., 1.].map(kill_limit), [0., 11., 11., 13., 15.]);
+    let mut pair = [hurricane, bf];
+    s.dice(&[6., 1., 4., 1., 1., 3.]);
+    s.run(|r| r.shoot(&mut pair, 0, 1, Duel::Single, true)).unwrap();
+    assert_eq!(s.host.rolls.len(), 2);
+    s.run(|r| r.shoot(&mut pair, 0, 1, Duel::Single, true)).unwrap();
+    assert!(pair[0].dead);
+    assert!(s.host.rolls.is_empty());
+    let cr = ace(&flight(CR32, 1., "escort", Side::Axis, &[]), 0.);
+    assert_eq!([cr.tacair, cr.maneuver], [3., 25.]);
+}
+
+#[test]
+fn p3_fighter_screen_and_bomber_formation() {
+    let mut s = Scene::new();
+    let mut flights = [
+        flight(JU88, 24., "pin", Side::Axis, &[]), flight(BF109E, 18., "escort", Side::Axis, &[]),
+        flight(HURRICANE, 21., "cap", Side::Cw, &[]),
+    ];
+    s.host.rest = Some(6.);
+    s.run(|r| r.wave(&mut flights, &[0, 1, 2])).unwrap();
+    // Each escort shoots once, 21 Hurricanes shoot, three excess fighters meet three bombers.
+    assert_eq!(s.host.thrown, 2 * (18 + 21 + 3 + 3));
+    s.host.rest = None;
+    for (count, kills) in [(5., 0.), (6., 1.), (17., 1.), (18., 2.), (23., 2.)] {
+        let group = flight(JU88, count, "pin", Side::Axis, &[]);
+        let attacker = flight(HURRICANE, 1., "cap", Side::Cw, &[2.]);
+        assert_eq!(matchup(&ace(&attacker, 0.), &ace(&group, kills)), 3. - kills);
+        let limit = kill_limit(kills - 3.);
+        let mut battle = [attacker, group];
+        s.dice(&[1., limit - 10.]);
+        s.run(|r| r.wave(&mut battle, &[0, 1])).unwrap();
+        assert_eq!(battle[0].lost, [2.]);
+        let mut battle = [flight(HURRICANE, 1., "cap", Side::Cw, &[2.]), flight(JU88, count, "pin", Side::Axis, &[])];
+        s.dice(&[1., limit - 9., 6., 6.]);
+        s.run(|r| r.wave(&mut battle, &[0, 1])).unwrap();
+        assert!(battle[0].lost.is_empty());
+    }
+}
+
+#[test]
+fn p4_failed_scramble_without_an_enemy_spends_readiness_and_fuel() {
+    let mut s = Scene::new();
+    let axis = &mut s.air().axis;
+    let i = axis.squadrons.iter().position(|q| q.model == BF109E as f64).unwrap();
+    let before = axis.squadrons[i].fuelled;
+    axis.squadrons[i].flying = 1.;
+    let id = axis.squadrons[i].id.clone();
+    axis.orders.push(crate::fleet::Flight {
+        id, mission: "scramble".into(), count: 1., h: "B5520".into(), ..crate::fleet::Flight::default()
+    });
+    s.dice(&[6.]);
+    s.run(|r| r.with_air(|r, air| r.resolve_air(air))).unwrap();
+    assert!(s.host.logs.iter().any(|x| x.contains("scramble fails")));
+    let axis = &s.air().axis;
+    let q = &axis.squadrons[i];
+    assert_eq!((axis.sorties, q.fuelled, q.fuel_debt.len(), q.armed), (1., before - 1., 1, before - 1.));
+}
+
+#[test]
+fn p5_six_bofors_points_across_two_mission_groups() {
+    let mut s = Scene::new();
+    s.v = view(json!({"aa": {
+        "id": "aa", "nation": "cw", "side": "cw", "kind": "combat", "unit_type": "Light AA", "toe": 6, "location": {"hex": H},
+        "weapons": [{"weapon": "Light AA (Bofors 40mm)", "points": 6}],
+    }}));
+    assert_eq!(anti_air(&s.v.pieces["aa"], false), 6.);
+    s.host.rest = Some(3.);
+    let mut flights = [flight(BF109E, 12., "escort", Side::Axis, &[]), flight(JU88, 22., "pin", Side::Axis, &[])];
+    s.run(|r| r.with_air(|r, air| r.reaction_flak(air, &mut flights, &[0, 1], H, Side::Axis, false))).unwrap();
+    assert_eq!(s.host.logs.iter().filter(|x| x.contains("6 AA")).count(), 2);
+    for (rolls, aborted) in [([4., 6., 1., 1.], 0.), ([4., 6., 4., 6.], 1.)] {
+        s.dice(&rolls);
+        let hit = s.run(|r| r.flak(6., 22., false, false)).unwrap();
+        assert_eq!([hit.destroyed, hit.aborted], [1., aborted]);
+    }
+}
+
+#[test]
+fn p6_twenty_or_twenty_one_bombers_and_what_they_pin() {
+    let mut s = Scene::new();
+    for n in [20., 21.] {
+        let load = flight(JU88, n, "pin", Side::Axis, &[]).fit.bombload;
+        assert_eq!(load, 33.);
+        s.dice(&[1., 5.]);
+        assert_eq!(s.run(|r| r.bombard(n * load, "pin", 0., false)).unwrap(), 4.);
+    }
+    s.put(&[("x", "Tank"), ("y", "Artillery"), ("z", "Infantry")]);
+    s.dice(&[1., 5.]);
+    let flights = [flight(JU88, 21., "pin", Side::Axis, &[])];
+    s.run(|r| r.with_air(|r, air| r.strike(air, &flights, Side::Axis, H, false, &mut HashSet::new()))).unwrap();
+    assert_eq!(s.host.effects.iter().map(|e| e.piece.as_str()).collect::<Vec<_>>(), ["x", "y"]);
+    assert!(s.host.logs[0].contains("693 bomb points"));
+}
+
+#[test]
+fn p7_reconnaissance_uses_one_die_and_prefers_tanks() {
+    let mut s = Scene::new();
+    s.put(&[("i", "Infantry"), ("t", "Tank")]);
+    s.dice(&[1.]);
+    let mut scout = flight(BF109E, 8., "escort", Side::Axis, &[]);
+    scout.mission = "recon".into();
+    s.run(|r| r.with_air(|r, air| r.strike(air, &[scout], Side::Axis, H, false, &mut HashSet::new()))).unwrap();
+    assert!(s.host.rolls.is_empty());
+    assert!(s.host.logs[0].contains("Tank 6") && !s.host.logs[0].contains("Infantry"));
+}
+
+#[test]
+fn p8_recovery_and_the_german_refit() {
+    let mut s = Scene::new();
+    let i = s.air().axis.squadrons.iter().position(|q| q.model == BF109E as f64).unwrap();
+    s.dice(&[1., 2., 3., 1.]);
+    s.run(|r| r.with_air(|r, air| (0..3).try_for_each(|_| r.recover(&mut air.axis, i, 2., false)))).unwrap();
+    let axis = &mut s.air().axis;
+    assert_eq!(axis.queue.iter().map(|x| (x.plane, x.pilot, x.due)).collect::<Vec<_>>(), [(true, 2., 174.), (false, 2., 174.)]);
+    let mut q = axis.squadrons[i].clone();
+    q.base = "Crete".into();
+    (q.ready, q.qty, q.armed, q.fuelled) = (0., 12., 12., 12.);
+    axis.squadrons = vec![q];
+    (s.w.turn, s.w.stage) = (58., 1.);
+    s.run(|r| r.with_air(|r, air| r.refit(air, Side::Axis, false))).unwrap();
+    assert_eq!(s.air().axis.squadrons[0].ready, 10.);
+}

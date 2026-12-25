@@ -1,12 +1,23 @@
-// Detailed logistics (§§48–54) for the page and the other support modules.
-// The rules are in crates/cna-support. A campaign keeps its ledger in Rust;
-// a caller may also bring a plain ledger, which is updated in place.
+// The bridge to the support rules in crates/cna-support: supply (§§48–54)
+// here, and air, convoys and production in the files of those names. A
+// campaign keeps its records in Rust. A caller may also bring plain records,
+// which are updated in place.
 (() => {
   'use strict'
   const {parse,stringify:json}=JSON
   const OWNER=Symbol('campaign'),parts=['axis','cw']
+  const fields={
+    logistics:['wells',...parts],
+    air:['start',...parts,'worksHit'],
+    convoys:['ports','ships','bizerta','bizertaRoll','scheduled','sailing','stamps','reports','patrols','escorts','raids','production',
+      'truckTotal','menu','lastUnloaded','rates','currentRate','recovered'],
+    production:['scenario',...parts],
+    training:['roster','closed','arrivals_axis','arrivals_cw']
+  }
+  const records=Object.keys(fields)
   const reads=new Set(['options','summary','validate','available','builders','worksBuilders','worksOptions','repairAllowed',
-    'railAllowed','escortAllowed','reachDraft','restrictions','scoreReady','movementCost','fireCost','route'])
+    'railAllowed','escortAllowed','reachDraft','restrictions','scoreReady','movementCost','fireCost','route','raidTargets','targets',
+    'ready','readiness','convoyPlanes','flak','ports','lanes','airDistance','forecast','distance','score','product','maltaAA'])
   const facilities=new Set(['worksOptions','worksAct'])
   let native=null
   const boards=new WeakMap()
@@ -22,7 +33,8 @@
     return kept
   }
   function windowOf(c,name,zones){
-    const w={scenario:c.scenario,group:c.group,phase:c.phase,side:c.side,turn:c.turn,stage:c.stage}
+    const w={scenario:c.scenario,group:c.group,phase:c.phase,side:c.side,turn:c.turn,stage:c.stage,last_side:!!c.lastSide,
+      shipping_windows:!!c.shippingWindows,landable:!!c.airLandable,bare:!c.logistics}
     if(c.busy?.length)w.busy=c.busy
     if(zones)w.zones=zones
     if(facilities.has(name))w.sites=(c.works||[]).flatMap(p=>p.sites)
@@ -34,14 +46,16 @@
     return json(w)
   }
   const host=c=>({
-    roll:()=>c.roll(),
+    roll:()=>c.roll(6),
+    pick:n=>c.roll(n),
     emit:text=>c.emit?.(text),
     effect:text=>c.effect(parse(text)),
-    allowed:(h,side)=>c.worksAllowed?.(h,side)
+    allowed:(h,side)=>c.worksAllowed?.(h,side),
+    landable:(id,h,drop)=>!!c.airLandable(id,h,drop)
   })
   const object=v=>v!==null&&typeof v==='object'
   // Bring a caller's records up to date without replacing the objects it
-  // already holds. Truck groups keep their identity by id.
+  // already holds. Rows keep their identity by uid or id.
   function merge(target,before,after){
     for(const k of Object.keys(before))if(!Object.hasOwn(after,k))delete target[k]
     for(const [k,value] of Object.entries(after)){
@@ -53,54 +67,67 @@
     }
   }
   function list(target,before,after){
-    const free=new Set(before.keys()),old=[...target]
+    const free=new Set(before.keys()),old=[...target],key=x=>x?.uid??x?.id
     const rows=after.map((x,n)=>{
       if(!object(x))return x
-      let i=x.id?before.findIndex(y=>y.id===x.id):before.findIndex((y,i)=>free.has(i)&&json(y)===json(x))
-      if(i<0&&!x.id&&after.length>=before.length&&free.has(n))i=n
-      if(i<0||!object(old[i]))return x
+      const same=[...free].filter(i=>key(before[i])===key(x))
+      let i=same.length>1||!key(x)?same.find(i=>json(before[i])===json(x)):same[0]
+      if(i===undefined)i=key(x)?same[0]:after.length>=before.length&&free.has(n)?n:undefined
+      if(i===undefined||!object(old[i]))return x
       free.delete(i)
       merge(old[i],before[i],x)
       return old[i]
     })
     target.splice(0,target.length,...rows)
   }
-  const detached=(c,name,args,after)=>parse(native.supplyOn(json(c.logistics||{}),name,json(args),windowOf(c,name),
-    json(c.view),after?json(after):'',host(c)))
+  const detached=(c,name,args,after,held=c)=>parse(native.supplyOn(json(Object.fromEntries(records.filter(k=>object(held[k])).map(k=>[k,held[k]]))),
+    name,json(args),windowOf(c,name),json(c.view||{pieces:{}}),after?json(after):'',host(c)))
+  // The campaign which keeps every record that the caller holds.
+  function ownerOf(c){
+    const held=records.map(k=>c[k]).filter(object),owner=held.find(r=>r[OWNER])?.[OWNER]
+    return owner&&held.every(r=>r[OWNER]===owner)?owner:null
+  }
   function call(c,name,args=[],after){
-    const owner=c.logistics?.[OWNER]
+    const owner=ownerOf(c)
     if(owner){
       const now=board(c.view),next=after&&after!==c.view?board(after).token:now.token
       const zones=c.view.campaign_zoc===now.zones?null:c.view.campaign_zoc?.[c.side]
-      if(!reads.has(name))owner.ledger={}
+      if(!reads.has(name.split('.').at(-1)))owner.records={}
       return parse(owner.raw.supply(name,json(args),windowOf(c,name,zones),now.token,next,host(c)))
     }
     const r=detached(c,name,args,after)
-    if(r.after)merge(c.logistics,r.before,r.after)
+    for(const [k,[was,now]] of Object.entries(r.changed)){
+      const keeper=c[k][OWNER]
+      if(keeper)keeper.state[k]=now
+      else merge(c[k],was,now)
+    }
     return r.value
   }
-  // The ledger of one campaign, read a side at a time.
-  function live(owner){
-    const part=k=>owner.ledger[k]??=parse(owner.raw.supplyPart(k))
-    return Object.defineProperties({version:1},{
+  // New records depend on the scenario and the land board alone.
+  const plain=c=>Object.fromEntries(records.filter(k=>!c[k]?.[OWNER]).map(k=>[k,c[k]]))
+  const make=(c,name)=>detached(c,name,[],undefined,plain(c)).value
+  const check=(name,record)=>detached({[name]:record},(name==='logistics'?'':name+'.')+'validate',[]).value
+  // The records of one campaign, read when they are needed.
+  function live(owner,name){
+    const part=k=>owner.records[k]??=parse(owner.raw.supplyPart(k))
+    const get=k=>name==='logistics'?part(k):part(name)[k]
+    return Object.defineProperties(name==='logistics'?{version:1}:{},{
       [OWNER]:{value:owner},
-      wells:{enumerable:true,get:()=>part('wells')},
-      axis:{enumerable:true,get:()=>part('axis')},
-      cw:{enumerable:true,get:()=>part('cw')}
+      ...Object.fromEntries(fields[name].map(k=>[k,{enumerable:true,get:()=>get(k)}]))
     })
   }
   const place=h=>h==='Bizerta'||h==='Tunis'?'Tunisia':h
   const amount=n=>n??Infinity
   globalThis.SandLogistics=Object.freeze({
     bind(Native){native=Native},
-    board,live,
-    create:c=>detached({...c,logistics:{}},'create',[]).after,
+    board,live,call,make,check,records,
+    create:c=>detached(c,'create',[],undefined,{...plain(c),logistics:{}}).changed.logistics[1],
     begin:c=>{call(c,'begin')},
     options:c=>call(c,'options'),
     act:(c,id)=>{call(c,'act',[id])},
     finish:c=>{call(c,'finish')},
     summary:c=>call(c,'summary'),
-    validate:logistics=>call({logistics,view:{pieces:{}}},'validate'),
+    validate:logistics=>check('logistics',logistics),
     available:(c,hex,key,ids)=>amount(call(c,'available',[hex,key,ids])),
     consume:(c,hex,key,n,ids)=>{call(c,'consume',[hex,key,n,ids])},
     deposit(c,hex,cargo){

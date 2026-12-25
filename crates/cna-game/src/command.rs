@@ -4,7 +4,7 @@ use crate::clock::{Clock, Half, Phase, Segment};
 use crate::state::{GameState, Pending};
 use anyhow::{Result, ensure, bail, Context};
 use cna_data::scenario::Side;
-use cna_support::Support;
+use cna_support::{PARTS, Support};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -42,9 +42,10 @@ pub struct Command {
     // Extension fields owned by the remaining modules, in v1 insertion order.
     #[serde(skip)]
     extension: Arc<String>,
-    /// Supply, transport and railways, saved as the `logistics` field.
+    /// Supply, air, convoys, production and training, each saved in the
+    /// field of its name.
     #[serde(skip)]
-    pub logistics: Support,
+    pub support: Support,
 }
 
 mod history {
@@ -74,7 +75,7 @@ impl Command {
             version: 1, scenario: slug.into(), group: group(slug)?, rng: rng.max(1),
             queue: vec![], actions: Arc::default(),
             extension: Arc::new(r#"{"pins":[],"ready":false}"#.into()),
-            logistics: Support::default(),
+            support: Support::default(),
         })
     }
 
@@ -160,8 +161,10 @@ impl Command {
     pub fn save(&self, extension: Option<&str>) -> Result<String> {
         let filled;
         let mut body = extension.unwrap_or(&self.extension);
-        if let Some(ledger) = self.logistics.json() {
-            filled = serde_json::from_str::<Extension>(body)?.with("logistics", &ledger);
+        if !self.support.is_empty() {
+            let records = PARTS.map(|part| self.support.json(part));
+            filled = serde_json::from_str::<Extension>(body)?
+                .with(|key| records[PARTS.iter().position(|p| *p == key)?].as_deref());
             body = &filled;
         }
         let mut text = serde_json::to_string(self)?;
@@ -227,8 +230,8 @@ impl GameState {
         }
         let body = serde_json::from_str::<Extension>(raw.get())?;
         ensure!(body.ready == Some(!deploying), "Invalid deployment status");
-        if let Some((_, json)) = body.fields.iter().find(|(key, _)| key == "logistics") {
-            cmd.logistics = Support::read(json).context("Invalid logistics record")?;
+        for (part, json) in body.fields.iter().filter(|(key, _)| PARTS.contains(&key.as_str())) {
+            cmd.support.load(part, json).with_context(|| format!("Invalid {part} record"))?;
         }
         cmd.extension = Arc::new(body.json());
         self.command = Some(cmd);
@@ -240,14 +243,14 @@ impl GameState {
 // reordering dynamic unit and hex keys. Both affect compatibility with v1.
 struct Extension<'a> { fields: Vec<(String, &'a str)>, ready: Option<bool> }
 impl Extension<'_> {
-    fn json(&self) -> String { self.with("", "") }
-    fn with(&self, name: &str, value: &str) -> String {
+    fn json(&self) -> String { self.with(|_| None) }
+    fn with<'v>(&self, value: impl Fn(&str) -> Option<&'v str>) -> String {
         let mut json = String::from("{");
         for (key, raw) in &self.fields {
             if json.len() != 1 { json.push(','); }
             json.push_str(&serde_json::to_string(key).unwrap());
             json.push(':');
-            json.push_str(if key == name { value } else { raw });
+            json.push_str(value(key).unwrap_or(raw));
         }
         json.push('}');
         json

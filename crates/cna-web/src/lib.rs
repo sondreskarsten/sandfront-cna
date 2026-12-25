@@ -26,21 +26,28 @@ fn js(e: anyhow::Error) -> JsError {
 
 #[wasm_bindgen]
 extern "C" {
-    /// The page's side of a supply call: its dice, log and land board.
+    /// The page's side of a support call: its dice, log and land board.
     pub type SupplyHost;
     #[wasm_bindgen(method, catch)]
     fn roll(this: &SupplyHost) -> Result<f64, JsValue>;
+    #[wasm_bindgen(method, catch)]
+    fn pick(this: &SupplyHost, count: f64) -> Result<f64, JsValue>;
     #[wasm_bindgen(method)]
     fn emit(this: &SupplyHost, text: &str);
     #[wasm_bindgen(method)]
     fn effect(this: &SupplyHost, json: &str);
     #[wasm_bindgen(method, catch)]
     fn allowed(this: &SupplyHost, hex: &str, side: &str) -> Result<Option<bool>, JsValue>;
+    #[wasm_bindgen(method, catch)]
+    fn landable(this: &SupplyHost, piece: &str, hex: &str, dropped: bool) -> Result<bool, JsValue>;
 }
 
 impl supply::Page for SupplyHost {
     fn roll(&self) -> Result<f64, String> {
         SupplyHost::roll(self).map_err(|e| format!("{e:?}"))
+    }
+    fn pick(&self, count: f64) -> Result<f64, String> {
+        SupplyHost::pick(self, count).map_err(|e| format!("{e:?}"))
     }
     fn emit(&self, text: &str) {
         SupplyHost::emit(self, text);
@@ -50,6 +57,9 @@ impl supply::Page for SupplyHost {
     }
     fn allowed(&self, hex: &str, side: &str) -> Result<Option<bool>, String> {
         SupplyHost::allowed(self, hex, side).map_err(|e| format!("{e:?}"))
+    }
+    fn landable(&self, piece: &str, hex: &str, drop: bool) -> Result<bool, String> {
+        SupplyHost::landable(self, piece, hex, drop).map_err(|e| format!("{e:?}"))
     }
 }
 
@@ -112,23 +122,23 @@ impl Game {
     pub fn has_supply_view(token: u32) -> bool {
         supply::kept(token)
     }
-    /// A supply call on this game's own ledger.
+    /// A support call on this game's own records.
     pub fn supply(&mut self, name: &str, args: &str, window: &str, view: u32, after: u32, host: &SupplyHost) -> Result<String, JsError> {
         self.0.supply(name, args, window, (view, after), host).map_err(plain)
     }
-    /// One army of this game's ledger, or its wells.
+    /// A support record of this game, or one of its armies or its wells.
     #[wasm_bindgen(js_name = supplyPart)]
     pub fn supply_part(&self, part: &str) -> Result<String, JsError> {
         self.0.supply_part(part).map_err(js)
     }
     #[wasm_bindgen(js_name = supplyLoad)]
-    pub fn supply_load(&mut self, json: &str) -> Result<(), JsError> {
-        self.0.supply_load(json).map_err(js)
+    pub fn supply_load(&mut self, part: &str, json: &str) -> Result<(), JsError> {
+        self.0.supply_load(part, json).map_err(js)
     }
-    /// A supply call on a ledger that belongs to the caller.
+    /// A support call on records that belong to the caller.
     #[wasm_bindgen(js_name = supplyOn)]
-    pub fn supply_on(ledger: &str, name: &str, args: &str, window: &str, view: &str, after: &str, host: &SupplyHost) -> Result<String, JsError> {
-        supply::detached(ledger, name, args, window, view, after, host).map_err(plain)
+    pub fn supply_on(records: &str, name: &str, args: &str, window: &str, view: &str, after: &str, host: &SupplyHost) -> Result<String, JsError> {
+        supply::detached(records, name, args, window, view, after, host).map_err(plain)
     }
     #[wasm_bindgen(js_name=logSize)]
     pub fn log_size(&self)->usize{self.0.log_size()}

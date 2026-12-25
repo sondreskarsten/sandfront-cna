@@ -1,6 +1,6 @@
 # Sandfront · Ports and convoys
 
-The combined game uses the uploaded [logistics rules](sandfront-rules/sandfront_rules_48-58.json), [air rules](sandfront-rules/sandfront_rules_33-47.json), [tables](sandfront-rules/tables_01.json) and [1979 amendments](sandfront-rules/errata_1979.json). The browser and terminal use the same [shipping code](convoy-game.js). Land Game saves retain their original §32 supply system.
+The combined game uses the uploaded [logistics rules](sandfront-rules/sandfront_rules_48-58.json), [air rules](sandfront-rules/sandfront_rules_33-47.json), [tables](sandfront-rules/tables_01.json) and [1979 amendments](sandfront-rules/errata_1979.json). The browser and terminal use the same [shipping code](crates/cna-support/src/sea.rs). convoy-game.js passes calls to it. Land Game saves retain their original §32 supply system.
 
 ## Play a supply run
 
@@ -29,4 +29,4 @@ Each searched lane has a single reconnaissance roll, capped at the chart’s eig
 
 Axis truck replacement orders use the §20.66 pool outside the final El Alamein group. The Short and Desert Fox campaigns apply the §64.53 truck limits. In all three §64 campaigns, [replacement production](PRODUCTION-GAME.md) reserves shipping capacity for personnel and equipment before supply loading. Raids can destroy those shipments. Surviving points begin training when they land. Fixed truck reinforcements and the Tiger convoy use separate scheduled arrivals. The land engine handles scheduled unit counters.
 
-Run `node --test test-convoy-game.mjs` from the extracted project. Tests include the combined game through coastal shipping, save and reload, actual scenario deployment, real aircraft and supply modules, separate deterministic combat fixtures, capacity limits, control changes, repairs and cargo conservation.
+Run `node --test test-convoy-game.mjs` from the extracted project. Tests include the combined game through coastal shipping, save and reload, actual scenario deployment, real aircraft and supply modules, air battles with chosen dice, capacity limits, control changes, repairs and cargo conservation.

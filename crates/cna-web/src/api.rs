@@ -34,7 +34,10 @@ struct Native<'a> {
 
 impl cna_support::run::Host for Native<'_> {
     fn roll(&mut self) -> Result<f64, String> {
-        self.game.campaign_roll(6.).map_err(|e| format!("{e:#}"))
+        self.pick(6.)
+    }
+    fn pick(&mut self, count: f64) -> Result<f64, String> {
+        self.game.campaign_roll(count).map_err(|e| format!("{e:#}"))
     }
     fn emit(&mut self, text: String) {
         self.page.emit(&text);
@@ -45,6 +48,9 @@ impl cna_support::run::Host for Native<'_> {
     fn works_allowed(&self, hex: &str, side: Side) -> Result<Option<bool>, String> {
         let hex = HexId::parse(hex).map_err(|e| e.to_string())?;
         Ok(Some(self.game.state.works_allowed(self.game.data, &hex, side)))
+    }
+    fn air_landable(&self, piece: &str, hex: &str, drop: bool) -> Result<bool, String> {
+        self.game.air_landable(piece, hex, drop).map_err(|e| format!("{e:#}"))
     }
 }
 
@@ -94,24 +100,28 @@ impl Game {
     pub fn campaign_save(&self, modules: &str) -> Result<String> {
         self.state.save_with_modules(Some(modules))
     }
+    /// A support record, or one of the ledger's armies or its wells.
     pub fn supply_part(&self, part: &str) -> Result<String> {
-        let ledger = self.state.command()?.logistics.0.as_deref().context("No supply ledger")?;
+        let records = &self.state.command()?.support;
+        if cna_support::PARTS.contains(&part) {
+            return records.json(part).with_context(|| format!("No {part} record"));
+        }
+        let ledger = records.ledger.as_deref().context("No supply ledger")?;
         Ok(match part {
             "wells" => cna_support::record::json(&ledger.wells),
             side => cna_support::record::json(ledger.army(Self::side(side)?)),
         })
     }
-    pub fn supply_load(&mut self, json: &str) -> Result<()> {
-        self.state.command_mut()?.logistics = cna_support::Support::read(json)?;
-        Ok(())
+    pub fn supply_load(&mut self, part: &str, json: &str) -> Result<()> {
+        Ok(self.state.command_mut()?.support.load(part, json)?)
     }
-    /// Run a call on this game's ledger with its own support dice.
+    /// Run a call on this game's records with its own support dice.
     pub fn supply(&mut self, name: &str, args: &str, window: &str, views: (u32, u32), page: &dyn crate::supply::Page) -> Result<String, String> {
         let text = |e: anyhow::Error| format!("{e:#}");
-        let mut ledger = self.state.command_mut().map_err(text)?.logistics.0.take().ok_or("No supply ledger.")?;
+        let mut records = std::mem::take(&mut self.state.command_mut().map_err(text)?.support);
         let mut host = Native { game: self, page };
-        let out = crate::supply::attached(std::sync::Arc::make_mut(&mut ledger), name, args, window, views, &mut host);
-        self.state.command_mut().map_err(text)?.logistics.0 = Some(ledger);
+        let out = crate::supply::attached(&mut records, name, args, window, views, &mut host);
+        self.state.command_mut().map_err(text)?.support = records;
         out
     }
     pub fn ledger(&mut self,raw:&str)->Result<()> {self.state.ledger(raw)}

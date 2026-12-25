@@ -1,0 +1,282 @@
+//! What each air window does when it opens and closes (§§38, 42.35, 44).
+use super::*;
+use crate::record::num;
+
+impl<'a> Run<'a> {
+    /// §38. Service, refit, fuel and bombs at each field.
+    pub fn refit(&mut self, air: &mut Air, side: Side, strategic: bool) -> Res<()> {
+        let (now, turn) = (self.clock(), self.w.turn);
+        if now == air.start {
+            return Ok(());
+        }
+        let (mut restored, mut pending) = (0., 0.);
+        let mut used: Vec<((String, bool), f64)> = vec![];
+        for i in 0..air.wing(side).squadrons.len() {
+            let a = air.wing(side);
+            let q = &a.squadrons[i];
+            if q.qty == 0. || strategic != (q.strategic == turn) {
+                continue;
+            }
+            let h = q.base.clone();
+            let Some((slot, b)) = a.station_slot(q).zip(a.station(q)) else { continue };
+            let key = (h.clone(), slot);
+            let row = used.iter().position(|u| u.0 == key);
+            let taken = row.map_or(0., |r| used[r].1);
+            if !b.open() || taken >= b.capacity || a.crew_works(q) {
+                continue;
+            }
+            let share = taken + if maltese(&h) { q.qty / 18. } else { 1. };
+            match row {
+                Some(r) => used[r].1 = share,
+                None => used.push((key, share)),
+            }
+            if q.service.get() != Some(&now) {
+                let stores = if q.served.get() == Some(&turn) { 0. } else { 1. };
+                if !self.bill(side, &h, &[(Kind::Stores, stores), (Kind::Fuel, 1.), (Kind::Water, 1.)])? {
+                    pending += q.qty - q.ready.min(q.fuelled).min(q.armed);
+                    continue;
+                }
+                let q = &mut air.wing_mut(side).squadrons[i];
+                q.served.set(turn);
+                q.service.set(now);
+            }
+            let before = self.aircraft_ready(air, &air.wing(side).squadrons[i]);
+            let q = &mut air.wing_mut(side).squadrons[i];
+            if q.ready < q.qty {
+                if !self.bill(side, &h, &[(Kind::Stores, 1.)])? {
+                    pending += q.qty - q.ready;
+                    continue;
+                }
+                let n = self.roll()? + match q.nation.as_str() {
+                    "it" => 2.,
+                    "de" => 1.,
+                    _ => 0.,
+                };
+                let pct = charts().refit.iter().find(|r| r.0.is_some_and(|(low, high)| n >= low && n <= high)).map_or(0., |r| r.1);
+                q.ready += ((q.qty - q.ready) * pct / 100.).ceil();
+            }
+            while q.fuelled < q.qty {
+                let fuel = q.fuel_debt.first().copied().filter(|&n| n != 0.).unwrap_or(q.fuel()[0].fuel);
+                if !self.bill(side, &h, &[(Kind::Fuel, fuel)])? {
+                    break;
+                }
+                q.fuelled += 1.;
+                if !q.fuel_debt.is_empty() {
+                    q.fuel_debt.remove(0);
+                }
+            }
+            q.fuel_debt.truncate((q.qty - q.fuelled) as usize);
+            q.arm_debt = q.arm_debt.min(q.qty - q.armed);
+            if q.armed < q.qty {
+                let bombs = q.arm_debt.min((self.field_stock(side, &h, Kind::Ammo) - 1.).max(0.));
+                let armed = q.qty - q.armed - q.arm_debt + bombs;
+                if armed != 0. && self.bill(side, &h, &[(Kind::Ammo, 1. + bombs)])? {
+                    q.armed += armed;
+                    q.arm_debt -= bombs;
+                }
+            }
+            let q = &air.wing(side).squadrons[i];
+            restored += (self.aircraft_ready(air, q) - before).max(0.);
+            pending += q.qty - q.ready.min(q.fuelled).min(q.armed);
+        }
+        if restored != 0. || pending != 0. {
+            self.emit(format!("{} maintenance · {} returned to readiness, {} pending (§38)", side_name(side), num(restored), num(pending)));
+        }
+        Ok(())
+    }
+
+    /// §42.35. Cargo flown in is handed out with the next supplies.
+    pub fn deliver_air(&mut self, air: &mut Air) -> Res<()> {
+        let side = self.side;
+        for x in std::mem::take(&mut air.wing_mut(side).deliveries) {
+            if self.troops(side.other(), &x.h).is_empty() {
+                self.give(side, &x.h, Kind::parse(&x.good).ok_or("Invalid air cargo")?, x.amount)?;
+                self.emit(format!("{} · {} {} distributed from airlift (§42.35)", x.h, num(x.amount), x.good));
+            } else {
+                self.emit(format!("{} · airlift lost to enemy occupation", x.h));
+            }
+        }
+        Ok(())
+    }
+
+    pub fn begin_air(&mut self, air: &mut Air) -> Res<()> {
+        let (side, now) = (self.side, self.clock());
+        let strategic = self.w.phase == "strategic-air";
+        let a = air.wing_mut(side);
+        a.pilot_menu.clear();
+        a.abort_menu.clear();
+        a.target = None;
+        a.grid.set(None);
+        a.via.set(None);
+        a.flight_size.set(Some(0.));
+        a.visited.set(vec![]);
+        if (strategic || self.w.phase == "air") && let Some(Some(list)) = a.training.get_mut().map(Option::take) {
+            let (arrived, waiting): (Vec<_>, Vec<_>) = list.into_iter().partition(|t| t.due <= now);
+            for t in arrived {
+                let q = a.squad_mut(&t.to)?;
+                q.pilots.push(t.rating);
+                q.pilots.sort_by(|x, y| y.total_cmp(x));
+                self.emit(format!("{} · {} receives pilot +{} (§40.1)", side_name(side), t.to, num(t.rating)));
+            }
+            a.training.set(Some(waiting));
+        }
+        if strategic {
+            self.enforce_bases(a);
+            if side == Side::Axis && air.cw.bases.contains_key(MALTA) && air.axis.orders.is_empty() {
+                air.cw.open_island();
+            }
+            air.wing_mut(side).commitment = None;
+            return Ok(());
+        }
+        if self.w.phase != "air" {
+            return Ok(());
+        }
+        self.reinforce(a)?;
+        self.enforce_bases(a);
+        let (due, waiting): (Vec<_>, Vec<_>) = std::mem::take(&mut a.queue).into_iter().partition(|x| x.due <= now);
+        a.queue = waiting;
+        for x in due {
+            let i = a.at(&x.id)?;
+            let base = a.squadrons[i].base.clone();
+            let back = x.plane && (x.crash.yes() || self.bill(side, &base, &[(Kind::Fuel, 1.), (Kind::Stores, 1.)])?);
+            if x.plane && !back {
+                a.losses += 1.;
+            }
+            let q = &mut a.squadrons[i];
+            if back {
+                q.qty += 1.;
+                if q.fuel().iter().any(|x| x.bombload != 0.) {
+                    q.arm_debt += 1.;
+                }
+            }
+            if x.pilot != 0. {
+                q.pilots.push(x.pilot);
+            }
+        }
+        for i in 0..a.squadrons.len() {
+            let q = &a.squadrons[i];
+            if q.qty == 0. || !battlefield(&q.base) {
+                continue;
+            }
+            let h = q.base.clone();
+            if !self.troops(side.other(), &h).is_empty() {
+                self.occupy(a, &h);
+            } else if self.v.sand(&h) {
+                let q = &mut a.squadrons[i];
+                q.ready -= (q.ready / 5.).ceil();
+            }
+        }
+        Ok(())
+    }
+
+    pub fn finish_air(&mut self, air: &mut Air) -> Res<()> {
+        let side = self.side;
+        let a = air.wing_mut(side);
+        a.pilot_menu.clear();
+        a.abort_menu.clear();
+        a.target = None;
+        a.grid.set(None);
+        a.via.set(None);
+        a.flight_size.set(Some(0.));
+        if self.w.phase == "maintenance" {
+            self.refit(air, side, true)?;
+            let early = self.w.group == 1 && self.w.turn < 3. || self.w.group == 2 && self.w.turn < 27.;
+            if side == Side::Cw && !early {
+                for b in air.cw.bases.values_mut().filter(|b| maltese(&b.hex) && b.capacity < b.maximum) {
+                    let before = b.capacity;
+                    let n = charts().malta_repair[self.roll()? as usize - 1];
+                    b.capacity = b.maximum.min(b.capacity + n);
+                    if b.capacity > before {
+                        let name = b.name.get().map_or(MALTA, String::as_str);
+                        self.emit(format!("{name} · air capacity {} → {} (§44.13)", num(before), num(b.capacity)));
+                    }
+                }
+            }
+            return Ok(());
+        }
+        if self.w.phase == "air" && let Some(d) = self.suez(a) {
+            let used = d.previous + f64::from(u8::from(d.block));
+            a.suez.set(crate::fleet::Suez { month: d.month, used, ..Default::default() });
+        }
+        if self.w.last_side {
+            self.resolve_air(air)?;
+            if self.w.phase == "air" {
+                for side in SIDES {
+                    self.refit(air, side, false)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub fn air_summary(&self, air: &Air) -> Vec<String> {
+        let (side, now, phase) = (self.side, self.clock(), self.w.phase.as_str());
+        let a = air.wing(side);
+        let q: Vec<&Squadron> = a.squadrons.iter().filter(|q| q.qty != 0.).collect();
+        let sum = |f: &dyn Fn(&Squadron) -> f64| q.iter().fold(0., |n, q| n + f(q));
+        let mut lines = vec![
+            format!("{} ready · {} aircraft · {} squadrons", num(sum(&|q| self.planes_ready(air, q))), num(sum(&|q| q.qty)), q.len()),
+            format!("{} sorties · {} lost · {} rated pilots", num(a.sorties), num(a.losses), num(sum(&|q| q.pilots.len() as f64))),
+        ];
+        if let Some(list) = a.training.get().and_then(Option::as_deref).filter(|l| !l.is_empty()) {
+            let first: Vec<String> = list.iter().take(3).map(|t| {
+                let wait = if t.due > now { format!("{} stages", num(t.due - now)) } else { "next phase".into() };
+                format!("+{} to {} · {wait}", num(t.rating), t.to)
+            }).collect();
+            lines.push(format!("{} pilots transferring · {}", list.len(), first.join(", ")));
+        }
+        if !a.waiting.is_empty() {
+            lines.push(format!("{} awaiting a free airfield slot", num(a.waiting.iter().fold(0., |n, w| n + w.qty))));
+        }
+        if phase == "air" && let Some(d) = self.suez(a) {
+            lines.push(format!("Crete · {} · {} Suez stages left", if d.block { "Suez duty" } else { "bombing open" }, num(d.required)));
+        }
+        if let Some(via) = a.via() {
+            lines.push(format!("Next flight via {via}"));
+        }
+        if let Some(grid) = a.grid() {
+            lines.push(format!("Select a sector · {grid}"));
+        }
+        if let Some(target) = &a.target {
+            let size = a.flight_size();
+            let planes = if size != 0. { format!("{} planes", num(size)) } else { "all ready".into() };
+            lines.push(format!("Flight to {target} · {planes} · filter by Flight size to change"));
+        }
+        if !a.orders.is_empty() {
+            let last: Vec<String> = a.orders.iter().skip(a.orders.len().saturating_sub(3)).map(|o| {
+                let recall = o.abort.get().map_or(String::new(), |x| {
+                    format!(" · recall {}{}", num(x.count + o.extra), if x.condition == "contact" { " on CAP" } else { "" })
+                });
+                format!("{} {} {}{recall}", o.id, title(&o.mission).unwrap_or(""), o.h)
+            }).collect();
+            lines.push(format!("{} sealed · {}", a.orders.len(), last.join(", ")));
+        }
+        if let Some(i) = a.intake.get().filter(|i| i.stage == now && i.sent < i.quota) {
+            lines.push(format!("Malta · up to {} new arrivals may be assigned this month", num(i.quota - i.sent)));
+        }
+        if side == Side::Cw && phase == "strategic-air" && a.island().next().is_some() {
+            let list: Vec<String> = a.island().map(|b| {
+                format!("{} {}/{}", b.name.get().map_or(MALTA, String::as_str), num(b.capacity), num(b.aa.num()))
+            }).collect();
+            lines.push(format!("Malta · levels/AA · {}", list.join(" · ")));
+        }
+        if phase == "strategic-air" && let Some(c) = &a.commitment {
+            lines.push(format!("Malta · {}", match c.row.as_deref() {
+                Some(row) => format!("{}% + {}% extra", num(row[0]), num(row[1])),
+                None => "no raid this turn".into(),
+            }));
+        }
+        let mut stations: Vec<(&str, f64)> = vec![];
+        for q in &q {
+            let n = self.planes_ready(air, q);
+            match stations.iter_mut().find(|s| s.0 == q.base) {
+                Some(s) => s.1 += n,
+                None => stations.push((&q.base, n)),
+            }
+        }
+        stations.sort_by(|x, y| y.1.total_cmp(&x.1));
+        let list: Vec<String> = stations.iter().take(6).map(|(h, n)| format!("{h} {}", num(*n))).collect();
+        lines.push(format!("Ready by field · {}", list.join(" · ")));
+        lines
+    }
+}

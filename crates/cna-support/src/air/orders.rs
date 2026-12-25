@@ -1,0 +1,840 @@
+//! The flights and crew changes a side may order (§§37–43).
+use super::combat::{armored, may_recall, ship_hex, shoots_low};
+use super::fields::Order;
+use super::setup::front;
+use super::*;
+use crate::choice::take;
+use crate::fleet::{Commitment, Flight, PilotPick, Posting, Recall};
+use crate::record::{Dict, num};
+use crate::view::word;
+use std::collections::BTreeSet;
+
+/// What a hex offers to a flight, in the order it was found.
+#[derive(Clone, Default)]
+struct Tags(Vec<&'static str>);
+
+impl Tags {
+    fn add(&mut self, tag: &'static str) {
+        if !self.has(tag) {
+            self.0.push(tag);
+        }
+    }
+    fn has(&self, tag: &str) -> bool {
+        self.0.contains(&tag)
+    }
+    fn any(&self, tags: &[&str]) -> bool {
+        tags.iter().any(|t| self.has(t))
+    }
+}
+
+#[derive(Default)]
+struct Found {
+    list: Vec<Order>,
+    sizes: Vec<f64>,
+}
+
+/// What stays the same while flights are matched to targets.
+struct Desk<'r> {
+    available: Vec<usize>,
+    people: Dict<Vec<&'r Piece>>,
+    strategic: bool,
+    held_for_suez: bool,
+}
+
+fn whole(o: &Flight) -> bool {
+    o.extra != 0. || o.personnel.is_some() || o.mission == "transfer"
+}
+
+fn section_of(kind: &str) -> &'static str {
+    if bombs(kind) { "Bombing" } else if kind.starts_with("strafe") { "Strafing" }
+    else if cargo_mission(kind) || kind == "transfer" { "Transport" }
+    else if kind == "recon" { "Reconnaissance" } else { "Fighters" }
+}
+
+/// §44.4. The Malta commitment limits each Mediterranean type.
+fn malta_strength(a: &Wing, q: &Squadron, fit: f64) -> (f64, f64) {
+    let Some(row) = a.commitment.as_ref().and_then(|c| c.row.as_deref()) else { return (0., 0.) };
+    let same = |t: &&Squadron| t.model == q.model && t.nation == q.nation;
+    let size = a.squadrons.iter().filter(same).filter(|t| italy(&t.base)).fold(0., |n, t| n + t.qty);
+    let (real, extra) = ((size * row[0] / 100.).floor(), (size * row[1] / 100.).floor());
+    let used = a.orders.iter().filter(|o| {
+        a.squadrons.iter().filter(same).any(|t| t.id == o.id && italy(&t.base) == italy(&q.base))
+    }).fold(0., |n, o| n + o.count);
+    if !italy(&q.base) {
+        return (fit.min((real + extra - used).max(0.)), 0.);
+    }
+    let count = fit.min((real - used).max(0.));
+    let attached = if count != 0. { ((used + count) * extra / real).floor() - (used * extra / real).floor() } else { 0. };
+    (count, attached)
+}
+
+fn pilot_choices<'w>(a: &'w Wing, from: &'w Squadron) -> impl Iterator<Item = (usize, &'w Squadron)> {
+    a.squadrons.iter().enumerate().filter(move |(_, q)| {
+        let coming = a.training.get().and_then(Option::as_deref).unwrap_or(&[]).iter().filter(|t| t.to == q.id).count();
+        q.id != from.id && q.nation == from.nation && q.fighter() && q.qty > (q.pilots.len() + coming) as f64
+    })
+}
+
+fn by_priority(mut list: Vec<Order>) -> Vec<Order> {
+    list.sort_by(|a, b| b.priority.total_cmp(&a.priority));
+    list
+}
+
+/// The sheets, rows and hexes under a part of a hex number.
+fn grid(part: &str) -> Vec<&'static str> {
+    let next = if part.is_empty() { 1 } else { part.len() + 2 };
+    let mut seen = BTreeSet::new();
+    map().ids.iter().filter(|h| battlefield(h) && h.starts_with(part)).map(|h| &h[..next]).filter(|h| seen.insert(*h)).collect()
+}
+
+impl<'a> Run<'a> {
+    /// §27 and §42. The airborne units of the order of battle.
+    fn airborne(&self, p: &Piece) -> bool {
+        let mut unit = Some(p);
+        for _ in 0..4 {
+            let Some(u) = unit else { break };
+            let text = [u.name.as_str(), u.parent.as_deref().unwrap_or(""), &u.abbreviation, &u.id].join(" ").to_lowercase();
+            if text.find("libyan").is_some_and(|i| text[i..].contains("parachute")) {
+                return false;
+            }
+            if ["folgore", "ramcke", "special air service"].iter().any(|w| text.contains(w)) || word(&text, "sas") {
+                return true;
+            }
+            unit = u.parent.as_deref().and_then(|id| self.v.piece(id));
+        }
+        p.nation == "it" && p.id_code == "v" || p.nation == "de" && p.id_code == "h"
+    }
+    fn loadable(&self, p: &Piece) -> bool {
+        if p.side != self.side || p.land().is_none() || p.attached_to.is_some() || p.engaged || p.contact || p.cp_spent != 0.
+            || p.status == "broken-down"
+        {
+            return false;
+        }
+        let name = p.name.to_lowercase();
+        let kind = p.unit_type.to_lowercase();
+        let cycle = ["motorcycle", "motor cycle", "motor-cycle"].iter().any(|w| name.contains(w) || kind.contains(w));
+        let airborne = self.airborne(p);
+        let motor = || ["motorised", "motorized", "motor infantry"].iter().any(|w| name.contains(w)) || word(&name, "mtr");
+        if !cycle && (!kind.contains("infantry") && !airborne || p.motorised != 0. || p.carriable.is_empty() && motor()) {
+            return false;
+        }
+        if !airborne && p.weapons.iter().any(|w| w.points != 0.) {
+            return false;
+        }
+        !(self.has_logistics() && self.me().trucks.iter().any(|t| t.attached.as_ref() == Some(&p.id) && t.count != 0.))
+    }
+    fn drop_zone(&self, air: &Air, h: &str) -> bool {
+        let clear = map().raw(h).is_some_and(|c| matches!(c.terrain.as_str(), "clear" | "gravel" | "desert"));
+        if !battlefield(h) || !clear || !self.troops(self.side.other(), h).is_empty()
+            || self.v.to_act == Some(self.side) && self.v.zoned(h)
+        {
+            return false;
+        }
+        let (x, y) = axial(h);
+        (-2i32..=2).flat_map(|i| (-2i32..=2).map(move |j| (i, j))).filter(|(i, j)| (i + j).abs() <= 2).any(|(i, j)| {
+            let near = at_axial(x + f64::from(i), y + f64::from(j));
+            map().features.contains(&near) || SIDES.iter().any(|&s| {
+                air.wing(s).bases.get(&near).is_some_and(|b| b.sites().any(Base::open))
+            })
+        })
+    }
+    fn air_cargo(&self, q: &Squadron, fit: &Fit, count: f64, kind: &str) -> f64 {
+        let lift = fit.transport.as_ref().map_or(0., |t| t.supply_tons);
+        if lift == 0. || !battlefield(&q.base) || !self.has_logistics() {
+            return 0.;
+        }
+        let k = good(kind);
+        let tons = match k {
+            Kind::Ammo => 4.,
+            Kind::Stores => 1.,
+            Kind::Fuel => 0.125,
+            Kind::Water => 1. / 6.,
+        };
+        (count * lift / tons).floor().min(self.available(&q.base, k, &[]))
+    }
+
+    fn terrain_tags(&self, h: &str, tags: Option<&Tags>) -> Tags {
+        let mut tags = tags.cloned().unwrap_or_default();
+        if !battlefield(h) || map().raw(h).is_none() {
+            return tags;
+        }
+        let v = self.v;
+        for (kind, printed, built, lost) in [
+            ("road", &map().roads, &v.built_hexsides.roads, &v.destroyed_roads),
+            ("railroad", &map().railroads, &v.built_hexsides.railroads, &v.destroyed_railroads),
+        ] {
+            if (printed.contains(h) || built.iter().any(|e| e.iter().any(|x| x == h))) && !lost.iter().any(|x| x == h) {
+                tags.add(kind);
+            }
+        }
+        if self.level(h) > 0. && !tags.has("friendly") {
+            tags.add("fort");
+        }
+        tags
+    }
+
+    fn targets(&self, air: &Air) -> Res<Dict<Tags>> {
+        let (side, enemy, v) = (self.side, self.side.other(), self.v);
+        let mut out: Dict<Tags> = Dict::new();
+        let mut add = |h: &str, tag: &'static str| {
+            if !h.is_empty() && !self.storm(h) {
+                match out.get_mut(h) {
+                    Some(tags) => tags.add(tag),
+                    None => {
+                        out.insert(h.into(), Tags(vec![tag]));
+                    }
+                }
+            }
+        };
+        for p in v.pieces.values() {
+            if let Some(h) = ship_hex(p) && !maltese(h) && v.fleet.get(&p.id).is_some_and(|f| f.guns != 0.) {
+                add(h, if side == Side::Axis { "fleet" } else { "friendly" });
+            }
+            let Some(h) = p.land() else { continue };
+            if p.side == side {
+                add(h, "friendly");
+                continue;
+            }
+            add(h, "enemy");
+            let kind = p.unit_type.to_lowercase();
+            if kind.contains("infantry") || kind.contains("engineer") {
+                add(h, "infantry");
+            }
+            if shoots_low(p) {
+                add(h, "aa");
+            }
+            if armored(p) {
+                add(h, "armor");
+            }
+        }
+        for h in v.dummy_tanks.get(enemy).into_iter().flatten() {
+            add(h, "armor");
+            add(h, "enemy");
+        }
+        for b in air.wing(enemy).bases.values().filter(|b| battlefield(&b.hex)) {
+            if b.capacity != 0. {
+                add(&b.hex, "base");
+            }
+            if b.second.get().is_some_and(|s| s.capacity != 0.) {
+                add(&b.hex, "secondary");
+            }
+        }
+        for b in air.wing(side).bases.values() {
+            if b.sites().any(Base::open) && (battlefield(&b.hex) || maltese(&b.hex)) {
+                add(&b.hex, "friendlyBase");
+            }
+        }
+        for h in self.facility_targets(air, enemy, "workshop") {
+            add(&h, "workshop");
+        }
+        if self.has_logistics() {
+            let s = self.ledger.army(enemy);
+            for h in s.pipeline.keys().filter(|h| battlefield(h)) {
+                add(h, "pipe");
+            }
+            for (h, d) in s.dumps.iter().filter(|(h, _)| battlefield(h)) {
+                if [d.ammo, d.fuel, d.stores, d.water].iter().any(|&n| n > 0.) {
+                    add(h, "dump");
+                }
+            }
+            for t in s.trucks.iter().filter(|t| t.count != 0. && battlefield(&t.hex) && t.transit.is_none()) {
+                add(&t.hex, "trucks");
+            }
+        }
+        if let Some(sea) = &self.x.sea {
+            for p in sea.ports.iter().filter(|p| p.owner == Some(enemy) && p.level() != 0.) {
+                add(&p.hex, "port");
+            }
+        }
+        Ok(out)
+    }
+
+    fn missions(&self, a: &Wing, h: &str, tags: &Tags) -> Vec<&'static str> {
+        if maltese(h) {
+            return vec!["transfer"];
+        }
+        let mut list = vec!["cap", "escort", "scramble"];
+        let (major, level) = (self.major(h), self.level(h));
+        if tags.has("workshop") {
+            list.push("workshop");
+        }
+        if tags.has("secondary") {
+            list.push("secondary");
+            if !tags.has("base") && !major {
+                list.push("strafe-base");
+            }
+        }
+        if tags.has("armor") && !major {
+            list.push("strafe-armor");
+        }
+        if tags.has("pipe") && !major {
+            list.push("strafe-pipe");
+        }
+        if tags.has("fleet") {
+            list.extend(["fleet", "torpedo"]);
+        }
+        if tags.has("fort") || level > 0. && tags.any(&["enemy", "base", "port", "dump", "trucks", "fleet"]) {
+            list.push("fort");
+        }
+        list.extend(["road", "railroad"].into_iter().filter(|t| tags.has(t)));
+        if tags.has("friendlyBase") {
+            list.extend(["transfer", "carry-fuel", "carry-water", "carry-stores", "carry-ammo"]);
+        }
+        if tags.has("friendly") && !tags.has("enemy") {
+            list.extend(["drop-stores", "drop-ammo"]);
+        }
+        if tags.has("enemy") {
+            if !major || level <= 1. {
+                list.push("pin");
+            }
+            if !major {
+                list.push("recon");
+            }
+            if tags.has("infantry") && !major {
+                list.push("strafe-infantry");
+            }
+            if tags.has("aa") {
+                list.push("flak");
+            }
+        }
+        if tags.has("port") {
+            list.extend(["port", "mine"]);
+            if !major && a.orders.iter().any(|o| o.h == h && o.mission == "port" && !o.night) {
+                list.push("strafe-port");
+            }
+        }
+        for (kind, strafe) in [("base", "strafe-base"), ("dump", "strafe-dump"), ("trucks", "strafe-trucks")] {
+            if !tags.has(kind) {
+                continue;
+            }
+            if kind != "trucks" || !major || level == 0. {
+                list.push(kind);
+            }
+            if !major {
+                list.push(strafe);
+            }
+        }
+        if tags.any(&["enemy", "base", "fleet"]) {
+            list.push("suppress");
+        }
+        list
+    }
+
+    /// Recalls and pilot postings. True when one of their menus is open.
+    fn crew_orders(&self, a: &Wing, out: &mut Vec<Order>) -> Res<bool> {
+        let (side, now) = (self.side, self.clock());
+        let mut offer = |section: &'static str, c: Order| out.push(c.section(section));
+        if let Some(index) = a.abort_menu.get().copied().flatten() {
+            let index = index as usize;
+            let o = &a.orders[index];
+            let detail = format!("{} · {} → {} · fuel and bomb load spent", o.id, a.squad(&o.id)?.label(), o.h);
+            offer("Recall", Order::new("back", "Back to flight plans", "Keep existing orders", move |_, air| {
+                air.wing_mut(side).abort_menu.clear();
+                Ok(())
+            }));
+            if o.abort.is_some() {
+                offer("Recall", Order::new("abort.cancel", "Continue mission", &*detail, move |_, air| {
+                    let a = air.wing_mut(side);
+                    a.orders[index].abort.clear();
+                    a.abort_menu.clear();
+                    Ok(())
+                }));
+            }
+            let least = if whole(o) { o.count } else { 1. };
+            let mut n = o.count;
+            while n >= least {
+                for (condition, label) in [("contact", "If enemy CAP appears"), ("now", "Before combat")] {
+                    offer(label, Order::new(format!("abort.{condition}.{}", num(n)), format!("Recall {} · {label}", num(n + o.extra)), &*detail, move |_, air| {
+                        let a = air.wing_mut(side);
+                        a.orders[index].abort.set(Recall { condition: condition.into(), count: n, ..Recall::default() });
+                        a.abort_menu.clear();
+                        Ok(())
+                    }));
+                }
+                n -= 1.;
+            }
+            return Ok(true);
+        }
+        if let Some(menu) = a.pilot_menu.get().and_then(Option::as_ref) {
+            offer("Pilots", Order::new("back", "Back to flight plans", "Leave pilots in place", move |_, air| {
+                air.wing_mut(side).pilot_menu.clear();
+                Ok(())
+            }));
+            let Some(from) = menu.from.get().and_then(Option::as_deref) else {
+                for q in &a.squadrons {
+                    if !q.fighter() || q.pilots.is_empty() || q.flying != 0. || pilot_choices(a, q).next().is_none() {
+                        continue;
+                    }
+                    for rating in crate::choice::distinct(q.pilots.iter().copied()) {
+                        let count = q.pilots.iter().filter(|&&r| r == rating).count();
+                        let id = q.id.clone();
+                        offer(nation_name(&q.nation), Order::new(format!("pilot.{}.{}", q.id, num(rating)),
+                            format!("{} · {} · rating +{}", q.id, q.label(), num(rating)),
+                            format!("{} · {count} available · select one pilot", q.base), move |_, air| {
+                                let mut menu = PilotPick::default();
+                                menu.from.set(Some(id));
+                                menu.rating.set(rating);
+                                air.wing_mut(side).pilot_menu.set(Some(menu));
+                                Ok(())
+                            }));
+                    }
+                }
+                return Ok(true);
+            };
+            let from = a.squad(from)?;
+            let rating = menu.rating.num();
+            for (_, q) in pilot_choices(a, from) {
+                let conversion = from.model != q.model;
+                let strategic = self.w.phase == "strategic-air";
+                let due = now + if conversion { 3. } else if strategic { 0. } else { 1. };
+                let wait = if conversion { "3 stages to retrain" } else if strategic { "available after strategic air" } else { "available next stage" };
+                let (source, to) = (from.id.clone(), q.id.clone());
+                offer(if conversion { "Retrain" } else { "Same type" }, Order::new(format!("post.{}", q.id),
+                    format!("{} · {} · {}", q.id, q.label(), q.base), format!("{} pilot +{} · {wait}", from.id, num(rating)), move |r, air| {
+                        let a = air.wing_mut(side);
+                        a.squad_mut(&source)?.drop_pilot(rating);
+                        r.emit(format!("{} · pilot +{} from {source} to {to} · {wait} (§40.1)", side_name(side), num(rating)));
+                        a.training.or_set(|| None).get_or_insert_default().push(Posting { from: source, to, rating, due, ..Posting::default() });
+                        a.pilot_menu.clear();
+                        Ok(())
+                    }));
+            }
+            return Ok(true);
+        }
+        if a.orders.is_empty() && a.squadrons.iter().any(|q| !q.pilots.is_empty() && q.fighter() && pilot_choices(a, q).next().is_some()) {
+            offer("Pilots", Order::new("pilots", "Reassign a pilot", "Change squadron or retrain on another type", move |_, air| {
+                air.wing_mut(side).pilot_menu.set(Some(PilotPick::default()));
+                Ok(())
+            }));
+        }
+        for (i, o) in a.orders.iter().enumerate().filter(|(_, o)| may_recall(&o.mission)) {
+            let status = o.abort.get().map_or("Continue mission".to_owned(), |x| {
+                format!("{} recalled {}", num(x.count + o.extra), if x.condition == "contact" { "if intercepted" } else { "before combat" })
+            });
+            offer("Recall", Order::new(format!("recall.{i}"), format!("Recall orders · {} → {}", o.id, o.h),
+                format!("{} · {status}", title(&o.mission).unwrap_or("")), move |_, air| {
+                    air.wing_mut(side).abort_menu.set(Some(i as f64));
+                    Ok(())
+                }));
+        }
+        Ok(false)
+    }
+
+    fn malta_levels(&self) -> Vec<Option<f64>> {
+        let (group, scenario) = (self.w.group, self.w.scenario.as_str());
+        let index = if scenario.contains("campaign") && scenario != "italian-campaign" { 0 }
+            else if group == 4 { if scenario == "the-last-chance" { 4 } else { 5 } } else { group };
+        charts().malta_levels.1[index].iter().map(|limit| match limit {
+            serde_json::Value::Number(n) => n.as_f64().filter(|&n| n != 0.),
+            serde_json::Value::String(_) => Some(f64::INFINITY),
+            _ => None,
+        }).collect()
+    }
+
+    fn malta_raids(&self, a: &Wing) -> Vec<Order> {
+        self.malta_levels().into_iter().enumerate().filter_map(|(i, limit)| {
+            let limit = limit.filter(|&n| a.levels[i] < n)?;
+            let detail = if limit == f64::INFINITY { "Unlimited · roll 2d6".into() } else { format!("{} uses left", num(limit - a.levels[i])) };
+            Some(Order::new(format!("level.{i}"), format!("Malta · level {}", charts().malta_levels.0[i]), detail, move |r, air| {
+                let roll = r.roll()? + r.roll()?;
+                let row = charts().malta_rolls.get(&(roll as i64)).and_then(|row| row[i].clone());
+                r.emit(match &row {
+                    Some(row) => format!("Malta availability {}% + {}% extra (§44.42)", num(row[0]), num(row[1])),
+                    None => "Malta raid unavailable (§44.42)".into(),
+                });
+                air.axis.levels[i] += 1.;
+                air.axis.commitment = Some(Commitment { level: i as f64, roll, row, ..Commitment::default() });
+                Ok(())
+            }).priority(2. + i as f64))
+        }).collect()
+    }
+
+    pub fn air_orders(&self, air: &Air) -> Res<Vec<Order>> {
+        if self.w.phase == "works" {
+            return self.project_orders(air);
+        }
+        let strategic = self.w.phase == "strategic-air";
+        if !strategic && self.w.phase != "air" {
+            return Ok(vec![]);
+        }
+        let side = self.side;
+        let a = air.wing(side);
+        let mut found = Found::default();
+        let menus = a.target.is_none() && a.grid().is_none();
+        if menus && self.crew_orders(a, &mut found.list)? {
+            return Ok(found.list);
+        }
+        let island: Vec<&Base> = air.cw.island().collect();
+        let committed = air.axis.commitment.as_ref().is_some_and(|c| c.row.is_some());
+        if strategic && (island.is_empty() || side == Side::Cw && !committed) {
+            return Ok(vec![]);
+        }
+        let available: Vec<usize> = (0..a.squadrons.len())
+            .filter(|&i| a.squadrons[i].fuelled != 0. && self.can_use(air, side, &a.squadrons[i], strategic)).collect();
+        if strategic {
+            if side == Side::Axis && a.commitment.is_none() {
+                if !available.iter().any(|&i| italy(&a.squadrons[i].base) && self.aircraft_ready(air, &a.squadrons[i]) != 0.) {
+                    return Ok(vec![]);
+                }
+                found.list.extend(self.malta_raids(a));
+            } else if side == Side::Axis && !committed {
+                return Ok(vec![]);
+            } else {
+                let desk = Desk { available, people: Dict::new(), strategic, held_for_suez: false };
+                for b in island {
+                    let mut tags = Tags::default();
+                    if b.capacity != 0. {
+                        tags.add("base");
+                    }
+                    if b.hex == "M0805" && !self.warships(&b.hex).is_empty() {
+                        tags.add("fleet");
+                    }
+                    if !tags.0.is_empty() {
+                        self.match_flights(air, &desk, &b.hex, &tags, Some(&mut found))?;
+                    }
+                }
+            }
+            return Ok(if found.list.iter().all(|o| o.id == "pilots") { vec![] } else { by_priority(found.list) });
+        }
+        let mut people: Dict<Vec<&Piece>> = Dict::new();
+        if self.w.landable {
+            for p in self.v.pieces.values().filter(|p| self.loadable(p)) {
+                if !a.orders.iter().any(|o| o.personnel.get() == Some(&p.id)) {
+                    people.entry(p.at().into()).or_default().push(p);
+                }
+            }
+        }
+        let desk = Desk { available, people, strategic, held_for_suez: self.suez(a).is_some_and(|d| d.block) };
+        let targets = self.targets(air)?;
+        let Some(current) = a.target.as_deref() else {
+            return self.sectors(air, &desk, &targets, found.list);
+        };
+        let hex_only = |c: Order| if battlefield(current) || current.starts_with('M') { c.hex(current) } else { c };
+        found.list.push(hex_only(Order::new("back", "Choose another sector", "Cancel target selection", move |_, air| {
+            let a = air.wing_mut(side);
+            a.target = None;
+            a.flight_size.set(Some(0.));
+            Ok(())
+        })));
+        if battlefield(current) && a.via().is_none() {
+            let via = current.to_owned();
+            found.list.push(hex_only(Order::new(format!("via.{current}"), format!("Fly via {current}"),
+                "Set a waypoint, then choose a destination", move |_, air| {
+                    let a = air.wing_mut(side);
+                    a.via.set(Some(via));
+                    a.target = None;
+                    a.flight_size.set(Some(0.));
+                    Ok(())
+                })).section("Route"));
+        }
+        let tags = self.terrain_tags(current, targets.get(current));
+        self.match_flights(air, &desk, current, &tags, Some(&mut found))?;
+        let chosen = a.flight_size();
+        if chosen != 0. && !found.sizes.contains(&0.) {
+            found.sizes.push(0.);
+        }
+        for size in std::mem::take(&mut found.sizes).into_iter().filter(|&n| n != chosen) {
+            let text = if size != 0. { format!("Send {} aircraft", num(size)) } else { "Use all available planes".into() };
+            found.list.push(hex_only(Order::new(format!("size.{}", num(size)), text, format!("Applies to your next flight at {current}"), move |_, air| {
+                air.wing_mut(side).flight_size.set(Some(size));
+                Ok(())
+            })).section("Flight size"));
+        }
+        Ok(by_priority(found.list))
+    }
+
+    /// The first menu of the air phase: bases, map sectors and known targets.
+    fn sectors(&self, air: &Air, desk: &Desk, targets: &Dict<Tags>, mut out: Vec<Order>) -> Res<Vec<Order>> {
+        let side = self.side;
+        let a = air.wing(side);
+        let key = a.grid().unwrap_or("");
+        if key.is_empty() {
+            if side == Side::Axis && a.orders.is_empty() {
+                self.mediterranean_orders(a, &mut out);
+            }
+            if side == Side::Cw {
+                self.island_orders(air, &mut out);
+            }
+        }
+        if desk.available.is_empty() {
+            return Ok(out);
+        }
+        for next in grid(key) {
+            if next.len() < 5 {
+                let name = if next.len() == 1 { "Map sheet " } else { "Hex row " };
+                out.push(Order::new(format!("grid.{next}"), format!("{name}{next}"), "Patrols, routes, transport and strikes", move |_, air| {
+                    air.wing_mut(side).grid.set(Some(next.into()));
+                    Ok(())
+                }).section("Map patrols"));
+                continue;
+            }
+            if self.storm(next) {
+                continue;
+            }
+            let tags = self.terrain_tags(next, targets.get(next));
+            if !self.match_flights(air, desk, next, &tags, None)? {
+                continue;
+            }
+            let detail: Vec<&str> = map().raw(next).map(|c| c.terrain.as_str()).into_iter().chain(tags.0.iter().copied()).collect();
+            out.push(Order::new(format!("sector.{next}"), format!("Plan flight · {next}"), detail.join(" · "), move |_, air| {
+                let a = air.wing_mut(side);
+                a.target = Some(next.into());
+                a.grid.set(None);
+                Ok(())
+            }).hex(next).section("Map patrols"));
+        }
+        if !key.is_empty() {
+            out.push(Order::new("back", "Return to sectors", "Close map selection", move |_, air| {
+                air.wing_mut(side).grid.set(None);
+                Ok(())
+            }));
+            return Ok(out);
+        }
+        if a.via().is_some() {
+            out.push(Order::new("direct", "Clear waypoint", "Resume direct flights", move |_, air| {
+                air.wing_mut(side).via.set(None);
+                Ok(())
+            }));
+        }
+        let (n, enemy) = (a.orders.len(), side.other());
+        for (h, tags) in targets {
+            if !self.match_flights(air, desk, h, tags, None)? {
+                continue;
+            }
+            let dummies = self.v.dummy_tanks.get(enemy).into_iter().flatten().filter(|x| *x == h).count();
+            let count = self.troops(enemy, h).len() + dummies;
+            let mut summary: Vec<String> = vec![];
+            if count != 0 {
+                summary.push(format!("{count} enemy units"));
+            }
+            for (tag, text) in [("trucks", "Trucks"), ("dump", "Supply dump"), ("base", "Hostile field"), ("friendlyBase", "Friendly field"),
+                ("port", "Port"), ("fleet", "CW fleet"), ("workshop", "Repair site"), ("armor", "Armor"), ("pipe", "Water pipeline")]
+            {
+                if tags.has(tag) {
+                    summary.push(text.into());
+                }
+            }
+            let far = if battlefield(h) { direct(h, front(self.w.group, side)) } else { 100. };
+            let urgency = (1. - far / 40.).max(0.);
+            let priority = if n >= 3 || a.visited.list().contains(h) { 0. }
+                else if n < 2 && tags.any(&["enemy", "dump", "base", "fleet"]) { 5. + count.min(5) as f64 + urgency }
+                else if n == 2 && tags.has("friendly") { 3. + urgency } else { 0. };
+            let section = if tags.has("fleet") { "Fleet" } else if tags.has("enemy") { "Enemy troops" } else if tags.has("port") { "Ports" }
+                else if tags.has("base") { "Enemy airfields" } else if tags.any(&["dump", "trucks", "pipe", "workshop"]) { "Enemy supply" }
+                else if tags.has("friendlyBase") { "Friendly airfields" } else { "Friendly troops" };
+            let detail = if summary.is_empty() { "Friendly troops · patrol".into() } else { summary.join(" · ") };
+            let to = h.clone();
+            let order = Order::new(format!("sector.{h}"), format!("Plan flight · {h}"), detail, move |_, air| {
+                air.wing_mut(side).target = Some(to);
+                Ok(())
+            });
+            let order = if battlefield(h) || h.starts_with('M') { order.hex(h) } else { order };
+            out.push(order.priority(priority).section(section));
+        }
+        Ok(out)
+    }
+
+    /// The flights that can reach a hex. Without `found`, whether any can.
+    fn match_flights(&self, air: &Air, desk: &Desk, h: &str, tags: &Tags, mut found: Option<&mut Found>) -> Res<bool> {
+        let (side, strategic) = (self.side, desk.strategic);
+        let a = air.wing(side);
+        let kinds = if !strategic { self.missions(a, h, tags) } else if side == Side::Cw { vec!["escort"] } else {
+            let mut list = if tags.has("base") { vec!["base"] } else { vec![] };
+            list.extend(["cap", "suppress"]);
+            if tags.has("fleet") {
+                list.extend(["fleet", "torpedo"]);
+            }
+            list
+        };
+        let (via, chosen, n) = (a.via(), a.flight_size(), a.orders.len());
+        let here = |f: &dyn Fn(&Flight) -> bool| a.orders.iter().any(|o| o.h == h && f(o));
+        let base_of = |o: &Flight| a.squad(&o.id).map_or("", |q| q.base.as_str());
+        let guarded = here(&|o| o.mission == "escort" && battlefield(base_of(o)));
+        let crete_bombs = here(&|o| bombs(&o.mission) && base_of(o) == "Crete");
+        let (bombed, watched, lifted) = (here(&|o| bombs(&o.mission)), here(&|o| o.mission == "recon"), here(&|o| o.personnel.is_some()));
+        let (major, coastal) = (self.major(h), map().raw(h).is_some_and(|c| c.coastal));
+        for &i in &desk.available {
+            let q = &a.squadrons[i];
+            if strategic && if side == Side::Cw { !maltese(&q.base) } else { q.base == "Crete" } {
+                continue;
+            }
+            if !strategic && maltese(h) && maltese(&q.base) || via.is_some_and(|v| q.base == v || h == v || !battlefield(h)) {
+                continue;
+            }
+            let range = routed(&q.base, h, via);
+            let stretch = if tags.has("friendlyBase") { 2. } else { 1. };
+            if !range.is_finite() || !q.fuel().iter().any(|x| range <= x.range * stretch) {
+                continue;
+            }
+            let usable = self.aircraft_ready(air, q);
+            if usable != 0. && h != q.base && battlefield(h) && !tags.has("enemy") && !lifted
+                && let Some(people) = desk.people.get(&q.base)
+                && q.fuel().iter().any(|x| x.transport.as_ref().is_some_and(|t| t.toe_points != 0.))
+                && self.lifts(air, i, people, h, tags, range, usable, found.as_deref_mut())?
+            {
+                return Ok(true);
+            }
+            for &kind in &kinds {
+                if kind == "scramble" && a.orders.iter().any(|o| o.id == q.id && o.mission == "scramble")
+                    || q.base == "Crete" && bombs(kind) && (desk.held_for_suez || guarded)
+                    || kind == "escort" && battlefield(&q.base) && crete_bombs
+                    || kind == "transfer" && (q.flying != 0. || h == q.base || !a.bases.contains_key(h)
+                        || !a.may_post(i, h, self.w.group, self.w.turn) || !a.transfer_room(q, h))
+                    || kind == "recon" && bombed || bombs(kind) && watched
+                {
+                    continue;
+                }
+                for night in [false, true] {
+                    if night && !matches!(kind, "port" | "cap" | "escort" | "scramble") && !(matches!(kind, "fort" | "workshop") && major)
+                        && !(kind == "road" && coastal)
+                    {
+                        continue;
+                    }
+                    let Some(fit) = loadout(q, kind, range, night) else { continue };
+                    let mut count = if kind == "transfer" { q.fuelled.min(q.qty) } else { usable };
+                    let mut extra = 0.;
+                    if strategic && side == Side::Axis {
+                        (count, extra) = malta_strength(a, q, count);
+                    }
+                    if !strategic && let Some(found) = found.as_deref_mut() {
+                        if kind != "transfer" {
+                            let mut k = if kind == "mine" { 6. } else { 1. };
+                            while k < count {
+                                if !found.sizes.contains(&k) && (!cargo_mission(kind) || q.base != h && self.air_cargo(q, fit, k, kind) != 0.) {
+                                    found.sizes.push(k);
+                                }
+                                k += 1.;
+                            }
+                        }
+                        if chosen != 0. {
+                            if kind == "transfer" || count < chosen {
+                                continue;
+                            }
+                            count = chosen;
+                        }
+                    }
+                    let cargo = if cargo_mission(kind) { self.air_cargo(q, fit, count, kind) } else { 0. };
+                    if cargo_mission(kind) && (cargo == 0. || q.base == h) || count == 0. || kind == "mine" && count < 6.
+                        || kind == "transfer" && count != q.qty
+                    {
+                        continue;
+                    }
+                    let Some(found) = found.as_deref_mut() else { return Ok(true) };
+                    let priority = if n >= 3 || night { 0. } else {
+                        match kind {
+                            "strafe-armor" => 9.,
+                            "pin" | "torpedo" => 8.,
+                            "fort" | "fleet" | "strafe-infantry" | "base" => 7.,
+                            "dump" => 6.,
+                            "escort" => 5.,
+                            "cap" => 4.,
+                            "recon" => 2.,
+                            _ => 0.,
+                        }
+                    };
+                    let id = format!("{}.{kind}.{}.{h}{}", q.id, if night { "night" } else { "day" },
+                        if chosen != 0. { format!(".{}", num(count)) } else { String::new() });
+                    let strafe = combined_target(kind).filter(|_| {
+                        !strategic && !night && fit.missions.strafe_or_bomb.is_some() && (kind != "pin" || tags.has("infantry")) && !major
+                    });
+                    let name = air.cw.bases.get(h).and_then(|b| b.name.get()).map(String::as_str);
+                    let load = if cargo != 0. {
+                        format!("{} {}", num(cargo), good(kind))
+                    } else if kind == "torpedo" {
+                        format!("{} torpedo pts", num(fit.torpedo * (count + extra)))
+                    } else if bombs(kind) {
+                        format!("{} bomb pts", num(if fit.bombload != 0. { fit.bombload } else { fit.torpedo } * (count + extra)))
+                    } else {
+                        format!("TacAir {}", num(fit.tacair))
+                    };
+                    let detail = format!("{} · {} → {} · {} hexes · {load}", q.id, q.base, name.unwrap_or(h), num(range));
+                    for second in [None, strafe].into_iter().take(if strafe.is_some() { 2 } else { 1 }) {
+                        let mut order = Flight { id: q.id.clone(), mission: kind.into(), h: h.into(), count, extra, night, cargo, ..Flight::default() };
+                        if let Some(via) = via {
+                            order.via.set(via.into());
+                        }
+                        if let Some(second) = second {
+                            order.strafe.set(second.into());
+                        }
+                        let text = format!("{}{}{} · {}× {}", title(kind).unwrap_or(""), if second.is_some() { " + strafe" } else { "" },
+                            if night { " · night" } else { "" }, num(count + extra), q.label());
+                        let choice = Order::new(if second.is_some() { format!("{id}.dual") } else { id.clone() }, text, &*detail, move |r, air| {
+                            if cargo != 0. {
+                                let base = air.wing(side).squadrons[i].base.clone();
+                                r.consume(&base, good(kind), cargo, &[])?;
+                            }
+                            r.seal(air.wing_mut(side), i, order, strategic);
+                            Ok(())
+                        }).priority(priority).section(if strategic { name.unwrap_or(MALTA).to_owned().into() } else {
+                            std::borrow::Cow::Borrowed(section_of(kind))
+                        });
+                        found.list.push(if battlefield(h) || h.starts_with('M') { choice.hex(h) } else { choice });
+                    }
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    fn seal(&mut self, a: &mut Wing, i: usize, order: Flight, strategic: bool) {
+        let turn = self.w.turn;
+        let q = &mut a.squadrons[i];
+        q.flying += order.count;
+        if strategic {
+            q.strategic = turn;
+        } else {
+            q.tactical = turn;
+        }
+        a.via.set(None);
+        a.flight_size.set(Some(0.));
+        a.visited.or_set(Vec::new).push(order.h.clone());
+        a.target = None;
+        a.orders.push(order);
+        self.emit(format!("{} · sealed air assignment {}", a.name(), a.orders.len()));
+    }
+
+    /// §42.1 and §42.5. Troops flown in or dropped.
+    #[allow(clippy::too_many_arguments)]
+    fn lifts(&self, air: &Air, i: usize, people: &[&Piece], h: &str, tags: &Tags, range: f64, usable: f64, mut found: Option<&mut Found>) -> Res<bool> {
+        let side = self.side;
+        let a = air.wing(side);
+        let q = &a.squadrons[i];
+        for mode in ["airlift", "airdrop"] {
+            let drop = mode == "airdrop";
+            let Some(rate) = loadout(q, mode, range, false).and_then(|f| f.transport.as_ref()).map(|t| t.toe_points) else { continue };
+            if !drop && !tags.has("friendlyBase") {
+                continue;
+            }
+            for p in people {
+                let needed = (p.toe / rate).ceil();
+                if needed > usable || a.flight_size() != 0. && a.flight_size() != needed {
+                    continue;
+                }
+                let last = a.last_drop.at(&p.id).copied().unwrap_or(-12.);
+                if drop && (!self.airborne(p) || self.clock() - last < 12. || !self.drop_zone(air, h)) || !self.host.air_landable(&p.id, h, drop)? {
+                    continue;
+                }
+                let Some(found) = found.as_deref_mut() else { return Ok(true) };
+                let mut order = Flight { id: q.id.clone(), mission: mode.into(), h: h.into(), count: needed, ..Flight::default() };
+                order.personnel.set(p.id.clone());
+                if let Some(via) = a.via() {
+                    order.via.set(via.into());
+                }
+                let name = if p.name.is_empty() { &p.id } else { &p.name };
+                found.list.push(Order::new(format!("{}.{mode}.{h}.{}", q.id, p.id), format!("{} · {name}", title(mode).unwrap_or("")),
+                    format!("{} · {}× {} · {} TOE · {} → {h}", q.id, num(needed), q.label(), num(p.toe), q.base), move |r, air| {
+                        r.seal(air.wing_mut(side), i, order, false);
+                        Ok(())
+                    }).hex(h).section("Transport"));
+            }
+        }
+        Ok(false)
+    }
+
+    pub fn act_air(&mut self, id: &str) -> Res<()> {
+        self.with_air(|r, air| {
+            let run = take(r.air_orders(air)?, id).ok_or("Unavailable air order (§37–41)")?;
+            run(r, air)
+        })
+    }
+}

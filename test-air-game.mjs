@@ -2,10 +2,19 @@
 // combat and stocks from the land engine's cycle.
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {readFileSync} from 'node:fs'
 import './sim-data.js'
-import './air-game.js'
+import './land-runtime.mjs'
 
 const air=globalThis.SandAir
+const chart=name=>JSON.parse(readFileSync(new URL('./vendor/cna/data/map/'+name+'.json',import.meta.url)))[name]
+const hexes=chart('hexes'),edges=chart('hexsides')
+// A campaign rolls its own dice for the records it keeps. Copies of the
+// records take the dice of the test.
+function loadDice(c,roll){
+  for(const k of ['logistics','air','convoys','production','training'])if(c[k])c[k]=structuredClone(c[k])
+  c.roll=roll
+}
 const name=q=>SimData.aircraft.aircraft[q.model].name
 const total=(xs,key)=>xs.reduce((n,x)=>n+x[key],0)
 const game=(group=1,scenario='grazianis-offensive',die=3)=>{
@@ -150,9 +159,8 @@ test('Air reinforcement schedules, aircraft aliases and pilot arrivals run to th
 })
 
 
-import './land-runtime.mjs'
 function inventory(c){
-  c.map={hexes:[],edges:[]}
+  c.map={hexes,edges}
   const state=()=>({dumps:{},units:{},pipe:{},trucks:[],dummies:[]})
   c.logistics={axis:state(),cw:state()}
 }
@@ -374,7 +382,7 @@ test('Returning crews divert when their field closes, or crash-land with no alte
 test('A city cannot lose more than one level to day and night missions in the same operations stage',()=>{
   const c=game(1,undefined,6)
   const target='C4321'
-  c.map={hexes:[{id:target,terrain:'major-city'}]}
+  c.map={hexes}
   put(c,'garrison','cw',target)
   air.act(c,'sector.'+target)
   assert.ok(!ids(c).some(x=>x.includes('.pin.')||x.includes('.strafe-')))
@@ -402,7 +410,7 @@ test('Land engine receives exact armor losses, separate torpedo and bomb hits, a
       const c=game.ctx({side:slug==='the-long-retreat'?'cw':'axis'})
       assert.equal(c.phase,'air')
       if(c.side==='cw'){
-        c.roll=n=>n
+        loadDice(c,n=>n)
         const before=game.board.pieces['unit:de:i-5-pz-bn']
         const strength=(p,w)=>p.weapons.find(x=>x.weapon===w).points
         flight(c,'D2831','strafe-armor')
@@ -416,7 +424,7 @@ test('Land engine receives exact armor losses, separate torpedo and bomb hits, a
         // Two flak groups. Each rolls two d66 pairs, destroys one
         // and aborts two on the 37+ column. Then use 66 for all strikes.
         let calls=0
-        c.roll=n=>++calls<=14?1:n
+        loadDice(c,n=>++calls<=14?1:n)
         for(const k of ['torpedo','fleet','fort'])flight(c,'E3613',k,o=>o.title.includes('Sparviero'))
         finish(c,'axis');finish(c,'cw')
         game.flush()
@@ -504,20 +512,21 @@ test('Six permanent Malta locations use independent capacity, air defence and co
 
 test('Crete has a four-stage Suez commitment, no African escort and one-stage Mediterranean postings',()=>{
   const c=game(3,'operation-crusader',3)
+  c.map={hexes}
   c.turn=59;c.stage=1
-  put(c,'objective','cw','C4807')
+  put(c,'objective','cw','C4409')
   air.begin(c)
   const a=c.air.axis,crete=a.squadrons.find(q=>q.base==='Crete'&&q.ready>0)
   const matching=()=>ids(c).filter(id=>id.startsWith(crete.id+'.pin.'))
-  air.act(c,'sector.C4807')
+  air.act(c,'sector.C4409')
   assert.equal(matching().length,0)
   air.act(c,'back')
   air.act(c,'suez')
   assert.throws(()=>air.act(c,'suez'))
-  air.act(c,'sector.C4807')
+  air.act(c,'sector.C4409')
   assert.ok(matching().length)
   air.act(c,matching()[0])
-  air.act(c,'sector.C4807')
+  air.act(c,'sector.C4409')
   assert.ok(!air.options(c).some(o=>o.id.includes('.escort.')&&/[A-E]\d{4} →/.test(o.detail)))
   finish(c,'axis');finish(c,'cw')
   for(let i=1;i<12;i++){
@@ -541,18 +550,18 @@ test('Crete has a four-stage Suez commitment, no African escort and one-stage Me
 test('A troop drop uses only trained troops, a recognized feature, a legal stack and a twelve-stage interval',()=>{
   const c=game(1,undefined,3)
   c.side='cw'
-  const person=put(c,'sas','cw','C3926'),target='C4126'
+  const person=put(c,'sas','cw','C3926'),target='C4131'
   person.name='Special Air Service Bde';person.toe=4
   put(c,'regular','cw','C3926')
   put(c,'guard','cw',target)
   c.airLandable=()=>true
-  c.map={hexes:[{id:target,terrain:'clear',settlement:'village'}],edges:[]}
+  c.map={hexes,edges:[]}
   air.act(c,'sector.'+target)
   assert.ok(!ids(c).some(id=>id.includes('airdrop')&&id.endsWith('regular')))
   c.airLandable=()=>false
   assert.ok(!ids(c).some(id=>id.includes('airdrop')))
   c.airLandable=()=>true
-  air.act(c,'C2.airdrop.C4126.sas')
+  air.act(c,'C2.airdrop.C4131.sas')
   assert.equal(c.air.cw.orders[0].count,4)
   finish(c,'cw')
   assert.deepEqual(c.effects,[{kind:'airdrop',piece:'sas',hex:target,amount:1}])
@@ -591,7 +600,7 @@ test('Native road and railway closures and a detached French Marine company airl
     try{
       assert.equal(loaded.save(),saved)
       const ctx=loaded.ctx()
-      ctx.roll=n=>n
+      loadDice(ctx,n=>n)
       air.finish(ctx)
       loaded.flush()
       const v=loaded.board,p=v.pieces['unit:cw:1-fr-mtr-marine']
@@ -608,8 +617,7 @@ test('Engineers pay at construction start, spend three rested stages on an airfi
   const c=game()
   c.phase='works'
   inventory(c)
-  const h='C3525'
-  c.map.hexes=[{id:h,terrain:'rough',coastal:true}]
+  const h='C4221'
   const unit=put(c,'eng','axis',h)
   Object.assign(unit,{engineer:true,equivalent:'battalion',name:'Air engineers'})
   const depot=c.logistics.axis.dumps[h]={fuel:120,stores:220,water:50,ammo:0}
@@ -665,7 +673,6 @@ test('A working ground crew suspends maintenance and flights and cancellation do
   a.bases[h].maximum=6
   a.bases[h].capacity=4
   c.phase='works'
-  c.map.hexes=[{id:h,terrain:'clear'}]
   c.worksAllowed=()=>true
   const depot=c.logistics.axis.dumps[h]={fuel:100,ammo:100,stores:100,water:100}
   air.act(c,'airworks.repair.A7')
@@ -715,9 +722,8 @@ test('Older pooled-island saves retain aircraft and upgrade at the next strategi
 
 test('Workshop strikes neutralize exposed repair facilities, city repairs use the fortified level',()=>{
   for(const city of [false,true]){
-    const c=game(1,undefined,6),h='C4021'
+    const c=game(1,undefined,6),h=city?'C4807':'C4021'
     inventory(c)
-    c.map.hexes=[{id:h,terrain:city?'major-city':'clear',settlement:city?'major-city':null}]
     c.view.repair_sites={cw:{[h]:city?'major':'temporary'}}
     if(city)c.view.fortifications={[h]:2}
     c.logistics.cw.temporarySites=['C4022','C4023']

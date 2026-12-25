@@ -13,7 +13,9 @@ if(!reference)throw Error('Usage: node verify-rust.mjs <v1 release directory> [s
 if(reference==='--trace'){
   const folder=process.argv[3],limit=Number(process.argv[4])
   const {Game,LandOrders,brief}=await import(pathToFileURL(resolve(folder,'land-runtime.mjs')))
-  const hash=s=>createHash('sha256').update(s).digest('hex')
+  const sorted=x=>Array.isArray(x)?x.map(sorted):x&&typeof x==='object'?
+    Object.fromEntries(Object.keys(x).sort().map(k=>[k,sorted(x[k])])):x
+  const hash=s=>createHash('sha256').update(JSON.stringify(sorted(JSON.parse(s)))).digest('hex')
   const trace={}
   for(const file of readdirSync(resolve(folder,'vendor/cna/data/scenarios')).filter(f=>f.endsWith('.json')).sort()){
     const slug=file.slice(0,-5),rows=trace[slug]=[]

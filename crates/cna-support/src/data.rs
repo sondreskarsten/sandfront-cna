@@ -12,7 +12,10 @@ macro_rules! file {
     };
 }
 
-fn number(v: &Value) -> f64 {
+pub(crate) static TABLES: &str = file!("tables_01");
+pub(crate) static SCENARIOS: &str = file!("scenarios");
+
+pub(crate) fn number(v: &Value) -> f64 {
     match v {
         Value::Number(n) => n.as_f64().unwrap_or(0.),
         Value::String(s) => s.parse().unwrap_or(0.),
@@ -333,7 +336,7 @@ impl Data {
         struct Tables {
             tables: Vec<Value>,
         }
-        let tables: Tables = serde_json::from_str(file!("tables_01")).unwrap();
+        let tables: Tables = serde_json::from_str(TABLES).unwrap();
         let chart = |id: &str| tables.tables.iter().find(|t| t["id"] == id).unwrap();
         let list = |v: &Value| -> Vec<f64> { v.as_array().unwrap().iter().map(number).collect() };
         let four = |v: &Value| -> [f64; 4] { list(v).try_into().unwrap() };
@@ -390,7 +393,7 @@ impl Data {
         struct Scenarios {
             groups: Vec<Box<serde_json::value::RawValue>>,
         }
-        let scenarios: Scenarios = serde_json::from_str(file!("scenarios")).unwrap();
+        let scenarios: Scenarios = serde_json::from_str(SCENARIOS).unwrap();
         let groups = scenarios.groups[..4].iter().map(|g| serde_json::from_str(g.get()).unwrap()).collect();
         #[derive(Deserialize)]
         struct Campaigns {
