@@ -96,13 +96,14 @@ test('Native movement and sealed attacks enforce water, fuel, pinning and ammuni
         if(tested.has(kind))continue
         const copy=Game.load(g.save())
         try{
-          const l=copy.state.logistics[side],hex=v.pieces[id].location.hex
+          const ledger=structuredClone(copy.state.logistics),l=ledger[side],hex=v.pieces[id].location.hex
           if(kind==='pin')copy.state.pins.push(id)
           else if(kind==='water')l.units[id].dry=1
           else{
             for(const p of Object.values(l.units))p[kind]=0
             if(l.dumps[hex])l.dumps[hex][kind]=0
           }
+          copy.state.logistics=ledger
           copy.sync()
           const before=copy.save()
           const r=JSON.parse(copy.apply(side,JSON.stringify(order)))

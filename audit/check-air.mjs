@@ -200,8 +200,9 @@ test('P9 Actual Aresca and CV33 eligibility, a 4/4/6 patrol, disclosure, stock a
 })
 test('P10 Three dummy formations cost ten stores each and a fourth is refused',()=>{
   run(scene('organisation','cw'),(g,apply)=>{
-    const dumps=g.state.logistics.cw.dumps,hexes=['C3922','C3020','C3721','C3520']
+    const ledger=structuredClone(g.state.logistics),dumps=ledger.cw.dumps,hexes=['C3922','C3020','C3721','C3520']
     for(const h of hexes)(dumps[h]??={ammo:0,fuel:0,stores:0,water:0}).stores=25
+    g.state.logistics=ledger
     const place=hex=>apply({'place-dummy-tank':{hex}})
     for(const h of ['C3922','C3020','C3721'])assert.ok(place(h).ok)
     assert.equal(place('C3520').illegal.case,'16.43')

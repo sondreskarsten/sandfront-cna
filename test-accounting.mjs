@@ -25,9 +25,10 @@ function fuel(g){
 function partial(t,source,id,rounds){
   // Use a clone to model a depleted reserve without changing the ongoing
   // playthrough. Keep exactly one legal partial attack in this battery.
-  const g=own(t,source.fork()),l=g.state.logistics.axis
+  const g=own(t,source.fork()),ledger=structuredClone(g.state.logistics),l=ledger.axis
   for(const row of [...Object.values(l.units),...Object.values(l.dumps),...l.trucks.map(x=>x.cargo)])row.ammo=0
   l.units[id].ammo=rounds
+  g.state.logistics=ledger
   g.sync()
   return own(t,Game.load(g.save()))
 }

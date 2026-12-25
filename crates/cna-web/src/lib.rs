@@ -4,6 +4,7 @@
 //! native tests and the page see byte-identical output.
 
 pub mod api;
+pub mod supply;
 
 use wasm_bindgen::prelude::*;
 
@@ -21,6 +22,39 @@ pub fn init_diagnostics() {
 /// An `anyhow` error with its full context chain, as JS sees it.
 fn js(e: anyhow::Error) -> JsError {
     JsError::new(&format!("{e:#}"))
+}
+
+#[wasm_bindgen]
+extern "C" {
+    /// The page's side of a supply call: its dice, log and land board.
+    pub type SupplyHost;
+    #[wasm_bindgen(method, catch)]
+    fn roll(this: &SupplyHost) -> Result<f64, JsValue>;
+    #[wasm_bindgen(method)]
+    fn emit(this: &SupplyHost, text: &str);
+    #[wasm_bindgen(method)]
+    fn effect(this: &SupplyHost, json: &str);
+    #[wasm_bindgen(method, catch)]
+    fn allowed(this: &SupplyHost, hex: &str, side: &str) -> Result<Option<bool>, JsValue>;
+}
+
+impl supply::Page for SupplyHost {
+    fn roll(&self) -> Result<f64, String> {
+        SupplyHost::roll(self).map_err(|e| format!("{e:?}"))
+    }
+    fn emit(&self, text: &str) {
+        SupplyHost::emit(self, text);
+    }
+    fn effect(&self, json: &str) {
+        SupplyHost::effect(self, json);
+    }
+    fn allowed(&self, hex: &str, side: &str) -> Result<Option<bool>, String> {
+        SupplyHost::allowed(self, hex, side).map_err(|e| format!("{e:?}"))
+    }
+}
+
+fn plain(e: String) -> JsError {
+    JsError::new(&e)
 }
 
 /// One game of a scenario, driven by JSON strings.
@@ -68,6 +102,33 @@ impl Game {
     #[wasm_bindgen(js_name = campaignSave)]
     pub fn campaign_save(&self, modules: &str) -> Result<String, JsError> {
         self.0.campaign_save(modules).map_err(js)
+    }
+    /// Keep a land board for the supply calls that name its token.
+    #[wasm_bindgen(js_name = supplyView)]
+    pub fn supply_view(json: String) -> u32 {
+        supply::keep(json)
+    }
+    #[wasm_bindgen(js_name = hasSupplyView)]
+    pub fn has_supply_view(token: u32) -> bool {
+        supply::kept(token)
+    }
+    /// A supply call on this game's own ledger.
+    pub fn supply(&mut self, name: &str, args: &str, window: &str, view: u32, after: u32, host: &SupplyHost) -> Result<String, JsError> {
+        self.0.supply(name, args, window, (view, after), host).map_err(plain)
+    }
+    /// One army of this game's ledger, or its wells.
+    #[wasm_bindgen(js_name = supplyPart)]
+    pub fn supply_part(&self, part: &str) -> Result<String, JsError> {
+        self.0.supply_part(part).map_err(js)
+    }
+    #[wasm_bindgen(js_name = supplyLoad)]
+    pub fn supply_load(&mut self, json: &str) -> Result<(), JsError> {
+        self.0.supply_load(json).map_err(js)
+    }
+    /// A supply call on a ledger that belongs to the caller.
+    #[wasm_bindgen(js_name = supplyOn)]
+    pub fn supply_on(ledger: &str, name: &str, args: &str, window: &str, view: &str, after: &str, host: &SupplyHost) -> Result<String, JsError> {
+        supply::detached(ledger, name, args, window, view, after, host).map_err(plain)
     }
     #[wasm_bindgen(js_name=logSize)]
     pub fn log_size(&self)->usize{self.0.log_size()}

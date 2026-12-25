@@ -150,7 +150,7 @@ test('Air reinforcement schedules, aircraft aliases and pilot arrivals run to th
 })
 
 
-import './logistics-game.js'
+import './land-runtime.mjs'
 function inventory(c){
   c.map={hexes:[],edges:[]}
   const state=()=>({dumps:{},units:{},pipe:{},trucks:[],dummies:[]})

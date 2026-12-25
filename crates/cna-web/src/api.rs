@@ -27,6 +27,27 @@ pub struct Game {
     data: &'static Data,
 }
 
+struct Native<'a> {
+    game: &'a mut Game,
+    page: &'a dyn crate::supply::Page,
+}
+
+impl cna_support::run::Host for Native<'_> {
+    fn roll(&mut self) -> Result<f64, String> {
+        self.game.campaign_roll(6.).map_err(|e| format!("{e:#}"))
+    }
+    fn emit(&mut self, text: String) {
+        self.page.emit(&text);
+    }
+    fn effect(&mut self, effect: cna_support::ledger::Effect) {
+        self.page.effect(&cna_support::record::json(&effect));
+    }
+    fn works_allowed(&self, hex: &str, side: Side) -> Result<Option<bool>, String> {
+        let hex = HexId::parse(hex).map_err(|e| e.to_string())?;
+        Ok(Some(self.game.state.works_allowed(self.game.data, &hex, side)))
+    }
+}
+
 impl Game {
     pub fn combined(slug:&str, seed:u64) -> Result<Self>{
         let data=data(slug)?;
@@ -72,6 +93,26 @@ impl Game {
 
     pub fn campaign_save(&self, modules: &str) -> Result<String> {
         self.state.save_with_modules(Some(modules))
+    }
+    pub fn supply_part(&self, part: &str) -> Result<String> {
+        let ledger = self.state.command()?.logistics.0.as_deref().context("No supply ledger")?;
+        Ok(match part {
+            "wells" => cna_support::record::json(&ledger.wells),
+            side => cna_support::record::json(ledger.army(Self::side(side)?)),
+        })
+    }
+    pub fn supply_load(&mut self, json: &str) -> Result<()> {
+        self.state.command_mut()?.logistics = cna_support::Support::read(json)?;
+        Ok(())
+    }
+    /// Run a call on this game's ledger with its own support dice.
+    pub fn supply(&mut self, name: &str, args: &str, window: &str, views: (u32, u32), page: &dyn crate::supply::Page) -> Result<String, String> {
+        let text = |e: anyhow::Error| format!("{e:#}");
+        let mut ledger = self.state.command_mut().map_err(text)?.logistics.0.take().ok_or("No supply ledger.")?;
+        let mut host = Native { game: self, page };
+        let out = crate::supply::attached(std::sync::Arc::make_mut(&mut ledger), name, args, window, views, &mut host);
+        self.state.command_mut().map_err(text)?.logistics.0 = Some(ledger);
+        out
     }
     pub fn ledger(&mut self,raw:&str)->Result<()> {self.state.ledger(raw)}
     pub fn resolve_support(&mut self,raw:&str)->Result<String>{

@@ -966,7 +966,9 @@ test('A paid workshop project stays synchronized with the native board through t
   t.after(()=>g.free())
   LandOrders.deploy(g)
   // The initial Axis allocation uses both slots. Model a prior dismantling.
-  g.state.logistics.axis.removedSites=['A4827']
+  const ledger=structuredClone(g.state.logistics)
+  ledger.axis.removedSites=['A4827']
+  g.state.logistics=ledger
   g.sync()
   let built,remaining=3
   for(let i=0;i<420;i++){
@@ -1220,7 +1222,7 @@ test('§27.58 a successful raid takes one point and its load from only the chose
   assert.equal(JSON.stringify(s.trucks.slice(1)),others)
   assert.equal(L.raidTruck(c,'axis',target.id),1)
   assert.equal(L.raidTruck(c,'axis',target.id),0)
-  assert.equal(target.count,0);assert.equal(target.cargo.stores,0);assert.equal(target.fuel,0)
+  assert.equal(s.trucks.includes(target),false)
   assert.equal(untouched.count,3)
   assert.equal(JSON.stringify(s.trucks),others)
 })
