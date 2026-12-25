@@ -8020,14 +8020,13 @@
       "nation": "it",
       "id_code": "p",
       "parent": "unit:it:9th-bersaglieri-regt-hq",
-      "attached_to": "unit:it:9th-bersaglieri-regt-hq",
       "toe": 4,
       "cpa": "15",
       "morale": 0,
       "status": null,
       "equivalent": "battalion",
       "location": {
-        "hex": "B4432"
+        "hex": "C4102"
       },
       "cp_spent": 0.0,
       "cp_enemy_half": 0.0,
@@ -10273,7 +10272,7 @@
       "order": {
         "place": {
           "piece": "unit:it:40th-heavy-wpns-bn",
-          "hex": "B4432"
+          "hex": "C4102"
         }
       }
     },

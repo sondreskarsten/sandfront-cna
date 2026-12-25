@@ -297,6 +297,13 @@ impl GameState {
             }
             let at_start = at == from;
             for to in data.map.neighbours(&at) {
+                // A must-attack retreat never doubles back (10.36).
+                if let Some((hexes, _, RetreatReason::MustAttack)) = &forced
+                    && (len >= *hexes as usize
+                        || Self::distance(data, &from, &to, *hexes) as usize != len + 1)
+                {
+                    continue;
+                }
                 let Ok((step, zoc)) =
                     self.step_into(data, &mover, &at, &to, at_start && start_in_zoc)
                 else {

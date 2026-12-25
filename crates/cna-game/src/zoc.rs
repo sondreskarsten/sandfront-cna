@@ -62,13 +62,15 @@ impl GameState {
 
     /// `could_exert` for the given pieces, as if they stood together.
     pub(crate) fn could_exert_with(&self, data: &Data, pieces: &[&Piece]) -> bool {
-        let sp: u32 = pieces
+        let able: Vec<&Piece> = pieces
             .iter()
+            .copied()
             .filter(|p| self.is_combatant(p))
             .filter(|p| !(p.cohesion.collapsed(&self.ruleset) || (self.support.pasta.contains(&p.id) && p.cohesion.level <= -10)) && !self.support.unarmed.contains(&p.id))
-            .map(|p| cna_rules::stacking::points(&data.stacking, p.equivalent))
-            .sum();
-        cna_rules::zoc::exerts(sp, self.raw_defence(data, pieces))
+            .collect();
+        let raw = self.raw_defence(data, pieces);
+        cna_rules::zoc::exerts(u32::MAX, raw)
+            && cna_rules::zoc::exerts(self.formation_points(data, &able), raw)
     }
 
     /// Whether a ZOC from `src` reaches the adjacent `hex` (10.21): not
@@ -1013,14 +1015,15 @@ mod tests {
     }
 
     #[test]
-    fn a_bare_unit_s_stacking_points_do_not_count_toward_a_zoc_10_11_r164() {
-        // C4020 left with two Libyan battalions, one at 0 TOE: the other
-        // has 10 raw defence points but alone is not more than 1 SP
-        // (10.11), so the bare one's stacking points decide the ZOC.
+    fn a_bare_unit_or_a_shell_adds_no_stacking_points_toward_a_zoc_10_11_9_28() {
+        // C4020 left with two Libyan battalions: the one has 10 raw
+        // defence points but alone is not more than 1 SP (10.11), so the
+        // other's stacking points decide the ZOC. At 0 TOE, and at any
+        // strength under half (9.26), it has those of a company, none.
         let data = graziani();
         let c4020 = hex("C4020");
         let (whole, bare) = (pid("unit:it:ix-libyan-bn"), pid("unit:it:x-libyan-bn"));
-        let exerts = |zero_toe: bool| {
+        let exerts = |zero_toe: bool, toe: u32| {
             let mut state = moving(&data, 3, Side::Cw);
             state.modules.zero_toe = zero_toe;
             let others: Vec<PieceId> = state
@@ -1033,15 +1036,16 @@ mod tests {
                 state.put(&id, Location::Eliminated);
             }
             let p = state.pieces.get_mut(&bare).unwrap();
-            p.toe = 0;
+            p.toe = toe;
             p.weapons.clear();
             // Brought up to 10 points (it has 5): 10 raw defence.
             state.pieces.get_mut(&whole).unwrap().toe = 10;
             assert!(!state.could_exert_with(&data, &[&state.pieces[&whole]]));
             state.could_exert(&data, &c4020)
         };
-        assert!(exerts(false), "a bare battalion's SP counted");
-        assert!(!exerts(true), "R-164: not counted");
+        for zero_toe in [false, true] {
+            assert_eq!([0, 2, 3, 5].map(|toe| exerts(zero_toe, toe)), [false, false, true, true]);
+        }
     }
 
     #[test]

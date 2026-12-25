@@ -26,6 +26,9 @@ pub struct Theatre {
     pub rested: BTreeSet<PieceId>,
     pub motor_cpa: BTreeMap<PieceId,u32>,
     pub flights: BTreeMap<PieceId,(u8,u8,bool)>,
+    /// The game-turn and stage in which a unit last went by sea (30.5).
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    pub sailings: BTreeMap<PieceId,(u8,u8)>,
 }
 impl Theatre {
     pub fn empty(&self)->bool{self==&Self::default()}
@@ -107,7 +110,7 @@ impl GameState {
         if let Some(u)=p.id.unit() && self.pieces.values().any(|x|x.attached_to.as_ref()==Some(&u)){return false}
         if drop && (!matches!(h.terrain.name(),"clear"|"gravel"|"desert") ||
             self.zoc_at(data,to,p.side)!=crate::zoc::Zoc::Clear){return false}
-        let sp=cna_rules::stacking::points(&data.stacking,p.equivalent);
+        let sp=self.own_points(data,p);
         let limit=data.terrain.ceiling(h.terrain.name()).unwrap_or(0).max(self.stack_allowance.get(to).copied().unwrap_or(0));
         self.stacked(data,to)+sp<=limit
     }
@@ -125,7 +128,7 @@ impl GameState {
         let party:Vec<_>=party.iter().map(|x|&self.pieces[x]).collect();
         if !party.iter().all(|x|(x.kind==PieceKind::Hq || x.kind==PieceKind::Combat && x.toe>0) &&
             x.hex()==Some(from) && x.cp_spent==Cp::whole(0) && x.motorised==0 && x.reserve.is_none()){return None}
-        let size=self.points_of(data,from,&party);
+        let size=self.formation_points(data,&party);
         let limit=data.terrain.ceiling(h.terrain.name()).unwrap_or(0).max(self.stack_allowance.get(to).copied().unwrap_or(0));
         (self.stacked(data,to)+self.points_of(data,to,&party)<=limit).then_some(size)
     }
@@ -231,7 +234,7 @@ impl GameState {
                 continue
             }
             ensure!(e.piece.as_ref().is_some_and(|id|self.pieces.contains_key(id)), "bad campaign target");
-            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"lose-raider"|"weapon"|"ship"|"replacement"|"anti-tank-guns"|"motorise"|"airlift"|"airdrop"|"sealift"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"),"unknown effect");
+            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"lose-raider"|"weapon"|"ship"|"replacement"|"anti-tank-guns"|"motorise"|"airlift"|"airdrop"|"sealift"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"|"wreck"),"unknown effect");
         }
         let mut events=Vec::new();
         for e in effects {
@@ -289,6 +292,7 @@ impl GameState {
                         p.location=Location::Hex(h.clone());
                         p.contact=false;p.engaged=false;
                         p.cp_spent=Cp::whole(allowance);
+                        self.theatre.sailings.insert(x,(self.clock.game_turn,self.clock.stage));
                     }
                 },
                 "motorise"=>{
@@ -363,6 +367,10 @@ impl GameState {
                 "lose-raider"=>{
                     ensure!(self.pieces[&id].kind==PieceKind::Raider,"Not a raider");
                     self.lose_raider(&id);
+                }
+                "wreck"=>{
+                    ensure!(self.pieces[&id].kind==PieceKind::Blockship,"Not a wreck");
+                    self.remove_blockship(&id,&mut events);
                 }
                 "surrender"=>{
                     let p=&self.pieces[&id];

@@ -1,10 +1,10 @@
 //! The *San Giorgio* (30.17, R-151): the half-sunk Italian cruiser in
 //! Tobruk harbour, an immobile gun under the `fleet` module. It fires its
 //! counter's 2 gun points, as actual points needing no ammunition, into an
-//! adjacent hex once an OpStage, but only while an Axis land unit shares
-//! its hex; nothing on land may attack it; it goes at the end of an
-//! OpStage in which a Commonwealth engineer unit and no Axis unit holds
-//! its hex. Its fire at ships (30.39) is in `coast`.
+//! adjacent hex once an OpStage until enemy engineers have removed it,
+//! whoever holds the hex; nothing on land may attack it. The engineers
+//! remove it by clearing the harbour (55.26, `cna-support`'s ports), which
+//! arrives as the effect `wreck`. Its fire at ships (30.39) is in `coast`.
 
 use crate::data::Data;
 use crate::event::{Event, Illegal};
@@ -23,10 +23,10 @@ fn blockship_row(data: &Data) -> Option<(PieceId, &Blockship)> {
 
 impl GameState {
     /// Places the *San Giorgio* in its hex when the fleet is in play and
-    /// the scenario starts on Game-Turn 1 (R-151): every later scenario
-    /// starts with Tobruk in Commonwealth hands.
+    /// the scenario starts on Game-Turn 1 or 26: 60.7 and 61.6 print it in
+    /// the harbour, the later scenarios do not.
     pub(crate) fn place_blockship(&mut self, data: &Data) -> anyhow::Result<()> {
-        if !self.modules.fleet || data.scenario.start.game_turn != 1 {
+        if !self.modules.fleet || !matches!(data.scenario.start.game_turn, 1 | 26) {
             return Ok(());
         }
         let Some((id, row)) = blockship_row(data) else {
@@ -45,30 +45,11 @@ impl GameState {
         Ok(())
     }
 
-    /// Whether an Axis land unit (a combat unit or HQ) stands in `hex`.
-    fn axis_unit_in(&self, hex: &HexId) -> bool {
-        self.pieces_at(hex)
-            .iter()
-            .any(|p| p.side == Side::Axis && matches!(p.kind, PieceKind::Combat | PieceKind::Hq))
-    }
-
-    /// Whether an Axis unit holds `hex` against the wreck's removal
-    /// (R-151's "no Axis unit"): a combat unit, an HQ or a supply unit.
-    fn axis_holds_wreck(&self, hex: &HexId) -> bool {
-        self.pieces_at(hex).iter().any(|p| {
-            p.side == Side::Axis
-                && matches!(
-                    p.kind,
-                    PieceKind::Combat | PieceKind::Hq | PieceKind::SupplyUnit
-                )
-        })
-    }
-
-    /// The blockship's gun rating while it may still fire (R-151): once an
-    /// OpStage, with an Axis land unit in its hex.
+    /// The blockship's gun rating while it may still fire: once an
+    /// OpStage (30.17, 30.24).
     pub(crate) fn blockship_ready(&self, data: &Data, ship: &Piece) -> Result<u32, Illegal> {
         let row = blockship_row(data).filter(|(id, _)| self.modules.fleet && *id == ship.id);
-        let (Some((_, row)), Some(from)) = (row, ship.hex()) else {
+        let (Some((_, row)), Some(_)) = (row, ship.hex()) else {
             return Err(Illegal::new(
                 "30.17",
                 format!("{}: not a blockship in play", ship.id),
@@ -78,15 +59,6 @@ impl GameState {
             return Err(Illegal::new(
                 "30.17",
                 format!("{} has fired this OpStage: once a stage", ship.id),
-            ));
-        }
-        if !self.axis_unit_in(from) {
-            return Err(Illegal::new(
-                "30.17",
-                format!(
-                    "{} fires only while an Axis land unit is in {from} (R-151)",
-                    ship.id
-                ),
             ));
         }
         Ok(row.gun_rating)
@@ -128,44 +100,21 @@ impl GameState {
             })
     }
 
-    /// The end of an OpStage: a blockship whose hex holds a Commonwealth
-    /// engineer unit (23.1: the Commonwealth's are its HQs marked E) and
-    /// no Axis unit (combat, HQ or supply) is removed (R-151). Run as the
-    /// next OpStage's initiative phase opens, so the scenario's last
-    /// stage never clears it.
-    pub(crate) fn clear_blockship(&mut self, data: &Data, events: &mut Vec<Event>) {
-        let cleared: Vec<PieceId> = self
-            .pieces
-            .values()
-            .filter(|p| p.kind == PieceKind::Blockship)
-            .filter(|p| {
-                p.hex().is_some_and(|h| {
-                    !self.axis_holds_wreck(h)
-                        && self
-                            .pieces_at(h)
-                            .iter()
-                            .any(|q| q.side == Side::Cw && self.engineer_capable(data, q))
-                })
-            })
-            .map(|p| p.id.clone())
-            .collect();
-        for id in cleared {
-            self.pieces.get_mut(&id).expect("a piece").location = Location::Eliminated;
-            events.push(Event::Eliminated { piece: id });
-        }
+    /// The Commonwealth's engineers have cleared the harbour (30.17, 55.26).
+    pub(crate) fn remove_blockship(&mut self, id: &PieceId, events: &mut Vec<Event>) {
+        self.pieces.get_mut(id).expect("a piece").location = Location::Eliminated;
+        events.push(Event::Eliminated { piece: id.clone() });
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::clock::Phase;
     use crate::combat::segment::test_support::at_sollum;
     use crate::movement::test_support::{hex, pid};
     use crate::order::{Fire, Order};
     use crate::raiders::tests::graziani;
     use crate::state::Modules;
-    use crate::state::test_support::{auto_place, pass_stage};
 
     const WRECK: &str = "unit:it:the-san-giorgio";
     const TARGET: &str = "unit:cw:1-krrc";
@@ -178,7 +127,7 @@ mod tests {
     }
 
     #[test]
-    fn the_wreck_lies_in_tobruk_only_with_the_fleet_in_a_game_turn_1_scenario_r151() {
+    fn the_wreck_lies_in_tobruk_in_the_scenarios_that_print_it_60_7_61_6() {
         let data = graziani();
         let state = GameState::with_modules(&data, 7, fleet_on()).unwrap();
         let p = &state.pieces[&pid(WRECK)];
@@ -192,11 +141,12 @@ mod tests {
         let off = GameState::with_modules(&data, 7, Modules::default()).unwrap();
         assert!(!off.pieces.contains_key(&pid(WRECK)), "fleet off: no wreck");
 
-        // Rommel's Arrival starts after Tobruk fell (GT26 on): no wreck.
-        let later = crate::data::Data::load("rommels-arrival").unwrap();
-        assert!(later.scenario.start.game_turn > 1);
-        let state = GameState::with_modules(&later, 7, fleet_on()).unwrap();
-        assert!(!state.pieces.contains_key(&pid(WRECK)));
+        // 61.6 still prints it in Tobruk; Crusader's set-up does not.
+        for (name, there) in [("rommels-arrival", true), ("operation-crusader", false)] {
+            let later = crate::data::Data::load(name).unwrap();
+            let state = GameState::with_modules(&later, 7, fleet_on()).unwrap();
+            assert_eq!(state.pieces.contains_key(&pid(WRECK)), there, "{name}");
+        }
     }
 
     /// Sollum's combat with the wreck moved into C4020, the 1st Libyan
@@ -263,7 +213,7 @@ mod tests {
     }
 
     #[test]
-    fn the_wreck_is_silent_without_an_axis_land_unit_in_its_hex_r151() {
+    fn the_wreck_fires_whoever_holds_its_hex_until_it_is_removed_30_17() {
         let data = graziani();
         let mut state = at_barrage(&data);
         for p in state.pieces.values_mut() {
@@ -274,8 +224,11 @@ mod tests {
                 p.location = Location::Eliminated;
             }
         }
-        let err = state.apply(&data, Side::Axis, fire(2)).unwrap_err();
-        assert_eq!(err.case, "30.17");
+        assert!(state.blockship_may_fire(&data));
+        let mut fired = state.clone();
+        fired.apply(&data, Side::Axis, fire(2)).unwrap();
+        assert!(fired.blockship_fired);
+        state.remove_blockship(&pid(WRECK), &mut Vec::new());
         assert!(!state.blockship_may_fire(&data));
     }
 
@@ -322,138 +275,6 @@ mod tests {
         assert_eq!(
             err.case, "15.0",
             "a hex holding only the wreck is not enemy-held"
-        );
-    }
-
-    /// Who of the Axis stays in Tobruk with the Commonwealth's `cw`.
-    #[derive(PartialEq)]
-    enum AxisLeft {
-        Nobody,
-        CombatUnit,
-        SupplyUnit,
-    }
-
-    /// Graziani's set-up with the fleet, placed, Tobruk's Axis units gone
-    /// bar `axis`, and `cw` put there; then played to the next OpStage.
-    fn tobruk_held_by(cw: &[PieceId], axis: AxisLeft) -> (GameState, Vec<Event>) {
-        let axis_stays = axis == AxisLeft::CombatUnit;
-        let data = graziani();
-        let mut state = GameState::with_modules(&data, 7, fleet_on()).unwrap();
-        auto_place(&data, &mut state);
-        let tobruk = hex("C4807");
-        let keep = state
-            .pieces
-            .values()
-            .find(|p| {
-                p.side == Side::Axis && p.kind == PieceKind::Combat && p.hex() == Some(&tobruk)
-            })
-            .map(|p| p.id.clone());
-        for p in state.pieces.values_mut() {
-            if p.side == Side::Axis
-                && p.hex() == Some(&tobruk)
-                && p.kind != PieceKind::Blockship
-                && !(axis_stays && Some(&p.id) == keep.as_ref())
-            {
-                p.location = Location::Eliminated;
-            }
-        }
-        if axis == AxisLeft::SupplyUnit {
-            let id = (1..)
-                .map(|n| PieceId::supply(Side::Axis, n))
-                .find(|id| !state.pieces.contains_key(id))
-                .expect("a free number");
-            let unit = crate::setup::supply_piece(
-                Side::Axis,
-                PieceKind::SupplyUnit,
-                id.clone(),
-                Location::Hex(tobruk.clone()),
-                None,
-            );
-            state.pieces.insert(id, unit);
-        }
-        for id in cw {
-            let p = state.pieces.get_mut(id).unwrap();
-            p.side = Side::Cw;
-            p.location = Location::Hex(tobruk.clone());
-            assert!(state.engineer_capable(&data, &state.pieces[id]) == (id == &pid(ENGINEER)));
-        }
-        if state.clock.phase == Phase::InitiativeDeclaration {
-            let p = state.to_act().unwrap();
-            state
-                .apply(&data, p, Order::DeclareInitiative { player_a: p })
-                .unwrap();
-        }
-        let events = pass_stage(&data, &mut state);
-        (state, events)
-    }
-
-    /// The engine knows no Commonwealth engineer yet (its E-HQs are read
-    /// by a `^E` the OA no longer prints; see NOT_SIMULATED.md), so an
-    /// Italian engineer battalion turned Commonwealth stands in.
-    const ENGINEER: &str = "unit:it:201st-engineer-bn";
-
-    fn cw_unit(engineer: bool) -> PieceId {
-        if engineer {
-            return pid(ENGINEER);
-        }
-        let data = graziani();
-        let state = GameState::new(&data, 7).unwrap();
-        state
-            .pieces
-            .values()
-            .find(|p| {
-                p.side == Side::Cw
-                    && p.kind == PieceKind::Combat
-                    && !state.engineer_capable(&data, p)
-            })
-            .expect("a Commonwealth unit")
-            .id
-            .clone()
-    }
-
-    #[test]
-    fn a_lone_commonwealth_engineer_removes_the_wreck_at_the_stage_end_r151() {
-        let (state, events) = tobruk_held_by(&[cw_unit(true)], AxisLeft::Nobody);
-        assert_eq!(state.pieces[&pid(WRECK)].location, Location::Eliminated);
-        assert!(
-            events
-                .iter()
-                .any(|e| matches!(e, Event::Eliminated { piece } if *piece == pid(WRECK)))
-        );
-    }
-
-    #[test]
-    fn the_wreck_stays_without_an_engineer_or_while_an_axis_unit_holds_tobruk_r151() {
-        let (state, _) = tobruk_held_by(&[cw_unit(false)], AxisLeft::Nobody);
-        assert_eq!(
-            state.pieces[&pid(WRECK)].location,
-            Location::Hex(hex("C4807"))
-        );
-        let (state, _) = tobruk_held_by(&[cw_unit(true)], AxisLeft::CombatUnit);
-        assert_eq!(
-            state.pieces[&pid(WRECK)].location,
-            Location::Hex(hex("C4807"))
-        );
-    }
-
-    #[test]
-    fn an_axis_supply_unit_in_tobruk_keeps_the_wreck_from_the_engineer_r151() {
-        let (state, events) = tobruk_held_by(&[cw_unit(true)], AxisLeft::SupplyUnit);
-        assert!(
-            state
-                .pieces_at(&hex("C4807"))
-                .iter()
-                .any(|p| p.side == Side::Axis && p.kind == PieceKind::SupplyUnit),
-            "the supply unit is still there at the check"
-        );
-        assert_eq!(
-            state.pieces[&pid(WRECK)].location,
-            Location::Hex(hex("C4807"))
-        );
-        assert!(
-            !events
-                .iter()
-                .any(|e| matches!(e, Event::Eliminated { piece } if *piece == pid(WRECK)))
         );
     }
 

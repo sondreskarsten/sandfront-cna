@@ -172,8 +172,10 @@ impl GameState {
 
     /// How many hexes of a forced retreat ending on `end` count: the
     /// distance from the nearest hex that forced it, and for a combat
-    /// result (15.82, 15.29) no more than the distance from the hex left,
-    /// since a one-hex retreat moves one hex (15.73).
+    /// result (15.82, 15.29) or a must-attack retreat (10.36) no more than
+    /// the distance from the hex left, since a one-hex retreat moves one hex
+    /// (15.73). A stack in a major city, or that ends in one, may ignore a
+    /// combat result (15.82): nothing is short.
     pub(crate) fn retreated(
         data: &Data,
         from: &[HexId],
@@ -182,11 +184,19 @@ impl GameState {
         hexes: u32,
         reason: RetreatReason,
     ) -> u32 {
-        let left = matches!(
+        let result = matches!(
             reason,
             RetreatReason::AssaultResult | RetreatReason::Withheld
-        )
-        .then_some(start);
+        );
+        let city = |h: &HexId| {
+            data.map
+                .hex(h)
+                .is_some_and(|x| x.terrain == cna_data::map::Terrain::MajorCity)
+        };
+        if result && (city(start) || city(end)) {
+            return hexes;
+        }
+        let left = (result || reason == RetreatReason::MustAttack).then_some(start);
         from.iter()
             .chain(left)
             .map(|h| Self::distance(data, h, end, hexes))
@@ -273,6 +283,18 @@ impl GameState {
         let phasing = self.phasing() == Some(side);
         let (end, plan) = match path {
             Some(path) => {
+                if reason == RetreatReason::MustAttack
+                    && (path.len() > hexes as usize
+                        || path
+                            .iter()
+                            .zip(1..)
+                            .any(|(h, n)| Self::distance(data, &start, h, hexes) != n))
+                {
+                    return Err(Illegal::new(
+                        "10.36",
+                        format!("a must-attack retreat goes {hexes} hexes without doubling back"),
+                    ));
+                }
                 let plan = self.plan_with(data, &pieces, &start, path, Purpose::ForcedRetreat)?;
                 if let Some((before, _)) = &plan.interrupt {
                     return Err(match reason {
@@ -675,8 +697,29 @@ mod tests {
         assert_eq!(gone(&start, RetreatReason::AssaultResult), 0);
         assert_eq!(gone(&start, RetreatReason::Withheld), 0);
         assert_eq!(gone(&away, RetreatReason::AssaultResult), 1);
-        // 10.36 counts from the enemy unit alone.
-        assert_eq!(gone(&start, RetreatReason::MustAttack), 1);
+        // 10.36: the hexes are retreated too, not only counted from the enemy.
+        assert_eq!(gone(&start, RetreatReason::MustAttack), 0);
+    }
+
+    #[test]
+    fn a_stack_in_or_reaching_a_major_city_may_ignore_a_retreat_15_82() {
+        let data = Data::load("grazianis-offensive").unwrap();
+        let city = hex("C4807");
+        let beside = data
+            .map
+            .neighbours(&city)
+            .into_iter()
+            .find(|n| {
+                data.map
+                    .hex(n)
+                    .is_some_and(|x| x.terrain != cna_data::map::Terrain::MajorCity)
+            })
+            .unwrap();
+        let from = [beside.clone()];
+        let gone = |start, end, reason| GameState::retreated(&data, &from, start, end, 3, reason);
+        assert_eq!(gone(&city, &city, RetreatReason::AssaultResult), 3);
+        assert_eq!(gone(&beside, &city, RetreatReason::Withheld), 3);
+        assert_eq!(gone(&city, &city, RetreatReason::MustAttack), 0);
     }
 
     /// `retreating` under abstract supply: the L3s alone at C4020 with

@@ -28,7 +28,7 @@ impl GameState {
         if pinner_cpa < cpa + PIN_MARGIN {
             return false;
         }
-        let target_sp = cna_rules::stacking::points(&data.stacking, target.equivalent);
+        let target_sp = self.own_points(data, target);
         match pinner_sp {
             0 => target_sp < 2,
             1 => target_sp < 5,
@@ -47,10 +47,8 @@ impl GameState {
         assault: bool,
     ) -> Vec<PieceId> {
         let phasing = self.pieces[&mover[0]].side;
-        let pinner_sp: u32 = mover
-            .iter()
-            .map(|id| cna_rules::stacking::points(&data.stacking, self.pieces[id].equivalent))
-            .sum();
+        let movers: Vec<&Piece> = mover.iter().map(|id| &self.pieces[id]).collect();
+        let pinner_sp = self.formation_points(data, &movers);
         // Supply units riding along do not slow the pinner (32.5x's CPA 15
         // is the trucks', not the stack's).
         let pinner_cpa = mover

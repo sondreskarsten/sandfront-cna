@@ -126,6 +126,37 @@ pub fn routed(from: &str, to: &str, via: Option<&str>) -> f64 {
     }
 }
 
+/// §40.33. The hexes of the shortest scramble that enters none of `guarded`,
+/// the hexes other than its target that hold enemy fighters.
+pub fn detour(from: &str, to: &str, guarded: &[&str]) -> f64 {
+    if guarded.is_empty() || !battlefield(from) || !battlefield(to) {
+        return distance(from, to);
+    }
+    let whole = |h: &str| {
+        let (x, y) = axial(h);
+        (x.round() as i32, y.round() as i32)
+    };
+    let (start, end) = (whole(from), whole(to));
+    let mut seen: std::collections::HashSet<(i32, i32)> = guarded.iter().map(|h| whole(h)).collect();
+    seen.insert(start);
+    let mut edge = vec![start];
+    for n in 0..=15 {
+        if edge.contains(&end) {
+            return f64::from(n);
+        }
+        let mut next = vec![];
+        for (x, y) in edge {
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, -1), (-1, 1)] {
+                if seen.insert((x + dx, y + dy)) {
+                    next.push((x + dx, y + dy));
+                }
+            }
+        }
+        edge = next;
+    }
+    f64::INFINITY
+}
+
 pub fn line(from: &str, to: &str) -> Vec<String> {
     let ((x, y), (u, v)) = (axial(from), axial(to));
     let n = direct(from, to);
