@@ -70,6 +70,7 @@ A second check read every row above against the printed cases, sentence by sente
 - The San Giorgio needs no Axis troops beside it to fire. It lies in Tobruk in the scenarios that start with Rommel’s arrival too (§61.6). It goes when Commonwealth engineers have cleared the harbour, level by level and at the printed price (§30.17, §55.26).
 - Destroyed tanks may be towed to a repair facility, as broken-down vehicles are (§21.61).
 - Layforce lands at Alexandria (§20.14, §4.43).
+- A unit withdrawn as its sixth stage of training ends keeps the morale point (§17.34, §20.8). The campaign stopped there before.
 - An instruction battalion needs a third of its strength to train other units, not half (§17.35).
 - Reconnaissance units are upgraded from game-turn 39 on, not before (§20.55).
 - Planes spend their TacAir only when they fire. A fighter that met nobody comes home armed (§38.43, §40.75, §50.2).
@@ -79,7 +80,7 @@ A second check read every row above against the printed cases, sentence by sente
 
 Still open: a headquarters with its attached units cannot react as one formation (§8.56). Its units react one by one.
 
-Also open: replacement points in a hex do not count against its stacking limit, five points to a battalion (§20.42, §20.45, §9.14).
+Replacement points in a hex count against its stacking limit, five to a battalion (§20.42, §20.45). Open: points still land in the hex the player named when that hex is full (§20.76, §9.14).
 
 The review did not name four more faults. They were found by reading the printed cases that no source file cites by number. A side whose roll on the morale table reads surrender now surrenders (§17.25, §17.26). Adjusted morale stays between -3 and +3 (§17.23). Defenders with parenthesized ratings alone are captured when three times their points attack and they lose 20% (§15.18). A probe by recce units alone loses 10 percentage points less (§15.95).
 
