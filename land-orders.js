@@ -346,9 +346,21 @@
           check('motor-'+i,'Motorise '+label(p)+' at '+at(p),{'attach-motorisation':{piece:p.id}},-1);
       }
       if(phase==='cw-fleet' && v.station_options?.ships.length){
-        const ship=v.station_options.ships[0];
-        for(const h of sample(v.station_options.hexes))
-          add('station-'+h,'Station '+name(ship)+' at '+h,{station:{ship,hex:h}},-1);
+        // Three ships at most go to shell the Axis on the coast, where a
+        // Commonwealth unit is near enough to use the barrage. The others
+        // stay in port, since every stage at sea costs two there.
+        const guns=v.station_options.guns||{};
+        const ships=v.station_options.ships, reach=new Set(v.station_options.hexes);
+        const out=pcs.filter(p=>p.kind==='ship' && at(p)), sent=new Set(out.map(at));
+        const inPort=ships.filter(id=>!at(v.pieces[id])).sort((a,b)=>(guns[b]||0)-(guns[a]||0));
+        const targets=enemies.filter(h=>reach.has(h) && !sent.has(h) && theirs.some(p=>at(p)===h && p.kind==='combat'))
+          .map(h=>[h,nearest(h,[...friendly])]).sort((a,b)=>a[1]-b[1]);
+        for(const [i,ship] of inPort.slice(0,3).entries()){
+          const [h,d]=targets[i]||[];
+          if(h) add('station-'+ship,'Station '+name(ship)+' at '+h,{station:{ship,hex:h}},out.length<3 && d<=1?1:-1);
+        }
+        for(const h of sample(v.station_options.hexes).slice(0,3))
+          add('station-'+h,'Station '+name(ships[0])+' at '+h,{station:{ship:ships[0],hex:h}},-1);
       }
       if(phase==='cw-fleet')
         for(const [ship,to] of sample(v.station_options?.transfers||[]))

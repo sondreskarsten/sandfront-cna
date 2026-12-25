@@ -586,6 +586,10 @@ pub struct GameState {
     /// secret (3.61).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub fleet_strikes: BTreeMap<Side, u8>,
+    /// The Axis has plotted a strike at the fleet for this OpStage, a
+    /// secret until it falls (32.73).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub strike_plotted: bool,
     /// Each side's chariot raid (30.4x), once planned: the Axis's secret
     /// (30.41) until the raid is made.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -758,6 +762,7 @@ impl GameState {
             marched: BTreeSet::new(),
             fleet: BTreeMap::new(),
             fleet_strikes: BTreeMap::new(),
+            strike_plotted: false,
             chariot_raid: BTreeMap::new(),
             dummy_tanks: BTreeMap::new(),
             identified: BTreeMap::new(),
@@ -937,13 +942,8 @@ impl GameState {
             }
             (Some(Pending::SetUp { .. }), Order::Pass) => self.decline_works(data, player),
             (Some(Pending::SetUp { .. }), _) => Err(self.pending_refusal().expect("pending")),
-            (Some(Pending::FleetStrike { .. }), Order::StrikeFleet) => Ok(self.strike_as_ordered(data)),
-            (Some(Pending::FleetStrike { .. }), Order::Pass) => {
-                self.pending = None;
-                let mut events = Vec::new();
-                self.leave_fleet_phase(data, &mut events);
-                Ok(events)
-            }
+            (Some(Pending::FleetStrike { .. }), Order::StrikeFleet) => Ok(self.plot_strike(data, true)),
+            (Some(Pending::FleetStrike { .. }), Order::Pass) => Ok(self.plot_strike(data, false)),
             (Some(Pending::HarbourDamage { .. }), Order::SpreadHarbourDamage { hits }) => {
                 self.spread_harbour_damage(data, hits.clone())
             }

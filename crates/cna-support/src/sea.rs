@@ -109,7 +109,7 @@ impl Raider {
     }
 }
 
-fn last_turn(scenario: &str) -> f64 {
+pub fn last_turn(scenario: &str) -> f64 {
     match scenario {
         "grazianis-offensive" => 6.,
         "italian-campaign" => 20.,
@@ -1221,15 +1221,19 @@ impl<'a> Run<'a> {
 
     fn truck_orders(&self, s: &Sea, out: &mut Orders) {
         let (turn, due) = (self.w.turn, self.w.turn + 2.);
-        if due > last_turn(&self.w.scenario) || s.scheduled.contains_key(&(due as u32)) || s.rate(due).is_none() || self.w.group == 4 {
+        if due > last_turn(&self.w.scenario) || s.scheduled.contains_key(&(due as u32)) || s.rate(due).is_none() || self.w.scenario == "the-last-chance" || self.w.group == 4 && self.x.pools.is_none() {
             return;
         }
         for r in &charts().axis_trucks {
             let k = r.item.to_lowercase();
             let Some(period) = r.periods.iter().find(|p| p.first_turn <= turn && p.last_turn.is_none_or(|t| t >= turn)) else { continue };
             let booked = s.production.iter().filter(|x| x.kind == k && x.due == due).fold(0., |n, x| n + x.count);
-            let short = self.x.pools.is_some() && self.w.scenario != "campaign-game";
-            let total = if short { charts().short_trucks[&k] } else { r.periods[0].number().unwrap_or(0.) };
+            let listed = r.periods[0].number().unwrap_or(0.);
+            let total = match self.w.scenario.as_str() {
+                "short-campaign-game" | "desert-fox-campaign" => charts().short_trucks[&k],
+                "the-long-retreat" => (listed * 0.05 + 1e-9).floor(), // 63.47
+                _ => listed,
+            };
             let max = (period.max.unwrap_or(0.) - booked).min(total - amount(&s.truck_total, &k));
             for n in distinct([max, 1.]).into_iter().filter(|&n| n > 0. && n <= max) {
                 let kind = k.clone();

@@ -336,7 +336,7 @@ mod tests {
         state.fleet_strikes.insert(Side::Axis, 0);
         (state.clock.game_turn, state.clock.stage, state.clock.phase) = (3, 2, Phase::CwFleet);
         state.fleet_phase_opens(&data, &mut Vec::new());
-        state.fleet_strikes.insert(Side::Axis, 0);
+        assert_eq!(state.pending, None);
         state.apply(&data, Side::Cw, Order::Pass).unwrap();
         assert!(matches!(state.pending, Some(crate::state::Pending::HarbourDamage { points: 8, .. })));
         assert_eq!(state.clock.phase, Phase::CwFleet);

@@ -32,7 +32,7 @@
 //! | `scenario`, `rules_commit`, `ruleset`, `modules`, `clock`, `initiative`, `rommel_recalled`, `raiders_lost`, `player_a`, `weather`, `cycle`, `over`, `organised`, `attachment_tracked`, `rail_runs`, `rail_supply_way`, `bizerta_open`, `blockship_fired`, `coast_fire` | as is |
 //! | `convoy_lanes` | the Axis only: R-144 shows the Commonwealth only the lanes it bombs |
 //! | `fortifications`, `projects` (bar `item`, layer 1), `minefields` (bar `real`, layer 1), `escapees`, `marched`, `zoc`, `air_lifted`, `fleet`, `stage_record` | as is: on the board, or known to both (30.1x: the ships and their port time are open; who fought and what was barraged this stage) |
-//! | `prisoners`, `prisoners_out`, `prisoners_off_map`, `guards`, `escaped`, `fleet_strikes`, `chariot_raid`, `identified` | own only: 3.61 keeps POW and guard numbers secret, R-145 the count of escapees back with their own side, 32.72 the Axis's strikes on the fleet, 30.41 its chariot raid's plan, and R-182 which enemy units a side has identified |
+//! | `prisoners`, `prisoners_out`, `prisoners_off_map`, `guards`, `escaped`, `fleet_strikes`, `strike_plotted`, `chariot_raid`, `identified` | own only: 3.61 keeps POW and guard numbers secret, R-145 the count of escapees back with their own side, 32.72 the Axis's strikes on the fleet, 30.41 its chariot raid's plan, and R-182 which enemy units a side has identified |
 //! | `motorisation`, `repaired`, `pending_motorisation`, `motorisation_to_place` | own only (layer 1) |
 //! | `axis_held_since` | the Axis only (layer 1): it starts only while the holders trace to loaded supply units (64.71) |
 //! | `works_to_place` | own entries only (layer 1): its counts of real fields placed would tell which are dummies |
@@ -171,6 +171,7 @@ const STATE_FILTERS: &[&str] = &[
     "convoy_lanes",
     "escaped",
     "fleet_strikes",
+    "strike_plotted",
     "chariot_raid",
     "dummy_tanks",
     "identified",
@@ -550,6 +551,12 @@ pub fn view_for(
             });
         }
     }
+    // The strike plotted for this OpStage is the Axis's secret (32.73).
+    if names.iter().any(|n| n == "axis")
+        && let Some(o) = v.as_object_mut()
+    {
+        o.remove("strike_plotted");
+    }
     // An empty map would itself tell that a raid is planned (30.41), or
     // that the enemy has dummy tank formations (16.4).
     for key in ["chariot_raid", "dummy_tanks"] {
@@ -625,6 +632,7 @@ pub fn as_known_to(state: &GameState, viewer: Side) -> GameState {
     // none, rolled already, so a preview never shows a strike to come.
     if s.modules.fleet && viewer != Side::Axis {
         s.fleet_strikes.insert(Side::Axis, 0);
+        s.strike_plotted = false;
     }
     // Its chariot raid's plan too (30.41).
     if viewer != Side::Axis {

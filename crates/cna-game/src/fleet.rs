@@ -23,11 +23,12 @@
 //!
 //! Strikes on the fleet (32.7x, R-032): the first time phase E comes
 //! round the Axis rolls a die (+2 in a campaign game) for its strikes, a
-//! number the Commonwealth never sees (3.61). As phase E closes, one
-//! strike falls on Alexandria harbour when the Axis has one left, some
-//! ship is in port and map sheet E has no rainstorm or sandstorm: the
-//! Axis is asked whether to strike or keep it (`Order::StrikeFleet`); with
-//! the `harbour_choices` module off it always strikes when it may. A die (+2 in a campaign
+//! number the Commonwealth never sees (3.61). As phase E opens and map
+//! sheet E has no rainstorm or sandstorm, the Axis is asked whether to plot
+//! one (`Order::StrikeFleet`), before the Commonwealth assigns its ships; it
+//! falls on Alexandria harbour as phase E closes, and is kept when no ship
+//! is in port. With the `harbour_choices` module off it always strikes when
+//! it may. A die (+2 in a campaign
 //! game) picks the column, counted from the left, of the Air Bombardment
 //! Table's units rows; two dice read in order there give damage points,
 //! which the Axis spreads (`Order::SpreadHarbourDamage`); a pass, or the
@@ -40,13 +41,13 @@
 //! proportion, rounded to the nearest point (a half up); it fires at its
 //! guns left. Below half its printed guns it may not leave port; at none
 //! it is sunk and leaves play. Repair (30.37): a damaged ship gets a gun
-//! point back for each six OpStages in a row it spends in Alexandria,
+//! point back for each six OpStages in a row it spends in port,
 //! counted as phase E closes, the count starting again whenever it sails.
 //! In phase E a ship may go from Alexandria to Valletta, which holds five,
 //! or back (30.18): the trip takes the OpStage and is neither time at sea
 //! nor time in port. Port time counts in Valletta too, but a ship that
-//! bombarded serves its two OpStages in Alexandria (30.25), and only
-//! Alexandria repairs (30.37).
+//! bombarded serves its two OpStages in Alexandria (30.25). Valletta
+//! repairs as Alexandria does, being a port like it for recovery (30.18).
 
 use crate::data::Data;
 use crate::event::{Event, Illegal};
@@ -284,6 +285,9 @@ pub struct StationOptions {
     /// `Order::Transfer` accepts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub transfers: Vec<(PieceId, Port)>,
+    /// The guns left on each of `ships`.
+    #[serde(default)]
+    pub guns: BTreeMap<PieceId, u32>,
 }
 
 impl GameState {
@@ -308,7 +312,9 @@ impl GameState {
         if ships.is_empty() && transfers.is_empty() {
             return None;
         }
+        let guns = ships.iter().filter_map(|id| Some((id.clone(), current_ratings(ship_row(data, id)?, self.fleet[id].damage).0))).collect();
         Some(StationOptions {
+            guns,
             ships,
             hexes: station_hexes(&data.map),
             transfers,
@@ -472,11 +478,32 @@ impl GameState {
         }
         self.ships_arrive(data, events);
         self.roll_for_strikes(data, events);
-        if self.before_first_sail(data) {
-            return false;
+        self.strike_plotted = false;
+        let near = self.fleet.keys().any(|id| self.pieces[id].location != Location::Port(Port::Valletta));
+        if self.modules.harbour_choices && near && self.strike_allowed() {
+            self.pending = Some(Pending::FleetStrike { side: Side::Axis });
+            return true;
         }
-        let ids: Vec<PieceId> = self.fleet.keys().cloned().collect();
-        ids.iter().any(|id| self.free_to_sail(data, id)) || !self.transfers(data).is_empty()
+        self.ships_may_sail(data)
+    }
+
+    /// Whether the Commonwealth has a ship to place or send in phase E.
+    fn ships_may_sail(&self, data: &Data) -> bool {
+        !self.before_first_sail(data)
+            && (self.fleet.keys().any(|id| self.free_to_sail(data, id)) || !self.transfers(data).is_empty())
+    }
+
+    /// The Axis plots a strike for this OpStage, or none, before it sees
+    /// which ships stay in harbour (32.73). Then the Commonwealth assigns
+    /// its ships.
+    pub(crate) fn plot_strike(&mut self, data: &Data, strike: bool) -> Vec<Event> {
+        let mut events = Vec::new();
+        self.pending = None;
+        self.strike_plotted = strike;
+        if !self.ships_may_sail(data) && self.close_fleet_phase(data, &mut events) {
+            self.leave_fleet_phase(data, &mut events);
+        }
+        events
     }
 
     /// Whether the scenario still bars every warship from sailing
@@ -516,23 +543,16 @@ impl GameState {
     /// The close of phase E: an Axis strike on the harbour, if it has one
     /// left, some ship is in port and sheet E has no storm (32.73, R-032).
     fn strike_offered(&self) -> bool {
+        self.strike_allowed() && !self.in_harbour().is_empty()
+    }
+
+    fn strike_allowed(&self) -> bool {
         let left = self.fleet_strikes.get(&Side::Axis).copied().unwrap_or(0);
         let storm = match &self.weather {
             crate::state::Weather::Sandstorm { sheets } | crate::state::Weather::Rainstorm { sheets } => sheets.contains(&STRIKE_SHEET),
             _ => false,
         };
-        !self.combined && left > 0 && !storm && !self.in_harbour().is_empty()
-    }
-
-    /// `Order::StrikeFleet`: one of the Axis's strikes falls (32.74).
-    pub(crate) fn strike_as_ordered(&mut self, data: &Data) -> Vec<Event> {
-        let mut events = Vec::new();
-        self.pending = None;
-        self.strike_the_fleet(data, &mut events);
-        if self.pending.is_none() {
-            self.leave_fleet_phase(data, &mut events);
-        }
-        events
+        !self.combined && left > 0 && !storm
     }
 
     fn strike_the_fleet(&mut self, data: &Data, events: &mut Vec<Event>) {
@@ -656,20 +676,20 @@ impl GameState {
         self.pending = None;
         let (hits, sunk) = self.lay_harbour_damage(data, hits);
         let mut events = vec![Event::HarbourDamaged { hits, sunk }];
-        if !(strike && self.ask_for_a_strike()) {
+        if strike {
+            self.strike_as_plotted(data, &mut events);
+        }
+        if self.pending.is_none() {
             self.leave_fleet_phase(data, &mut events);
         }
         Ok(events)
     }
 
-    /// Asks the Axis whether it strikes this OpStage (32.73): one strike a
-    /// stage, plotted in phase E.
-    fn ask_for_a_strike(&mut self) -> bool {
-        let offered = self.strike_offered();
-        if offered {
-            self.pending = Some(Pending::FleetStrike { side: Side::Axis });
+    /// The strike plotted for this OpStage falls, if it was one (32.73).
+    fn strike_as_plotted(&mut self, data: &Data, events: &mut Vec<Event>) {
+        if std::mem::take(&mut self.strike_plotted) && self.strike_offered() {
+            self.strike_the_fleet(data, events);
         }
-        offered
     }
 
     /// The Axis has answered: phase E is over.
@@ -678,14 +698,15 @@ impl GameState {
         self.advance(data, events);
     }
 
-    /// A damaged ship in Alexandria counts the OpStage towards repair: a
-    /// gun point back at six in a row (30.37).
+    /// A damaged ship in port counts the OpStage towards repair: a gun
+    /// point back at six in a row (30.37). Valletta is a port like
+    /// Alexandria for recovery (30.18).
     fn repair_ships(&mut self, events: &mut Vec<Event>, data: &Data, travelled: &[PieceId]) {
         for (id, r) in self.fleet.iter_mut() {
             // The trip from Valletta takes its OpStage (30.18), so it is none in port.
             if r.damage == 0
                 || travelled.contains(id)
-                || self.pieces[id].location != Location::Port(Port::Alexandria)
+                || !matches!(self.pieces[id].location, Location::Port(_))
             {
                 r.repairing = 0;
                 continue;
@@ -754,7 +775,10 @@ impl GameState {
             }
             return true;
         }
-        self.pending.is_none() && !self.ask_for_a_strike()
+        if self.pending.is_none() {
+            self.strike_as_plotted(data, events);
+        }
+        self.pending.is_none()
     }
 
     /// Phase E: `ship` goes to sea in `hex` this OpStage (30.1x).
@@ -1309,6 +1333,22 @@ mod tests {
         state.apply(&data, Side::Cw, station(&ships[0], sea.as_str())).unwrap();
     }
 
+    /// 30.18: Valletta is a port like Alexandria for recovery.
+    #[test]
+    fn a_crippled_ship_is_repaired_in_valletta_30_18() {
+        let data = graziani();
+        let mut state = set_up(&data, fleet_on());
+        to_phase_e(&data, &mut state);
+        let valiant = ship_id("valiant");
+        state.pieces.get_mut(&valiant).unwrap().location = Location::Port(Port::Valletta);
+        *state.fleet.get_mut(&valiant).unwrap() = PortRecord { damage: 4, crippled: true, ..PortRecord::default() };
+        for _ in 0..12 {
+            state.close_fleet_phase(&data, &mut Vec::new());
+        }
+        assert_eq!((state.fleet[&valiant].damage, state.fleet[&valiant].crippled), (2, false));
+        assert!(state.transfers(&data).contains(&(valiant, Port::Alexandria)));
+    }
+
     /// 30.18, 30.37: the stage of the trip is none of the six in Alexandria.
     #[test]
     fn a_ship_on_its_way_from_valletta_is_not_repaired_30_37() {
@@ -1560,15 +1600,25 @@ mod tests {
             let data = graziani();
             let mut state = at_phase_e(&data, 3);
             state.modules.harbour_choices = true;
-            state.apply(&data, Side::Cw, Order::Pass).unwrap();
+            assert!(state.fleet_phase_opens(&data, &mut Vec::new()));
             assert_eq!(state.pending, Some(Pending::FleetStrike { side: Side::Axis }));
-            assert_eq!(state.clock.phase, Phase::CwFleet);
             assert_eq!(state.station_options(&data, Side::Cw), None);
+            // Kept: the Commonwealth sails, and nothing falls.
             state.apply(&data, Side::Axis, Order::Pass).unwrap();
+            assert_eq!(state.to_act(), Some(Side::Cw));
+            let events = state.apply(&data, Side::Cw, Order::Pass).unwrap();
+            assert!(struck(&events).is_none());
             assert_eq!((state.fleet_strikes[&Side::Axis], state.pending.clone()), (3, None));
-            to_phase_e(&data, &mut state);
-            state.apply(&data, Side::Cw, Order::Pass).unwrap();
-            let events = state.apply(&data, Side::Axis, Order::StrikeFleet).unwrap();
+            // Plotted before the ships are assigned: the Commonwealth is told nothing.
+            let mut state = at_phase_e(&data, 3);
+            state.modules.harbour_choices = true;
+            assert!(state.fleet_phase_opens(&data, &mut Vec::new()));
+            assert_eq!(state.apply(&data, Side::Axis, Order::StrikeFleet).unwrap(), vec![]);
+            let view = view_for(&state, &data, &Aliases::new([1; 32]), Some(Side::Cw), false).unwrap();
+            assert!(view.get("strike_plotted").is_none(), "{view}");
+            let events = crate::view::as_known_to(&state, Side::Cw).apply(&data, Side::Cw, Order::Pass).unwrap();
+            assert!(struck(&events).is_none());
+            let events = state.apply(&data, Side::Cw, Order::Pass).unwrap();
             assert!(struck(&events).is_some());
             assert_eq!(state.fleet_strikes[&Side::Axis], 2);
             if state.pending.is_some() {

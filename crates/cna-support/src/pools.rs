@@ -8,7 +8,7 @@ use crate::ledger::{Effect, Kind, TYPES};
 use crate::map::{distance, map};
 use crate::record::{Dict, num};
 use crate::run::{Res, Run, Window, ensure, quantity};
-use crate::sea::Route;
+use crate::sea::{Route, last_turn};
 use crate::view::{Piece, word};
 use cna_data::scenario::Side;
 use serde::Serialize;
@@ -73,7 +73,13 @@ impl Product {
         self.stats.map_or("", |w| &w.class)
     }
     fn limit(&self, scenario: &str) -> f64 {
-        if scenario == "campaign-game" { self.total } else { self.reduced }
+        match scenario {
+            "short-campaign-game" | "desert-fox-campaign" => self.reduced,
+            // 63.38 and 63.47.
+            "the-long-retreat" if self.side == Side::Cw => (self.total * 0.1 - 1e-9).ceil(),
+            "the-long-retreat" => (self.total * 0.05 + 1e-9).floor(),
+            _ => self.total,
+        }
     }
 }
 
@@ -142,8 +148,19 @@ fn check(ok: bool, text: &str) -> Res<()> {
     ensure(ok, format!("Replacement production · {text}"))
 }
 
+/// 63.47: The Last Chance has no replacements.
 fn supported(scenario: &str) -> bool {
-    CAMPAIGNS.contains(&scenario)
+    scenario != "the-last-chance"
+}
+
+/// Whether Commonwealth points may arrive on this game-turn (60.47, 63.38).
+/// The charts of the campaign begin with the first game-turn.
+fn admits(scenario: &str, due: f64) -> bool {
+    match scenario {
+        "grazianis-offensive" | "italian-campaign" => due >= 7.,
+        "the-long-retreat" => due >= 105.,
+        _ => true,
+    }
 }
 
 fn month(t: f64) -> f64 {
@@ -160,7 +177,7 @@ fn allowance(scenario: &str, orders: Option<&Lanes<f64>>, r: &Product, t: f64) -
     let p = &r.periods[i];
     let axis = r.side == Side::Axis;
     let delay = if r.local { 0. } else if axis { 2. } else { 4. };
-    if t + delay > 111. || axis && !r.local && t > 108. {
+    if t + delay > last_turn(scenario) || !axis && !admits(scenario, t + delay) || axis && !r.local && t > 108. {
         return 0.;
     }
     let mut cap = r.limit(scenario);
@@ -404,7 +421,7 @@ impl<'a> Run<'a> {
         Pools { scenario: self.w.scenario.clone(), axis: pool(), cw: pool(), ..Pools::default() }
     }
     pub fn score(&self, p: &Pools) -> f64 {
-        if !supported(&self.w.scenario) {
+        if !CAMPAIGNS.contains(&self.w.scenario.as_str()) {
             return 0.;
         }
         let a = p.pool(self.side);
@@ -557,7 +574,7 @@ impl<'a> Run<'a> {
 
     fn roll_automatic(&mut self, a: &mut Pool) -> Res<()> {
         let t = self.w.turn;
-        if t > 107. {
+        if t > 107. || !admits(&self.w.scenario, t + charts().truck_draws.delay_turns) || t + charts().truck_draws.delay_turns > last_turn(&self.w.scenario) {
             return Ok(());
         }
         let (tr, inf) = (&charts().truck_draws, &charts().infantry_draws);
@@ -741,7 +758,7 @@ impl<'a> Run<'a> {
 
     fn landing_lanes(&self, sea: &Sea) -> Vec<Route> {
         self.lanes(sea, self.w.turn + 2.).into_iter().filter(|l| sea.port(&l.hex).is_some_and(|p| {
-            p.owner == Some(Side::Axis) && p.level() > 0. && matches!(p.name.as_str(), "Tripoli" | "Benghazi" | "Tobruk")
+            p.owner == Some(Side::Axis) && p.level() > 0. && (p.name == "Tripoli" || !self.held_in_tripoli() && matches!(p.name.as_str(), "Benghazi" | "Tobruk"))
         })).collect()
     }
 
@@ -1065,6 +1082,37 @@ impl<'a> Run<'a> {
         })
     }
 
+    /// 63.47: Axis points of The Long Retreat stay in Tripoli until a share
+    /// of them is released.
+    fn held_in_tripoli(&self) -> bool {
+        self.side == Side::Axis && self.w.scenario == "the-long-retreat"
+    }
+    /// A quarter of the points in Tripoli on the stage after game-turn 105 if
+    /// the Axis then holds Tobruk, Bardia or Mersa Matruh, and a quarter of all
+    /// points, each type rounded up, on the first stage of game-turn 108.
+    fn release(&mut self, a: &mut Pool) {
+        let late = match (self.w.turn, self.w.stage) {
+            (106., 1.) => false,
+            (108., 1.) => true,
+            _ => return,
+        };
+        let port = |p: &str| charts().place(p).iter().any(|h| self.v.pieces.values().any(|x| x.side == Side::Axis && x.fights() && x.land() == Some(h)));
+        if !self.held_in_tripoli() || !late && !["Tobruk", "Bardia", "Mersa Matruh"].into_iter().any(port) {
+            return;
+        }
+        let mut held: Dict<f64> = Dict::new();
+        for x in a.stocks.iter().filter(|x| x.hex == "Tripoli") {
+            *held.entry(x.id.clone()).or_default() += x.n;
+        }
+        for (id, n) in held {
+            let free = if late { (n * 0.25 - 1e-9).ceil() } else { (n * 0.25 + 1e-9).floor() };
+            if free > 0. {
+                self.emit(format!("Tripoli · {} {} points released (§63.47).", num(free), product(&id).map_or("", |r| &r.name)));
+                *a.released.or_set(Dict::new).entry(id).or_default() += free;
+            }
+        }
+    }
+
     /// Stock and truck capacity are checked again when the order is carried
     /// out. A leg takes its whole stage, even where a shorter path exists.
     fn drafts(&mut self, a: &Pool, out: &mut Orders) -> Res<()> {
@@ -1080,6 +1128,10 @@ impl<'a> Run<'a> {
             let Some(r) = product(&lot.id) else { continue };
             let (h, uid) = (lot.hex.as_str(), lot.uid);
             let off = h == "Tripoli" || h == "Tunisia";
+            let stock = if h == "Tripoli" && self.held_in_tripoli() { lot.n.min(a.released.at(&lot.id).copied().unwrap_or(0.)) } else { lot.n };
+            if stock == 0. {
+                continue;
+            }
             let Some(receiver) = lot.recipient.as_ref().and_then(|id| self.v.piece(id)).filter(|p| p.hex().is_some_and(|h| !h.is_empty())) else { continue };
             let goal = receiver.at();
             let receives = a.wants(receiver) && self.active(a, receiver) && self.fits(receiver, r) || self.augments(receiver, r);
@@ -1153,7 +1205,7 @@ impl<'a> Run<'a> {
                     let seats = if inf { row.toe_infantry } else { 1. };
                     let rate = r.stats.map_or(0., |w| w.fuel_rate);
                     let fuel = if inf { 0. } else { (cp / 5.).ceil() * if rate == 0. || rate.is_nan() { 1. } else { rate } };
-                    let n = lot.n.min(fed).min(match t {
+                    let n = stock.min(fed).min(match t {
                         Some(t) => (t.2 * seats).floor(),
                         None => (self.available(h, Kind::Fuel, &[]) / fuel).floor(),
                     }).min(if inf || off { f64::INFINITY } else { self.available(h, Kind::Water, &[]) });
@@ -1213,6 +1265,9 @@ impl<'a> Run<'a> {
         let lot = a.lot(uid)?;
         lot.n -= n;
         let source = lot.clone();
+        if source.hex == "Tripoli" && self.held_in_tripoli() {
+            *a.released.or_set(Dict::new).entry(source.id.clone()).or_default() -= n;
+        }
         a.stocks.retain(|x| x.n != 0.);
         let r = product(&source.id).ok_or("Unknown replacement.")?;
         self.intake(a, r, n, to, ready, Some(&source));
@@ -1226,6 +1281,9 @@ impl<'a> Run<'a> {
             return Ok(());
         }
         a.menu = None;
+        if self.w.phase == "replacement" {
+            self.release(a);
+        }
         if self.w.phase == "production" {
             // A new campaign has had no organisation phase. The land engine's
             // ceiling already leaves out points that await repair.
