@@ -74,11 +74,11 @@ with sync_playwright() as pw:
     pg.locator('input[type=file][aria-label="Load a save"]').set_input_files(str(SAVE))
     pg.wait_for_timeout(2500)
     assert data()['record'] == '0', data()
-    # A ship at sea is a link between its two ports, a plate and a line of words.
+    # A ship at sea is a plate over each port and a line of words; no line joins the ports (56.33).
     pg.locator('input[type=file][aria-label="Load a save"]').set_input_files(str(ROOT / 'theatre3d' / 'journeys-example.json'))
     pg.wait_for_timeout(2500)
     links, plates, pipes = map(int, data()['journeys'].split(','))
-    assert links >= 1 and plates >= 1, data()
+    assert links == 0 and plates >= 2, data()
     assert 'Ship C · Bardia to Nofilia' in T('sf3-way').inner_text()
     assert pg.evaluate("getComputedStyle(document.querySelector('.sf3-way')).pointerEvents") == 'none'
     # The commanders dialog is still open over the board, so press the button from the page.

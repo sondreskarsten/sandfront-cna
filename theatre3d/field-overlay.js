@@ -65,6 +65,15 @@ function marksOf(events){
     }else if(type==='broke-down'){
       const hex=where(e.piece)
       if(hex)items.push({kind:'stall',hex})
+    }else if(type==='prisoners-marched'){
+      const path=(e.path||[]).filter(Boolean)
+      for(let i=1;i<path.length;i++)items.push({kind:'march',from:path[i-1],to:path[i]})
+    }else if(type==='escapees-walked'){
+      if(e.from&&e.to&&e.from!==e.to)items.push({kind:'march',from:e.from,to:e.to})
+    }else if(type==='towed'||type==='reserve-moved'){
+      if(e.from&&e.to&&e.from!==e.to)items.push({kind:'haul',from:e.from,to:e.to})
+    }else if(type==='air-lifted'){
+      if(e.from?.hex&&e.to?.hex)items.push({kind:'lift',from:e.from.hex,to:e.to.hex})
     }else if(type==='arrived'){
       if(e.at?.hex)items.push({kind:'arrive',hex:e.at.hex,ids:e.pieces||[]})
     }
@@ -227,24 +236,10 @@ function drawJourneys(c,cells,point){
     if(!ends.has(hex))ends.set(hex,{p,rows:[]})
     ends.get(hex).rows.push(text)
   }
-  // The nearest point to an end that the camera can still place, so a link
-  // to a port far off the screen still leaves in its direction.
-  const toward=(a,b)=>{
-    for(let i=0;i<=24;i++){
-      const t=1-i/24,p=point(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t)
-      if(p&&Math.abs(p.x)<20000&&Math.abs(p.y)<20000)return p
-    }
-    return null
-  }
   for(const j of journeys.list){
-    const A=j.from?cells.get(j.from):null,B=cells.get(j.to)
-    if(!B)continue
-    const b=point(B.x,B.z),a=A?point(A.x,A.z):null
-    if(A){
-      const from=toward(B,A),to=toward(A,B)
-      if(from&&to&&Math.hypot(to.x-from.x,to.y-from.y)>12){arrow(c,from,to,transit,[10,4,2,4]);links++}
-      if(a)note(j.from,a,plate(j)+' out')
-    }
+    const A=j.from?cells.get(j.from):null,B=j.to?cells.get(j.to):null
+    const a=A?point(A.x,A.z):null,b=B?point(B.x,B.z):null
+    if(a&&B)note(j.from,a,plate(j)+' out')
     if(b)note(j.to,b,plate(j))
   }
   c.font='700 11px Plex'
@@ -308,6 +303,9 @@ export function fieldOverlay(c,cells,project,point,{showFront,showTransit,width,
       else if(item.kind==='rail')arrow(c,a,b,'#cfd6d2',[2,5])
       else if(item.kind==='retreat')arrow(c,a,b,'#ffb169',[7,5])
       else if(item.kind==='fire')arrow(c,a,b,'#ff7a4d',[3,4])
+      else if(item.kind==='march')arrow(c,a,b,'#d9c7a0',[6,4])
+      else if(item.kind==='haul')arrow(c,a,b,'#b9a48a',[1,4])
+      else if(item.kind==='lift')arrow(c,a,b,'#bfe3ff',[12,5])
       else arrow(c,a,b,'#ff5a3c')
       marks++
       continue

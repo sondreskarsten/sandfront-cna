@@ -99,5 +99,14 @@ try{
   assert.equal(turnRecord().now.length,1)
   viewed({pieces:{[id]:{...piece,location:{hex:other.location.hex}}}})
   assert.equal(turnRecord().now.length+turnRecord().last.length,0)
+  // A prisoner march is the hexes the game reports, step by step; a walk, a tow and an airlift join their two hexes.
+  traceFrom([{'prisoners-marched':{side:'cw',path:['E2901','E3001','E3101'],points:5,cp:4}},
+    {'escapees-walked':{side:'axis',from:'C1010',to:'C1011',points:2,lost:0,rejoined:false}},
+    {towed:{side:'cw',from:'C2010',to:'C2011',weapon:'x',points:1}},
+    {'air-lifted':{piece:id,from:{hex:'C3010'},to:{hex:'C3012'}}},
+    {'air-lifted':{piece:id,from:{box:'x'},to:{hex:'C3012'}}},
+    {'prisoners-left-map':{side:'axis',points:4,stages:3}}])
+  assert.deepEqual(lastTrace().items.map(i=>[i.kind,i.from,i.to]),
+    [['march','E2901','E3001'],['march','E3001','E3101'],['march','C1010','C1011'],['haul','C2010','C2011'],['lift','C3010','C3012']])
 }finally{game.free()}
 console.log('Field state and order trace: allow-list, bands, withheld values and events verified.')
