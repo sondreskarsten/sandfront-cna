@@ -96,7 +96,7 @@ impl GameState {
             || !is_tank(data, nation, weapon)
             || self.repair_hold_bar(hex).is_some()
             || self.zoc_at(data, hex, side) != Zoc::Clear
-            || self.weather_at(hex) != Weather::Normal
+            || self.weather_at(data, hex) != Weather::Normal
         {
             return None;
         }
