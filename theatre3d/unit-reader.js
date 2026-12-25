@@ -1,10 +1,9 @@
 import {airReader} from './air-reader.js'
 import {navalReader} from './naval-reader.js'
 import {unitStates} from './unit-state.js'
-import {glyphFor} from '../land/src/counters.ts'
+import {readField,armOf} from './field-state.js'
 
 export const channels=['fuel','water','ammo','readiness']
-const shapes={armour:'armor',artillery:'guns','anti-tank':'guns','anti-air':'guns',recce:'scout',engineer:'engineer',hq:'hq'}
 const ordinal={full:1,low:.5,empty:0,unknown:null,na:false}
 export function levels(kit){
   return channels.map(key=>{
@@ -23,6 +22,7 @@ export let services={air:[],navy:[]}
 globalThis.sandfrontUnitView=(view,report,coastal)=>{ 
   services={air:[],navy:[]}
   const next=new Map()
+  try{readField(view)}catch(error){readField(null);console.warn('Field state unavailable',error)}
   try{
     if(view.to_act&&!view.over&&view.combined&&view.field){
       const situation=report()
@@ -34,8 +34,8 @@ globalThis.sandfrontUnitView=(view,report,coastal)=>{
       for(const [id,row] of rows){
         const p=view.pieces[id]
         if(!p||p.side!==view.to_act||!['combat','hq'].includes(p.kind))continue
-        const type=glyphFor(p.kind,p.unit_type)
-        const kind=p.kind==='hq'?'hq':shapes[type]||'infantry'
+        const arm=armOf(p)
+        const kind=arm==='engineer'?'sapper':arm
         next.set(id,{...row,model:kind,abbr:p.abbreviation||row.name,toe:p.toe,cpa:p.cpa})
       }
     }

@@ -105,8 +105,8 @@ export function gear(kind,band){
 // Site the stores in a shallow arc around a particular unit. The centre
 // is open for the crew. Water is an issue flag, never a stock estimate.
 export function loadout(bands,branch){
-  const broad=['armor','engineer','hq'].includes(branch)
-  const gun=branch==='guns'
+  const broad=['armor','engineer','sapper','hq','commander','flak-heavy'].includes(branch)
+  const gun=branch==='guns'||branch==='antitank'||branch==='flak-light'
   const reach=broad?.474:gun?.46:.425
   const poses=[
     ['fuel',-reach,broad?.32:.285,1.40,.34],
