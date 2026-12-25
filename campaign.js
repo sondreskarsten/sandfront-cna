@@ -256,6 +256,7 @@ function bind(Native,map){
     }
     const side=result.to_act
     if(side){
+      result.lanes=this.lanes(side)
       const s=this.state,log=s.logistics[side]
       result.field={markers:[],units:{},pins:s.pins,damage:mod('works').markers(this.ctx({side}))}
       const markers=new Map()
@@ -350,6 +351,33 @@ function bind(Native,map){
     for(const [points,left] of v.prisoners_off_map?.[side]||[])
       list.push({kind:'prisoners',id:'prisoners',from:null,to:null,origin:null,port:null,left,count:points})
     return structuredClone({side,list,pipe:Object.keys(s.logistics[side].pipe||{}).filter(h=>s.logistics[side].pipe[h])})
+  }
+  // The convoy lanes as the acting side may know them (56.1, 41.6, 42.5).
+  // A lane has no hex: it is a number, two ports and what is planned or known
+  // on it. The Axis sees its own plan and cover and a search it had to answer
+  // (42.53); the Commonwealth sees its own searches and assignments, never cargo.
+  lanes(side){
+    const v=this.board,s=this.state
+    if(!side||v.over||!s.ready||!s.convoys)return []
+    const c=this.ctx({side}),turn=v.clock.game_turn,sea=s.convoys,axis=side==='axis'
+    const sum=list=>(list||[]).reduce((n,f)=>n+(f.count||0),0)
+    const sized=r=>['small','medium','large'].includes(r)
+    return mod('convoys').lanes(c,turn).map(l=>{
+      const row={lane:l.lane,origin:l.origin,port:l.port,hex:l.hex||null}
+      const report=sea.reports?.[l.lane]
+      if(axis){
+        row.planned=Object.values(sea.scheduled||{}).filter(p=>p.turn>turn)
+          .flatMap(p=>(p.orders||[]).filter(o=>o.lane===l.lane).map(o=>({turn:p.turn,stage:o.stage})))
+        row.sailing=(sea.sailing||[]).filter(o=>o.lane===l.lane).map(o=>o.stage)
+        row.cover=sum(sea.patrols?.[l.lane])
+        row.searched=sized(report)?'located':report==='empty'?'searched':null
+      }else{
+        row.searched=report||null
+        row.cover=sum(sea.escorts?.[l.lane])
+      }
+      row.attacked=!!sea.raids?.[l.lane]
+      return row
+    })
   }
   situation(){
     const v=this.board,side=this.current?.side||v.to_act,s=this.state

@@ -594,9 +594,16 @@ export interface FieldReport {
   damage?:{hex:string;rail?:boolean;road?:boolean;work?:boolean;closed?:boolean}[];
   units:Record<string,{ammo:number;fuel:number;water:number;stores:number;dry?:number;short?:number}>
 }
+/** A convoy lane as the side to act may know it (56.1, 41.6, 42.5): it has no hex of its own. */
+export interface LaneRow {
+  lane:number;origin:string;port:string;hex:string|null;
+  planned?:{turn:number;stage:number}[];sailing?:number[];
+  searched:string|null;cover:number;attacked:boolean
+}
 export interface View {
   combined?:boolean;
   support?:TheatrePhase;
+  lanes?:LaneRow[];
   raids?:TheatreOrder[];
   field?:FieldReport;
   scenario: string;
