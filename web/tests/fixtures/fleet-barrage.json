@@ -9424,7 +9424,7 @@
           ]
         },
         "B4921": {
-          "infantry": [
+          "gun": [
             "unit:it:mechili-garrison-bn"
           ]
         },
@@ -9472,12 +9472,12 @@
           ]
         },
         "C3019": {
-          "infantry": [
+          "gun": [
             "unit:it:fort-maddalenna-garrison-bn"
           ]
         },
         "C3419": {
-          "infantry": [
+          "gun": [
             "unit:it:sceferzen-oasis-garrison-bn"
           ]
         },

@@ -1260,8 +1260,8 @@ mod tests {
         );
 
         // Phase J of GT1 OpStage 1: the Commonwealth's supply at Mersa
-        // Matruh may ride the railway east (golden order 85 passes).
-        let rail = golden_prefix(85);
+        // Matruh may ride the railway east (golden order 87 passes).
+        let rail = golden_prefix(87);
         assert_eq!(rail.clock.phase, cna_game::clock::Phase::Rail);
         assert_eq!(rail.to_act(), Some(Side::Cw));
 
@@ -1832,7 +1832,7 @@ mod tests {
         ("set-up-done", 56),
         ("movement-done", 64),
         ("combat-done", 78),
-        ("golden-done", 505),
+        ("golden-done", 575),
     ];
 
     /// The Playwright specs start from `web/tests/fixtures/<name>.json`
@@ -1884,7 +1884,7 @@ mod tests {
     #[test]
     fn the_scripted_set_up_through_apply_matches_replay() {
         let log = setup_log();
-        assert_eq!(log.orders.len(), 76);
+        assert_eq!(log.orders.len(), 80);
         // The scripted set-up predates the module (it stacks supply units
         // past 32.1x's cap), so it plays without it.
         let mut game = Game {

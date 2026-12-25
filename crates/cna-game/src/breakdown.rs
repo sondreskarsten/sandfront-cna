@@ -988,6 +988,38 @@ mod tests {
         assert_eq!(at(&stop), lost - lost.div_ceil(2));
     }
 
+    /// 21.24: a stack the enemy's answer interrupts has not stopped; it
+    /// checks once, when it moves on and stops or does something else.
+    #[test]
+    fn a_paused_stack_checks_when_it_does_not_move_on_21_24() {
+        use crate::order::Order;
+        use crate::piece::PieceId;
+        let data = Data::load("grazianis-offensive").unwrap();
+        let mut state = movement(&data, Modules::ALL);
+        let side = state.to_act().unwrap();
+        let tanks = PieceId::from(cna_data::oa::UnitId::parse("unit:it:lxl-tank-bn").unwrap());
+        assert_eq!(state.pieces[&tanks].side, side);
+        state.stand_alone(&tanks);
+        state.pieces.get_mut(&tanks).unwrap().breakdown_halves = 200;
+        let start = state.pieces[&tanks].hex().unwrap().clone();
+        state.paused = Some(crate::movement::Paused {
+            pieces: vec![tanks.clone()],
+            start: start.clone(),
+        });
+        let mut on = state.clone();
+        let mut events = Vec::new();
+        assert_eq!(
+            on.stop_paused(&data, std::slice::from_ref(&tanks), &mut events),
+            Some(start)
+        );
+        assert!(events.is_empty() && on.paused.is_none());
+        let events = state.apply(&data, side, Order::EndSegment).unwrap();
+        assert!(state.paused.is_none());
+        assert!(events.iter().any(
+            |e| matches!(e, crate::event::Event::BrokeDown { piece, .. } if *piece == tanks)
+        ));
+    }
+
     /// `unit` with `halves` breakdown points checks where it stands.
     fn checked(unit: &str, halves: u32) -> (GameState, Vec<crate::event::Event>) {
         use crate::piece::PieceId;

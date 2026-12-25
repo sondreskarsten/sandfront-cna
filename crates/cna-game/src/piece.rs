@@ -301,6 +301,10 @@ pub struct Piece {
     /// probe) this OpStage (18.23, 18.24).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub released_assaulted: bool,
+    /// Has earned the one disorganisation point of its release from
+    /// Reserve II this OpStage (18.24).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub released_disorganised: bool,
     /// Arrived as a reinforcement this OpStage (20.1x): its first hex is
     /// free, and it may not leave the box it landed in (8.8x).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

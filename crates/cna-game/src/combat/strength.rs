@@ -278,6 +278,30 @@ impl GameState {
             .unwrap_or(Class::Infantry)
     }
 
+    /// The class a unit is barraged and bombed as (3.22): guns with armour
+    /// protection are armour, and infantry able to barrage is gun-class.
+    pub fn target_class(&self, data: &Data, piece: &Piece) -> Class {
+        self.parts(data, piece)
+            .iter()
+            .map(|p| match p.class {
+                Class::Gun if p.armoured() => Class::Armour,
+                Class::Infantry if p.per_point(Kind::Barrage, true) > 0 => Class::Gun,
+                class => class,
+            })
+            .max()
+            .unwrap_or(Class::Infantry)
+    }
+
+    /// A unit that stands forward or back (12.11): guns, and what is
+    /// gun-class by being able to barrage (3.22, 3.34).
+    pub fn is_artillery(&self, data: &Data, piece: &Piece) -> bool {
+        self.is_gun_unit(data, piece)
+            || self
+                .parts(data, piece)
+                .iter()
+                .any(|p| p.per_point(Kind::Barrage, true) > 0)
+    }
+
     /// A gun-class unit (12.1x): every rated point is a gun.
     pub fn is_gun_unit(&self, data: &Data, piece: &Piece) -> bool {
         let parts = self.parts(data, piece);
@@ -378,6 +402,37 @@ mod tests {
         assert_eq!(state.class_of(&data, tanks), Class::Armour);
         // Points are drawn from the parts in order.
         assert_eq!(raw(&parts, Kind::Defence, 4, false), 8);
+    }
+
+    #[test]
+    fn infantry_that_barrages_and_armoured_guns_change_class_as_targets_3_22() {
+        let data = graziani();
+        let mut state = set_up(&data, 3);
+        let id = state
+            .pieces
+            .values()
+            .find(|p| {
+                p.kind == PieceKind::Combat
+                    && p.hex().is_some()
+                    && state.class_of(&data, p) == Class::Infantry
+                    && state.raw_of(&data, p, Kind::Barrage) > 0
+            })
+            .map(|p| p.id.clone())
+            .unwrap();
+        let p = &state.pieces[&id];
+        assert!(state.raw_of(&data, p, Kind::Barrage) > 0);
+        assert_eq!(state.class_of(&data, p), Class::Infantry);
+        assert_eq!(state.target_class(&data, p), Class::Gun);
+        assert!(state.is_artillery(&data, p) && !state.is_gun_unit(&data, p));
+        assert!(state.may_stand_forward(&data, cna_data::scenario::Side::Axis, &id).is_ok());
+        let krrc = pid("unit:cw:1-krrc");
+        assert_eq!(state.target_class(&data, &state.pieces[&krrc]), Class::Infantry);
+        // A self-propelled gun is armour.
+        let rha = pid("unit:cw:4-rha");
+        state.pieces.get_mut(&rha).unwrap().weapons[0].weapon = "SP 25-pounder Gun".into();
+        let p = &state.pieces[&rha];
+        assert_eq!(state.class_of(&data, p), Class::Gun);
+        assert_eq!(state.target_class(&data, p), Class::Armour);
     }
 
     #[test]

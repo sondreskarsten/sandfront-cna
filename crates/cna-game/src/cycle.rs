@@ -41,7 +41,7 @@ fn anti_air(data: &Data, piece: &Piece) -> bool {
 impl GameState {
     /// The unit this piece is attached to, as a piece, if that piece is
     /// on `hex`.
-    fn parent_on<'a>(&'a self, piece: &Piece, hex: &HexId) -> Option<&'a Piece> {
+    pub(crate) fn parent_on<'a>(&'a self, piece: &Piece, hex: &HexId) -> Option<&'a Piece> {
         let parent = piece.attached_to.as_ref()?;
         let p = self.pieces.get(&PieceId::from(parent))?;
         (p.hex() == Some(hex)).then_some(p)
@@ -760,9 +760,9 @@ mod tests {
         let mut state = moving(&data, 3, Side::Cw);
         assert_eq!(state.cycle, 0);
         // 11 Hussars at C3020 stand next to the Fort Maddalena garrison
-        // battalion: the combat segment opens. Neither is a gun unit, so
-        // step 1 is passed; the garrison has barrage points, so step 2
-        // waits on both players, the phasing player first; then retreat
+        // battalion: the combat segment opens. The garrison has barrage
+        // points, which makes it gun-class (3.22), so steps 1 and 2
+        // wait on both players, the phasing player first; then retreat
         // before assault waits on the Axis.
         let events = state.apply(&data, Side::Cw, Order::EndSegment).unwrap();
         let skipped: Vec<Segment> = events
@@ -774,8 +774,13 @@ mod tests {
             .collect();
         assert_eq!(
             skipped,
-            [Segment::Breakdown, Segment::PositionDetermination]
+            [Segment::Breakdown]
         );
+        for side in [Side::Cw, Side::Axis] {
+            state
+                .apply(&data, side, Order::GunPositions { forward: vec![] })
+                .unwrap();
+        }
         assert_eq!(state.clock.segment, Some(Segment::Barrage));
         assert_eq!(state.to_act(), Some(Side::Cw));
         state

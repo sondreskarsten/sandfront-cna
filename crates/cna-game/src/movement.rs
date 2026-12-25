@@ -76,7 +76,36 @@ fn pace(data: &Data, p: &Piece) -> Option<Rating> {
     (slowest.value != printed.value).then_some(slowest)
 }
 
+/// A stack whose move an enemy's answer interrupts, and the hex the
+/// whole move began in.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Paused {
+    pub pieces: Vec<PieceId>,
+    pub start: HexId,
+}
+
 impl GameState {
+    /// Ends the pause of a stack the enemy has answered: what does not
+    /// move on in `moving` has stopped and checks for breakdown (21.24).
+    /// Returns where the move of `moving` began, if it was paused.
+    pub(crate) fn stop_paused(
+        &mut self,
+        data: &Data,
+        moving: &[PieceId],
+        events: &mut Vec<Event>,
+    ) -> Option<HexId> {
+        let Paused { pieces, start } = self.paused.take()?;
+        let goes_on = !moving.is_empty() && moving.iter().all(|id| pieces.contains(id));
+        let rest: Vec<PieceId> = pieces
+            .into_iter()
+            .filter(|id| !(goes_on && moving.contains(id)) && self.pieces.contains_key(id))
+            .collect();
+        if !rest.is_empty() {
+            self.check_breakdown(data, &rest, &start, events);
+        }
+        goes_on.then_some(start)
+    }
+
     /// The weather over a hex (29.4x, 29.5x). A sandstorm spares the
     /// delta and the sea (29.41, 29.46).
     pub(crate) fn weather_at(&self, data: &Data, hex: &HexId) -> StepWeather {
@@ -404,7 +433,7 @@ impl GameState {
 
     /// Prices a path for a stack: the hexes entered and what each step
     /// costs the stack (the dearest piece's price, R-004), with the ZOC
-    /// rules of 10.2x: entering an enemy ZOC is free and ends the move,
+    /// rules of 10.2x: entering an enemy ZOC adds nothing and ends the move,
     /// never straight from one ZOC into another, and a non-combat stack
     /// never into one unoccupied (10.29). The plan stops short of a hex
     /// next to enemy units that have not said whether they exert a ZOC
@@ -460,7 +489,7 @@ impl GameState {
                     return Ok(plan);
                 }
                 Zoc::Exerts => {
-                    plan.steps.push((to.clone(), Cp::ZERO));
+                    plan.steps.push((to.clone(), cost));
                     plan.ends_in_zoc = true;
                     if path.last() != Some(to) {
                         return Err(Illegal::new(
@@ -554,8 +583,8 @@ impl GameState {
     /// dearest piece's price, R-004) and the enemy ZOC it finds there,
     /// with the refusals of 8.1x, the chart, and 10.2x: never straight
     /// from one ZOC into another, and a non-combat stack never into one
-    /// unoccupied (10.29). Entering a ZOC is free (10.2x): the cost is
-    /// returned for the caller to drop.
+    /// unoccupied (10.29). A ZOC adds nothing to the price of the hex
+    /// (10.22), which is paid all the same (8.11, chart 6.3).
     pub(crate) fn step_into(
         &self,
         data: &Data,
@@ -979,9 +1008,17 @@ impl GameState {
         if announced_at.is_some() && announced_at != last {
             plan.interrupt = None;
         }
-        // The stack stops, for good or for an answer: a breakdown check
-        // (21.2x).
-        self.check_breakdown(data, pieces, &from, &mut events);
+        // A breakdown check for the stack that stops (21.24), from where
+        // its move began; one that waits on the enemy's answer has not.
+        let start = self.stop_paused(data, pieces, &mut events).unwrap_or(from.clone());
+        if reaction.is_some() || plan.interrupt.is_some() {
+            self.paused = Some(Paused {
+                pieces: pieces.to_vec(),
+                start,
+            });
+        } else {
+            self.check_breakdown(data, pieces, &start, &mut events);
+        }
         if at != from {
             self.moved.extend(pieces.iter().cloned());
             self.release_contact_around(data, &from, player);

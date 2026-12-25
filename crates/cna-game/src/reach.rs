@@ -319,7 +319,7 @@ impl GameState {
                             continue;
                         }
                         in_zoc = true;
-                        Cp::ZERO
+                        step
                     }
                     Zoc::Undeclared(_) => {
                         if purpose != Purpose::Move {
@@ -804,8 +804,8 @@ mod tests {
             .collect();
         assert!(!flagged.is_empty());
         assert!(r.values().all(|x| !x.ends_in_zoc));
-        // Once C3922 has declared it exerts, those hexes are stops: free
-        // to enter, the move ends there, nothing beyond them through them.
+        // Once C3922 has declared it exerts, those hexes are stops: the
+        // terrain alone is paid, the move ends there, nothing beyond them through them.
         state.zoc.insert(hex("C3922"), true);
         let r = by_hex(
             &state
@@ -822,10 +822,9 @@ mod tests {
         for s in stops {
             assert!(s.ends_in_zoc, "{s:?}");
             let before = s.path.iter().rev().nth(1).cloned().unwrap_or(hex("C3924"));
-            assert_eq!(
-                s.cp,
-                r.get(before.as_str()).map_or(Cp::ZERO, |b| b.cp),
-                "{s:?}"
+            assert!(
+                s.cp > r.get(before.as_str()).map_or(Cp::ZERO, |b| b.cp),
+                "the terrain is paid (10.22): {s:?}"
             );
             assert!(
                 r.values()
@@ -1127,6 +1126,7 @@ mod tests {
             from: vec![hex("C4021")],
             reason,
             raw: 40,
+            read: 0,
             overrun: false,
         };
         let err = base

@@ -10124,6 +10124,22 @@
     {
       "player": "cw",
       "order": {
+        "gun-positions": {
+          "forward": []
+        }
+      }
+    },
+    {
+      "player": "axis",
+      "order": {
+        "gun-positions": {
+          "forward": []
+        }
+      }
+    },
+    {
+      "player": "cw",
+      "order": {
         "barrage": {
           "fires": []
         }

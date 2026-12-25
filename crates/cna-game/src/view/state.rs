@@ -41,6 +41,7 @@
 //! | `transport_out` | as is: the printed motorisation that left with a withdrawal, as the public `withdrawn` event shows it |
 //! | `planned`, `broken_down`, `field_rolled`, `destroyed_tanks`, `destroyed_rolled` | own entries only: the enemy's plans, wrecks' and destroyed tanks' contents and repair rolls are its own |
 //! | `split`, `halted` | own entries only: who detached from whom, and who stops for it, is composition |
+//! | `paused` | the mover's only: which units its stack holds |
 //! | `scuttled`, `raided`, `spot_chances`, `spot_tried`, `railed`, `moved`, `continuing`, `shifted`, `escorts`, `returned` | as is, aliased: what moved where is on the board (a raid puts its raider on the map, 27.5x) |
 //! | `pieces` | `ENEMY_PIECE_KEEPS` only (the face, and the board's markers: `contact`, `engaged`, `reserve`, `garrison_of`); a dummy supply unit's `kind` is `supply-unit`; a piece still to be placed is `location: "pending"` without its placement |
 //! | `pending` | as is, aliased; `forced-retreat.raw` (a function of TOE) only for the side retreating |
@@ -100,6 +101,7 @@ pub const ENEMY_PIECE_REMOVES: &[&str] = &[
     "cohesion",
     "released",
     "released_assaulted",
+    "released_disorganised",
     "landed",
     "fuelled",
     "fuelled_over",
@@ -167,6 +169,7 @@ const STATE_KEEPS: &[&str] = &[
 /// Top-level fields with an enemy's part removed (by this module's code).
 #[cfg(test)]
 const STATE_FILTERS: &[&str] = &[
+    "paused",
     "axis_held_since",
     "convoy_lanes",
     "escaped",
@@ -577,6 +580,14 @@ pub fn view_for(
         && let Some(o) = v.as_object_mut()
     {
         o.remove("convoy_lanes");
+    }
+    if state
+        .paused
+        .as_ref()
+        .is_some_and(|p| p.pieces.iter().any(|id| enemy_piece(id.as_str())))
+        && let Some(o) = v.as_object_mut()
+    {
+        o.remove("paused");
     }
     if let Some(m) = v.get_mut("split").and_then(Value::as_object_mut) {
         m.retain(|id, _| !enemy_piece(id));

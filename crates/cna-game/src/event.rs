@@ -306,6 +306,14 @@ pub enum Event {
     AmmunitionShort {
         piece: PieceId,
     },
+    /// A defender used `points` of its TOE in an assault, or in
+    /// anti-armour fire: in the combined game its ammunition is spent now
+    /// and not when it was listed (50.14, 50.15).
+    DefenderFired {
+        piece: PieceId,
+        points: u32,
+        anti_armour: bool,
+    },
     /// A supply unit with no ammunition and no fuel left was removed
     /// (32.1x).
     SupplyUnitSpent {

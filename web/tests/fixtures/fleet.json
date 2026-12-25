@@ -10330,6 +10330,22 @@
     {
       "player": "cw",
       "order": {
+        "gun-positions": {
+          "forward": []
+        }
+      }
+    },
+    {
+      "player": "axis",
+      "order": {
+        "gun-positions": {
+          "forward": []
+        }
+      }
+    },
+    {
+      "player": "cw",
+      "order": {
         "barrage": {
           "fires": []
         }
@@ -10430,6 +10446,22 @@
     {
       "player": "axis",
       "order": {
+        "gun-positions": {
+          "forward": []
+        }
+      }
+    },
+    {
+      "player": "cw",
+      "order": {
+        "gun-positions": {
+          "forward": []
+        }
+      }
+    },
+    {
+      "player": "axis",
+      "order": {
         "barrage": {
           "fires": []
         }
@@ -10486,6 +10518,22 @@
     {
       "player": "cw",
       "order": "end-segment"
+    },
+    {
+      "player": "cw",
+      "order": {
+        "gun-positions": {
+          "forward": []
+        }
+      }
+    },
+    {
+      "player": "axis",
+      "order": {
+        "gun-positions": {
+          "forward": []
+        }
+      }
     },
     {
       "player": "cw",
@@ -10562,6 +10610,22 @@
     {
       "player": "axis",
       "order": {
+        "gun-positions": {
+          "forward": []
+        }
+      }
+    },
+    {
+      "player": "cw",
+      "order": {
+        "gun-positions": {
+          "forward": []
+        }
+      }
+    },
+    {
+      "player": "axis",
+      "order": {
         "barrage": {
           "fires": []
         }
@@ -10618,6 +10682,22 @@
     {
       "player": "cw",
       "order": "end-segment"
+    },
+    {
+      "player": "cw",
+      "order": {
+        "gun-positions": {
+          "forward": []
+        }
+      }
+    },
+    {
+      "player": "axis",
+      "order": {
+        "gun-positions": {
+          "forward": []
+        }
+      }
     },
     {
       "player": "cw",

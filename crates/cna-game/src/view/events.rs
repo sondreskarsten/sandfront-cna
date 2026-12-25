@@ -85,6 +85,7 @@
 //! | `fuel-spent` | own | `from` | loads |
 //! | `ammunition-spent` | own | `from` | loads |
 //! | `ammunition-short` | own | `piece` | loads, status |
+//! | `defender-fired` | own | `piece`, `points` | how many points defended |
 //! | `supply-unit-spent` | own | `piece` | tells the unit was real and empty; the counter's removal shows in the state |
 //! | `supply-destroyed` | own | `piece` | as above; the roll (`die-rolled`) is made in the open |
 //! | `broke-down` | own | `piece` | breakdown marker contents secret |
@@ -343,6 +344,7 @@ fn seen(state: &GameState, event: &Event) -> Seen {
         E::Disorganised { piece, .. }
         | E::Losses { piece, .. }
         | E::AmmunitionShort { piece }
+        | E::DefenderFired { piece, .. }
         | E::SupplyUnitSpent { piece }
         | E::SupplyDestroyed { piece }
         | E::BrokeDown { piece, .. }
@@ -607,6 +609,11 @@ mod tests {
             },
             Event::AmmunitionShort {
                 piece: unit.clone(),
+            },
+            Event::DefenderFired {
+                piece: unit.clone(),
+                points: 3,
+                anti_armour: false,
             },
             Event::SupplyUnitSpent {
                 piece: supply.clone(),

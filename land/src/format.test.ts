@@ -109,6 +109,8 @@ const cases: [Event, string][] = [
   [{ "fuel-spent": { piece: "u:a", from: "u:s", fuel: 2 } }, "A burns 2 fuel from S."],
   [{ "ammunition-spent": { piece: "u:a", from: "u:s", ammo: 3 } }, "A fires 3 ammunition from S."],
   [{ "ammunition-short": { piece: "u:b" } }, "B has no ammunition in range and does not defend."],
+  [{ "defender-fired": { piece: "u:b", points: 3, anti_armour: false } }, "B defends with 3 points."],
+  [{ "defender-fired": { piece: "u:b", points: 1, anti_armour: true } }, "B defends with 1 point of anti-armour fire."],
   [{ "supply-unit-spent": { piece: "u:s" } }, "S is empty and removed."],
   [{ "supply-destroyed": { piece: "u:s" } }, "S destroyed by its own side."],
   [{ attached: { piece: "u:b", to: "u:s" } }, "B attaches to S."],
@@ -158,9 +160,9 @@ const names: Record<string, string> = { "u:a": "A", "u:b": "B", "u:s": "S" };
 const name = (id: string) => names[id] ?? id;
 
 describe("the log line of every event variant", () => {
-  it("covers all 112 variants", () => {
+  it("covers all 113 variants", () => {
     const tags = new Set(cases.map(([e]) => (typeof e === "string" ? e : Object.keys(e)[0])));
-    expect(tags.size).toBe(112);
+    expect(tags.size).toBe(113);
   });
 
   it.each(cases)("%j", (event, line) => {

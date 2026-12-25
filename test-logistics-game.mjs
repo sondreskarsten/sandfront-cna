@@ -633,6 +633,21 @@ test('§§49.15 to 49.17 each unit of a stack runs on its own tank or on the fue
   assert.equal(s.units.a.fuel,1)
   assert.equal(s.units.b.fuel,0)
 })
+test('§§50.14 and 50.15 the defender pays ammunition for the points that fired, not for those that were plotted',()=>{
+  const c=mock([infantry('a','C4020',{toe:6})]),s=c.logistics.axis
+  L.deposit(c,'C4020',{ammo:60,water:50})
+  c.phase='logistics';L.begin(c)
+  const store=()=>(s.dumps.C4020?.ammo??0)+(s.units.a?.ammo??0)
+  const before=store()
+  const settle=events=>L.call(c,'land.settle',[{assault:{target:'C4020'}},events,[]],c.view)
+  settle([])
+  assert.equal(store(),before,'no shot, no ammunition')
+  settle([{'defender-fired':{piece:'a',points:2,anti_armour:false}}])
+  const two=before-store()
+  assert.ok(two>0)
+  settle([{'defender-fired':{piece:'a',points:4,anti_armour:false}}])
+  assert.equal(before-store(),3*two)
+})
 test('§§8.95 and 54.2 the battalions of a formation share truck points',()=>{
   const c=mock([...['i','j','k'].map(id=>infantry(id,'C4020',{carriable:'infantry',attached_to:'div',toe:5})),
     infantry('lone','C4020',{carriable:'infantry',toe:5}),

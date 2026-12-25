@@ -144,7 +144,7 @@ test('Sollum movement preview, unaffordable reaction, escarpment and two-sided s
 test('Graziani’s Offensive runs from an unmodified new game to a verified Axis tactical victory',()=>{
   const g=begin()
   try {
-    assert.equal(script.orders.length,523)
+    assert.equal(script.orders.length,593)
     const events=[]
     for(let i=0;i<script.orders.length;i++) {
       const order=script.orders[i].order

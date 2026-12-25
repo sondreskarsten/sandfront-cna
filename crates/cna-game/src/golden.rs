@@ -104,6 +104,15 @@ mod tests {
             {
                 events.extend(state.apply(data, Side::Cw, Order::Pass).unwrap());
             }
+            // Step 1 of a combat segment the script takes no guns to: every
+            // unit able to barrage stands back.
+            while state.clock.segment == Some(crate::clock::Segment::PositionDetermination)
+                && !matches!(order, Order::GunPositions { .. })
+            {
+                let by = state.to_act().unwrap();
+                let back = Order::GunPositions { forward: vec![] };
+                events.extend(state.apply(data, by, back).unwrap());
+            }
             assert_eq!(state.to_act(), Some(side), "at {}: {order:?}", state.clock);
             let order = state.blindfold(side, order);
             let ev = state
@@ -225,12 +234,9 @@ mod tests {
                 ),
             ],
         );
-        if !modules.abstract_supply {
-            // The Libyans assault under their whole division (15.55) and
-            // push Halfaya's defenders back a hex; they stand and pay for
-            // it instead (15.82, R-012). With the module on they surrender.
-            play(data, &mut state, vec![(Cw, Order::Pass)]);
-        }
+        // Four battalions of the division fight, and only what fights
+        // counts for size (note to 15.53): Halfaya's defenders hold.
+        // With the module on they surrender.
         play(
             data,
             &mut state,
