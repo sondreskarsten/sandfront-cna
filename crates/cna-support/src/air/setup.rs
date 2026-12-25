@@ -408,7 +408,7 @@ impl Wing {
         };
         let mut list: Vec<usize> = (0..self.squadrons.len()).filter(|&i| {
             let q = &self.squadrons[i];
-            q.qty != 0. && (maltese(&q.base) || q.base.starts_with('E')) && match order.kind.as_str() {
+            q.qty >= 12. && (maltese(&q.base) || q.base.starts_with('E')) && match order.kind.as_str() {
                 "combat air patrol" => q.fighter(),
                 "bombing" => q.fuel().iter().any(|x| x.bombload != 0.),
                 _ => q.fuel().iter().any(|x| x.missions.reconnaissance.is_some()),

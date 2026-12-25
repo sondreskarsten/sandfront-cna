@@ -165,6 +165,24 @@ test('Air reinforcement schedules, aircraft aliases and pilot arrivals run to th
   assert.ok(c.air.cw.squadrons.some(q=>name(q).includes('Tomahawk')))
 })
 
+test('A withdrawn squadron has twelve planes or more (34.86)',()=>{
+  const c=game(1,'campaign-game')
+  c.turn=3
+  c.phase='air'
+  c.side='cw'
+  c.air=structuredClone(c.air)
+  const fighters=c.air.cw.squadrons.filter(q=>/Hurricane|Gladiator/.test(name(q))&&q.qty)
+  assert.ok(fighters.length>=2)
+  const [small,full]=fighters
+  Object.assign(small,{base:'E3613',qty:4,fuelled:0,armed:0,ready:0})
+  Object.assign(full,{base:'E3613',qty:12,fuelled:0,armed:0,ready:0})
+  for(const q of c.air.cw.squadrons)if(q!==small&&q!==full)q.base='D3714'
+  air.begin(c)
+  const left=id=>c.air.cw.squadrons.find(q=>q.id===id)?.qty??0
+  assert.equal(left(full.id),0)
+  assert.ok(left(small.id)>=4)
+})
+
 
 function inventory(c){
   c.map={hexes,edges}
