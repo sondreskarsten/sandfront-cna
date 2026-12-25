@@ -110,11 +110,12 @@ impl Wing {
         }
         !q.strategic() || n.enough(turn)
     }
-    pub fn overrun(&mut self, h: &str) -> Option<f64> {
+    /// §§35.27 and 36.15. The planes on the ground, the facilities and the losses.
+    pub fn overrun(&mut self, h: &str) -> Option<(f64, Vec<Squadron>, Base)> {
         if !self.bases.get(h)?.sites().any(|s| s.capacity != 0.) {
             return None;
         }
-        let mut lost = 0.;
+        let (mut lost, mut taken) = (0., vec![]);
         for i in 0..self.squadrons.len() {
             if self.squadrons[i].base != h {
                 continue;
@@ -123,17 +124,45 @@ impl Wing {
             lost += self.squadrons[i].qty + self.queued(&id);
             self.queue.retain(|x| x.id != id);
             let q = &mut self.squadrons[i];
+            if q.qty != 0. {
+                taken.push(q.clone());
+            }
             q.disband();
             q.fuel_debt.clear();
             q.arm_debt = 0.;
         }
         self.losses += lost;
         let b = &mut self.bases[h];
+        let field = b.clone();
         b.capacity = 0.;
         if let Some(second) = b.second.get_mut() {
             second.capacity = 0.;
         }
-        Some(lost)
+        Some((lost, taken, field))
+    }
+    /// §36.15. A captured facility serves its new owner at its present level.
+    fn seize(&mut self, field: &Base) {
+        for b in field.sites().filter(|b| b.capacity != 0.) {
+            match self.facility_mut(&b.hex, b.water) {
+                Some(own) => (own.maximum, own.capacity) = (b.maximum, b.capacity),
+                None => self.add_base(&b.hex, b.maximum, b.water, b.capacity),
+            }
+        }
+    }
+    /// §35.27. Captured planes fly for their new owner a game-turn later.
+    fn capture(&mut self, q: Squadron, nation: &str, turn: f64) {
+        let make = q.make.get().cloned().unwrap_or_else(|| q.nation.clone());
+        let home = (make == "cw") != self.axis();
+        let mut prize = Squadron {
+            id: self.next_id(), nation: if home { make.clone() } else { nation.into() }, model: q.model, base: q.base,
+            qty: q.qty, ready: q.ready, fuelled: q.fuelled, armed: q.armed, fuel_debt: q.fuel_debt, arm_debt: q.arm_debt,
+            ..Squadron::default()
+        };
+        if !home {
+            prize.make.set(make);
+        }
+        prize.prize.set(turn + 1.);
+        self.squadrons.push(prize);
     }
 }
 
@@ -159,7 +188,7 @@ impl<'a> Run<'a> {
         let taken = |id: &str| self.w.busy.iter().any(|x| x == id) || a.building().iter().any(|j| j.builder == id);
         let mut offered: Vec<&str> = vec![];
         for q in &a.squadrons {
-            if q.qty != 0. && battlefield(&q.base) && !taken(&q.id) && !offered.contains(&q.base.as_str()) {
+            if q.qty != 0. && !q.captured() && battlefield(&q.base) && !taken(&q.id) && !offered.contains(&q.base.as_str()) {
                 out.push(Worker { id: q.id.clone(), hex: q.base.clone(), large: !a.axis(), label: format!("{} ground crew", q.id), crew: true });
                 offered.push(&q.base);
             }
@@ -504,9 +533,22 @@ impl<'a> Run<'a> {
         }
     }
 
-    pub fn occupy(&mut self, a: &mut Wing, h: &str) {
-        if let Some(lost) = a.overrun(h) {
-            self.emit(format!("{h} · overrun · {} {} aircraft lost (§35.27)", num(lost), a.name()));
+    pub fn occupy(&mut self, air: &mut Air, side: Side, h: &str) {
+        let Some((lost, taken, field)) = air.wing_mut(side).overrun(h) else { return };
+        let enemy = side.other();
+        self.emit(format!("{h} · overrun · {} {} aircraft lost (§35.27)", num(lost), side_name(side)));
+        let nation = match enemy {
+            Side::Cw => "cw".to_owned(),
+            Side::Axis => self.troops(enemy, h).first().map_or(String::new(), |p| p.nation.clone()),
+        };
+        let a = air.wing_mut(enemy);
+        a.seize(&field);
+        let planes = taken.iter().fold(0., |n, q| n + q.qty);
+        for q in taken {
+            a.capture(q, &nation, self.w.turn);
+        }
+        if planes != 0. {
+            self.emit(format!("{h} · {} captures {} aircraft, usable next game-turn (§35.27)", side_name(enemy), num(planes)));
         }
     }
 
@@ -521,18 +563,18 @@ impl<'a> Run<'a> {
             if moves.is_empty() {
                 continue;
             }
-            let a = air.wing_mut(side);
-            for h in a.bases.keys().cloned().collect::<Vec<_>>() {
+            for h in air.wing(side).bases.keys().cloned().collect::<Vec<_>>() {
+                let a = air.wing_mut(side);
                 if !a.bases[&h].sites().any(Base::open) || !battlefield(&h) {
                     continue;
                 }
                 if moves.contains(&h.as_str()) {
                     if self.troops(enemy, &h).iter().any(|p| p.id != "unit:cw:sas") {
-                        self.occupy(a, &h);
+                        self.occupy(air, side, &h);
                     }
                     continue;
                 }
-                if !moves.iter().any(|m| direct(m, &h) == 1.) || self.storm(&h) || self.seen(before, |r| r.threat(side, &h)) {
+                if !moves.iter().any(|m| direct(m, &h) == 1.) || self.storm(&h) || self.major(&h) || self.seen(before, |r| r.threat(side, &h)) {
                     continue;
                 }
                 let here: Vec<usize> = (0..a.squadrons.len()).filter(|&i| {

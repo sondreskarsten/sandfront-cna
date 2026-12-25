@@ -26,7 +26,7 @@ fn city(h: &str) -> bool {
     map().raw(h).is_some_and(|c| c.terrain == "major-city" || c.settlement.as_deref() == Some("major-city"))
 }
 
-fn commandos(p: &Piece) -> bool {
+pub(crate) fn commandos(p: &Piece) -> bool {
     let text = format!("{} {}", p.abbreviation, p.name).to_lowercase();
     p.side == Side::Cw && p.kind == "combat" && p.toe > 0.
         && (p.id == "unit:cw:sas" || word(&text, "sas") || text.contains("special air service"))

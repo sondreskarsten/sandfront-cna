@@ -4,7 +4,7 @@
 //! adjacent hex once an OpStage, but only while an Axis land unit shares
 //! its hex; nothing on land may attack it; it goes at the end of an
 //! OpStage in which a Commonwealth engineer unit and no Axis unit holds
-//! its hex. Its fire at ships (30.39) is not simulated.
+//! its hex. Its fire at ships (30.39) is in `coast`.
 
 use crate::data::Data;
 use crate::event::{Event, Illegal};
@@ -64,15 +64,9 @@ impl GameState {
         })
     }
 
-    /// The actual barrage points the blockship fires at an enemy unit in
-    /// `at` (R-151): its gun rating, into an adjacent hex, once an
-    /// OpStage, while an Axis land unit shares its hex.
-    pub(crate) fn blockship_points(
-        &self,
-        data: &Data,
-        ship: &Piece,
-        at: &HexId,
-    ) -> Result<u32, Illegal> {
+    /// The blockship's gun rating while it may still fire (R-151): once an
+    /// OpStage, with an Axis land unit in its hex.
+    pub(crate) fn blockship_ready(&self, data: &Data, ship: &Piece) -> Result<u32, Illegal> {
         let row = blockship_row(data).filter(|(id, _)| self.modules.fleet && *id == ship.id);
         let (Some((_, row)), Some(from)) = (row, ship.hex()) else {
             return Err(Illegal::new(
@@ -95,13 +89,26 @@ impl GameState {
                 ),
             ));
         }
+        Ok(row.gun_rating)
+    }
+
+    /// The actual barrage points the blockship fires at an enemy unit in
+    /// `at` (R-151): its gun rating, into an adjacent hex.
+    pub(crate) fn blockship_points(
+        &self,
+        data: &Data,
+        ship: &Piece,
+        at: &HexId,
+    ) -> Result<u32, Illegal> {
+        let points = self.blockship_ready(data, ship)?;
+        let from = ship.hex().expect("in play");
         if !data.map.adjacent(from, at) {
             return Err(Illegal::new(
                 "30.17",
                 format!("{at} is not adjacent to {} at {from}", ship.id),
             ));
         }
-        Ok(row.gun_rating)
+        Ok(points)
     }
 
     /// Whether the blockship may fire at an enemy unit now: opens a

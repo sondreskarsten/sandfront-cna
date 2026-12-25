@@ -169,6 +169,8 @@ impl GameState {
         ids.pieces("moved", &self.moved)?;
         ids.pieces("continuing", &self.continuing)?;
         ids.pieces("shifted", &self.shifted)?;
+        ids.pieces("coast_fire", &self.coast_fire.at_ships)?;
+        ids.pieces("coast_fire", &self.coast_fire.at_land)?;
         ids.pieces("spot_tried", &self.spot_tried)?;
         for (id, hex) in &self.spot_chances {
             ids.piece("the spot chances", id)?;

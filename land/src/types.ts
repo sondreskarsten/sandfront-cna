@@ -386,6 +386,7 @@ export type Event =
   | { sealed: { side: Side; step: SealedStep } }
   | { "gun-positions-set": { side: Side; forward: PieceId[] } }
   | { "facility-barrage": {side:Side;hex:string;kind:string;points:number;shift:number} }
+  | { "ship-shelled": { side: Side; firers?: PieceId[]; target: PieceId; points: number; reading: number; damage: number } }
   | { "barrage-plotted": { side: Side; fires?: Fire[] } }
   | {
       barrage: {
@@ -465,6 +466,7 @@ export type Event =
   | { "guards-detailed": { piece: PieceId; hex: HexId; points?: number } }
   | { "guards-released": { piece: PieceId; hex: HexId; points?: number } }
   | { "prisoners-escaped": { side: Side; hex: HexId; rejoined: number; escapees: number } }
+  | { "escapees-walked": { side: Side; from: HexId; to: HexId; points: number; lost: number; rejoined: boolean } }
   | { "prisoners-freed": { side: Side; hex: HexId; points: number } }
   | { absorbed: { piece: PieceId; weapon: string; points: number; cp: number } }
   | { "loss-order-set": { piece: PieceId; weapons: string[] } }

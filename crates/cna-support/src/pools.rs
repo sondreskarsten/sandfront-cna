@@ -62,6 +62,12 @@ pub struct Product {
     stats: Option<&'static Arm>,
 }
 
+/// The replacements that escapees become.
+fn escapee(side: Side) -> &'static str {
+    let nation = if side == Side::Cw { "cw" } else { "it" };
+    catalogue().values().find(|r| r.nation == nation && r.kind == "infantry").map_or("", |r| &r.id)
+}
+
 impl Product {
     fn class(&self) -> &str {
         self.stats.map_or("", |w| &w.class)
@@ -624,7 +630,11 @@ impl<'a> Run<'a> {
         }
         self.with_pools(|r, p| {
             let a = p.pool_mut(r.side);
-            if !r.stamp(a, "arrivals".into()) || r.side != Side::Cw {
+            if !r.stamp(a, "arrivals".into()) {
+                return Ok(());
+            }
+            r.escapees(a);
+            if r.side != Side::Cw {
                 return Ok(());
             }
             let (turn, stage) = (r.w.turn, r.w.stage);
@@ -650,6 +660,37 @@ impl<'a> Run<'a> {
             a.incoming.retain(|x| !due(x));
             Ok(())
         })
+    }
+
+    /// §28.24. Escapees who reach friends come back a month later as
+    /// untrained infantry.
+    fn escapees(&mut self, a: &mut Pool) {
+        let cw = self.side == Side::Cw;
+        let (id, now) = (escapee(self.side), self.step());
+        let total = self.v.escaped.get(self.side).copied().unwrap_or(0.);
+        let fresh = total - a.escaped.num();
+        if fresh > 0. {
+            a.escaped.set(total);
+            let mut draft = Draft { id: id.into(), n: fresh, due: self.w.turn + 4., ..Draft::default() };
+            draft.stage.set(self.w.stage);
+            a.returning.or_set(Vec::new).push(draft);
+            self.emit(format!("{} escapees rejoin their side · back as replacements on turn {} (§28.24).", num(fresh), num(self.w.turn + 4.)));
+        }
+        let due = |x: &Draft| (x.due - 1.) * 3. + x.stage.num() <= now;
+        let n = a.returning.list().iter().filter(|x| due(x)).fold(0., |n, x| n + x.n);
+        if n == 0. {
+            return;
+        }
+        let rear: Vec<&str> = if cw {
+            ["Cairo", "Alexandria"].iter().flat_map(|p| charts().place(p)).map(String::as_str).collect()
+        } else {
+            vec!["Tripoli"]
+        };
+        let Some(h) = rear.into_iter().find(|h| self.open(h)) else { return };
+        let Some(r) = product(id) else { return };
+        a.returning.or_set(Vec::new).retain(|x| !due(x));
+        self.intake(a, r, n, h, now + r.train, None);
+        self.emit(format!("{h} · {} returned {} points begin training (§28.24).", num(n), r.name));
     }
 
     /// Trucks of the reinforcement track have no land counters of their own.
@@ -1391,10 +1432,14 @@ pub fn validate_pools(s: &Pools) -> Res<()> {
             tags.push(x.uid);
             *held.entry(x.id.clone()).or_default() += x.n;
         }
+        check(quantity(a.escaped.num()) && a.returning.list().iter().all(|x| {
+            x.id == escapee(side) && quantity(x.n) && x.n > 0. && quantity(x.due) && stage(x.stage.num())
+        }), "Invalid escapees.")?;
         check(a.tiger.is_none() || !axis && a.tiger.yes(), "Invalid Tiger convoy.")?;
         for (id, n) in held.iter().filter(|(id, _)| product(id).is_some_and(|r| r.total != 0.)) {
             let gift = TIGER.iter().find(|t| a.tiger.yes() && t.0 == id).map_or(0., |t| t.1);
-            check(*n <= charged(a.orders.get(id)) + gift, "Unpaid replacement stock.")?;
+            let back = if id == escapee(side) { a.escaped.num() } else { 0. };
+            check(*n <= charged(a.orders.get(id)) + gift + back, "Unpaid replacement stock.")?;
         }
         check(match &a.menu {
             None => true,

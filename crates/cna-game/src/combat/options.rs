@@ -135,6 +135,13 @@ impl GameState {
                 }
             }
         }
+        if blockship {
+            for t in self.fleet.keys() {
+                if let Ok(n) = self.blockship_sea_points(data, ship, t) {
+                    ship_points.insert(t.clone(), n);
+                }
+            }
+        }
         if let Some(aims)=self.support.aims.get(&side) {
             for (h,kinds) in aims {
                 if let Some(n)=reach(h) {
@@ -219,6 +226,11 @@ impl GameState {
                                 }
                             }
                         }
+                        // 30.35: a gun that fired at a ship is done with the land.
+                        if self.coast_fire.at_ships.contains(id) {
+                            targets.clear();
+                        }
+                        targets.extend(self.coastal_targets(data, side, p));
                         // A firer with nobody in reach is no choice.
                         if targets.is_empty() {
                             return None;
@@ -244,7 +256,8 @@ impl GameState {
                     .filter_map(|id| {
                         let p = self.may_commit(data, side, id).ok()?;
                         let from = p.hex().expect("on the map");
-                        let anti_armour = self.raw_of(data, p, Kind::AntiArmour) > 0;
+                        let anti_armour = self.raw_of(data, p, Kind::AntiArmour) > 0
+                            && !self.coast_fire.at_ships.contains(id);
                         let around = data.map.neighbours(from);
                         let (anti_armour_targets, close_assault_targets) = if phasing {
                             (

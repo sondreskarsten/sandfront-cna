@@ -189,6 +189,13 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// §27.84: the SAS brought by air is in supply for three stages,
+    /// counting the one in which it was carried.
+    pub fn carried(&self, p: &Piece) -> bool {
+        crate::raids::commandos(p) && self.v.campaign_flights.get(&p.id)
+            .is_some_and(|f| 3. * (self.w.turn - f.0) + self.w.stage - f.1 < 3.)
+    }
+
     pub fn water_source(&self, h: &str) -> bool {
         !on_map(h) || matches!(map().settlement(h), Some("major-city" | "oasis")) || self.me().pipe.contains_key(h)
     }
@@ -439,6 +446,10 @@ impl<'a> Run<'a> {
         self.mine().prisoners.set(now);
         let (mut hungry, mut rations, mut losses, mut short_water) = (0., 0., 0., 0.);
         for (h, pieces) in self.stacks() {
+            let (free, pieces): (Vec<_>, Vec<_>) = pieces.into_iter().partition(|p| self.carried(p));
+            for p in free {
+                self.unit_mut(&p.id)?.short = 0.;
+            }
             let office = self.office(&h);
             let need = pieces.iter().fold(0., |n, p| n + p.stores_need());
             let half = self.me().half.get(&h).copied().unwrap_or(false) && self.balance(&office, Kind::Stores) < need;
@@ -571,6 +582,13 @@ impl<'a> Run<'a> {
         let daily = self.v.daily();
         let (mut thirsty, mut losses, mut issued) = (0., 0., 0.);
         for (h, pieces) in self.stacks() {
+            let (free, pieces): (Vec<_>, Vec<_>) = pieces.into_iter().partition(|p| self.carried(p));
+            for p in free {
+                let u = self.unit_mut(&p.id)?;
+                (u.dry, u.issue) = (0., 0.);
+                u.water_receipt.clear();
+                u.engine_dry.clear();
+            }
             let need = pieces.iter().fold(0., |n, p| n + self.water_need(p) * daily);
             if need > self.balance(&self.office(&h), Kind::Water) && self.can_draw(&h) {
                 self.draw(&h)?;
