@@ -68,6 +68,9 @@ pub struct Piece {
     pub cp_spent: f64,
     #[serde(default)]
     cpa: Value,
+    /// The CPA of its slowest weapon, where the counter's is another (4.46).
+    #[serde(default)]
+    pace: Value,
     #[serde(default, deserialize_with = "or_default")]
     pub motorised: f64,
     #[serde(default, deserialize_with = "or_default")]
@@ -115,6 +118,8 @@ pub struct Face {
     pub infantry: bool,
     pub engineer: bool,
     pub fuel_rate: f64,
+    /// What its tanks hold: each weapon's rate for its own allowance (49.14).
+    pub fuel_tank: f64,
     pub shot: f64,
     pub max_shot: f64,
 }
@@ -141,9 +146,9 @@ impl Piece {
     }
     /// The most CP it may spend, or infinity when none is printed.
     pub fn cp_limit(&self) -> f64 {
-        match &self.cpa {
+        match self.allowance() {
             Value::Number(n) => n.as_f64().unwrap_or(f64::INFINITY),
-            Value::String(s) if s.starts_with(|c: char| c.is_ascii_digit()) => leading(&self.cpa),
+            Value::String(s) if s.starts_with(|c: char| c.is_ascii_digit()) => leading(self.allowance()),
             _ => f64::INFINITY,
         }
     }
@@ -163,7 +168,10 @@ impl Piece {
         if self.kind == "hq" || self.face.engineer { 1. } else { 4. * self.toe }
     }
     pub fn fuel_issue(&self) -> f64 {
-        (self.face.cpa * self.face.fuel_rate / 5.).ceil()
+        self.face.fuel_tank
+    }
+    fn allowance(&self) -> &Value {
+        if self.pace.is_null() { &self.cpa } else { &self.pace }
     }
 
     fn face(&self, d: &Data) -> Face {
@@ -172,12 +180,15 @@ impl Piece {
         let infantry = engineers || kind.contains("infantry");
         let engineer = engineers || self.kind == "hq" && self.side == Side::Cw && self.name.contains("^E");
         let shot = self.shot(d, infantry);
-        let mut face = Face { cpa: leading(&self.cpa), infantry, engineer, shot, ..Face::default() };
-        face.fuel_rate = self.fuel_rate(d, infantry);
+        let mut face = Face { cpa: leading(self.allowance()), infantry, engineer, shot, ..Face::default() };
+        let speed = leading(&self.cpa);
+        face.fuel_rate = self.fuel_rate(d, infantry, |_| 1., 1.);
+        face.fuel_tank = self.fuel_rate(d, infantry, |w| (d.weapon_cpa(&self.nation, w).unwrap_or(speed) / 5.).ceil(), (speed / 5.).ceil());
         face.max_shot = self.max_shot(d, shot);
         face
     }
-    fn fuel_rate(&self, d: &Data, infantry: bool) -> f64 {
+    /// Fuel for its points, each weapon's rate times `steps`; `other` for points without a listed weapon.
+    fn fuel_rate(&self, d: &Data, infantry: bool, steps: impl Fn(&str) -> f64, other: f64) -> f64 {
         let name = self.name.to_lowercase();
         if self.toe == 0. || self.kind == "raider" || name.contains("motorcycle") || name.contains("camel")
             || !self.carriable.is_empty() && self.motorised > 0.
@@ -187,13 +198,13 @@ impl Piece {
         let (mut cost, mut rest) = (0., self.toe);
         for w in &self.weapons {
             let n = rest.min(w.points);
-            cost += n * d.fuel_rate(&self.nation, &w.weapon);
+            cost += n * d.fuel_rate(&self.nation, &w.weapon) * steps(&w.weapon);
             rest -= n;
         }
         if self.kind == "hq" && d.unit(&self.nation, &self.id_code).is_some_and(|u| u.staff()) {
             return cost;
         }
-        cost + if infantry { self.motorised.max(0.) } else { rest }
+        cost + other * if infantry { self.motorised.max(0.) } else { rest }
     }
     fn shot(&self, d: &Data, infantry: bool) -> f64 {
         let name = self.name.to_lowercase();

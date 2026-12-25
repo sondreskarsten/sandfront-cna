@@ -35,13 +35,22 @@ impl GameState {
             .into_iter()
             .filter(|p| p.side == first.side && !p.off_road && !pieces.contains(&p.id))
             .collect();
-        let standing = self.points_of(data, to, &there);
+        // Half a point for every five truck points in convoy or part of
+        // them (9.29).
+        let convoys: u32 = self
+            .support
+            .convoys
+            .iter()
+            .filter(|(side, hex, _)| *side == first.side && hex == to)
+            .map(|(_, _, points)| points.div_ceil(5))
+            .sum();
+        let standing = 2 * self.points_of(data, to, &there) + convoys;
         if standing == 0 {
             return false;
         }
         let stack: Vec<&Piece> = pieces.iter().map(|id| &self.pieces[id]).collect();
         let entering = first.hex().map_or(0, |at| self.points_of(data, at, &stack));
-        standing + entering > ROAD_SP
+        standing + 2 * entering > 2 * ROAD_SP
     }
 
     /// The hexside from `at` to `to` as a motorised piece of the stack
@@ -163,6 +172,17 @@ mod tests {
         assert!(price(&data, &state, &mover, &a, &b) > free);
         state.pieces.get_mut(&others[0]).unwrap().off_road = true;
         assert_eq!(price(&data, &state, &mover, &a, &b), free);
+    }
+
+    #[test]
+    fn trucks_in_convoy_take_room_on_the_road_9_29() {
+        let (data, mut state, mover, others, a, b) = column(false);
+        let free = price(&data, &state, &mover, &a, &b);
+        stand(&mut state, &others[..4], &b);
+        state.support.convoys = vec![(Side::Axis, b.clone(), 30)];
+        assert_eq!(price(&data, &state, &mover, &a, &b), free);
+        state.support.convoys = vec![(Side::Cw, b.clone(), 1)];
+        assert!(price(&data, &state, &mover, &a, &b) > free);
     }
 
     #[test]

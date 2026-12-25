@@ -471,10 +471,10 @@ mod tests {
         let data = graziani();
         let state = tanks_near_halfaya(&data);
         let rha = &state.pieces[&pid("unit:cw:4-rha")];
-        // 1 SP at CPA 30 pins a battalion at CPA 20 ...
-        assert!(state.pins(&data, 1, 30, rha));
-        // ... but not at CPA 25 (5 short of the margin, 8.5x) ...
-        assert!(!state.pins(&data, 1, 25, rha));
+        // 1 SP at CPA 25 pins a battalion of guns at CPA 15 ...
+        assert!(state.pins(&data, 1, 25, rha));
+        // ... but not at CPA 20 (5 short of the margin, 8.5x) ...
+        assert!(!state.pins(&data, 1, 20, rha));
         // ... and a company (0 SP) pins a battalion but nothing of
         // brigade size, whatever its speed.
         assert!(state.pins(&data, 0, 45, rha));

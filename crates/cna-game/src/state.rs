@@ -740,6 +740,7 @@ impl GameState {
             log: Vec::new(),
         };
         state.check_weapons(data)?;
+        state.pace_all(data);
         state.place_blockship(data)?;
         state.place_set_up_works(data);
         state.start_placed_works(data)?;
@@ -813,6 +814,7 @@ impl GameState {
         self.unassign_orphans(&mut events);
         self.drop_orphan_dummy_tanks(&mut events);
         self.tighten_limits(data, turn, &mut events);
+        self.pace_all(data);
         self.log.push(LoggedOrder { player, order });
         if self.combined && !self.is_over() && !matches!(self.pending, Some(Pending::SetUp { .. })) {
             let actor = self.to_act();

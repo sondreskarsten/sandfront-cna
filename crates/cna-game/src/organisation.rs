@@ -24,7 +24,7 @@ pub(crate) fn carriable(p: &Piece) -> Option<Carrying> {
     if p.kind != PieceKind::Combat {
         return None;
     }
-    let cpa = p.cpa.as_ref()?;
+    let cpa = p.allowance()?;
     match cpa.value? {
         1..=10 => Some(Carrying::Infantry),
         0 if cpa.mark == Some(Mark::Motorisable) => Some(Carrying::Gun),

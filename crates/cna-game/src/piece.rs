@@ -234,6 +234,11 @@ pub struct Piece {
     pub loss_order: Vec<String>,
     /// The characteristics row's CPA, with its mark.
     pub cpa: Option<Rating>,
+    /// The CPA of its slowest weapon where that is not the row's: tank,
+    /// gun and some HQ units take on the characteristics of the weapons
+    /// they hold (4.46). None for a unit marked `*` or without weapons.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pace: Option<Rating>,
     /// Basic morale: the unit's own, else its sheet's.
     pub morale: Option<i32>,
     pub status: Option<Status>,
@@ -333,6 +338,11 @@ fn is_zero(n: &u32) -> bool {
 }
 
 impl Piece {
+    /// The CPA it has by the charts: its slowest weapon's, else its row's.
+    pub fn allowance(&self) -> Option<&Rating> {
+        self.pace.as_ref().or(self.cpa.as_ref())
+    }
+
     pub fn hex(&self) -> Option<&HexId> {
         match &self.location {
             Location::Hex(h) => Some(h),

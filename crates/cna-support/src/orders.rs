@@ -762,6 +762,18 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// The formations over a unit that stand in its hex.
+    fn above(&self, p: &Piece) -> Vec<String> {
+        let over = |p: &Piece| p.attached_to.as_ref().or(p.parent.as_ref()).and_then(|id| self.v.piece(id));
+        let mut out: Vec<String> = Vec::new();
+        let mut next = over(p);
+        while let Some(q) = next.filter(|q| q.hex().is_some() && q.hex() == p.hex() && q.side == p.side && !out.contains(&q.id)) {
+            out.push(q.id.clone());
+            next = over(q);
+        }
+        out
+    }
+
     fn mount_jobs(&self, h: &str, pieces: &[&Piece], list: &mut List) {
         let s = self.me();
         let trucks: Vec<&Truck> = s.trucks.iter()
@@ -783,8 +795,10 @@ impl<'a> Run<'a> {
             if p.motorised != 0. || s.did(&format!("dismount-{}", p.id)) {
                 continue;
             }
+            // The trucks of a formation belong to its highest headquarters (8.96).
+            let above = self.above(p);
             for t in &trucks {
-                if t.attached.as_ref().is_some_and(|a| *a != p.id) {
+                if t.attached.as_ref().is_some_and(|a| *a != p.id && !above.contains(a)) {
                     continue;
                 }
                 let row = data().load(&t.class);
