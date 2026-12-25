@@ -86,7 +86,7 @@ test('R · designate, release, flip and reopen movement', t=>{
 test('C · live combined moves, breakdown, combat and prisoners', t=>{
   const g=open(t,23n), events=[],segments=[]
   let march=false, gunsForward=false, retreated=false
-  for(let n=0;n<84;n++){
+  for(let n=0;n<100;n++){
     const v=read(g), segment=v.pending?.sealed?.step||v.clock.segment
     if(segment&&!segments.includes(segment))segments.push(segment)
     if(segment==='gun-positions'&&v.to_act==='axis'&&!gunsForward){
@@ -103,7 +103,11 @@ test('C · live combined moves, breakdown, combat and prisoners', t=>{
       const branch=g.fork()
       try {
         assert.equal(forced.raw,30)
-        assert.ok(play(branch,v,'pass').some(e=>e['retreat-bought-out']?.short===1))
+        // The dice are read, then its owner divides the loss (§15.83).
+        const stood=play(branch,v,'pass')
+        assert.ok(stood.some(e=>e['losses-due']))
+        stood.push(...play(branch,read(branch),'pass'))
+        assert.ok(stood.some(e=>e['retreat-bought-out']?.short===1))
         const after=read(branch)
         assert.equal(after.pending,null)
         for(const id of forced.pieces){
@@ -130,7 +134,7 @@ test('C · live combined moves, breakdown, combat and prisoners', t=>{
       retreated=true
     }
     events.push(...es)
-    if(es.some(e=>e.moved?.from==='C3920'&&e.moved.to==='C4020')){
+    if(!march&&es.some(e=>e.moved?.from==='C3920'&&e.moved.to==='C4020')){
       // The 1st Libyan Division fills the road in the first hex (§9.33).
       assert.deepEqual(es.filter(e=>e.moved).map(e=>e.moved.cost),[2,1])
       assert.ok(es.some(e=>e['reaction-offered']))
@@ -138,6 +142,12 @@ test('C · live combined moves, breakdown, combat and prisoners', t=>{
     }
   }
   assert.ok(march&&gunsForward&&retreated)
+  // On other dice both sides hold their ground, and a zone is declared.
+  const other=open(t,22n)
+  for(let n=0;n<60;n++){
+    const v=read(other)
+    events.push(...(['air-plan','strategic-air','air'].includes(v.support?.phase)?play(other,v,{campaign:'end'}):play(other,v)).filter(e=>e.engaged||e['zoc-declared']))
+  }
   const chain=['movement','gun-positions','barrage','retreat-before-assault','assign-forces','close-assault','reserve-release']
   assert.deepEqual(segments.filter(s=>chain.includes(s)),chain)
   for(const tag of ['sealed','gun-positions-set','barrage-plotted','barrage','forces-assigned','assault','disorganised','engaged','retreat-ordered','prisoners-taken','prisoners-escaped','combat-cp-refunded','zoc-declared']) assert.ok(events.some(e=>e[tag]),tag)

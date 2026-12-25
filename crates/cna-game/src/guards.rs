@@ -2,18 +2,20 @@
 //! guard points standing with its prisoners; prisoners short of guards at
 //! the end of their captor's truck convoy phase escape, rejoining their
 //! side if friends are near and otherwise waiting as escapees until an
-//! enemy recaptures them. Guards are points, not counters, and do not
-//! fight (`NOT_SIMULATED.md`): an enemy combat unit entering a hex with
-//! no captor's combat unit in it frees the prisoners and takes the
-//! guards.
+//! enemy recaptures them. Each guard point is a combat unit of its own
+//! (28.22): one infantry TOE point, assault ratings 0/1, CPA 10, that
+//! moves, reacts, retreats and fights as any other. Prisoners stay where
+//! they are when it leaves; an enemy combat unit entering a hex with no
+//! captor's combat unit in it frees them.
 
 use crate::clock::Phase;
 use crate::combat::strength::Class;
 use crate::data::Data;
 use crate::event::{Event, Illegal};
-use crate::piece::{Piece, PieceId, PieceKind};
+use crate::piece::{Location, Piece, PieceId, PieceKind};
 use crate::prisoners::{PRISONER_CPA, add, held, take};
 use crate::state::GameState;
+use cna_data::characteristics::Rating;
 use cna_data::cp::Cp;
 use cna_data::map::{HexId, Settlement};
 use cna_data::scenario::Side;
@@ -24,12 +26,91 @@ use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 /// Prisoners one guard keeps on the move (28.17, E-029).
 pub const PER_GUARD: u32 = 5;
 
+/// A guard's CPA (28.22).
+pub(crate) const GUARD_CPA: i32 = 10;
+
 /// The guards `points` marching prisoners need (28.17, E-029).
 pub fn guards_needed(points: u32) -> u32 {
     points.div_ceil(PER_GUARD)
 }
 
 impl GameState {
+    /// `side`'s guard counters in `hex`, the ones with most CP left first.
+    pub(crate) fn guards_in(&self, side: Side, hex: &HexId) -> Vec<PieceId> {
+        let mut out: Vec<&Piece> = self
+            .pieces_at(hex)
+            .into_iter()
+            .filter(|p| p.side == side && p.guard.is_some() && p.toe > 0)
+            .collect();
+        out.sort_by_key(|p| (p.cp_spent, p.id.clone()));
+        out.into_iter().map(|p| p.id.clone()).collect()
+    }
+
+    /// `side`'s guard points in `hex`.
+    pub(crate) fn guards_at(&self, side: Side, hex: &HexId) -> u32 {
+        self.guards_in(side, hex).len() as u32
+    }
+
+    /// The guard points on the map, by side and hex.
+    pub(crate) fn guard_points(&self) -> BTreeMap<Side, BTreeMap<HexId, u32>> {
+        let mut out: BTreeMap<Side, BTreeMap<HexId, u32>> = BTreeMap::new();
+        for p in self.pieces.values().filter(|p| p.guard.is_some()) {
+            if let Some(h) = p.hex() {
+                *out.entry(p.side).or_default().entry(h.clone()).or_default() += p.toe;
+            }
+        }
+        out
+    }
+
+    /// Puts a guard counter taken from `from` into `hex`, with its morale,
+    /// cohesion and the CP it has spent (28.22).
+    pub(crate) fn add_guard(&mut self, from: &PieceId, hex: &HexId) {
+        let unit = self.pieces[from].clone();
+        let nation = unit.nation.expect("a combat unit has a nation");
+        let id = (1..)
+            .map(|n| PieceId::from(format!("unit:{nation}:guard-{n}")))
+            .find(|id| !self.pieces.contains_key(id))
+            .expect("numbers do not run out");
+        let mut guard = crate::setup::supply_piece(
+            unit.side,
+            PieceKind::Combat,
+            id.clone(),
+            Location::Hex(hex.clone()),
+            None,
+        );
+        guard.nation = Some(nation);
+        guard.toe = 1;
+        guard.cpa = Some(Rating {
+            value: Some(GUARD_CPA),
+            mark: None,
+            raw: GUARD_CPA.to_string(),
+        });
+        guard.morale = unit.morale;
+        guard.cohesion = unit.cohesion;
+        guard.cp_spent = unit.cp_spent;
+        guard.cp_enemy_half = unit.cp_enemy_half;
+        guard.guard = Some(from.clone());
+        self.pieces.insert(id, guard);
+    }
+
+    /// Turns the guard points of a game saved before guards were counters
+    /// into counters, from a combat unit of their side.
+    pub(crate) fn guards_from_points(&mut self) {
+        for (side, hexes) in std::mem::take(&mut self.guards) {
+            for (hex, points) in hexes {
+                let from = self
+                    .pieces
+                    .values()
+                    .filter(|p| p.side == side && p.kind == PieceKind::Combat && p.guard.is_none())
+                    .max_by_key(|p| (p.hex() == Some(&hex), std::cmp::Reverse(&p.id)))
+                    .map(|p| p.id.clone());
+                if let Some(from) = from {
+                    (0..points).for_each(|_| self.add_guard(&from, &hex));
+                }
+            }
+        }
+    }
+
     /// Guards are detailed and released in phase C or in their owner's
     /// truck convoy phase, where its prisoners march (28.21).
     fn guard_phase(&self, player: Side) -> Result<(), Illegal> {
@@ -53,7 +134,7 @@ impl GameState {
         let p = self
             .pieces
             .get(piece)
-            .filter(|p| p.side == player && p.kind == PieceKind::Combat)
+            .filter(|p| p.side == player && p.kind == PieceKind::Combat && p.guard.is_none())
             .ok_or_else(|| {
                 Illegal::new(
                     "28.21",
@@ -105,7 +186,7 @@ impl GameState {
                 left -= 1;
             }
         }
-        add(&mut self.guards, player, &hex, points);
+        (0..points).for_each(|_| self.add_guard(piece, &hex));
         Ok(vec![Event::GuardsDetailed {
             piece: piece.clone(),
             hex,
@@ -113,8 +194,8 @@ impl GameState {
         }])
     }
 
-    /// `Order::ReleaseGuards` (28.22): `points` of the guards in
-    /// `piece`'s hex rejoin it as infantry TOE points, never above its
+    /// `Order::ReleaseGuards` (28.22): `points` of the guards taken from
+    /// `piece` and standing in its hex rejoin it as infantry TOE points, never above its
     /// printed strength (19.61).
     pub(crate) fn release_guards(
         &mut self,
@@ -125,11 +206,15 @@ impl GameState {
     ) -> Result<Vec<Event>, Illegal> {
         self.guard_phase(player)?;
         let hex = self.guard_unit(player, piece)?;
-        let there = held(&self.guards, player, &hex);
-        if points == 0 || points > there {
+        let there: Vec<PieceId> = self
+            .guards_in(player, &hex)
+            .into_iter()
+            .filter(|id| self.pieces[id].guard.as_ref() == Some(piece))
+            .collect();
+        if points == 0 || points as usize > there.len() {
             return Err(Illegal::new(
                 "28.22",
-                format!("{there} guard points stand in {hex}, not {points}"),
+                format!("{} guard points of {piece} stand in {hex}, not {points}", there.len()),
             ));
         }
         let p = &self.pieces[piece];
@@ -162,7 +247,11 @@ impl GameState {
                 .expect("a listed part is a weapon entry")
                 .points += points;
         }
-        take(&mut self.guards, player, &hex, points);
+        for id in &there[..points as usize] {
+            let guard = self.pieces.get_mut(id).expect("listed");
+            guard.toe = 0;
+            guard.location = Location::Eliminated;
+        }
         Ok(vec![Event::GuardsReleased {
             piece: piece.clone(),
             hex,
@@ -186,7 +275,7 @@ impl GameState {
             .map(|m| m.iter().map(|(h, n)| (h.clone(), *n)).collect())
             .unwrap_or_default();
         for (hex, points) in held_here {
-            let guards = held(&self.guards, captor, &hex);
+            let guards = self.guards_at(captor, &hex);
             let kept = if self.marched.contains(&hex) {
                 points.min(guards * PER_GUARD)
             } else if guards > 0 {
@@ -353,8 +442,7 @@ impl GameState {
     }
 
     /// `pieces` entered `at`: where the enemy holds prisoners there with
-    /// no combat unit of its own, the prisoners go free and the guards
-    /// are taken (28.24, guards not fighting); enemy escapees there are
+    /// no combat unit of its own, the prisoners go free (28.24); enemy escapees there are
     /// recaptured (28.26). Only a combat unit's arrival counts.
     pub(crate) fn free_prisoners(
         &mut self,
@@ -381,9 +469,6 @@ impl GameState {
                 hex: at.clone(),
                 points: theirs,
             });
-            let guards = held(&self.guards, enemy, at);
-            take(&mut self.guards, enemy, at, guards);
-            self.capture_prisoners(data, side, at, guards, events);
         }
         let escapees = held(&self.escapees, enemy, at);
         if escapees > 0 {
@@ -411,6 +496,18 @@ mod tests {
         state.clock.phase = Phase::TruckConvoy;
         state.clock.segment = None;
         state
+    }
+
+    /// `n` guards of `side` in `at`, taken from any of its units.
+    fn guards(state: &mut GameState, side: Side, at: &HexId, n: u32) {
+        let from = state
+            .pieces
+            .values()
+            .find(|p| p.side == side && p.kind == PieceKind::Combat && p.guard.is_none())
+            .unwrap()
+            .id
+            .clone();
+        (0..n).for_each(|_| state.add_guard(&from, at));
     }
 
     fn detail(piece: &str, points: u32) -> Order {
@@ -446,7 +543,7 @@ mod tests {
         );
         assert_eq!(state.pieces[&pid(KRRC)].toe, toe - 2);
         assert_eq!(infantry(&data, &state, KRRC), inf - 2);
-        assert_eq!(held(&state.guards, Side::Cw, &at), 2);
+        assert_eq!(state.guards_at(Side::Cw, &at), 2);
         let release = Order::ReleaseGuards {
             piece: pid(KRRC),
             points: 2,
@@ -454,7 +551,7 @@ mod tests {
         state.apply(&data, Side::Cw, release.clone()).unwrap();
         assert_eq!(state.pieces[&pid(KRRC)].toe, toe);
         assert_eq!(infantry(&data, &state, KRRC), inf);
-        assert!(state.guards.is_empty());
+        assert_eq!(state.guards_at(Side::Cw, &at), 0);
         let err = state.apply(&data, Side::Cw, release).unwrap_err();
         assert_eq!(err.case, "28.22");
     }
@@ -478,7 +575,7 @@ mod tests {
         let mut state = convoy_phase(&data);
         let (from, to) = (hex("E2020"), hex("E2021"));
         add(&mut state.prisoners, Side::Cw, &from, 12);
-        add(&mut state.guards, Side::Cw, &from, 2);
+        guards(&mut state, Side::Cw, &from, 2);
         let march = Order::MarchPrisoners {
             from: from.clone(),
             path: vec![to.clone()],
@@ -486,10 +583,10 @@ mod tests {
         };
         let err = state.apply(&data, Side::Cw, march.clone()).unwrap_err();
         assert_eq!(err.case, "28.17");
-        add(&mut state.guards, Side::Cw, &from, 2);
+        guards(&mut state, Side::Cw, &from, 2);
         state.apply(&data, Side::Cw, march).unwrap();
-        assert_eq!(held(&state.guards, Side::Cw, &from), 1);
-        assert_eq!(held(&state.guards, Side::Cw, &to), 3);
+        assert_eq!(state.guards_at(Side::Cw, &from), 1);
+        assert_eq!(state.guards_at(Side::Cw, &to), 3);
     }
 
     /// A hex next to an Axis combat unit with nothing in it.
@@ -512,7 +609,7 @@ mod tests {
         add(&mut state.prisoners, Side::Cw, &far, 6);
         add(&mut state.prisoners, Side::Cw, &near, 4);
         add(&mut state.prisoners, Side::Cw, &camp, 12);
-        add(&mut state.guards, Side::Cw, &camp, 1);
+        guards(&mut state, Side::Cw, &camp, 1);
         let events = state.apply(&data, Side::Cw, Order::Pass).unwrap();
         assert!(events.contains(&Event::PrisonersEscaped {
             side: Side::Axis,
@@ -601,7 +698,7 @@ mod tests {
         let mut state = convoy_phase(&data);
         let at = hex("E2020");
         add(&mut state.prisoners, Side::Cw, &at, 12);
-        add(&mut state.guards, Side::Cw, &at, 2);
+        guards(&mut state, Side::Cw, &at, 2);
         state.marched.insert(at.clone());
         state.apply(&data, Side::Cw, Order::Pass).unwrap();
         assert_eq!(held(&state.prisoners, Side::Cw, &at), 10);
@@ -614,7 +711,6 @@ mod tests {
         let mut state = moving(&data, 3, Side::Cw);
         let (first, second) = (hex("C3923"), hex("C3924"));
         add(&mut state.prisoners, Side::Axis, &first, 5);
-        add(&mut state.guards, Side::Axis, &first, 1);
         add(&mut state.escapees, Side::Axis, &second, 4);
         let events = state
             .apply(&data, Side::Cw, mv(&[KRRC], &["C3923", "C3924"]))
@@ -625,7 +721,43 @@ mod tests {
             points: 5,
         }));
         assert_eq!(state.escaped[&Side::Cw], 5);
-        assert!(state.guards.is_empty() && state.escapees.is_empty());
-        assert_eq!(state.prisoners[&Side::Cw], [(first, 1), (second, 4)].into());
+        assert!(state.escapees.is_empty());
+        assert_eq!(state.prisoners[&Side::Cw], [(second, 4)].into());
+    }
+
+    #[test]
+    fn a_guard_is_an_infantry_unit_of_one_point_that_fights_and_blocks_28_22() {
+        let data = graziani();
+        let mut state = moving(&data, 3, Side::Cw);
+        let first = hex("C3923");
+        guards(&mut state, Side::Axis, &first, 2);
+        add(&mut state.prisoners, Side::Axis, &first, 5);
+        let ids = state.guards_in(Side::Axis, &first);
+        assert_eq!(ids.len(), 2);
+        let guard = state.pieces[&ids[0]].clone();
+        assert_eq!((guard.toe, guard.kind), (1, PieceKind::Combat));
+        assert_eq!(state.cpa(&guard), Some(10));
+        use crate::combat::strength::Kind;
+        assert_eq!(state.raw_of(&data, &guard, Kind::Offence), 0);
+        assert_eq!(state.raw_of(&data, &guard, Kind::Defence), 1);
+        let err = state.apply(&data, Side::Cw, mv(&[KRRC], &["C3923"])).unwrap_err();
+        assert_ne!(err.case, "28.24", "{err:?}");
+        for id in &ids {
+            state.put(id, Location::Hex(hex("C3724")));
+        }
+        assert_eq!(held(&state.prisoners, Side::Axis, &first), 5, "prisoners stay");
+        let events = state.apply(&data, Side::Cw, mv(&[KRRC], &["C3923"])).unwrap();
+        assert!(events.iter().any(|e| matches!(e, Event::PrisonersFreed { points: 5, .. })));
+    }
+
+    #[test]
+    fn a_game_saved_with_guard_points_gets_counters_28_22() {
+        let data = graziani();
+        let mut state = convoy_phase(&data);
+        let at = hex("E2020");
+        add(&mut state.guards, Side::Cw, &at, 3);
+        let back = GameState::from_json(&state.to_json().unwrap(), &data).unwrap();
+        assert!(back.guards.is_empty());
+        assert_eq!(back.guards_at(Side::Cw, &at), 3);
     }
 }

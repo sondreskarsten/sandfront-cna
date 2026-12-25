@@ -46,6 +46,7 @@ const cases: [Event, string][] = [
   [{ "fleet-struck": { column: 4, reading: 16, damage: 1, hits: { "u:a": 1 } } }, "Axis strike on Alexandria: column 4, dice 16, 1 gun point of damage (A 1)."],
   [{ "fleet-struck": { column: 1, reading: 2, damage: 0 } }, "Axis strike on Alexandria: column 1, dice 2, 0 gun points of damage."],
   [{ "fleet-struck": { column: 6, reading: 66, damage: 9, hits: { "u:a": 5, "u:b": 4 }, sunk: ["u:b"] } }, "Axis strike on Alexandria: column 6, dice 66, 9 gun points of damage (A 5, B 4). B is sunk."],
+  [{ "losses-due": { side: "cw", points: 7 } }, "Commonwealth loses 7 points and picks what goes (15.83)."],
   [{ "harbour-damaged": { hits: { "u:a": 5, "u:b": 3 }, sunk: ["u:b"] } }, "Damage in Alexandria harbour: A 5, B 3. B is sunk."],
   [{ "ship-repaired": { ship: "u:a", guns: 4 } }, "A repairs a gun point, guns 4 now (30.37)."],
   [{ "moved-off-map": { piece: "u:a", location: { transit: { from: "nofilia", to: "tripoli", done: 1 } } } }, "A moves off-map to in transit nofilia → tripoli."],
@@ -161,9 +162,9 @@ const names: Record<string, string> = { "u:a": "A", "u:b": "B", "u:s": "S" };
 const name = (id: string) => names[id] ?? id;
 
 describe("the log line of every event variant", () => {
-  it("covers all 114 variants", () => {
+  it("covers all 115 variants", () => {
     const tags = new Set(cases.map(([e]) => (typeof e === "string" ? e : Object.keys(e)[0])));
-    expect(tags.size).toBe(114);
+    expect(tags.size).toBe(115);
   });
 
   it.each(cases)("%j", (event, line) => {

@@ -8,7 +8,7 @@ Open **Field reference** to search all 20 supplied JSON files. The reference inc
 
 ## What happens during play
 
-All 37 Land Game switches are enabled in new games. The engine handles setup and stacking, initiative, weather, movement costs, zones of control, reactions, reserves, sealed fire and assault orders, morale, losses, prisoners, reinforcements and withdrawals. Supply units pay for fuel and ammunition. Other systems include breakdowns, towing, repairs, minefields, fortifications, patrols, raids and fleet bombardment.
+All 39 Land Game switches are enabled in new games. The engine handles setup and stacking, initiative, weather, movement costs, zones of control, reactions, reserves, sealed fire and assault orders, morale, losses, prisoners, reinforcements and withdrawals. Supply units pay for fuel and ammunition. Other systems include breakdowns, towing, repairs, minefields, fortifications, patrols, raids and fleet bombardment.
 
 The separate **Air Game (§§33–47) and Logistics Game (§§48–58) are absent when using the Land game setting**. Aircraft records do not create playable sorties. Abstract convoys and motorisation replace detailed transport. Water, stores, production charts and supply dumps are absent. Artillery with a vulnerability of 6 or more and emplaced guns can fire at a ship in their hex, and the *San Giorgio* at one in its hex or across a sea hexside (§30.35, §30.39). Escaped prisoners walk eight movement points towards friends in the truck convoy phase and lose 10% in a stage without water (§28.24). In combined campaigns they return as untrained infantry after four game-turns.
 

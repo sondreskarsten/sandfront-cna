@@ -3619,7 +3619,7 @@
    "id": "A1622",
    "sheet": "A",
    "terrain": "gravel",
-   "settlement": "village",
+   "settlement": "bir",
    "coastal": false
   },
   {
@@ -4102,7 +4102,7 @@
    "id": "A1825",
    "sheet": "A",
    "terrain": "gravel",
-   "settlement": "village",
+   "settlement": "bir",
    "coastal": false
   },
   {
@@ -14623,7 +14623,7 @@
    "id": "B3406",
    "sheet": "B",
    "terrain": "clear",
-   "settlement": "village",
+   "settlement": "bir",
    "coastal": false
   },
   {
@@ -16590,7 +16590,7 @@
    "id": "B4223",
    "sheet": "B",
    "terrain": "rough",
-   "settlement": "village",
+   "settlement": "bir",
    "coastal": false
   },
   {
@@ -20881,7 +20881,7 @@
    "id": "C0130",
    "sheet": "C",
    "terrain": "salt-marsh",
-   "settlement": null,
+   "settlement": "oasis",
    "coastal": false
   },
   {
@@ -21133,7 +21133,7 @@
    "id": "C0233",
    "sheet": "C",
    "terrain": "salt-marsh",
-   "settlement": null,
+   "settlement": "oasis",
    "coastal": false
   },
   {
@@ -22183,7 +22183,7 @@
    "id": "C0718",
    "sheet": "C",
    "terrain": "clear",
-   "settlement": null,
+   "settlement": "oasis",
    "coastal": false
   },
   {
@@ -22372,7 +22372,7 @@
    "id": "C0812",
    "sheet": "C",
    "terrain": "clear",
-   "settlement": "village",
+   "settlement": "bir",
    "coastal": false
   },
   {
@@ -22407,7 +22407,7 @@
    "id": "C0817",
    "sheet": "C",
    "terrain": "salt-marsh",
-   "settlement": "oasis",
+   "settlement": null,
    "coastal": false
   },
   {
@@ -22645,14 +22645,14 @@
    "id": "C0918",
    "sheet": "C",
    "terrain": "salt-marsh",
-   "settlement": "oasis",
+   "settlement": null,
    "coastal": false
   },
   {
    "id": "C0919",
    "sheet": "C",
    "terrain": "clear",
-   "settlement": null,
+   "settlement": "oasis",
    "coastal": false
   },
   {
@@ -27510,7 +27510,7 @@
    "id": "C3020",
    "sheet": "C",
    "terrain": "clear",
-   "settlement": "village",
+   "settlement": "bir",
    "coastal": false
   },
   {
@@ -27573,7 +27573,7 @@
    "id": "C3029",
    "sheet": "C",
    "terrain": "clear",
-   "settlement": "village",
+   "settlement": "bir",
    "coastal": false
   },
   {
@@ -28966,7 +28966,7 @@
    "id": "C3630",
    "sheet": "C",
    "terrain": "clear",
-   "settlement": "village",
+   "settlement": "bir",
    "coastal": false
   },
   {
@@ -29925,7 +29925,7 @@
    "id": "C4102",
    "sheet": "C",
    "terrain": "clear",
-   "settlement": "village",
+   "settlement": "bir",
    "coastal": false
   },
   {
@@ -30611,7 +30611,7 @@
    "id": "C4419",
    "sheet": "C",
    "terrain": "clear",
-   "settlement": "bir",
+   "settlement": null,
    "coastal": false
   },
   {
@@ -33446,7 +33446,7 @@
    "id": "D1008",
    "sheet": "D",
    "terrain": "clear",
-   "settlement": "village",
+   "settlement": null,
    "coastal": false
   },
   {
@@ -33684,7 +33684,7 @@
    "id": "D1109",
    "sheet": "D",
    "terrain": "clear",
-   "settlement": null,
+   "settlement": "village",
    "coastal": false
   },
   {
@@ -37646,7 +37646,7 @@
    "id": "D2814",
    "sheet": "D",
    "terrain": "clear",
-   "settlement": "village",
+   "settlement": "bir",
    "coastal": false
   },
   {
@@ -37800,7 +37800,7 @@
    "id": "D2903",
    "sheet": "D",
    "terrain": "clear",
-   "settlement": "village",
+   "settlement": "bir",
    "coastal": false
   },
   {
@@ -37842,7 +37842,7 @@
    "id": "D2909",
    "sheet": "D",
    "terrain": "clear",
-   "settlement": "village",
+   "settlement": "bir",
    "coastal": false
   },
   {
@@ -38115,7 +38115,7 @@
    "id": "D3015",
    "sheet": "D",
    "terrain": "rough",
-   "settlement": "village",
+   "settlement": "bir",
    "coastal": false
   },
   {
@@ -45759,7 +45759,7 @@
    "id": "E2520",
    "sheet": "E",
    "terrain": "clear",
-   "settlement": "village",
+   "settlement": "bir",
    "coastal": false
   },
   {

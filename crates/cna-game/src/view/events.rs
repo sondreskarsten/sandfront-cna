@@ -298,6 +298,7 @@ fn seen(state: &GameState, event: &Event) -> Seen {
         // the Axis, who struck, sees what it did; the count left is not in it.
         | E::FleetStruck { .. }
         | E::HarbourDamaged { .. }
+        | E::LossesDue { .. }
         | E::ChariotRaid { .. }
         | E::ShipRepaired { .. }
         | E::MovedOffMap { .. }

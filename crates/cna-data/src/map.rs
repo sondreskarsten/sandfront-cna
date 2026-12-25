@@ -1027,10 +1027,27 @@ mod tests {
     #[test]
     fn every_place_hex_exists() {
         let m = map();
-        assert_eq!(m.places().count(), 51);
+        assert_eq!(m.places().count(), 152);
         for p in m.places() {
             assert!(m.hex(&p.hex).is_some(), "{}: {}", p.id, p.hex);
         }
+    }
+
+    #[test]
+    fn birs_and_oases_stand_where_the_sheets_print_them_52_11() {
+        let m = map();
+        let of = |kind| -> Vec<String> { m.hexes().filter(|h| h.settlement == Some(kind)).map(|h| h.id.to_string()).collect() };
+        let mut birs = of(Settlement::Bir);
+        birs.sort();
+        assert_eq!(birs, [
+            "A1622", "A1825", "B3406", "B4223", "C0812", "C3020", "C3029", "C3419", "C3630", "C4102", "C4108", "D2814",
+            "D2903", "D2909", "D3015", "E2520",
+        ]);
+        let mut oases = of(Settlement::Oasis);
+        oases.sort();
+        assert_eq!(oases, ["B0513", "C0127", "C0130", "C0224", "C0233", "C0716", "C0718", "C0919"]);
+        assert_eq!(m.place("qara").unwrap().hex, HexId::parse("D1109").unwrap());
+        assert_eq!(m.hex(&HexId::parse("C4419").unwrap()).unwrap().settlement, None);
     }
 
     #[test]

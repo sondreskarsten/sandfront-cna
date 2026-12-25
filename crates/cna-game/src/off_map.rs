@@ -114,6 +114,13 @@ impl GameState {
             && pieces
                 .iter()
                 .all(|id| self.pieces.get(id).is_some_and(|p| p.kind == PieceKind::Workshop));
+        // Ground support units move with the lorries (35.12).
+        let squadrons = squadrons
+            || self.clock.phase == Phase::TruckConvoy
+                && self.phasing() == Some(player)
+                && pieces
+                    .iter()
+                    .all(|id| self.pieces.get(id).is_some_and(|p| p.kind == PieceKind::GroundSupport));
         if !squadrons
             && (self.clock.phase != Phase::MovementCombat
                 || self.clock.segment != Some(Segment::Movement))

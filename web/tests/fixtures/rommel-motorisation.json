@@ -47,7 +47,8 @@
     "captured_wrecks": true,
     "blind_barrage": true,
     "setup_stacking": true,
-    "harbour_choices": true
+    "harbour_choices": true,
+    "loss_choices": true
   },
   "clock": {
     "game_turn": 26,

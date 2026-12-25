@@ -57,7 +57,8 @@ impl GameState {
                 // A raider on the map may react (27.36). One moved in secret
                 // is not asked, or the mover would learn of it (27.31).
                 let raiding = p.kind == PieceKind::Raider && !p.hidden;
-                if (!self.is_combatant(p) && !commanding && !raiding && p.kind != PieceKind::Hq)
+                let servicing = p.kind == PieceKind::GroundSupport;
+                if (!self.is_combatant(p) && !commanding && !raiding && !servicing && p.kind != PieceKind::Hq)
                     || !self.mobility(data, p).motorised()
                     || (p.cohesion.collapsed(&self.ruleset) || (self.support.pasta.contains(&p.id) && p.cohesion.level <= -10))
                     || p.contact

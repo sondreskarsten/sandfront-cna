@@ -17,6 +17,15 @@ test('every Conflict or Missing row of the audit has a disposition',()=>{
   assert.deepEqual(rows.sort(),listed.map(key).sort())
 })
 
+test('an open row says why the print does not settle it',()=>{
+  for(const r of listed)if(r.disposition==='open')assert.match(r.note,/^The print /,key(r))
+})
+
+test('the coverage list of the land engine is the same in both places',()=>{
+  const list=readFileSync(at('../NOT_SIMULATED.md'),'utf8')
+  assert.ok(readFileSync(at('../land/NOT_SIMULATED.md'),'utf8').endsWith(list))
+})
+
 test('a disposition is one of four, and a rule fault names its case',()=>{
   for(const r of listed){
     assert.ok(['open','fixed','not a fault','outside'].includes(r.disposition),key(r))

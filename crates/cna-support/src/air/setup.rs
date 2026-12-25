@@ -339,7 +339,9 @@ impl<'a> Run<'a> {
     pub fn create_air(&mut self) -> Res<Air> {
         let start = self.clock();
         let axis = self.opening(Side::Axis)?;
-        Ok(Air { start, axis, cw: self.opening(Side::Cw)?, ..Air::default() })
+        let mut air = Air { start, axis, cw: self.opening(Side::Cw)?, ..Air::default() };
+        self.set_up_crews(&mut air);
+        Ok(air)
     }
 
     /// §34.8. The aircraft and pilots due this game-turn.

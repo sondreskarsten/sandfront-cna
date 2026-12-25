@@ -559,12 +559,53 @@ impl<'a> Run<'a> {
         by_priority(list)
     }
 
+    /// §§40.32–40.34. With every counter down, each squadron ordered to
+    /// scramble takes off at one enemy hex in reach or stays on the ground.
+    fn scramble_orders(&self, air: &Air) -> Res<Vec<Order>> {
+        let a = air.wing(self.side);
+        let enemy = &air.wing(self.side.other()).orders;
+        let mut out = vec![];
+        for o in air.scrambles(self.side) {
+            let q = &a.squadrons[a.at(&o.id)?];
+            let over: Vec<&crate::fleet::Flight> = enemy.iter().filter(|e| e.night == o.night && e.mission != "scramble").collect();
+            let reach = loadout(q, "scramble", 0., o.night).map_or(0., |f| f.range.min(15.));
+            for h in crate::data::unique(over.iter().map(|e| e.h.clone()).filter(|h| battlefield(h) == battlefield(&q.base))) {
+                let guarded: Vec<&str> = over.iter().filter(|e| e.h != h && battlefield(&e.h) && matches!(e.mission.as_str(), "cap" | "escort"))
+                    .map(|e| e.h.as_str()).collect();
+                let way = detour(&q.base, &h, &guarded);
+                if way > reach || battlefield(&h) && self.storm(&h) {
+                    continue;
+                }
+                let (id, to) = (o.id.clone(), h.clone());
+                out.push(Order::new(format!("scramble.{id}.{h}"), format!("{id} · scramble to {h}"),
+                    format!("{} {} · {} hexes (§40.4){}", num(o.count), q.label(), num(way), if o.h == h { " · chosen" } else { "" }), move |r, air| {
+                    let list = &mut air.wing_mut(r.side).orders;
+                    list.iter_mut().find(|o| o.id == id && o.mission == "scramble").ok_or("No scramble order.")?.h = to;
+                    Ok(())
+                }).hex(&h).section("Scramble"));
+            }
+            let id = o.id.clone();
+            out.push(Order::new(format!("scramble.{id}.stay"), format!("{id} · stay on the ground"),
+                "Keeps its fuel and stays ready (§40.32)", move |r, air| {
+                let a = air.wing_mut(r.side);
+                let i = a.orders.iter().position(|o| o.id == id && o.mission == "scramble").ok_or("No scramble order.")?;
+                let count = a.orders.remove(i).count;
+                a.squad_mut(&id)?.flying -= count;
+                Ok(())
+            }).section("Scramble"));
+        }
+        Ok(by_priority(out))
+    }
+
     pub fn air_orders(&self, air: &Air) -> Res<Vec<Order>> {
         if self.w.phase == "works" {
             return self.project_orders(air);
         }
         if self.w.phase == "air-plan" {
             return Ok(self.assign_orders(air));
+        }
+        if self.w.phase == "scramble" {
+            return self.scramble_orders(air);
         }
         let strategic = self.w.phase == "strategic-air";
         if !strategic && self.w.phase != "air" {

@@ -2355,9 +2355,9 @@ mod tests {
             .cloned()
     }
 
-    /// The KRRC and RTR assault the Libyan anti-tank company at C4020,
-    /// on `seed`'s dice, with captured equipment on or off.
-    fn assault_the_anti_tank_coy(data: &Data, seed: u64, captured: bool) -> Vec<Event> {
+    /// The KRRC and RTR sent at the Libyan anti-tank company at C4020, on
+    /// `seed`'s dice, with captured equipment on or off.
+    fn at_the_anti_tank_coy(data: &Data, seed: u64, captured: bool) -> GameState {
         let mut state = with_tanks(data);
         state.modules.captured_equipment = captured;
         state.rng = crate::rng::GameRng::new(seed);
@@ -2399,6 +2399,10 @@ mod tests {
             )
             .unwrap();
         state
+    }
+
+    fn assault_the_anti_tank_coy(data: &Data, seed: u64, captured: bool) -> Vec<Event> {
+        at_the_anti_tank_coy(data, seed, captured)
             .apply(
                 data,
                 Side::Cw,
@@ -2407,6 +2411,60 @@ mod tests {
                 },
             )
             .unwrap()
+    }
+
+    #[test]
+    fn the_loser_picks_its_losses_once_the_dice_are_read_15_83() {
+        use crate::combat::choice::Take;
+        let data = graziani();
+        let order = Order::Assault { target: hex("C4020") };
+        let mut picked = 0;
+        for seed in 0..40 {
+            let mut plain = at_the_anti_tank_coy(&data, seed, false);
+            let mut asked = plain.clone();
+            asked.modules.loss_choices = true;
+            let usual = plain.apply(&data, Side::Cw, order.clone()).unwrap();
+            let before = asked.clone();
+            let mut events = asked.apply(&data, Side::Cw, order.clone()).unwrap();
+            while let Some(Pending::Losses { ask, .. }) = asked.pending.clone() {
+                assert_eq!(events, [Event::LossesDue { side: ask.side, points: ask.needed }]);
+                assert_eq!((&asked.pieces, &asked.rng), (&before.pieces, &before.rng));
+                let aliases = crate::view::Aliases::new([1; 32]);
+                let see = |side| crate::view::view_for(&asked, &data, &aliases, Some(side), false).unwrap()["pending"]["losses"].clone();
+                assert!(see(ask.side)["ask"]["options"].is_array() && see(ask.side).get("held").is_none());
+                assert!(see(ask.side.other())["ask"].get("options").is_none());
+                let saved = GameState::from_json(&asked.to_json().unwrap(), &data).unwrap();
+                assert_eq!(saved.pending, asked.pending);
+                if ask.side == Side::Cw
+                    && let Some(o) = ask.options.iter().find(|o| o.piece == pid("unit:cw:1-krrc") && o.points * o.rate >= ask.needed)
+                {
+                    let mut own = asked.clone();
+                    let toe = |s: &GameState, id: &str| s.pieces[&pid(id)].toe;
+                    let was = (toe(&own, "unit:cw:1-krrc"), toe(&own, "unit:cw:1-rtr"));
+                    let points = ask.needed.div_ceil(o.rate);
+                    let few = vec![Take { points: points - 1, ..o.clone() }];
+                    assert_eq!(own.apply(&data, Side::Cw, Order::TakeLosses { losses: few }).unwrap_err().case, "15.83");
+                    let wrong = own.apply(&data, Side::Cw, order.clone()).unwrap_err();
+                    assert_eq!(wrong.case, "15.83");
+                    let got = own.apply(&data, Side::Cw, Order::TakeLosses { losses: vec![Take { points, ..o.clone() }] }).unwrap();
+                    if own.pending.is_none() {
+                        assert_eq!((toe(&own, "unit:cw:1-krrc"), toe(&own, "unit:cw:1-rtr")), (was.0 - points, was.1));
+                        let dice = |events: &[Event]| match find_assault(events) {
+                            Some(Event::Assault { attacker, defender, .. }) => (attacker.reading, defender.reading),
+                            _ => unreachable!(),
+                        };
+                        assert_eq!(dice(&got), dice(&usual));
+                        picked += 1;
+                    }
+                }
+                events = asked.apply(&data, ask.side, Order::Pass).unwrap();
+            }
+            assert_eq!(events, usual, "a pass takes the engine's pick");
+            asked.log.clone_from(&plain.log);
+            asked.modules = plain.modules;
+            assert!(asked == plain, "seed {seed}");
+        }
+        assert!(picked > 0);
     }
 
     #[test]

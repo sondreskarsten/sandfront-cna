@@ -300,11 +300,17 @@ impl GameState {
                 ensure!(e.hex.as_ref().is_some_and(|h|data.map.hex(h).is_some()), "bad works hex");
                 continue
             }
+            if e.kind=="ground-support" {
+                ensure!(e.side.is_some() && e.cpa.is_some_and(|c|matches!(c,20|25|30)) && e.piece.as_ref().is_some_and(|id|id.unit().is_some()
+                    && self.pieces.get(id).is_none_or(|p|p.kind==PieceKind::GroundSupport)),"bad ground support unit");
+                ensure!(e.hex.as_ref().is_some_and(|h|data.map.hex(h).is_some()) || matches!(e.weapon.as_deref(),Some("Tripoli"|"Tunisia")),"bad ground support place");
+                continue
+            }
             // A unit that left with the stage (20.8) still gets the point
             // its sixth stage of training earned (17.34).
             let schooled=matches!(e.kind.as_str(),"morale"|"release-training");
             ensure!(e.piece.as_ref().is_some_and(|id|self.pieces.contains_key(id) || schooled && self.withdrawn.contains_key(id)), "bad campaign target");
-            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"raider-enter"|"intercept"|"raider-back"|"lose-raider"|"weapon"|"ship"|"replacement"|"anti-tank-guns"|"motorise"|"airlift"|"airdrop"|"sealift"|"land-commandos"|"return-commandos"|"divert"|"must-leave"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"|"wreck"),"unknown effect");
+            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"raider-enter"|"intercept"|"raider-back"|"lose-raider"|"weapon"|"ship"|"replacement"|"anti-tank-guns"|"motorise"|"airlift"|"airdrop"|"sealift"|"land-commandos"|"return-commandos"|"divert"|"must-leave"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"|"wreck"|"drive-ground-support"|"dismiss-ground-support"),"unknown effect");
         }
         let mut events=Vec::new();
         for e in effects {
@@ -339,6 +345,25 @@ impl GameState {
                 }
             }
             let id=e.piece.unwrap();
+            if e.kind=="ground-support" {
+                use cna_data::scenario::OffMapBox;
+                let at=match e.hex {
+                    Some(h)=>Location::Hex(h),
+                    None=>Location::Box(if e.weapon.as_deref()==Some("Tripoli") {OffMapBox::Tripoli} else {OffMapBox::Tunisia}),
+                };
+                self.place_ground_support(&id,e.side.unwrap(),e.cpa.unwrap() as i32,at);
+                continue
+            }
+            if matches!(e.kind.as_str(),"drive-ground-support"|"dismiss-ground-support") {
+                ensure!(self.pieces[&id].kind==PieceKind::GroundSupport,"Not a ground support unit");
+                if e.kind=="dismiss-ground-support" {
+                    self.pieces.remove(&id);
+                    continue
+                }
+                let Some(h)=e.hex else {anyhow::bail!("No goal for the ground support unit")};
+                events.extend(self.drive_ground_support(data,&id,&h).map_err(|e|anyhow::anyhow!(e.reason))?);
+                continue
+            }
             if e.kind=="ship" {
                 self.damage_ship(data,&id,e.amount);
                 continue

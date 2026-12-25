@@ -121,11 +121,6 @@
       "C4120": 12
     }
   },
-  "guards": {
-    "axis": {
-      "C4120": 3
-    }
-  },
   "fleet": {
     "ship:cw:airedale": {
       "at_sea": 0,
@@ -7070,6 +7065,81 @@
       "cp_enemy_half": 0.0,
       "cohesion": {
         "level": 0,
+        "dp_tally": 0
+      },
+      "contact": false,
+      "engaged": false
+    },
+    "unit:it:guard-1": {
+      "id": "unit:it:guard-1",
+      "side": "axis",
+      "kind": "combat",
+      "nation": "it",
+      "id_code": null,
+      "parent": null,
+      "toe": 1,
+      "cpa": "10",
+      "morale": -2,
+      "status": null,
+      "equivalent": null,
+      "guard": "unit:it:ix-libyan-bn",
+      "location": {
+        "hex": "C4120"
+      },
+      "cp_spent": 8.0,
+      "cp_enemy_half": 0.0,
+      "cohesion": {
+        "level": 3,
+        "dp_tally": 0
+      },
+      "contact": false,
+      "engaged": false
+    },
+    "unit:it:guard-2": {
+      "id": "unit:it:guard-2",
+      "side": "axis",
+      "kind": "combat",
+      "nation": "it",
+      "id_code": null,
+      "parent": null,
+      "toe": 1,
+      "cpa": "10",
+      "morale": -2,
+      "status": null,
+      "equivalent": null,
+      "guard": "unit:it:ix-libyan-bn",
+      "location": {
+        "hex": "C4120"
+      },
+      "cp_spent": 8.0,
+      "cp_enemy_half": 0.0,
+      "cohesion": {
+        "level": 3,
+        "dp_tally": 0
+      },
+      "contact": false,
+      "engaged": false
+    },
+    "unit:it:guard-3": {
+      "id": "unit:it:guard-3",
+      "side": "axis",
+      "kind": "combat",
+      "nation": "it",
+      "id_code": null,
+      "parent": null,
+      "toe": 1,
+      "cpa": "10",
+      "morale": -2,
+      "status": null,
+      "equivalent": null,
+      "guard": "unit:it:ix-libyan-bn",
+      "location": {
+        "hex": "C4120"
+      },
+      "cp_spent": 8.0,
+      "cp_enemy_half": 0.0,
+      "cohesion": {
+        "level": 3,
         "dp_tally": 0
       },
       "contact": false,

@@ -297,7 +297,7 @@
         if(++asked>5 || offered>=2) break;
         const ids=[p.id];
         const options=reach(ids,purpose);
-        const ranked=[];
+        const ranked=[], alone=react && p.kind==='ground-support' && !mine.some(x=>x.kind==='combat' && at(x)===h);
         for(const r of options){
           const due=leaving[p.id] && !react && !withdraw;
           if(!r.path.length || r.hex===h || friendly.has(r.hex) && !(due && rear.includes(r.hex))) continue;
@@ -306,7 +306,7 @@
           if(due){ranked.push({r,rating:20+nearest(h,rear)-nearest(r.hex,rear)-r.dp*3});continue}
           const progress=scored(h)-scored(r.hex);
           const near=contact(r.hex);
-          const rating=withdraw ? near*2-r.dp-r.cp/10 :
+          const rating=withdraw || alone ? near*2-r.dp-r.cp/10 :
             progress*2+(contact(h)-near)*0.65+(goals.includes(r.hex)?7:0)+
             (near===1?1:0)-r.dp*3-r.cp/12-(r.may_be_interrupted?1:0);
           ranked.push({r,rating});
@@ -318,7 +318,7 @@
           if((react || withdraw) && r.fuel && !valid(order)) continue;
           const desc=name(p.id)+' '+h+' → '+r.hex+' '+r.cp+' CP'+(r.dp?' +'+r.dp+' DP':'')+
             (r.fuel?' '+r.fuel+' fuel':'')+(r.ends_in_zoc?' ZOC':'')+(r.may_be_interrupted?' interruptible':'');
-          add(purpose+'-'+asked+'-'+r.hex,desc,order,auto && rating>0 && (contact(h)>1 || leaving[p.id]) ? 4+rating/100 : -2);
+          add(purpose+'-'+asked+'-'+r.hex,desc,order,alone ? 5 : auto && rating>0 && (contact(h)>1 || leaving[p.id]) ? 4+rating/100 : -2);
           if(++shown===3) break;
         }
         if(shown) offered++;
@@ -425,6 +425,27 @@
       add('damage-weakest','Damage '+words(weakest()),{'spread-harbour-damage':{hits:weakest()}});
       for(const [id] of Object.entries(guns).filter(([,n])=>n>=points).slice(0,6))
         add('damage-'+id,'Damage '+words({[id]:points}),{'spread-harbour-damage':{hits:{[id]:points}}});
+    }
+    else if(pending?.losses?.ask?.options){
+      const {options,limits,needed,usual,halftracks}=pending.losses.ask;
+      const words=losses=>list(losses.map(t=>t.points+' '+(t.weapon||'TOE')+' of '+name(t.piece)));
+      // The points of one unit first, then the usual pick.
+      const from=first=>{
+        const left={...limits}, losses=[]; let owed=needed, tracks=halftracks?.[0]??Infinity;
+        const rest=options.map((t,i)=>({...t,i})).sort((a,b)=>(b.piece===first)-(a.piece===first)||b.rate-a.rate);
+        for(const {i,...t} of rest){
+          const track=halftracks?.[1].includes(i);
+          const n=Math.min(t.points,left[t.piece],Math.ceil(owed/t.rate),track?tracks:Infinity);
+          if(owed<=0||n<=0) continue;
+          losses.push({...t,points:n});left[t.piece]-=n;owed-=n*t.rate;if(track) tracks-=n;
+        }
+        return owed>0?null:losses;
+      };
+      add('losses-usual','Lose '+words(usual),'pass',4);
+      for(const id of [...new Set(options.map(t=>t.piece))].slice(0,8)){
+        const losses=from(id);
+        if(losses) add('losses-'+id,'Lose '+words(losses),{'take-losses':{losses}});
+      }
     }
     else if(pending?.['patrol-report'] && v.patrol_question){
       const {units,least,dummy_names}=v.patrol_question;

@@ -40,6 +40,7 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
             && a.island().fold(0., |n, b| n + b.aa.num()) == guns, "Invalid Malta air defence")?;
     }
     let mut ids: HashSet<&str> = HashSet::new();
+    let mut crews: HashSet<&String> = HashSet::new();
     for q in &a.squadrons {
         let nation = if cw { q.nation == "cw" } else { q.nation == "de" || q.nation == "it" };
         let ok = !q.missing && !ids.contains(q.id.as_str()) && numbered(&q.id, if cw { 'C' } else { 'A' }) && quantity(q.model)
@@ -48,6 +49,7 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
             && [q.arm_debt, q.strategic, q.tactical].into_iter().all(quantity)
             && [q.ready, q.flying, q.fuelled, q.armed].into_iter().all(|n| quantity(n) && n <= q.qty)
             && q.flown.get().is_none_or(|&n| quantity(n) && n <= 24.)
+            && q.crew.get().is_none_or(|c| c.starts_with("unit:") && crews.insert(c)) && q.crew_lost.get().is_none_or(|&n| quantity(n))
             && q.away.get().is_none_or(|&n| quantity(n) && n + q.flying <= q.qty)
             && q.prize.get().is_none_or(|&n| quantity(n)) && q.make.get().is_none_or(|m| if cw { m == "de" || m == "it" } else { m == "cw" });
         ensure(ok, format!("Invalid squadron {}", q.id))?;

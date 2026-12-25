@@ -84,6 +84,8 @@ pub struct Piece {
     pub attached_to: Option<String>,
     #[serde(default)]
     pub parent: Option<String>,
+    #[serde(default)]
+    guard: Option<String>,
     #[serde(default, deserialize_with = "or_default")]
     pub shell: bool,
     #[serde(default, deserialize_with = "or_default")]
@@ -145,6 +147,10 @@ impl Piece {
             _ => None,
         }
     }
+    /// Whether the counter is off the board, eliminated.
+    pub fn lost(&self) -> bool {
+        matches!(self.location, None | Some(Place::Other(_)))
+    }
     /// The supply dump of the off-map box it stands in (8.88).
     pub fn depot(&self) -> Option<&'static str> {
         match &self.location {
@@ -188,6 +194,10 @@ impl Piece {
     pub fn leads_through_mines(&self) -> bool {
         let flails = self.weapons.iter().filter(|w| w.weapon == "Scorpion").fold(0., |n, w| n + w.points);
         self.face.engineer && self.equivalent != "company" || flails >= 6.
+    }
+    /// A prisoners' guard, whose stores are given with the prisoners' (51.17).
+    pub fn is_guard(&self) -> bool {
+        self.guard.is_some()
     }
     pub fn stores_need(&self) -> f64 {
         if self.kind == "hq" || self.face.crew { 1. } else { 4. * self.toe }
@@ -527,7 +537,7 @@ impl View {
     /// The stacks on the map and the units in the Tripoli and Tunisia boxes.
     pub fn messes(&self, side: Side) -> Dict<Vec<&Piece>> {
         let mut out = self.stacks(side);
-        for p in self.pieces.values().filter(|p| p.side == side) {
+        for p in self.pieces.values().filter(|p| p.side == side ) {
             if let Some(h) = p.depot() {
                 match out.get_mut(h) {
                     Some(list) => list.push(p),

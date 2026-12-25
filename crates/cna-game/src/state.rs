@@ -108,6 +108,12 @@ pub enum Pending {
         pieces: Vec<PieceId>,
         report: Box<crate::patrol::PatrolReport>,
     },
+    /// The losing player chooses the TOE points that absorb the damage
+    /// (14.43, 15.83d); the order that did it waits, unplayed, in `held`.
+    Losses {
+        ask: Box<crate::combat::choice::Ask>,
+        held: Box<crate::combat::choice::Held>,
+    },
 }
 
 impl Pending {
@@ -123,6 +129,7 @@ impl Pending {
             | Pending::PatrolLoss { side, .. }
             | Pending::ForcedRetreat { side, .. } => *side,
             Pending::Sealed { waiting, .. } => waiting[0],
+            Pending::Losses { ask, .. } => ask.side,
         }
     }
 }
@@ -317,14 +324,20 @@ pub struct Modules {
     /// 32.74). Off, the engine strikes when it may and lays the damage.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub harbour_choices: bool,
+    /// The losing player picks the points that absorb damage once the
+    /// dice are read (14.43, 15.83d). Off, its standing loss order and the
+    /// engine do.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub loss_choices: bool,
 }
 
 impl Modules {
-    /// Every module on but the Axis's choices over the harbour: a script
-    /// that passes through phase E is not stopped there.
+    /// Every module on but the choices over the harbour and over losses: a
+    /// script that passes through is not stopped there.
     #[cfg(test)]
     pub(crate) const UNASKED: Modules = Modules {
         harbour_choices: false,
+        loss_choices: false,
         ..Modules::ALL
     };
 
@@ -368,6 +381,7 @@ impl Modules {
         blind_barrage: true,
         setup_stacking: true,
         harbour_choices: true,
+        loss_choices: true,
     };
 
     pub(crate) fn is_default(&self) -> bool {
@@ -679,6 +693,9 @@ pub struct GameState {
     #[serde(skip)]
     pub(crate) hex_index: crate::occupancy::HexIndex,
     pub pending: Option<Pending>,
+    /// The loser's choices the current order is played with; never saved.
+    #[serde(skip)]
+    pub(crate) losses: crate::combat::choice::Desk,
     /// Movement segments completed in the current phase G (8.2x).
     #[serde(default)]
     pub cycle: u8,
@@ -768,6 +785,7 @@ impl GameState {
             transport_out: Vec::new(),
             voluntary: BTreeMap::new(),
             withdrawal_picks: BTreeMap::new(),
+            losses: Default::default(),
             initiative: None,
             rommel_recalled: false,
             rommel_raids: 0,
@@ -893,6 +911,60 @@ impl GameState {
         player: Side,
         order: Order,
     ) -> Result<Vec<Event>, Illegal> {
+        let answered = self.answer_losses(player, &order)?;
+        let choosing = answered.is_some();
+        let held = answered.unwrap_or_else(|| crate::combat::choice::Held {
+            player,
+            order: order.clone(),
+            pending: None,
+            answers: Vec::new(),
+        });
+        let asked = choosing.then(|| std::mem::replace(&mut self.pending, held.pending.clone()));
+        let before = self.losses_may_follow().then(|| Box::new(self.clone()));
+        self.losses = crate::combat::choice::Desk {
+            on: before.is_some(),
+            answers: held.answers.clone().into(),
+            ask: None,
+        };
+        let played = self.play(data, held.player, held.order.clone());
+        let ask = std::mem::take(&mut self.losses).ask;
+        let events = match (played, ask, before) {
+            (Err(e), ..) => {
+                if let Some(pending) = asked {
+                    self.pending = pending;
+                }
+                return Err(e);
+            }
+            (Ok(_), Some(ask), Some(before)) => {
+                *self = *before;
+                let pending = self.pending.take();
+                let events = vec![ask.event()];
+                self.pending = Some(Pending::Losses {
+                    ask: Box::new(ask),
+                    held: Box::new(crate::combat::choice::Held { pending, ..held }),
+                });
+                events
+            }
+            (Ok(events), ..) => events,
+        };
+        self.log.push(LoggedOrder { player, order });
+        Ok(events)
+    }
+
+    /// The order a pending choice of losses holds back, and its player.
+    pub fn held_order(&self) -> Option<(Side, &Order)> {
+        match &self.pending {
+            Some(Pending::Losses { held, .. }) => Some((held.player, &held.order)),
+            _ => None,
+        }
+    }
+
+    fn play(
+        &mut self,
+        data: &Data,
+        player: Side,
+        order: Order,
+    ) -> Result<Vec<Event>, Illegal> {
         self.check(data).expect("the Data is this game's");
         if self.command.as_ref().is_some_and(|c| !c.queue.is_empty()) {
             return Err(Illegal::new("48.0", "Finish the current campaign window first."));
@@ -962,7 +1034,6 @@ impl GameState {
         self.drop_orphan_dummy_tanks(&mut events);
         self.tighten_limits(data, turn, &mut events);
         self.pace_all(data);
-        self.log.push(LoggedOrder { player, order });
         if self.combined && !self.is_over() && !matches!(self.pending, Some(Pending::SetUp { .. })) {
             let actor = self.to_act();
             self.command.as_mut().expect("validated combined game")
@@ -1012,6 +1083,10 @@ impl GameState {
             Pending::PatrolLoss { side, .. } => Illegal::new(
                 "16.34",
                 format!("{side} takes the loss of a patrol: only TakePatrolLoss or Pass"),
+            ),
+            Pending::Losses { ask, .. } => Illegal::new(
+                "15.83",
+                format!("{} loses {} points: only TakeLosses or Pass", ask.side, ask.needed),
             ),
         })
     }
@@ -1093,6 +1168,10 @@ impl GameState {
             }
             (None, Order::TakePatrolLoss { .. }) => {
                 Err(Illegal::new("16.34", "no patrol loss waits to be taken"))
+            }
+            (Some(Pending::Losses { .. }), _) => Err(self.pending_refusal().expect("pending")),
+            (_, Order::TakeLosses { .. }) => {
+                Err(Illegal::new("15.83", "no losses wait to be chosen"))
             }
             (None, Order::StrikeFleet) => Err(Illegal::new("32.73", "no strike at the fleet is offered")),
             (None, Order::SpreadHarbourDamage { .. }) => {

@@ -679,7 +679,7 @@ impl GameState {
         if strike {
             self.strike_as_plotted(data, &mut events);
         }
-        if self.pending.is_none() {
+        if self.pending.is_none() && self.clock.phase == crate::clock::Phase::CwFleet {
             self.leave_fleet_phase(data, &mut events);
         }
         Ok(events)
@@ -768,7 +768,9 @@ impl GameState {
             events.push(Event::InPort { ships: back });
         }
         self.repair_ships(events, data, &travelled);
-        self.make_chariot_raid(data, events);
+        if !self.combined {
+            self.make_chariot_raid(data, events);
+        }
         if !self.modules.harbour_choices {
             if self.strike_offered() {
                 self.strike_the_fleet(data, events);

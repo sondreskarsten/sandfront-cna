@@ -453,7 +453,7 @@ mod tests {
         // Their infantry are the Axis's prisoners, marched west under
         // three guards, who keep them from escaping (28.1x, 28.2x).
         assert_eq!(replayed.prisoners[&Side::Axis][&hex("C4120")], 12);
-        assert_eq!(replayed.guards[&Side::Axis][&hex("C4120")], 3);
+        assert_eq!(replayed.guards_at(Side::Axis, &hex("C4120")), 3);
         assert!(replayed.escapees.is_empty() && replayed.escaped.is_empty());
         let report = replayed.over.as_ref().unwrap();
         assert_eq!((report.axis, report.cw), (None, None));

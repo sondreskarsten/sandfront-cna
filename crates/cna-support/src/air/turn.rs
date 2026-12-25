@@ -14,7 +14,7 @@ impl<'a> Run<'a> {
         let mut used: Vec<((String, bool), f64)> = vec![];
         let (own, others): (Vec<usize>, Vec<usize>) = (0..air.wing(side).squadrons.len()).partition(|&i| {
             let a = air.wing(side);
-            a.crewed(&a.squadrons[i])
+            self.crewed(air, a, &a.squadrons[i], &a.squadrons[i].base)
         });
         let mut done: Vec<(usize, [f64; 2])> = vec![];
         for i in own.into_iter().chain(others) {
@@ -33,11 +33,11 @@ impl<'a> Run<'a> {
             }
             let spent = |j: usize| done.iter().find(|d| d.0 == j).map_or([0.; 2], |d| d.1);
             let most = |j: usize| limits(&a.squadrons[j].nation, turn)[1];
-            let foreign = !a.crewed(q);
+            let foreign = !self.crewed(air, a, q, &h);
             let crew = if foreign {
                 (0..a.squadrons.len()).find(|&j| {
                     let c = &a.squadrons[j];
-                    a.crewed(c) && c.qty != 0. && c.base == h && a.station_slot(c) == Some(slot) && spent(j).iter().any(|&n| n < most(j))
+                    self.crewed(air, a, c, &h) && (air.counted() || c.qty != 0. && a.station_slot(c) == Some(slot)) && spent(j).iter().any(|&n| n < most(j))
                 })
             } else {
                 Some(i)
@@ -249,15 +249,59 @@ impl<'a> Run<'a> {
             let used = d.previous + f64::from(u8::from(d.block));
             a.suez.set(crate::fleet::Suez { month: d.month, used, ..Default::default() });
         }
+        if self.w.phase == "air" && self.w.last_side {
+            self.deploy(air);
+            if self.scrambled(air) {
+                air.placed.set(true);
+                return Ok(());
+            }
+        }
         if self.w.last_side {
+            air.placed.clear();
             self.resolve_air(air)?;
-            if self.w.phase == "air" {
+            if self.w.phase != "strategic-air" {
                 for side in SIDES {
                     self.refit(air, side, false)?;
                 }
             }
         }
         Ok(())
+    }
+
+    /// §§34.73, 37.13. One counter for each class of plane over a hex; a
+    /// scramble is still on the ground (§40.3).
+    fn counters(&self, air: &Air, side: Side) -> Res<IndexMap<String, Vec<&'static str>>> {
+        let a = air.wing(side);
+        let mut out: IndexMap<String, Vec<&'static str>> = IndexMap::new();
+        for o in a.orders.iter().filter(|o| o.mission != "scramble") {
+            let q = &a.squadrons[a.at(&o.id)?];
+            let class = match o.mission.as_str() {
+                "cap" | "escort" | "recon" => if q.fighter() { "fighter" } else { "bomber" },
+                m if carries_troops(m) || cargo_mission(m) => "transport",
+                m if q.fighter() && (m.starts_with("strafe") || m == "transfer") => "fighter",
+                _ => "bomber",
+            };
+            let list = out.entry(o.h.clone()).or_default();
+            if !list.contains(&class) {
+                list.push(class);
+            }
+        }
+        for list in out.values_mut() {
+            list.sort_by_key(|c| ["fighter", "bomber", "transport"].iter().position(|x| x == c));
+        }
+        Ok(out)
+    }
+    fn deploy(&mut self, air: &Air) {
+        for side in SIDES {
+            for (h, list) in self.counters(air, side).unwrap_or_default() {
+                self.emit(format!("{h} · {} counters · {} (§37.13)", side_name(side), list.join(", ")));
+            }
+        }
+    }
+    /// Whether planes stand ready to scramble at an enemy over the map.
+    fn scrambled(&self, air: &Air) -> bool {
+        SIDES.iter().any(|&side| air.scrambles(side).next().is_some()
+            && air.wing(side.other()).orders.iter().any(|o| o.mission != "scramble"))
     }
 
     pub fn air_summary(&self, air: &Air) -> Vec<String> {
@@ -278,6 +322,15 @@ impl<'a> Run<'a> {
         }
         if !a.waiting.is_empty() {
             lines.push(format!("{} awaiting a free airfield slot", num(a.waiting.iter().fold(0., |n, w| n + w.qty))));
+        }
+        if phase == "scramble" {
+            for side in SIDES {
+                let list: Vec<String> = self.counters(air, side).unwrap_or_default().iter()
+                    .map(|(h, c)| format!("{h} {}", c.join(", "))).collect();
+                if !list.is_empty() {
+                    lines.push(format!("{} counters · {}", side_name(side), list.join(" · ")));
+                }
+            }
         }
         if phase == "air" && let Some(d) = self.suez(a) {
             lines.push(format!("Crete · {} · {} Suez stages left", if d.block { "Suez duty" } else { "bombing open" }, num(d.required)));

@@ -141,16 +141,21 @@ impl Game {
     pub fn campaign_count(&self) -> Result<usize, JsError> {
         self.0.campaign_count().map_err(js)
     }
+    /// The order held back while its loser chooses, `null` if none.
+    #[wasm_bindgen(js_name = heldOrder)]
+    pub fn held_order(&self) -> Result<String, JsError> {
+        self.0.held_order().map_err(js)
+    }
     #[wasm_bindgen(js_name = campaignRoll)]
     pub fn campaign_roll(&mut self, max: f64) -> Result<f64, JsError> {
         self.0.campaign_roll(max).map_err(js)
     }
     #[wasm_bindgen(js_name = campaignWindow)]
-    pub fn campaign_window(&mut self, start: bool) -> Result<(), JsError> {
+    pub fn campaign_window(&mut self, start: bool) -> Result<String, JsError> {
         self.0.campaign_window(start).map_err(js)
     }
     #[wasm_bindgen(js_name = campaignRecord)]
-    pub fn campaign_record(&mut self, side: &str, order: &str, raid: bool) -> Result<(), JsError> {
+    pub fn campaign_record(&mut self, side: &str, order: &str, raid: bool) -> Result<String, JsError> {
         self.0.campaign_record(side, order, raid).map_err(js)
     }
     #[wasm_bindgen(js_name = campaignSave)]

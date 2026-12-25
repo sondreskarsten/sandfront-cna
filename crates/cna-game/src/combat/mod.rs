@@ -7,6 +7,7 @@
 mod assault;
 mod barrage;
 pub mod cp;
+pub mod choice;
 mod losses;
 pub mod options;
 mod plots;

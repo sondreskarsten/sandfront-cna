@@ -333,9 +333,11 @@ impl GameState {
             .collect();
         for (id, hex) in lone {
             let side = self.pieces[&id].side;
+            // A ground support unit is lost to any combat unit next to it (35.12).
             if side == phasing
                 || self.friendly_combat_in(&hex, side, &[])
                 || self.zoc_at(data, &hex, side) != Zoc::Exerts
+                    && !(self.pieces[&id].kind == PieceKind::GroundSupport && self.enemy_beside(data, &hex, side))
             {
                 continue;
             }

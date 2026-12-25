@@ -1065,3 +1065,79 @@ test('Fighters without ammunition may escort but not strafe, and it is marked in
   finish(c,'axis');finish(c,'cw')
   assert.ok(!c.air.axis.orders.length)
 })
+
+test('§§37.13, 40.32 the counters go down before a scramble is decided, and it may stay on the ground',()=>{
+  const ready=()=>{
+    const c=game(1,undefined,1)
+    air.begin(c)
+    const near=c.air.axis.squadrons.find(q=>{
+      if(SimData.aircraft.aircraft[q.model].class!=='fighter'||!q.ready||!/^[A-E]/.test(q.base))return false
+      c.side='cw';air.act(c,'sector.'+q.base)
+      const reach=ids(c).some(id=>id.includes('.cap.'))
+      c.air.cw.target=null;c.side='axis'
+      return reach
+    })
+    const f=flight(c,near.base,'scramble',o=>o.id.startsWith(near.id+'.'))
+    finish(c,'axis')
+    c.side='cw';air.begin(c)
+    flight(c,near.base,'cap')
+    finish(c,'cw')
+    assert.equal(c.air.placed,true)
+    assert.equal(c.air.axis.orders.length,1)
+    assert.ok(c.logs.some(x=>x.startsWith(near.base+' · Commonwealth counters · fighter')),c.logs.join('\n'))
+    assert.ok(!c.logs.some(x=>x.includes('Axis counters')))
+    c.phase='scramble';c.side='axis';c.lastSide=true
+    air.begin(c)
+    assert.ok(air.summary(c).some(x=>x==='Commonwealth counters · '+near.base+' fighter'))
+    return {c,f,near}
+  }
+  const stay=ready()
+  assert.deepEqual(ids(stay.c).filter(x=>x.startsWith('scramble.'+stay.f.id)).sort(),
+    ['scramble.'+stay.f.id+'.'+stay.near.base,'scramble.'+stay.f.id+'.stay'].sort())
+  const fuel=stay.c.air.axis.squadrons.find(q=>q.id===stay.f.id).fuelled
+  air.act(stay.c,'scramble.'+stay.f.id+'.stay');air.finish(stay.c)
+  const kept=stay.c.air.axis.squadrons.find(q=>q.id===stay.f.id)
+  assert.deepEqual([kept.fuelled,kept.flying,stay.c.air.placed],[fuel,0,undefined])
+  const go=ready()
+  air.act(go.c,'scramble.'+go.f.id+'.'+go.near.base);air.finish(go.c)
+  assert.ok(go.c.logs.some(x=>x.includes(go.f.id+' scramble')),go.c.logs.join('\n'))
+  assert.equal(go.c.air.axis.orders.length,0)
+})
+
+test('§§35.12, 35.17 planes are refitted by the ground support unit where they stand, and not without one',()=>{
+  const refit=(...ids)=>{
+    const c=game(1,undefined,3)
+    c.crews=true
+    c.air=air.create(c)
+    for(const e of c.effects.filter(e=>e.kind==='ground-support'))
+      c.view.pieces[e.piece]={side:e.side,id:e.piece,kind:'ground-support',location:{hex:e.hex},toe:0,cpa:String(e.cpa),cp_spent:0}
+    inventory(c)
+    const q=c.air.axis.squadrons.find(q=>q.id==='A7'),mate=c.air.axis.squadrons.find(q=>q.id==='A8')
+    mate.base=c.view.pieces[mate.crew].location.hex=q.base
+    Object.assign(c.air.axis.bases[q.base],{maximum:2,capacity:2})
+    c.logistics.axis.dumps[q.base]={fuel:900,ammo:900,stores:900,water:900}
+    for(const x of [q,mate])Object.assign(x,{ready:3,qty:12})
+    for(const x of [q,mate].filter(x=>ids.includes(x.id)))c.view.pieces[x.crew].location.hex='C0101'
+    c.stage++
+    finish(c,'axis');finish(c,'cw')
+    return q.ready
+  }
+  assert.equal(refit(),8) // Italian 3+2 refits half of nine.
+  assert.equal(refit('A7'),5) // 3+2+1 refits 40% of the three that the unit of A8 has room for.
+  assert.equal(refit('A7','A8'),3)
+})
+
+test('§42.37 a camel unit is not flown, infantry on foot is',()=>{
+  const c=game()
+  inventory(c)
+  c.side='cw'
+  c.airLandable=()=>true
+  const q=c.air.cw.squadrons.find(q=>q.model===32)
+  c.logistics.cw.dumps[q.base]={fuel:1200,ammo:0,stores:500,water:0}
+  Object.assign(put(c,'foot','cw',q.base),{name:'1 Foot',weapons:[],motorised:0,cp_spent:0,carriable:''})
+  Object.assign(put(c,'camels','cw',q.base),{name:'1 Camel Coy',unit_type:'Camel Recce Coy',weapons:[],motorised:0,cp_spent:0,carriable:''})
+  air.act(c,'sector.C4131')
+  const cargo=ids(c).filter(id=>id.includes('airlift'))
+  assert.ok(cargo.some(id=>id.endsWith('.foot')),cargo.join(' ')||ids(c).join(' '))
+  assert.ok(!cargo.some(id=>id.endsWith('.camels')))
+})

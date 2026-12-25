@@ -5,10 +5,11 @@
 //! phase C (`Order::PlanChariotRaid`) a raid by the 10th Light Flotilla's
 //! human torpedoes on Alexandria: its secret (30.41) until it is made.
 //!
-//! The raid is made in the seventh OpStage after the plan's. cna places
-//! it in the land support air phase's mission-completion segment; §32
-//! has no air phases, so it falls where the Axis's strikes on the fleet
-//! do, as phase E closes, before the strike. One die on the Chariot Raid
+//! The raid is made in the seventh OpStage after the plan's, in the
+//! mission completion segment of the land support air phase (30.43): in
+//! a combined game once both sides' missions are flown. §32 has no air
+//! phases, so there it falls where the Axis's strikes on the fleet do,
+//! as phase E closes, before the strike. One die on the Chariot Raid
 //! Table (`chariot-raid.json`) gives how many dice to roll; their total
 //! is damage points on the ships in Alexandria, laid as a strike's are
 //! (`GameState::damage_harbour`: the Axis spreads them where it has a
@@ -109,9 +110,8 @@ impl GameState {
         Ok(vec![Event::ChariotRaidPlanned { game_turn, stage }])
     }
 
-    /// The close of phase E: the raid planned seven OpStages ago is made
-    /// (30.4x), before any strike on the fleet.
-    pub(crate) fn make_chariot_raid(&mut self, data: &Data, events: &mut Vec<Event>) {
+    /// The raid planned seven OpStages ago is made (30.4x).
+    pub fn make_chariot_raid(&mut self, data: &Data, events: &mut Vec<Event>) {
         let Some(raid) = self.chariot_raid.get(&Side::Axis).copied() else {
             return;
         };
@@ -354,6 +354,30 @@ mod tests {
         assert!(matches!(&events[0], Event::HarbourDamaged { sunk, .. } if sunk.len() == 2));
         assert_ne!(state.clock.phase, Phase::CwFleet);
         assert!(!state.fleet.contains_key(&ship("valiant")));
+    }
+
+    #[test]
+    fn a_combined_game_makes_it_after_the_air_missions_30_43() {
+        let data = campaign(true);
+        let mut state = at_phase_c(&data, Modules { harbour_choices: true, ..on() }, Side::Axis);
+        state.apply(&data, Side::Axis, Order::PlanChariotRaid).unwrap();
+        state.fleet_strikes.insert(Side::Axis, 0);
+        (state.clock.game_turn, state.clock.stage, state.clock.phase) = (3, 2, Phase::CwFleet);
+        state.combined = true;
+        state.fleet_phase_opens(&data, &mut Vec::new());
+        let mut events = Vec::new();
+        state.close_fleet_phase(&data, &mut events);
+        assert!(raid(&events).is_none() && !state.chariot_raid[&Side::Axis].made);
+        state.clock.phase = Phase::ReserveDesignation;
+        state.pending = None;
+        state.make_chariot_raid(&data, &mut events);
+        assert!(state.chariot_raid[&Side::Axis].made);
+        let Some(crate::state::Pending::HarbourDamage { points, .. }) = state.pending else {
+            panic!("the Axis spreads the damage")
+        };
+        let hits = state.usual_spread(&data, points);
+        state.spread_harbour_damage(&data, hits).unwrap();
+        assert_eq!((state.clock.phase, state.pending), (Phase::ReserveDesignation, None));
     }
 
     /// 62.37: in Crusader the flotilla raids, from December 1941.

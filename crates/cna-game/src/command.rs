@@ -12,7 +12,7 @@ use std::sync::Arc;
 #[serde(rename_all = "kebab-case")]
 pub enum Mission {
     Training, Works, Production, Replacement, Drafts, AirPlan, StrategicAir, Convoys,
-    Lanes, Stores, Logistics, Harbour, Coastal, Arrivals, Air, TruckRepair, Convoy,
+    Lanes, Stores, Logistics, Harbour, Coastal, Arrivals, Air, Scramble, TruckRepair, Convoy,
     Maintenance, Raid,
 }
 
@@ -180,8 +180,25 @@ impl Command {
     pub fn window(&mut self, start: bool) -> Result<()> {
         let current = self.queue.first_mut().context("No active support window")?;
         ensure!(current.started != start, "Support window out of sequence");
-        if start { current.started = true; } else { self.queue.remove(0); }
+        if start {
+            current.started = true;
+            return Ok(());
+        }
+        let done = self.queue.remove(0);
+        if done.phase == Mission::Air && done.last_side && let Some(air) = self.support.extra.air.as_deref().filter(|a| a.scrambling()) {
+            let sides: Vec<Side> = [Side::Axis, Side::Cw].into_iter().filter(|s| air.scrambles(*s).next().is_some()).collect();
+            for (i, &side) in sides.iter().enumerate() {
+                self.queue.insert(i, Window { phase: Mission::Scramble, side, last_side: i + 1 == sides.len(), started: false, ..done.clone() });
+            }
+        }
         Ok(())
+    }
+
+    /// Whether the open window is the last of the land support air phase,
+    /// whose close is the end of the mission completion segment (33.0).
+    pub fn completes_missions(&self) -> bool {
+        self.queue.first().is_some_and(|w| w.last_side && (w.phase == Mission::Scramble
+            || w.phase == Mission::Air && !self.support.extra.air.as_deref().is_some_and(|a| a.scrambling())))
     }
 
     pub fn save(&self, extension: Option<&str>) -> Result<String> {
@@ -242,7 +259,7 @@ impl GameState {
         let mut cmd: Command = serde_json::from_str(raw.get()).context("Invalid campaign state")?;
         ensure!(cmd.version == 1 && cmd.scenario == self.scenario && cmd.group == group(&self.scenario)?
             && !self.modules.abstract_supply && !self.modules.pre_play_convoys, "Campaign rules mismatch");
-        ensure!(cmd.rng != 0 && cmd.queue.len() <= 13, "Invalid campaign state");
+        ensure!(cmd.rng != 0 && cmd.queue.len() <= 15, "Invalid campaign state");
         let deploying = matches!(self.pending, Some(Pending::SetUp { .. }));
         ensure!(!(deploying || self.is_over()) || cmd.queue.is_empty(), "Inactive campaign queue");
         for (i, w) in cmd.queue.iter().enumerate() {

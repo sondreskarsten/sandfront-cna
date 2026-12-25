@@ -117,33 +117,12 @@ impl Wing {
         }
         let (mut lost, mut taken) = (0., vec![]);
         for i in 0..self.squadrons.len() {
-            if self.squadrons[i].base != h {
-                continue;
+            if self.squadrons[i].base == h {
+                let (n, caught) = self.catch(i);
+                lost += n;
+                taken.extend(caught);
             }
-            let id = self.squadrons[i].id.clone();
-            let q = &mut self.squadrons[i];
-            let away = q.away.num();
-            let here = q.qty - away;
-            lost += here;
-            if here != 0. {
-                let mut caught = q.clone();
-                caught.qty = here;
-                for n in [&mut caught.ready, &mut caught.fuelled, &mut caught.armed] {
-                    *n = n.min(here);
-                }
-                caught.fuel_debt.truncate((here - caught.fuelled).max(0.) as usize);
-                caught.arm_debt = caught.arm_debt.min(here);
-                taken.push(caught);
-            }
-            // Planes on strategic missions are not in the hex (§33.0).
-            let crew = q.pilots.split_off(q.pilots.len().saturating_sub(away as usize));
-            let debt = q.fuel_debt.split_off(q.fuel_debt.len().saturating_sub(away as usize));
-            q.disband();
-            (q.qty, q.pilots, q.fuel_debt, q.arm_debt) = (away, crew, debt, q.arm_debt.min(away));
-            lost += self.queued(&id);
-            self.queue.retain(|x| x.id != id);
         }
-        self.losses += lost;
         let b = &mut self.bases[h];
         let field = b.clone();
         b.capacity = 0.;
@@ -151,6 +130,38 @@ impl Wing {
             second.capacity = 0.;
         }
         Some((lost, taken, field))
+    }
+    /// The planes of a squadron on the ground fall to the enemy, with those
+    /// under repair.
+    fn catch(&mut self, i: usize) -> (f64, Option<Squadron>) {
+        let id = self.squadrons[i].id.clone();
+        let q = &mut self.squadrons[i];
+        let away = q.away.num();
+        let here = q.qty - away;
+        let mut taken = None;
+        if here != 0. {
+            let mut caught = q.clone();
+            caught.qty = here;
+            for n in [&mut caught.ready, &mut caught.fuelled, &mut caught.armed] {
+                *n = n.min(here);
+            }
+            caught.fuel_debt.truncate((here - caught.fuelled).max(0.) as usize);
+            caught.arm_debt = caught.arm_debt.min(here);
+            taken = Some(caught);
+        }
+        // Planes on strategic missions are not in the hex (§33.0).
+        let crew = q.pilots.split_off(q.pilots.len().saturating_sub(away as usize));
+        let debt = q.fuel_debt.split_off(q.fuel_debt.len().saturating_sub(away as usize));
+        let owed = q.arm_debt.min(away);
+        q.disband();
+        (q.qty, q.pilots, q.fuel_debt, q.arm_debt) = (away, crew, debt, owed);
+        if away != 0. {
+            q.away.set(away);
+        }
+        let lost = here + self.queued(&id);
+        self.queue.retain(|x| x.id != id);
+        self.losses += lost;
+        (lost, taken)
     }
     /// §36.15. A captured facility serves its new owner at its present level.
     fn seize(&mut self, field: &Base) {
@@ -183,7 +194,7 @@ impl<'a> Run<'a> {
         air.wing(self.side).building().iter().filter(|j| !j.crew).map(|j| j.builder.clone()).collect()
     }
 
-    fn air_workers(&self, a: &Wing) -> Vec<Worker> {
+    fn air_workers(&self, air: &Air, a: &Wing) -> Vec<Worker> {
         let mut out = vec![];
         for p in self.v.pieces.values() {
             let Some(h) = p.hex() else { continue };
@@ -198,11 +209,12 @@ impl<'a> Run<'a> {
             out.push(Worker { id: p.id.clone(), hex: h.into(), large: p.equivalent == "battalion" || hq, label: label.clone(), crew: false });
         }
         let taken = |id: &str| self.w.busy.iter().any(|x| x == id) || a.building().iter().any(|j| j.builder == id);
-        let mut offered: Vec<&str> = vec![];
+        let mut offered: Vec<String> = vec![];
         for q in &a.squadrons {
-            if q.qty != 0. && !q.captured() && battlefield(&q.base) && !taken(&q.id) && !offered.contains(&q.base.as_str()) {
-                out.push(Worker { id: q.id.clone(), hex: q.base.clone(), large: !a.axis(), label: format!("{} ground crew", q.id), crew: true });
-                offered.push(&q.base);
+            let Some(h) = self.crew_at(air, q).filter(|h| battlefield(h)) else { continue };
+            if (q.qty != 0. || air.counted()) && !taken(&q.id) && !offered.contains(&h) {
+                out.push(Worker { id: q.id.clone(), hex: h.clone(), large: !a.axis(), label: format!("{} ground crew", q.id), crew: true });
+                offered.push(h);
             }
         }
         out.retain(|w| !taken(&w.id));
@@ -241,8 +253,6 @@ impl<'a> Run<'a> {
                     let q = &mut a.squadrons[i];
                     let text = format!("{} · {} captured {} destroyed (§35.27)", q.base, num(q.qty), q.label());
                     q.disband();
-                    q.fuel_debt.clear();
-                    q.arm_debt = 0.;
                     r.emit(text);
                     Ok(())
                 }).priority(-4.), &q.base);
@@ -268,7 +278,7 @@ impl<'a> Run<'a> {
         if !self.has_logistics() {
             return Ok(out);
         }
-        for worker in self.air_workers(a) {
+        for worker in self.air_workers(air, a) {
             let h = worker.hex;
             let Some(cell) = map().raw(&h).filter(|_| battlefield(&h)) else { continue };
             if self.storm(&h) || self.host.works_allowed(&h, side)? != Some(true) {
@@ -332,6 +342,9 @@ impl<'a> Run<'a> {
     /// `before` is the board of the stage that has ended.
     pub fn complete_air_works(&mut self, air: &mut Air, before: &'a View, pins: &[String]) -> Res<()> {
         let (side, clock) = (self.side, self.clock());
+        let counted = air.counted();
+        let crews: Vec<(String, String)> = air.wing(side).squadrons.iter().filter(|q| q.qty != 0. || counted)
+            .filter_map(|q| Some((q.id.clone(), self.crew_at(air, q)?))).collect();
         let a = air.wing_mut(side);
         let Some(Some(jobs)) = a.construction.get_mut().map(Option::take) else { return Ok(()) };
         let mut left = vec![];
@@ -344,7 +357,7 @@ impl<'a> Run<'a> {
             let p = plan(&job.kind)?;
             let (h, id) = (job.hex.clone(), job.builder.clone());
             let here = if job.crew {
-                a.squadrons.iter().any(|q| q.id == id && q.qty != 0. && q.base == h)
+                crews.iter().any(|c| c.0 == id && c.1 == h)
             } else {
                 self.v.piece(&id).and_then(Piece::hex) == Some(&h)
             };
@@ -583,7 +596,9 @@ impl<'a> Run<'a> {
     pub fn occupy(&mut self, air: &mut Air, side: Side, h: &str) {
         let Some((lost, taken, field)) = air.wing_mut(side).overrun(h) else { return };
         let enemy = side.other();
-        self.emit(format!("{h} · overrun · {} {} aircraft lost (§35.27)", num(lost), side_name(side)));
+        if lost != 0. {
+            self.emit(format!("{h} · overrun · {} {} aircraft lost (§35.27)", num(lost), side_name(side)));
+        }
         let nation = match enemy {
             Side::Cw => "cw".to_owned(),
             Side::Axis => self.troops(enemy, h).first().map_or(String::new(), |p| p.nation.clone()),
@@ -596,6 +611,28 @@ impl<'a> Run<'a> {
         }
         if planes != 0. {
             self.emit(format!("{h} · {} captures {} aircraft, usable next game-turn (§35.27)", side_name(enemy), num(planes)));
+        }
+    }
+
+    /// §35.27. The planes on the ground with a ground support unit that is
+    /// lost. The enemy may use the field as well (§36.15).
+    pub fn lose_planes(&mut self, air: &mut Air, side: Side, i: usize) {
+        let a = air.wing_mut(side);
+        let h = a.squadrons[i].base.clone();
+        let field = a.bases.get(&h).cloned();
+        let (lost, taken) = a.catch(i);
+        if lost == 0. {
+            return;
+        }
+        self.emit(format!("{h} · {} {} aircraft lost on the ground (§35.27)", num(lost), side_name(side)));
+        let enemy = side.other();
+        let beside = self.v.pieces.values().find(|p| p.side == enemy && p.land().is_some_and(|at| direct(at, &h) <= 1.));
+        let nation = if enemy == Side::Cw { "cw".to_owned() } else { beside.map_or("it".to_owned(), |p| p.nation.clone()) };
+        let a = air.wing_mut(enemy);
+        if let Some((q, field)) = taken.zip(field) {
+            a.seize(&field);
+            self.emit(format!("{h} · {} captures {} aircraft, usable next game-turn (§35.27)", side_name(enemy), num(q.qty)));
+            a.capture(q, &nation, self.w.turn);
         }
     }
 
@@ -652,6 +689,7 @@ impl<'a> Run<'a> {
                 }
             }
         }
+        self.lose_crews(air, before);
         Ok(())
     }
 }

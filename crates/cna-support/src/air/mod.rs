@@ -1,5 +1,6 @@
 //! Air operations (§§33–46): distances, squadrons and airfields.
 pub mod combat;
+pub mod crews;
 pub mod fields;
 pub mod orders;
 pub mod setup;
@@ -213,8 +214,10 @@ impl Squadron {
         }
     }
     pub fn disband(&mut self) {
-        (self.qty, self.armed, self.fuelled, self.ready) = (0., 0., 0., 0.);
+        (self.qty, self.armed, self.fuelled, self.ready, self.arm_debt) = (0., 0., 0., 0., 0.);
         self.pilots.clear();
+        self.fuel_debt.clear();
+        self.away.clear();
     }
     pub fn fuel(&self) -> &'static [Fit] {
         &self.plane().fits
@@ -303,10 +306,6 @@ impl Wing {
     }
     pub fn crew_works(&self, q: &Squadron) -> bool {
         self.building().iter().any(|j| j.crew && j.builder == q.id)
-    }
-    /// Whether the ground support unit of a squadron is there to work on planes.
-    pub fn crewed(&self, q: &Squadron) -> bool {
-        !q.captured() && !self.crew_works(q)
     }
     pub fn queued(&self, id: &str) -> f64 {
         self.queue.iter().filter(|x| x.id == id && x.plane).count() as f64
@@ -527,7 +526,7 @@ impl<'a> Run<'a> {
         let a = air.wing(side);
         let turn = self.w.turn;
         let Some(b) = a.station(q).filter(|b| b.open()) else { return false };
-        if a.crew_works(q) || q.qty == 0. || q.rebased.get() == Some(&self.clock()) || !strategic && q.strategic == turn
+        if a.crew_works(q) && self.crew_at(air, q).as_deref() == Some(&q.base) || q.qty == 0. || q.rebased.get() == Some(&self.clock()) || !strategic && q.strategic == turn
             || q.prize.get().is_some_and(|&from| from > turn)
             || strategic && q.tactical == turn
         {

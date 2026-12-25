@@ -1441,6 +1441,8 @@ impl<'a> Run<'a> {
                 ..q.clone()
             };
             group.away.clear();
+            group.crew.clear();
+            group.crew_lost.clear();
             let id = a.next_id();
             to = a.squadrons.len();
             a.squadrons.push(Squadron { id, ..group });

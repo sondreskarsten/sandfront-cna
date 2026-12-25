@@ -124,23 +124,36 @@ export class Game {
      * @param {string} side
      * @param {string} order
      * @param {boolean} raid
+     * @returns {string}
      */
     campaignRecord(side, order, raid) {
-        const val3 = +raid;
-        let ptr0, len0, ptr1, len1;
+        let deferred5_0;
+        let deferred5_1;
         try {
-            ptr0 = passStringToWasm0(side, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-            len0 = WASM_VECTOR_LEN;
-            ptr1 = passStringToWasm0(order, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-            len1 = WASM_VECTOR_LEN;
-        } catch (e) {
-            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
-            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
-            throw e;
-        }
-        const ret = wasm.game_campaignRecord(this.__wbg_ptr, ptr0, len0, ptr1, len1, val3);
-        if (ret[1]) {
-            throw takeFromExternrefTable0(ret[0]);
+            const val3 = +raid;
+            let ptr0, len0, ptr1, len1;
+            try {
+                ptr0 = passStringToWasm0(side, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passStringToWasm0(order, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+                len1 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+                if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            const ret = wasm.game_campaignRecord(this.__wbg_ptr, ptr0, len0, ptr1, len1, val3);
+            var ptr4 = ret[0];
+            var len4 = ret[1];
+            if (ret[3]) {
+                ptr4 = 0; len4 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred5_0 = ptr4;
+            deferred5_1 = len4;
+            return getStringFromWasm0(ptr4, len4);
+        } finally {
+            wasm.__wbindgen_free(deferred5_0, deferred5_1, 1);
         }
     }
     /**
@@ -201,11 +214,24 @@ export class Game {
     }
     /**
      * @param {boolean} start
+     * @returns {string}
      */
     campaignWindow(start) {
-        const ret = wasm.game_campaignWindow(this.__wbg_ptr, start);
-        if (ret[1]) {
-            throw takeFromExternrefTable0(ret[0]);
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.game_campaignWindow(this.__wbg_ptr, start);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
         }
     }
     /**
@@ -297,6 +323,28 @@ export class Game {
     static hasSupplyView(token) {
         const ret = wasm.game_hasSupplyView(token);
         return ret !== 0;
+    }
+    /**
+     * The order held back while its loser chooses, `null` if none.
+     * @returns {string}
+     */
+    heldOrder() {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.game_heldOrder(this.__wbg_ptr);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
     }
     /**
      * @param {string} raw

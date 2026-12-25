@@ -37,7 +37,7 @@ record!(Squadron {
     tactical as "tactical": f64, fuel_debt as "fuelDebt": Vec<f64>, arm_debt as "armDebt": f64, ;
     relocated as "relocated": f64, rebased as "rebased": f64, served as "served": f64, service as "service": f64,
     make as "make": String, prize as "prize": f64, assigned as "assigned": f64, flown as "flown": f64,
-    guns as "guns": bool, away as "away": f64,
+    guns as "guns": bool, away as "away": f64, crew as "crew": String, crew_lost as "crewLost": f64,
 });
 
 record!(Recall { condition as "condition": String, count as "count": f64, ; });
@@ -79,9 +79,22 @@ record!(Wing {
 });
 
 record!(WorksHit { stage as "stage": f64, hexes as "hexes": Vec<String>, ; });
-record!(Air { start as "start": f64, axis as "axis": Wing, cw as "cw": Wing, ; works_hit as "worksHit": WorksHit, });
+record!(Air { start as "start": f64, axis as "axis": Wing, cw as "cw": Wing, ; works_hit as "worksHit": WorksHit, placed as "placed": bool, crews as "crews": bool, });
 
 impl Air {
+    /// Whether the counters are down and a scramble is still to be decided
+    /// (40.32).
+    pub fn scrambling(&self) -> bool {
+        self.placed.yes()
+    }
+    /// Whether the ground support units are counters on the board.
+    pub fn counted(&self) -> bool {
+        self.crews.yes()
+    }
+    /// The planes ordered to scramble that are still on the ground.
+    pub fn scrambles(&self, side: Side) -> impl Iterator<Item = &Flight> {
+        self.wing(side).orders.iter().filter(|o| o.mission == "scramble")
+    }
     pub fn wing(&self, side: Side) -> &Wing {
         match side {
             Side::Axis => &self.axis,

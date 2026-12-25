@@ -739,6 +739,26 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// Which source the units of a hex spend first (§49.16, §50.15).
+    fn source_jobs(&self, h: &str, pieces: &[&Piece], list: &mut List) {
+        let s = self.me();
+        if ![Kind::Ammo, Kind::Fuel].into_iter().any(|k| self.stocked(h, k) > 0.) {
+            return;
+        }
+        let ids: Vec<String> = pieces.iter().map(|p| p.id.clone()).filter(|id| s.units.contains_key(id)).collect();
+        let own = ids.iter().any(|id| s.units[id].own_first.yes());
+        let at = h.to_owned();
+        let title = if own { "use the local stocks first" } else { "use carried supplies first" };
+        let detail = if own { "Fuel and ammunition · before what units and their trucks carry" } else { "Fuel and ammunition · before the local stocks" };
+        list.push(Offer::new(format!("source-{h}"), format!("{h} · {title}"), detail, h, -4., "Distribution", move |r| {
+            for id in &ids {
+                r.unit_mut(id)?.own_first.set(!own);
+            }
+            r.emit(format!("{at} · units {title}."));
+            Ok(())
+        }));
+    }
+
     fn refill_jobs(&self, h: &str, pieces: &[&Piece], list: &mut List) {
         let s = self.me();
         let staged = |t: &Truck, h: &str| t.staged.yes() && t.parked() && t.hex == h;
@@ -1042,6 +1062,7 @@ impl<'a> Run<'a> {
                     self.refill_jobs(h, pieces, &mut list);
                     if bulk {
                         self.construction_jobs(h, pieces, &mut list);
+                        self.source_jobs(h, pieces, &mut list);
                     }
                     let _ = self.demolition(h, pieces, false, &mut list);
                 }
@@ -1051,6 +1072,10 @@ impl<'a> Run<'a> {
                     self.protect_jobs(&mut list);
                 }
                 self.rescue_jobs(&mut list);
+                if bulk && !s.watered.is(&self.status()) {
+                    list.push(Offer::new("water-now", "Give out the water now", "Otherwise it goes out when this phase ends", "", -6., "Water",
+                        |r| r.give_water()));
+                }
             }
             "convoy" => {
                 if let Some(p) = s.plot.get() {
@@ -1065,6 +1090,7 @@ impl<'a> Run<'a> {
                     self.road_controls(&mut list);
                     self.return_road(&mut list);
                     self.relocation_jobs(&mut list);
+                    self.crew_moves(&mut list);
                 }
             }
             "truck-repair" => {

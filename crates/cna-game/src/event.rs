@@ -429,6 +429,12 @@ pub enum Event {
     FleetStrikesRolled {
         strikes: u8,
     },
+    /// The dice cost `side` `points` raw or damage points, and it chooses
+    /// the TOE points that absorb them (14.43, 15.83d).
+    LossesDue {
+        side: Side,
+        points: u32,
+    },
     /// The Axis has spread damage points over the ships in Alexandria
     /// harbour (30.46, 32.74).
     HarbourDamaged {

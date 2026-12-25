@@ -1378,3 +1378,37 @@ test('§§8.88 and 51.11 units in the Tripoli box eat from its dump and go short
   assert.equal(c.logistics.axis.units.unit.short,0)
   assert.equal(c.logistics.axis.dumps.Tripoli.stores,0)
 })
+
+test('§§49.16 and 50.15 the player chooses whether carried supplies or the local stocks go first',()=>{
+  const c=mock([infantry('a','C3919',{toe:3,unit_type:'Tank Bn-Eq'})]),s=c.logistics.axis
+  c.phase='logistics';L.begin(c)
+  Object.assign(s.units.a,{fuel:20,ammo:5})
+  L.deposit(c,'C3919',{fuel:20,ammo:20})
+  const bill=L.movementCost(c,['a'],5)
+  const move=()=>L.call(c,'land.settle',[{move:{pieces:['a'],path:['C3920']}},[{moved:{pieces:['a'],from:'C3919',to:'C3920',cost:5}}],[]],c.view)
+  move()
+  assert.deepEqual([s.units.a.fuel,s.dumps.C3919.fuel],[20,20-bill])
+  choose(c,'source-C3919')
+  move()
+  assert.equal(s.dumps.C3919.fuel,20-bill)
+  assert.ok(s.units.a.fuel<20)
+  L.consume(c,'C3919','ammo',7,['a'])
+  assert.deepEqual([s.units.a.ammo,s.dumps.C3919.ammo],[0,18])
+  choose(c,'source-C3919')
+  s.units.a.ammo=5
+  L.consume(c,'C3919','ammo',7,['a'])
+  assert.deepEqual([s.units.a.ammo,s.dumps.C3919.ammo],[5,11])
+})
+
+test('§48.0 water may go out before the other orders of the phase, and only once',()=>{
+  const c=mock(),s=c.logistics.axis
+  c.phase='logistics';L.begin(c)
+  L.deposit(c,'C3919',{water:3})
+  choose(c,'water-now')
+  assert.equal(s.dumps.C3919.water,2)
+  assert.ok(!L.options(c).some(x=>x.id==='water-now'))
+  L.finish(c)
+  assert.equal(s.dumps.C3919.water,2)
+  c.stage=2;c.phase='logistics';L.begin(c);L.finish(c)
+  assert.equal(s.dumps.C3919.water,1)
+})

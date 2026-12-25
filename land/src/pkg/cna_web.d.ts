@@ -17,11 +17,11 @@ export class Game {
     apply(side: string, order_json: string): string;
     barrageUnit(side: string, target: string): string | undefined;
     campaignCount(): number;
-    campaignRecord(side: string, order: string, raid: boolean): void;
+    campaignRecord(side: string, order: string, raid: boolean): string;
     campaignRoll(max: number): number;
     campaignSave(modules: string): string;
     campaignStatus(): string;
-    campaignWindow(start: boolean): void;
+    campaignWindow(start: boolean): string;
     static combinedGame(slug: string, seed: bigint): Game;
     commandoLanding(piece: string, hex: string): number;
     fork(): Game;
@@ -32,6 +32,10 @@ export class Game {
      */
     fuelSources(side: string, pieces_json: string): string;
     static hasSupplyView(token: number): boolean;
+    /**
+     * The order held back while its loser chooses, `null` if none.
+     */
+    heldOrder(): string;
     ledger(raw: string): void;
     /**
      * A game from the JSON `save()` wrote; throws if its scenario is not
@@ -124,16 +128,17 @@ export interface InitOutput {
     readonly game_apply: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly game_barrageUnit: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly game_campaignCount: (a: number) => [number, number, number];
-    readonly game_campaignRecord: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
+    readonly game_campaignRecord: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly game_campaignRoll: (a: number, b: number) => [number, number, number];
     readonly game_campaignSave: (a: number, b: number, c: number) => [number, number, number, number];
     readonly game_campaignStatus: (a: number) => [number, number, number, number];
-    readonly game_campaignWindow: (a: number, b: number) => [number, number];
+    readonly game_campaignWindow: (a: number, b: number) => [number, number, number, number];
     readonly game_combinedGame: (a: number, b: number, c: bigint) => [number, number, number];
     readonly game_commandoLanding: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly game_fork: (a: number) => number;
     readonly game_fuelSources: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly game_hasSupplyView: (a: number) => number;
+    readonly game_heldOrder: (a: number) => [number, number, number, number];
     readonly game_ledger: (a: number, b: number, c: number) => [number, number];
     readonly game_load: (a: number, b: number) => [number, number, number];
     readonly game_logSize: (a: number) => number;
