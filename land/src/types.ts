@@ -438,6 +438,7 @@ export type Event =
   | { "battle-group-formed": { piece: PieceId; hex: HexId } }
   | { "battle-group-disbanded": { piece: PieceId } }
   | { unassigned: { piece: PieceId; from: PieceId } }
+  | { replaced: { piece: PieceId; was: PieceId } }
   /** Assigned to `to` (none: independent), leaving `from` (19.2x). */
   | { reassigned: { piece: PieceId; to: PieceId | null; from: PieceId | null } }
   | { "motorisation-attached": { piece: PieceId; points: number } }

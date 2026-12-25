@@ -279,7 +279,7 @@ impl<'a> Run<'a> {
                     {
                         continue;
                     }
-                    let ground = matches!(cell.terrain.as_str(), "clear" | "rough" | "gravel" | "major-city" | "desert");
+                    let ground = matches!(cell.terrain.as_str(), "clear" | "gravel" | "major-city" | "desert");
                     if if p.water { !cell.coastal } else { !ground } {
                         continue;
                     }

@@ -334,15 +334,25 @@
        "unit": "unit:de:21-pz-div-hq",
        "consists_of": [
         "unit:de:5-pz-regt-hq",
-        "unit:de:ii-104-schutzen-bn",
-        "unit:de:8-mg-bn",
         "unit:de:39-pzjg-bn",
         "unit:de:155-arty-regt-hq",
         "unit:de:200-pi-bn"
        ],
        "notes": [
-        "Printed list includes the 104th Rifle Regt (of 15th Pz) made up of II/104, 8th MG Bn and the 708th Heavy Weapons Coy; the 104th regiment HQ is left out as only II/104 is named with it, unconfirmed. The OA's only 708 counter (unit:de:708-schwinf-koy) arrives Game-Turn 76 and is left out.",
+        "The printed 104th Rifle Regt (II/104, 8th MG Bn and the 708th Heavy Weapons Coy) has the next entry.",
         "OA has 21st Pz Div HQ arriving Game-Turn 58 OpStage 2, after this start; placed anyway (R-096), so the scenario starts with it replacing the 5th Light HQ (its replaces field)."
+       ]
+      },
+      {
+       "unit": "unit:de:104-schutzen-regt-hq",
+       "under": "unit:de:21-pz-div-hq",
+       "consists_of": [
+        "unit:de:ii-104-schutzen-bn",
+        "unit:de:8-mg-bn",
+        "unit:de:708-schwinf-koy"
+       ],
+       "notes": [
+        "The 708th arrives on Game-Turn 76 by its sheet; the set-up goes before the arrival date (R-096)."
        ]
       }
      ],
@@ -399,6 +409,14 @@
        "unit": "unit:it:17th-pavia-div-hq",
        "detached": [
         "unit:it:26th-artillery-regt"
+       ],
+       "attached": [
+        "unit:it:9th-ccnn-legion-hq",
+        "unit:it:59th-ccnn-bn",
+        "unit:it:60th-ccnn-bn"
+       ],
+       "notes": [
+        "Its CCNN units arrive attached to it, by the unit sheets."
        ]
       }
      ],
@@ -507,7 +525,13 @@
      },
      "units": [
       {
-       "unit": "unit:it:25th-bologna-div-hq"
+       "unit": "unit:it:25th-bologna-div-hq",
+       "attached": [
+        "unit:it:32nd-ccnn-bn"
+       ],
+       "notes": [
+        "Its CCNN units arrive attached to it, by the unit sheets."
+       ]
       }
      ],
      "trucks": {
@@ -593,6 +617,13 @@
        "unit": "unit:it:27-brescia-div-hq",
        "detached": [
         "unit:it:57th-artillery-regt"
+       ],
+       "attached": [
+        "unit:it:33rd-ccnn-bn",
+        "unit:it:56th-ccnn-bn"
+       ],
+       "notes": [
+        "Its CCNN units arrive attached to it, by the unit sheets."
        ]
       }
      ],
@@ -649,6 +680,13 @@
        "detached": [
         "unit:it:ii-15-infantry-bn",
         "unit:it:iii-16-infantry-bn"
+       ],
+       "attached": [
+        "unit:it:7th-ccnn-legion-hq",
+        "unit:it:7th-ccnn-bn"
+       ],
+       "notes": [
+        "Its CCNN units arrive attached to it, by the unit sheets."
        ]
       },
       {
@@ -701,6 +739,9 @@
       },
       {
        "unit": "unit:it:iii-16-infantry-bn"
+      },
+      {
+       "unit": "unit:it:iv-genoa-machinegun-bn"
       }
      ],
      "trucks": {
@@ -710,7 +751,6 @@
      },
      "notes": [
       "C4321 is Bardia.",
-      "IV Genova MG Bn (Italian) has no OA counter; left out.",
       "13th Oasis Koy arrives Game-Turn 39 in the OA; fine for 57."
      ]
     },
@@ -1156,8 +1196,166 @@
    ],
    "special": [
     "German tank TOE (62.42): I/8 has 4 PzII, 2 PzIII(E), 5 PzIII(H), 2 PzIV(D); II/8 has 4 PzII, 3 PzIII(E), 5 PzIII(H), 4 PzIV(E); I/5 has 3 PzII, 7 PzIII(H), 1 PzIV(D); II/5 has 3 PzII, 6 PzIII(H), 2 PzIV(E).",
-    "Italian tank TOE (62.42): VII(M), VIII(M), IX(M) and LII(M) have 6 M13/40 each; III(M) has 5 M13/40; I(L) and II(L) have 5 CV33 each. The many other Italian light tanks are already counted in other units' strengths.",
-    "I(L) and II(L) get tanks in 62.42 but are not placed in 62.41; needs a ruling."
+    "Italian tank TOE (62.42): VII(M), VIII(M), IX(M) and LII(M) have 6 M13/40 each; III(M) has 5 M13/40; I(L) and II(L) have 5 CV33 each. The many other Italian light tanks are already counted in other units' strengths."
+   ],
+   "strengths": [
+    {
+     "unit": "unit:de:i-8-pz-bn",
+     "weapons": [
+      {
+       "weapon": "PzII",
+       "points": 4
+      },
+      {
+       "weapon": "PzIIIE",
+       "points": 2
+      },
+      {
+       "weapon": "PzIIIH",
+       "points": 5
+      },
+      {
+       "weapon": "PzIVD",
+       "points": 2
+      }
+     ]
+    },
+    {
+     "unit": "unit:de:ii-8-pz-bn",
+     "weapons": [
+      {
+       "weapon": "PzII",
+       "points": 4
+      },
+      {
+       "weapon": "PzIIIE",
+       "points": 3
+      },
+      {
+       "weapon": "PzIIIH",
+       "points": 5
+      },
+      {
+       "weapon": "PzIVE",
+       "points": 4
+      }
+     ]
+    },
+    {
+     "unit": "unit:de:i-5-pz-bn",
+     "weapons": [
+      {
+       "weapon": "PzII",
+       "points": 3
+      },
+      {
+       "weapon": "PzIIIH",
+       "points": 7
+      },
+      {
+       "weapon": "PzIVD",
+       "points": 1
+      }
+     ]
+    },
+    {
+     "unit": "unit:de:ii-5-pz-bn",
+     "weapons": [
+      {
+       "weapon": "PzII",
+       "points": 3
+      },
+      {
+       "weapon": "PzIIIH",
+       "points": 6
+      },
+      {
+       "weapon": "PzIVE",
+       "points": 2
+      }
+     ]
+    },
+    {
+     "unit": "unit:it:viim-tank-bn",
+     "weapons": [
+      {
+       "weapon": "M13/40",
+       "points": 6
+      }
+     ]
+    },
+    {
+     "unit": "unit:it:viiim-tank-bn",
+     "weapons": [
+      {
+       "weapon": "M13/40",
+       "points": 6
+      }
+     ]
+    },
+    {
+     "unit": "unit:it:ixm-tank-bn",
+     "weapons": [
+      {
+       "weapon": "M13/40",
+       "points": 6
+      }
+     ]
+    },
+    {
+     "unit": "unit:it:liim-tank-bn",
+     "weapons": [
+      {
+       "weapon": "M13/40",
+       "points": 6
+      }
+     ]
+    },
+    {
+     "unit": "unit:it:iiim-tank-bn",
+     "weapons": [
+      {
+       "weapon": "M13/40",
+       "points": 5
+      }
+     ]
+    },
+    {
+     "unit": "unit:it:il-tank-bn",
+     "weapons": [
+      {
+       "weapon": "CV33",
+       "points": 5
+      }
+     ]
+    },
+    {
+     "unit": "unit:it:iil-tank-bn",
+     "weapons": [
+      {
+       "weapon": "CV33",
+       "points": 5
+      }
+     ]
+    },
+    {
+     "unit": "unit:de:33-arty-regt",
+     "weapons": [
+      {
+       "weapon": "15cm Med Inf Gun",
+       "points": 6
+      }
+     ]
+    },
+    {
+     "unit": "unit:de:ii-155-arty-bn",
+     "weapons": [
+      {
+       "weapon": "10.5cm Med Gun",
+       "points": 3
+      }
+     ]
+    }
    ]
   },
   "cw": {
@@ -1193,14 +1391,16 @@
         "unit:cw:2-kor",
         "unit:cw:1-rha",
         "unit:cw:104-rha",
-        "unit:cw:107-rha"
+        "unit:cw:107-rha",
+        "unit:cw:1-rnf"
        ],
        "attached": [
         "unit:cw:144-fld",
-        "unit:cw:2-13-aus"
+        "unit:cw:2-13-aus",
+        "unit:cw:2-15-aus"
        ],
        "notes": [
-        "2nd King's Own takes the 1st Argylls' place. The 1st Royal Northumberland Fusiliers MG Bn is also assigned but has no OA counter. 2/13 Aus is marked as of 20th Aus Bde, 9th Aus Div."
+        "2nd King's Own takes the 1st Argylls' place. 2/13 Aus is marked as of 20th Aus Bde, 9th Aus Div."
        ]
       },
       {
@@ -1223,8 +1423,7 @@
      },
      "notes": [
       "Printed under the heading 'Within 1 hex of', which reads as governing every hex listed after it; unconfirmed.",
-      "Also attached to the 70th: '12/15 Aus In Bn' at TOE strength 4, marked 0/9. No 12/15 exists in the OA files; 2/15 Aus Inf Bn (unit:cw:2-15-aus) is the likely meaning and is left out pending a ruling.",
-      "No 1st Royal Northumberland Fusiliers counter in the OA files; left out."
+      "Printed '12/15 Aus In Bn' at TOE strength 4: no such counter; read as the 2/15 Australian."
      ]
     },
     {
@@ -2296,6 +2495,155 @@
      "repair_from": {
       "game_turn": 58,
       "opstage": 1
+     }
+    }
+   ],
+   "strengths": [
+    {
+     "unit": "unit:cw:1-rtr",
+     "weapons": [
+      {
+       "weapon": "Mark VI Light",
+       "points": 4
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:4-rtr",
+     "weapons": [
+      {
+       "weapon": "Matilda",
+       "points": 10
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:7-rtr",
+     "weapons": [
+      {
+       "weapon": "Matilda",
+       "points": 4
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:8-rtr",
+     "weapons": [
+      {
+       "weapon": "Valentine",
+       "points": 10
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:42-rtr",
+     "weapons": [
+      {
+       "weapon": "Matilda",
+       "points": 3
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:8-hus",
+     "weapons": [
+      {
+       "weapon": "Stuart",
+       "points": 10
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:3-rtr",
+     "weapons": [
+      {
+       "weapon": "Stuart",
+       "points": 10
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:5-rtr",
+     "weapons": [
+      {
+       "weapon": "Stuart",
+       "points": 10
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:7-hus",
+     "weapons": [
+      {
+       "weapon": "Crusader Mk I",
+       "points": 4
+      },
+      {
+       "weapon": "A13",
+       "points": 3
+      },
+      {
+       "weapon": "A10 Cruiser",
+       "points": 4
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:6-rtr",
+     "weapons": [
+      {
+       "weapon": "Crusader Mk I",
+       "points": 10
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:2-hus",
+     "weapons": [
+      {
+       "weapon": "Crusader Mk I",
+       "points": 9
+      },
+      {
+       "weapon": "A10 Cruiser",
+       "points": 1
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:4-cly",
+     "weapons": [
+      {
+       "weapon": "Crusader Mk I",
+       "points": 9
+      },
+      {
+       "weapon": "A10 Cruiser",
+       "points": 1
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:1-cih",
+     "points": 3
+    },
+    {
+     "unit": "unit:cw:2-15-aus",
+     "points": 4
+    }
+   ],
+   "gains": [
+    {
+     "unit": "unit:cw:42-rtr",
+     "weapon": "Matilda",
+     "points": 7,
+     "at": {
+      "game_turn": 58,
+      "opstage": 1
+     },
+     "otherwise": {
+      "game_turn": 58,
+      "opstage": 2
      }
     }
    ]

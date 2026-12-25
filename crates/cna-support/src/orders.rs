@@ -563,15 +563,15 @@ impl<'a> Run<'a> {
         if self.has_dump(h) || self.v.rain(h) || self.v.sand(h) {
             return;
         }
-        let Some(p) = pieces.iter().find(|p| p.toe != 0. && self.builder_free(p) && self.left(p) >= 3.) else { return };
+        let Some(p) = pieces.iter().find(|p| p.toe != 0. && self.builder_free(p) && self.left(p) >= 2.) else { return };
         let s = self.me();
         let here = |t: &Truck| t.hex == h && t.parked();
         let stores = self.held(h, Kind::Stores) + s.trucks.iter().filter(|t| here(t)).fold(0., |n, t| n + t.cargo.stores);
-        if stores >= 20. {
+        if stores >= 10. && self.left(p) >= 3. {
             let (id, at) = (p.id.clone(), h.to_owned());
             list.push(Offer::new(format!("depot-{h}"), format!("{h} · construct supply dump"),
-                format!("{} · 3 CP and 20 stores · §24.9", p.name), h, -1., "Construction", move |r| {
-                    let mut need = 20.;
+                format!("{} · 3 CP and 10 stores · §24.17", p.name), h, -1., "Construction", move |r| {
+                    let mut need = 10.;
                     let s = r.mine();
                     if let Some(d) = s.dumps.get_mut(&at) {
                         need -= d.paid(Kind::Stores, need);
@@ -591,12 +591,14 @@ impl<'a> Run<'a> {
                     Ok(())
                 }));
         }
-        if !s.dummies.iter().any(|x| x == h) && s.dumps.get(h).is_none_or(|d| d.total() == 0.) {
+        // The chart: dummies at most half the real dumps in play.
+        let real = s.dumps.keys().filter(|x| self.has_dump(x)).count();
+        if 2 * (s.dummies.len() + 1) <= real && !s.dummies.iter().any(|x| x == h) && s.dumps.get(h).is_none_or(|d| d.total() == 0.) {
             let (id, at) = (p.id.clone(), h.to_owned());
-            list.push(Offer::new(format!("dummy-{h}"), format!("{h} · build dummy dump"), format!("{} · 3 CP · no stores", p.name), h, -4.,
+            list.push(Offer::new(format!("dummy-{h}"), format!("{h} · build dummy dump"), format!("{} · 2 CP · no stores", p.name), h, -4.,
                 "Construction", move |r| {
                     r.assign_builder(&id);
-                    r.spend(&id, 3.)?;
+                    r.spend(&id, 2.)?;
                     r.mine().dummies.push(at.clone());
                     r.emit(format!("{at} · construction completed."));
                     Ok(())
@@ -1114,7 +1116,7 @@ impl<'a> Run<'a> {
         for p in self.own() {
             let h = p.at();
             let site = all.get(h).map(String::as_str);
-            if !p.face.engineer || p.cp_spent != 0. || assigned.contains(&p.id) || self.w.busy.contains(&p.id)
+            if !(p.face.engineer || p.engineer) || p.cp_spent != 0. || assigned.contains(&p.id) || self.w.busy.contains(&p.id)
                 || self.x.works.iter().flat_map(|w| w.iter()).any(|p| p.sites.iter().any(|x| x == h)) || self.v.projects.contains_key(h) || projects.iter().any(|x| x.hex == h)
                 || held.contains(h) || self.v.rain(h) || self.v.sand(h)
             {
@@ -1123,9 +1125,9 @@ impl<'a> Run<'a> {
             let (kind, label, fuel, stores, turns) = if site == Some("temporary") {
                 ("dismantle", "Dismantle temporary workshop", 0., 0., 1.)
             } else if s.closed_sites.list().iter().any(|x| x == h) && site == Some("major") {
-                ("rebuild", "Rebuild major workshop", 30., 50., 1.)
+                ("rebuild", "Rebuild major workshop", 10., 50., 1.)
             } else {
-                ("build", "Build temporary workshop", 150., 250., 3.)
+                ("build", "Build temporary workshop", 50., 250., 1.)
             };
             if kind == "build" && (site.is_some() || left <= 0 || !matches!(map().settlement(h), Some("major-city" | "village"))
                 || self.host.works_allowed(h, self.side)? == Some(false))

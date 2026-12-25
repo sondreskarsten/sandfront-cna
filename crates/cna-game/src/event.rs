@@ -526,6 +526,12 @@ pub enum Event {
         piece: PieceId,
         from: PieceId,
     },
+    /// A counter takes the place of another on its date, as the unit
+    /// sheets' notes print it.
+    Replaced {
+        piece: PieceId,
+        was: PieceId,
+    },
     /// A unit is assigned to a new parent (19.2x); `from` is the
     /// one it left, none for an independent unit.
     Reassigned {

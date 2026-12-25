@@ -61,6 +61,10 @@ pub struct Net {
     roads: HashSet<(usize, usize)>,
     damaged: HashSet<usize>,
     closed: HashSet<usize>,
+    /// Minefields a convoy drives into: true for its own side's (8.37).
+    mines: HashMap<usize, bool>,
+    /// Hexes where engineers lead it through.
+    guided: HashSet<usize>,
     rain: Vec<u8>,
     sand: Vec<u8>,
     plans: RefCell<HashMap<(usize, usize), Rc<Plans>>>,
@@ -134,10 +138,23 @@ impl Net {
                 bp += 8. * half;
             }
         }
+        let mut mines = 0.;
+        if let Some(&own) = self.mines.get(&edge.to) {
+            // Without engineers an enemy field takes the whole allowance.
+            match (own, self.guided.contains(&edge.to)) {
+                (true, true) => {}
+                (true, false) => mines = 4.,
+                (false, true) => {
+                    mines = 4.;
+                    bp += 2.;
+                }
+                (false, false) => return None,
+            }
+        }
         if light && !road && !track {
             bp += 1. + f64::from((f & (RIDGE | SLOPE | WADI | ESCARPMENT | MINOR_RIVER | MAJOR_RIVER)).count_ones());
         }
-        Some(Cost { cp: if sandy { 2. * cp } else { cp }, bp, sandy })
+        Some(Cost { cp: if sandy { 2. * cp } else { cp } + mines, bp, sandy })
     }
     pub fn reach(&self, from: &str, light: bool) -> Rc<Plans> {
         let Some(start) = map().id(from) else { return Rc::new(Plans { nodes: vec![], best: IndexMap::new() }) };
@@ -189,6 +206,7 @@ impl Net {
     pub fn reopened(&self, blocked: HashSet<usize>) -> Net {
         Net {
             key: 0, blocked, roads: self.roads.clone(), damaged: self.damaged.clone(), closed: self.closed.clone(),
+            mines: self.mines.clone(), guided: self.guided.clone(),
             rain: self.rain.clone(), sand: self.sand.clone(), plans: RefCell::default(),
         }
     }
@@ -277,7 +295,11 @@ impl<'a> Run<'a> {
             Weather::Name(_) => (vec![], vec![]),
         };
         let mut hash = DefaultHasher::new();
-        (self.side, &rain, &sand, &enemy, &barred, &v.built_hexsides.roads, &v.destroyed_roads, &v.destroyed_railroads).hash(&mut hash);
+        let mines: Vec<(&str, bool)> = v.minefields.iter().map(|(h, f)| (h.as_str(), f.side == self.side)).collect();
+        let guided: Vec<&str> = mines.iter().map(|m| m.0)
+            .filter(|h| self.own().any(|p| p.hex() == Some(h) && p.leads_through_mines())).collect();
+        (self.side, &rain, &sand, &enemy, &barred, &v.built_hexsides.roads, &v.destroyed_roads, &v.destroyed_railroads, &mines, &guided)
+            .hash(&mut hash);
         let key = hash.finish();
         NETS.with(|nets| {
             let mut nets = nets.borrow_mut();
@@ -292,6 +314,8 @@ impl<'a> Run<'a> {
                 .flat_map(|(a, b)| [(a, b), (b, a)]).collect();
             let net = Rc::new(Net {
                 key, blocked, roads, damaged: set(&v.destroyed_roads), closed: set(&v.destroyed_railroads), rain, sand,
+                mines: mines.iter().filter_map(|&(h, own)| Some((m.id(h)?, own))).collect(),
+                guided: guided.iter().filter_map(|h| m.id(h)).collect(),
                 plans: RefCell::default(),
             });
             if nets.len() == 4 {
@@ -924,6 +948,7 @@ mod tests {
                 for (rain, sand, weather) in skies {
                     let net = Net {
                         key: 0, blocked: HashSet::new(), roads: HashSet::new(), damaged: HashSet::new(), closed: HashSet::new(),
+                        mines: HashMap::new(), guided: HashSet::new(),
                         rain: rain.bytes().collect(), sand: sand.bytes().collect(), plans: RefCell::default(),
                     };
                     let step = Step { from: land.hex(&from).unwrap(), to: land.hex(&to).unwrap(), hexside, climbs, weather };
@@ -945,5 +970,25 @@ mod tests {
         }
         assert!(seen.len() > 1000);
         assert!(wrong.is_empty(), "{} {:#?}", wrong.len(), wrong.iter().take(12).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn trucks_pay_for_minefields_and_need_engineers_in_the_enemys() {
+        let m = map();
+        let (from, to) = (m.id("B1011").unwrap(), m.id("B1010").unwrap());
+        let edge = m.at(from).unwrap().adj.iter().find(|e| e.to == to).unwrap();
+        let cost = |mine: Option<bool>, guided: bool| {
+            let net = Net {
+                key: 0, blocked: HashSet::new(), roads: HashSet::new(), damaged: HashSet::new(), closed: HashSet::new(),
+                mines: mine.map(|own| (to, own)).into_iter().collect(), guided: guided.then_some(to).into_iter().collect(),
+                rain: vec![], sand: vec![], plans: RefCell::default(),
+            };
+            net.cost(from, edge, false).map(|c| (c.cp, c.bp))
+        };
+        let (cp, bp) = cost(None, false).unwrap();
+        assert_eq!(cost(Some(true), false), Some((cp + 4., bp)));
+        assert_eq!(cost(Some(true), true), Some((cp, bp)));
+        assert_eq!(cost(Some(false), false), None);
+        assert_eq!(cost(Some(false), true), Some((cp + 4., bp + 2.)));
     }
 }

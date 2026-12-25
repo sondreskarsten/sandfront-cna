@@ -2,7 +2,7 @@
 use crate::data::{data, result, unique};
 use crate::ledger::{KINDS, Kind, Lot, Stock, Truck, VehicleFuel, Wreck};
 use crate::map::{distance, norm, on_map, map};
-use crate::record::{Dict, num};
+use crate::record::{Dict, json, num};
 use crate::run::{Res, Run, ensure, plural, quantity, unit_for};
 use crate::view::{Piece, View};
 use cna_data::scenario::Side;
@@ -351,7 +351,22 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// A counter that takes the place of another keeps its supplies,
+    /// trucks and records.
+    fn rename(&mut self, old: &str, new: &str) {
+        let (from, to) = (format!("\"{old}\""), format!("\"{new}\""));
+        *self.ledger = serde_json::from_str(&json(self.ledger).replace(&from, &to)).expect("a saved ledger loads");
+        for part in &crate::PARTS[1..] {
+            if let Some(text) = self.x.json(part).filter(|t| t.contains(&from)) {
+                self.x.load(part, &text.replace(&from, &to)).expect("a saved record loads");
+            }
+        }
+    }
+
     pub fn land_events(&mut self, events: &[Value], after: &'a View) -> Res<()> {
+        for e in events.iter().map(|e| &e["replaced"]).filter(|e| e.is_object()) {
+            self.rename(text(e, "was"), text(e, "piece"));
+        }
         let before = self.v;
         let mut changed = false;
         if events.iter().any(|e| e["barrage"].is_object()) {

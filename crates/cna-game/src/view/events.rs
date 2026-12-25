@@ -351,6 +351,7 @@ fn seen(state: &GameState, event: &Event) -> Seen {
         | E::BattleGroupFormed { piece, .. }
         | E::BattleGroupDisbanded { piece, .. }
         | E::Unassigned { piece, .. }
+        | E::Replaced { piece, .. }
         | E::Reassigned { piece, .. }
         | E::MotorisationAttached { piece, .. }
         | E::MotorisationDetached { piece, .. }
@@ -626,6 +627,10 @@ mod tests {
             Event::Detached {
                 piece: unit.clone(),
                 from: unit.clone(),
+            },
+            Event::Replaced {
+                piece: unit.clone(),
+                was: unit.clone(),
             },
             Event::Unassigned {
                 piece: unit.clone(),

@@ -1737,7 +1737,8 @@
    "SP 25-pounder": "weapon:cw:sp-25-pounder-gun",
    "Stuart": "weapon:cw:stuart-m3",
    "Stuarts": "weapon:cw:stuart-m3",
-   "Valentine": "weapon:cw:valentine-mk-ii"
+   "Valentine": "weapon:cw:valentine-mk-ii",
+   "M 13/40 (captured)": "weapon:it:m-13-40"
   },
   "it": {
    "'I' Heavy AA": "weapon:it:i-heavy",

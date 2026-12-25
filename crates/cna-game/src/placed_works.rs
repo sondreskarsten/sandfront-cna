@@ -47,7 +47,7 @@ pub struct WorkQuota {
 
 /// Whether a minefield could be laid in this terrain (24.35, R-134).
 fn mine_terrain(t: Option<Terrain>) -> bool {
-    matches!(t, Some(Terrain::Clear | Terrain::Gravel | Terrain::Rough))
+    matches!(t, Some(Terrain::Clear | Terrain::Gravel | Terrain::SaltMarsh))
 }
 
 /// Whether a fortification could stand in this terrain (24.44).

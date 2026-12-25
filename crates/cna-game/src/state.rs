@@ -380,6 +380,9 @@ pub struct GameState {
     /// schedule row that brings them back.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub withdrawn: BTreeMap<PieceId, Piece>,
+    /// Units that have had the points a scenario promises them (62.32).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub gained: BTreeSet<PieceId>,
     /// Motorisation points that left with each OpStage's withdrawals,
     /// until a return brings them back (R-157, `returning_transport`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -674,6 +677,7 @@ impl GameState {
             motorisation,
             pending_motorisation,
             withdrawn: BTreeMap::new(),
+            gained: BTreeSet::new(),
             transport_out: Vec::new(),
             voluntary: BTreeMap::new(),
             withdrawal_picks: BTreeMap::new(),

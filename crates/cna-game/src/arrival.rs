@@ -15,20 +15,57 @@
 
 use crate::data::Data;
 use crate::event::Event;
-use crate::piece::Location;
+use crate::piece::{Location, PieceId};
 use crate::setup;
 use crate::state::GameState;
-use cna_data::oa::{Arrival, UnitId};
+use cna_data::oa::{Arrival, ToeEntry, UnitId};
+use cna_data::cp::Cp;
 use cna_data::scenario::{OffMapBox, Side};
 use cna_data::schedule::Row;
 use cna_data::time::GameTime;
 
 impl GameState {
+    /// 62.32: points promised to a unit already in play, in the stage
+    /// after one in which it did not move, or else in the stage the
+    /// scenario names. Before the stage's records are cleared.
+    pub(crate) fn take_gains(&mut self, data: &Data, events: &mut Vec<Event>) {
+        let now = GameTime::new(self.clock.game_turn, self.clock.stage);
+        for g in data.scenario.sides.values().flat_map(|s| &s.gains) {
+            let id = PieceId::from(&g.unit);
+            let Some(p) = self.pieces.get_mut(&id) else {
+                continue;
+            };
+            let rested = if self.modules.breakdown {
+                p.breakdown_halves == 0
+            } else {
+                p.cp_spent == Cp::ZERO
+            };
+            let due = now == g.otherwise || (now == g.at && rested);
+            if !due || !self.gained.insert(id.clone()) {
+                continue;
+            }
+            p.toe += g.points;
+            match p.weapons.iter_mut().find(|w| w.weapon == g.weapon) {
+                Some(w) => w.points += g.points,
+                None => p.weapons.push(ToeEntry {
+                    weapon: g.weapon.clone(),
+                    points: g.points,
+                }),
+            }
+            events.push(Event::Absorbed {
+                piece: id,
+                weapon: g.weapon.clone(),
+                points: g.points,
+                cp: Cp::ZERO,
+            });
+        }
+    }
+
     /// Phase D: every arrival the schedule names for this OpStage. True
     /// when anything landed.
     pub(crate) fn arrive(&mut self, data: &Data, events: &mut Vec<Event>) -> bool {
         let now = GameTime::new(self.clock.game_turn, self.clock.stage);
-        let mut any = false;
+        let (mut any, formed) = self.replace_counters(data, now, events);
         for side in [Side::Axis, Side::Cw] {
             let at = match side {
                 Side::Cw => Location::Hex(
@@ -66,6 +103,16 @@ impl GameState {
             // (head, where, motorisation points, OA arrival cut-off, by
             // the scenario's own row)
             let mut landings: Vec<(&UnitId, Location, u32, GameTime, bool)> = Vec::new();
+            let strengths: Vec<_> = data
+                .schedule
+                .arrivals(side, now)
+                .flat_map(|r| &r.strengths)
+                .collect();
+            let hosts: Vec<_> = data
+                .schedule
+                .arrivals(side, now)
+                .flat_map(|r| &r.hosts)
+                .collect();
             if self.workshops_return(data, side, now, &at, events) {
                 any = true;
             }
@@ -84,6 +131,9 @@ impl GameState {
                         points = 0;
                     }
                 }
+            }
+            for head in formed.iter().filter(|u| (u.nation() == cna_data::oa::Nation::Cw) == (side == Side::Cw) && !named(u)) {
+                landings.push((head, at.clone(), 0, now, false));
             }
             for a in own.iter().filter(|a| a.at == now) {
                 let place = setup::resolve(&a.placement, &data.map)
@@ -117,7 +167,11 @@ impl GameState {
                 let mut ids = Vec::new();
                 for mut p in pieces {
                     // A voluntary withdrawal comes back only by order.
-                    if self.pieces.contains_key(&p.id)
+                    // The II/155 comes only in place of the I/75.
+                    let successor = p.id.unit().and_then(|u| data.oa.unit(&u))
+                        .is_some_and(|u| u.replaces.is_some() && u.arrives.is_none());
+                    if successor
+                        || self.pieces.contains_key(&p.id)
                         || self
                             .voluntary
                             .get(&p.id)
@@ -131,6 +185,14 @@ impl GameState {
                     if let Some(back) = self.withdrawn.remove(&p.id) {
                         p = back;
                         p.location = at.clone();
+                    }
+                    // GT 99: 42 and 44 RTR return with Scorpions.
+                    if let Some(s) = strengths.iter().find(|s| Some(&s.unit) == p.id.unit().as_ref()) {
+                        p.toe = s.total();
+                        p.weapons = s.weapons.clone();
+                    }
+                    if let Some(h) = hosts.iter().find(|h| Some(&h.unit) == p.id.unit().as_ref()) {
+                        p.host = Some(h.to.clone());
                     }
                     p.landed = true;
                     ids.push(p.id.clone());
@@ -157,10 +219,89 @@ impl GameState {
                 }
             }
         }
+        self.join_division(data, &formed, events);
         if self.supply_arrivals(data, events) {
             any = true;
         }
         any
+    }
+
+    /// The notes of the unit sheets: on its date a new headquarters
+    /// counter takes the place of an old one, with its hex, points and
+    /// units. True when one did; and the new counters whose old one is
+    /// out of play, which land as reinforcements.
+    fn replace_counters(
+        &mut self,
+        data: &Data,
+        now: GameTime,
+        events: &mut Vec<Event>,
+    ) -> (bool, Vec<UnitId>) {
+        let (mut any, mut formed) = (false, Vec::new());
+        for unit in data.oa.units() {
+            let Some(old) = &unit.replaces else { continue };
+            if unit.arrives != Some(Arrival::At(now)) || self.pieces.contains_key(&PieceId::from(&unit.id)) {
+                continue;
+            }
+            if self.replace_counter(data, old, &unit.id, events) {
+                any = true;
+                self.join_division(data, std::slice::from_ref(&unit.id), events);
+            } else {
+                formed.push(unit.id.clone());
+            }
+        }
+        (any, formed)
+    }
+
+    /// `new` for `old` in every record of the game.
+    fn replace_counter(&mut self, data: &Data, old: &UnitId, new: &UnitId, events: &mut Vec<Event>) -> bool {
+        let was = PieceId::from(old);
+        if self.pieces.contains_key(&PieceId::from(new))
+            || !self.pieces.get(&was).is_some_and(|p| p.location != Location::Eliminated)
+        {
+            return false;
+        }
+        let text = serde_json::to_string(self).expect("a game is saved as JSON");
+        let text = text.replace(&format!("\"{old}\""), &format!("\"{new}\""));
+        let mut next: GameState = serde_json::from_str(&text).expect("a saved game loads");
+        next.command = self.command.take();
+        next.support = std::mem::take(&mut self.support);
+        *self = next;
+        let piece = PieceId::from(new);
+        let sheet = data.oa.unit(new).expect("the OA sheet names it");
+        let p = self.pieces.get_mut(&piece).expect("renamed");
+        p.id_code = sheet.id_code.clone();
+        if sheet.parent.is_some() {
+            p.parent = sheet.parent.clone();
+        }
+        events.push(Event::Replaced { piece, was });
+        true
+    }
+
+    /// The units that a new division takes from other sheets, and the
+    /// counter that changes with them (the II/155 for the I/75).
+    fn join_division(&mut self, data: &Data, formed: &[UnitId], events: &mut Vec<Event>) {
+        for head in formed {
+            if !self.pieces.contains_key(&PieceId::from(head)) {
+                continue;
+            }
+            for id in &data.oa.unit(head).expect("the OA sheet names it").assigns {
+                let piece = PieceId::from(id);
+                let Some(p) = self.pieces.get_mut(&piece).filter(|p| p.location != Location::Eliminated) else {
+                    continue;
+                };
+                let from = p.parent.replace(head.clone());
+                events.push(Event::Reassigned {
+                    piece,
+                    to: Some(PieceId::from(head)),
+                    from: from.as_ref().map(PieceId::from),
+                });
+                for unit in data.oa.units().filter(|u| u.parent.as_ref() == Some(id) && u.arrives.is_none()) {
+                    if let Some(old) = &unit.replaces {
+                        self.replace_counter(data, old, &unit.id, events);
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -209,6 +350,58 @@ mod tests {
         };
         assert_eq!(landed(19, 2, "unit:cw:a"), Some(hex("E3714")));
         assert_eq!(landed(33, 1, "unit:cw:4-fld"), Some(hex("E1730")));
+    }
+
+    #[test]
+    fn a_new_headquarters_counter_takes_the_place_of_the_old_one() {
+        let data = Data::load("rommels-arrival").unwrap();
+        let mut state = set_up(&data, 7);
+        let (old, new) = (pid("unit:de:5le-div-hq"), pid("unit:de:21-pz-div-hq"));
+        let mut land = |state: &mut GameState, turn, stage| {
+            state.clock.game_turn = turn;
+            state.clock.stage = stage;
+            let mut events = Vec::new();
+            state.arrive(&data, &mut events);
+            events
+        };
+        land(&mut state, 28, 1);
+        land(&mut state, 35, 3);
+        for id in [&old, &pid("unit:de:155-arty-regt-hq")] {
+            state.pieces.get_mut(id).unwrap().location = Location::Hex(hex("B1010"));
+        }
+        state.pieces.get_mut(&old).unwrap().toe = 3;
+        let gun = state.pieces[&pid("unit:de:i-75-arty-bn")].toe;
+        let mut lost = state.clone();
+        land(&mut state, 58, 1);
+        assert!(state.pieces.contains_key(&old) && !state.pieces.contains_key(&new));
+        let events = land(&mut state, 58, 2);
+        assert!(events.contains(&Event::Replaced { piece: new.clone(), was: old.clone() }));
+        let p = &state.pieces[&new];
+        assert_eq!((p.hex(), p.toe), (Some(&hex("B1010")), 3));
+        for id in ["unit:de:5-pz-regt-hq", "unit:de:104-schutzen-regt-hq", "unit:de:155-arty-regt-hq"] {
+            assert_eq!(state.pieces[&pid(id)].parent, new.unit(), "{id}");
+        }
+        let guns = &state.pieces[&pid("unit:de:ii-155-arty-bn")];
+        assert_eq!((guns.parent.clone(), guns.toe), (pid("unit:de:155-arty-regt-hq").unit(), gun));
+        assert!(![&old, &pid("unit:de:i-75-arty-bn")].iter().any(|id| state.pieces.contains_key(*id)));
+        // Out of play, the old counter gives nothing: the new one lands.
+        lost.pieces.get_mut(&old).unwrap().location = Location::Eliminated;
+        land(&mut lost, 58, 2);
+        assert_eq!(lost.pieces[&new].location, Location::Box(OffMapBox::Tripoli));
+        assert_eq!(lost.pieces[&pid("unit:de:155-arty-regt-hq")].parent, new.unit());
+    }
+
+    #[test]
+    fn a_unit_dated_on_its_sheet_only_arrives_too() {
+        let data = Data::load("campaign-game").unwrap();
+        let mut state = GameState::new(&data, 7).unwrap();
+        for (turn, stage, unit) in [(28, 3, "146-fld"), (28, 3, "27-laa"), (65, 1, "1-marine"), (86, 1, "13-dcl"), (92, 3, "11-rha")] {
+            state.clock.game_turn = turn;
+            state.clock.stage = stage;
+            state.arrive(&data, &mut Vec::new());
+            assert!(state.pieces.contains_key(&pid(&format!("unit:cw:{unit}"))), "{unit}");
+        }
+        assert_eq!(state.pieces[&pid("unit:cw:13-dcl")].attached_to, pid("unit:cw:18-in-hq").unit());
     }
 
     #[test]

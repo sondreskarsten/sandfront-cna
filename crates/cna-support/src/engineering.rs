@@ -237,11 +237,9 @@ impl<'a> Run<'a> {
             if let Some([next, head]) = &v.rail_extension
                 && self.side == Side::Cw && !companies.is_empty() && (h == head || h == next) && s.clear(h)?
             {
-                if companies.len() >= 2 {
-                    s.offer(&mut out, "rail-build", h, &companies[..2], &[next], 1.)?;
-                }
+                // The construction chart: one company, one stage.
                 for &p in &companies {
-                    s.offer(&mut out, "rail-build", h, &[p], &[next], 2.)?;
+                    s.offer(&mut out, "rail-build", h, &[p], &[next], 1.)?;
                 }
             }
             for &p in group {

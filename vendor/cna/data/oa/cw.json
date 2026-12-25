@@ -34,7 +34,7 @@
    "units": [
     {
      "id": "unit:cw:7th-armored-div-hq",
-     "name": "7th Armored Div HQ",
+     "name": "7th Armored Div HQ^E",
      "abbreviation": "7",
      "id_code": "b",
      "echelon": "division",
@@ -326,7 +326,7 @@
    "units": [
     {
      "id": "unit:cw:4-in-hq",
-     "name": "4th Indian Div HQ",
+     "name": "4th Indian Div HQ^E",
      "abbreviation": "4 In",
      "id_code": "a",
      "echelon": "division",
@@ -678,7 +678,7 @@
    "units": [
     {
      "id": "unit:cw:70th-infantry-div-hq",
-     "name": "70th Infantry Div HQ",
+     "name": "70th Infantry Div HQ^E",
      "abbreviation": "70",
      "id_code": "a",
      "echelon": "division",
@@ -999,7 +999,7 @@
    "units": [
     {
      "id": "unit:cw:2-nz-hq",
-     "name": "2nd New Zealand Div HQ",
+     "name": "2nd New Zealand Div HQ^E",
      "abbreviation": "2 NZ",
      "id_code": "a",
      "echelon": "division",
@@ -1388,7 +1388,7 @@
    "units": [
     {
      "id": "unit:cw:6-aus-hq",
-     "name": "6th Australian Div HQ",
+     "name": "6th Australian Div HQ^E",
      "abbreviation": "6 Aus",
      "id_code": "a",
      "echelon": "division",
@@ -4175,7 +4175,7 @@
    "units": [
     {
      "id": "unit:cw:44-inf-div-hq",
-     "name": "44th Infantry Div HQ",
+     "name": "44th Infantry Div HQ^E",
      "abbreviation": "44",
      "id_code": "a",
      "echelon": "division",
@@ -5376,7 +5376,7 @@
    "units": [
     {
      "id": "unit:cw:50-inf-div-hq",
-     "name": "50th Infantry Div HQ",
+     "name": "50th Infantry Div HQ^E",
      "abbreviation": "50",
      "id_code": "a",
      "echelon": "division",
@@ -5844,7 +5844,7 @@
    "units": [
     {
      "id": "unit:cw:51-inf-div-hq",
-     "name": "51st Infantry Div HQ",
+     "name": "51st Infantry Div HQ^E",
      "abbreviation": "51",
      "id_code": "a",
      "echelon": "division",
@@ -7177,7 +7177,7 @@
    "units": [
     {
      "id": "unit:cw:5-indian-div-hq",
-     "name": "5th Indian Division HQ",
+     "name": "5th Indian Division HQ^E",
      "abbreviation": "5 In",
      "id_code": "a",
      "echelon": "division",
@@ -7504,7 +7504,7 @@
    "units": [
     {
      "id": "unit:cw:10-indian-div-hq",
-     "name": "10th Indian Div HQ",
+     "name": "10th Indian Div HQ^E",
      "abbreviation": "10 In",
      "id_code": "a",
      "echelon": "division",
@@ -8006,7 +8006,7 @@
    "units": [
     {
      "id": "unit:cw:1-sa-div-hq",
-     "name": "1st South African Div HQ",
+     "name": "1st South African Div HQ^E",
      "abbreviation": "1 SA",
      "id_code": "a",
      "echelon": "division",
@@ -8473,7 +8473,7 @@
    "units": [
     {
      "id": "unit:cw:2-sa-div-hq",
-     "name": "2nd South African Div HQ",
+     "name": "2nd South African Div HQ^E",
      "abbreviation": "2 SA",
      "id_code": "a",
      "echelon": "division",
@@ -8885,7 +8885,7 @@
    "units": [
     {
      "id": "unit:cw:1-freefr-hq",
-     "name": "1st Free French Bde HQ",
+     "name": "1st Free French Bde HQ^E",
      "abbreviation": "1 FreeFr",
      "id_code": "a",
      "echelon": "brigade",
@@ -9111,7 +9111,7 @@
    "units": [
     {
      "id": "unit:cw:2-freefr-hq",
-     "name": "2nd Free French Bde HQ",
+     "name": "2nd Free French Bde HQ^E",
      "abbreviation": "2 FreeFr",
      "id_code": "a",
      "echelon": "brigade",

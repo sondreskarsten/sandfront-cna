@@ -2532,11 +2532,11 @@
       "id_code": "g",
       "parent": "unit:cw:3-armd-bde-hq",
       "attached_to": "unit:cw:3-armd-bde-hq",
-      "toe": 10,
+      "toe": 3,
       "weapons": [
         {
           "weapon": "Mark VI Light",
-          "points": 10
+          "points": 3
         }
       ],
       "cpa": "25",
@@ -2705,15 +2705,18 @@
       "id_code": "g",
       "parent": "unit:cw:3-armd-bde-hq",
       "attached_to": "unit:cw:3-armd-bde-hq",
-      "toe": 10,
+      "toe": 5,
       "weapons": [
         {
-          "weapon": "A13 Cruisers",
-          "points": 10
+          "weapon": "A9",
+          "points": 1
+        },
+        {
+          "weapon": "A13",
+          "points": 4
         }
       ],
       "cpa": "25",
-      "pace": "30",
       "morale": 2,
       "status": null,
       "equivalent": "battalion",
@@ -2768,15 +2771,15 @@
       "id_code": "g",
       "parent": "unit:cw:3-armd-bde-hq",
       "attached_to": "unit:cw:3-armd-bde-hq",
-      "toe": 10,
+      "toe": 5,
       "weapons": [
         {
-          "weapon": "Mark VI Lights",
-          "points": 10
+          "weapon": "M 13/40 (captured)",
+          "points": 5
         }
       ],
       "cpa": "25",
-      "pace": "35",
+      "pace": "20",
       "morale": 2,
       "status": null,
       "equivalent": "battalion",
@@ -3727,30 +3730,6 @@
       "morale": 2,
       "status": null,
       "equivalent": "battalion",
-      "location": {
-        "hex": "A1716"
-      },
-      "cp_spent": 0.0,
-      "cp_enemy_half": 0.0,
-      "cohesion": {
-        "level": 0,
-        "dp_tally": 0
-      },
-      "contact": false,
-      "engaged": false
-    },
-    "unit:de:dak-hq": {
-      "id": "unit:de:dak-hq",
-      "side": "axis",
-      "kind": "hq",
-      "nation": "de",
-      "id_code": "a",
-      "parent": null,
-      "toe": 0,
-      "cpa": "60",
-      "morale": 1,
-      "status": null,
-      "equivalent": "hq",
       "location": {
         "hex": "A1716"
       },
@@ -4918,6 +4897,66 @@
       "contact": false,
       "engaged": false
     },
+    "unit:it:32nd-ccnn-bn": {
+      "id": "unit:it:32nd-ccnn-bn",
+      "side": "axis",
+      "kind": "combat",
+      "nation": "it",
+      "id_code": "x",
+      "parent": null,
+      "host": "unit:it:25th-bologna-div-hq",
+      "attached_to": "unit:it:25th-bologna-div-hq",
+      "toe": 5,
+      "cpa": "10",
+      "morale": 0,
+      "status": null,
+      "equivalent": "battalion",
+      "entry": {
+        "block": 0,
+        "index": 1
+      },
+      "location": {
+        "hex": "A2006"
+      },
+      "cp_spent": 0.0,
+      "cp_enemy_half": 0.0,
+      "cohesion": {
+        "level": 0,
+        "dp_tally": 0
+      },
+      "contact": false,
+      "engaged": false
+    },
+    "unit:it:33rd-ccnn-bn": {
+      "id": "unit:it:33rd-ccnn-bn",
+      "side": "axis",
+      "kind": "combat",
+      "nation": "it",
+      "id_code": "x",
+      "parent": null,
+      "host": "unit:it:27-brescia-div-hq",
+      "attached_to": "unit:it:27-brescia-div-hq",
+      "toe": 5,
+      "cpa": "10",
+      "morale": 0,
+      "status": null,
+      "equivalent": "battalion",
+      "entry": {
+        "block": 0,
+        "index": 2
+      },
+      "location": {
+        "hex": "A2205"
+      },
+      "cp_spent": 0.0,
+      "cp_enemy_half": 0.0,
+      "cohesion": {
+        "level": 0,
+        "dp_tally": 0
+      },
+      "contact": false,
+      "engaged": false
+    },
     "unit:it:350th-gaf-s-di-c-arty-regt": {
       "id": "unit:it:350th-gaf-s-di-c-arty-regt",
       "side": "axis",
@@ -5081,15 +5120,11 @@
       "id_code": "kk",
       "parent": "unit:it:60th-sabratha-div-hq",
       "attached_to": "unit:it:60th-sabratha-div-hq",
-      "toe": 9,
+      "toe": 1,
       "weapons": [
         {
           "weapon": "75/27 Gun",
-          "points": 6
-        },
-        {
-          "weapon": "100/17 Howitzer",
-          "points": 3
+          "points": 1
         }
       ],
       "cpa": "15",
@@ -5344,6 +5379,36 @@
       "contact": false,
       "engaged": false
     },
+    "unit:it:56th-ccnn-bn": {
+      "id": "unit:it:56th-ccnn-bn",
+      "side": "axis",
+      "kind": "combat",
+      "nation": "it",
+      "id_code": "x",
+      "parent": null,
+      "host": "unit:it:27-brescia-div-hq",
+      "attached_to": "unit:it:27-brescia-div-hq",
+      "toe": 5,
+      "cpa": "10",
+      "morale": 0,
+      "status": null,
+      "equivalent": "battalion",
+      "entry": {
+        "block": 0,
+        "index": 2
+      },
+      "location": {
+        "hex": "A2205"
+      },
+      "cp_spent": 0.0,
+      "cp_enemy_half": 0.0,
+      "cohesion": {
+        "level": 0,
+        "dp_tally": 0
+      },
+      "contact": false,
+      "engaged": false
+    },
     "unit:it:57th-artillery-regt": {
       "id": "unit:it:57th-artillery-regt",
       "side": "axis",
@@ -5373,6 +5438,35 @@
       },
       "location": {
         "hex": "A2205"
+      },
+      "cp_spent": 0.0,
+      "cp_enemy_half": 0.0,
+      "cohesion": {
+        "level": 0,
+        "dp_tally": 0
+      },
+      "contact": false,
+      "engaged": false
+    },
+    "unit:it:59th-ccnn-bn": {
+      "id": "unit:it:59th-ccnn-bn",
+      "side": "axis",
+      "kind": "combat",
+      "nation": "it",
+      "id_code": "x",
+      "parent": "unit:it:9th-ccnn-legion-hq",
+      "attached_to": "unit:it:9th-ccnn-legion-hq",
+      "toe": 5,
+      "cpa": "10",
+      "morale": 0,
+      "status": null,
+      "equivalent": "battalion",
+      "entry": {
+        "block": 0,
+        "index": 0
+      },
+      "location": {
+        "hex": "A2010"
       },
       "cp_spent": 0.0,
       "cp_enemy_half": 0.0,
@@ -5464,6 +5558,35 @@
       "contact": false,
       "engaged": false
     },
+    "unit:it:60th-ccnn-bn": {
+      "id": "unit:it:60th-ccnn-bn",
+      "side": "axis",
+      "kind": "combat",
+      "nation": "it",
+      "id_code": "x",
+      "parent": "unit:it:9th-ccnn-legion-hq",
+      "attached_to": "unit:it:9th-ccnn-legion-hq",
+      "toe": 5,
+      "cpa": "10",
+      "morale": 0,
+      "status": null,
+      "equivalent": "battalion",
+      "entry": {
+        "block": 0,
+        "index": 0
+      },
+      "location": {
+        "hex": "A2010"
+      },
+      "cp_spent": 0.0,
+      "cp_enemy_half": 0.0,
+      "cohesion": {
+        "level": 0,
+        "dp_tally": 0
+      },
+      "contact": false,
+      "engaged": false
+    },
     "unit:it:60th-engineer-bn": {
       "id": "unit:it:60th-engineer-bn",
       "side": "axis",
@@ -5497,7 +5620,7 @@
       "id_code": "bb",
       "parent": "unit:it:60th-sabratha-div-hq",
       "attached_to": "unit:it:60th-sabratha-div-hq",
-      "toe": 2,
+      "toe": 1,
       "cpa": "8",
       "morale": -1,
       "status": null,
@@ -5625,6 +5748,65 @@
       "contact": false,
       "engaged": false
     },
+    "unit:it:7th-ccnn-bn": {
+      "id": "unit:it:7th-ccnn-bn",
+      "side": "axis",
+      "kind": "combat",
+      "nation": "it",
+      "id_code": "x",
+      "parent": "unit:it:7th-ccnn-legion-hq",
+      "attached_to": "unit:it:7th-ccnn-legion-hq",
+      "toe": 5,
+      "cpa": "10",
+      "morale": 0,
+      "status": null,
+      "equivalent": "battalion",
+      "entry": {
+        "block": 0,
+        "index": 3
+      },
+      "location": {
+        "hex": "A2008"
+      },
+      "cp_spent": 0.0,
+      "cp_enemy_half": 0.0,
+      "cohesion": {
+        "level": 0,
+        "dp_tally": 0
+      },
+      "contact": false,
+      "engaged": false
+    },
+    "unit:it:7th-ccnn-legion-hq": {
+      "id": "unit:it:7th-ccnn-legion-hq",
+      "side": "axis",
+      "kind": "hq",
+      "nation": "it",
+      "id_code": "b",
+      "parent": null,
+      "host": "unit:it:55th-savona-div-hq",
+      "attached_to": "unit:it:55th-savona-div-hq",
+      "toe": 1,
+      "cpa": "30",
+      "morale": 0,
+      "status": null,
+      "equivalent": "hq",
+      "entry": {
+        "block": 0,
+        "index": 3
+      },
+      "location": {
+        "hex": "A2008"
+      },
+      "cp_spent": 0.0,
+      "cp_enemy_half": 0.0,
+      "cohesion": {
+        "level": 0,
+        "dp_tally": 0
+      },
+      "contact": false,
+      "engaged": false
+    },
     "unit:it:85th-infantry-regt-hq": {
       "id": "unit:it:85th-infantry-regt-hq",
       "side": "axis",
@@ -5727,6 +5909,42 @@
       "equivalent": "hq",
       "location": {
         "hex": "A1615"
+      },
+      "cp_spent": 0.0,
+      "cp_enemy_half": 0.0,
+      "cohesion": {
+        "level": 0,
+        "dp_tally": 0
+      },
+      "contact": false,
+      "engaged": false
+    },
+    "unit:it:9th-ccnn-legion-hq": {
+      "id": "unit:it:9th-ccnn-legion-hq",
+      "side": "axis",
+      "kind": "hq",
+      "nation": "it",
+      "id_code": "h",
+      "parent": null,
+      "host": "unit:it:17th-pavia-div-hq",
+      "attached_to": "unit:it:17th-pavia-div-hq",
+      "toe": 1,
+      "weapons": [
+        {
+          "weapon": "65/17 Gun",
+          "points": 1
+        }
+      ],
+      "cpa": "20*",
+      "morale": 0,
+      "status": null,
+      "equivalent": "hq",
+      "entry": {
+        "block": 0,
+        "index": 0
+      },
+      "location": {
+        "hex": "A2010"
       },
       "cp_spent": 0.0,
       "cp_enemy_half": 0.0,
@@ -6613,6 +6831,72 @@
       "contact": false,
       "engaged": false
     },
+    "unit:it:iil-tank-bn": {
+      "id": "unit:it:iil-tank-bn",
+      "side": "axis",
+      "kind": "combat",
+      "nation": "it",
+      "id_code": "k",
+      "parent": null,
+      "host": "unit:it:ariete-132nd-div-hq",
+      "attached_to": "unit:it:ariete-132nd-div-hq",
+      "toe": 4,
+      "weapons": [
+        {
+          "weapon": "CV 33",
+          "points": 4
+        }
+      ],
+      "cpa": "30",
+      "pace": "25",
+      "morale": 0,
+      "status": null,
+      "equivalent": "battalion",
+      "location": {
+        "hex": "A1615"
+      },
+      "cp_spent": 0.0,
+      "cp_enemy_half": 0.0,
+      "cohesion": {
+        "level": 0,
+        "dp_tally": 0
+      },
+      "contact": false,
+      "engaged": false
+    },
+    "unit:it:il-tank-bn": {
+      "id": "unit:it:il-tank-bn",
+      "side": "axis",
+      "kind": "combat",
+      "nation": "it",
+      "id_code": "k",
+      "parent": null,
+      "host": "unit:it:ariete-132nd-div-hq",
+      "attached_to": "unit:it:ariete-132nd-div-hq",
+      "toe": 4,
+      "weapons": [
+        {
+          "weapon": "CV 33",
+          "points": 4
+        }
+      ],
+      "cpa": "30",
+      "pace": "25",
+      "morale": 0,
+      "status": null,
+      "equivalent": "battalion",
+      "location": {
+        "hex": "A1615"
+      },
+      "cp_spent": 0.0,
+      "cp_enemy_half": 0.0,
+      "cohesion": {
+        "level": 0,
+        "dp_tally": 0
+      },
+      "contact": false,
+      "engaged": false
+    },
     "unit:it:ixm-tank-bn": {
       "id": "unit:it:ixm-tank-bn",
       "side": "axis",
@@ -7070,15 +7354,6 @@
       "player": "axis",
       "order": {
         "place": {
-          "piece": "unit:de:dak-hq",
-          "hex": "A1716"
-        }
-      }
-    },
-    {
-      "player": "axis",
-      "order": {
-        "place": {
           "piece": "unit:de:i-5-pz-bn",
           "hex": "A1716"
         }
@@ -7340,6 +7615,24 @@
       "player": "axis",
       "order": {
         "place": {
+          "piece": "unit:it:32nd-ccnn-bn",
+          "hex": "A2006"
+        }
+      }
+    },
+    {
+      "player": "axis",
+      "order": {
+        "place": {
+          "piece": "unit:it:33rd-ccnn-bn",
+          "hex": "A2205"
+        }
+      }
+    },
+    {
+      "player": "axis",
+      "order": {
+        "place": {
           "piece": "unit:it:39th-infantry-regt-hq",
           "hex": "A2006"
         }
@@ -7403,8 +7696,26 @@
       "player": "axis",
       "order": {
         "place": {
+          "piece": "unit:it:56th-ccnn-bn",
+          "hex": "A2205"
+        }
+      }
+    },
+    {
+      "player": "axis",
+      "order": {
+        "place": {
           "piece": "unit:it:57th-artillery-regt",
           "hex": "A2205"
+        }
+      }
+    },
+    {
+      "player": "axis",
+      "order": {
+        "place": {
+          "piece": "unit:it:59th-ccnn-bn",
+          "hex": "A2010"
         }
       }
     },
@@ -7421,8 +7732,44 @@
       "player": "axis",
       "order": {
         "place": {
+          "piece": "unit:it:60th-ccnn-bn",
+          "hex": "A2010"
+        }
+      }
+    },
+    {
+      "player": "axis",
+      "order": {
+        "place": {
+          "piece": "unit:it:7th-ccnn-bn",
+          "hex": "A2008"
+        }
+      }
+    },
+    {
+      "player": "axis",
+      "order": {
+        "place": {
+          "piece": "unit:it:7th-ccnn-legion-hq",
+          "hex": "A2008"
+        }
+      }
+    },
+    {
+      "player": "axis",
+      "order": {
+        "place": {
           "piece": "unit:it:8th-bersaglieri-regt-hq",
           "hex": "A1615"
+        }
+      }
+    },
+    {
+      "player": "axis",
+      "order": {
+        "place": {
+          "piece": "unit:it:9th-ccnn-legion-hq",
+          "hex": "A2010"
         }
       }
     },
@@ -7648,6 +7995,24 @@
         "place": {
           "piece": "unit:it:iii-40-infantry-bn",
           "hex": "A2006"
+        }
+      }
+    },
+    {
+      "player": "axis",
+      "order": {
+        "place": {
+          "piece": "unit:it:iil-tank-bn",
+          "hex": "A1615"
+        }
+      }
+    },
+    {
+      "player": "axis",
+      "order": {
+        "place": {
+          "piece": "unit:it:il-tank-bn",
+          "hex": "A1615"
         }
       }
     },
