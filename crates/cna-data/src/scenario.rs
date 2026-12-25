@@ -440,7 +440,7 @@ pub struct SideSetup {
     pub reinforcements: Vec<String>,
     #[serde(default)]
     pub special: Vec<String>,
-    /// The Commonwealth fleet's block; only `first_sail` is read.
+    /// The Commonwealth fleet's block.
     #[serde(default)]
     pub fleet: Option<FleetSetup>,
     /// Tanks that start the scenario broken down (61.38, 62.32, 63.42).
@@ -623,6 +623,18 @@ pub struct FleetSetup {
     /// No warship sails before this OpStage; `None` sets no bar.
     #[serde(default)]
     pub first_sail: Option<GameTime>,
+    /// The ships in Alexandria at the start, where the scenario counts them.
+    #[serde(default)]
+    pub alexandria: Option<StartFleet>,
+}
+
+/// A scenario's ships in Alexandria: a count by class (63.36), or words
+/// for the whole fleet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum StartFleet {
+    Classes(BTreeMap<String, usize>),
+    Words(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

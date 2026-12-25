@@ -57,9 +57,9 @@ impl GameState {
             | Phase::Patrol => {}
             Phase::CwFleet => {
                 let mut events = Vec::new();
-                self.close_fleet_phase(data, &mut events);
-                self.clock = self.clock.next();
-                self.advance(data, &mut events);
+                if self.close_fleet_phase(data, &mut events) {
+                    self.leave_fleet_phase(data, &mut events);
+                }
                 return Ok(events);
             }
             Phase::Organisation => {
@@ -201,7 +201,10 @@ impl GameState {
                     return;
                 }
                 Phase::CwFleet => {
-                    self.close_fleet_phase(data, events);
+                    if !self.close_fleet_phase(data, events) {
+                        events.push(Event::PhaseStarted { clock });
+                        return;
+                    }
                     events.push(Event::PhaseSkipped { clock });
                 }
                 Phase::Patrol if self.patrols_to_send(data) => {

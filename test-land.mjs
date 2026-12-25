@@ -1,6 +1,6 @@
 // Runs the shipped WebAssembly module directly. No server or network required.
 // The fixture adapts the opening in cna-engine/tests/games/graziani-m5.json
-// (see land/LICENSE). After the first 78 orders it takes a different course,
+// (see land/LICENSE). After the first 80 orders it takes a different course,
 // including a paid reaction and an Axis advance into Sidi Barrani.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -46,7 +46,7 @@ test('All nine land scenarios initialize, with every shipped default switch on a
   const slugs = JSON.parse(Game.scenarios()).map(s=>s.slug)
   assert.deepEqual(slugs.sort(),Object.keys(expected).sort())
   assert.equal(script.rules_commit,Game.rulesCommit())
-  assert.equal(Object.keys(script.modules).length,37)
+  assert.equal(Object.keys(script.modules).length,38)
   assert.ok(Object.values(script.modules).every(value=>value===true))
   for(const slug of slugs) {
     const g = Game.newGame(slug,7n)
@@ -85,16 +85,16 @@ test('Setup enforces placement areas, side to act, schema and data revision',()=
 test('Sollum movement preview, unaffordable reaction, escarpment and two-sided sealed fire',()=>{
   let g=begin()
   try {
-    for(let i=0;i<60;i++) legal(g,i)
+    for(let i=0;i<62;i++) legal(g,i)
     const before=g.save()
-    const advance=script.orders[60].order
+    const advance=script.orders[62].order
     const stack=advance.move.pieces
     const destination=range(g,'axis',stack,'move').find(x=>x.hex==='C4021')
     assert.deepEqual([destination.cp,destination.dp,destination.fuel],[1,0,1])
     assert.deepEqual(destination.path,advance.move.path)
     const forecast=preview(g,'axis',advance)
     assert.ok(g.save()===before)
-    const move=legal(g,60)
+    const move=legal(g,62)
     assert.deepEqual(move,forecast.ok)
     assert.equal(move[0].moved.to,'C4021')
     assert.equal(state(g).to_act,'cw')
@@ -104,11 +104,11 @@ test('Sollum movement preview, unaffordable reaction, escarpment and two-sided s
     assert.ok(reaction.some(x=>x.hex==='C3923'&&x.fuel===1))
     assert.ok(!reaction.some(x=>['C3921','C4022','C4121','C4122'].includes(x.hex)))
     reject(g,'cw',{react:{pieces:reacting,path:['C3923']}},'32.22')
-    legal(g,61)
-    reject(g,'axis',{move:{pieces:stack,path:['C3921'],assault:false}},'8.4x')
-    legal(g,62)
     legal(g,63)
-    for(const [index,step,event] of [[64,'gun-positions','gun-positions-set'],[66,'barrage','barrage-plotted'],[69,'assign-forces','forces-assigned']]) {
+    reject(g,'axis',{move:{pieces:stack,path:['C3921'],assault:false}},'8.4x')
+    legal(g,64)
+    legal(g,65)
+    for(const [index,step,event] of [[66,'gun-positions','gun-positions-set'],[68,'barrage','barrage-plotted'],[71,'assign-forces','forces-assigned']]) {
       const choices=JSON.parse(g.sealedOptions('axis')).ok[step]
       assert.ok(choices)
       if(step==='barrage') {
@@ -130,10 +130,10 @@ test('Sollum movement preview, unaffordable reaction, escarpment and two-sided s
       if(step==='barrage') {
         assert.equal(revealed.find(e=>e.barrage).barrage.reading,16)
         assert.equal(revealed.find(e=>e['ammunition-spent'])['ammunition-spent'].ammo,4)
-        legal(g,68)
+        legal(g,70)
       }
     }
-    const resolution=legal(g,71)
+    const resolution=legal(g,73)
     assert.equal(resolution.filter(e=>e['ammunition-short']).length,2)
     assert.equal(resolution.find(e=>e.surrendered).surrendered.pieces.length,4)
     assert.equal(resolution.find(e=>e['prisoners-taken'])['prisoners-taken'].points,12)
@@ -144,7 +144,7 @@ test('Sollum movement preview, unaffordable reaction, escarpment and two-sided s
 test('Graziani’s Offensive runs from an unmodified new game to a verified Axis tactical victory',()=>{
   const g=begin()
   try {
-    assert.equal(script.orders.length,521)
+    assert.equal(script.orders.length,523)
     const events=[]
     for(let i=0;i<script.orders.length;i++) {
       const order=script.orders[i].order

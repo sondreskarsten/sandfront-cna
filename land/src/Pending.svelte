@@ -52,6 +52,13 @@
   function toggleHex(h: HexId) {
     exerting = exerting.includes(h) ? exerting.filter((x) => x !== h) : [...exerting, h];
   }
+  /** The damage laid on each ship in harbour, starting from the usual spread. */
+  let hits: Record<PieceId, number> = $state({});
+  $effect(() => {
+    hits = "harbour-damage" in pending ? { ...(view.harbour?.usual ?? {}) } : {};
+  });
+  const laid = $derived(Object.values(hits).reduce((n, x) => n + x, 0));
+  const spread = () => Object.fromEntries(Object.entries(hits).filter(([, n]) => n > 0));
   const name = (id: PieceId) => (view.pieces[id] ? label(view.pieces[id]).long : id);
 </script>
 
@@ -106,6 +113,23 @@
         <p class="consequence" data-testid="pass-consequence">{c.text}</p>
         <p class="buttons"><button type="button" data-order="pass" onclick={() => onorder("pass")}>{c.button}</button></p>
       {/if}
+    {:else if "fleet-strike" in pending}
+      <p>You may strike at the ships in Alexandria harbour this OpStage, once a stage, or keep the strike for later (32.73).</p>
+      <p class="buttons">
+        <button type="button" data-order="strike-fleet" onclick={() => onorder("strike-fleet")}>Strike</button>
+        <button type="button" data-order="pass" onclick={() => onorder("pass")}>Keep the strike</button>
+      </p>
+    {:else if "harbour-damage" in pending}
+      {@const d = pending["harbour-damage"]}
+      <p>Spread {d.points} damage point{d.points === 1 ? "" : "s"} over the ships in Alexandria harbour as you like (30.46, 32.74).</p>
+      <ul class="pieces">
+        {#each Object.entries(view.harbour?.guns ?? {}) as [id, guns] (id)}
+          <li data-unit={id}>
+            <label><input type="number" min="0" max={guns} value={hits[id] ?? 0} onchange={(e) => (hits = { ...hits, [id]: Number(e.currentTarget.value) })} /> {name(id)}, guns {guns}</label>
+          </li>
+        {/each}
+      </ul>
+      <p class="buttons"><button type="button" data-order="spread-harbour-damage" disabled={laid !== d.points} onclick={() => onorder({ "spread-harbour-damage": { hits: spread() } })}>Lay {laid} of {d.points}</button></p>
     {/if}
   </section>
 {/if}

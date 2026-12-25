@@ -355,6 +355,11 @@ export function formatEvent(e: Event, name: Namer = plain): string {
     const n = e["fleet-strikes-rolled"].strikes;
     return `The Axis rolls ${n} ${n === 1 ? "strike" : "strikes"} on the fleet (32.72).`;
   }
+  if ("harbour-damaged" in e) {
+    const d = e["harbour-damaged"];
+    const sunk = (d.sunk ?? []).length > 0 ? ` ${list(d.sunk!, name)} ${d.sunk!.length === 1 ? "is" : "are"} sunk.` : "";
+    return `Damage in Alexandria harbour: ${Object.entries(d.hits).map(([ship, n]) => `${name(ship)} ${n}`).join(", ")}.${sunk}`;
+  }
   if ("fleet-struck" in e) {
     const d = e["fleet-struck"];
     const hits = Object.entries(d.hits ?? {}).map(([ship, n]) => `${name(ship)} ${n}`);

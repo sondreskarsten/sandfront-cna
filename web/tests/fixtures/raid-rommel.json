@@ -46,7 +46,8 @@
     "absorb_by_loss_order": true,
     "captured_wrecks": true,
     "blind_barrage": true,
-    "setup_stacking": true
+    "setup_stacking": true,
+    "harbour_choices": true
   },
   "clock": {
     "game_turn": 57,
@@ -173,8 +174,7 @@
     },
     "ship:cw:barham": {
       "at_sea": 0,
-      "owed": 0,
-      "damage": 1
+      "owed": 0
     },
     "ship:cw:bedouin": {
       "at_sea": 0,
@@ -226,8 +226,7 @@
     },
     "ship:cw:queen-elizabeth": {
       "at_sea": 0,
-      "owed": 0,
-      "damage": 1
+      "owed": 0
     },
     "ship:cw:valiant": {
       "at_sea": 0,
@@ -239,7 +238,7 @@
     }
   },
   "fleet_strikes": {
-    "axis": 2
+    "axis": 3
   },
   "attachment_tracked": true,
   "weather": "hot",
@@ -12220,6 +12219,10 @@
     },
     {
       "player": "cw",
+      "order": "pass"
+    },
+    {
+      "player": "axis",
       "order": "pass"
     },
     {

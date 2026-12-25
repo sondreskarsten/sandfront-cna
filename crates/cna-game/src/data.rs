@@ -132,7 +132,7 @@ impl Data {
 
     /// A campaign game: cna names each of its campaign scenarios one.
     pub fn is_campaign(&self) -> bool {
-        self.slug().contains("campaign")
+        matches!(self.slug(), "campaign-game" | "short-campaign-game" | "desert-fox-campaign")
     }
 }
 

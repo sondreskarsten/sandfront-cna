@@ -266,7 +266,7 @@ mod tests {
 
     /// A module-on game in the first movement segment, `Axis` phasing.
     fn game(data: &Data) -> GameState {
-        let mut state = GameState::with_modules(data, 5, Modules::ALL).unwrap();
+        let mut state = GameState::with_modules(data, 5, Modules::UNASKED).unwrap();
         crate::state::test_support::auto_place(data, &mut state);
         state
             .apply(

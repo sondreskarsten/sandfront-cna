@@ -52,14 +52,14 @@
   import sample from '../fixtures/graziani-victory.json'
   const tour:[number,string,string,string][]=[
     [56,'Frontier deployment','C4021','Italy has the initiative. Look at the Italian stacks west of Sollum and the Commonwealth force at Halfaya.'],
-    [61,'Sollum occupied','C4021','The 1st Libyan formation moves into Sollum. The Commonwealth can now react before play resumes.'],
-    [68,'Artillery at Halfaya','C3922','Both sides have submitted their sealed barrage orders. The engine can reveal the firing instructions.'],
-    [72,'Close assault','C3922','The assault at Halfaya ends in surrender. Inspect the hex and the battle log.'],
-    [76,'Prisoner escort','C4120','Twelve prisoner points march under guard from Sollum toward Bardia.'],
-    [99,'Withdrawal east','C4131','The Commonwealth artillery uses a reaction to withdraw from Sidi Barrani onto Map D.'],
-    [125,'An independent battalion','C4021','The Axis detaches the VI Libyan Battalion. It can now move separately.'],
-    [151,'Sidi Barrani taken','C4131','The detachment enters Sidi Barrani. The Axis must keep supplies flowing from Tobruk.'],
-    [521,'End of the offensive','C4131','Both sides hold their positions through the remaining stages. The engine checks the supply routes and objectives.']
+    [63,'Sollum occupied','C4021','The 1st Libyan formation moves into Sollum. The Commonwealth can now react before play resumes.'],
+    [70,'Artillery at Halfaya','C3922','Both sides have submitted their sealed barrage orders. The engine can reveal the firing instructions.'],
+    [74,'Close assault','C3922','The assault at Halfaya ends in surrender. Inspect the hex and the battle log.'],
+    [78,'Prisoner escort','C4120','Twelve prisoner points march under guard from Sollum toward Bardia.'],
+    [101,'Withdrawal east','C4131','The Commonwealth artillery uses a reaction to withdraw from Sidi Barrani onto Map D.'],
+    [127,'An independent battalion','C4021','The Axis detaches the VI Libyan Battalion. It can now move separately.'],
+    [153,'Sidi Barrani taken','C4131','The detachment enters Sidi Barrani. The Axis must keep supplies flowing from Tobruk.'],
+    [523,'End of the offensive','C4131','Both sides hold their positions through the remaining stages. The engine checks the supply routes and objectives.']
   ]
   let chapter=$state(-1), turning=$state(false), saveWarning=$state('')
   const frames=new globalThis.Map<number,string>()

@@ -5,7 +5,7 @@
 import { sideName } from "./clock";
 import type { Pending, SealedStep } from "./types";
 
-export type PendingKind = "set-up" | "declare-zoc" | "reaction" | "sealed" | "retreat-before-assault" | "forced-retreat";
+export type PendingKind = "set-up" | "declare-zoc" | "reaction" | "sealed" | "retreat-before-assault" | "forced-retreat" | "fleet-strike" | "harbour-damage";
 
 export function pendingKind(p: Pending): PendingKind {
   if ("set-up" in p) return "set-up";
@@ -14,6 +14,8 @@ export function pendingKind(p: Pending): PendingKind {
   if ("sealed" in p) return "sealed";
   if ("retreat-before-assault" in p) return "retreat-before-assault";
   if ("forced-retreat" in p) return "forced-retreat";
+  if ("fleet-strike" in p) return "fleet-strike";
+  if ("harbour-damage" in p) return "harbour-damage";
   return unreachable(p);
 }
 
@@ -27,6 +29,8 @@ export function pendingTitle(p: Pending): string {
   if ("sealed" in p) return `Sealed ${STEP[p.sealed.step]} · ${sideName(p.sealed.waiting[0] ?? null)}`;
   if ("retreat-before-assault" in p) return `Retreat before assault · ${sideName(p["retreat-before-assault"].side)}`;
   if ("forced-retreat" in p) return `Forced retreat · ${sideName(p["forced-retreat"].side)}`;
+  if ("fleet-strike" in p) return `Strike on the fleet · ${sideName(p["fleet-strike"].side)}`;
+  if ("harbour-damage" in p) return `Damage in Alexandria · ${sideName(p["harbour-damage"].side)}`;
   return unreachable(p);
 }
 

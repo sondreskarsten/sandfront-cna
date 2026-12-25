@@ -9,11 +9,13 @@ const all: Pending[] = [
   { sealed: { step: "barrage", waiting: ["axis", "cw"] } },
   { "retreat-before-assault": { side: "cw" } },
   { "forced-retreat": { side: "cw", pieces: [], hexes: 2, from: ["C4021"], reason: "assault-result", raw: 3, overrun: false } },
+  { "fleet-strike": { side: "axis" } },
+  { "harbour-damage": { side: "axis", points: 3, strike: false } },
 ];
 
 describe("pending", () => {
   it("names every variant", () => {
-    expect(all.map(pendingKind)).toEqual(["set-up", "declare-zoc", "reaction", "sealed", "retreat-before-assault", "forced-retreat"]);
+    expect(all.map(pendingKind)).toEqual(["set-up", "declare-zoc", "reaction", "sealed", "retreat-before-assault", "forced-retreat", "fleet-strike", "harbour-damage"]);
     expect(all.map(pendingTitle)).toEqual([
       "Set-up · Axis",
       "ZOC declaration · Commonwealth",
@@ -21,6 +23,8 @@ describe("pending", () => {
       "Sealed barrage · Axis",
       "Retreat before assault · Commonwealth",
       "Forced retreat · Commonwealth",
+      "Strike on the fleet · Axis",
+      "Damage in Alexandria · Axis",
     ]);
   });
   it("throws, not guesses, on a variant it does not know", () => {

@@ -480,7 +480,7 @@ mod tests {
     #[test]
     fn phase_c_waits_on_player_a_then_player_b_with_the_module_on() {
         let data = graziani();
-        let mut state = declared(&data, Modules::ALL);
+        let mut state = declared(&data, Modules::UNASKED);
         assert_eq!(state.clock.phase, Phase::Organisation);
         assert_eq!(state.to_act(), Some(Side::Axis));
         state.apply(&data, Side::Axis, Order::Pass).unwrap();
@@ -501,7 +501,7 @@ mod tests {
     #[test]
     fn a_real_supply_unit_takes_thirty_points_from_its_hex_and_gives_them_back_32_31() {
         let data = graziani();
-        let mut state = declared(&data, Modules::ALL);
+        let mut state = declared(&data, Modules::UNASKED);
         let id = supply_with_points(&mut state, 40);
         let events = state
             .apply(
@@ -541,7 +541,7 @@ mod tests {
     #[test]
     fn attaching_is_refused_short_of_points_outside_c_or_for_another_side_s_unit() {
         let data = graziani();
-        let mut state = declared(&data, Modules::ALL);
+        let mut state = declared(&data, Modules::UNASKED);
         let id = supply_with_points(&mut state, 29);
         let before = state.clone();
         let err = state
@@ -580,7 +580,7 @@ mod tests {
     #[test]
     fn loads_move_between_supply_units_in_one_hex_within_their_caps_32_1x() {
         let data = graziani();
-        let mut state = declared(&data, Modules::ALL);
+        let mut state = declared(&data, Modules::UNASKED);
         let ids: Vec<PieceId> = state
             .pieces
             .values()
@@ -618,7 +618,7 @@ mod tests {
     /// Axis supply unit (motorised by `points`, loaded) stacked with a
     /// combat unit, and a one-hex move the pair may make.
     fn supply_and_escort(data: &Data, points: u32) -> (GameState, PieceId, PieceId, Order) {
-        let mut state = declared(data, Modules::ALL);
+        let mut state = declared(data, Modules::UNASKED);
         for side in [Side::Axis, Side::Cw, Side::Axis] {
             state.apply(data, side, Order::Pass).unwrap();
         }
@@ -885,7 +885,7 @@ mod tests {
     #[test]
     fn a_supply_unit_emptied_by_a_transfer_gives_its_points_back_to_the_hex_32_5x() {
         let data = graziani();
-        let mut state = declared(&data, Modules::ALL);
+        let mut state = declared(&data, Modules::UNASKED);
         let ids: Vec<PieceId> = state
             .pieces
             .values()
@@ -971,7 +971,7 @@ mod tests {
     #[test]
     fn foot_infantry_takes_a_point_per_toe_point_and_moves_at_20_r_123() {
         let data = graziani();
-        let mut state = declared(&data, Modules::ALL);
+        let mut state = declared(&data, Modules::UNASKED);
         // The I Libyan Motorised Battalion, CPA 10+, 5 TOE points.
         let bn = uid("unit:it:i-libyan-mtr-bn");
         assert_eq!(state.cpa(&state.pieces[&bn]), Some(10));
@@ -1009,7 +1009,7 @@ mod tests {
     #[test]
     fn the_historically_motorised_go_first_and_vehicles_never_32_54() {
         let data = graziani();
-        let mut state = declared(&data, Modules::ALL);
+        let mut state = declared(&data, Modules::UNASKED);
         // A plain CPA 10 battalion while +-marked ones still walk.
         let plain = uid("unit:it:1-saharan-libyan-bn");
         pool_at(&mut state, &plain, 30);
@@ -1066,7 +1066,7 @@ mod tests {
     #[test]
     fn a_motorised_battalion_does_not_hold_up_phase_h_and_tops_up_after_reinforcement() {
         let data = graziani();
-        let mut state = declared(&data, Modules::ALL);
+        let mut state = declared(&data, Modules::UNASKED);
         for p in state.pieces.values_mut() {
             p.motorised = 0;
         }
@@ -1102,7 +1102,7 @@ mod tests {
     #[test]
     fn motorised_infantry_pays_a_fuel_a_stage_32_22() {
         let data = graziani();
-        let mut state = declared(&data, Modules::ALL);
+        let mut state = declared(&data, Modules::UNASKED);
         let bn = uid("unit:it:i-libyan-mtr-bn");
         assert_eq!(
             state.fuel_owed(&data, std::slice::from_ref(&bn), cna_data::cp::Cp::whole(1)),
