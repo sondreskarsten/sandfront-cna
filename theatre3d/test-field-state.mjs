@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {Game} from '../land-runtime.mjs'
-import {readField,armOf,strengthBand,stockBand} from './field-state.js'
-import {traceFrom,lastTrace,clearTrace} from './field-overlay.js'
+import {readField,armOf,strengthBand,stockBand,airBand} from './field-state.js'
+import {traceFrom,lastTrace,clearTrace,turnRecord,viewed,ordering} from './field-overlay.js'
 
 assert.equal(armOf({kind:'combat',unit_type:'Heavy Anti-air Battalion-Eq'}),'flak-heavy')
 assert.equal(armOf({kind:'combat',unit_type:'Light Anti-air Bn-Eq'}),'flak-light')
@@ -15,6 +15,9 @@ assert.equal(armOf({kind:'combat',unit_type:'Reconnaissance Company-Eq'}),'scout
 assert.equal(armOf({kind:'hq',unit_type:'Headquarters'}),'hq')
 assert.equal(armOf({kind:'commander'}),'commander')
 assert.equal(armOf({kind:'combat',unit_type:'Infantry Bn-Eq'}),'infantry')
+// A unit the tables give no type is read from its name.
+assert.equal(armOf({kind:'combat',unit_type:null,name:'III(M) Tank Bn'}),'armor')
+assert.deepEqual([0,3,20,64].map(airBand),[0,1,2,3])
 assert.deepEqual([strengthBand(6,6),strengthBand(4,6),strengthBand(2,6),strengthBand(1,6),strengthBand(undefined,6)],[3,2,1,0,null])
 assert.deepEqual([0,10,100,5000].map(stockBand),[0,1,2,3])
 assert.equal(readField(null).hexes.size,0)
@@ -30,8 +33,8 @@ try{
     assert.ok(cell.arm,hex)
     assert.equal(cell.count,cell.pieces.length)
     assert.equal(cell.tally.reduce((n,[,k])=>n+k,0),cell.count)
-    // A stack's band needs every member's strength; one unknown withholds it.
-    if(cell.pieces.some(p=>p.toe===null))assert.equal(cell.band,null)
+    // A stack's band needs every rated member's strength; one unknown withholds it.
+    if(cell.pieces.some(p=>p.toe===null&&p.toeMax!==0))assert.equal(cell.band,null)
     for(const p of cell.pieces)assert.deepEqual(Object.keys(p).sort(),
       ['arm','cohesion','contact','engaged','id','morale','nation','pinned','reserve','side','toe','toeMax'])
   }
@@ -43,6 +46,22 @@ try{
   const [id,piece]=Object.entries(view.pieces).find(([,p])=>p.location?.hex&&p.kind==='combat')
   const hidden=readField({...view,pieces:{...view.pieces,[id]:{...piece,toe:undefined,toe_max:undefined}}})
   assert.equal(hidden.hexes.get(piece.location.hex).band,null)
+
+  // A headquarters, whose ceiling is 0, does not void the band of its stack.
+  const staffed=readField({pieces:{a:{id:'a',side:'axis',kind:'hq',toe:0,toe_max:0,location:{hex:'C1010'}},b:{id:'b',side:'axis',kind:'combat',unit_type:'Infantry Bn-Eq',toe:3,toe_max:6,location:{hex:'C1010'}}}})
+  assert.equal(staffed.hexes.get('C1010').band,1)
+  // Zones take the colour of the army that exerts them; a key names the army affected.
+  const zoned=readField({...view,zoc:{C1111:true},campaign_zoc:{axis:['C2020','C2021'],cw:['C2021','C2022']}})
+  assert.deepEqual([...zoned.zoc],[['C2020','cw'],['C2021','both'],['C2022','axis']])
+  // What waits for an answer comes from the pending decision and the assaults to resolve.
+  const waiting=readField({...view,assaults_to_resolve:['C3030'],pending:{'forced-retreat':{side:'cw',pieces:[],hexes:3,from:['C3131']}}})
+  assert.deepEqual(waiting.pending,[{hex:'C3030',kind:'assault'},{hex:'C3131',kind:'retreat',hexes:3}])
+  // Only the acting side's wrecks, prisoners as the view gives them, and the kind of a cut.
+  const works=readField({...view,to_act:'axis',destroyed_tanks:{C3232:[{side:'cw',points:1},{side:'axis',points:2}],C3233:[{side:'cw',points:1}]},prisoners:{cw:{C3234:59}},field:{markers:[],damage:[{hex:'C3235',rail:true},{hex:'C3236',road:true},{hex:'C3237',work:true}]}})
+  assert.equal(works.hexes.get('C3232').wrecks,1)
+  assert.equal(works.hexes.get('C3233'),undefined)
+  assert.equal(works.hexes.get('C3234').prisoners,59)
+  assert.deepEqual(['C3235','C3236','C3237'].map(h=>works.hexes.get(h).cut),['rail','road','work'])
 
   readField(view)
   clearTrace()
@@ -59,7 +78,26 @@ try{
   assert.deepEqual(kinds,['move','loss','burst','clash','gone'])
   assert.equal(lastTrace().items[1].points,3)
   assert.equal(lastTrace().items[1].hex,other.location.hex)
+  // An order with no marks keeps the side's earlier orders in its run.
   traceFrom([])
   assert.equal(lastTrace().items.length,0)
+  assert.equal(turnRecord().run.length,5)
+  traceFrom([{'facility-barrage':{side:'axis',hex:other.location.hex,kind:'port',points:2,shift:0}},{'broke-down':{piece:id,weapon:'x',reading:1,percent:1,points:1}}])
+  assert.deepEqual(lastTrace().items.map(i=>i.kind),['burst','stall'])
+  // The other side's orders in the same stage join the same run.
+  readField({...view,to_act:view.to_act==='axis'?'cw':'axis'})
+  traceFrom([])
+  assert.equal(turnRecord().run.length,6)
+  // The first order of a new operations stage turns the run into the stage before.
+  readField({...view,clock:{...view.clock,stage:view.clock.stage+1}})
+  traceFrom([{moved:{pieces:[other.id],from:other.location.hex,to:piece.location.hex}}])
+  assert.equal(turnRecord().last.length,6)
+  assert.equal(turnRecord().run.length,0)
+  assert.equal(turnRecord().now.length,1)
+  // Pieces standing elsewhere with no order reported mean another game: the record is dropped.
+  viewed(view);ordering();viewed(view)
+  assert.equal(turnRecord().now.length,1)
+  viewed({pieces:{[id]:{...piece,location:{hex:other.location.hex}}}})
+  assert.equal(turnRecord().now.length+turnRecord().last.length,0)
 }finally{game.free()}
 console.log('Field state and order trace: allow-list, bands, withheld values and events verified.')

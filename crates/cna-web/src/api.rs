@@ -245,8 +245,8 @@ impl Game {
                 }
                 if p.side==Side::Cw {
                     row["max_morale"]=json!(id.unit().and_then(|u|self.data.oa.morale(&u)));
-                    row["toe_max"]=json!(self.state.training_toe(self.data,p));
                 }
+                row["toe_max"]=json!(self.state.training_toe(self.data,p));
                 let (cargo,engineer)=self.state.logistics_traits(self.data,p);
                 if engineer{row["engineer"]=json!(true);}
                 if self.state.clock.phase==cna_game::clock::Phase::Organisation && self.state.infantry_work(self.data,p){

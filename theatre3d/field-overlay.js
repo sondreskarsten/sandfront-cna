@@ -1,30 +1,34 @@
 import {field} from './field-state.js'
 
-// Flat ink over the ground: declared zones of control, the line where the
-// two armies' reach meets, hexes that wait for a decision and a still trace
-// of the last order. Nothing here animates and nothing accepts a pointer.
+// Flat ink over the ground: zones of control in the colour of the army that
+// exerts them, the line where the two armies face each other, hexes that
+// wait for a decision and a still record of the orders given. Nothing here animates and nothing accepts a pointer.
 const side={axis:'#c9582f',cw:'#2f7fc2'},gold='#ffda59',dark='#1d1712'
 
-// The last order's events, kept only until the next order replaces them.
-// It is never stored with the game and never rebuilt by comparing views.
-let trace={rev:0,items:[]}
-export const lastTrace=()=>trace
+// A still record of the orders given, drawn from the events the page's log
+// prints. The latest order is drawn in full strength and the earlier orders
+// of the same operations stage, by either side, fainter. The stage before is
+// shown until the first order of the new stage. It is never stored with the game and never
+// rebuilt by comparing views, so it starts empty after a save is loaded.
+let record={rev:0,stage:null,now:[],run:[],last:[]}
+export const lastTrace=()=>({rev:record.rev,items:record.now})
+export const turnRecord=()=>record
 function hexOf(id){
   for(const [hex,cell] of field.hexes)if(cell.pieces.some(p=>p.id===id))return hex
   return null
 }
-export function traceFrom(events){
+function marksOf(events){
   const items=[],moved=new Map()
   const where=id=>moved.get(id)||hexOf(id)
   for(const event of events||[]){
     const [type,e]=Object.entries(event)[0]||[]
     if(!e)continue
     if(type==='moved'||type==='railed'){
-      if(e.from&&e.to)items.push({kind:type==='railed'?'rail':'move',from:e.from,to:e.to})
+      if(e.from&&e.to)items.push({kind:type==='railed'?'rail':'move',from:e.from,to:e.to,ids:e.pieces||[]})
       for(const id of e.pieces||[])moved.set(id,e.to)
     }else if(type==='retreated-before-assault'){
       const from=where(e.pieces?.[0])
-      if(from&&e.to)items.push({kind:'retreat',from,to:e.to})
+      if(from&&e.to)items.push({kind:'retreat',from,to:e.to,ids:e.pieces||[]})
       for(const id of e.pieces||[])moved.set(id,e.to)
     }else if(type==='retreat-ordered'){
       const hex=where(e.pieces?.[0])
@@ -47,6 +51,8 @@ export function traceFrom(events){
         if(from&&to&&from!==to)items.push({kind:'fire',from,to})
       }
       if(to)items.push({kind:'burst',hex:to})
+    }else if(type==='facility-barrage'){
+      if(e.hex)items.push({kind:'burst',hex:e.hex})
     }else if(type==='anti-armour'){
       if(e.target)items.push({kind:'burst',hex:e.target})
     }else if(type==='assault'){
@@ -55,9 +61,17 @@ export function traceFrom(events){
         if(from&&from!==e.target)items.push({kind:'charge',from,to:e.target})
       }
       items.push({kind:'clash',hex:e.target})
+    }else if(type==='broke-down'){
+      const hex=where(e.piece)
+      if(hex)items.push({kind:'stall',hex})
+    }else if(type==='arrived'){
+      if(e.at?.hex)items.push({kind:'arrive',hex:e.at.hex,ids:e.pieces||[]})
     }
   }
-  // One mark of a kind per place: a long march is a line, not a pile.
+  return items
+}
+// One mark of a kind per place: a long march is a line, not a pile.
+function merge(items,cap){
   const seen=new Set(),unique=[]
   for(const item of items){
     const key=item.kind+':'+(item.hex||item.from+'>'+item.to)
@@ -65,12 +79,31 @@ export function traceFrom(events){
       const same=unique.find(x=>x.kind==='loss'&&x.hex===item.hex)
       if(same){same.points+=item.points;continue}
     }else if(seen.has(key))continue
-    seen.add(key);unique.push(item)
+    seen.add(key);unique.push({...item})
   }
-  trace={rev:trace.rev+1,items:unique.slice(0,160)}
-  return trace
+  return unique.slice(-cap)
 }
-export function clearTrace(){trace={rev:trace.rev+1,items:[]}}
+// Call before the view of the new position is read: the reader still names
+// the side that gave the order and the hexes its pieces stood in.
+export function traceFrom(events){
+  const stage=field.stage
+  if(record.stage!==null&&stage!==record.stage)record={...record,last:merge([...record.run,...record.now],240),run:[],now:[]}
+  record={rev:record.rev+1,stage,last:record.last,run:merge([...record.run,...record.now],240),now:merge(marksOf(events),160)}
+  return lastTrace()
+}
+export function clearTrace(){record={rev:record.rev+1,stage:null,now:[],run:[],last:[]}}
+// Pieces that stand elsewhere although no order was reported mean another
+// game was opened: its record is not this one's.
+let stamp='',ordered=false
+export function ordering(){ordered=true}
+export function viewed(view){
+  const next=Object.values(view?.pieces||{}).map(p=>p.id+'@'+(p.location?.hex||'')).join()
+  if(stamp&&next!==stamp&&!ordered)clearTrace()
+  stamp=next;ordered=false
+}
+// A move is drawn only while the view still names one of its pieces, so a
+// raider the viewer cannot see leaves no line.
+const shown=item=>!item.ids?.length||item.ids.some(id=>field.ids.has(id))
 
 // Hexes within reach of each army's visible units, and the edges between.
 let frontKey='',frontEdges=[]
@@ -97,35 +130,35 @@ function neighbours(cells){
 function front(cells){
   const key=field.rev+':'+cells.size
   if(key===frontKey)return frontEdges
-  const near=neighbours(cells),owner=new Map()
-  let wave=[]
+  const near=neighbours(cells),edges=[],gaps=new Map()
+  const holder=hex=>{const cell=field.hexes.get(hex);return cell?.pieces.length?cell.side:null}
+  // Only where the armies face each other: across a shared hexside, or
+  // across one empty hex between them. Open desert carries no line.
   for(const [hex,cell] of field.hexes){
-    if(cell.pieces.length&&cells.has(hex)){owner.set(hex,{side:cell.side,d:0});wave.push(hex)}
-  }
-  for(let depth=1;depth<=3&&wave.length;depth++){
-    const next=[]
-    for(const hex of wave){
-      const from=owner.get(hex)
-      if(from.side==='both')continue
-      for(const o of near.get(hex)||[]){
-        if(o.terrain==='sea')continue
-        const held=owner.get(o.hex)
-        if(!held){owner.set(o.hex,{side:from.side,d:depth});next.push(o.hex)}
-        else if(held.d===depth&&held.side!==from.side)held.side='both'
+    if(cell.side!=='axis'||!cell.pieces.length)continue
+    const a=cells.get(hex)
+    if(!a)continue
+    for(const b of near.get(hex)||[]){
+      const d=Math.hypot(b.x-a.x,b.z-a.z)
+      if(holder(b.hex)==='cw'){
+        const mx=(a.x+b.x)/2,mz=(a.z+b.z)/2
+        const px=-(b.z-a.z)/d*d/3.46,pz=(b.x-a.x)/d*d/3.46
+        edges.push([mx-px,mz-pz,mx+px,mz+pz])
+        continue
+      }
+      if(holder(b.hex)||b.terrain==='sea')continue
+      for(const far of near.get(b.hex)||[]){
+        if(holder(far.hex)!=='cw'||Math.hypot(far.x-a.x,far.z-a.z)<1.9)continue
+        const g=gaps.get(b.hex)||{t:b,x:0,z:0}
+        g.x+=far.x-a.x;g.z+=far.z-a.z;gaps.set(b.hex,g)
       }
     }
-    wave=next
   }
-  const edges=[]
-  for(const [hex,held] of owner){
-    if(held.side!=='axis')continue
-    const a=cells.get(hex)
-    for(const b of near.get(hex)||[]){
-      if(owner.get(b.hex)?.side!=='cw')continue
-      const mx=(a.x+b.x)/2,mz=(a.z+b.z)/2,d=Math.hypot(b.x-a.x,b.z-a.z)
-      const px=-(b.z-a.z)/d*d/3.46,pz=(b.x-a.x)/d*d/3.46
-      edges.push([mx-px,mz-pz,mx+px,mz+pz])
-    }
+  for(const {t,x,z} of gaps.values()){
+    const d=Math.hypot(x,z)
+    if(d<.01)continue
+    const px=-z/d*.9,pz=x/d*.9
+    edges.push([t.x-px,t.z-pz,t.x+px,t.z+pz])
   }
   frontKey=key;frontEdges=edges
   return edges
@@ -169,10 +202,11 @@ export function fieldOverlay(c,cells,project,point,{showFront,width,height}){
   c.save();c.textAlign='center';c.textBaseline='middle';c.lineJoin=c.lineCap='round'
   let zones=0,lines=0,marks=0,waits=0
   if(showFront){
-    for(const hex of field.zoc){
+    for(const [hex,by] of field.zoc){
       if(!project(hex)||!hexPath(c,cells,point,hex))continue
-      c.fillStyle=(side[field.side]||gold)+'30';c.fill()
-      c.setLineDash([5,4]);c.lineWidth=1.6;c.strokeStyle=side[field.side]||gold;c.stroke();c.setLineDash([])
+      const color=side[by]||gold
+      c.fillStyle=color+'30';c.fill()
+      c.setLineDash([5,4]);c.lineWidth=1.6;c.strokeStyle=color;c.stroke();c.setLineDash([])
       zones++
     }
     c.beginPath()
@@ -184,17 +218,27 @@ export function fieldOverlay(c,cells,project,point,{showFront,width,height}){
     c.lineWidth=6;c.strokeStyle=dark+'a0';c.stroke()
     c.lineWidth=3;c.strokeStyle='#fff2d1';c.setLineDash([9,6]);c.stroke();c.setLineDash([])
   }
-  for(const hex of field.pending){
-    const p=project(hex)
+  // A gold plate names the answer a hex waits for. The supply seal keeps "!".
+  const ask={assault:'Assault',retreat:'Retreat',zone:'Zone?',react:'React'}
+  for(const wait of field.pending){
+    const p=project(wait.hex)
     if(!p)continue
-    const y=p.y-p.topRadius*.9
-    c.beginPath();c.moveTo(p.x,y-11);c.lineTo(p.x+10,y);c.lineTo(p.x,y+11);c.lineTo(p.x-10,y);c.closePath()
+    const text=ask[wait.kind]+(wait.hexes?' '+wait.hexes:''),y=p.y-p.topRadius*1.05
+    c.font='800 12px Plex'
+    const w=c.measureText(text).width+14
+    c.beginPath();c.moveTo(p.x-w/2,y-10);c.lineTo(p.x+w/2,y-10);c.lineTo(p.x+w/2,y+8);c.lineTo(p.x+6,y+8)
+    c.lineTo(p.x,y+15);c.lineTo(p.x-6,y+8);c.lineTo(p.x-w/2,y+8);c.closePath()
     c.fillStyle=gold;c.strokeStyle=dark;c.lineWidth=2;c.fill();c.stroke()
-    c.fillStyle=dark;c.font='800 13px Plex';c.fillText('!',p.x,y+.5)
+    c.fillStyle=dark;c.fillText(text,p.x,y-.5)
     waits++
   }
-  for(const item of trace.items){
+  const fresh=record.now.length||record.run.length
+  const layers=fresh?[[record.run,.45],[record.now,1]]:[[record.last,.6]]
+  for(const [items,alpha] of layers){
+   c.globalAlpha=alpha
+   for(const item of items){
     if(item.from){
+      if(!shown(item))continue
       const a=project(item.from),b=project(item.to)
       if(!a||!b)continue
       if(item.kind==='move')arrow(c,a,b,'#ffe9a8')
@@ -205,13 +249,17 @@ export function fieldOverlay(c,cells,project,point,{showFront,width,height}){
       marks++
       continue
     }
+    if(!shown(item))continue
     const p=project(item.hex)
     if(!p)continue
     const y=p.y-p.topRadius*.35
     if(item.kind==='loss')chip(c,p.x+p.r*.3,y,'−'+item.points,'#a3261d')
     else if(item.kind==='fallback')chip(c,p.x,y+18,item.text,'#8a5a1c')
+    else if(item.kind==='stall')chip(c,p.x-p.r*.3,y+18,'broke down','#5d554b')
+    else if(item.kind==='arrive')chip(c,p.x,y-18,'arrived','#2f6b4a')
     else if(item.kind==='gone'){
-      c.beginPath();c.moveTo(p.x-8,y-8);c.lineTo(p.x+8,y+8);c.moveTo(p.x+8,y-8);c.lineTo(p.x-8,y+8)
+      // An open ring with a bar: the rail-cut disc on the board keeps its cross.
+      c.beginPath();c.arc(p.x,y,9,0,Math.PI*2);c.moveTo(p.x-9,y+9);c.lineTo(p.x+9,y-9)
       c.lineWidth=6;c.strokeStyle=dark;c.stroke();c.lineWidth=3;c.strokeStyle='#ff5a3c';c.stroke()
     }else{
       const rays=item.kind==='clash'?8:12,r=item.kind==='clash'?13:10
@@ -224,7 +272,9 @@ export function fieldOverlay(c,cells,project,point,{showFront,width,height}){
       c.fillStyle=item.kind==='clash'?'#ff5a3c':'#ffb347';c.strokeStyle=dark;c.lineWidth=1.5;c.fill();c.stroke()
     }
     marks++
+   }
   }
+  c.globalAlpha=1
   c.restore()
-  return {zones,lines,marks,waits}
+  return {zones,lines,marks,waits,record:record.last.length+record.run.length+record.now.length}
 }

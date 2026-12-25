@@ -513,7 +513,7 @@ function fort(p,level) {
 }
 // A mined belt: wire on short pickets and a warning board. One design
 // serves every minefield, so the model can never tell a real one apart.
-function mines(p) {
+function mines(p,owner) {
   const posts=[[-.5,-.2],[-.18,-.3],[.16,-.22],[.5,-.28],[-.44,.22],[-.1,.3],[.24,.24],[.52,.2]]
   for(const [x,z] of posts) cyl(p,timber,x,.09,z,.016,.18,5)
   for(const row of [posts.slice(0,4),posts.slice(4)]) for(let i=0;i<3;i++) {
@@ -521,10 +521,45 @@ function mines(p) {
     beam(p,iron,[row[i][0],.08,row[i][1]],[row[i+1][0],.08,row[i+1][1]],.007)
   }
   for(const [x,z] of [[-.3,0],[0,-.04],[.3,.03],[-.14,.1],[.16,-.1]]) cyl(p,shade,x,.012,z,.05,.024,8)
-  cyl(p,timber,0,.14,.36,.014,.28,5)
+  // A tall pole with the owner's pennant, so the field reads from a distance
+  // and says whose it is. The warning board is the same for every field.
+  cyl(p,timber,0,.3,.36,.016,.6,5)
+  box(p,owner,.11,.52,.36,.22,.13,.012)
+  box(p,owner,.25,.52,.36,.08,.07,.012)
   const board=box(p,gold,0,.27,.36,.18,.12,.016)
   board.rotation.y=.2
   box(p,ink,0,.27,.37,.1,.02,.01).rotation.y=.2
+}
+// Prisoners under guard: a wire pen with a gate and a watch post.
+function pen(p) {
+  const r=.34,posts=8
+  for(let i=0;i<posts;i++) {
+    const a=i*TAU/posts,b=(i+1)*TAU/posts
+    cyl(p,timber,r*Math.cos(a),.11,r*Math.sin(a),.018,.22,5)
+    if(i===0)continue
+    for(const y of [.07,.14,.2]) beam(p,iron,[r*Math.cos(a),y,r*Math.sin(a)],[r*Math.cos(b),y,r*Math.sin(b)],.006)
+  }
+  for(const [x,z] of [[-.1,-.06],[.08,-.1],[0,.1],[-.14,.12],[.14,.08]]) {
+    cyl(p,canvas,x,.06,z,.03,.12,6)
+    dome(p,sand,x,.12,z,.03,.03)
+  }
+  for(const [x,z] of [[.4,.3],[.46,.24]]) cyl(p,timber,x,.2,z,.014,.4,5)
+  box(p,wood,.43,.4,.27,.16,.02,.16)
+  box(p,canvas,.43,.5,.27,.18,.02,.18)
+}
+// A cut line: sleepers thrown aside, rails bent upward, a crater between.
+function railcut(p) {
+  cyl(p,shade,0,.006,0,.2,.012,10)
+  cyl(p,ink,0,.01,0,.12,.012,10)
+  for(const side of [-1,1]) {
+    for(const z of [-.06,.06]) {
+      beam(p,iron,[side*.52,.03,z],[side*.24,.03,z],.014)
+      beam(p,iron,[side*.24,.03,z],[side*.12,.16,z+side*.03],.014)
+    }
+    for(const x of [.3,.4,.5]) box(p,timber,side*x,.012,0,.04,.024,.2)
+  }
+  box(p,timber,.08,.02,.2,.2,.024,.04).rotation.y=.6
+  box(p,timber,-.1,.02,-.2,.2,.024,.04).rotation.y=-.4
 }
 // A knocked-out tank: scorched hull heeled over, turret thrown beside it.
 function hulk(p) {
@@ -595,7 +630,9 @@ export function fieldwork(kind,n=0) {
   const root=group()
   const g=group(root,0,0,0,-.3)
   if(kind==='fort') fort(g,n)
-  else if(kind==='mines') mines(g)
+  else if(kind==='mines') mines(g,n)
+  else if(kind==='pen') pen(g)
+  else if(kind==='railcut') railcut(g)
   else if(kind==='hulk') hulk(g)
   else if(kind==='workshop') workshop(g,!!n)
   else if(kind==='site') site(g)

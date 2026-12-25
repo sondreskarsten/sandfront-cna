@@ -75,10 +75,10 @@ opening,1:18:00,Conflict,not a fault,60.2,The scenario gives the initiative.
 opening,1:18:25,Conflict,not a fault,7.1,The holder chooses who is player A.
 opening,1:30:15,Missing,fixed,41.34,Ships go to Valletta and back (30.18) and land support attacks them there.
 opening,1:38:05,Conflict,not a fault,20.72,The errata gives one month.
-opening,1:39:46,Conflict,open,20.7,The stage of production and landing is free.
-opening,1:41:16,Conflict,open,20.7,Orders are open each week.
+opening,1:39:46,Conflict,not a fault,20.63,Replacements may land in any stage of the game-turn.
+opening,1:41:16,Conflict,not a fault,20.72,Commonwealth production is planned every game-turn four turns ahead.
 opening,2:01:34,Conflict,not a fault,42.53,The chart gives bands.
-opening,2:01:54,Conflict,open,36,The order of fighter cover and search.
+opening,2:01:54,Conflict,fixed,41.65,Aircraft go to the lanes after the search.
 opening,2:05:55,Conflict,not a fault,52.44,Weekly and hot weather losses are apart.
 opening,2:06:12,Conflict,not a fault,52.44,Weekly and hot weather losses are apart.
 organization,2:16:00,Conflict,not a fault,29.5,Roads cross as printed.

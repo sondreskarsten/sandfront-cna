@@ -36,25 +36,31 @@ The indicators use the local Combined operations view, including when served fro
 
 ### Reading the battle
 
-The figure on a hex is the predominant fighting arm among every piece there, taken from the view the page already holds. Field artillery, anti-tank, light anti-aircraft and heavy anti-aircraft guns have their own models. Engineers ride a tractor with a blade, a supply column is a canvas-topped lorry, a raiding party an open desert car.
+The figure on a hex is the predominant fighting arm among every piece there, taken from the view the page already holds. The seal on the banner shows the same arm, also when a headquarters lies on top of the stack. A unit the tables give no type is read from its name. Field artillery, anti-tank, light anti-aircraft and heavy anti-aircraft guns have their own models. Engineers ride a tractor with a blade, a supply column is a canvas-topped lorry, a raiding party an open desert car.
 
-A strip under each seal reads, left to right: three stripes in the nation's colours, strength in three steps, then letters for engaged (E), contact (C), pinned (P) and reserve (R), and any cohesion or morale below zero. Strength is the stack's current points against its full points, in steps of full, above three fifths, above three tenths and below. A strength the game withholds leaves the steps undrawn. Select a stack to read how many pieces of each arm it holds. The strip stays on the seal in Panorama.
+A strip under each seal reads, left to right: three stripes in the nation's colours, strength in three steps, then letters for engaged (E), contact (C), pinned (P) and reserve (R), and any cohesion or morale below zero. Strength is the stack's current points against its full points, in steps of full, above three fifths, above three tenths and below. A headquarters has no strength of its own and is left out. A strength the game withholds leaves the steps undrawn. Select a stack to read how many pieces of each arm it holds. The strip stays on the seal in Panorama.
 
 | On the ground | Meaning |
 |---|---|
 | Sandbag ring, roofed bunker, stone walls | Fortification level 1, 2 and 3 where the game records a changed level |
-| Wire on pickets with a warning board | A minefield. One design serves all, so it cannot tell a real field from a dummy |
-| Scorched hull with its turret beside it | Destroyed tanks reported for the hex |
+| Wire on pickets with a warning board and a pennant | A minefield, the pennant in its owner's colour. One design serves all, so it cannot tell a real field from a dummy |
+| Scorched hull with its turret beside it | Destroyed tanks of the acting side in the hex |
 | Small grey tank off the road | Broken-down vehicles |
 | Awning over a pit, with a lifting frame | Temporary and major repair sites of the acting side |
-| Trestles and spoil | Construction, or a cut road or railway |
+| Trestles and spoil | Construction, or a cut road |
+| Bent rails around a crater | A cut railway |
+| Wire pen with a watch post | Prisoners held in the hex |
 | Four stacks of cans, boxes, crates and drums | Fuel, ammunition, stores and water at a dump of the acting side, each in bands of none, under 50, under 500 and more |
 | Lorry beside a formation or town | Trucks present. Two, two and three axles stand for under 10, under 60 and more trucks |
-| Grey aircraft beside the hex | Aircraft ready at a base of the acting side |
+| One, two or three grey aircraft | Aircraft ready at a base of the acting side: under 10, under 40 and more |
 
-**Front** draws the acting side's declared zones of control as dashed hexes and a dashed line where the reach of the two armies' visible units meets, three hexes out from each. It is a reading aid computed from the pieces on the map and has no rules effect.
+A round badge of the board is hidden where one of these models stands for the same fact.
 
-After an order resolves, a still trace stays on the map until the next order: an arrow for a move, a dotted one for rail, a dashed one for a retreat, a line from each firing unit to a burst on its target, a red arrow and star for an assault, a red number for points lost and a cross for a unit removed. It draws the same events the log prints. A firer the game withholds gives a burst with no line. A gold diamond marks a hex that still waits for an assault. In Panorama a line at the top repeats whose decision the game waits for and the newest log entries.
+**Front** draws zones of control as dashed hexes in the colour of the army that exerts them, and a pale dashed line where the two armies face each other: across a shared hexside, or through one empty hex between them. It is a reading aid computed from the pieces on the map and has no rules effect.
+
+Orders leave a still record on the map: an arrow for a move, a dotted one for rail, a dashed one for a retreat, a line from each firing unit to a burst on its target, a red arrow and star for an assault, a red number for points lost, a ring with a bar for a unit removed, and plates for a breakdown and an arrival. The newest order is drawn at full strength and the earlier orders of the same operations stage, by either side, fainter. The stage before stays until the first order of the new stage. It draws the same events the log prints, is not saved, and starts empty when a game is opened. A firer the game withholds gives a burst with no line, and a move is drawn only while the view names one of its pieces.
+
+A gold plate over a hex names the answer it waits for: an assault to resolve, a forced retreat and its length, a zone to declare or a reaction. **Key** lists every mark. In Panorama a line at the top repeats whose decision the game waits for, the newest log entries and any weather other than normal.
 
 Convoys on the sea lanes are not drawn; the game does not report their positions to the page. Online play hands the 3D view no report, so these additions appear in local play only.
 
@@ -149,6 +155,7 @@ node theatre3d/service-examples.mjs theatre3d
 python theatre3d/test-services.py
 python theatre3d/test-service-controls.py
 node theatre3d/test-field-state.mjs
+python theatre3d/test-field-view.py
 node theatre3d/test-unit-reader.mjs
 node theatre3d/test-unit-state.mjs
 node theatre3d/test-unit-gear.mjs

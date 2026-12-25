@@ -113,6 +113,18 @@ pub struct PortRecord {
     /// repair (30.37), counted while damaged.
     #[serde(default, skip_serializing_if = "is_zero_u8")]
     pub repairing: u8,
+    /// Fell below half its guns and is not yet repaired above half
+    /// (30.36).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub crippled: bool,
+}
+
+impl PortRecord {
+    /// Kept in port by its lost guns: below half of them, or crippled and
+    /// repaired to no more than half (30.36).
+    fn port_bound(&self, row: &cna_data::fleet::Ship) -> bool {
+        self.crippled || below_half(row, self.damage)
+    }
 }
 
 fn is_zero_u8(n: &u8) -> bool {
@@ -132,7 +144,7 @@ pub fn current_ratings(row: &cna_data::fleet::Ship, damage: u32) -> (u32, u32) {
 }
 
 /// Below half its printed guns a ship may not leave port (30.3x).
-fn below_half(row: &cna_data::fleet::Ship, damage: u32) -> bool {
+pub(crate) fn below_half(row: &cna_data::fleet::Ship, damage: u32) -> bool {
     2 * current_ratings(row, damage).0 < row.gun_rating
 }
 
@@ -325,7 +337,9 @@ impl GameState {
         };
         match self.pieces.get(ship).map(|p| &p.location) {
             Some(Location::Port(Port::Alexandria)) => {
-                r.owed == 0 && ship_row(data, ship).is_some_and(|row| !below_half(row, r.damage))
+                r.owed == 0
+                    && !r.under_way
+                    && ship_row(data, ship).is_some_and(|row| !r.port_bound(row))
             }
             Some(Location::Hex(_)) => !r.fired && r.at_sea < MAX_AT_SEA,
             _ => false,
@@ -363,7 +377,7 @@ impl GameState {
                 format!("{ship} is on its way this OpStage"),
             ));
         }
-        if ship_row(data, ship).is_some_and(|row| below_half(row, r.damage)) {
+        if ship_row(data, ship).is_some_and(|row| r.port_bound(row)) {
             return Some(Illegal::new(
                 "30.3x",
                 format!("{ship} is below half its guns: it may not leave port until repaired"),
@@ -531,7 +545,9 @@ impl GameState {
             else {
                 break;
             };
-            self.fleet.get_mut(&target).expect("in harbour").damage += 1;
+            let record = self.fleet.get_mut(&target).expect("in harbour");
+            record.damage += 1;
+            record.crippled |= ship_row(data, &target).is_some_and(|row| below_half(row, record.damage));
             *hits.entry(target).or_insert(0) += 1;
         }
         let sunk: Vec<PieceId> = hits
@@ -558,7 +574,9 @@ impl GameState {
             if r.repairing >= STAGES_PER_REPAIR {
                 r.repairing = 0;
                 r.damage -= 1;
-                let guns = ship_row(data, id).map_or(0, |row| current_ratings(row, r.damage).0);
+                let row = ship_row(data, id);
+                let guns = row.map_or(0, |row| current_ratings(row, r.damage).0);
+                r.crippled &= row.is_some_and(|row| 2 * guns <= row.gun_rating);
                 events.push(Event::ShipRepaired {
                     ship: id.clone(),
                     guns,
@@ -632,7 +650,7 @@ impl GameState {
         }
         let r = self.fleet[ship];
         if !r.stationed && !self.free_to_sail(data, ship) {
-            let crippled = ship_row(data, ship).is_some_and(|row| below_half(row, r.damage));
+            let crippled = ship_row(data, ship).is_some_and(|row| r.port_bound(row));
             return Err(
                 if crippled && matches!(self.pieces[ship].location, Location::Port(_)) {
                     Illegal::new(
@@ -656,7 +674,9 @@ impl GameState {
                 } else {
                     Illegal::new(
                         "30.1x",
-                        if self.pieces[ship].location == Location::Port(Port::Valletta) {
+                        if r.under_way {
+                            format!("{ship} is on its way this OpStage")
+                        } else if self.pieces[ship].location == Location::Port(Port::Valletta) {
                             format!("from Valletta {ship} goes only to Alexandria")
                         } else {
                             format!("{ship} owes {} more OpStages in port", r.owed)
@@ -1146,11 +1166,14 @@ mod tests {
         // From Valletta to Alexandria only.
         let err = state.apply(&data, Side::Cw, station(&ships[0], sea.as_str())).unwrap_err();
         assert!(err.reason.contains("only to Alexandria"), "{}", err.reason);
+        // Arrived in Alexandria this OpStage, it does not sail from there.
+        state.apply(&data, Side::Cw, to(&ships[0], Port::Alexandria)).unwrap();
+        let err = state.apply(&data, Side::Cw, station(&ships[0], sea.as_str())).unwrap_err();
+        assert!(err.reason.contains("on its way"), "{}", err.reason);
         // Below half its guns a ship stays in port (30.36).
         state.fleet.get_mut(&ships[1]).unwrap().damage = ship_row(&data, &ships[1]).unwrap().gun_rating;
         let err = state.apply(&data, Side::Cw, to(&ships[1], Port::Alexandria)).unwrap_err();
         assert_eq!(err.case, "30.3x");
-        state.apply(&data, Side::Cw, to(&ships[0], Port::Alexandria)).unwrap();
         state.apply(&data, Side::Cw, Order::Pass).unwrap();
         to_phase_e(&data, &mut state);
         state.apply(&data, Side::Cw, station(&ships[0], sea.as_str())).unwrap();
@@ -1447,7 +1470,18 @@ mod tests {
                 .unwrap_err();
             assert_eq!(err.case, "30.3x");
             assert!(err.reason.contains("below half"), "{}", err.reason);
-            // At exactly half it may.
+            // Fallen below half and repaired to exactly half it still stays.
+            let mut mending = state.clone();
+            mending.fleet.get_mut(&valiant).unwrap().damage = 0;
+            assert!(!mending.damage_ship(&data, &valiant, 4));
+            mending.fleet.get_mut(&valiant).unwrap().repairing = STAGES_PER_REPAIR - 1;
+            mending.repair_ships(&mut Vec::new(), &data);
+            assert_eq!(mending.fleet[&valiant].damage, 3);
+            assert!(!mending.free_to_sail(&data, &valiant));
+            mending.fleet.get_mut(&valiant).unwrap().repairing = STAGES_PER_REPAIR - 1;
+            mending.repair_ships(&mut Vec::new(), &data);
+            assert!(mending.free_to_sail(&data, &valiant));
+            // Undamaged down to exactly half it may.
             state.fleet.get_mut(&valiant).unwrap().damage = 3;
             state
                 .apply(&data, Side::Cw, station(&valiant, sea.as_str()))
