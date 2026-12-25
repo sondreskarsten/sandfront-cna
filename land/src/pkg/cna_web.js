@@ -224,6 +224,29 @@ export class Game {
         return Game.__wrap(ret[0]);
     }
     /**
+     * @param {string} piece
+     * @param {string} hex
+     * @returns {number}
+     */
+    commandoLanding(piece, hex) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(piece, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(hex, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.game_commandoLanding(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+    /**
      * @returns {Game}
      */
     fork() {
@@ -861,6 +884,10 @@ function __wbg_get_imports() {
         __wbg_allowed_791630e89c8e0b8d: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4) {
             const ret = arg0.allowed(getStringFromWasm0(arg1, arg2), getStringFromWasm0(arg3, arg4));
             return isLikeNone(ret) ? 0xFFFFFF : ret ? 1 : 0;
+        }, arguments); },
+        __wbg_ashore_e947cbffbf8f1486: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4) {
+            const ret = arg0.ashore(getStringFromWasm0(arg1, arg2), getStringFromWasm0(arg3, arg4));
+            return ret;
         }, arguments); },
         __wbg_effect_12ec00f2361c4b2f: function(arg0, arg1, arg2) {
             arg0.effect(getStringFromWasm0(arg1, arg2));

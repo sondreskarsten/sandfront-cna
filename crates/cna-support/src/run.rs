@@ -25,6 +25,9 @@ pub trait Host {
     /// The stacking points of a unit and all attached to it that may land
     /// from the sea in a hex, or -1 if it may not go.
     fn sea_landable(&self, piece: &str, hex: &str) -> Res<f64>;
+    /// The CP of a commando landing in a hex, or with no hex 0 when a ship
+    /// may take the unit back to Alexandria; -1 if it may not go.
+    fn commando_landing(&self, piece: &str, hex: &str) -> Res<f64>;
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -192,12 +195,12 @@ impl<'a> Run<'a> {
         }
     }
 
-    /// §27.84: the SAS brought by sea or air is in supply for three stages,
-    /// counting the one in which it was carried.
+    /// §§27.74, 27.84: Layforce landed by a ship, and the SAS brought by sea
+    /// or air, are in supply for three stages, counting that of the trip.
     pub fn carried(&self, p: &Piece) -> bool {
         let fresh = |turn: f64, stage: f64| 3. * (self.w.turn - turn) + self.w.stage - stage < 3.;
-        crate::raids::commandos(p)
-            && (self.v.campaign_flights.get(&p.id).is_some_and(|f| fresh(f.0, f.1))
+        self.v.campaign_landings.get(&p.id).is_some_and(|f| fresh(f.0, f.1))
+            || crate::raids::commandos(p) && (self.v.campaign_flights.get(&p.id).is_some_and(|f| fresh(f.0, f.1))
                 || self.v.campaign_sailings.get(&p.id).is_some_and(|f| fresh(f.0, f.1)))
     }
 

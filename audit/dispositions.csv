@@ -29,7 +29,7 @@ air,6:38:16,Missing,outside,,Roles inside a team.
 air,6:43:32,Conflict,not a fault,27.31,The unit is hidden as soon as it moves.
 air,6:45:49,Conflict,fixed,27.62,The raider pays to enter the hex and may be spotted first.
 air,6:47:29,Missing,outside,27.65,A joke rule about the family of the player.
-air,6:49:38,Missing,open,27.72,"Layforce has no counter and no sea landing. The SAS has its three stages of supply after a flight or a landing (27.84)."
+air,6:49:38,Missing,fixed,27.72,"Layforce and the SAS land from a ship off a coastal hex (27.73, 27.83) and have three stages of supply (27.74, 27.84)."
 air,6:53:04,Missing,outside,,Roles inside a team.
 air,6:57:43,Missing,outside,,Shared editing.
 creator-corrections,4:19:11,Conflict,not a fault,46.0,Same as 4:19:11 in air.

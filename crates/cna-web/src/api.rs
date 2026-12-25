@@ -61,6 +61,9 @@ impl cna_support::run::Host for Native<'_> {
     fn sea_landable(&self, piece: &str, hex: &str) -> Result<f64, String> {
         self.game.sea_landable(piece, hex).map_err(|e| format!("{e:#}"))
     }
+    fn commando_landing(&self, piece: &str, hex: &str) -> Result<f64, String> {
+        self.game.commando_landing(piece, hex).map_err(|e| format!("{e:#}"))
+    }
 }
 
 impl Game {
@@ -83,6 +86,13 @@ impl Game {
     }
     pub fn sea_landable(&self,piece:&str,hex:&str)->Result<f64>{
         Ok(self.state.sea_landable(self.data,&PieceId::from(piece.to_string()),&HexId::parse(hex)?).unwrap_or(-1.))
+    }
+    /// The CP of a commando landing in `hex`, or with no hex 0 when a ship
+    /// may take the unit back to Alexandria; -1 if it may not go.
+    pub fn commando_landing(&self,piece:&str,hex:&str)->Result<f64>{
+        let id=PieceId::from(piece.to_string());
+        if hex.is_empty(){return Ok(if self.state.commando_return(&id){0.}else{-1.})}
+        Ok(self.state.commando_landing(self.data,&id,&HexId::parse(hex)?).map_or(-1.,|cp|f64::from(cp.in_halves())/2.))
     }
     pub fn barrage_unit(&self,side:&str,target:&str)->Result<Option<String>>{
         Ok(self.state.barrage_unit(Self::side(side)?,&PieceId::from(target.to_string())).map(|p|p.to_string()))
@@ -233,6 +243,7 @@ impl Game {
             result["campaign_upgrades"]=json!(theatre.upgrades);
             result["campaign_flights"]=json!(theatre.flights);
             result["campaign_sailings"]=json!(theatre.sailings);
+            result["campaign_landings"]=json!(theatre.landings);
             if self.state.clock.phase==cna_game::clock::Phase::Organisation {
                 result["rail_line"]=json!(self.state.rail_line(self.data));
                 result["rail_extension"]=json!(self.state.rail_extension(self.data));

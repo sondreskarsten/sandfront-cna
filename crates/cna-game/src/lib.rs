@@ -12,6 +12,7 @@ pub mod breakdown;
 mod built;
 mod campaign;
 pub mod command;
+mod commando;
 mod captured;
 pub mod chariot_raid;
 pub mod clock;
