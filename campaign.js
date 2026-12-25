@@ -292,6 +292,46 @@ function bind(Native,map){
       ports:ports.map(({name,hex,hexes,owner,max,damage,blocked,mines,tons,used})=>({name,hex,hexes,owner,max,damage,blocked,mines,tons,used}))
     })
   }
+  // What the acting side has under way from one place to another over more
+  // than one stage: where from, where to, and how far along. Nothing here
+  // places a ship or a column between the two; no rule does.
+  journeys(){
+    const v=this.board,side=this.current?.side||v.to_act,s=this.state
+    if(!side||v.over||!s.ready)return null
+    const c=this.ctx({side}),turn=v.clock.game_turn,list=[]
+    const {ships,ports,sailing,scheduled}=s.convoys
+    const port=h=>ports.find(p=>p.hex===h||p.hexes?.includes(h))
+    if(side==='axis'){
+      for(const x of ships)if(x.to&&x.remaining>0)list.push({kind:'ship',id:x.id,from:x.hex,to:x.to,
+        origin:port(x.hex)?.name||x.hex,port:port(x.to)?.name||x.to,done:x.travelled||0,total:(x.travelled||0)+x.remaining,unit:'CP',cargo:x.amount?x.kind:null})
+      const lanes=at=>new Map(mod('convoys').lanes(c,at).map(l=>[l.lane,l]))
+      const now=lanes(turn)
+      for(const x of sailing||[]){
+        const l=now.get(x.lane)
+        if(l)list.push({kind:'convoy',id:'lane '+x.lane,from:null,to:l.hex,origin:l.origin,port:l.port,stage:x.stage,turn})
+      }
+      for(const plan of Object.values(scheduled||{})){
+        if(!(plan.turn>turn))continue
+        const then=lanes(plan.turn)
+        for(const x of plan.orders||[]){
+          const l=then.get(x.lane)
+          if(l)list.push({kind:'convoy',id:'lane '+x.lane,from:null,to:l.hex,origin:l.origin,port:l.port,stage:x.stage,turn:plan.turn})
+        }
+      }
+    }
+    for(const t of s.logistics[side].trucks){
+      const q=t.transit
+      if(!q||t.count<=0)continue
+      list.push({kind:'trucks',id:t.id,from:t.hex,to:q.to,origin:t.hex,done:q.elapsed||0,total:q.length||0,unit:'stages',
+        left:q.left,held:!!q.hold,returning:!!q.returning,count:t.count})
+    }
+    for(const x of s.production?.[side]?.incoming||[]){
+      const l=x.lane?mod('convoys').lanes(c,x.due).find(r=>r.lane===x.lane):null
+      const to=x.hex||l?.hex
+      if(to)list.push({kind:'arrival',id:x.id,from:null,to,origin:l?.origin||null,port:l?.port||null,stage:x.stage,turn:x.due,count:x.n})
+    }
+    return structuredClone({side,list,pipe:Object.keys(s.logistics[side].pipe||{}).filter(h=>s.logistics[side].pipe[h])})
+  }
   situation(){
     const v=this.board,side=this.current?.side||v.to_act,s=this.state
     check(side&&s.ready&&!v.over,'Field reports require an active combined game after deployment.')
