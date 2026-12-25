@@ -31,10 +31,10 @@ const keyRows=[
   ['Gold plate','The hex waits for an answer: assault, retreat, zone or reaction.'],
   ['Dashed hex','Zone of control, in the colour of the army that exerts it (Front).'],
   ['Pale dashes','Where the two armies face each other (Front).'],
-  ['Arrows','Orders of this operations stage, the newest strongest: move, rail (dotted), retreat (dashed), fire and assault (red).'],
+  ['Arrows','Orders of this operations stage, the newest strongest: move, rail (dotted), retreat (dashed), fire and assault (red). Sand dashes: prisoners marched or escapees walked, hex by hex. Brown dots: a tow. Pale blue dashes: an airlift.'],
   ['−n','Strength points lost in the hex. A ring with a bar: a unit is gone.'],
   ['Stacks','Fuel, ammunition, stores and water in a dump: none, some, much, plenty.'],
-  ['Under way','Teal plate over a destination: a ship, convoy, truck shipment or arrival on its way there. A teal dashed arrow joins origin and destination and is not the route. Pale blue line: pipeline.'],
+  ['Under way','Teal plate over a destination or an origin: a ship, convoy, truck shipment or arrival on its way. No line joins the two: nothing can act on these between their ends on the map. Pale blue line: pipeline.'],
   ['Works','Sandbag ring: fortification. Wire and posts with a pennant: minefield of that army. Wire pen: prisoners. Broken track: rail cut.']
 ]
 function weatherLine(w){
@@ -53,7 +53,7 @@ function attach(svg){
     <button data-testid="sf3-camera" aria-label="Perspective" title="Switch between perspective and overhead views" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 19 8 7l4 7 4-10 6 15zM6 11l2 1 1-1M14 9l2 1 2-1"/></svg><span>Perspective</span></button>
     <button data-testid="sf3-grid" aria-label="Hex grid" title="Show or hide hex boundaries" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m12 2 8.65 5v10L12 22l-8.65-5V7z"/></svg><span>Grid</span></button>
     <button data-testid="sf3-front" aria-label="Front line" title="Show declared zones of control and the line between the armies" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 18c3-5 5 2 8-3s5 1 10-6M5 6v6M5 6l5 2-5 2"/></svg><span>Front</span></button>
-    <button data-testid="sf3-transit" aria-label="Under way" title="Show what is under way: ships, convoys, truck shipments, arrivals and the pipeline" aria-pressed="true">Under way</button>
+    <button data-testid="sf3-transit" aria-label="Under way" title="Show what is under way: ships, convoys, truck shipments, arrivals, prisoners off the map and the pipeline" aria-pressed="true">Under way</button>
     <button data-testid="sf3-key" aria-label="Key" title="Explain the marks on the map" aria-pressed="false">Key</button>
     <button data-testid="sf3-inspect" title="Inspect top formation" hidden>Inspect ↗</button>
     <button data-testid="sf3-atlas" title="Compare campaign and geographic maps">Atlas</button>

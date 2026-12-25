@@ -332,6 +332,23 @@ function bind(Native,map){
       const to=x.hex||l?.hex
       if(to)list.push({kind:'arrival',id:x.id,from:null,to,origin:l?.origin||null,port:l?.port||null,stage:x.stage,turn:x.due,count:x.n})
     }
+    const step=(turn-1)*3+v.clock.stage
+    for(const x of s.production?.[side]?.stocks||[]){
+      if(!x.transit||!(x.ready>step)||!x.hex)continue
+      list.push({kind:'arrival',id:x.id,from:null,to:x.hex,origin:null,port:null,stage:(x.ready-1)%3+1,turn:Math.floor((x.ready-1)/3)+1,count:x.n})
+    }
+    for(const x of s.production?.[side]?.returning||[])
+      list.push({kind:'arrival',id:x.id,from:null,to:null,origin:null,port:null,stage:x.stage,turn:x.due,count:x.n})
+    for(const w of s.logistics[side].wrecks||[]){
+      if(!w.towRoad||!(w.count>0))continue
+      list.push({kind:'tow',id:w.type,from:null,to:null,origin:null,port:'Tripoli',left:w.towRoad.left+1,count:w.count})
+    }
+    for(const p of Object.values(v.pieces||{})){
+      const q=p.side===side?p.location?.transit:null
+      if(q)list.push({kind:'unit',id:p.name||p.id,from:null,to:null,origin:q.from,port:q.to,done:q.done,unit:'stages'})
+    }
+    for(const [points,left] of v.prisoners_off_map?.[side]||[])
+      list.push({kind:'prisoners',id:'prisoners',from:null,to:null,origin:null,port:null,left,count:points})
     return structuredClone({side,list,pipe:Object.keys(s.logistics[side].pipe||{}).filter(h=>s.logistics[side].pipe[h])})
   }
   situation(){

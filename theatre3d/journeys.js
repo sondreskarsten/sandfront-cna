@@ -1,15 +1,21 @@
 // What the acting side has under way between two places over more than one
 // stage, as the game reports it: origin, destination and progress. A journey
-// is never given a position between its ends, because no rule gives one.
+// is never given a position between its ends, because no rule gives one, and
+// no line joins its ends: nothing else in the game can act on it along one.
+// A coastal ship cannot be attacked (56.33, 58.1), a convoy is attacked on a
+// lane that is not on the map (56.11, 56.13), and prisoners gone off the map
+// are out of reach. What can be met on the map is drawn where it stands.
 export let journeys={rev:0,side:null,list:[],pipe:[]}
-const kinds=new Set(['ship','convoy','trucks','arrival'])
+// Without a destination hex a journey is a line in the list and no plate.
+const kinds=new Set(['ship','convoy','trucks','arrival','prisoners','tow','unit'])
+const listed=new Set(['arrival','prisoners','tow','unit'])
 const text=v=>typeof v==='string'&&v?v:null
 const count=v=>Number.isFinite(v)?v:null
 export function readJourneys(raw){
   const list=[]
   for(const j of Array.isArray(raw?.list)?raw.list:[]){
-    if(!kinds.has(j?.kind)||!text(j.to))continue
-    list.push({kind:j.kind,id:text(j.id)||'',from:text(j.from),to:j.to,origin:text(j.origin),port:text(j.port),
+    if(!kinds.has(j?.kind)||!text(j.to)&&!listed.has(j.kind))continue
+    list.push({kind:j.kind,id:text(j.id)||'',from:text(j.from),to:text(j.to),origin:text(j.origin),port:text(j.port),
       done:count(j.done),total:count(j.total),unit:text(j.unit),stage:count(j.stage),turn:count(j.turn),
       left:count(j.left),count:count(j.count),cargo:text(j.cargo),held:j.held===true,returning:j.returning===true})
   }
@@ -32,6 +38,10 @@ export function describe(j){
   if(j.kind==='convoy')return 'Convoy '+j.id+' · '+(j.origin||'off map')+' to '+(j.port||j.to)+due(j)
   if(j.kind==='trucks')return 'Trucks '+j.id+(j.count?' ('+j.count+')':'')+' · '+(j.origin||j.from)+' to '+j.to+progress(j)+
     (j.left!==null?' · '+j.left+' left':'')+(j.held?' · held':'')+(j.returning?' · returning':'')
+  if(j.kind==='tow')return (j.count?j.count+' ':'')+'broken '+j.id+' trucks towed to '+j.port+(j.left!==null?' · '+j.left+' stages left':'')
+  if(j.kind==='unit')return j.id+' · '+j.origin+' to '+j.port+(j.done!==null?' · '+j.done+' stages along':'')
+  if(j.kind==='arrival'&&!j.to&&!j.port)return (j.count?j.count+' ':'')+j.id+' due back'+due(j)
+  if(j.kind==='prisoners')return (j.count?j.count+' ':'')+'prisoner points off the map'+(j.left!==null?' · leave play in '+j.left+' of your convoy phases':'')
   return (j.count?j.count+' ':'')+j.id+' arriving at '+(j.port||j.to)+(j.origin?' from '+j.origin:'')+due(j)
 }
 // A short form for the plate over the destination.
