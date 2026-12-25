@@ -559,6 +559,9 @@ pub struct GameState {
     /// The *San Giorgio* has fired this OpStage (R-151).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub blockship_fired: bool,
+    /// The guns that fired at ships this OpStage, and at the land (30.35).
+    #[serde(default, skip_serializing_if = "crate::coast::CoastFire::is_empty")]
+    pub coast_fire: crate::coast::CoastFire,
     /// This OpStage's anti-armour fire, close assaults and barraged
     /// hexes, for patrols (16.21, 16.22).
     #[serde(default, skip_serializing_if = "crate::patrol::StageRecord::is_empty")]
@@ -714,6 +717,7 @@ impl GameState {
             dummy_tanks: BTreeMap::new(),
             identified: BTreeMap::new(),
             blockship_fired: false,
+            coast_fire: Default::default(),
             stage_record: Default::default(),
             air_lifted: BTreeMap::new(),
             convoy_lanes: Vec::new(),

@@ -4,7 +4,7 @@
 use crate::air::{ConvoyPlane, battlefield, maltese};
 use crate::charts::{MONTHS, charts, column};
 use crate::choice::{Choice, distinct};
-use crate::fleet::{Cargo, Cover, Plan, Port, Sea, SeaMenu, Ship, TruckOrder};
+use crate::fleet::{Cargo, Cover, Passage, Plan, Port, Sea, SeaMenu, Ship, TruckOrder};
 use crate::ledger::{Effect, Kind};
 use crate::map::{distance, map};
 use crate::pools::product;
@@ -52,6 +52,7 @@ impl Orders {
             "embark" | "discharge" | "hold" => "Cargo",
             "block" | "unblock" => "Port engineering",
             "sweep" => "Mines",
+            "passage" => "Troops by sea",
             _ => "",
         };
         let c = if section.is_empty() { c } else { c.section(section) };
@@ -317,6 +318,14 @@ impl Port {
     }
     fn space(&self) -> f64 {
         (self.capacity() - self.used).max(0.)
+    }
+    /// §30.54 and §30.58. Stacking points of troops a port ships or takes in
+    /// a stage, none below two thirds of its efficiency.
+    fn troops(&self, landing: bool) -> Option<f64> {
+        let row = charts().ports.get(&self.name)?;
+        let share = self.level() / self.max;
+        let points = if landing { row.lands } else { row.ships };
+        points.filter(|_| (share * 100.).ceil() >= 67.).map(|n| (n * share).ceil())
     }
 }
 
@@ -1446,7 +1455,50 @@ impl<'a> Run<'a> {
         }
     }
 
-    pub fn sea_orders(&self, s: &Sea) -> Dict<Order> {
+    /// §30.5. Commonwealth troops carried from port to port. All that sail
+    /// between the same two ports in a stage make up one transfer.
+    fn passages(&self, s: &Sea, out: &mut Orders) -> Res<()> {
+        let now = self.sea_clock();
+        let sailed: Vec<&Passage> = s.passages.list().iter().filter(|t| t.stage == now).collect();
+        for p in self.own().filter(|p| p.attached_to.is_none() && p.cp_spent == 0.) {
+            let Some(from) = p.hex().and_then(|h| s.port(h)).filter(|x| x.owner == Some(self.side)) else { continue };
+            let Some(out_of) = from.troops(false) else { continue };
+            for to in s.ports.iter().filter(|q| q.name != from.name && q.owner == Some(self.side)) {
+                let Some(into) = to.troops(true) else { continue };
+                let taken = |name: &String| sailed.iter().any(|t| t.from == *name || t.to == *name);
+                let gone = sailed.iter().find(|t| t.from == from.name && t.to == to.name).map(|t| t.size);
+                if gone.is_none() && (taken(&from.name) || taken(&to.name)) {
+                    continue;
+                }
+                let limit = out_of.min(into);
+                for h in &to.hexes {
+                    let size = self.host.sea_landable(&p.id, h)?;
+                    if size < 0. || gone.unwrap_or(0.) + size > limit || limit == 0. && gone.is_some() {
+                        continue;
+                    }
+                    let (id, hex, start, end) = (p.id.clone(), h.clone(), from.name.clone(), to.name.clone());
+                    let name = if p.name.is_empty() { &p.id } else { &p.name };
+                    let said = format!("{name} went by sea from {start} to {end}.");
+                    out.at(Order::new(format!("passage-{id}-{h}"), format!("{name} by sea to {end}"),
+                        format!("{} of {} stacking points · whole CPA", num(gone.unwrap_or(0.) + size), num(limit)), move |r, s| {
+                            let list = s.passages.or_set(Vec::new);
+                            list.retain(|t| t.stage == now);
+                            match list.iter_mut().find(|t| t.from == start && t.to == end) {
+                                Some(t) => t.size += size,
+                                None => list.push(Passage { from: start, to: end, stage: now, size, ..Passage::default() }),
+                            }
+                            r.host.effect(Effect { hex: Some(hex), ..Effect::piece("sealift", &id, 1.) });
+                            r.emit(said);
+                            Ok(())
+                        }).piece(&p.id), h);
+                    break;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub fn sea_orders(&self, s: &Sea) -> Res<Dict<Order>> {
         let mut out = Orders::default();
         let (axis, phase, idle) = (self.side == Side::Axis, self.w.phase.as_str(), s.menu.is_none());
         if !idle {
@@ -1472,11 +1524,14 @@ impl<'a> Run<'a> {
         if axis && (phase == "coastal" || shared) {
             self.coastal(s, &mut out);
         }
-        out.0
+        if !axis && phase == "coastal" {
+            self.passages(s, &mut out)?;
+        }
+        Ok(out.0)
     }
     pub fn act_sea(&mut self, id: &str) -> Res<()> {
         self.with_sea(|r, s| {
-            let run = r.sea_orders(s).swap_remove(id).and_then(|c| c.run).ok_or("Naval supply · Choose a currently available shipping order.")?;
+            let run = r.sea_orders(s)?.swap_remove(id).and_then(|c| c.run).ok_or("Naval supply · Choose a currently available shipping order.")?;
             run(r, s)
         })
     }
@@ -1517,6 +1572,12 @@ impl<'a> Run<'a> {
                 for (k, list) in &s.escorts {
                     let text: Vec<String> = list.iter().map(|f| format!("{}{}", num(f.count), if f.mission.is("cap") { " escort" } else { " suppression" })).collect();
                     lines.push(format!("Lane {k} · {}", text.join(" · ")));
+                }
+            }
+            "coastal" if !axis => {
+                lines.push("Troops go from port to port at the cost of their CPA. A port takes part in one transfer a stage.".into());
+                for t in s.passages.list().iter().filter(|t| t.stage == self.sea_clock()) {
+                    lines.push(format!("{} to {} · {} stacking points", t.from, t.to, num(t.size)));
                 }
             }
             "harbour" => lines.push("Engineers can change one level at a port this stage or sweep mines.".into()),
@@ -1582,6 +1643,11 @@ pub fn validate_sea(s: &Sea) -> Res<()> {
             check(s.port(ship.to.text()).is_some() && left > 0. && gone > 0. && quantity(left * 2.) && quantity(gone * 2.), "Invalid voyage.")?;
         }
     }
+    let mut routes = HashSet::new();
+    check(s.passages.list().iter().all(|t| {
+        !t.missing && t.from != t.to && quantity(t.stage) && quantity(t.size) && [&t.from, &t.to].iter().all(|&n| s.port(n).is_some())
+            && routes.insert((&t.from, t.stage as u32)) && routes.insert((&t.to, t.stage as u32))
+    }), "Invalid troop transfer.")?;
     if let Some(rates) = s.rates.get() {
         let sorted = |list: &[String]| {
             let mut list = list.to_vec();

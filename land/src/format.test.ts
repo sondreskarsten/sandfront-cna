@@ -60,6 +60,7 @@ const cases: [Event, string][] = [
   [{ sealed: { side: "axis", step: "assign-forces" } }, "Axis has sealed its force assignment."],
   [{ "gun-positions-set": { side: "cw", forward: [] } }, "Commonwealth guns forward: nothing."],
   [{ "facility-barrage": { side:"axis",hex:"C4220",kind:"road",points:6,shift:0 } }, "Axis · 6 barrage points at road in C4220 · shift 0."],
+  [{ "ship-shelled": { side: "axis", firers: ["u:a"], target: "u:b", points: 12, reading: 65, damage: 1 } }, "Axis fire on B by A: 12 points, reading 65: 1 gun point of damage."],
   [{ "barrage-plotted": { side: "axis", fires: [{ piece: "u:a", points: 6, target: "u:b" }] } }, "Axis barrage plotted: A 6 at B."],
   [
     { barrage: { side: "axis", firers: ["u:a"], target: "u:b", points: 6, shift: -1, reading: 3, result: "pinned" } },
@@ -92,6 +93,7 @@ const cases: [Event, string][] = [
   [{ "guards-detailed": { piece: "unit:it:iim-tank-bn", hex: "C4021", points: 3 } }, "unit:it:iim-tank-bn details 3 guard points in C4021."],
   [{ "guards-released": { piece: "unit:it:iim-tank-bn", hex: "C4021", points: 1 } }, "1 guard points rejoin unit:it:iim-tank-bn in C4021."],
   [{ "prisoners-escaped": { side: "axis", hex: "E2020", rejoined: 0, escapees: 6 } }, "Axis prisoners escape in E2020: 6 wait there as escapees."],
+  [{ "escapees-walked": { side: "axis", from: "E2020", to: "E2018", points: 5, lost: 1, rejoined: false } }, "Axis escapees walk from E2020 to E2018: 5 are still on the way. 1 die of thirst."],
   [{ "prisoners-escaped": { side: "axis", hex: "C3920", rejoined: 4, escapees: 0 } }, "Axis prisoners escape in C3920: 4 rejoin their side."],
   [{ "prisoners-freed": { side: "cw", hex: "C3923", points: 5 } }, "Commonwealth frees 5 of its men held prisoner in C3923."],
   [{ "loss-order-set": { piece: "u:a", weapons: ["A13", "A10"] } }, "A will lose A13, then A10 first."],
@@ -151,9 +153,9 @@ const names: Record<string, string> = { "u:a": "A", "u:b": "B", "u:s": "S" };
 const name = (id: string) => names[id] ?? id;
 
 describe("the log line of every event variant", () => {
-  it("covers all 107 variants", () => {
+  it("covers all 109 variants", () => {
     const tags = new Set(cases.map(([e]) => (typeof e === "string" ? e : Object.keys(e)[0])));
-    expect(tags.size).toBe(107);
+    expect(tags.size).toBe(109);
   });
 
   it.each(cases)("%j", (event, line) => {

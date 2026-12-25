@@ -45,6 +45,8 @@ pub(crate) struct Mover {
     /// Rommel alone, retreating: enemy ZOC neither stops nor holds him
     /// and he pays no break-off (31.0).
     pub(crate) free_of_zoc: bool,
+    /// A raider goes in among the enemy to raid (27.42).
+    raiding: bool,
     mobilities: Vec<Mobility>,
     pub(crate) pieces: Vec<PieceId>,
 }
@@ -494,6 +496,7 @@ impl GameState {
                     .iter()
                     .any(|id| self.pieces[id].contact || self.pieces[id].engaged),
             free_of_zoc,
+            raiding: false,
             mobilities: pieces
                 .iter()
                 .map(|id| self.mobility(data, &self.pieces[id]))
@@ -630,6 +633,19 @@ impl GameState {
         Ok((cost, zoc))
     }
 
+    /// What a raider pays to enter the hex it raids (27.42, 27.62).
+    pub(crate) fn raid_entry(
+        &self,
+        data: &Data,
+        id: &PieceId,
+        at: &HexId,
+        to: &HexId,
+    ) -> Result<Cp, Illegal> {
+        let mut mover = self.mover(data, std::slice::from_ref(id), Purpose::Move);
+        mover.raiding = true;
+        Ok(self.step_into(data, &mover, at, to, false)?.0)
+    }
+
     /// Whether the stack may step from `at` into `to` at all (8.1x): on
     /// the map, adjacent, not an enemy-held hex (a combat unit may enter
     /// one of lone enemy supply, capturing it, 32.1x), and east of
@@ -657,7 +673,7 @@ impl GameState {
             .filter(|q| q.side != side && q.kind.holds_ground())
             .collect();
         let capturable = mover.combat && enemies.iter().all(|q| q.kind.is_supply());
-        if let Some(enemy) = enemies.first().filter(|_| !capturable) {
+        if let Some(enemy) = enemies.first().filter(|_| !capturable && !mover.raiding) {
             return Err(Illegal::new(
                 "8.1x",
                 format!("{to} holds the enemy unit {}", enemy.id),

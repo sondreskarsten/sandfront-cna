@@ -25,7 +25,8 @@ The SAS Brigade can enter an unguarded Axis air facility and raid the aircraft f
 
 - The supplied §27.55 requires a higher roll than the guard strength. Table 27.91 allows a tie. This implementation follows §27.55. The §27.52 addendum allows the rail water cut.
 - Only on-map convoy attacks during the patrol’s own movement segment are available. Production drafts unload on arrival and are unavailable as convoy raid targets. Interception during the enemy convoy phase, the replacement-passenger die modifier and separate cargo selection within one mixed truck group are omitted.
-- The native land engine handles patrol formation, hidden movement, spotting and the raid on Rommel. These orders cover SAS sabotage at the unit’s current location. They do not add a hidden joint SAS and LRDG move, a sea landing or special supply exemptions.
+- The native land engine handles patrol formation, hidden movement, spotting and the raid on Rommel. These orders cover SAS sabotage at the unit’s current location. They do not add a hidden joint SAS and LRDG move or a sea landing. The SAS needs no stores or water for three operations stages after it is brought by air, counting the stage it lands in (§27.84).
+- For the raid on Rommel a patrol next to him first pays to enter his hex, where it may be spotted, and then raids (§27.41, §27.62).
 
 Run `node --test test-raids-game.mjs` to exercise both sides, target restrictions, aircraft losses, dummy dumps, CP charges, repeat limits and save loading. The combined test places a controlled dump under the starting LRDG patrol at Jalo in Rommel’s Arrival.
 

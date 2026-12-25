@@ -36,6 +36,7 @@ record!(Squadron {
     pilots as "pilots": Vec<f64>, flying as "flying": f64, strategic as "strategic": f64,
     tactical as "tactical": f64, fuel_debt as "fuelDebt": Vec<f64>, arm_debt as "armDebt": f64, ;
     relocated as "relocated": f64, rebased as "rebased": f64, served as "served": f64, service as "service": f64,
+    make as "make": String, prize as "prize": f64,
 });
 
 record!(Recall { condition as "condition": String, count as "count": f64, ; });
@@ -116,13 +117,14 @@ record!(SeaMenu { ;
     lane as "lane": u32, stage as "stage": f64, ship as "ship": String, transfer as "transfer": String,
     kind as "kind": String, qty as "qty": f64,
 });
+record!(Passage { from as "from": String, to as "to": String, stage as "stage": f64, size as "size": f64, ; });
 record!(Sea {
     ports as "ports": Vec<Port>, ships as "ships": Vec<Ship>, bizerta as "bizerta": bool,
     bizerta_roll as "bizertaRoll": f64, scheduled as "scheduled": Lanes<Plan>, sailing as "sailing": Vec<Cargo>,
     stamps as "stamps": Dict<f64>, reports as "reports": Lanes<String>, patrols as "patrols": Lanes<Vec<Cover>>,
     escorts as "escorts": Lanes<Vec<Cover>>, raids as "raids": Lanes<bool>, production as "production": Vec<TruckOrder>,
     truck_total as "truckTotal": Dict<f64>, menu as "menu": Option<SeaMenu>, last_unloaded as "lastUnloaded": Vec<String>, ;
-    rates as "rates": Vec<String>, current_rate as "currentRate": Option<String>, recovered as "recovered": f64,
+    passages as "passages": Vec<Passage>, rates as "rates": Vec<String>, current_rate as "currentRate": Option<String>, recovered as "recovered": f64,
 });
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -147,6 +149,7 @@ record!(Pool {
     stamps as "stamps": Dict<f64>, serial as "serial": f64, menu as "menu": Option<Pick>, need as "need": Dict<f64>,
     lane as "lane": u32, stage as "stage": f64, hex as "hex": String, split as "split": bool, ;
     targets as "targets": Dict<f64>, roll as "roll": Draw, tiger as "tiger": bool,
+    escaped as "escaped": f64, returning as "returning": Vec<Draft>,
 });
 record!(Pools { scenario as "scenario": String, axis as "axis": Pool, cw as "cw": Pool, ; });
 

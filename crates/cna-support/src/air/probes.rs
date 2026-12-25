@@ -49,6 +49,9 @@ impl Host for Table {
     fn raid_guard(&self, _: &str, _: Side) -> Res<f64> {
         Ok(-1.)
     }
+    fn sea_landable(&self, _: &str, _: &str) -> Res<f64> {
+        Ok(-1.)
+    }
 }
 
 struct Scene {
@@ -180,22 +183,47 @@ fn p3_fighter_screen_and_bomber_formation() {
 }
 
 #[test]
-fn p4_failed_scramble_without_an_enemy_spends_readiness_and_fuel() {
-    let mut s = Scene::new();
-    let axis = &mut s.air().axis;
-    let i = axis.squadrons.iter().position(|q| q.model == BF109E as f64).unwrap();
-    let before = axis.squadrons[i].fuelled;
-    axis.squadrons[i].flying = 1.;
-    let id = axis.squadrons[i].id.clone();
-    axis.orders.push(crate::fleet::Flight {
-        id, mission: "scramble".into(), count: 1., h: "B5520".into(), ..crate::fleet::Flight::default()
-    });
-    s.dice(&[6.]);
-    s.run(|r| r.with_air(|r, air| r.resolve_air(air))).unwrap();
-    assert!(s.host.logs.iter().any(|x| x.contains("scramble fails")));
-    let axis = &s.air().axis;
-    let q = &axis.squadrons[i];
-    assert_eq!((axis.sorties, q.fuelled, q.fuel_debt.len(), q.armed), (1., before - 1., 1, before - 1.));
+fn p4_only_a_scramble_against_an_enemy_spends_readiness_and_fuel() {
+    for raid in [false, true] {
+        let mut s = Scene::new();
+        let flight = |id: String, mission: &str| crate::fleet::Flight {
+            id, mission: mission.into(), count: 1., h: "B5520".into(), ..crate::fleet::Flight::default()
+        };
+        if raid {
+            let cw = &mut s.air().cw;
+            let i = cw.squadrons.iter().position(|q| q.fighter() && q.qty > 0.).unwrap();
+            cw.squadrons[i].flying = 1.;
+            cw.orders.push(flight(cw.squadrons[i].id.clone(), "cap"));
+        }
+        let axis = &mut s.air().axis;
+        let i = axis.squadrons.iter().position(|q| q.model == BF109E as f64).unwrap();
+        let before = axis.squadrons[i].clone();
+        axis.squadrons[i].flying = 1.;
+        axis.orders.push(flight(before.id.clone(), "scramble"));
+        s.dice(if raid { &[6.] } else { &[] });
+        s.run(|r| r.with_air(|r, air| r.resolve_air(air))).unwrap();
+        assert!(s.host.logs.iter().any(|x| x.contains(if raid { "scramble fails" } else { "does not scramble" })));
+        let axis = &s.air().axis;
+        let (q, flown) = (&axis.squadrons[i], f64::from(u8::from(raid)));
+        assert_eq!((axis.sorties, q.fuelled, q.fuel_debt.len(), q.armed), (flown, before.fuelled - flown, raid as usize, before.armed - flown));
+        assert_eq!(q.flying, 0.);
+    }
+}
+
+#[test]
+fn the_san_giorgio_fires_at_planes_while_axis_troops_man_it_30_17() {
+    for (troops, lines) in [(false, 0), (true, 1)] {
+        let mut s = Scene::new();
+        let mut here = json!({"wreck": {"id": "wreck", "nation": "it", "side": "axis", "kind": "blockship", "location": {"hex": H}}});
+        if troops {
+            here["x"] = json!({"id": "x", "nation": "it", "side": "axis", "kind": "combat", "unit_type": "Infantry", "toe": 1, "location": {"hex": H}});
+        }
+        s.v = view(here);
+        s.host.rest = Some(3.);
+        let mut flights = [flight(JU88, 12., "pin", Side::Cw, &[])];
+        s.run(|r| r.with_air(|r, air| r.reaction_flak(air, &mut flights, &[0], H, Side::Cw, false))).unwrap();
+        assert_eq!(s.host.logs.iter().filter(|x| x.contains("6 AA vs")).count(), lines);
+    }
 }
 
 #[test]
@@ -261,4 +289,75 @@ fn p8_recovery_and_the_german_refit() {
     (s.w.turn, s.w.stage) = (58., 1.);
     s.run(|r| r.with_air(|r, air| r.refit(air, Side::Axis, false))).unwrap();
     assert_eq!(s.air().axis.squadrons[0].ready, 10.);
+}
+
+/// §§35.17, 35.27, 36.15 and 38.33.
+#[test]
+fn p9_captured_planes_need_a_ground_crew_and_wait_a_game_turn() {
+    let mut s = Scene::new();
+    s.put(&[("tank", "tank")]);
+    let air = s.air();
+    air.axis.add_base(H, 6., false, 4.);
+    let i = air.axis.squadrons.iter().position(|q| q.model == BF109E as f64).unwrap();
+    air.axis.squadrons[i].base = H.into();
+    air.axis.squadrons[i].ready = 0.;
+    let planes = air.axis.squadrons[i].qty;
+    s.run(|r| r.with_air(|r, air| { r.occupy(air, Side::Axis, H); Ok(()) })).unwrap();
+    let air = s.air();
+    assert_eq!(air.axis.squadrons[i].qty, 0.);
+    assert_eq!(air.axis.bases[H].capacity, 0.);
+    assert_eq!((air.cw.bases[H].maximum, air.cw.bases[H].capacity), (6., 4.));
+    let prize = air.cw.squadrons.last().unwrap().clone();
+    assert_eq!((prize.nation.as_str(), prize.make.text(), prize.qty, prize.prize.num()), ("cw", "de", planes, 58.));
+    validate::validate_air(air).unwrap();
+    s.w.stage = 1.;
+    s.w.turn = 58.;
+    s.w.bare = false;
+    let kinds = [("ammo", 500.), ("fuel", 5000.), ("stores", 500.), ("water", 500.)];
+    let cargo = kinds.iter().map(|&(k, n)| (k.to_owned(), n)).collect();
+    s.run(|r| r.on(Side::Cw, |r| r.deposit(H, &cargo, &Default::default()))).unwrap();
+    s.air().cw.squadrons.retain(|q| q.id == prize.id);
+    s.run(|r| r.with_air(|r, air| r.refit(air, Side::Cw, false))).unwrap();
+    assert_eq!((s.host.thrown, s.air().cw.squadrons[0].ready), (0, 0.));
+    let crew = Squadron {
+        id: "C999".into(), nation: "cw".into(), model: HURRICANE as f64, base: H.into(), qty: 12., ready: 12., fuelled: 12.,
+        armed: 12., ..Squadron::default()
+    };
+    s.air().cw.squadrons.push(crew);
+    s.dice(&[1.]);
+    s.run(|r| r.with_air(|r, air| r.refit(air, Side::Cw, false))).unwrap();
+    assert_eq!(s.air().cw.squadrons[0].ready, (planes * 0.7).ceil());
+}
+
+/// §37.31 and §39.11 as corrected in 1979.
+#[test]
+fn p10_fields_in_major_cities_ignore_enemies_next_to_them() {
+    let mut s = Scene::new();
+    s.put(&[("tank", "tank")]);
+    let near = map().ids.iter().find(|h| direct(h, H) == 1. && battlefield(h)).unwrap();
+    assert!(s.run(|r| r.threat(Side::Axis, near)));
+    let city = map().ids.iter().find(|h| battlefield(h) && map().raw(h).is_some_and(|c| c.terrain == "major-city")).unwrap().to_string();
+    let next = map().ids.iter().find(|h| battlefield(h) && direct(h, &city) == 1.).unwrap();
+    s.v = view(json!({"tank": {"id": "tank", "nation": "cw", "side": "cw", "kind": "combat", "unit_type": "tank", "toe": 6, "location": {"hex": next}}}));
+    assert!(!s.run(|r| r.threat(Side::Axis, &city)));
+}
+
+/// §27.84: three stages of supply for the SAS brought by air.
+#[test]
+fn p11_the_sas_brought_by_air_is_in_supply_for_three_stages() {
+    let mut s = Scene::new();
+    s.w.side = Some(Side::Cw);
+    let mut p = json!({"id": "unit:cw:sas", "nation": "cw", "side": "cw", "kind": "combat", "unit_type": "infantry", "toe": 6, "location": {"hex": H}});
+    let board = |p: &serde_json::Value| View::read(json!({
+        "pieces": {"unit:cw:sas": p}, "weather": "normal", "initiative": "axis", "campaign_flights": {"unit:cw:sas": [57, 2, true]},
+    })).unwrap();
+    s.v = board(&p);
+    let fed = |s: &mut Scene, turn: f64, stage: f64| {
+        (s.w.turn, s.w.stage) = (turn, stage);
+        s.run(|r| r.v.pieces.values().any(|p| r.carried(p)))
+    };
+    assert_eq!([(57., 2.), (57., 3.), (58., 1.), (58., 2.)].map(|(t, n)| fed(&mut s, t, n)), [true, true, true, false]);
+    p["id"] = json!("unit:cw:other");
+    s.v = board(&p);
+    assert!(!fed(&mut s, 57., 2.));
 }

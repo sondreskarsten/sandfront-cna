@@ -576,6 +576,9 @@ impl GameState {
     pub(crate) fn size_rank(&self, data: &Data, id: &PieceId) -> Option<usize> {
         let p = &self.pieces[id];
         if let Some(hq) = p.hex().and_then(|h| self.top_formation(p, h)) {
+            if hq.kind != PieceKind::Hq {
+                return self.size_rank(data, &hq.id);
+            }
             let unit = hq.id.unit().expect("an HQ comes from a sheet");
             let whole = !self.is_shell(data, &hq.id);
             return Some(match (self.has_sub_formation(&unit), whole) {

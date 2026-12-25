@@ -20,6 +20,7 @@ pub trait Page {
     fn landable(&self, piece: &str, hex: &str, drop: bool) -> Result<bool, String>;
     fn raider(&self, piece: &str, cp: f64) -> Result<bool, String>;
     fn guard(&self, hex: &str, side: &str) -> Result<f64, String>;
+    fn seaborne(&self, piece: &str, hex: &str) -> Result<f64, String>;
 }
 
 struct Board {
@@ -109,6 +110,9 @@ impl Host for Remote<'_> {
     }
     fn raid_guard(&self, hex: &str, side: Side) -> Result<f64, String> {
         self.0.guard(hex, &side.to_string())
+    }
+    fn sea_landable(&self, piece: &str, hex: &str) -> Result<f64, String> {
+        self.0.seaborne(piece, hex)
     }
 }
 

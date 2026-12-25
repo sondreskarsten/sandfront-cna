@@ -443,3 +443,33 @@ test('§55.18 recovers at the end of a quiet stage, after the last possible air 
   assert.equal(hull(c,'Benghazi').damage,2)
   assert.ok(api.validate(c.convoys))
 })
+test('30.5 Commonwealth troops sail once a stage between two open friendly ports within the smaller capacity',()=>{
+  const at=(id,h,extra={})=>({id,name:id,side:'cw',kind:'combat',equivalent:'battalion',cp_spent:0,toe:5,location:{hex:h},...extra})
+  const alex='E3613',size={big:2,none:0}
+  const pieces={a:at('a',alex),b:at('b',alex),big:at('big',alex),none:at('none',alex),spent:at('spent',alex,{cp_spent:1}),held:at('held',alex,{attached_to:'a'})}
+  const c=game({group:3,shippingWindows:true,view:{pieces},seaLandable:id=>size[id]??1})
+  for(const p of c.convoys.ports)Object.assign(p,{blocked:0,damage:0,mines:0})
+  const go=()=>api.options(c).filter(o=>o.id.startsWith('passage-'))
+  const to=name=>go().filter(o=>o.title.endsWith(' to '+name)).map(o=>o.piece).sort()
+  begin(c,'coastal','cw')
+  assert.deepEqual(to('Tobruk'),['a','b','none'])
+  assert.deepEqual(to('Mersa Matruh'),['a','b','none'])
+  assert.deepEqual([to('Derna'),to('Benghazi')],[[],[]])
+  hull(c,'Tobruk').blocked=1
+  assert.deepEqual(to('Tobruk'),['a','b','none'])
+  hull(c,'Tobruk').blocked=2
+  assert.deepEqual(to('Tobruk'),[])
+  hull(c,'Tobruk').blocked=0
+  const tobruk=hull(c,'Tobruk').hex
+  play(c,go().find(o=>o.piece==='a'&&o.title.endsWith('Tobruk')).id)
+  assert.deepEqual(c.effects,[{kind:'sealift',piece:'a',hex:tobruk,amount:1}])
+  assert.deepEqual(c.convoys.passages.map(({from,to,size})=>({from,to,size})),[{from:'Alexandria',to:'Tobruk',size:1}])
+  assert.deepEqual(new Set(go().map(o=>o.piece)),new Set(['none']))
+  assert.deepEqual(to('Mersa Matruh'),[])
+  api.finish(c)
+  c.stage=2
+  begin(c,'coastal','cw')
+  assert.deepEqual(to('Tobruk'),['a','b','none'])
+  begin(c,'coastal','axis')
+  assert.deepEqual(go(),[])
+})

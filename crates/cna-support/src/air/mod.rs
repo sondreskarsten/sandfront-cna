@@ -159,7 +159,11 @@ impl Squadron {
         self.plane().boat
     }
     pub fn strategic(&self) -> bool {
-        self.nation == "de" && self.plane().level_bomber
+        self.nation == "de" && self.plane().level_bomber && !self.captured()
+    }
+    /// §35.27. Planes of the enemy, without ground support of their own.
+    pub fn captured(&self) -> bool {
+        self.make.is_some()
     }
     pub fn grounded(&self) -> bool {
         self.qty > self.flying
@@ -260,6 +264,10 @@ impl Wing {
     }
     pub fn crew_works(&self, q: &Squadron) -> bool {
         self.building().iter().any(|j| j.crew && j.builder == q.id)
+    }
+    /// Whether the ground support unit of a squadron is there to work on planes.
+    pub fn crewed(&self, q: &Squadron) -> bool {
+        !q.captured() && !self.crew_works(q)
     }
     pub fn queued(&self, id: &str) -> f64 {
         self.queue.iter().filter(|x| x.id == id && x.plane).count() as f64
@@ -450,8 +458,10 @@ impl<'a> Run<'a> {
         }
         sheets.iter().any(|s| s == "E") && charts().off_map.iter().any(|r| r.name.starts_with(h))
     }
+    /// §39.11. The erratum to §37.31 frees fields in major cities.
     pub fn threat(&self, side: Side, h: &str) -> bool {
-        battlefield(h) && self.v.pieces.values().any(|p| p.side != side && p.land().is_some_and(|at| direct(at, h) <= 1.))
+        battlefield(h) && !self.major(h)
+            && self.v.pieces.values().any(|p| p.side != side && p.land().is_some_and(|at| direct(at, h) <= 1.))
     }
     pub fn major(&self, h: &str) -> bool {
         battlefield(h) && map().raw(h).is_some_and(|c| c.terrain == "major-city")
@@ -469,6 +479,7 @@ impl<'a> Run<'a> {
         let turn = self.w.turn;
         let Some(b) = a.station(q).filter(|b| b.open()) else { return false };
         if a.crew_works(q) || q.qty == 0. || q.rebased.get() == Some(&self.clock()) || q.strategic == turn
+            || q.prize.get().is_some_and(|&from| from > turn)
             || strategic && q.tactical == turn
         {
             return false;

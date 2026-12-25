@@ -77,6 +77,7 @@ export class Game {
      * The scenarios a new game can start, as `[{slug, name}]` JSON.
      */
     static scenarios(): string;
+    seaLandable(piece: string, hex: string): number;
     /**
      * What `side` may answer the sealed step now pending with, as
      * `{"ok": SealedOptions}` or `{"illegal": {...}}` JSON (see
@@ -141,6 +142,7 @@ export interface InitOutput {
     readonly game_rulesCommit: () => [number, number];
     readonly game_save: (a: number) => [number, number, number, number];
     readonly game_scenarios: () => [number, number, number, number];
+    readonly game_seaLandable: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly game_sealedOptions: (a: number, b: number, c: number) => [number, number, number, number];
     readonly game_supply: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: any) => [number, number, number, number];
     readonly game_supplyLoad: (a: number, b: number, c: number, d: number, e: number) => [number, number];

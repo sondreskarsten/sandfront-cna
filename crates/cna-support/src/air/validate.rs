@@ -46,7 +46,8 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
             && (q.model as usize) < charts().planes.len() && a.bases.contains_key(&q.base) && quantity(q.qty) && q.qty <= 24.
             && q.pilots.iter().copied().all(rating) && nation && q.fuel_debt.iter().all(|&n| quantity(n) && n > 0.)
             && [q.arm_debt, q.strategic, q.tactical].into_iter().all(quantity)
-            && [q.ready, q.flying, q.fuelled, q.armed].into_iter().all(|n| quantity(n) && n <= q.qty);
+            && [q.ready, q.flying, q.fuelled, q.armed].into_iter().all(|n| quantity(n) && n <= q.qty)
+            && q.prize.get().is_none_or(|&n| quantity(n)) && q.make.get().is_none_or(|m| if cw { m == "de" || m == "it" } else { m == "cw" });
         ensure(ok, format!("Invalid squadron {}", q.id))?;
         ids.insert(&q.id);
     }

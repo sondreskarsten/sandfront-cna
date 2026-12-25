@@ -191,6 +191,10 @@ impl GameState {
                     ));
                 }
                 if !blind {
+                    if p.kind == PieceKind::Blockship && self.is_ship(&f.target) {
+                        self.check_shelling(data, p, f)?;
+                        continue;
+                    }
                     self.check_bombardment(data, player, p, f)?;
                 }
                 continue;
@@ -210,6 +214,10 @@ impl GameState {
                     format!("{} fires {total} points but has {}", f.piece, p.toe),
                 ));
             }
+            if self.is_ship(&f.target) {
+                self.coastal_target(data, player, p, &f.target)?;
+                continue;
+            }
             if !blind {
                 self.barrage_target(data, player, p, &f.target)?;
             }
@@ -218,6 +226,7 @@ impl GameState {
             let from = p.hex().expect("checked");
             per_hex.entry((from, &f.target)).or_default().push(&f.piece);
         }
+        self.check_coast_fire(fires)?;
         for ((hex, target), firers) in per_hex {
             let backs: Vec<_> = firers
                 .iter()
@@ -336,6 +345,21 @@ impl GameState {
         Ok(())
     }
 
+    /// The *San Giorgio*'s fire at a ship (30.39): its whole gun rating.
+    fn check_shelling(&self, data: &Data, wreck: &Piece, f: &Fire) -> Result<(), Illegal> {
+        let points = self.blockship_sea_points(data, wreck, &f.target)?;
+        if f.points != points {
+            return Err(Illegal::new(
+                "30.39",
+                format!(
+                    "{} fires its {points} gun points at {}, not {}",
+                    wreck.id, f.target, f.points
+                ),
+            ));
+        }
+        Ok(())
+    }
+
     /// Step 4 (14.1x, 14.2x, 15.2x): each unit splits its points between
     /// the roles, the phasing player's against adjacent enemy hexes.
     pub(crate) fn check_assignments(
@@ -375,6 +399,12 @@ impl GameState {
                 return Err(Illegal::new(
                     "14.0",
                     format!("{} has no anti-armour rating", a.piece),
+                ));
+            }
+            if !a.anti_armour.is_empty() && self.coast_fire.at_ships.contains(&a.piece) {
+                return Err(Illegal::new(
+                    "30.35",
+                    format!("{} fired at a ship this OpStage", a.piece),
                 ));
             }
             for al in a.anti_armour.iter().chain(&a.close_assault) {

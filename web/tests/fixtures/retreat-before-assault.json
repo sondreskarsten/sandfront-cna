@@ -149,6 +149,11 @@
   "fleet_strikes": {
     "axis": 0
   },
+  "coast_fire": {
+    "at_land": [
+      "unit:it:1st-libyan-artillery-regt"
+    ]
+  },
   "attachment_tracked": true,
   "weather": "hot",
   "pieces": {

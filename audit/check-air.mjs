@@ -62,14 +62,20 @@ test('P10 Three dummy formations cost ten stores each and a fourth is refused',(
     assert.deepEqual(hexes.map(h=>g.state.logistics.cw.dumps[h].stores),[15,15,15,25])
   })
 })
-test('P11 Adjacent LRDG raid on guarded Rommel, all two-dice totals and short-game cap',()=>{
+test('P11 LRDG raid on guarded Rommel in his hex, all two-dice totals and short-game cap',()=>{
   const s=scene('movement-combat','cw','rommels-arrival'),piece='unit:cw:lrdg-1',order={'raid-rommel':{piece}}
   const rommel='unit:de:rommel'
   assert.equal(s.pieces[rommel].location.hex,'A1816')
   assert.ok(s.pieces[piece].hidden)
-  s.pieces[piece].location.hex='A1816'
+  s.pieces[piece].location.hex='A1818'
   run(s,(_,apply)=>assert.equal(apply(order).illegal.case,'27.61'))
   s.pieces[piece].location.hex='A1817'
+  run(s,(g,apply)=>{
+    const events=apply(order).ok,after=JSON.parse(g.save()).pieces[piece]
+    assert.ok(events.some(e=>e['raider-spotted']))
+    assert.ok(after.location==='eliminated'||after.location.hex==='A1816'&&after.cp_spent>10)
+  })
+  s.pieces[piece].location.hex='A1816'
   for(const [i,seed] of [54,5,6,7,2,3,17,1,4,94,117].entries()){
     s.rng.seed=seed
     run(s,(g,apply)=>{

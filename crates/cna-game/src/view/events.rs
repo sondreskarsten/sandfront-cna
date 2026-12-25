@@ -70,6 +70,7 @@
 //! | `sealed` | public | | that an answer is in, not what |
 //! | `gun-positions-set` | public | | `forward` is a marker once revealed |
 //! | `barrage-plotted` | reduced | `side` | `fires`: which unit fires how many points is an allocation, "never the units behind them"; the targets and totals follow in `barrage` |
+//! | `ship-shelled` | reduced | `side` | `firers`, as in `barrage` |
 //! | `barrage` | reduced | `side` | `firers` ("never the units behind them"); `points` kept: 12.0 states the actual points against the target (the spec listed `points`; the rule settles it the other way) |
 //! | `retreated-before-assault` | public | | counters move |
 //! | `anti-armour` | reduced | `side` | `points`, `shift`: 3.61 reveals the types that fired, not numbers; the damage the target takes is kept |
@@ -127,6 +128,7 @@
 //! | `minefield-removed` | public | | |
 //! | `guards-detailed` | reduced | `piece` | `points` (guard numbers secret) |
 //! | `guards-released` | reduced | `piece` | `points` |
+//! | `escapees-walked` | public | | as the escape: both sides know the numbers |
 //! | `prisoners-escaped` | public | | both sides know the numbers: the captor lost them, their side gets them back |
 //! | `prisoners-freed` | public | | as above |
 //! | `absorbed` | own | `piece` | replacement points secret |
@@ -323,6 +325,7 @@ fn seen(state: &GameState, event: &Event) -> Seen {
         | E::MinefieldRemoved { .. }
         | E::SetUpWorkVoided { .. }
         | E::PrisonersEscaped { .. }
+        | E::EscapeesWalked { .. }
         | E::PrisonersFreed { .. }
         | E::BizertaOpened
         // 16.5x: what a patrol learns is its sanctioned breach of 3.61.
@@ -396,6 +399,7 @@ fn seen(state: &GameState, event: &Event) -> Seen {
         E::FacilityBarrage { side, .. } => Reduced(Some(*side), &["points"]),
         E::BarragePlotted { side, .. } => Reduced(Some(*side), &["fires"]),
         E::Barrage { side, .. } => Reduced(Some(*side), &["firers"]),
+        E::ShipShelled { side, .. } => Reduced(Some(*side), &["firers"]),
         // 3.61: the target side learns the types that fired, not numbers.
         E::AntiArmour { side, .. } => Reduced(Some(*side), &["points", "shift"]),
         E::ForcesAssigned { side, .. } => Reduced(Some(*side), &["assignments"]),

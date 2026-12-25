@@ -29,7 +29,8 @@ impl GameState {
         (p.hex() == Some(hex)).then_some(p)
     }
 
-    /// The topmost HQ on `hex` that `piece` is attached under, if any.
+    /// The topmost unit on `hex` that `piece` is attached under, if any:
+    /// an HQ, or a combat unit that took on a company (19.5).
     fn top_parent<'a>(&'a self, piece: &'a Piece, hex: &HexId) -> Option<&'a Piece> {
         let mut top = None;
         let mut cur = piece;
@@ -41,7 +42,7 @@ impl GameState {
     }
 
     /// The formation `piece` counts as part of on `hex` (9.2x, 15.55):
-    /// the topmost HQ there it is attached under, or itself if it is an
+    /// the topmost unit there it is attached under, or itself if it is an
     /// HQ with something attached there.
     pub(crate) fn top_formation<'a>(&'a self, piece: &'a Piece, hex: &HexId) -> Option<&'a Piece> {
         self.top_parent(piece, hex).or_else(|| {
@@ -120,9 +121,11 @@ impl GameState {
                 continue;
             }
             match self.top_parent(p, hex) {
-                Some(hq) => {
+                Some(hq) if hq.kind == PieceKind::Hq => {
                     formations.insert(hq.id.clone());
                 }
+                // Part of the combat unit it is attached to.
+                Some(_) => {}
                 None if p.kind == PieceKind::Hq => {}
                 None => sp += cna_rules::stacking::points(&data.stacking, p.equivalent),
             }
