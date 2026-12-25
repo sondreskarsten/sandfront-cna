@@ -78,7 +78,7 @@ A second check read every row above against the printed cases, sentence by sente
 - A unit of no stacking points takes half a point on the railway and between ports (§54.5).
 - Commonwealth headquarters with engineers clear harbours and mines (§55.26, §55.27).
 
-Still open: a headquarters with its attached units cannot react as one formation (§8.56). Its units react one by one.
+A headquarters with its attached units reacts as one formation, or a unit leaves its parent for a point of capability each (§8.56).
 
 Open: Layforce goes back aboard only as an order of its own, not in place of a retreat (§27.77). The print names no port for the SAS; here ships take it aboard in Alexandria, from which they are placed (§30.15).
 

@@ -47,23 +47,14 @@ impl GameState {
         assault: bool,
     ) -> Vec<PieceId> {
         let phasing = self.pieces[&mover[0]].side;
-        let movers: Vec<&Piece> = mover.iter().map(|id| &self.pieces[id]).collect();
-        let pinner_sp = self.formation_points(data, &movers);
-        // Supply units riding along do not slow the pinner (32.5x's CPA 15
-        // is the trucks', not the stack's).
-        let pinner_cpa = mover
-            .iter()
-            .filter(|id| !self.pieces[*id].kind.is_supply())
-            .filter_map(|id| self.cpa(&self.pieces[id]))
-            .min()
-            .unwrap_or(0);
+        let (pinner_sp, pinner_cpa) = self.pinner(data, mover);
         let mut out = Vec::new();
         for n in data.map.neighbours(at) {
             let mut pinned = None;
             for p in self.pieces_at(&n).into_iter().filter(|p| p.side != phasing) {
                 // Rommel reacts like a motorised combat unit (31.0).
                 let commanding = p.kind == PieceKind::Commander && !self.rommel_recalled;
-                if (!self.is_combatant(p) && !commanding)
+                if (!self.is_combatant(p) && !commanding && p.kind != PieceKind::Hq)
                     || !self.mobility(data, p).motorised()
                     || (p.cohesion.collapsed(&self.ruleset) || (self.support.pasta.contains(&p.id) && p.cohesion.level <= -10))
                     || p.contact
@@ -80,7 +71,48 @@ impl GameState {
                 out.push(p.id.clone());
             }
         }
-        out
+        self.whole_formations(out)
+    }
+
+    /// Of the units that may react, the HQs whose formations may react
+    /// as they stand: with a combat unit attached (3.31) and nothing
+    /// attached that may not go, which no detachment mends (8.56).
+    fn whole_formations(&self, mut out: Vec<PieceId>) -> Vec<PieceId> {
+        let under = |hq: &PieceId| {
+            let unit = hq.unit();
+            self.pieces
+                .values()
+                .filter(move |q| unit.is_some() && q.attached_to == unit)
+        };
+        loop {
+            let before = out.len();
+            let able = out.clone();
+            out.retain(|id| {
+                self.pieces[id].kind != PieceKind::Hq
+                    || (under(id).all(|q| able.contains(&q.id))
+                        && self.carried_along(std::slice::from_ref(id)).is_ok_and(|all| {
+                            all.iter().any(|q| self.is_combatant(&self.pieces[q]))
+                        }))
+            });
+            if out.len() == before {
+                return out;
+            }
+        }
+    }
+
+    /// The speed and size of the stack that declared an assault as it
+    /// moved up, which pins what it can (8.53b, 8.54).
+    pub(crate) fn pinner(&self, data: &Data, mover: &[PieceId]) -> (u32, u32) {
+        let movers: Vec<&Piece> = mover.iter().map(|id| &self.pieces[id]).collect();
+        // Supply units riding along do not slow the pinner (32.5x's CPA 15
+        // is the trucks', not the stack's).
+        let cpa = movers
+            .iter()
+            .filter(|p| !p.kind.is_supply())
+            .filter_map(|p| self.cpa(p))
+            .min()
+            .unwrap_or(0);
+        (self.formation_points(data, &movers), cpa)
     }
 
     /// Whether `hex` stood in an enemy ZOC just before `mover` entered
@@ -117,19 +149,43 @@ impl GameState {
         pieces: &[PieceId],
         path: &[HexId],
     ) -> Result<Vec<Event>, Illegal> {
-        let Some(Pending::Reaction { side, eligible }) = self.pending.clone() else {
+        let Some(Pending::Reaction {
+            side,
+            eligible,
+            pinner,
+        }) = self.pending.clone()
+        else {
             return Err(Illegal::new("8.5x", "no reaction is pending"));
         };
         if side != player {
             return Err(Illegal::new("8.5x", format!("{side} reacts, not {player}")));
         }
-        let pieces = &self.carried(pieces)?;
+        let pieces = &self.carried_along(pieces)?;
         for id in pieces {
             if !eligible.contains(id) {
                 return Err(Illegal::new(
                     "8.5x",
                     format!("{id} was not offered a reaction (eligible: {eligible:?})"),
                 ));
+            }
+        }
+        // Attached units pay to leave their parents and go (8.56), unless
+        // that makes a shell of a parent the mover then pins (8.54).
+        let parting = self.parting_from(pieces);
+        if let Some((sp, cpa)) = pinner {
+            for (_, parent) in &parting {
+                let mut apart = self.clone();
+                for (id, _) in &parting {
+                    apart.pieces.get_mut(id).expect("listed").attached_to = None;
+                }
+                if !self.pins(data, sp, cpa, &self.pieces[parent])
+                    && apart.pins(data, sp, cpa, &apart.pieces[parent])
+                {
+                    return Err(Illegal::new(
+                        "8.56",
+                        format!("{parent} would be a shell without them, and pinned"),
+                    ));
+                }
             }
         }
         let from = self.moving_stack(player, pieces, false)?;
@@ -165,6 +221,9 @@ impl GameState {
             return Err(e);
         }
         let mut events = Vec::new();
+        for (id, parent) in &parting {
+            self.part(data, id, parent, &mut events);
+        }
         self.spend_fuel(data, total, payments, &mut events);
         // Only Rommel reacts from an enemy ZOC, paying to break off
         // (R-138).
@@ -207,6 +266,7 @@ impl GameState {
         self.pending = (!left.is_empty()).then_some(Pending::Reaction {
             side,
             eligible: left,
+            pinner,
         });
         Ok(events)
     }
@@ -297,6 +357,7 @@ mod tests {
             Some(Pending::Reaction {
                 side: Side::Cw,
                 eligible: eligible.clone(),
+                pinner: None,
             })
         );
         assert_eq!(state.to_act(), Some(Side::Cw));
@@ -340,6 +401,7 @@ mod tests {
             Some(Pending::Reaction {
                 side: Side::Cw,
                 eligible: vec![pid("unit:cw:4-rha")],
+                pinner: None,
             })
         );
         // Enough: the Axis goes on, and a reaction is not logged as a
@@ -352,6 +414,52 @@ mod tests {
             .apply(&data, Side::Cw, react(&["unit:cw:4-rha"], &["C3822"]))
             .unwrap_err();
         assert_eq!(err.case, "5.2");
+    }
+
+    #[test]
+    fn an_attached_unit_reacts_with_its_parent_or_leaves_it_for_a_cp_8_56() {
+        let data = graziani();
+        let hq = pid("unit:cw:7-spt-hq");
+        let start = |level: Option<Reserve>| {
+            let mut state = tanks_near_halfaya_after(&data, |state| {
+                state.put(&hq, Location::Hex(hex("C3922")));
+                for id in ["unit:cw:4-rha", "unit:cw:7-med"] {
+                    state.pieces.get_mut(&pid(id)).unwrap().attached_to = Some(hq.unit().unwrap());
+                }
+                state.pieces.get_mut(&pid("unit:cw:7-med")).unwrap().reserve = level;
+            });
+            state
+                .apply(&data, Side::Axis, mv(&["unit:it:lxiil-tank-bn"], &["C3923"]))
+                .unwrap();
+            state
+        };
+        let offered = |state: &GameState| match &state.pending {
+            Some(Pending::Reaction { eligible, .. }) => eligible.clone(),
+            other => panic!("{other:?}"),
+        };
+        let mut state = start(None);
+        assert!(offered(&state).contains(&hq) && offered(&state).contains(&pid("unit:cw:4-rha")));
+        // The whole formation goes under its HQ.
+        let mut whole = state.clone();
+        whole
+            .apply(&data, Side::Cw, react(&[hq.as_str()], &["C3822"]))
+            .unwrap();
+        for id in ["unit:cw:4-rha", "unit:cw:7-med"] {
+            let p = &whole.pieces[&pid(id)];
+            assert_eq!((p.hex(), p.attached_to.is_some()), (Some(&hex("C3822")), true));
+        }
+        // One alone leaves its parent, a CP each, before it goes.
+        let events = state
+            .apply(&data, Side::Cw, react(&["unit:cw:7-med"], &["C3822"]))
+            .unwrap();
+        assert!(events.contains(&Event::Detached {
+            piece: pid("unit:cw:7-med"),
+            from: hq.clone(),
+        }));
+        assert_eq!(state.pieces[&pid("unit:cw:7-med")].cp_spent, Cp::whole(2));
+        assert_eq!(state.pieces[&hq].cp_spent, Cp::whole(1));
+        // Not every unit under it may go: the HQ is not offered.
+        assert!(!offered(&start(Some(Reserve::II))).contains(&hq));
     }
 
     #[test]
@@ -431,6 +539,7 @@ mod tests {
             Some(Pending::Reaction {
                 side: Side::Cw,
                 eligible: vec![pid("unit:cw:4-rha"), pid("unit:cw:7-med")],
+                pinner: None,
             })
         );
     }

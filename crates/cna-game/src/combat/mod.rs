@@ -90,6 +90,9 @@ pub struct CombatSegment {
     /// fire (15.9x).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub probing: BTreeSet<PieceId>,
+    /// The hexes whose assaults are probes (15.25), judged with them.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub probed: BTreeSet<HexId>,
     /// The units of the assault whose result has the defender retreating:
     /// they earn 6.24's points if it leaves its hex.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

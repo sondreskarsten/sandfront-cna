@@ -191,6 +191,7 @@ impl GameState {
             .try_for_each(|id| ids.piece("charged", id))?;
         c.barraged.keys().try_for_each(|h| ids.hex("barraged", h))?;
         c.assaults.keys().try_for_each(|h| ids.hex("assaults", h))?;
+        c.probed.iter().try_for_each(|h| ids.hex("probed", h))?;
         for fire in c.plots.values().flatten() {
             ids.piece("a barrage plot", &fire.piece)?;
             if self.combined && let Some(site)=fire.target.as_str().strip_prefix("site:") {
@@ -240,7 +241,7 @@ impl GameState {
             Some(Pending::DeclareZoc { hexes, .. }) => {
                 hexes.iter().try_for_each(|h| ids.hex("the pending", h))?
             }
-            Some(Pending::Reaction { side, eligible }) => {
+            Some(Pending::Reaction { side, eligible, .. }) => {
                 for id in eligible {
                     ids.piece("the pending", id)?;
                     ids.of_side("the reaction", id, *side)?;
@@ -560,6 +561,7 @@ mod tests {
             s.pending = Some(Pending::Reaction {
                 side: Side::Cw,
                 eligible: vec![PieceId::from(UnitId::parse("unit:cw:nobody").unwrap())],
+                pinner: None,
             });
         });
         let err = GameState::from_json(&json, &data).unwrap_err().to_string();

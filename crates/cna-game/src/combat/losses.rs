@@ -233,11 +233,26 @@ impl GameState {
         shares: &mut [Share],
         rate: impl Fn(&PieceId, &Part) -> u32,
         needed: u32,
-        mut halftracks: Option<&mut u32>,
+        halftracks: Option<&mut u32>,
         events: &mut Vec<Event>,
     ) -> (u32, u32) {
+        let taken = self.absorb_listed(data, shares, rate, needed, halftracks, events);
+        (taken.iter().map(|(_, r)| r).sum(), taken.len() as u32)
+    }
+
+    /// `absorb_capped`, naming each TOE point that went, in order: its
+    /// piece and what it absorbed.
+    pub(crate) fn absorb_listed(
+        &mut self,
+        data: &Data,
+        shares: &mut [Share],
+        rate: impl Fn(&PieceId, &Part) -> u32,
+        needed: u32,
+        mut halftracks: Option<&mut u32>,
+        events: &mut Vec<Event>,
+    ) -> Vec<(PieceId, u32)> {
         let mut absorbed = 0;
-        let mut removed = 0;
+        let mut taken = Vec::new();
         // Per piece: TOE points and motorisation points lost.
         let mut per_piece: Vec<(PieceId, u32, u32)> = Vec::new();
         let mut destroyed = Vec::new();
@@ -296,7 +311,7 @@ impl GameState {
             }
             shares[i].points -= 1;
             absorbed += r;
-            removed += 1;
+            taken.push((id.clone(), r));
             match per_piece.iter_mut().find(|(p, ..)| *p == id) {
                 Some((_, n, m)) => {
                     *n += 1;
@@ -309,7 +324,7 @@ impl GameState {
         for (id, n, m) in per_piece {
             self.note_losses_with(&id, n, m, events);
         }
-        (absorbed, removed)
+        taken
     }
 }
 

@@ -178,6 +178,14 @@ impl GameState {
         for w in wrecks.iter_mut().filter(|w| w.side != side) {
             w.side = side;
             taken += w.points;
+            *self
+                .fresh_tanks
+                .entry(side)
+                .or_default()
+                .entry(at.clone())
+                .or_default()
+                .entry(w.weapon.clone())
+                .or_default() += w.points;
         }
         // A captured marker may meet one of the captor's own of the
         // same type: they are one marker now.

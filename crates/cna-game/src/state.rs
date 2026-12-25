@@ -9,6 +9,7 @@ use crate::data::Data;
 use crate::event::{Event, Illegal};
 use crate::order::{LoggedOrder, Order};
 use crate::piece::{Piece, PieceId};
+use crate::prisoners::held;
 use crate::rng::GameRng;
 use crate::setup;
 use crate::victory::VictoryReport;
@@ -45,7 +46,13 @@ pub enum Pending {
         at_start: bool,
     },
     /// The non-phasing side may react with these units (8.5x).
-    Reaction { side: Side, eligible: Vec<PieceId> },
+    Reaction {
+        side: Side,
+        eligible: Vec<PieceId>,
+        /// Points and lowest CPA of a mover that declared an assault.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pinner: Option<(u32, u32)>,
+    },
     /// A combat step both players answer in secret (11.0): the sides
     /// still to answer, in order; nothing is revealed until the last.
     Sealed {
@@ -579,6 +586,17 @@ pub struct GameState {
     /// (28.13).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub marched: BTreeSet<HexId>,
+    /// Prisoner points just taken, by captor and hex, that it may still
+    /// place free of cost (28.12): until its next order of another kind.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub fresh_prisoners: BTreeMap<Side, BTreeMap<HexId, u32>>,
+    /// Broken-down vehicles just captured, by captor, hex and weapon
+    /// system, that it may still place free of cost (21.55): as long.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub fresh_wrecks: BTreeMap<Side, BTreeMap<HexId, BTreeMap<String, u32>>>,
+    /// Destroyed tanks just captured, likewise (14.53).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub fresh_tanks: BTreeMap<Side, BTreeMap<HexId, BTreeMap<String, u32>>>,
     /// Each warship's port record (30.1x), with the fleet module on.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub fleet: BTreeMap<PieceId, crate::fleet::PortRecord>,
@@ -760,6 +778,9 @@ impl GameState {
             escapees: BTreeMap::new(),
             escaped: BTreeMap::new(),
             marched: BTreeSet::new(),
+            fresh_prisoners: BTreeMap::new(),
+            fresh_wrecks: BTreeMap::new(),
+            fresh_tanks: BTreeMap::new(),
             fleet: BTreeMap::new(),
             fleet_strikes: BTreeMap::new(),
             strike_plotted: false,
@@ -859,7 +880,32 @@ impl GameState {
         let released = self.release_check(data, player, &order)?;
         let turn = self.clock.game_turn;
         let parting = self.parting();
-        let mut events = self.apply_checked(data, player, &order)?;
+        let fresh = (
+            self.fresh_prisoners.clone(),
+            self.fresh_wrecks.clone(),
+            self.fresh_tanks.clone(),
+        );
+        let clock = self.clock;
+        if !matches!(order, Order::MarchPrisoners { .. } | Order::Tow { .. }) {
+            self.fresh_prisoners.remove(&player);
+            self.fresh_wrecks.remove(&player);
+            self.fresh_tanks.remove(&player);
+        }
+        let mut events = match self.apply_checked(data, player, &order) {
+            Ok(events) => events,
+            Err(e) => {
+                (self.fresh_prisoners, self.fresh_wrecks, self.fresh_tanks) = fresh;
+                return Err(e);
+            }
+        };
+        if self.clock != clock {
+            self.fresh_prisoners
+                .retain(|side, held| fresh.0.get(side) != Some(held));
+            self.fresh_wrecks
+                .retain(|side, held| fresh.1.get(side) != Some(held));
+            self.fresh_tanks
+                .retain(|side, held| fresh.2.get(side) != Some(held));
+        }
         self.halt_the_rest(parting);
         self.release_commit(released);
         self.part_from_rommel(&mut events);
@@ -920,6 +966,23 @@ impl GameState {
         order: &Order,
     ) -> Result<Vec<Event>, Illegal> {
         match (&self.pending, order) {
+            (_, Order::MarchPrisoners { from, path, points })
+                if held(&self.fresh_prisoners, player, from) > 0 =>
+            {
+                self.place_prisoners(data, player, from, path, *points)
+            }
+            (
+                _,
+                Order::Tow {
+                    hex,
+                    weapon,
+                    points,
+                    path,
+                    destroyed,
+                },
+            ) if self.just_captured(player, hex, weapon, *destroyed) > 0 => {
+                self.place_wrecks(data, player, hex, weapon, *points, path, *destroyed)
+            }
             (Some(Pending::SetUp { .. }), Order::Place { .. } | Order::Unplace { .. })
                 if self.works_reopened =>
             {

@@ -6,7 +6,7 @@ use super::strength::Kind;
 use crate::clock::Segment;
 use crate::data::Data;
 use crate::event::{Event, Illegal};
-use crate::piece::{Location, PieceId};
+use crate::piece::{Location, PieceId, Reserve};
 use crate::reach::Purpose;
 use crate::state::GameState;
 use crate::state::Pending;
@@ -150,6 +150,9 @@ impl GameState {
             let p = &self.pieces[id];
             if self.combat.pinned.contains(id) {
                 return Err(Illegal::new("12.44", format!("{id} is pinned")));
+            }
+            if p.reserve == Some(Reserve::II) {
+                return Err(Illegal::new("18.22", format!("{id} is in Reserve II: it may not move")));
             }
             // A retreat before assault is a voluntary move (13.21).
             if self.combined && self.support.immobile.contains(id) {
@@ -429,7 +432,8 @@ impl GameState {
             }
         }
         self.pending = None;
-        if reason == RetreatReason::MustAttack && short == 0 {
+        // The one hex of 15.34 has none of 10.36's penalty.
+        if reason == RetreatReason::MustAttack && short == 0 && hexes > 1 {
             self.forfeit_cp_and_disorganise(&pieces, &mut events);
         }
         if short > 0 {

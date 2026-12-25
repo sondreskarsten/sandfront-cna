@@ -3,7 +3,7 @@
 //! given, never against the other player's answer.
 
 use crate::blind::Named;
-use crate::combat::cp::{PHASING_CEILING, assault_cp};
+use crate::combat::cp::{PHASING_CEILING, PROBE_CP};
 use crate::combat::strength::Kind;
 use crate::combat::terrain::anti_armour_ban;
 use crate::data::Data;
@@ -93,6 +93,18 @@ impl GameState {
         Ok(p)
     }
 
+    /// A unit in reserve fights only once it is released (18.0, 18.23,
+    /// 18.24).
+    fn out_of_reserve(p: &Piece) -> Result<(), Illegal> {
+        match p.reserve {
+            Some(r) => Err(Illegal::new(
+                "18.0",
+                format!("{} is in Reserve {r}: it fights once it is released", p.id),
+            )),
+            None => Ok(()),
+        }
+    }
+
     /// Whether one of the player's units may barrage at all (12.0): on
     /// the map with a barrage rating.
     pub(crate) fn barrage_firer(
@@ -106,6 +118,7 @@ impl GameState {
             return Err(Illegal::new("12.0", format!("{id} has no barrage rating")));
         }
         if self.phasing() == Some(player) {
+            Self::out_of_reserve(p)?;
             self.may_spend_fighting(id, PHASING_CEILING)?;
         }
         Ok(p)
@@ -374,6 +387,7 @@ impl GameState {
     ) -> Result<(), Illegal> {
         Self::no_duplicates(assignments.iter().map(|a| &a.piece), "14.1x")?;
         let phasing = self.phasing() == Some(player);
+        let probed = self.probed(assignments);
         for a in assignments {
             let p = self.may_commit(data, player, &a.piece)?;
             let from = p.hex().expect("checked").clone();
@@ -445,8 +459,11 @@ impl GameState {
                 }
             }
             if phasing && !a.close_assault.is_empty() {
-                let most = a.close_assault.iter().map(|al| al.points).max();
-                self.may_spend_fighting(&a.piece, assault_cp(most.unwrap_or(0), p.toe))?;
+                let probes = a
+                    .close_assault
+                    .iter()
+                    .all(|al| al.target.as_ref().is_some_and(|h| probed.contains(h)));
+                self.may_spend_fighting(&a.piece, if probes { PROBE_CP } else { PHASING_CEILING })?;
             }
             // A unit released from reserve makes one assault at most for
             // the rest of the stage (18.23, 18.24).
@@ -515,6 +532,9 @@ impl GameState {
                 "15.1x",
                 format!("{id} has no TOE points to commit"),
             ));
+        }
+        if self.phasing() == Some(player) {
+            Self::out_of_reserve(p)?;
         }
         if self.combat.pinned.contains(id) {
             return Err(Illegal::new(
@@ -621,7 +641,7 @@ impl GameState {
 
     /// 15.36: a motorised unit never assaults up an escarpment or into
     /// salt marsh.
-    fn check_assault_hexside(
+    pub(super) fn check_assault_hexside(
         &self,
         data: &Data,
         p: &Piece,
@@ -789,6 +809,32 @@ mod tests {
             .check_assignments(&data, Side::Cw, &[assault_c4020(&krrc)])
             .unwrap_err();
         assert_eq!(err.case, "13.28");
+    }
+
+    #[test]
+    fn a_unit_in_reserve_neither_barrages_nor_fights_18_0() {
+        let data = Data::load("grazianis-offensive").unwrap();
+        let mut state = at_sollum(&data);
+        let krrc = pid("unit:cw:1-krrc");
+        let rha = pid("unit:cw:4-rha");
+        let fire = [Fire {
+            piece: rha.clone(),
+            points: 4,
+            target: pid("unit:it:viii-libyan-bn"),
+        }];
+        state.combat.forward.insert(rha.clone());
+        state.check_barrage(&data, Side::Cw, &fire).unwrap();
+        for reserve in [crate::piece::Reserve::I, crate::piece::Reserve::II] {
+            for id in [&krrc, &rha] {
+                state.pieces.get_mut(id).unwrap().reserve = Some(reserve);
+            }
+            let err = state
+                .check_assignments(&data, Side::Cw, &[assault_c4020(&krrc)])
+                .unwrap_err();
+            assert_eq!(err.case, "18.0");
+            let err = state.check_barrage(&data, Side::Cw, &fire).unwrap_err();
+            assert_eq!(err.case, "18.0");
+        }
     }
 
     #[test]

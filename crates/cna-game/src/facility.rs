@@ -16,6 +16,7 @@ use crate::clock::Phase;
 use crate::data::Data;
 use crate::event::{Event, Illegal};
 use crate::piece::{PieceId, PieceKind};
+use crate::repair::Lot;
 use crate::state::GameState;
 use crate::zoc::Zoc;
 use cna_data::cp::Cp;
@@ -156,12 +157,12 @@ impl GameState {
 
     /// `side`'s broken-down `weapon` points in `hex` that began the
     /// OpStage there.
-    fn settled_points(&self, side: Side, hex: &HexId, weapon: &str) -> u32 {
+    fn settled_points(&self, side: Side, hex: &HexId, weapon: &str, lot: Lot) -> u32 {
         self.broken_down
             .get(hex)
             .into_iter()
             .flatten()
-            .filter(|w| w.side == side && w.weapon == weapon)
+            .filter(|w| w.side == side && w.weapon == weapon && lot.holds(w))
             .map(|w| w.points - w.this_stage)
             .sum()
     }
@@ -190,7 +191,7 @@ impl GameState {
                 {
                     continue;
                 }
-                let points = self.settled_points(side, hex, &w.weapon);
+                let points = self.settled_points(side, hex, &w.weapon, Lot::All);
                 if points > 0 {
                     out.push(FacilityOffer {
                         hex: hex.clone(),
@@ -205,7 +206,8 @@ impl GameState {
     }
 
     /// `Order::FacilityRepair`: one facility roll for the phasing
-    /// player's `weapon` in `hex` (22.3x), on the facility's column, for
+    /// player's `weapon` in `hex` (22.3x), for the Axis one for each of
+    /// its nations' (22.14), on the facility's column, for
     /// the points that began the OpStage there; fuel as for field repair.
     pub(crate) fn facility_repair(
         &mut self,
@@ -233,8 +235,12 @@ impl GameState {
                 format!("{weapon} at {hex} has had its roll this phase"),
             ));
         }
-        let points = self.settled_points(player, hex, weapon);
-        if points == 0 {
+        let lots: Vec<(Lot, u32)> = Lot::of(player)
+            .iter()
+            .map(|lot| (*lot, self.settled_points(player, hex, weapon, *lot)))
+            .filter(|(_, points)| *points > 0)
+            .collect();
+        if lots.is_empty() {
             return Err(Illegal::new(
                 "22.31",
                 format!("no broken-down {weapon} of yours began this OpStage at {hex}"),
@@ -243,42 +249,51 @@ impl GameState {
         if let Some(u) = unit {
             self.wreck_owner_bar(hex, player, weapon, u, true)?;
         }
-        let (attempted, paid_by) = self.pay_repair_fuel(data, player, hex, points, fuel_from)?;
-        self.field_rolled.insert(key);
-        let die = self.rng.d6();
-        let row = data
-            .vehicle_repair
-            .row(die)
-            .expect("vehicle-repair.json has a row for every d6 roll");
-        let (column, percent) = match kind {
-            FacilityKind::Temporary => {
-                ("temporary_facility_percent", row.temporary_facility_percent)
-            }
-            FacilityKind::Major => ("major_facility_percent", row.major_facility_percent),
-            FacilityKind::Field => unreachable!("facility_bar names a facility"),
-        };
-        let percent = percent.expect("vehicle-repair.json has facility columns for every roll");
-        // A starred 10 % is ignored for a single point (22.8).
-        let starred = row
-            .single_point_ignores_ten_percent
-            .iter()
-            .any(|c| c == column);
-        let repaired = if attempted == 1 && starred {
-            0
-        } else {
-            (attempted * percent).div_ceil(100)
-        };
-        let taken = self.take_wrecks(hex, player, weapon, repaired, true, unit);
-        self.credit_repaired(data, player, hex, weapon, taken);
-        Ok(vec![Event::FacilityRepaired {
-            hex: hex.clone(),
-            weapon: weapon.to_string(),
-            kind,
-            attempted,
-            die,
-            repaired,
-            fuel_from: paid_by,
-        }])
+        let mut events = Vec::new();
+        for (lot, points) in lots {
+            let (attempted, paid_by) =
+                match self.pay_repair_fuel(data, player, hex, points, fuel_from) {
+                    Ok(paid) => paid,
+                    Err(_) if !events.is_empty() => break,
+                    Err(e) => return Err(e),
+                };
+            self.field_rolled.insert(key.clone());
+            let die = self.rng.d6();
+            let row = data
+                .vehicle_repair
+                .row(die)
+                .expect("vehicle-repair.json has a row for every d6 roll");
+            let (column, percent) = match kind {
+                FacilityKind::Temporary => {
+                    ("temporary_facility_percent", row.temporary_facility_percent)
+                }
+                FacilityKind::Major => ("major_facility_percent", row.major_facility_percent),
+                FacilityKind::Field => unreachable!("facility_bar names a facility"),
+            };
+            let percent = percent.expect("vehicle-repair.json has facility columns for every roll");
+            // A starred 10 % is ignored for a single point (22.8).
+            let starred = row
+                .single_point_ignores_ten_percent
+                .iter()
+                .any(|c| c == column);
+            let repaired = if attempted == 1 && starred {
+                0
+            } else {
+                (attempted * percent).div_ceil(100)
+            };
+            let taken = self.take_wrecks(hex, player, weapon, lot, repaired, true, unit);
+            self.credit_repaired(data, player, hex, weapon, taken);
+            events.push(Event::FacilityRepaired {
+                hex: hex.clone(),
+                weapon: weapon.to_string(),
+                kind,
+                attempted,
+                die,
+                repaired,
+                fuel_from: paid_by,
+            });
+        }
+        Ok(events)
     }
 
     /// Whether the phasing player has broken-down points that might be

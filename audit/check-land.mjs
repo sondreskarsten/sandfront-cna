@@ -6,8 +6,8 @@ import {Game,LandOrders} from '../land-runtime.mjs'
 
 const data = name => JSON.parse(readFileSync(new URL('../vendor/cna/data/'+name+'.json',import.meta.url)))
 const read = g => JSON.parse(g.view())
-function open(t) {
-  const g=Game.combinedGame('grazianis-offensive',7n)
+function open(t,seed=7n) {
+  const g=Game.combinedGame('grazianis-offensive',seed)
   t.after(()=>g.free())
   LandOrders.deploy(g)
   return g
@@ -84,7 +84,7 @@ test('R · designate, release, flip and reopen movement', t=>{
 })
 
 test('C · live combined moves, breakdown, combat and prisoners', t=>{
-  const g=open(t), events=[],segments=[]
+  const g=open(t,23n), events=[],segments=[]
   let march=false, gunsForward=false, retreated=false
   for(let n=0;n<84;n++){
     const v=read(g), segment=v.pending?.sealed?.step||v.clock.segment

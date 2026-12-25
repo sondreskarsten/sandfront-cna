@@ -23,6 +23,7 @@
 
   const groups = $derived(towable(view));
   const squads = $derived(squadrons(view));
+  const taken = $derived(view.clock?.phase !== "repair");
   let counts: Record<string, number> = $state({});
   const key = (g: Group) => `${g.hex} ${g.weapon} ${g.destroyed}`;
   const count = (g: Group) => counts[key(g)] ?? g.points;
@@ -52,10 +53,14 @@
     destroyed: boolean;
   }
 
-  /** The side to act's broken-down and destroyed points by hex and weapon not yet towed this phase K. */
+  /** The side to act's vehicles just captured, which it may place up to three hexes away (21.55), or in phase K its broken-down and destroyed points by hex and weapon not yet towed. */
   export function towable(view: View): Group[] {
     const side = view.to_act;
-    if (!side || view.clock?.phase !== "repair") return [];
+    if (!side) return [];
+    const taken = (held: View["fresh_wrecks"], destroyed: boolean) =>
+      Object.entries(held?.[side] ?? {}).flatMap(([hex, kinds]) => Object.entries(kinds).map(([weapon, points]) => ({ hex, weapon, points, destroyed })));
+    const fresh = [...taken(view.fresh_wrecks, false), ...taken(view.fresh_tanks, true)];
+    if (fresh.length > 0 || view.clock?.phase !== "repair") return fresh;
     const free = new Map<string, Group>();
     for (const destroyed of [false, true]) {
       for (const [hex, wrecks] of Object.entries((destroyed ? view.destroyed_tanks : view.broken_down) ?? {})) {
@@ -83,10 +88,10 @@
 
 {#if groups.length > 0 || squads.length > 0 || tow}
   <section class="panel" data-testid="tow-panel">
-    <h2>Broken down · tow (21.6x)</h2>
+    <h2>Broken down · {taken ? "just captured (21.55, 14.53)" : "tow (21.6x)"}</h2>
     {#if tow}
       <p>
-        {tow.squadron ? label(view.pieces[tow.squadron]).short : "Towing"}{#if tow.points > 0}&nbsp;{tow.squadron ? "with " : ""}{tow.points} {tow.destroyed ? "destroyed " : ""}{tow.weapon}{/if} from {tow.hex}{#if tow.path.length > 0}: {tow.path.join(" → ")}{:else}: click the hexes of the path, {tow.squadron ? (tow.points > 0 ? 20 : 25) : 10} CP as a medium truck{#if tow.points > 0}, ending nearer a repair facility{/if}{/if}.
+        {tow.squadron ? label(view.pieces[tow.squadron]).short : "Towing"}{#if tow.points > 0}&nbsp;{tow.squadron ? "with " : ""}{tow.points} {tow.destroyed ? "destroyed " : ""}{tow.weapon}{/if} from {tow.hex}{#if tow.path.length > 0}: {tow.path.join(" → ")}{:else if taken}: click the hexes of the path, three at most, free of cost{:else}: click the hexes of the path, {tow.squadron ? (tow.points > 0 ? 20 : 25) : 10} CP as a medium truck{#if tow.points > 0}, ending nearer a repair facility{/if}{/if}.
       </p>
       <button type="button" data-testid="tow-send" disabled={tow.path.length === 0} onclick={onsend}>{tow.points > 0 ? "Tow" : "Move"}</button>
       <button type="button" onclick={oncancel}>Cancel</button>

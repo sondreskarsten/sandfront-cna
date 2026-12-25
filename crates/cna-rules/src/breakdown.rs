@@ -77,7 +77,12 @@ pub fn column(t: &Breakdown, points: f64, shift: i32) -> Option<usize> {
     if base == 0 {
         return None;
     }
-    let shifted = (base as i32 + shift).min(t.table.bands.len() as i32 - 1);
+    column_at(t, base as i32 + shift)
+}
+
+/// The column at `shifted`: none below 4–10, and 71+ at most.
+pub fn column_at(t: &Breakdown, shifted: i32) -> Option<usize> {
+    let shifted = shifted.min(t.table.bands.len() as i32 - 1);
     (shifted >= 1).then_some(shifted as usize)
 }
 
