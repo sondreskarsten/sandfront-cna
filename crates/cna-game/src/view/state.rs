@@ -35,6 +35,7 @@
 //! | `prisoners`, `fresh_prisoners`, `fresh_wrecks`, `fresh_tanks`, `prisoners_out`, `prisoners_off_map`, `guards`, `escaped`, `fleet_strikes`, `strike_plotted`, `chariot_raid`, `identified` | own only: 3.61 keeps POW and guard numbers secret, R-145 the count of escapees back with their own side, 32.72 the Axis's strikes on the fleet, 30.41 its chariot raid's plan, and R-182 which enemy units a side has identified |
 //! | `motorisation`, `repaired`, `pending_motorisation`, `motorisation_to_place` | own only (layer 1) |
 //! | `axis_held_since` | the Axis only (layer 1): it starts only while the holders trace to loaded supply units (64.71) |
+//! | `dummy_tanks` | own only (layer 1): a formation looks like a unit of any strength until it is found out (16.45) |
 //! | `works_to_place` | own entries only (layer 1): its counts of real fields placed would tell which are dummies |
 //! | `withdrawn`, `withdrawal_picks` | the Commonwealth only (layer 1): a withdrawn unit's TOE, and the pick before its check (20.8x) |
 //! | `voluntary` | as is: which units left or came back voluntarily, and when, is on the board, and its points follow from those dates (64.75) |
@@ -477,6 +478,16 @@ pub fn view_for(
             }
         }
     }
+    if let Some(m) = v.get_mut("dummy_tanks").and_then(Value::as_object_mut) {
+        names.iter().for_each(|s| {
+            m.remove(s);
+        });
+        if m.is_empty()
+            && let Some(o) = v.as_object_mut()
+        {
+            o.remove("dummy_tanks");
+        }
+    }
     if let Some(w) = v.get_mut("works_to_place").and_then(Value::as_array_mut) {
         w.retain(|q| !q.as_object().is_some_and(side_is_enemy));
     }
@@ -557,7 +568,6 @@ pub fn view_for(
         "escaped",
         "fleet_strikes",
         "chariot_raid",
-        "dummy_tanks",
         "identified",
     ] {
         if let Some(m) = v.get_mut(key).and_then(Value::as_object_mut) {
@@ -574,7 +584,7 @@ pub fn view_for(
     }
     // An empty map would itself tell that a raid is planned (30.41), or
     // that the enemy has dummy tank formations (16.4).
-    for key in ["chariot_raid", "dummy_tanks"] {
+    for key in ["chariot_raid"] {
         if let Some(o) = v.as_object_mut()
             && o.get(key)
                 .is_some_and(|m| m.as_object().is_some_and(Map::is_empty))

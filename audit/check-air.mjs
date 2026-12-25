@@ -43,7 +43,7 @@ test('P9 Actual Aresca and CV33 eligibility, a 4/4/6 patrol, disclosure, stock a
     const p=answered(apply,patrol(scout)).find(e=>e.patrolled).patrolled
     assert.deepEqual([p.survival_die,p.recon_die,p.objective_die],[4,4,6])
     assert.deepEqual([p.captured,p.killed,p.objective_killed],[0,0,1])
-    assert.deepEqual(p.described,[{piece:'unit:cw:1-krrc',toe:6}])
+    assert.deepEqual(p.described,[{ piece: 'unit:cw:1-krrc', motorised: false, toe: 6 }])
     const total=(l,k)=>[...Object.values(l.dumps),...Object.values(l.units),...l.trucks.map(t=>t.cargo)].reduce((n,x)=>n+(x[k]||0),0)
     const was=JSON.parse(stocks).axis,is=g.state.logistics.axis
     assert.deepEqual(['ammo','fuel','stores','water'].map(k=>total(was,k)-total(is,k)),[1,2,0,0])

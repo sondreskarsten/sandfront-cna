@@ -73,6 +73,9 @@ impl StageRecord {
 pub struct Described {
     pub piece: PieceId,
     pub toe: u32,
+    /// Whether the unit is motorised, once the report is made (16.51).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub motorised: Option<bool>,
 }
 
 /// One patrol's three rolls and what came of them.
@@ -304,7 +307,7 @@ impl GameState {
                 .map
                 .within(hex, RANGE)
                 .into_iter()
-                .filter(|h| self.holder(h) == Some(player.other()))
+                .filter(|h| self.patrol_target(player, h))
                 .filter(|h| !self.stage_record.barraged.contains(h))
                 .filter(|h| self.weather_at(data, h) == StepWeather::Normal)
                 .filter(|h| left_at(h) > 0)
@@ -338,6 +341,7 @@ impl GameState {
             .values()
             .filter(|p| p.side == side.other() && p.kind.holds_ground())
             .filter_map(|p| p.hex().cloned())
+            .chain(self.support.trucks.iter().filter(|(s, _)| *s == side.other()).map(|(_, h)| h.clone()))
             .filter(|h| !self.stage_record.barraged.contains(h))
             .filter(|h| self.weather_at(data, h) == StepWeather::Normal)
             .collect();
@@ -392,7 +396,7 @@ impl GameState {
                     .map
                     .neighbours(h)
                     .iter()
-                    .any(|n| self.holder(n) == Some(side.other()))
+                    .any(|n| self.holder(n) == Some(side.other()) && self.could_exert(data, n))
         };
         let mut seen: BTreeSet<HexId> = BTreeSet::from([from.clone()]);
         let mut frontier = vec![from.clone()];
@@ -524,7 +528,7 @@ impl GameState {
                 format!("at most {PER_TARGET} patrol points go against one hex, not {total}"),
             ));
         }
-        if self.holder(target) != Some(player.other()) {
+        if !self.patrol_target(player, target) {
             return Err(bad("16.22", format!("{target} holds no enemy unit")));
         }
         if self.weather_at(data, target) != StepWeather::Normal {
@@ -700,6 +704,7 @@ impl GameState {
                 .map(|p| Described {
                     piece: p.id.clone(),
                     toe: p.toe,
+                    motorised: None,
                 })
                 .collect(),
             least: units.min(*count),
@@ -766,6 +771,9 @@ impl GameState {
         self.identify(report.side, told.iter().map(|d| d.piece.clone()));
         told.extend(dummy);
         told.sort_by_key(|d| d.piece.clone());
+        for d in &mut told {
+            d.motorised = Some(self.mobility(data, &self.pieces[&d.piece]).motorised());
+        }
         report.described = told;
         let mut events = Vec::new();
         self.patrol_objective(data, report, &mut events);
@@ -819,6 +827,14 @@ impl GameState {
             }
             Some((_, ids)) => ids,
             None => Vec::new(),
+        }
+    }
+
+    /// Whether `hex` holds a unit or a truck convoy of the enemy (16.22, 16.34).
+    fn patrol_target(&self, side: Side, hex: &HexId) -> bool {
+        match self.holder(hex) {
+            Some(holder) => holder == side.other(),
+            None => self.combined && self.trucks_at(side.other(), hex),
         }
     }
 
@@ -1463,6 +1479,7 @@ mod tests {
         let told = |toe: u32| Described {
             piece: last.piece.clone(),
             toe,
+            motorised: None,
         };
         assert_eq!(
             try_with(describe(vec![told(last.toe + 3)], None))
@@ -1502,12 +1519,14 @@ mod tests {
         let false_tanks = Described {
             piece: name.clone(),
             toe: 40,
+            motorised: None,
         };
         let events = state
             .apply(&data, Side::Axis, describe(vec![], Some(false_tanks.clone())))
             .unwrap();
         if state.pending.is_none() {
-            assert_eq!(report(&events).described, vec![false_tanks]);
+            let r = report(&events);
+            assert_eq!((&r.described[0].piece, r.described[0].toe), (&name, 40));
         }
         assert!(
             state
@@ -1628,5 +1647,41 @@ mod tests {
             refusal(&mut state, &data, patrol(&[(HUS, 1)], "C4020")).case,
             "16.22"
         );
+    }
+
+    #[test]
+    fn a_hex_with_only_a_truck_convoy_is_a_target_and_loses_the_truck_16_34() {
+        let data = graziani();
+        let mut state = hussars(&data);
+        let empty = hex("C3922");
+        let there: Vec<PieceId> = state.pieces_at(&empty).iter().map(|p| p.id.clone()).collect();
+        for id in there {
+            state.pieces.get_mut(&id).unwrap().location = Location::Hex(hex("E1730"));
+        }
+        assert!(!state.patrol_target(Side::Cw, &empty));
+        state.combined = true;
+        state.support.trucks.insert((Side::Axis, empty.clone()));
+        assert!(state.patrol_target(Side::Cw, &empty));
+        assert!(!state.patrol_target(Side::Axis, &empty));
+        assert!(state.patrol_victims(&data, Side::Cw, &empty).is_empty());
+    }
+
+    #[test]
+    fn a_bare_headquarters_shuts_only_its_own_hex_16_22() {
+        let data = graziani();
+        let mut state = hussars(&data);
+        for p in state.pieces.values_mut().filter(|p| p.side == Side::Axis) {
+            p.location = Location::Hex(hex("A2802"));
+        }
+        let hq = pid("unit:it:maletti-div-hq");
+        let (from, to) = (hex("C3516"), hex("C3519"));
+        let open = |s: &GameState| s.patrol_path(&data, Side::Cw, Mobility::Recce, &from, &to);
+        assert!(open(&state));
+        for n in data.map.neighbours(&hex("C3517")) {
+            if n != from && n != hex("C3518") && n != hex("C3517") {
+                state.pieces.get_mut(&hq).unwrap().location = Location::Hex(n);
+                assert!(open(&state));
+            }
+        }
     }
 }

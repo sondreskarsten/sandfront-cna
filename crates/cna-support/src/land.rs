@@ -177,6 +177,19 @@ impl<'a> Run<'a> {
             Ok(ids)
         })
     }
+    /// §16.33. The trucks that carried infantry lost on patrol go with it.
+    fn patrol_trucks(&mut self, order: &Value, events: &[Value]) -> Res<()> {
+        let sources = order["patrol"]["sources"].as_array().cloned().unwrap_or_default();
+        for event in events {
+            let loss = &event["losses"];
+            let id = loss["piece"].as_str().unwrap_or("");
+            if !id.is_empty() && sources.iter().any(|s| s[0] == id) {
+                self.rider_loss(self.side, id, amount(&loss["points"]))?;
+            }
+        }
+        Ok(())
+    }
+
     fn strikes(&mut self, events: &[Value]) -> Res<Vec<String>> {
         let mut defended: Dict<Vec<Value>> = Dict::new();
         for event in events {
@@ -277,6 +290,7 @@ impl<'a> Run<'a> {
             self.start_field_work(&order["build"])?;
         }
         let mut committed = self.pay_fire(order, pinned)?;
+        self.patrol_trucks(order, events)?;
         committed.extend(self.strikes(events)?);
         self.pay_movement(order, events, pinned)?;
         self.land_events(events, after)?;
