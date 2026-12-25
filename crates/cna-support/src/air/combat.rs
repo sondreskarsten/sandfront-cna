@@ -858,7 +858,7 @@ impl<'a> Run<'a> {
                 None => models.push(GroundType { model: q.model, name: q.label(), count: n }),
             }
         }
-        RaidTargets { field: field.is_some_and(|b| b.maximum > 1. && b.capacity > 0.), models }
+        RaidTargets { field: field.is_some_and(|b| b.maximum > 1. && b.capacity > 1.), models }
     }
 
     pub fn raid_damage(&mut self, air: &mut Air, side: Side, h: &str, kind: &str, model: Option<f64>, pct: f64) -> Res<f64> {

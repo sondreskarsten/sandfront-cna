@@ -43,7 +43,7 @@
 //! | `planned`, `broken_down`, `field_rolled`, `destroyed_tanks`, `destroyed_rolled` | own entries only: the enemy's plans, wrecks' and destroyed tanks' contents and repair rolls are its own |
 //! | `split`, `halted` | own entries only: who detached from whom, and who stops for it, is composition |
 //! | `paused` | the mover's only: which units its stack holds |
-//! | `scuttled`, `raided`, `spot_chances`, `spot_tried`, `railed`, `moved`, `continuing`, `shifted`, `escorts`, `returned` | as is, aliased: what moved where is on the board (a raid puts its raider on the map, 27.5x) |
+//! | `scuttled`, `raided`, `rommel_raided`, `spot_chances`, `spot_tried`, `railed`, `moved`, `continuing`, `shifted`, `escorts`, `returned` | as is, aliased: what moved where is on the board (a raid puts its raider on the map, 27.5x) |
 //! | `pieces` | `ENEMY_PIECE_KEEPS` only (the face, and the board's markers: `contact`, `engaged`, `reserve`, `garrison_of`); a dummy supply unit's `kind` is `supply-unit`; a piece still to be placed is `location: "pending"` without its placement |
 //! | `pending` | as is, aliased; `forced-retreat.raw` (a function of TOE) only for the side retreating |
 //! | `combat` | `forward`, `pinned`, `retreated`, `barraged`, `assaults` as is (on the board, or totals; an assault's `probe` shows in how it is resolved, 15.9x); `plots`, `assignments`, `numbering` own only (R-182: which unit carries which blind number is the owner's); `no_armour` the phasing side's only; `charged`, `probing`, `barrage_involved`, `leaving` own entries only (CP spent, judgments on TOE, who blew a dump, and which units fired: "never the units behind them") |
@@ -155,6 +155,7 @@ const STATE_KEEPS: &[&str] = &[
     "air_lifted",
     "scuttled",
     "raided",
+    "rommel_raided",
     "spot_chances",
     "spot_tried",
     "railed",

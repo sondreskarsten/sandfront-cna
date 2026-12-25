@@ -80,7 +80,7 @@ A second check read every row above against the printed cases, sentence by sente
 
 A headquarters with its attached units reacts as one formation, or a unit leaves its parent for a point of capability each (§8.56).
 
-Open: Layforce goes back aboard only as an order of its own, not in place of a retreat (§27.77). The print names no port for the SAS; here ships take it aboard in Alexandria, from which they are placed (§30.15).
+Layforce may go back aboard in place of a retreat it owes (§27.77). The print names no port for the SAS; here ships take it aboard in Alexandria, from which they are placed (§30.15).
 
 Replacement points in a hex count against its stacking limit, five to a battalion (§20.42, §20.45). Open: points still land in the hex the player named when that hex is full (§20.76, §9.14).
 

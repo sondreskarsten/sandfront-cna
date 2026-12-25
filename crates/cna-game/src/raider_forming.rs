@@ -126,10 +126,8 @@ impl GameState {
                 "{from} is in training, not at its maximum morale"
             )));
         }
-        // The unit keeps a point: the rules do not say a raider may take
-        // a unit's last, and a unit at no TOE is gone.
-        if source.toe < 2 {
-            return Err(bad(format!("{from} would have no TOE points left")));
+        if source.toe == 0 {
+            return Err(bad(format!("{from} has no TOE point to give")));
         }
         Ok(hex)
     }
@@ -181,7 +179,7 @@ impl GameState {
             .map(|w| w.weapon.clone());
         let took =
             self.take_loss_entry(from, None) || self.take_loss_entry(from, weapon.as_deref());
-        debug_assert!(took, "a unit with two TOE points gives one");
+        debug_assert!(took, "a unit with a TOE point gives one");
         let mut piece = match self.pieces.get(raider) {
             Some(p) => p.clone(),
             None => crate::setup::piece_for(player, unit, &data.chars, &data.oa),
@@ -194,11 +192,17 @@ impl GameState {
         piece.contact = false;
         piece.engaged = false;
         self.pieces.insert(raider.clone(), piece);
-        Ok(vec![Event::RaiderFormed {
+        let mut events = vec![Event::RaiderFormed {
             piece: raider.clone(),
             from: from.clone(),
             hex,
-        }])
+        }];
+        if self.pieces[from].toe == 0 {
+            self.pieces.get_mut(from).expect("checked").location = Location::Eliminated;
+            events.push(Event::Eliminated { piece: from.clone() });
+            self.release_attached(from);
+        }
+        Ok(events)
     }
 }
 
@@ -281,6 +285,21 @@ mod tests {
         assert!(twice.unwrap_err().reason.contains("already in play"));
         let dsa = state.apply(&data, Side::Cw, form("unit:de:dsa", "unit:cw:11-hus"));
         assert!(dsa.is_err());
+    }
+
+    #[test]
+    fn a_unit_may_give_its_last_point_27_13() {
+        let data = graziani();
+        let mut state = organising(&data);
+        let hus = pid("unit:cw:11-hus");
+        let hex = state.pieces[&hus].hex().unwrap().clone();
+        while state.pieces[&hus].toe > 1 {
+            let weapon = state.pieces[&hus].weapons.iter().find(|w| w.points > 0).map(|w| w.weapon.clone());
+            assert!(state.take_loss_entry(&hus, None) || state.take_loss_entry(&hus, weapon.as_deref()));
+        }
+        state.apply(&data, Side::Cw, form("unit:cw:lrdg-1", "unit:cw:11-hus")).unwrap();
+        assert_eq!(state.pieces[&hus].location, Location::Eliminated);
+        assert_eq!(state.pieces[&pid("unit:cw:lrdg-1")].hex(), Some(&hex));
     }
 
     #[test]

@@ -211,6 +211,11 @@ impl GameState {
         }
         None
     }
+    /// The raiders of a side on the map, seen or not, and their hexes.
+    pub fn patrols(&self,side:cna_data::scenario::Side)->Vec<(String,String)>{
+        self.pieces.values().filter(|p|p.kind==PieceKind::Raider&&p.side==side)
+            .filter_map(|p|Some((p.id.to_string(),p.hex()?.to_string()))).collect()
+    }
     /// Whether a raider may be spotted as it enters the hex (27.41).
     pub fn raider_watched(&self,data:&Data,id:&PieceId,h:&HexId)->bool{
         self.pieces.get(id).is_some_and(|p|self.watched_hex(data,h,p.side))

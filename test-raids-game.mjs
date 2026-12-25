@@ -103,6 +103,28 @@ test('§27.35 a patrol draws once a game-turn, waits when it could not, and is l
   assert.ok(raid.validate(c.raids))
 })
 
+test('§27.35 a hidden patrol is counted at the end of the game-turn, whoever acted last',()=>{
+  const c=position()
+  c.view.pieces={}
+  c.patrols=side=>JSON.stringify(side==='cw'?[[patrol,'C4415']]:[])
+  c.convoys=SandConvoys.create(c)
+  Object.assign(c,{turn:4,stage:3})
+  SandConvoys.closeStage(c)
+  assert.deepEqual(c.effects,[{kind:'lose-raider',piece:patrol,amount:2}])
+  assert.ok(!c.events.join().includes('C4415'),'its hex stays secret')
+})
+
+test('A chart 24.18 airfield is reduced by raiders to its last level and never destroyed',()=>{
+  const c=position([1,1])
+  field(c)
+  c.air.axis.bases[h].capacity=2
+  take(c,'field')
+  assert.equal(c.air.axis.bases[h].capacity,1)
+  c.turn++
+  assert.equal(offers(c,'field').length,0)
+  assert.equal(offers(c,'both').length,0)
+})
+
 test('A guard roll must reach raw defence. A surviving patrol still risks elimination on a six',()=>{
   for(const [dice,dead,damaged] of [[[3,3],true,false],[[3,4,1],false,true],[[4,4,6],true,false],[[5,4,1],false,true]]){
     const c=position(dice)
@@ -183,7 +205,7 @@ test('SAS may raid on arrival and rolls once per raid, grouping by model across 
   assert.equal(a.losses,7)
   c.turn=2;c.stage=3
   assert.equal(offers(c,'sas').length,0)
-  c.turn=3;c.stage=1
+  c.turn=3;c.stage=2
   assert.equal(offers(c,'sas').length,1)
   take(c,'sas')
   c.turn=5

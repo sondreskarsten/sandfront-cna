@@ -177,6 +177,12 @@ impl GameState {
                 format!("this scenario allows {cap} raid(s) on Rommel and all are made"),
             ));
         }
+        if self.rommel_raided.contains(&(id.clone(), hex.clone())) {
+            return Err(Illegal::new(
+                "27.91",
+                format!("{id} has raided Rommel at {hex} this stage"),
+            ));
+        }
         let entry = if at == hex {
             Cp::ZERO
         } else {
@@ -193,6 +199,7 @@ impl GameState {
         }
         self.charge(id, Cp::whole(RAID_CP), false, &mut events);
         self.rommel_raids += 1;
+        self.rommel_raided.insert((id.clone(), hex.clone()));
         let roll = self.rng.d6() + self.rng.d6();
         let row = data
             .raid_on_rommel
@@ -346,7 +353,7 @@ impl GameState {
         if roll == Some(GUARDED_DUMP_DEATH) && guard_strength.is_some() {
             raider_eliminated = true;
         }
-        let (mut ammo_lost, mut fuel_lost, mut removed) = (0, 0, dummy);
+        let (mut ammo_lost, mut fuel_lost, mut removed) = (0, 0, dummy && !raider_eliminated);
         if roll.is_some_and(|r| r <= DUMP_HIT_MAX)
             && let Some(load) = self.pieces.get_mut(target).and_then(|t| t.load.as_mut())
         {
@@ -358,7 +365,7 @@ impl GameState {
             removed = load.ammo == 0 && load.fuel == 0;
         }
         if removed {
-            // A dummy found is removed (27.56, 32.18); a unit left with
+            // A dummy a surviving raider finds is removed (27.56, 32.18); a unit left with
             // nothing is too (32.11).
             self.release_motorisation(target);
             self.pieces.get_mut(target).expect("checked").location = Location::Eliminated;
@@ -776,6 +783,22 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_raider_raids_rommel_in_one_hex_once_a_stage_27_91() {
+        let data = Data::load("campaign-game").unwrap();
+        let mut state = moving(&graziani(), 3, Side::Cw);
+        let (rommel, id) = with_rommel(&graziani(), &mut state, true);
+        let hex = state.pieces[&rommel].hex().unwrap().clone();
+        state.rommel_raided.insert((id.clone(), hex.clone()));
+        let before = serde_json::to_string(&state).unwrap();
+        assert_eq!(state.raid_rommel(&data, Side::Cw, &id).unwrap_err().case, "27.91");
+        assert_eq!(serde_json::to_string(&state).unwrap(), before);
+        state.rommel_raided.clear();
+        state.pieces.get_mut(&id).unwrap().location = Location::Hex(hex.clone());
+        state.raid_rommel(&data, Side::Cw, &id).unwrap();
+        assert!(state.rommel_raided.contains(&(id, hex)));
+    }
+
+    #[test]
     fn only_a_raider_next_to_rommel_raids_him() {
         let data = graziani();
         let mut state = moving(&data, 3, Side::Cw);
@@ -1012,6 +1035,18 @@ pub(crate) mod tests {
         assert!(dummy && removed);
         assert_eq!((ammo_lost, fuel_lost), (0, 0));
         assert_eq!(state.pieces[&target].location, Location::Eliminated);
+        let mut lost = 0;
+        for seed in 0..60 {
+            let mut state = moving(&data, 3, Side::Cw);
+            let (id, target) = dump_raid(&data, &mut state, true, true);
+            state.rng = GameRng::new(seed);
+            let Event::DumpRaided { raider_eliminated, removed, .. } = raid_dump(&mut state, &data, &id, &target).unwrap() else {
+                unreachable!()
+            };
+            assert_eq!(removed, !raider_eliminated, "only a survivor learns what it is");
+            lost += u32::from(raider_eliminated);
+        }
+        assert!(lost > 0);
     }
 
     #[test]

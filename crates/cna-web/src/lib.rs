@@ -47,6 +47,8 @@ extern "C" {
     #[wasm_bindgen(method, catch)]
     fn watched(this: &SupplyHost, piece: &str, hex: &str) -> Result<bool, JsValue>;
     #[wasm_bindgen(method, catch)]
+    fn patrols(this: &SupplyHost, side: &str) -> Result<String, JsValue>;
+    #[wasm_bindgen(method, catch)]
     fn guard(this: &SupplyHost, hex: &str, side: &str) -> Result<f64, JsValue>;
     #[wasm_bindgen(method, catch)]
     fn seaborne(this: &SupplyHost, piece: &str, hex: &str) -> Result<f64, JsValue>;
@@ -81,6 +83,9 @@ impl supply::Page for SupplyHost {
     }
     fn watched(&self, piece: &str, hex: &str) -> Result<bool, String> {
         SupplyHost::watched(self, piece, hex).map_err(|e| format!("{e:?}"))
+    }
+    fn patrols(&self, side: &str) -> Result<String, String> {
+        SupplyHost::patrols(self, side).map_err(|e| format!("{e:?}"))
     }
     fn guard(&self, hex: &str, side: &str) -> Result<f64, String> {
         SupplyHost::guard(self, hex, side).map_err(|e| format!("{e:?}"))
@@ -117,6 +122,7 @@ impl Game {
     pub fn raider_way(&self,id:&str,h:&str)->Result<f64,JsError>{self.0.raider_way(id,h).map_err(js)}
     #[wasm_bindgen(js_name=raiderWatched)]
     pub fn raider_watched(&self,id:&str,h:&str)->Result<bool,JsError>{self.0.raider_watched(id,h).map_err(js)}
+    pub fn patrols(&self,side:&str)->Result<String,JsError>{self.0.patrols(side).map_err(js)}
     #[wasm_bindgen(js_name=raidGuard)]
     pub fn raid_guard(&self,h:&str,side:&str)->Result<i32,JsError>{self.0.raid_guard(h,side).map_err(js)}
     #[wasm_bindgen(js_name=seaLandable)]

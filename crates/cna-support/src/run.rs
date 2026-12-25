@@ -24,6 +24,9 @@ pub trait Host {
     fn raider_way(&self, piece: &str, hex: &str) -> Res<f64>;
     /// Whether a patrol may be spotted as it enters the hex.
     fn raider_watched(&self, piece: &str, hex: &str) -> Res<bool>;
+    /// The patrols of a side and their hexes, also those the other side
+    /// does not see (§27.31).
+    fn patrols(&self, side: Side) -> Res<Vec<(String, String)>>;
     /// The raw defence of a hex, or -1 without guards.
     fn raid_guard(&self, hex: &str, side: Side) -> Res<f64>;
     /// The stacking points of a unit and all attached to it that may land

@@ -56,6 +56,8 @@
     raider:(id,cp)=>!!c.raidAllowed?.(id,cp),
     way:(id,h)=>c.raiderWay?.(id,h)??0,
     watched:(id,h)=>!!c.raiderWatched?.(id,h),
+    patrols:side=>c.patrols?.(side)??json(Object.values(c.view?.pieces||{})
+      .filter(p=>p.kind==='raider'&&p.side===side&&p.location?.hex).map(p=>[p.id,p.location.hex])),
     guard:(h,side)=>c.raidGuard(h,side),
     seaborne:(id,h)=>c.seaLandable?.(id,h)??-1,
     ashore:(id,h)=>c.commandoLanding?.(id,h)??-1

@@ -21,6 +21,7 @@ pub trait Page {
     fn raider(&self, piece: &str, cp: f64) -> Result<bool, String>;
     fn way(&self, piece: &str, hex: &str) -> Result<f64, String>;
     fn watched(&self, piece: &str, hex: &str) -> Result<bool, String>;
+    fn patrols(&self, side: &str) -> Result<String, String>;
     fn guard(&self, hex: &str, side: &str) -> Result<f64, String>;
     fn seaborne(&self, piece: &str, hex: &str) -> Result<f64, String>;
     fn ashore(&self, piece: &str, hex: &str) -> Result<f64, String>;
@@ -116,6 +117,9 @@ impl Host for Remote<'_> {
     }
     fn raider_watched(&self, piece: &str, hex: &str) -> Result<bool, String> {
         self.0.watched(piece, hex)
+    }
+    fn patrols(&self, side: Side) -> Result<Vec<(String, String)>, String> {
+        serde_json::from_str(&self.0.patrols(&side.to_string())?).map_err(|e| e.to_string())
     }
     fn raid_guard(&self, hex: &str, side: Side) -> Result<f64, String> {
         self.0.guard(hex, &side.to_string())

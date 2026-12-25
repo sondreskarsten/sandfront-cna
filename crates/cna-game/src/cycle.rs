@@ -22,7 +22,7 @@ const BRIGADE_SP: u32 = 2;
 
 /// The most units of no stacking points a hex holds beside whatever else
 /// is there (9.25).
-const ZERO_POINT_UNITS: usize = 5;
+pub(crate) const ZERO_POINT_UNITS: usize = 5;
 
 /// The stacking points of a size as `GameState::size_rank` numbers them
 /// (9.4).
@@ -232,18 +232,20 @@ impl GameState {
     /// The units of no stacking points in a hex that are neither attached
     /// nor assigned to a parent (9.25): companies, batteries and shells of
     /// battalions (9.28).
-    fn small_units(&self, data: &Data, hex: &HexId) -> usize {
+    pub(crate) fn small_units(&self, data: &Data, hex: &HexId) -> usize {
         self.pieces
             .values()
-            .filter(|p| {
-                p.hex() == Some(hex)
-                    && p.kind == PieceKind::Combat
-                    && p.parent.is_none()
-                    && self.top_parent(p, hex).is_none()
-                    && !self.stacks_free(data, p, hex)
-                    && self.own_rank(data, p) == Some(0)
-            })
+            .filter(|p| p.hex() == Some(hex) && self.is_small(data, p, hex))
             .count()
+    }
+
+    /// Whether a unit counts, in a hex, against the limit of 9.25.
+    pub(crate) fn is_small(&self, data: &Data, p: &Piece, hex: &HexId) -> bool {
+        p.kind == PieceKind::Combat
+            && p.parent.is_none()
+            && self.top_parent(p, hex).is_none()
+            && !self.stacks_free(data, p, hex)
+            && self.own_rank(data, p) == Some(0)
     }
 
     /// Whether a hex is over its terrain's ceiling (9.14), or over a

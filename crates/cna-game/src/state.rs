@@ -464,6 +464,10 @@ pub struct GameState {
     /// in a shorter scenario.
     #[serde(default, skip_serializing_if = "crate::raiders::is_zero")]
     pub rommel_raids: u32,
+    /// Raiders and the hexes they raided Rommel in this OpStage, cleared
+    /// as phase G ends (27.91's general notes).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub rommel_raided: BTreeSet<(PieceId, HexId)>,
     /// Raiders and the hexes they raided this OpStage, cleared as phase G
     /// ends: no raider makes the same raid in a hex twice in a stage
     /// (27.91's general notes).
@@ -768,6 +772,7 @@ impl GameState {
             rommel_recalled: false,
             rommel_raids: 0,
             raided: BTreeSet::new(),
+            rommel_raided: BTreeSet::new(),
             stack_allowance: BTreeMap::new(),
             spot_chances: BTreeMap::new(),
             spot_tried: BTreeSet::new(),

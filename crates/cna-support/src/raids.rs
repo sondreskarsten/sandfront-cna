@@ -200,7 +200,7 @@ impl<'a> Run<'a> {
             self.draw_from(h, Kind::Fuel, 2.)?;
             s.drew.or_set(Vec::new).push(id.into());
             s.waits.or_set(Vec::new).retain(|x| x != id);
-            self.emit(format!("{h} · {id} draws the supplies of the week (§27.35)."));
+            self.emit(format!("{id} draws the supplies of the week (§27.35)."));
         }
         Ok(())
     }
@@ -210,8 +210,7 @@ impl<'a> Run<'a> {
         if self.w.stage != 3. {
             return Ok(());
         }
-        let own: Vec<(String, String)> = self.v.pieces.values().filter(|p| p.kind == "raider" && p.side == self.side)
-            .filter_map(|p| Some((p.id.clone(), p.hex().filter(|h| battlefield(h))?.to_owned()))).collect();
+        let own = self.host.patrols(self.side)?;
         let mut raids = self.x.raids.take().unwrap_or_default();
         let s = Arc::make_mut(&mut raids);
         self.open_week(s);
@@ -219,7 +218,7 @@ impl<'a> Run<'a> {
             self.provision(s, &id, &h)?;
             if !self.had(s, &s.drank, &id) {
                 self.effect("lose-raider", &id, 2.);
-                self.emit(format!("{h} · {id} drew no water this game-turn and is eliminated (§27.35)."));
+                self.emit(format!("{id} drew no water this game-turn and is eliminated (§27.35)."));
                 s.waits.or_set(Vec::new).retain(|x| *x != id);
                 s.watch.or_set(Vec::new).retain(|x| *x != id);
             } else if !self.had(s, &s.drew, &id) && !s.waits.list().contains(&id) {
@@ -262,10 +261,8 @@ impl<'a> Run<'a> {
     pub(crate) fn waylaid(&mut self, path: &[Leg]) -> Res<Option<Ambush>> {
         let Some(s) = self.x.raids.clone().filter(|s| !s.watch.list().is_empty()) else { return Ok(None) };
         let Some(from) = path.first() else { return Ok(None) };
-        let enemy = self.side.other();
-        let patrols: Vec<(String, String)> = self.v.pieces.values().filter(|p| p.kind == "raider" && p.side == enemy && s.watch.list().contains(&p.id)
-                && !s.waits.list().contains(&p.id) && !self.raided(&s, p, &from.hex, "convoy"))
-            .filter_map(|p| Some((p.id.clone(), p.hex()?.to_owned()))).collect();
+        let patrols: Vec<(String, String)> = self.host.patrols(self.side.other())?.into_iter()
+            .filter(|(id, _)| s.watch.list().contains(id) && !s.waits.list().contains(id) && !self.raided(&s, id, &from.hex, "convoy")).collect();
         let mut gone: Vec<String> = vec![];
         for leg in &path[1..] {
             if city(&leg.hex) || self.host.raid_guard(&leg.hex, self.side)? >= 0. {
@@ -318,11 +315,11 @@ impl<'a> Run<'a> {
 
     fn rested_sas(&self, s: &Raids) -> bool {
         let Some(&previous) = s.sas.get() else { return true };
-        self.step() - previous >= charts().raids.sas_rest && month(self.w.turn) != month((previous / 3.).ceil())
+        self.step() - previous > charts().raids.sas_rest && month(self.w.turn) != month((previous / 3.).ceil())
     }
-    fn raided(&self, s: &Raids, p: &Piece, h: &str, kind: &str) -> bool {
+    fn raided(&self, s: &Raids, id: &str, h: &str, kind: &str) -> bool {
         s.stage.get() == Some(&self.step())
-            && s.used.list().iter().any(|x| x.piece == p.id && x.kind == kind && (x.hex == h || kind == "pipe"))
+            && s.used.list().iter().any(|x| x.piece == id && x.kind == kind && (x.hex == h || kind == "pipe"))
     }
     pub fn raid_orders(&self) -> Res<Vec<Order>> {
         let mut out = vec![];
@@ -467,7 +464,7 @@ impl<'a> Run<'a> {
         let mut out = vec![];
         for target in crate::data::unique(stock.dumps.keys().cloned().chain(stock.dummies.iter().cloned())) {
             if !battlefield(&target) || distance(h, &target) > 1. || city(&target) || stock.loose.at(&target) == Some(&true)
-                || self.raided(s, p, &target, "dump")
+                || self.raided(s, &p.id, &target, "dump")
             {
                 continue;
             }
@@ -492,7 +489,7 @@ impl<'a> Run<'a> {
         if city(h) || self.host.raid_guard(h, enemy)? >= 0. {
             return Ok(out);
         }
-        if (stock.pipeline.contains_key(h) || stock.pipe.contains_key(h)) && !self.raided(s, p, h, "pipe") {
+        if (stock.pipeline.contains_key(h) || stock.pipe.contains_key(h)) && !self.raided(s, &p.id, h, "pipe") {
             let at = h.to_owned();
             out.push(Plan {
                 kind: "pipe", hex: h.into(), label: "Cut water pipeline".into(), info: "1–4 destroys the pipe".into(), cp: rules.pipe.cp,
@@ -514,7 +511,7 @@ impl<'a> Run<'a> {
                     cp: rules.field.cp, priority: 6., key: None, entry: 0., watched: false, run: Box::new(move |r| r.raid_field(enemy, &at)),
                 });
             }
-            for m in target.models.iter().filter(|_| !self.raided(s, p, h, "planes")) {
+            for m in target.models.iter().filter(|_| !self.raided(s, &p.id, h, "planes")) {
                 let (model, info) = (m.model, "1–2 destroys 10% · 6 loses patrol");
                 let (party, at) = (Party::new(p), h.to_owned());
                 out.push(Plan {
@@ -533,7 +530,7 @@ impl<'a> Run<'a> {
                 }
             }
         }
-        if self.raided(s, p, h, "convoy") {
+        if self.raided(s, &p.id, h, "convoy") {
             return Ok(out);
         }
         for t in exposed(stock, h) {
