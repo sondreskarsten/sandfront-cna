@@ -99,6 +99,32 @@ impl GameState {
         pieces: &[PieceId],
         purpose: Purpose,
     ) -> Result<Vec<Reach>, Illegal> {
+        let ashore = self.reachable_by_land(data, side, pieces, purpose);
+        // 27.77: Layforce may also go aboard the ship that landed it.
+        if purpose != Purpose::ForcedRetreat || self.to_act() != Some(side) || !self.may_go_aboard(pieces) {
+            return ashore;
+        }
+        let mut out = ashore.unwrap_or_default();
+        out.push(Reach {
+            hex: crate::commando::home(),
+            cp: Cp::ZERO,
+            path: vec![crate::commando::home()],
+            dp: 0,
+            ends_in_zoc: false,
+            may_be_interrupted: false,
+            short: 0,
+            fuel: 0,
+        });
+        Ok(out)
+    }
+
+    fn reachable_by_land(
+        &self,
+        data: &Data,
+        side: Side,
+        pieces: &[PieceId],
+        purpose: Purpose,
+    ) -> Result<Vec<Reach>, Illegal> {
         match self.to_act() {
             None => return Err(Illegal::new("60.22", "the game is over")),
             Some(s) if s != side => {

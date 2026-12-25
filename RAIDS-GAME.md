@@ -9,7 +9,7 @@ A model controller reads the current view’s `raids` list, picks a listed `id` 
 | Target | Cost | Outcome |
 | --- | ---: | --- |
 | Pipeline | 5 CP | On 1–4 the pipe breaks. A cut along a railway interrupts water service and leaves the track intact. One attempt per patrol per operations stage. |
-| Airfield | 5 CP | On 1–2 the field loses one level. Landing strips are immune. One attempt per field per game-turn. |
+| Airfield | 5 CP | On 1–2 the field loses one level, never its last (chart 24.18). Landing strips are immune. One attempt per field per game-turn. |
 | Grounded aircraft | 5 CP | On 1–2 destroy 10%, rounded up. Choose the first aircraft model to hit. If that type runs out, losses continue through other squadrons. On 6 the patrol is lost. Flying boats are immune. |
 | Airfield and aircraft | 10 CP | Roll for the runway first, then the grounded aircraft. Both attempts count toward their separate limits. |
 | Supply dump | 5 CP | If guarded, first roll the guards’ raw defence or more with two dice or lose the patrol. A subsequent 6 also loses the patrol if guards are present. A survivor identifies a dummy or real dump. On 1–2 destroy 10% of each supply type, rounded up. |
@@ -25,9 +25,12 @@ Each game-turn a patrol draws 1 ammunition and 2 fuel points from a friendly dum
 
 ## Special Air Service
 
-The SAS Brigade can enter an unguarded Axis air facility and raid the aircraft for 3 CP, beyond its capability at the usual price in cohesion. Resolve guards through regular combat first. The brigade rolls once on table 27.93. Apply the percentage to each model across all its squadrons, rounding fractions up. One raid is allowed per month, with at least six operations stages between raids. A lone SAS incursion leaves the facility available for sabotage. If the brigade stays through the next air phase the usual occupation check applies.
+The SAS Brigade can enter an unguarded Axis air facility and raid the aircraft for 3 CP, beyond its capability at the usual price in cohesion. Resolve guards through regular combat first. The brigade rolls once on table 27.93. Apply the percentage to each model across all its squadrons, rounding fractions up. One raid is allowed per month, with at least six whole operations stages between two raids. A lone SAS incursion leaves the facility available for sabotage. If the brigade stays through the next air phase the usual occupation check applies.
 
 ## Scope and interpretations
+
+- A patrol that was not found by an enemy unit’s spotting try may go at once, through enemy zones and at the risk of being spotted there (§§27.34, 27.36).
+- The SAS is seen on the map while it rides with a patrol; §27.88 would hide it. It raids in movement segments, not in the combat steps (§27.85).
 
 - The supplied §27.55 requires a higher roll than the guard strength. Table 27.91 allows a tie. The table stands over the case text. The §27.52 addendum allows the rail water cut.
 - The owner decides on an interception beforehand with the order to lie in wait, not while the enemy moves. A convoy with replacements aboard is let pass. Production drafts unload on arrival and are unavailable as convoy raid targets. The replacement-passenger die modifier and separate cargo selection within one mixed truck group are omitted.

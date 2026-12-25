@@ -119,10 +119,23 @@ impl GameState {
         }
         events.push(Event::SpotTried {
             piece: id.clone(),
-            hex,
+            hex: hex.clone(),
             rolls,
             eliminated,
         });
+        // 27.36 as clarified in 1979: a raider may react after any try.
+        let left = self.raiders_in(&hex, player);
+        if !left.is_empty() {
+            events.push(Event::ReactionOffered {
+                at: hex,
+                pieces: left.clone(),
+            });
+            self.pending = Some(crate::state::Pending::Reaction {
+                side: player.other(),
+                eligible: left,
+                pinner: None,
+            });
+        }
         Ok(events)
     }
 }
@@ -256,13 +269,47 @@ mod tests {
     }
 
     #[test]
+    fn a_raider_that_was_not_spotted_may_go_after_the_try_27_36() {
+        let data = graziani();
+        let (mut s, mover, a, b, r) = crossing(&data);
+        s.rng = GameRng::new(2);
+        walk(&data, &mut s, &mover, &a, &b);
+        s.apply(&data, Side::Axis, try_spot(&mover)).unwrap();
+        assert_eq!(s.to_act(), Some(Side::Cw));
+        let seen = serde_json::to_string(&crate::view::view_for(&s, &data, &Aliases::new([3; 32]), Some(Side::Axis), false).unwrap()).unwrap();
+        assert!(!seen.contains(r.as_str()), "the mover learns no name");
+        let paths = s.reachable(&data, Side::Cw, std::slice::from_ref(&r), crate::reach::Purpose::React).unwrap();
+        assert!(!paths.is_empty());
+        let near = paths.iter().min_by_key(|p| p.path.len()).unwrap().clone();
+        let mut gone = 0;
+        for seed in 0..40 {
+            let mut t = s.clone();
+            t.rng = GameRng::new(seed);
+            t.apply(&data, Side::Cw, Order::React { pieces: vec![r.clone()], path: near.path.clone() }).unwrap();
+            assert_eq!(t.to_act(), Some(Side::Axis));
+            if t.pieces[&r].location == Location::Eliminated {
+                gone += 1;
+            } else {
+                assert_eq!(t.pieces[&r].hex(), Some(&near.hex));
+                assert_eq!(t.pieces[&r].cp_spent, near.cp);
+                assert!(t.pieces[&r].hidden);
+            }
+        }
+        assert!(gone < 20, "{gone}");
+        s.pieces.get_mut(&r).unwrap().cp_spent = Cp::whole(50);
+        let err = s.apply(&data, Side::Cw, Order::React { pieces: vec![r.clone()], path: near.path }).unwrap_err();
+        assert_eq!(err.case, "27.38");
+    }
+
+    #[test]
     fn a_unit_tries_once_a_stage_and_only_where_it_was_told_27_44() {
         let data = graziani();
         let (mut s, mover, a, b, _) = crossing(&data);
-        s.rng = GameRng::new(1);
+        s.rng = GameRng::new(2);
         walk(&data, &mut s, &mover, &a, &b);
         let mut walked_on = s.clone();
         s.apply(&data, Side::Axis, try_spot(&mover)).unwrap();
+        s.apply(&data, Side::Cw, Order::Pass).unwrap();
         let err = s.apply(&data, Side::Axis, try_spot(&mover)).unwrap_err();
         assert_eq!(err.case, "27.44", "{err:?}");
         // Leaving and coming back gives no second try, and no stop.
@@ -314,6 +361,8 @@ mod tests {
         walk(&data, &mut s, &mover, &a, &b);
         s.apply(&data, Side::Axis, try_spot(&mover)).unwrap();
         assert!(!s.spot_tried.is_empty());
+        // The raider was not spotted and stays where it is (27.36).
+        s.apply(&data, Side::Cw, Order::Pass).unwrap();
         // No Commonwealth unit to fight: the Axis may pass phase G.
         for p in s.pieces.values_mut() {
             if p.side == Side::Cw && p.id != r {

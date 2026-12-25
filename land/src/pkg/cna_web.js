@@ -349,6 +349,30 @@ export class Game {
         return Game.__wrap(ret[0]);
     }
     /**
+     * @param {string} side
+     * @returns {string}
+     */
+    patrols(side) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(side, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.game_patrols(this.__wbg_ptr, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
      * The hexes a pending piece of the side setting up may be placed
      * on, as a JSON array of hex ids; `[]` for any other piece.
      * @param {string} piece
@@ -951,6 +975,13 @@ function __wbg_get_imports() {
         __wbg_landable_4bc871feb1e531e2: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4, arg5) {
             const ret = arg0.landable(getStringFromWasm0(arg1, arg2), getStringFromWasm0(arg3, arg4), arg5 !== 0);
             return ret;
+        }, arguments); },
+        __wbg_patrols_e2a932dd3e7bf619: function() { return handleError(function (arg0, arg1, arg2, arg3) {
+            const ret = arg1.patrols(getStringFromWasm0(arg2, arg3));
+            const ptr1 = passStringToWasm0(ret, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len1 = WASM_VECTOR_LEN;
+            getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 1, len1, true);
+            getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 0, ptr1, true);
         }, arguments); },
         __wbg_pick_77cbbb20c3d1bc05: function() { return handleError(function (arg0, arg1) {
             const ret = arg0.pick(arg1);

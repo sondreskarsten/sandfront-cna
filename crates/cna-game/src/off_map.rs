@@ -3,10 +3,11 @@
 //! OpStages, one `MoveOffMap` a stage, spending the whole CPA each time;
 //! a journey longer than a stage is in transit between its ends, and may
 //! turn round. The map end is Nofilia, the road hex nearest the
-//! Tripolitania box; more than 5 SP arriving together are strung along
-//! the road from it. Fuel and breakdown are not simulated.
+//! Tripolitania box; more than 5 SP arriving together, or more than five
+//! units of no stacking points (9.25), are strung along the road from it. Fuel and breakdown are not simulated.
 
 use crate::clock::{Phase, Segment};
+use crate::cycle::ZERO_POINT_UNITS;
 use crate::data::Data;
 use crate::event::{Event, Illegal};
 use crate::piece::{Location, PieceId, PieceKind};
@@ -264,13 +265,19 @@ impl GameState {
         let road = road_from(&data.map, nofilia);
         let mut out = Vec::new();
         let (mut i, mut filled) = (0, 0);
+        let mut small = self.small_units(data, &road[0]);
         for id in pieces {
-            let sp = self.own_points(data, &self.pieces[id]);
-            if filled > 0 && filled + sp > COLUMN_SP && i + 1 < road.len() {
+            let p = &self.pieces[id];
+            let sp = self.own_points(data, p);
+            let none = self.is_small(data, p, &road[i]);
+            let full = filled > 0 && filled + sp > COLUMN_SP || none && small >= ZERO_POINT_UNITS;
+            if full && i + 1 < road.len() {
                 i += 1;
                 filled = 0;
+                small = self.small_units(data, &road[i]);
             }
             filled += sp;
+            small += usize::from(none);
             out.push(Location::Hex(road[i].clone()));
         }
         out
@@ -546,6 +553,30 @@ mod tests {
         }
         assert_eq!(state.pieces[&pid(ids[5])].hex(), Some(&hex("A2704")));
         assert!(state.moved.contains(&pid(ids[5])));
+    }
+
+    #[test]
+    fn six_companies_do_not_enter_in_one_hex_9_25() {
+        let data = graziani();
+        let mut state = moving(&data, 3, Side::Axis);
+        let ids = [
+            "unit:it:ix-libyan-bn",
+            "unit:it:viii-libyan-bn",
+            "unit:it:x-libyan-bn",
+            "unit:it:xi-libyan-bn",
+            "unit:it:xvii-libyan-bn",
+            "unit:it:xix-libyan-bn",
+        ];
+        for id in ids {
+            let p = state.pieces.get_mut(&pid(id)).unwrap();
+            p.parent = None;
+            p.attached_to = None;
+            p.equivalent = Some(cna_data::characteristics::Equivalent::Company);
+            p.location = Location::Box(OffMapBox::Tripolitania);
+        }
+        let column = state.column_from(&data, &hex("A2703"), &ids.map(pid));
+        assert_eq!(column[4], Location::Hex(hex("A2703")));
+        assert_eq!(column[5], Location::Hex(hex("A2704")));
     }
 
     #[test]

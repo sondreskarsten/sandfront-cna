@@ -20,6 +20,7 @@ export const game_ledger: (a: number, b: number, c: number) => [number, number];
 export const game_load: (a: number, b: number) => [number, number, number];
 export const game_logSize: (a: number) => number;
 export const game_newGame: (a: number, b: number, c: bigint) => [number, number, number];
+export const game_patrols: (a: number, b: number, c: number) => [number, number, number, number];
 export const game_placements: (a: number, b: number, c: number) => [number, number, number, number];
 export const game_preview: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
 export const game_raidAllowed: (a: number, b: number, c: number, d: number) => number;

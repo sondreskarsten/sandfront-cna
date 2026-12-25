@@ -62,6 +62,9 @@ impl cna_support::run::Host for Native<'_> {
     fn raider_watched(&self, piece: &str, hex: &str) -> Result<bool, String> {
         self.game.raider_watched(piece, hex).map_err(|e| format!("{e:#}"))
     }
+    fn patrols(&self, side: Side) -> Result<Vec<(String, String)>, String> {
+        Ok(self.game.state.patrols(side))
+    }
     fn raid_guard(&self, hex: &str, side: Side) -> Result<f64, String> {
         self.game.raid_guard(hex, &side.to_string()).map(f64::from).map_err(|e| format!("{e:#}"))
     }
@@ -94,6 +97,9 @@ impl Game {
     }
     pub fn raider_watched(&self,id:&str,h:&str)->Result<bool>{
         Ok(self.state.raider_watched(self.data,&PieceId::from(id.to_string()),&HexId::parse(h)?))
+    }
+    pub fn patrols(&self,side:&str)->Result<String>{
+        Ok(serde_json::to_string(&self.state.patrols(Self::side(side)?))?)
     }
     pub fn raid_guard(&self,h:&str,side:&str)->Result<i32>{
         Ok(self.state.raid_guard(self.data,&HexId::parse(h)?,Self::side(side)?))

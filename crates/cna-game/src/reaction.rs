@@ -54,7 +54,10 @@ impl GameState {
             for p in self.pieces_at(&n).into_iter().filter(|p| p.side != phasing) {
                 // Rommel reacts like a motorised combat unit (31.0).
                 let commanding = p.kind == PieceKind::Commander && !self.rommel_recalled;
-                if (!self.is_combatant(p) && !commanding && p.kind != PieceKind::Hq)
+                // A raider on the map may react (27.36). One moved in secret
+                // is not asked, or the mover would learn of it (27.31).
+                let raiding = p.kind == PieceKind::Raider && !p.hidden;
+                if (!self.is_combatant(p) && !commanding && !raiding && p.kind != PieceKind::Hq)
                     || !self.mobility(data, p).motorised()
                     || (p.cohesion.collapsed(&self.ruleset) || (self.support.pasta.contains(&p.id) && p.cohesion.level <= -10))
                     || p.contact
@@ -190,6 +193,7 @@ impl GameState {
         }
         let from = self.moving_stack(player, pieces, false)?;
         let plan = self.plan_with(data, pieces, &from, path, crate::reach::Purpose::React)?;
+        self.raider_cap(pieces, plan.steps.iter().map(|(_, c)| *c).sum())?;
         if let Some((before, _)) = &plan.interrupt {
             return Err(Illegal::new(
                 "8.5x",
@@ -251,6 +255,14 @@ impl GameState {
             }
             self.capture_supply_entered(pieces, to, &mut events);
             at = to.clone();
+            // A raider risks its spotting wherever it goes (27.34, 27.41).
+            for id in pieces {
+                let p = self.pieces.get_mut(id).expect("checked");
+                p.hidden |= p.kind == PieceKind::Raider;
+            }
+            if self.spot_raiders(data, pieces, to, &mut events) {
+                break;
+            }
         }
         // It stops: a breakdown check (21.2x).
         self.check_breakdown(data, pieces, &from, &mut events);
@@ -329,6 +341,22 @@ mod tests {
             .apply(data, Side::Cw, Order::DeclareZoc { exerting: vec![] })
             .unwrap();
         state
+    }
+
+    #[test]
+    fn a_raider_on_the_map_is_offered_a_reaction_and_a_hidden_one_is_not_27_31_27_36() {
+        let data = graziani();
+        for hidden in [false, true] {
+            let mut raider = None;
+            let mut state = tanks_near_halfaya_after(&data, |s| {
+                let id = crate::raiders::tests::raider(s, &hex("C3922"));
+                s.pieces.get_mut(&id).unwrap().hidden = hidden;
+                raider = Some(id);
+            });
+            state.apply(&data, Side::Axis, mv(&["unit:it:lxiil-tank-bn"], &["C3923"])).unwrap();
+            let Some(Pending::Reaction { eligible, .. }) = &state.pending else { panic!("no reaction") };
+            assert_eq!(eligible.contains(&raider.unwrap()), !hidden);
+        }
     }
 
     #[test]

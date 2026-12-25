@@ -277,6 +277,26 @@ impl GameState {
             self.pending = None;
             return Ok(events);
         };
+        // 27.77: aboard its ship Layforce has met any required retreat.
+        if path == Some(&[crate::commando::home()][..]) && self.may_go_aboard(&pieces) {
+            self.return_commandos(&pieces[0]);
+            events.push(Event::Moved {
+                pieces,
+                from: start.clone(),
+                to: crate::commando::home(),
+                cost: Cp::ZERO,
+            });
+            self.release_contact_around(data, &start, side);
+            self.pending = None;
+            let victors = std::mem::take(&mut self.combat.victors);
+            if !self.friendly_combat_in(&start, side, &[]) {
+                self.reward_victors(victors);
+            }
+            if reason == RetreatReason::MustAttack && !self.end_close_assault(data, &mut events) {
+                self.open_step(data, Segment::ReserveRelease, &mut events);
+            }
+            return Ok(events);
+        }
         // 10.36: a must-attack stack surrenders only when every route is
         // forced into enemy ZOC, so it may not pass while one is open.
         // A stack without the fuel any full retreat owes has no way out

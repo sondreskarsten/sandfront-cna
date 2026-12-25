@@ -9,7 +9,6 @@ use crate::piece::{Location, Piece, PieceId, PieceKind, Port};
 use crate::state::GameState;
 use cna_data::cp::Cp;
 use cna_data::map::{HexId, Terrain as Fill};
-use cna_data::scenario::Side;
 use cna_rules::movement::{Mobility, Step, step_cost};
 
 const LAYFORCE: &str = "unit:cw:a";
@@ -21,6 +20,11 @@ const BERTHED: u8 = 4;
 
 /// Its CPA beside an LRDG unit (27.88).
 pub(crate) const SAS_CPA_WITH_LRDG: u32 = 30;
+
+/// Where a ship that took Layforce aboard brings it (27.77).
+pub(crate) fn home() -> HexId {
+    HexId::parse(ALEXANDRIA[1]).expect("a printed hex")
+}
 
 impl GameState {
     /// The SAS Brigade in one hex with an LRDG unit, on foot (27.81, 27.88).
@@ -102,6 +106,14 @@ impl GameState {
         p.engaged = false;
     }
 
+    /// Whether a stack is Layforce alone beside its ship, which meets any
+    /// required retreat by going aboard (27.77).
+    pub(crate) fn may_go_aboard(&self, pieces: &[PieceId]) -> bool {
+        self.combined
+            && matches!(pieces, [id] if id.as_str() == LAYFORCE
+                && self.pieces[id].hex().is_some_and(|h| !ALEXANDRIA.contains(&h.as_str()) && self.commando_ship(h).is_some()))
+    }
+
     /// 27.77: the ship and Layforce are in Alexandria at once.
     pub(crate) fn return_commandos(&mut self, id: &PieceId) {
         let Some(ship) = self.pieces[id].hex().and_then(|h| self.commando_ship(h)) else { return };
@@ -110,7 +122,7 @@ impl GameState {
         r.at_sea = 0;
         self.pieces.get_mut(&ship).expect("a ship").location = Location::Port(Port::Alexandria);
         let p = self.pieces.get_mut(id).expect("checked");
-        p.location = Location::Hex(HexId::parse(ALEXANDRIA[1]).expect("a printed hex"));
+        p.location = Location::Hex(home());
         p.contact = false;
         p.engaged = false;
     }
@@ -132,6 +144,7 @@ impl GameState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cna_data::scenario::Side;
     use crate::state::test_support::auto_place;
 
     fn off_shore(turn: u8) -> (Data, GameState, PieceId, HexId) {
@@ -243,6 +256,39 @@ mod tests {
         assert!(state.resolve_support(&data, &order("intercept", &near)).is_err());
         state.resolve_support(&data, &format!(r#"[{{"kind":"lose-raider","piece":"{id}","amount":2}}]"#)).unwrap();
         assert_eq!(state.pieces[&id].location, Location::Eliminated);
+    }
+
+    #[test]
+    fn going_aboard_meets_a_required_retreat_27_77() {
+        let (data, mut state, id, to) = off_shore(19);
+        for _ in 0..3 {
+            state.berth_commandos();
+        }
+        let order = format!(r#"[{{"kind":"land-commandos","piece":"{id}","hex":"{to}","amount":1}}]"#);
+        state.resolve_support(&data, &order).unwrap();
+        state.command.as_mut().unwrap().queue.clear();
+        state.pending = Some(crate::state::Pending::ForcedRetreat {
+            side: Side::Cw,
+            pieces: vec![id.clone()],
+            hexes: 2,
+            from: vec![data.map.neighbours(&to)[0].clone()],
+            reason: crate::combat::RetreatReason::AssaultResult,
+            raw: 10,
+            read: 0,
+            overrun: false,
+        });
+        let toe = state.pieces[&id].toe;
+        let ways = state.reachable(&data, Side::Cw, std::slice::from_ref(&id), crate::reach::Purpose::ForcedRetreat).unwrap();
+        assert!(ways.iter().any(|w| w.hex == home() && w.short == 0));
+        let mut stranded = state.clone();
+        let ship = stranded.commando_ship(&to).unwrap();
+        stranded.pieces.get_mut(&ship).unwrap().location = Location::Port(Port::Alexandria);
+        assert!(stranded.apply(&data, Side::Cw, crate::order::Order::Retreat { path: vec![home()] }).is_err());
+        state.apply(&data, Side::Cw, crate::order::Order::Retreat { path: vec![home()] }).unwrap();
+        assert_eq!(state.pieces[&id].hex(), Some(&home()));
+        assert_eq!(state.pieces[&id].toe, toe);
+        assert!(state.pending.is_none());
+        assert!(state.commando_ship(&to).is_none());
     }
 
     #[test]

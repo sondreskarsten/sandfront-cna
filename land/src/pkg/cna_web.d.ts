@@ -44,6 +44,7 @@ export class Game {
      * RNG seed.
      */
     static newGame(scenario: string, seed: bigint): Game;
+    patrols(side: string): string;
     /**
      * The hexes a pending piece of the side setting up may be placed
      * on, as a JSON array of hex ids; `[]` for any other piece.
@@ -137,6 +138,7 @@ export interface InitOutput {
     readonly game_load: (a: number, b: number) => [number, number, number];
     readonly game_logSize: (a: number) => number;
     readonly game_newGame: (a: number, b: number, c: bigint) => [number, number, number];
+    readonly game_patrols: (a: number, b: number, c: number) => [number, number, number, number];
     readonly game_placements: (a: number, b: number, c: number) => [number, number, number, number];
     readonly game_preview: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly game_raidAllowed: (a: number, b: number, c: number, d: number) => number;

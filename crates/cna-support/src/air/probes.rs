@@ -52,6 +52,9 @@ impl Host for Table {
     fn raider_watched(&self, _: &str, _: &str) -> Res<bool> {
         Ok(false)
     }
+    fn patrols(&self, _: Side) -> Res<Vec<(String, String)>> {
+        Ok(vec![])
+    }
     fn raid_guard(&self, _: &str, _: Side) -> Res<f64> {
         Ok(-1.)
     }
