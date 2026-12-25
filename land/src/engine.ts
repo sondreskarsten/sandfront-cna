@@ -8,14 +8,14 @@ import {geography} from "./map";
 declare global {
   interface Window {
     SandCampaign: {bind:(engine:typeof Game,map:typeof geography)=>typeof Game}
-    sandfrontUnitView?: (view: View, report: () => Situation | null, coastal: () => Coastal | null) => void
+    sandfrontUnitView?: (view: View, report: () => Situation | null, coastal: () => Coastal | null, journeys?: () => unknown) => void
     sandfrontEvents?: (result: ApplyResult) => void
   }
 }
 function client(){return window.SandCampaign.bind(Game,geography)}
 import type { Situation } from "./types";
 type Coastal = { ships: ReadonlyArray<Readonly<Record<string,unknown>>>; ports: ReadonlyArray<Readonly<Record<string,unknown>>> };
-type LocalGame = Game & {situation?: () => Situation, coastal?: () => Coastal | null};
+type LocalGame = Game & {situation?: () => Situation, coastal?: () => Coastal | null, journeys?: () => unknown};
 import type { ApplyResult, HexId, Order, PieceId, PreviewResult, Purpose, ReachResult, SealedOptionsResult, Side, View } from "./types";
 
 /** A scenario a new game can start (`Game.scenarios()`). */
@@ -88,7 +88,8 @@ export class LocalEngine implements Engine {
     const game = this.game;
     if (typeof window !== "undefined") {
       window.sandfrontUnitView?.(view, () => game.situation?.() ?? null,
-        () => view.to_act === "axis" && view.combined && !view.over ? game.coastal?.() ?? null : null);
+        () => view.to_act === "axis" && view.combined && !view.over ? game.coastal?.() ?? null : null,
+        () => view.combined && !view.over ? game.journeys?.() ?? null : null);
     }
     return view;
   }

@@ -74,8 +74,21 @@ with sync_playwright() as pw:
     pg.locator('input[type=file][aria-label="Load a save"]').set_input_files(str(SAVE))
     pg.wait_for_timeout(2500)
     assert data()['record'] == '0', data()
+    # A ship at sea is a link between its two ports, a plate and a line of words.
+    pg.locator('input[type=file][aria-label="Load a save"]').set_input_files(str(ROOT / 'theatre3d' / 'journeys-example.json'))
+    pg.wait_for_timeout(2500)
+    links, plates, pipes = map(int, data()['journeys'].split(','))
+    assert links >= 1 and plates >= 1, data()
+    assert 'Ship C · Bardia to Nofilia' in T('sf3-way').inner_text()
+    assert pg.evaluate("getComputedStyle(document.querySelector('.sf3-way')).pointerEvents") == 'none'
+    # The commanders dialog is still open over the board, so press the button from the page.
+    press = "document.querySelector('[data-testid=sf3-transit]').click()"
+    pg.evaluate(press)
+    pg.wait_for_timeout(600)
+    assert data()['journeys'] == '0,0,0' and T('sf3-way').is_hidden(), data()
+    pg.evaluate(press)
     assert not errors, errors[:5]
     frames = sorted(round(n, 1) for n in pg.evaluate('window.__frames') if n > 2)
     print('Frame callbacks over 2 ms:', len(frames), 'median', frames[len(frames) // 2] if frames else 0, 'longest', frames[-3:])
     browser.close()
-print('PASS field marks: counters, front, key, hidden badges, turn record and its reset on load')
+print('PASS field marks: counters, front, key, hidden badges, turn record and its reset on load, journeys')

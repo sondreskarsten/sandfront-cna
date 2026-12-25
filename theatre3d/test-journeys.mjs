@@ -1,0 +1,40 @@
+// A journey is an origin, a destination and progress. It never has a place between them.
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {Game} from '../land-runtime.mjs'
+import {readJourneys,describe,plate} from './journeys.js'
+
+assert.deepEqual(readJourneys(null).list,[])
+const read=readJourneys({side:'axis',pipe:['C4707',7,''],list:[
+  {kind:'ship',id:'C',from:'C4321',to:'A2703',origin:'Bardia',port:'Nofilia',done:50,total:113,unit:'CP',cargo:null,hex:'B1010',x:3},
+  {kind:'convoy',id:'lane 3',from:null,to:'A4827',origin:'Italy',port:'Benghazi',stage:1,turn:60},
+  {kind:'trucks',id:'T4',from:'Tripoli',to:'A2703',origin:'Tripoli',done:1,total:3,unit:'stages',left:2,held:true,count:12},
+  {kind:'arrival',id:'medium',from:null,to:'E1730',stage:1,turn:6,count:5},
+  {kind:'arrival',id:'medium',from:null,to:'E1730',stage:1,turn:6,count:2},
+  {kind:'raid',id:'x',to:'C1010'},{kind:'ship',id:'Z'}
+]})
+assert.equal(read.list.length,4)
+assert.deepEqual(read.pipe,['C4707'])
+// Only the named fields pass: nothing that could be read as a position on the way.
+for(const j of read.list)assert.deepEqual(Object.keys(j).sort(),
+  ['cargo','count','done','from','held','id','kind','left','origin','port','returning','stage','to','total','turn','unit'])
+assert.equal(describe(read.list[0]),'Ship C · Bardia to Nofilia · 50 of 113 CP')
+assert.equal(plate(read.list[0]),'Ship C 50/113 CP')
+assert.equal(describe(read.list[1]),'Convoy lane 3 · Italy to Benghazi · game-turn 60 stage 1')
+assert.equal(describe(read.list[2]),'Trucks T4 (12) · Tripoli to A2703 · 1 of 3 stages · 2 left · held')
+assert.equal(read.list[3].count,7)
+assert.equal(plate(read.list[3]),'7 medium GT 6 st 1')
+
+// A played game with a coastal ship at sea and two convoys planned.
+const game=Game.load(await readFile(new URL('./journeys-example.json',import.meta.url),'utf8'))
+try{
+  const raw=game.journeys(),view=JSON.parse(game.view())
+  assert.equal(raw.side,view.to_act)
+  const ship=raw.list.find(j=>j.kind==='ship')
+  assert.deepEqual([ship.from,ship.to],['C4321','A2703'])
+  assert.ok(ship.done>0&&ship.total>ship.done)
+  assert.ok(raw.list.some(j=>j.kind==='convoy'&&j.port==='Benghazi'&&j.to==='A4827'))
+  assert.ok(raw.list.every(j=>!('hex' in j)&&!('at' in j)))
+  assert.equal(readJourneys(raw).list.length,raw.list.length)
+}finally{game.free()}
+console.log('Journeys: allow-list, merged arrivals, wording and a played voyage verified.')

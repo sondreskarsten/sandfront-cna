@@ -1,4 +1,5 @@
 import {field} from './field-state.js'
+import {journeys,plate} from './journeys.js'
 
 // Flat ink over the ground: zones of control in the colour of the army that
 // exerts them, the line where the two armies face each other, hexes that
@@ -198,9 +199,71 @@ function chip(c,x,y,text,fill){
   c.fillStyle=fill;c.strokeStyle='#fff2d1';c.lineWidth=1.2;c.fill();c.stroke()
   c.fillStyle='#fff7e0';c.fillText(text,x,y+.5)
 }
-export function fieldOverlay(c,cells,project,point,{showFront,width,height}){
+// Journeys: a pipeline along the hexes it is laid in, a straight link from
+// origin to destination where both are on the map, and a plate over the
+// destination. The link says only where from and where to. It is not a
+// route, and nothing is placed along it.
+const transit='#7fe3d4'
+function drawJourneys(c,cells,point){
+  let links=0,plates=0,pipes=0
+  const at=hex=>{const t=cells.get(hex);return t?point(t.x,t.z):null}
+  if(journeys.pipe.length){
+    const laid=new Set(journeys.pipe),near=neighbours(cells)
+    c.beginPath()
+    for(const hex of laid){
+      const a=at(hex)
+      if(!a)continue
+      for(const o of near.get(hex)||[]){
+        if(!laid.has(o.hex)||o.hex<hex)continue
+        const b=point(o.x,o.z)
+        if(b){c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);pipes++}
+      }
+    }
+    c.lineWidth=4.5;c.strokeStyle=dark+'c0';c.stroke()
+    c.lineWidth=2;c.strokeStyle='#8fc7e8';c.stroke()
+  }
+  const ends=new Map()
+  const note=(hex,p,text)=>{
+    if(!ends.has(hex))ends.set(hex,{p,rows:[]})
+    ends.get(hex).rows.push(text)
+  }
+  // The nearest point to an end that the camera can still place, so a link
+  // to a port far off the screen still leaves in its direction.
+  const toward=(a,b)=>{
+    for(let i=0;i<=24;i++){
+      const t=1-i/24,p=point(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t)
+      if(p&&Math.abs(p.x)<20000&&Math.abs(p.y)<20000)return p
+    }
+    return null
+  }
+  for(const j of journeys.list){
+    const A=j.from?cells.get(j.from):null,B=cells.get(j.to)
+    if(!B)continue
+    const b=point(B.x,B.z),a=A?point(A.x,A.z):null
+    if(A){
+      const from=toward(B,A),to=toward(A,B)
+      if(from&&to&&Math.hypot(to.x-from.x,to.y-from.y)>12){arrow(c,from,to,transit,[10,4,2,4]);links++}
+      if(a)note(j.from,a,plate(j)+' out')
+    }
+    if(b)note(j.to,b,plate(j))
+  }
+  c.font='700 11px Plex'
+  for(const {p,rows} of ends.values()){
+    const shown=rows.length>3?[...rows.slice(0,2),'+'+(rows.length-2)+' more']:rows
+    const w=Math.max(...shown.map(r=>c.measureText(r).width))+14,h=shown.length*14+6,y=p.y-34-h
+    c.beginPath();c.roundRect(p.x-w/2,y,w,h,4)
+    c.moveTo(p.x-5,y+h);c.lineTo(p.x,y+h+7);c.lineTo(p.x+5,y+h);c.closePath()
+    c.fillStyle='#103a3cf0';c.strokeStyle=transit;c.lineWidth=1.4;c.fill();c.stroke()
+    c.fillStyle='#e9fffb'
+    shown.forEach((r,i)=>c.fillText(r,p.x,y+10.5+i*14))
+    plates++
+  }
+  return {links,plates,pipes}
+}
+export function fieldOverlay(c,cells,project,point,{showFront,showTransit,width,height}){
   c.save();c.textAlign='center';c.textBaseline='middle';c.lineJoin=c.lineCap='round'
   let zones=0,lines=0,marks=0,waits=0
+  const under=showTransit?drawJourneys(c,cells,point):{links:0,plates:0,pipes:0}
   if(showFront){
     for(const [hex,by] of field.zoc){
       if(!project(hex)||!hexPath(c,cells,point,hex))continue
@@ -276,5 +339,5 @@ export function fieldOverlay(c,cells,project,point,{showFront,width,height}){
   }
   c.globalAlpha=1
   c.restore()
-  return {zones,lines,marks,waits,record:record.last.length+record.run.length+record.now.length}
+  return {zones,lines,marks,waits,under,record:record.last.length+record.run.length+record.now.length}
 }
