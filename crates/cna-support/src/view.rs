@@ -544,7 +544,8 @@ impl View {
     pub fn zoned(&self, h: &str) -> bool {
         self.zoc.get(h).is_some_and(|v| !matches!(v, Value::Null | Value::Bool(false)))
     }
+    /// A sandstorm spares the delta and the sea (§29.41, §29.46).
     pub fn sand(&self, h: &str) -> bool {
-        matches!(&self.weather, Weather::Storm { sandstorm: Some(s), .. } if s.sheets.iter().any(|x| h.starts_with(x.as_str())))
+        !crate::map::map().raw(h).is_some_and(|c| c.terrain == "delta" || c.terrain == "sea") && matches!(&self.weather, Weather::Storm { sandstorm: Some(s), .. } if s.sheets.iter().any(|x| h.starts_with(x.as_str())))
     }
 }

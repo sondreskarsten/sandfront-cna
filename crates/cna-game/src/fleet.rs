@@ -51,7 +51,7 @@ use crate::data::Data;
 use crate::event::{Event, Illegal};
 use crate::piece::{Location, Piece, PieceId, PieceKind, Port};
 use crate::state::GameState;
-use cna_data::map::{HexId, Map, Terrain};
+use cna_data::map::{HexId, Map};
 use cna_data::scenario::Side;
 use cna_data::time::GameTime;
 use serde::{Deserialize, Serialize};
@@ -81,7 +81,7 @@ pub const VALLETTA_HOLDS: usize = 5;
 pub const STAGES_PER_REPAIR: u8 = 6;
 
 /// The map sheet whose storms keep the Axis from striking (32.73).
-const STRIKE_SHEET: &str = "E3613";
+const STRIKE_SHEET: char = 'E';
 
 /// One ship's port record (30.1x).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -174,7 +174,7 @@ fn reaches_adjacent(class: &str) -> bool {
 /// Sea distance from Alexandria of every sea hex reached by sea, the
 /// sea hexes touching Alexandria being 1 (R-019).
 fn sea_distances(map: &Map) -> BTreeMap<HexId, u32> {
-    let is_sea = |h: &HexId| map.hex(h).is_some_and(|x| x.terrain == Terrain::Sea);
+    let is_sea = |h: &HexId| map.hex(h).is_some_and(|x| x.sails());
     let mut dist = BTreeMap::new();
     let mut queue = VecDeque::new();
     for a in ALEXANDRIA {
@@ -203,7 +203,7 @@ fn station_refusal(map: &Map, hex: &HexId) -> Option<Illegal> {
     let Some(h) = map.hex(hex) else {
         return Some(Illegal::new("30.1x", format!("{hex}: not on the map")));
     };
-    if h.terrain != Terrain::Sea && !h.coastal {
+    if !h.sails() && !h.coastal {
         return Some(Illegal::new(
             "30.1x",
             format!("{hex}: a ship is placed in a sea or coastal hex"),
@@ -218,7 +218,7 @@ fn station_refusal(map: &Map, hex: &HexId) -> Option<Illegal> {
         ));
     }
     let dist = sea_distances(map);
-    let reached = if h.terrain == Terrain::Sea {
+    let reached = if h.sails() {
         dist.contains_key(hex)
     } else {
         map.neighbours(hex).iter().any(|n| dist.contains_key(n))
@@ -237,13 +237,13 @@ fn station_refusal(map: &Map, hex: &HexId) -> Option<Illegal> {
 fn station_hexes(map: &Map) -> Vec<HexId> {
     let dist = sea_distances(map);
     map.hexes()
-        .filter(|h| h.terrain == Terrain::Sea || h.coastal)
+        .filter(|h| h.sails() || h.coastal)
         .filter(|h| {
             let id = &h.id;
             !(id.sheet() < WESTERN_SHEET || (id.sheet() == WESTERN_SHEET && id.col() < WESTERN_ROW))
         })
         .filter(|h| {
-            if h.terrain == Terrain::Sea {
+            if h.sails() {
                 dist.contains_key(&h.id)
             } else {
                 map.neighbours(&h.id).iter().any(|n| dist.contains_key(n))
@@ -486,8 +486,10 @@ impl GameState {
     /// left, some ship is in port and sheet E has no storm (32.73, R-032).
     fn strike_the_fleet(&mut self, data: &Data, events: &mut Vec<Event>) {
         let left = self.fleet_strikes.get(&Side::Axis).copied().unwrap_or(0);
-        let storm = self.weather_at(&HexId::parse(STRIKE_SHEET).expect("a hex id"))
-            != cna_rules::movement::Weather::Normal;
+        let storm = match &self.weather {
+            crate::state::Weather::Sandstorm { sheets } | crate::state::Weather::Rainstorm { sheets } => sheets.contains(&STRIKE_SHEET),
+            _ => false,
+        };
         if self.combined || left == 0 || storm || self.in_harbour().is_empty() {
             return;
         }
@@ -799,6 +801,7 @@ impl GameState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cna_data::map::Terrain;
     use crate::clock::Phase;
     use crate::order::Order;
     use crate::state::Modules;

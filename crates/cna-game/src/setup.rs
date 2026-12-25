@@ -268,6 +268,8 @@ pub(crate) fn supply_piece(
         escorted: false,
         breakdown_halves: 0,
         breakdown_checked: None,
+        phase_cp: Cp::ZERO,
+        storm_cp: Cp::ZERO,
         flown: false,
         off_road: false,
     }
@@ -579,6 +581,8 @@ fn piece(
         escorted: false,
         breakdown_halves: 0,
         breakdown_checked: None,
+        phase_cp: Cp::ZERO,
+        storm_cp: Cp::ZERO,
         flown: false,
         off_road: false,
     }

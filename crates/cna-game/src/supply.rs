@@ -70,7 +70,7 @@ impl GameState {
             to: to_hex,
             hexside,
             climbs: hexside.is_some_and(|hs| hs.climbs(at, to)),
-            weather: self.weather_at(to),
+            weather: self.weather_at(data, to),
         };
         step_cost(&data.terrain, mobility, &step).ok()
     }

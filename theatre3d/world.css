@@ -214,3 +214,7 @@
 .sf3-key b{color:#ffda81;font-weight:700}
 .sf3-key[hidden]{display:none}
 #app .sf3-minis .overlays .sf3-shown{opacity:0}
+.sf3-way{position:absolute;left:14px;top:104px;width:min(330px,calc(100% - 28px));padding:7px 11px;border-radius:6px;border:1px solid #7fe3d4;background:#103a3cf0;color:#e9fffb;font:500 12px/1.35 Plex,sans-serif;z-index:2;pointer-events:none;box-shadow:0 3px 10px #33200842}
+.sf3-way strong{display:block;color:#7fe3d4;font-weight:700}
+.sf3-way p{margin:2px 0 0}
+.sf3-way[hidden]{display:none}

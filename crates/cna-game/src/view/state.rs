@@ -107,6 +107,8 @@ pub const ENEMY_PIECE_REMOVES: &[&str] = &[
     "escorted",
     "breakdown_halves",
     "breakdown_checked",
+    "phase_cp",
+    "storm_cp",
     "flown",
     "shell",
     // The whole piece goes from the enemy's view while hidden (27.31).

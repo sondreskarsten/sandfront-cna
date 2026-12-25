@@ -186,6 +186,8 @@ pub fn step_cost(chart: &Terrain, mobility: Mobility, step: &Step) -> Result<Cp,
     }
 
     let mut cost = match mode {
+        // A road in rain is a track (29.56), here through clear ground.
+        Along::Track if to == Fill::Swamp && road => price(chart, "hex", "clear", motorised)?.halved(),
         Along::Road => price(chart, "hex", "road", motorised)?,
         // Swamp has no price of its own: it is entered by road or
         // railroad only (8.37), and the chart gives the railroad no rate
@@ -197,8 +199,7 @@ pub fn step_cost(chart: &Terrain, mobility: Mobility, step: &Step) -> Result<Cp,
     };
 
     // The hexside crossed. On a road every feature is ignored except an
-    // escarpment for vehicles (8.33), a flooded wadi (footnote 10) and a
-    // major river for foot units (footnote 11). On a track the crossing
+    // escarpment for vehicles (8.33) and a flooded wadi (footnote 10). On a track the crossing
     // cost is halved, except a vehicle going down an escarpment
     // (footnote 8).
     if let Some(hs) = step.hexside {
@@ -266,15 +267,14 @@ pub fn step_cost(chart: &Terrain, mobility: Mobility, step: &Step) -> Result<Cp,
                             "a river in a rainstorm is crossed by road or rail only",
                         ));
                     }
-                    // Footnote 11: by road or railroad a vehicle pays
-                    // nothing for the river; a foot unit pays the crossing.
-                    match (road_or_rail, motorised, mode) {
-                        (true, true, _) => continue,
-                        (true, false, _) => price(chart, "hexside", "major-river", false)?,
-                        (false, _, Along::Track) => {
+                    // Footnote 11 and 8.31: the crossing costs 8 without a
+                    // bridge, and a road or railroad is the bridge.
+                    match (road_or_rail, mode) {
+                        (true, _) => continue,
+                        (false, Along::Track) => {
                             price(chart, "hexside", "major-river", motorised)?.halved()
                         }
-                        (false, _, _) => price(chart, "hexside", "major-river", motorised)?,
+                        (false, _) => price(chart, "hexside", "major-river", motorised)?,
                     }
                 }
                 HexsideFeature::MinorRiver => {
@@ -546,9 +546,9 @@ mod tests {
         assert_eq!(mot("E3211", "E3312", Weather::Normal), Ok(Cp::HALF));
         // E2829|E2830: a major river with a railroad across it, delta on
         // both banks. A vehicle crosses free (footnote 11) and pays the
-        // delta hex; a foot unit pays the river on top of the hex.
+        // delta hex, and so does a foot unit (8.31).
         assert_eq!(mot("E2829", "E2830", Weather::Normal), Ok(Cp::whole(4)));
-        assert_eq!(foot("E2829", "E2830", Weather::Normal), Ok(Cp::whole(10)));
+        assert_eq!(foot("E2829", "E2830", Weather::Normal), Ok(Cp::whole(2)));
         // In a rainstorm the railroad still opens the river and the delta
         // to vehicles (29.5x).
         assert_eq!(mot("E2829", "E2830", Weather::Rainstorm), Ok(Cp::whole(4)));

@@ -12,7 +12,7 @@ All 37 Land Game switches are enabled in new games. The engine handles setup and
 
 The separate **Air Game (§§33–47) and Logistics Game (§§48–58) are absent when using the Land game setting**. Aircraft records do not create playable sorties. Abstract convoys and motorisation replace detailed transport. Water, stores, production charts and supply dumps are absent. Artillery with a vulnerability of 6 or more and emplaced guns can fire at a ship in their hex, and the *San Giorgio* at one in its hex or across a sea hexside (§30.35, §30.39). Escaped prisoners walk eight movement points towards friends in the truck convoy phase and lose 10% in a stage without water (§28.24). In combined campaigns they return as untrained infantry after four game-turns.
 
-One map difference is open. §63.75 speaks of four hexes next to Tobruk. The map used here has three land hexes there and shows C4907 as sea.
+Twelve coastal hexes that the source map lists as sea, though roads or tracks run through them, are land for the rules, and ships still pass there. One of them is C4907, the fourth hex next to Tobruk of §63.75. The other coast hexes still have to be read against the printed map.
 
 Other limits include morale training, bombardment of facilities and naval transport. The [engine notes](land/NOT_SIMULATED.md) describe each approximation.
 

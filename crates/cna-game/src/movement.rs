@@ -13,7 +13,7 @@ use crate::state::{GameState, Pending, Weather};
 use crate::zoc::Zoc;
 use cna_data::characteristics::{Mark, Rating};
 use cna_data::cp::Cp;
-use cna_data::map::HexId;
+use cna_data::map::{HexId, Terrain};
 use cna_data::scenario::{Side, Status};
 use cna_rules::movement::{Mobility, Step, Weather as StepWeather, step_cost};
 
@@ -77,10 +77,14 @@ fn pace(data: &Data, p: &Piece) -> Option<Rating> {
 }
 
 impl GameState {
-    /// The weather over a hex, for movement (29.4x, 29.5x).
-    pub(crate) fn weather_at(&self, hex: &HexId) -> StepWeather {
+    /// The weather over a hex (29.4x, 29.5x). A sandstorm spares the
+    /// delta and the sea (29.41, 29.46).
+    pub(crate) fn weather_at(&self, data: &Data, hex: &HexId) -> StepWeather {
         match &self.weather {
-            Weather::Sandstorm { sheets } if sheets.contains(&hex.sheet()) => {
+            Weather::Sandstorm { sheets }
+                if sheets.contains(&hex.sheet())
+                    && !data.map.hex(hex).is_some_and(|h| matches!(h.terrain, Terrain::Delta | Terrain::Sea)) =>
+            {
                 StepWeather::Sandstorm
             }
             Weather::Rainstorm { sheets } if sheets.contains(&hex.sheet()) => {
@@ -568,7 +572,7 @@ impl GameState {
             to: hex,
             hexside,
             climbs: hexside.is_some_and(|hs| hs.climbs(at, to)),
-            weather: self.weather_at(to),
+            weather: self.weather_at(data, to),
         };
         // A motorised piece goes round a road or track already full (9.33).
         let round = self.hexside_round(data, &mover.pieces, at, to);
@@ -902,8 +906,6 @@ impl GameState {
         let combat = pieces.iter().any(|id| self.is_combatant(&self.pieces[id]));
         let mut at = from.clone();
         let mut reaction = None;
-        let storm =
-            crate::breakdown::mostly_in_sandstorm(self, plan.steps.iter().map(|(h, c)| (h, *c)));
         let last = plan.steps.last().map(|(h, _)| h.clone());
         let mut announced_at = None;
         for (to, cost) in plan.steps {
@@ -915,7 +917,7 @@ impl GameState {
                     p.hidden = true;
                 }
             }
-            self.collect_breakdown(data, pieces, &at, &to);
+            self.collect_breakdown(data, pieces, &at, &to, cost);
             events.push(Event::Moved {
                 pieces: pieces.to_vec(),
                 from: at.clone(),
@@ -979,7 +981,7 @@ impl GameState {
         }
         // The stack stops, for good or for an answer: a breakdown check
         // (21.2x).
-        self.check_breakdown(data, pieces, storm, &from, &mut events);
+        self.check_breakdown(data, pieces, &from, &mut events);
         if at != from {
             self.moved.extend(pieces.iter().cloned());
             self.release_contact_around(data, &from, player);

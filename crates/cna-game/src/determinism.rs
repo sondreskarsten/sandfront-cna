@@ -48,7 +48,7 @@ mod tests {
                     to,
                     hexside,
                     climbs: hexside.is_some_and(|hs| hs.climbs(from, n)),
-                    weather: state.weather_at(n),
+                    weather: state.weather_at(data, n),
                 };
                 step_cost(&data.terrain, mobility, &step).is_ok()
             })

@@ -485,7 +485,7 @@ impl<'a> Run<'a> {
     pub fn storm(&self, h: &str) -> bool {
         let Some(sheets) = self.v.storm() else { return false };
         if battlefield(h) {
-            return sheets.iter().any(|s| *s == h[..1]);
+            return self.v.rain(h) || self.v.sand(h);
         }
         sheets.iter().any(|s| s == "E") && charts().off_map.iter().any(|r| r.name.starts_with(h))
     }

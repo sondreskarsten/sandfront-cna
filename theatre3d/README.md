@@ -62,7 +62,7 @@ Orders leave a still record on the map: an arrow for a move, a dotted one for ra
 
 A gold plate over a hex names the answer it waits for: an assault to resolve, a forced retreat and its length, a zone to declare or a reaction. **Key** lists every mark. In Panorama a line at the top repeats whose decision the game waits for, the newest log entries and any weather other than normal.
 
-Convoys on the sea lanes are not drawn; the game does not report their positions to the page. Online play hands the 3D view no report, so these additions appear in local play only.
+**Under way** shows what the acting side has travelling from one place to another over more than one stage: Axis coastal ships at sea, convoys sailing or planned on a lane, truck shipments in transit and replacements due. The game reports an origin, a destination and how far along each is, and nothing between, so nothing is placed between. A teal dashed arrow joins origin and destination where both are on the map; it says where from and where to and is not the route. A teal plate over the destination, and over the origin, gives progress in the game's own units. A panel lists every journey in words, also those with neither end on the map. The pipeline is drawn as a pale blue line through the hexes it is laid in. Online play hands the 3D view no report, so these additions appear in local play only.
 
 ### Air and naval resources
 
@@ -155,6 +155,7 @@ node theatre3d/service-examples.mjs theatre3d
 python theatre3d/test-services.py
 python theatre3d/test-service-controls.py
 node theatre3d/test-field-state.mjs
+node theatre3d/test-journeys.mjs
 python theatre3d/test-field-view.py
 node theatre3d/test-unit-reader.mjs
 node theatre3d/test-unit-state.mjs

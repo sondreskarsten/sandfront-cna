@@ -100,7 +100,7 @@ impl GameState {
             to,
             hexside,
             climbs: hexside.is_some_and(|hs| hs.climbs(src, hex)),
-            weather: self.weather_at(hex),
+            weather: self.weather_at(data, hex),
         };
         pieces
             .iter()

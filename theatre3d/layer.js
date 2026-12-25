@@ -6,11 +6,12 @@ import {openScene} from './scene.js'
 import {inspect} from './inspect.js'
 import {traceFrom,clearTrace,ordering} from './field-overlay.js'
 import * as FS from './field-state.js'
+import {journeys,describe} from './journeys.js'
 
 
 // This script is mounted beside the existing SVG. All input still goes to
 // Sandfront. It neither reads the save nor calls any simulation interface.
-let attached=null,on=true,pitch=49,figures=true,perspective=true,grid=false,frontLine=false,keyOpen=false
+let attached=null,on=true,pitch=49,figures=true,perspective=true,grid=false,frontLine=false,keyOpen=false,transitOn=true
 // The page hands over the events of the order it has just applied, the
 // same list its log prints. They join the still record of the side's orders.
 globalThis.sandfrontEvents=result=>{
@@ -33,6 +34,7 @@ const keyRows=[
   ['Arrows','Orders of this operations stage, the newest strongest: move, rail (dotted), retreat (dashed), fire and assault (red).'],
   ['−n','Strength points lost in the hex. A ring with a bar: a unit is gone.'],
   ['Stacks','Fuel, ammunition, stores and water in a dump: none, some, much, plenty.'],
+  ['Under way','Teal plate over a destination: a ship, convoy, truck shipment or arrival on its way there. A teal dashed arrow joins origin and destination and is not the route. Pale blue line: pipeline.'],
   ['Works','Sandbag ring: fortification. Wire and posts with a pennant: minefield of that army. Wire pen: prisoners. Broken track: rail cut.']
 ]
 function weatherLine(w){
@@ -51,11 +53,12 @@ function attach(svg){
     <button data-testid="sf3-camera" aria-label="Perspective" title="Switch between perspective and overhead views" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 19 8 7l4 7 4-10 6 15zM6 11l2 1 1-1M14 9l2 1 2-1"/></svg><span>Perspective</span></button>
     <button data-testid="sf3-grid" aria-label="Hex grid" title="Show or hide hex boundaries" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m12 2 8.65 5v10L12 22l-8.65-5V7z"/></svg><span>Grid</span></button>
     <button data-testid="sf3-front" aria-label="Front line" title="Show declared zones of control and the line between the armies" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 18c3-5 5 2 8-3s5 1 10-6M5 6v6M5 6l5 2-5 2"/></svg><span>Front</span></button>
+    <button data-testid="sf3-transit" aria-label="Under way" title="Show what is under way: ships, convoys, truck shipments, arrivals and the pipeline" aria-pressed="true">Under way</button>
     <button data-testid="sf3-key" aria-label="Key" title="Explain the marks on the map" aria-pressed="false">Key</button>
     <button data-testid="sf3-inspect" title="Inspect top formation" hidden>Inspect ↗</button>
     <button data-testid="sf3-atlas" title="Compare campaign and geographic maps">Atlas</button>
     <span role="status" hidden></span>`
-  const [toggle,angle,style,camera,hexes,lines,legend,study,full]=el.querySelectorAll('button'),info=el.querySelector('[role=status]')
+  const [toggle,angle,style,camera,hexes,lines,routes,legend,study,full]=el.querySelectorAll('button'),info=el.querySelector('[role=status]')
   const make=name=>{const e=document.createElement('canvas');e.setAttribute('aria-hidden','true');e.className='sf3-'+name;board.insertBefore(e,svg);return e}
   const canvas=make('surface'),tags=make('tags')
   board.append(el)
@@ -141,6 +144,20 @@ function attach(svg){
   key.className='sf3-key';key.dataset.testid='sf3-key-panel';key.hidden=true
   key.innerHTML=keyRows.map(([mark,text])=>'<p><b>'+mark+'</b><span>'+text+'</span></p>').join('')
   board.append(key)
+  // Every journey in words, also those with neither end on the map.
+  const way=document.createElement('div')
+  way.className='sf3-way';way.dataset.testid='sf3-way';way.hidden=true
+  board.append(way)
+  function underWay(){
+    if(way.dataset.rev===String(journeys.rev))return
+    way.dataset.rev=String(journeys.rev)
+    way.replaceChildren()
+    if(!journeys.list.length)return
+    const title=document.createElement('strong');title.textContent='Under way · '+journeys.list.length
+    way.append(title)
+    for(const j of journeys.list.slice(0,8)){const p=document.createElement('p');p.textContent=describe(j);way.append(p)}
+    if(journeys.list.length>8){const p=document.createElement('p');p.textContent='and '+(journeys.list.length-8)+' more';way.append(p)}
+  }
   function report(){
     const side=layout.querySelector('aside.side')
     const head=side?.querySelector('.sf-guide h2, .panel h2')?.textContent?.trim()||''
@@ -179,6 +196,7 @@ function attach(svg){
   hexes.onclick=()=>{grid=!grid;show(true)}
   lines.onclick=()=>{frontLine=!frontLine;schedule()}
   legend.onclick=()=>{keyOpen=!keyOpen;show(true)}
+  routes.onclick=()=>{transitOn=!transitOn;schedule()}
   study.onclick=()=>{if(selected&&inspect)inspect(dock.unit||selected)}
   function fail(message){
     unavailable=true;on=false;toggle.disabled=true;info.textContent=message;info.hidden=false
@@ -199,6 +217,8 @@ function attach(svg){
     camera.setAttribute('aria-pressed',String(perspective))
     hexes.setAttribute('aria-pressed',String(grid))
     lines.setAttribute('aria-pressed',String(frontLine))
+    routes.setAttribute('aria-pressed',String(transitOn));routes.hidden=!active
+    way.hidden=!active||!transitOn||!!service.active||!way.childElementCount
     legend.setAttribute('aria-pressed',String(keyOpen));legend.hidden=!active;key.hidden=!active||!keyOpen
     brief.hidden=!active||!layout.classList.contains('sf3-expanded')||!brief.textContent
     angle.hidden=style.hidden=camera.hidden=hexes.hidden=lines.hidden=!active;study.hidden=!active||!selected||!inspect
@@ -219,7 +239,8 @@ function attach(svg){
     try{
       scene??=openScene(board,svg,canvas,tags)
       report()
-      selected=scene.draw(pitch,figures,perspective,dock,service,frontLine)
+      underWay()
+      selected=scene.draw(pitch,figures,perspective,dock,service,frontLine,transitOn)
       show(true)
     }catch(e){console.warn('Sandfront 3D view',e);fail('3D unavailable · using map')}
   }
@@ -234,7 +255,7 @@ function attach(svg){
   const size=new ResizeObserver(schedule);size.observe(svg)
   document.fonts.ready.then(schedule)
   schedule()
-  return {svg,close(){service.close();dock.close();document.removeEventListener('sf3-unit-report',invalidate);document.removeEventListener('sf3-trace',schedule);brief.remove();key.remove();document.removeEventListener('keydown',restore);expand(false);focus.remove();cancelAnimationFrame(frame);ob.disconnect();size.disconnect();dialog?.close();removeInset();regional.dispose();detail.dispose();scene?.dispose();el.remove();tags.remove();canvas.remove()}}
+  return {svg,close(){service.close();dock.close();document.removeEventListener('sf3-unit-report',invalidate);document.removeEventListener('sf3-trace',schedule);brief.remove();key.remove();way.remove();document.removeEventListener('keydown',restore);expand(false);focus.remove();cancelAnimationFrame(frame);ob.disconnect();size.disconnect();dialog?.close();removeInset();regional.dispose();detail.dispose();scene?.dispose();el.remove();tags.remove();canvas.remove()}}
 }
 function watch(){
   if(attached?.svg.isConnected)return

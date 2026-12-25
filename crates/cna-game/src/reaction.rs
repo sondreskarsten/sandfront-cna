@@ -172,10 +172,8 @@ impl GameState {
             self.pay_break_off(pieces, true, &mut events);
         }
         let mut at = from.clone();
-        let storm =
-            crate::breakdown::mostly_in_sandstorm(self, plan.steps.iter().map(|(h, c)| (h, *c)));
         for (to, cost) in &plan.steps {
-            self.collect_breakdown(data, pieces, &at, to);
+            self.collect_breakdown(data, pieces, &at, to, *cost);
             self.capture_wrecks(data, pieces, to, &mut events);
             self.mine_rolls(data, pieces, to, &mut events);
             if let Some(side) = pieces.first().map(|id| self.pieces[id].side) {
@@ -196,7 +194,7 @@ impl GameState {
             at = to.clone();
         }
         // It stops: a breakdown check (21.2x).
-        self.check_breakdown(data, pieces, storm, &from, &mut events);
+        self.check_breakdown(data, pieces, &from, &mut events);
         // Its new hex is a possible ZOC source the phasing player has not
         // been told about.
         self.zoc.remove(&at);

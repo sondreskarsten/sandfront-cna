@@ -155,7 +155,7 @@ export function openScene(board,svg,canvas,labels){
   }
   const ink=labels.getContext('2d')
   let all=[]
-  function draw(angle,figures,perspective,dock,service,showFront){
+  function draw(angle,figures,perspective,dock,service,showFront,showTransit){
     // Camera and the original interactive SVG share the same ground-plane
     // projection. Only the presentation changes. Never derive the next
     // camera from a CSS-transformed bounding box.
@@ -356,12 +356,13 @@ export function openScene(board,svg,canvas,labels){
       if(scale<=0||scale>6)return null
       return {x:width/2+(X-cx)*r*scale,y:height/2+(Z-cz)*r*scale*(perspective?s:1)}
     }
-    const ink2=service.active?null:fieldOverlay(ink,cells,project,point,{showFront,width,height})
+    const ink2=service.active?null:fieldOverlay(ink,cells,project,point,{showFront,showTransit,width,height})
     canvas.dataset.works=String(works);canvas.dataset.stocks=String(stocks)
     canvas.dataset.front=ink2?ink2.zones+','+ink2.lines:''
     canvas.dataset.trace=ink2?String(ink2.marks):''
     canvas.dataset.waits=ink2?String(ink2.waits):''
     canvas.dataset.record=ink2?String(ink2.record):''
+    canvas.dataset.journeys=ink2?ink2.under.links+','+ink2.under.plates+','+ink2.under.pipes:''
     service.draw(project,width,height)
     const selectedPort=service.active?.kind!=='air'?service.active?.hex:null
     fieldBanners(ink,service.active?[]:all,project,{serviceBounds,selectedPort,figures,perspective,width,height,left,top,board,far:svg.classList.contains('far')})

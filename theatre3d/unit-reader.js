@@ -3,6 +3,7 @@ import {navalReader} from './naval-reader.js'
 import {unitStates} from './unit-state.js'
 import {readField,armOf} from './field-state.js'
 import {viewed} from './field-overlay.js'
+import {readJourneys} from './journeys.js'
 
 export const channels=['fuel','water','ammo','readiness']
 const ordinal={full:1,low:.5,empty:0,unknown:null,na:false}
@@ -20,10 +21,11 @@ export let revision=0
 // Only the local UI's active-side presentation enters the art layer. No
 // deserialization of saves or inference about an opposing supply chain.
 export let services={air:[],navy:[]}
-globalThis.sandfrontUnitView=(view,report,coastal)=>{ 
+globalThis.sandfrontUnitView=(view,report,coastal,under)=>{ 
   services={air:[],navy:[]}
   const next=new Map()
   try{viewed(view)}catch(error){console.warn('Order record unavailable',error)}
+  try{readJourneys(view?.to_act&&!view.over?under?.():null)}catch(error){readJourneys(null);console.warn('Journeys unavailable',error)}
   try{readField(view)}catch(error){readField(null);console.warn('Field state unavailable',error)}
   try{
     if(view.to_act&&!view.over&&view.combined&&view.field){

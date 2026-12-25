@@ -67,10 +67,10 @@
       "of": "C4807",
       "hexes": 1
      },
-     "constraint": "every land hex next to Tobruk (C4707, C4708, C4806)"
+     "constraint": "every land hex next to Tobruk (C4707, C4708, C4806, C4907)"
     },
     "level": 2,
-    "count": 3
+    "count": 4
    }
   ],
   "roads_built": [

@@ -256,7 +256,7 @@ impl GameState {
         let mut out = Vec::new();
         for p in self.pieces.values().filter(|p| p.side == player) {
             let Some(hex) = p.hex() else { continue };
-            if self.weather_at(hex) != StepWeather::Normal {
+            if self.weather_at(data, hex) != StepWeather::Normal {
                 continue;
             }
             let sent = self
@@ -277,7 +277,7 @@ impl GameState {
                 .into_iter()
                 .filter(|h| self.holder(h) == Some(player.other()))
                 .filter(|h| !self.stage_record.barraged.contains(h))
-                .filter(|h| self.weather_at(h) == StepWeather::Normal)
+                .filter(|h| self.weather_at(data, h) == StepWeather::Normal)
                 .filter(|h| left_at(h) > 0)
                 .filter(|h| self.patrol_path(data, player, hex, h))
                 .collect::<BTreeSet<_>>()
@@ -310,7 +310,7 @@ impl GameState {
             .filter(|p| p.side == side.other() && p.kind.holds_ground())
             .filter_map(|p| p.hex().cloned())
             .filter(|h| !self.stage_record.barraged.contains(h))
-            .filter(|h| self.weather_at(h) == StepWeather::Normal)
+            .filter(|h| self.weather_at(data, h) == StepWeather::Normal)
             .collect();
         if targets.is_empty() {
             return false;
@@ -320,7 +320,7 @@ impl GameState {
             .values()
             .filter(|p| p.side == side && self.patrol_points(data, p) > 0)
             .filter_map(|p| p.hex().cloned())
-            .filter(|h| self.weather_at(h) == StepWeather::Normal)
+            .filter(|h| self.weather_at(data, h) == StepWeather::Normal)
             .collect();
         sources.iter().any(|s| {
             data.map
@@ -445,7 +445,7 @@ impl GameState {
                     format!("at most {PER_HEX} patrol points leave {hex}"),
                 ));
             }
-            if self.weather_at(hex) != StepWeather::Normal {
+            if self.weather_at(data, hex) != StepWeather::Normal {
                 return Err(bad(
                     "16.17",
                     format!("no patrol starts in a storm at {hex}"),
@@ -468,7 +468,7 @@ impl GameState {
         if self.holder(target) != Some(player.other()) {
             return Err(bad("16.22", format!("{target} holds no enemy unit")));
         }
-        if self.weather_at(target) != StepWeather::Normal {
+        if self.weather_at(data, target) != StepWeather::Normal {
             return Err(bad(
                 "16.17",
                 format!("no patrol enters a storm at {target}"),

@@ -1,6 +1,7 @@
 //! What each air window does when it opens and closes (§§38, 42.35, 44).
 use super::*;
 use crate::record::num;
+use indexmap::IndexMap;
 
 impl<'a> Run<'a> {
     /// §38. Service, refit, fuel and bombs at each field.
@@ -184,6 +185,7 @@ impl<'a> Run<'a> {
                 q.pilots.push(x.pilot);
             }
         }
+        let mut sandy: IndexMap<String, Vec<usize>> = IndexMap::new();
         for i in 0..a.squadrons.len() {
             let q = &air.wing(side).squadrons[i];
             if q.qty == 0. || !battlefield(&q.base) {
@@ -193,8 +195,20 @@ impl<'a> Run<'a> {
             if !self.troops(side.other(), &h).is_empty() {
                 self.occupy(air, side, &h);
             } else if self.v.sand(&h) {
-                let q = &mut air.wing_mut(side).squadrons[i];
-                q.ready -= (q.ready / 5.).ceil();
+                sandy.entry(h).or_default().push(i);
+            }
+        }
+        // §38.37: a fifth of all the refitted planes in the hex, rounded up once.
+        for list in sandy.values() {
+            let all = &mut air.wing_mut(side).squadrons;
+            let mut owed = (list.iter().fold(0., |n, &i| n + all[i].ready) / 5.).ceil();
+            while owed > 0. {
+                for &i in list {
+                    if owed > 0. && all[i].ready > 0. {
+                        all[i].ready -= 1.;
+                        owed -= 1.;
+                    }
+                }
             }
         }
         Ok(())
