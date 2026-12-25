@@ -4,21 +4,43 @@ import {boardFacts} from './board-facts.js'
 import {atlas,fitMap,reliefInset} from './atlas.js'
 import {openScene} from './scene.js'
 import {inspect} from './inspect.js'
-import {traceFrom,clearTrace} from './field-overlay.js'
+import {traceFrom,clearTrace,ordering} from './field-overlay.js'
+import * as FS from './field-state.js'
 
 
 // This script is mounted beside the existing SVG. All input still goes to
 // Sandfront. It neither reads the save nor calls any simulation interface.
-let attached=null,on=true,pitch=49,figures=true,perspective=true,grid=false,frontLine=false
+let attached=null,on=true,pitch=49,figures=true,perspective=true,grid=false,frontLine=false,keyOpen=false
 // The page hands over the events of the order it has just applied, the
-// same list its log prints. They draw one still trace and are then dropped.
+// same list its log prints. They join the still record of the side's orders.
 globalThis.sandfrontEvents=result=>{
   try{
-    if(Array.isArray(result?.ok)&&result.ok.length)traceFrom(result.ok)
+    ordering()
+    if(Array.isArray(result?.ok))traceFrom(result.ok)
     document.dispatchEvent(new Event('sf3-trace'))
   }catch(error){clearTrace();console.warn('Order trace unavailable',error)}
 }
 
+// What each mark on the ground and under a banner stands for.
+const keyRows=[
+  ['▮▮▮','Strength of the stack in three steps. No bar: the view withholds a strength.'],
+  ['E C P R','Engaged, in contact, pinned, in reserve.'],
+  ['coh · mor','Lowest cohesion and morale in the stack, when below zero.'],
+  ['!','On the supply seal: a store has run out.'],
+  ['Gold plate','The hex waits for an answer: assault, retreat, zone or reaction.'],
+  ['Dashed hex','Zone of control, in the colour of the army that exerts it (Front).'],
+  ['Pale dashes','Where the two armies face each other (Front).'],
+  ['Arrows','Orders of this operations stage, the newest strongest: move, rail (dotted), retreat (dashed), fire and assault (red).'],
+  ['−n','Strength points lost in the hex. A ring with a bar: a unit is gone.'],
+  ['Stacks','Fuel, ammunition, stores and water in a dump: none, some, much, plenty.'],
+  ['Works','Sandbag ring: fortification. Wire and posts with a pennant: minefield of that army. Wire pen: prisoners. Broken track: rail cut.']
+]
+function weatherLine(w){
+  if(!w||w==='normal')return ''
+  if(typeof w==='string')return 'Weather: '+w
+  const [kind,at]=Object.entries(w)[0]||[]
+  return kind?'Weather: '+kind+(at?.sheets?.length?' on map '+at.sheets.join(', '):''):''
+}
 function attach(svg){
   const board=svg.parentElement,el=document.createElement('div')
   el.className='sf3-tools'
@@ -29,10 +51,11 @@ function attach(svg){
     <button data-testid="sf3-camera" aria-label="Perspective" title="Switch between perspective and overhead views" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 19 8 7l4 7 4-10 6 15zM6 11l2 1 1-1M14 9l2 1 2-1"/></svg><span>Perspective</span></button>
     <button data-testid="sf3-grid" aria-label="Hex grid" title="Show or hide hex boundaries" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m12 2 8.65 5v10L12 22l-8.65-5V7z"/></svg><span>Grid</span></button>
     <button data-testid="sf3-front" aria-label="Front line" title="Show declared zones of control and the line between the armies" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 18c3-5 5 2 8-3s5 1 10-6M5 6v6M5 6l5 2-5 2"/></svg><span>Front</span></button>
+    <button data-testid="sf3-key" aria-label="Key" title="Explain the marks on the map" aria-pressed="false">Key</button>
     <button data-testid="sf3-inspect" title="Inspect top formation" hidden>Inspect ↗</button>
     <button data-testid="sf3-atlas" title="Compare campaign and geographic maps">Atlas</button>
     <span role="status" hidden></span>`
-  const [toggle,angle,style,camera,hexes,lines,study,full]=el.querySelectorAll('button'),info=el.querySelector('[role=status]')
+  const [toggle,angle,style,camera,hexes,lines,legend,study,full]=el.querySelectorAll('button'),info=el.querySelector('[role=status]')
   const make=name=>{const e=document.createElement('canvas');e.setAttribute('aria-hidden','true');e.className='sf3-'+name;board.insertBefore(e,svg);return e}
   const canvas=make('surface'),tags=make('tags')
   board.append(el)
@@ -114,11 +137,17 @@ function attach(svg){
   const brief=document.createElement('div')
   brief.className='sf3-brief';brief.dataset.testid='sf3-brief';brief.setAttribute('role','status');brief.hidden=true
   board.append(brief)
+  const key=document.createElement('div')
+  key.className='sf3-key';key.dataset.testid='sf3-key-panel';key.hidden=true
+  key.innerHTML=keyRows.map(([mark,text])=>'<p><b>'+mark+'</b><span>'+text+'</span></p>').join('')
+  board.append(key)
   function report(){
     const side=layout.querySelector('aside.side')
     const head=side?.querySelector('.sf-guide h2, .panel h2')?.textContent?.trim()||''
     const who=side?.querySelector('.sf-guide-title small')?.textContent?.trim()||''
     const lines=[...(side?.querySelectorAll('[data-testid=log-entries] li:not(.empty)')||[])].slice(-3).map(li=>li.textContent.trim())
+    const sky=weatherLine(FS.field.weather)
+    if(sky)lines.push(sky)
     const key=who+'|'+head+'|'+lines.join('|')
     if(brief.dataset.key===key)return
     brief.dataset.key=key
@@ -149,6 +178,7 @@ function attach(svg){
   camera.onclick=()=>{perspective=!perspective;schedule()}
   hexes.onclick=()=>{grid=!grid;show(true)}
   lines.onclick=()=>{frontLine=!frontLine;schedule()}
+  legend.onclick=()=>{keyOpen=!keyOpen;show(true)}
   study.onclick=()=>{if(selected&&inspect)inspect(dock.unit||selected)}
   function fail(message){
     unavailable=true;on=false;toggle.disabled=true;info.textContent=message;info.hidden=false
@@ -169,6 +199,7 @@ function attach(svg){
     camera.setAttribute('aria-pressed',String(perspective))
     hexes.setAttribute('aria-pressed',String(grid))
     lines.setAttribute('aria-pressed',String(frontLine))
+    legend.setAttribute('aria-pressed',String(keyOpen));legend.hidden=!active;key.hidden=!active||!keyOpen
     brief.hidden=!active||!layout.classList.contains('sf3-expanded')||!brief.textContent
     angle.hidden=style.hidden=camera.hidden=hexes.hidden=lines.hidden=!active;study.hidden=!active||!selected||!inspect
     angle.textContent=pitch+'°'
@@ -194,13 +225,16 @@ function attach(svg){
   }
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();fail('3D interrupted · using map')})
   canvas.addEventListener('webglcontextrestored',()=>{unavailable=false;toggle.disabled=false;schedule()})
-  const ob=new MutationObserver(schedule)
+  // Hiding a badge under its model changes that badge's class and nothing
+  // the next frame would draw differently.
+  const own=r=>r.type==='attributes'&&r.attributeName==='class'&&!!r.target.querySelector?.(':scope > circle[r="5.1"]')
+  const ob=new MutationObserver(records=>{if(!records.every(own))schedule()})
   ob.observe(svg,{attributes:true,attributeFilter:['viewBox','data-scale','class']})
   ob.observe(svg.querySelector('.overlays'),{childList:true,subtree:true,characterData:true,attributes:true})
   const size=new ResizeObserver(schedule);size.observe(svg)
   document.fonts.ready.then(schedule)
   schedule()
-  return {svg,close(){service.close();dock.close();document.removeEventListener('sf3-unit-report',invalidate);document.removeEventListener('sf3-trace',schedule);brief.remove();document.removeEventListener('keydown',restore);expand(false);focus.remove();cancelAnimationFrame(frame);ob.disconnect();size.disconnect();dialog?.close();removeInset();regional.dispose();detail.dispose();scene?.dispose();el.remove();tags.remove();canvas.remove()}}
+  return {svg,close(){service.close();dock.close();document.removeEventListener('sf3-unit-report',invalidate);document.removeEventListener('sf3-trace',schedule);brief.remove();key.remove();document.removeEventListener('keydown',restore);expand(false);focus.remove();cancelAnimationFrame(frame);ob.disconnect();size.disconnect();dialog?.close();removeInset();regional.dispose();detail.dispose();scene?.dispose();el.remove();tags.remove();canvas.remove()}}
 }
 function watch(){
   if(attached?.svg.isConnected)return
