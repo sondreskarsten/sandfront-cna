@@ -118,7 +118,8 @@ impl GameState {
         true
     }
 
-    /// Records `points` lost by `id`, and its elimination at zero.
+    /// Records `points` lost by `id`, and its elimination at zero. An HQ
+    /// that loses its last gun stays as a non-combat HQ (3.34).
     pub(crate) fn note_losses(&mut self, id: &PieceId, points: u32, events: &mut Vec<Event>) {
         self.note_losses_with(id, points, 0, events);
     }
@@ -141,7 +142,20 @@ impl GameState {
             toe: piece.toe,
             motorisation,
         });
-        if piece.toe == 0 {
+        if piece.toe == 0 && piece.kind != PieceKind::Hq {
+            piece.location = Location::Eliminated;
+            events.push(Event::Eliminated { piece: id.clone() });
+            self.release_attached(id);
+        }
+    }
+
+    /// Takes a surrendered unit off the map with all its points, an HQ
+    /// included (15.88, 3.36).
+    pub(crate) fn surrender(&mut self, id: &PieceId, events: &mut Vec<Event>) {
+        let toe = self.pieces[id].toe;
+        self.take_loss(id, toe, events);
+        let piece = self.pieces.get_mut(id).expect("a piece");
+        if piece.location != Location::Eliminated {
             piece.location = Location::Eliminated;
             events.push(Event::Eliminated { piece: id.clone() });
             self.release_attached(id);
@@ -306,6 +320,40 @@ mod tests {
     use crate::order::Order;
     use crate::piece::Location;
     use crate::state::Modules;
+
+    /// 3.34: an HQ that loses its last gun stays on the map; a combat
+    /// unit at zero does not. The HQ's guns may stand forward.
+    #[test]
+    fn an_hq_outlives_its_guns_3_34() {
+        let data = Data::load("grazianis-offensive").unwrap();
+        let mut state = GameState::with_modules(&data, 5, Modules::default()).unwrap();
+        crate::state::test_support::auto_place(&data, &mut state);
+        let armed = |kind| {
+            state
+                .pieces
+                .values()
+                .find(|p| {
+                    p.side == Side::Axis
+                        && p.kind == kind
+                        && p.toe > 0
+                        && p.hex().is_some()
+                        && state.is_gun_unit(&data, p)
+                })
+                .unwrap()
+                .id
+                .clone()
+        };
+        let (hq, battery) = (armed(PieceKind::Hq), armed(PieceKind::Combat));
+        assert!(state.may_stand_forward(&data, Side::Axis, &hq).is_ok());
+        for id in [&hq, &battery] {
+            let p = state.pieces.get_mut(id).unwrap();
+            let toe = p.toe;
+            p.toe = 0;
+            state.note_losses(id, toe, &mut Vec::new());
+        }
+        assert!(state.pieces[&hq].hex().is_some());
+        assert_eq!(state.pieces[&battery].location, Location::Eliminated);
+    }
 
     /// 1 RTR's A9 cruisers at C4021 absorbing 9 damage by protection.
     fn shoot_1_rtr(modules: Modules) -> (GameState, Vec<Event>, u32) {

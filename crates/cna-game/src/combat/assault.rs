@@ -992,8 +992,7 @@ impl GameState {
             let prisoners = self.prisoner_points(data, &surrendering);
             let spoils = self.spoils(data, &surrendering);
             for id in &surrendering {
-                let toe = self.pieces[id].toe;
-                self.take_loss(id, toe, &mut events);
+                self.surrender(id, &mut events);
             }
             events.push(Event::Surrendered {
                 pieces: surrendering,
@@ -1029,8 +1028,7 @@ impl GameState {
             let prisoners = self.prisoner_points(data, &all);
             let spoils = self.spoils(data, &all);
             for id in &all {
-                let toe = self.pieces[id].toe;
-                self.take_loss(id, toe, &mut events);
+                self.surrender(id, &mut events);
             }
             events.push(Event::Surrendered { pieces: all });
             self.capture_prisoners(data, phasing, &captor_hex, prisoners, &mut events);
@@ -2398,9 +2396,8 @@ mod tests {
         assert_eq!(state.pieces[&all[0]].cp_spent, Cp::whole(3));
         // The attacker still pays for an assault.
         assert_eq!(state.pieces[&pid("unit:cw:1-krrc")].cp_spent, Cp::whole(5));
-        // One hex away from C4020 is two from C4021: one short, 10 % of
-        // 40 raw = 4 raw of defence (four TOE points at 1 a point), the
-        // R-012 buy-out.
+        // One hex moved of three: two short, 20 % of 40 raw = 8 raw of
+        // defence (eight TOE points at 1 a point), the R-012 buy-out.
         let away = data
             .map
             .neighbours(&hex("C4020"))
@@ -2422,10 +2419,10 @@ mod tests {
             .unwrap();
         assert!(events.contains(&Event::RetreatBoughtOut {
             pieces: all.clone(),
-            short: 1,
+            short: 2,
         }));
         let after: u32 = all.iter().map(|id| state.pieces[id].toe).sum();
-        assert_eq!(before - after, 4);
+        assert_eq!(before - after, 8);
         assert!(
             all.iter()
                 .filter(|id| state.pieces[*id].toe > 0)

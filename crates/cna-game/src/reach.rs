@@ -404,11 +404,7 @@ impl GameState {
                 || (reason != RetreatReason::MustAttack
                     && may_buy_out(&self.ruleset, self.retreat_path_exists(data, &from, side)));
             reaches.retain_mut(|r| {
-                let reached = from_hexes
-                    .iter()
-                    .map(|f| Self::distance(data, f, &r.hex, hexes))
-                    .min()
-                    .unwrap_or(hexes);
+                let reached = Self::retreated(data, &from_hexes, &from, &r.hex, hexes, reason);
                 r.short = hexes.saturating_sub(reached);
                 r.short == 0 || buy_out
             });

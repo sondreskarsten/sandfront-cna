@@ -269,6 +269,14 @@ function bind(Native,map){
       }
     }
     if(!item&&v.clock.segment==='movement')result.raids=this.raids()
+    if(!item&&(v.patrol_options||v.dummy_tank_options)){
+      const ctx=this.ctx({side:v.to_act}),l=mod('logistics')
+      if(v.patrol_options)result.patrol_options=v.patrol_options.flatMap(p=>{
+        const points=Math.min(p.points,l.available(ctx,p.hex,'ammo',[p.piece]),Math.floor(l.available(ctx,p.hex,'fuel',[p.piece])/2))
+        return points>0?[{...p,points}]:[]
+      })
+      if(v.dummy_tank_options)result.dummy_tank_options=v.dummy_tank_options.filter(h=>l.available(ctx,h,'stores')>=10)
+    }
     const side=result.to_act
     if(side){
       const s=this.state,log=s.logistics[side]
@@ -438,6 +446,13 @@ function bind(Native,map){
     }
     if(this.state.ready&&mod('logistics').repairAllowed?.(this.ctx({side}),order)===false)
       return bad('Repairs require supplies at the site.','22.0')
+    if(this.state.ready){
+      const unpaid=this.unpaid(this.ctx({side}),order)
+      if(unpaid){
+        const result=parse(this.raw.preview(side,raw))
+        return result.illegal?json(result):unpaid
+      }
+    }
     if(order?.build&&this.state.ready){
       const copy=this.fork()
       try{
@@ -446,6 +461,33 @@ function bind(Native,map){
       }finally{copy.free()}
     }
     return this.raw.preview(side,raw)
+  }
+  fieldBills(order){
+    if(order?.['place-dummy-tank'])return [{hex:order['place-dummy-tank'].hex,stores:10,ids:[],rule:'16.42'}]
+    const bills=new Map()
+    for(const [id,points] of order?.patrol?.sources||[]){
+      const hex=at(this.board.pieces[id])
+      if(!hex)continue
+      const bill=bills.get(hex)||{hex,ammo:0,fuel:0,ids:[],rule:'16.16'}
+      bill.ammo+=points;bill.fuel+=2*points;bill.ids.push(id)
+      bills.set(hex,bill)
+    }
+    return [...bills.values()]
+  }
+  unpaid(ctx,order){
+    const l=mod('logistics')
+    for(const {hex,ids,rule,...cost} of this.fieldBills(order))
+      for(const [key,n] of Object.entries(cost)){
+        const have=l.available(ctx,hex,key,ids)
+        if(have<n)return bad(hex+' needs '+n+' '+key+' and has '+have+'.',rule)
+      }
+  }
+  payField(ctx,bills){
+    const l=mod('logistics')
+    for(const {hex,ids,rule,...cost} of bills){
+      for(const [key,n] of Object.entries(cost))l.consume(ctx,hex,key,n,ids)
+      ctx.emit(hex+' · '+(rule==='16.42'?cost.stores+' stores for a dummy tank formation':cost.ammo+' ammo and '+cost.fuel+' fuel for a patrol')+' (§'+rule+').')
+    }
   }
   payFire(ctx,order){
     const isBarrage=!!order?.barrage, key=isBarrage?'barrage':'assign-forces', sub=isBarrage?'fires':'assignments'
@@ -543,9 +585,16 @@ function bind(Native,map){
       }else{
         const before=this.board,ctx=this.ctx({side})
         if(mod('logistics').repairAllowed?.(ctx,order)===false)return bad('Repairs require supplies at the site.','22.0')
+        const bills=this.fieldBills(order)
         const result=parse(this.raw.apply(side,raw))
         if(!result.ok)return json(result)
+        const unpaid=this.unpaid(ctx,order)
+        if(unpaid){
+          this.raw.free();this.raw=snapshot;snapshot=null
+          return unpaid
+        }
         this._view=null
+        this.payField(ctx,bills)
         mod('logistics').chargeRepair?.(ctx,order,result.ok)
         if(order?.build)mod('works').build(ctx,order.build)
         this.payFire(ctx,order)

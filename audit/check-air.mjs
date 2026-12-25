@@ -188,7 +188,9 @@ test('P9 Actual Aresca and CV33 eligibility, a 4/4/6 patrol, disclosure, stock a
     assert.deepEqual([p.survival_die,p.recon_die,p.objective_die],[4,4,6])
     assert.deepEqual([p.captured,p.killed,p.objective_killed],[0,0,1])
     assert.deepEqual(p.described,[{piece:'unit:cw:1-krrc',toe:6}])
-    assert.equal(JSON.stringify(g.state.logistics),stocks)
+    const total=(l,k)=>[...Object.values(l.dumps),...Object.values(l.units),...l.trucks.map(t=>t.cargo)].reduce((n,x)=>n+(x[k]||0),0)
+    const was=JSON.parse(stocks).axis,is=g.state.logistics.axis
+    assert.deepEqual(['ammo','fuel','stores','water'].map(k=>total(was,k)-total(is,k)),[1,2,0,0])
   })
   run(s,(_,apply)=>{
     const p=apply(patrol(scout,['unit:cw:1-krrc'])).ok.find(e=>e.patrolled).patrolled
@@ -196,13 +198,14 @@ test('P9 Actual Aresca and CV33 eligibility, a 4/4/6 patrol, disclosure, stock a
     assert.notEqual(p.described[0].piece,'unit:cw:1-krrc')
   })
 })
-test('P10 Three dummy formations with no stores debit and a fourth refused',()=>{
+test('P10 Three dummy formations cost ten stores each and a fourth is refused',()=>{
   run(scene('organisation','cw'),(g,apply)=>{
-    const before=JSON.stringify(g.state.logistics)
+    const dumps=g.state.logistics.cw.dumps,hexes=['C3922','C3020','C3721','C3520']
+    for(const h of hexes)(dumps[h]??={ammo:0,fuel:0,stores:0,water:0}).stores=25
     const place=hex=>apply({'place-dummy-tank':{hex}})
     for(const h of ['C3922','C3020','C3721'])assert.ok(place(h).ok)
     assert.equal(place('C3520').illegal.case,'16.43')
-    assert.equal(JSON.stringify(g.state.logistics),before)
+    assert.deepEqual(hexes.map(h=>g.state.logistics.cw.dumps[h].stores),[15,15,15,25])
   })
 })
 test('P11 Adjacent LRDG raid on guarded Rommel, all two-dice totals and short-game cap',()=>{

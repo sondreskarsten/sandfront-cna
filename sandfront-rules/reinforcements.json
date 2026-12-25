@@ -142,7 +142,7 @@
   {"turn": 75, "stage": 1, "action": "withdraw", "units": [{"unit": "7 In Bde", "detail": "4 In"}], "transport_required": {"truck_value_points": 22, "motorization_points": 20}},
   {"turn": 75, "stage": 3, "action": "arrive", "units": [{"unit": "2nd Free French Bde"}, {"unit": "2/4 Gurkha Rifles", "detail": "In infantry bn"}, {"unit": "3/9 Jat Regiment", "detail": "In infantry bn"}, {"unit": "1/5 Mahratta Light Infantry", "detail": "In infantry bn"}], "trucks": {"light": 5, "medium": 14, "heavy": 2}, "note": "trucks belong to 2 FF"},
   {"turn": 75, "stage": 3, "action": "return", "units": [{"unit": "HQ 5 In Div", "headquarters_only": true}, {"unit": "9 In Bde", "detail": "5 In"}, {"unit": "144 Fld Arty Regt", "detail": "5 In"}], "trucks": {"light": 10, "medium": 27, "heavy": 6}},
-  {"turn": 76, "stage": 2, "action": "return", "units": [{"unit": "32nd Army Tank Bde", "detail": "2"}], "trucks_same_as_withdrawal": ["68/2"], "note": "printed reference 2/68 does not exist; the errata say to ignore it and add the withdrawal at 64/2"},
+  {"turn": 76, "stage": 2, "action": "return", "units": [{"unit": "32nd Army Tank Bde", "detail": "2"}], "trucks_same_as_withdrawal": ["64/2"], "note": "printed reference 2/68 does not exist; the errata say to ignore it and add the withdrawal at 64/2"},
   {"turn": 76, "stage": 3, "action": "arrive", "units": [{"unit": "2/7 Gurkha Rifles", "detail": "I"}]},
   {"turn": 79, "stage": 1, "action": "arrive", "units": [{"unit": "HQ 10 Armored Div", "headquarters_only": true}]},
   {"turn": 79, "stage": 2, "action": "arrive", "units": [{"unit": "1st South Wales Borderers", "detail": "20/10 In"}]},
@@ -306,9 +306,9 @@
   {"turn": 99, "stage": 2, "nation": "Italian", "units": [{"unit": "57 Brs Bn", "detail": "I, 16 Pist"}], "trucks": {"light": 0, "medium": 15, "heavy": 0}}
  ],
  "errata_1979": [
-  {"turn": 28, "stage": 2, "action": "arrive", "units": [{"unit": "42 RTR", "detail": "1 Army; 4 Matildas"}]},
-  {"turn": 64, "stage": 2, "action": "withdraw", "units": [{"unit": "workshop detachment of the 32nd Army Tank Bde", "detail": "2"}], "transport_required": {"truck_value_points": 20, "motorization_points": 15}},
-  {"turn": 76, "stage": 2, "ignore": "reference to 2/68"}
+  {"turn": 28, "stage": 2, "action": "arrive", "units": [{"unit": "42 RTR", "detail": "1 Army"}], "trucks": {"light": 0, "medium": 4, "heavy": 0}},
+  {"turn": 64, "stage": 2, "action": "withdraw", "units": [{"unit": "32nd Army Tank Bde", "detail": "2"}], "transport_required": {"truck_value_points": 20, "motorization_points": 15}},
+  {"turn": 76, "stage": 2, "ignore": "reference to 2/68", "use_instead": "64/2"}
  ],
  "flags": {"F79": "72/2 withdraws '2 NZ Div [again for the 4 NZ Bde]'. Read as 'again, less the 4 NZ Bde', the wording of the neighbouring entries; not confirmed."}
 }

@@ -32,6 +32,18 @@ The reference is the deployed Combined game. The full campaign inherits group 1 
 
 A source citation records inspection. A named probe or test records an executed example unless explicitly marked as source only. The report embeds selected code excerpts for 703 entries. For other evidence, consult the files in the archive. Bare native references start in [cna-game](native/crates/cna-game/src) or [cna-rules](native/crates/cna-rules/src). These are the reviewed source snapshots from [the pinned engine](https://github.com/basmith7/cna-engine/tree/e6f2de4428b294604a456695cd4c7d6ed56231e1) with the [local build patches](../BUILD.md). See [native license](native/LICENSE). Chart references use the supplied files or [data snapshot](../vendor/cna/data).
 
+## Corrected since the review
+
+The entries above and the ledgers describe the reviewed release. These rows no longer apply to the current game:
+
+| Rows | Rule | Now |
+| --- | --- | --- |
+| 5:26:09, 5:27:33, 5:37:34, 6:01:34 | §12.1 | Headquarters with guns may be placed forward and join the barrage and assault. Probe C checks it. |
+| 5:26:28, 6:31:18 | §3.34 | A headquarters that loses its guns stays on the map. A headquarters without guns still cannot patrol. |
+| 6:16:11 | §15.73, §15.82 | A one-hex retreat moves one hex, or costs 10% of the raw points. Probe C checks it. |
+| 6:30:41 | §16.16 | A patrol costs one ammunition and two fuel per point. Probe P9 checks it. |
+| 6:34:12 | §16.42 | A dummy tank formation costs ten stores. Probe P10 checks it. |
+
 ## Reproduce the checks
 
 Run these commands in the extracted game root. Node runs the bundled runtime. The report builder uses Python’s standard library. The visual test also uses Playwright and Chrome.

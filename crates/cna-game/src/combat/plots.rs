@@ -75,7 +75,7 @@ impl GameState {
     }
 
     /// Whether one of the player's units may stand forward (12.1x): a
-    /// gun-class combat unit on the map.
+    /// gun-class combat unit, or an HQ's own guns (3.34), on the map.
     pub(crate) fn may_stand_forward(
         &self,
         data: &Data,
@@ -83,7 +83,7 @@ impl GameState {
         id: &PieceId,
     ) -> Result<&Piece, Illegal> {
         let p = self.own_piece(player, id, "12.1x")?;
-        if p.kind != PieceKind::Combat || !self.is_gun_unit(data, p) {
+        if !matches!(p.kind, PieceKind::Combat | PieceKind::Hq) || !self.is_gun_unit(data, p) {
             return Err(Illegal::new(
                 "12.1x",
                 format!("{id} is not a gun-class unit: only artillery stands forward or back"),

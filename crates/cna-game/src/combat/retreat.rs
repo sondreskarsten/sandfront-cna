@@ -170,6 +170,30 @@ impl GameState {
         data.map.distance(a, b, limit).unwrap_or(limit + 1)
     }
 
+    /// How many hexes of a forced retreat ending on `end` count: the
+    /// distance from the nearest hex that forced it, and for a combat
+    /// result (15.82, 15.29) no more than the distance from the hex left,
+    /// since a one-hex retreat moves one hex (15.73).
+    pub(crate) fn retreated(
+        data: &Data,
+        from: &[HexId],
+        start: &HexId,
+        end: &HexId,
+        hexes: u32,
+        reason: RetreatReason,
+    ) -> u32 {
+        let left = matches!(
+            reason,
+            RetreatReason::AssaultResult | RetreatReason::Withheld
+        )
+        .then_some(start);
+        from.iter()
+            .chain(left)
+            .map(|h| Self::distance(data, h, end, hexes))
+            .min()
+            .unwrap_or(hexes)
+    }
+
     /// `Order::Retreat` or `Pass` while a forced retreat is pending
     /// (15.82, 15.29, 10.36): the stack walks `path` as a move that may
     /// leave an enemy ZOC, ending at least the ordered hexes from every
@@ -276,11 +300,7 @@ impl GameState {
             }
             None => (start.clone(), None),
         };
-        let reached = from
-            .iter()
-            .map(|f| Self::distance(data, f, &end, hexes))
-            .min()
-            .unwrap_or(hexes);
+        let reached = Self::retreated(data, &from, &start, &end, hexes, reason);
         let short = hexes.saturating_sub(reached);
         if short > 0 {
             match reason {
@@ -368,14 +388,10 @@ impl GameState {
         }
         if short > 0 {
             if reason == RetreatReason::MustAttack {
-                let toe: Vec<(PieceId, u32)> = pieces
-                    .iter()
-                    .map(|id| (id.clone(), self.pieces[id].toe))
-                    .collect();
                 let prisoners = self.prisoner_points(data, &pieces);
                 let spoils = self.spoils(data, &pieces);
-                for (id, n) in toe {
-                    self.take_loss(&id, n, &mut events);
+                for id in &pieces {
+                    self.surrender(id, &mut events);
                 }
                 events.push(Event::Surrendered {
                     pieces: pieces.clone(),
@@ -608,12 +624,13 @@ mod tests {
     }
 
     /// 15.83: the stand-and-pay loss rounds down like any defender loss,
-    /// except in an overrun, where every defender loss rounds up. One
-    /// hex short of two at 42 raw is 4.2: 4 raw, or 5 overrun.
+    /// except in an overrun, where every defender loss rounds up. A
+    /// stack that stands is two hexes short of two (15.73's one-hex example),
+    /// and 20 % of 42 raw is 8.4: 8 raw, or 9 overrun.
     #[test]
     fn a_bought_out_retreat_rounds_up_only_in_an_overrun() {
         let data = Data::load("grazianis-offensive").unwrap();
-        for (overrun, lost) in [(false, 4), (true, 5)] {
+        for (overrun, lost) in [(false, 8), (true, 9)] {
             let mut state = retreating(&data);
             let pieces: Vec<PieceId> = state
                 .pieces
@@ -634,11 +651,28 @@ mod tests {
             let events = state.apply(&data, Side::Axis, Order::Pass).unwrap();
             assert!(events.contains(&Event::RetreatBoughtOut {
                 pieces: pieces.clone(),
-                short: 1,
+                short: 2,
             }));
             let after: u32 = pieces.iter().map(|id| state.pieces[id].toe).sum();
             assert_eq!(before - after, lost, "overrun={overrun}");
         }
+    }
+
+    /// 15.73, 15.82: a one-hex retreat is one hex moved, though the stack
+    /// already stands one hex from the enemy that forced it.
+    #[test]
+    fn a_one_hex_retreat_moves_one_hex_15_73() {
+        let data = Data::load("grazianis-offensive").unwrap();
+        let from = [hex("C4021")];
+        let (start, away) = (hex("C4020"), hex("C4019"));
+        let gone = |end: &cna_data::map::HexId, reason| {
+            GameState::retreated(&data, &from, &start, end, 1, reason)
+        };
+        assert_eq!(gone(&start, RetreatReason::AssaultResult), 0);
+        assert_eq!(gone(&start, RetreatReason::Withheld), 0);
+        assert_eq!(gone(&away, RetreatReason::AssaultResult), 1);
+        // 10.36 counts from the enemy unit alone.
+        assert_eq!(gone(&start, RetreatReason::MustAttack), 1);
     }
 
     /// `retreating` under abstract supply: the L3s alone at C4020 with
@@ -711,14 +745,14 @@ mod tests {
         assert_eq!(state, before);
     }
 
-    /// `tanks_with_supply`, the L3s (one hex from C4021) ordered two hexes
+    /// `tanks_with_supply`, the L3s (one hex from C4021) ordered one hex
     /// back from it.
     fn tanks_ordered_back(data: &Data, fuel: u32) -> (GameState, PieceId, PieceId, String) {
         let (mut state, tanks, dump, away) = tanks_with_supply(data, fuel);
         state.pending = Some(Pending::ForcedRetreat {
             side: Side::Axis,
             pieces: vec![tanks.clone()],
-            hexes: 2,
+            hexes: 1,
             from: vec![hex("C4021")],
             reason: RetreatReason::AssaultResult,
             raw: 10,
@@ -783,6 +817,20 @@ mod tests {
         let data = Data::load("grazianis-offensive").unwrap();
         let (mut state, tanks, _, away) = tanks_ordered_back(&data, 2);
         state.ruleset.r012 = cna_rules::ruleset::R012::MustRetreat;
+        if let Some(Pending::ForcedRetreat { hexes, .. }) = &mut state.pending {
+            *hexes = 2;
+        }
+        let further = data
+            .map
+            .neighbours(&hex(&away))
+            .into_iter()
+            .find(|n| {
+                data.map.distance(&hex("C4020"), n, 2) == Some(2)
+                    && data.map.distance(&hex("C4021"), n, 2) != Some(1)
+                    && !state.pieces.values().any(|p| p.hex() == Some(n))
+            })
+            .unwrap()
+            .to_string();
         let cpa = cna_data::cp::Cp::whole(state.cpa(&state.pieces[&tanks]).unwrap());
         state.pieces.get_mut(&tanks).unwrap().cp_spent = cpa;
         let offered = state
@@ -796,7 +844,7 @@ mod tests {
         assert!(offered.is_empty(), "{offered:?}");
         let err = state
             .clone()
-            .apply(&data, Side::Axis, forced(&[&away]))
+            .apply(&data, Side::Axis, forced(&[&away, &further]))
             .unwrap_err();
         assert_eq!(err.case, "32.22", "{}", err.reason);
         let events = state.apply(&data, Side::Axis, Order::Pass).unwrap();

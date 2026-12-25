@@ -159,8 +159,7 @@ impl GameState {
         let prisoners = self.prisoner_points(data, &gone);
         let spoils = self.spoils(data, &gone);
         for id in &gone {
-            let toe = self.pieces[id].toe;
-            self.take_loss(id, toe, events);
+            self.surrender(id, events);
         }
         events.push(Event::Surrendered { pieces: gone });
         self.capture_prisoners(data, side, at, prisoners, events);

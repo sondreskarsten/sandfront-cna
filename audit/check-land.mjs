@@ -85,29 +85,31 @@ test('R · designate, release, flip and reopen movement', t=>{
 
 test('C · live combined moves, breakdown, combat and prisoners', t=>{
   const g=open(t), events=[],segments=[]
-  let march=false, gunBlocked=false, retreated=false
+  let march=false, gunsForward=false, retreated=false
   for(let n=0;n<84;n++){
     const v=read(g), segment=v.pending?.sealed?.step||v.clock.segment
     if(segment&&!segments.includes(segment))segments.push(segment)
-    if(segment==='gun-positions'&&v.to_act==='axis'&&!gunBlocked){
+    if(segment==='gun-positions'&&v.to_act==='axis'&&!gunsForward){
       const order={'gun-positions':{forward:['unit:it:1st-libyan-regt-hq']}}
-      const refusal=JSON.parse(g.apply(v.to_act,JSON.stringify(order)))
-      assert.equal(refusal.illegal.case,'12.1x')
-      gunBlocked=true
+      const branch=g.fork()
+      try { assert.ok(JSON.parse(branch.apply(v.to_act,JSON.stringify(order))).ok) }
+      finally { branch.free() }
+      gunsForward=true
     }
     const forced=v.pending?.['forced-retreat']
     if(forced?.hexes===1&&forced?.pieces.includes('unit:cw:1-krrc')){
-      // An ordinary pass in a fork clears this one-hex retreat without a loss.
+      // Standing in a fork costs 10% of the raw points for the one hex (§15.73, §15.82).
       const branch=g.fork()
       try {
         assert.equal(forced.raw,29)
-        assert.deepEqual(play(branch,v,'pass'),[])
+        assert.ok(play(branch,v,'pass').some(e=>e['retreat-bought-out']?.short===1))
         const after=read(branch)
         assert.equal(after.pending,null)
         for(const id of forced.pieces){
-          assert.equal(after.pieces[id].toe,v.pieces[id].toe)
           assert.deepEqual(after.pieces[id].location,v.pieces[id].location)
         }
+        const toe=view=>forced.pieces.reduce((sum,id)=>sum+view.pieces[id].toe,0)
+        assert.ok(toe(after)<toe(v))
       } finally { branch.free() }
     }
     const es=play(g,v)
@@ -131,7 +133,7 @@ test('C · live combined moves, breakdown, combat and prisoners', t=>{
       march=true
     }
   }
-  assert.ok(march&&gunBlocked&&retreated)
+  assert.ok(march&&gunsForward&&retreated)
   const chain=['movement','gun-positions','barrage','retreat-before-assault','assign-forces','close-assault','reserve-release']
   assert.deepEqual(segments.filter(s=>chain.includes(s)),chain)
   for(const tag of ['sealed','gun-positions-set','barrage-plotted','barrage','forces-assigned','assault','disorganised','engaged','retreat-ordered','prisoners-taken','prisoners-escaped','combat-cp-refunded','zoc-declared']) assert.ok(events.some(e=>e[tag]),tag)

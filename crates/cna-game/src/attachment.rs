@@ -553,8 +553,7 @@ mod tests {
         let mut state = moving(&data, 3, Side::Axis);
         let (tanks, hq) = (pid(TANKS), pid(MALETTI));
         let mut events = Vec::new();
-        state.pieces.get_mut(&hq).unwrap().toe = 0;
-        state.note_losses(&hq, 1, &mut events);
+        state.surrender(&hq, &mut events);
         assert_eq!(state.pieces[&hq].location, Location::Eliminated);
         assert_eq!(state.pieces[&tanks].attached_to, None);
         let near = data.map.neighbours(&hex("C3617"))[0].to_string();
