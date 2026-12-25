@@ -232,6 +232,7 @@ impl Game {
             result["workers_rested"]=json!(theatre.rested);
             result["campaign_upgrades"]=json!(theatre.upgrades);
             result["campaign_flights"]=json!(theatre.flights);
+            result["campaign_sailings"]=json!(theatre.sailings);
             if self.state.clock.phase==cna_game::clock::Phase::Organisation {
                 result["rail_line"]=json!(self.state.rail_line(self.data));
                 result["rail_extension"]=json!(self.state.rail_extension(self.data));

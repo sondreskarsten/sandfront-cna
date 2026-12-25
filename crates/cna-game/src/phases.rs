@@ -9,7 +9,7 @@ use crate::event::{Event, Illegal};
 
 use crate::state::{GameState, Weather};
 use cna_data::cp::Cp;
-use cna_data::scenario::Side;
+use cna_data::scenario::{Side, Status};
 use cna_data::time::GameTime;
 use cna_data::weather::WeatherKind;
 
@@ -215,10 +215,11 @@ impl GameState {
     }
 
     /// The bookkeeping between OpStages: unspent CP are lost (6.16), a
-    /// unit that spent none rests (6.24), reserve ends (18.2x), and
+    /// unit that spent none rests, bar one in training (6.24) or moved by
+    /// rail (8.73, 1979 errata), reserve ends (18.2x), and
     /// engaged markers come off (15.81).
     pub(crate) fn start_stage(&mut self) {
-        self.railed.clear();
+        let railed = std::mem::take(&mut self.railed);
         self.field_rolled.clear();
         self.destroyed_rolled.clear();
         for w in self.broken_down.values_mut().flatten() {
@@ -231,7 +232,10 @@ impl GameState {
         self.blockship_fired = false;
         self.coast_fire = Default::default();
         for p in self.pieces.values_mut() {
-            if p.cp_spent == Cp::ZERO {
+            if p.cp_spent == Cp::ZERO
+                && p.status != Some(Status::InTraining)
+                && !railed.contains(&p.id)
+            {
                 p.cohesion.rest();
             }
             p.cp_spent = Cp::ZERO;

@@ -225,7 +225,7 @@ impl GameState {
             return Err(e);
         }
         let stacked = self.stacked(data, hex);
-        let sp = cna_rules::stacking::points(&data.stacking, p.equivalent);
+        let sp = self.own_points(data, p);
         // Joining its own side in a hex, a piece may complete a formation
         // (9.2x): an HQ placed on its battalions makes them a division of
         // 5 SP. With `setup_stacking` on the hex is counted as it would

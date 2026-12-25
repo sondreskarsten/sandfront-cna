@@ -11,7 +11,7 @@ use crate::clock::Phase;
 use crate::data::Data;
 use crate::event::{Event, Illegal};
 use crate::order::RailStop;
-use crate::piece::{Location, PieceId, PieceKind};
+use crate::piece::{Location, Piece, PieceId, PieceKind};
 use crate::state::GameState;
 use crate::zoc::Zoc;
 use cna_data::cp::Cp;
@@ -401,12 +401,11 @@ impl GameState {
                 ),
             ));
         }
-        let sp: u32 = pieces
+        let riders: Vec<&Piece> = pieces
             .iter()
             .filter_map(|id| self.pieces.get(id))
-            .filter(|p| !p.kind.is_supply())
-            .map(|p| cna_rules::stacking::points(&data.stacking, p.equivalent))
-            .sum();
+            .collect();
+        let sp = self.formation_points(data, &riders);
         if sp > RAIL_SP {
             return Err(Illegal::new(
                 "8.7x",
@@ -543,12 +542,8 @@ impl GameState {
             {
                 return Err(e);
             }
-            let sp: u32 = aboard
-                .iter()
-                .map(|(id, _)| &self.pieces[id])
-                .filter(|p| !p.kind.is_supply())
-                .map(|p| cna_rules::stacking::points(&data.stacking, p.equivalent))
-                .sum();
+            let riders: Vec<&Piece> = aboard.iter().map(|(id, _)| &self.pieces[id]).collect();
+            let sp = self.formation_points(data, &riders);
             if sp > RAIL_SP {
                 return refuse(
                     "8.7x",
@@ -969,6 +964,18 @@ mod tests {
         assert_eq!(p.cp_spent, Cp::ZERO);
         // It has ridden: not again this stage.
         assert!(state.rail_destinations(&data, &ids).is_empty());
+        // Nor does the ride count as rest (8.73, 1979 errata; 6.24), as a
+        // stage at a halt does.
+        state.pieces.get_mut(&ids[0]).unwrap().cohesion.level = -7;
+        state.start_stage();
+        assert_eq!(state.pieces[&ids[0]].cohesion.level, -7);
+        state.start_stage();
+        assert_eq!(state.pieces[&ids[0]].cohesion.level, -2);
+        // A unit in training earns nothing (6.24).
+        let p = state.pieces.get_mut(&ids[0]).unwrap();
+        p.status = Some(cna_data::scenario::Status::InTraining);
+        state.start_stage();
+        assert_eq!(state.pieces[&ids[0]].cohesion.level, -2);
     }
 
     #[test]

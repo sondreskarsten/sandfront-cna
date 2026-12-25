@@ -580,13 +580,21 @@ impl GameState {
                 return self.size_rank(data, &hq.id);
             }
             let unit = hq.id.unit().expect("an HQ comes from a sheet");
-            let whole = !self.is_shell(data, &hq.id);
-            return Some(match (self.has_sub_formation(&unit), whole) {
-                (true, true) => 4,
-                (true, false) | (false, true) => 2,
-                (false, false) => 1,
+            let printed = match self.printed_points(data, &unit) {
+                5.. => 4,
+                rank => rank as usize,
+            };
+            return Some(match printed {
+                4 if self.is_shell(data, &hq.id) => 3,
+                3 | 2 if self.is_shell(data, &hq.id) => 1,
+                rank => rank,
             });
         }
+        self.own_rank(data, p)
+    }
+
+    /// A unit's size by itself, whatever it is attached to.
+    pub(crate) fn own_rank(&self, data: &Data, p: &Piece) -> Option<usize> {
         let rank = match p.equivalent {
             Some(Equivalent::Brigade)
                 if cna_rules::stacking::points(&data.stacking, p.equivalent) >= 3 =>
@@ -599,8 +607,8 @@ impl GameState {
             _ => return None,
         };
         Some(match rank {
-            3 | 2 if self.is_shell(data, id) => 1,
-            1 if self.is_shell(data, id) => 0,
+            3 | 2 if self.is_shell(data, &p.id) => 1,
+            1 if self.is_shell(data, &p.id) => 0,
             r => r,
         })
     }
@@ -1790,13 +1798,13 @@ impl GameState {
             return true;
         }
         // Battalion equivalents by the stacking chart: a brigade is two,
-        // a company nothing (10.33).
+        // a company or a shell of a battalion nothing (10.34, 9.28).
         let equivalents: u32 = self
             .pieces
             .values()
             .filter(|p| p.hex() == Some(e) && self.is_combatant(p))
             .filter(|p| !self.is_gun_unit(data, p))
-            .map(|p| cna_rules::stacking::points(&data.stacking, p.equivalent))
+            .map(|p| self.own_points(data, p))
             .sum();
         self.combat.barraged.get(e).copied().unwrap_or(0) >= equivalents
     }
@@ -2045,14 +2053,15 @@ mod tests {
             state.largest(&data, [battalion.clone()].into_iter()),
             Some("division")
         );
-        // Without its brigade HQs the division is a shell: a brigade (9.28).
+        // Without its brigade HQs the division is a shell: a brigade (9.28)
+        // of three stacking points (9.4).
         for b in &brigades {
             state.pieces.get_mut(b).unwrap().attached_to = None;
         }
         state.pieces.get_mut(&battalion).unwrap().attached_to = Some(div_unit);
         assert_eq!(
             state.largest(&data, [battalion].into_iter()),
-            Some("brigade-2")
+            Some("brigade-3")
         );
     }
 

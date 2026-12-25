@@ -192,11 +192,13 @@ impl<'a> Run<'a> {
         }
     }
 
-    /// §27.84: the SAS brought by air is in supply for three stages,
+    /// §27.84: the SAS brought by sea or air is in supply for three stages,
     /// counting the one in which it was carried.
     pub fn carried(&self, p: &Piece) -> bool {
-        crate::raids::commandos(p) && self.v.campaign_flights.get(&p.id)
-            .is_some_and(|f| 3. * (self.w.turn - f.0) + self.w.stage - f.1 < 3.)
+        let fresh = |turn: f64, stage: f64| 3. * (self.w.turn - turn) + self.w.stage - stage < 3.;
+        crate::raids::commandos(p)
+            && (self.v.campaign_flights.get(&p.id).is_some_and(|f| fresh(f.0, f.1))
+                || self.v.campaign_sailings.get(&p.id).is_some_and(|f| fresh(f.0, f.1)))
     }
 
     pub fn water_source(&self, h: &str) -> bool {
