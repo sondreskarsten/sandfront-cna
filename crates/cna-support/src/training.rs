@@ -36,7 +36,7 @@ fn tanks(p: &Piece) -> bool {
 fn instructor(u: &Piece, p: &Piece) -> bool {
     u.id != p.id && u.hex() == p.hex() && u.kind == "combat" && u.equivalent == "battalion" && u.status != "in-training"
         && u.morale.zip(u.max_morale).is_some_and(|(now, best)| now >= best)
-        && u.toe > 0. && 2. * u.toe >= u.toe_max.filter(|&n| n != 0.).unwrap_or(u.toe) && u.cp_spent == 0.
+        && u.toe > 0. && 3. * u.toe >= u.toe_max.filter(|&n| n != 0.).unwrap_or(u.toe) && u.cp_spent == 0.
         && u.unit_type.to_lowercase().starts_with(if tanks(p) { "tank" } else { "infantry" })
 }
 

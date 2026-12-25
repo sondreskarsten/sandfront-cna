@@ -448,6 +448,19 @@
        ]
       }
      ]
+    },
+    {
+     "placement": {
+      "box": "tripolitania"
+     },
+     "units": [
+      {
+       "unit": "unit:de:tank-recovery"
+      }
+     ],
+     "notes": [
+      "61.41: September 1979 errata."
+     ]
     }
    ],
    "trucks": [

@@ -247,6 +247,10 @@ pub struct Unit {
     /// its own whose values stand in for a characteristics row.
     #[serde(default)]
     pub raider: Option<Raider>,
+    /// A tank delivery or recovery squadron's counter only (22.6, 22.7): a
+    /// piece of its own whose values stand in for a characteristics row.
+    #[serde(default)]
+    pub workshop: Option<Workshop>,
     /// The *San Giorgio* only (30.17, R-151): a fixed harbour blockship
     /// whose values stand in for a characteristics row.
     #[serde(default)]
@@ -277,6 +281,23 @@ pub struct Blockship {
     /// Always null: nothing on land may attack it (R-151).
     pub vulnerability: Option<u32>,
     pub hex: String,
+}
+
+/// 22.6's values for a tank delivery squadron, and by 22.7 for the German
+/// mobile tank recovery squadron.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Workshop {
+    pub cpa: u32,
+    pub combat_ratings: bool,
+    pub stacking_points: u32,
+    /// Tank points it holds in reserve (22.64).
+    pub reserve: u32,
+    /// Tank points it tows, and the CP it tows them on (22.65).
+    pub tow_points: u32,
+    pub tow_cp: u32,
+    /// Game-Turns from its elimination to its return (22.63).
+    pub returns_after: u8,
 }
 
 /// 27.1x's values for a desert raider counter (R-147).
@@ -560,11 +581,13 @@ mod tests {
         let oa = Oa::load_all().unwrap();
         let count = |n| oa.units().filter(|u| u.id.nation() == n).count();
         assert_eq!(count(Nation::It), 445);
-        // With the two LRDG counters (R-147).
-        assert_eq!(count(Nation::Cw), 438);
-        // With Rommel's own counter (R-135) and Almasy's (R-147).
-        assert_eq!(count(Nation::De), 158);
-        assert_eq!(oa.units().count(), 1041);
+        // With the two LRDG counters (R-147) and the three tank delivery
+        // squadrons (22.61).
+        assert_eq!(count(Nation::Cw), 441);
+        // With Rommel's own counter (R-135), Almasy's (R-147) and the
+        // mobile tank recovery squadron (22.7).
+        assert_eq!(count(Nation::De), 159);
+        assert_eq!(oa.units().count(), 1045);
         let raiders: Vec<_> = oa.units().filter_map(|u| u.raider.as_ref()).collect();
         assert_eq!(raiders.len(), 3);
         assert!(

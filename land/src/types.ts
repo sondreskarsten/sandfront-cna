@@ -81,7 +81,7 @@ export type Location =
   | { port: string }
   | "eliminated";
 
-export type PieceKind = "combat" | "hq" | "commander" | "supply-unit" | "dummy-supply-unit" | "raider" | "ship" | "blockship";
+export type PieceKind = "combat" | "hq" | "commander" | "supply-unit" | "dummy-supply-unit" | "raider" | "workshop" | "ship" | "blockship";
 export type Equivalent = "brigade" | "battalion" | "company" | "hq" | "by-unit";
 export type Reserve = "I" | "II";
 
@@ -208,7 +208,9 @@ export type Order =
   | { "convoy-lanes": { lanes: number[] } }
   | { repair: { hex: HexId; weapon: string; fuel_from?: PieceId; unit?: PieceId } }
   | { "facility-repair": { hex: HexId; weapon: string; fuel_from?: PieceId; unit?: PieceId } }
-  | { tow: { hex: HexId; weapon: string; points: number; path: HexId[] } }
+  | { tow: { hex: HexId; weapon: string; points: number; path: HexId[]; destroyed?: boolean } }
+  /** Phase K: a tank delivery or recovery squadron moves, with what it tows and holds in reserve (22.6, 22.7). */
+  | { "move-workshop": { piece: PieceId; path: HexId[]; tow?: { weapon: string; points: number; destroyed?: boolean }[]; reserve?: [string, number][] } }
   | { "repair-destroyed-tanks": { hex: HexId; weapon: string; points: number; fuel_from?: PieceId } }
   | { "march-prisoners": { from: HexId; path: HexId[]; points: number } }
   | { absorb: { piece: PieceId; weapon: string; points: number } }
@@ -251,7 +253,7 @@ export interface Project {
 
 /** Broken-down TOE points of one weapon system in a hex (21.4x). */
 /** A repair facility's kind (22.31). */
-export type FacilityKind = "temporary" | "major";
+export type FacilityKind = "temporary" | "major" | "field";
 
 /** Phase K: a facility roll the viewer may make, for the points that began the OpStage in the hex (22.3x, `cna_game::facility::FacilityOffer`). */
 export interface FacilityOffer {
@@ -447,7 +449,8 @@ export type Event =
   | { "air-lifted": { piece: PieceId; from: Location; to: Location; fuel_from?: PieceId } }
   | { "field-repaired": { hex: HexId; weapon: string; attempted: number; die: number; repaired: number; fuel_from?: PieceId } }
   | { "facility-repaired": { hex: HexId; weapon: string; kind: FacilityKind; attempted: number; die: number; repaired: number; fuel_from?: PieceId } }
-  | { towed: { side: Side; from: HexId; to: HexId; weapon: string; points: number } }
+  | { towed: { side: Side; from: HexId; to: HexId; weapon: string; points: number; destroyed?: boolean } }
+  | { "reserve-moved": { piece: PieceId; from: HexId; to: HexId; weapon: string; points: number } }
   | { "wrecks-captured": { by: PieceId; hex: HexId; points: number } }
   | { "tanks-destroyed": { piece: PieceId; hex: HexId; weapon: string; points: number } }
   | { "destroyed-tanks-captured": { by: PieceId; hex: HexId; points: number } }

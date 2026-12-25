@@ -101,7 +101,7 @@ impl Game {
     #[wasm_bindgen(js_name=raidGuard)]
     pub fn raid_guard(&self,h:&str,side:&str)->Result<i32,JsError>{self.0.raid_guard(h,side).map_err(js)}
     #[wasm_bindgen(js_name=seaLandable)]
-    pub fn sea_landable(&self,piece:&str,hex:&str)->Result<i32,JsError>{self.0.sea_landable(piece,hex).map_err(js)}
+    pub fn sea_landable(&self,piece:&str,hex:&str)->Result<f64,JsError>{self.0.sea_landable(piece,hex).map_err(js)}
     #[wasm_bindgen(js_name=barrageUnit)]
     pub fn barrage_unit(&self,side:&str,target:&str)->Result<Option<String>,JsError>{
         self.0.barrage_unit(side,target).map_err(js)

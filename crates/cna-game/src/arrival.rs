@@ -66,6 +66,9 @@ impl GameState {
             // (head, where, motorisation points, OA arrival cut-off, by
             // the scenario's own row)
             let mut landings: Vec<(&UnitId, Location, u32, GameTime, bool)> = Vec::new();
+            if self.workshops_return(data, side, now, &at, events) {
+                any = true;
+            }
             for row in data.schedule.arrivals(side, now) {
                 // A return brings back the transport that left on the
                 // withdrawals it names (R-157), with its first unit.

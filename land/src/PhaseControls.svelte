@@ -169,7 +169,7 @@
       {/each}
     {/each}
     {#each destroyedRepairs as o (o.weapon)}
-      <button type="button" data-order="repair-destroyed-tanks" data-weapon={o.weapon} onclick={() => onorder({ "repair-destroyed-tanks": { hex: o.hex, weapon: o.weapon, points: o.points } })}>Try {o.points} destroyed {o.weapon} at the {o.kind} facility</button>
+      <button type="button" data-order="repair-destroyed-tanks" data-weapon={o.weapon} onclick={() => onorder({ "repair-destroyed-tanks": { hex: o.hex, weapon: o.weapon, points: o.points } })}>Try {o.points} destroyed {o.weapon} {o.kind === "field" ? "with the tank squadron" : `at the ${o.kind} facility`}</button>
     {/each}
     {#each repairs as weapon (weapon)}
       <button type="button" data-order="repair" data-weapon={weapon} onclick={() => hex && onorder({ repair: { hex, weapon } })}>Repair {weapon} at {hex}</button>

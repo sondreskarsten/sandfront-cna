@@ -748,6 +748,22 @@
      "notes": [
       "The set-up does not name Rommel; he is present (arrived 2/20) and starts with any German unit (R-135)."
      ]
+    },
+    {
+     "placement": {
+      "hexes": [
+       "A4827"
+      ],
+      "constraint": "Benghazi"
+     },
+     "units": [
+      {
+       "unit": "unit:de:tank-recovery"
+      }
+     ],
+     "notes": [
+      "62.41: September 1979 errata."
+     ]
     }
    ],
    "trucks": [
@@ -1771,6 +1787,26 @@
      },
      "notes": [
       "OCR reads 12001; the scan prints D2001, matching 62.5."
+     ]
+    },
+    {
+     "placement": {
+      "place": "cairo",
+      "constraint": "any hex of Cairo"
+     },
+     "units": [
+      {
+       "unit": "unit:cw:tank-delivery-a"
+      },
+      {
+       "unit": "unit:cw:tank-delivery-b"
+      },
+      {
+       "unit": "unit:cw:tank-delivery-c"
+      }
+     ],
+     "notes": [
+      "62.31: September 1979 errata."
      ]
     }
    ],

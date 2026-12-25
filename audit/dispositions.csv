@@ -44,7 +44,7 @@ land,5:03:47,Conflict,open,49.18,The order in which fuel is taken is fixed.
 land,5:04:02,Conflict,fixed,49.14,Each weapon fills its tanks for its own allowance.
 land,5:06:13,Conflict,not a fault,10.1,The print asks more than one stacking point.
 land,5:12:44,Conflict,open,54.4,Rolling stock is bought at the line.
-land,5:21:00,Missing,open,22.6,Tank delivery and mobile repair units.
+land,5:21:00,Missing,fixed,22.6,Tank delivery and mobile repair units.
 land,5:26:09,Conflict,fixed,3.34,Headquarters may place their guns forward.
 land,5:26:28,Conflict,fixed,3.34,A headquarters that loses its guns stays.
 land,5:27:33,Conflict,fixed,3.34,Headquarters may place their guns forward.

@@ -10,8 +10,7 @@
 //!
 //! Not simulated: the captor's choice to eliminate rather than keep
 //! (he always keeps: the markers are no use to him dead and a kept
-//! marker can still be left), the three-hex shift on capture, towing
-//! markers, the field column (tank delivery and recovery squadrons), and
+//! marker can still be left), the three-hex shift on capture, and
 //! barrage losses, which leave no marker.
 
 use crate::breakdown::Wreck;
@@ -207,7 +206,7 @@ impl GameState {
             .into_iter()
             .flatten()
             .filter(|w| w.side == side && w.weapon == weapon)
-            .map(|w| w.points)
+            .map(|w| w.points - w.towed)
             .sum()
     }
 
@@ -234,9 +233,6 @@ impl GameState {
             if !wrecks.iter().any(|w| w.side == side) {
                 continue;
             }
-            let Ok(kind) = self.facility_bar(data, side, hex) else {
-                continue;
-            };
             let afford = if self.modules.abstract_supply {
                 self.fuel_in_range(data, side, hex) / FUEL_A_POINT
             } else {
@@ -251,21 +247,43 @@ impl GameState {
                 {
                     continue;
                 }
-                out.push(DestroyedTankOffer {
-                    hex: hex.clone(),
-                    weapon: w.weapon.clone(),
-                    points: self.destroyed_points(side, hex, &w.weapon).min(afford),
-                    kind,
-                });
+                let points = self.destroyed_points(side, hex, &w.weapon).min(afford);
+                let Ok(kind) = self.destroyed_bar(data, side, hex, &w.weapon) else {
+                    continue;
+                };
+                if points > 0 {
+                    out.push(DestroyedTankOffer {
+                        hex: hex.clone(),
+                        weapon: w.weapon.clone(),
+                        points,
+                        kind,
+                    });
+                }
             }
         }
         out
     }
 
+    /// Where destroyed `weapon` at `hex` may be tried: a repair facility
+    /// (22.41), else in the field by a squadron there (22.62, 22.7).
+    fn destroyed_bar(
+        &self,
+        data: &Data,
+        side: Side,
+        hex: &HexId,
+        weapon: &str,
+    ) -> Result<FacilityKind, Illegal> {
+        self.facility_bar(data, side, hex).or_else(|bar| {
+            self.workshop_for(data, side, hex, weapon, &self.destroyed_tanks)
+                .map(|_| FacilityKind::Field)
+                .ok_or(bar)
+        })
+    }
+
     /// `Order::RepairDestroyedTanks`: `points` of the phasing player's
-    /// destroyed `weapon` tanks at `hex`, one of its repair facilities,
-    /// roll a die each on the Destroyed Tank Repair Table, one added at a
-    /// temporary (minor) facility (22.4x); under abstract supply two fuel
+    /// destroyed `weapon` tanks at `hex`, one of its repair facilities or
+    /// a hex of its tank squadron, roll a die each on the Destroyed Tank
+    /// Repair Table, one added at a temporary (minor) facility (22.4x); under abstract supply two fuel
     /// a point are paid first, whatever the result.
     pub(crate) fn repair_destroyed_tanks(
         &mut self,
@@ -288,7 +306,7 @@ impl GameState {
         if self.phasing() != Some(player) {
             return Err(Illegal::new("22.11", "only the phasing player repairs"));
         }
-        let kind = self.facility_bar(data, player, hex)?;
+        let kind = self.destroyed_bar(data, player, hex, weapon)?;
         let key = (player, hex.clone(), weapon.to_string());
         if self.destroyed_rolled.contains(&key) {
             return Err(Illegal::new(
@@ -318,6 +336,9 @@ impl GameState {
         let (_, paid_by) =
             self.pay_repair_fuel(data, player, hex, points * FUEL_A_POINT, fuel_from)?;
         self.destroyed_rolled.insert(key);
+        if kind == FacilityKind::Field {
+            self.workshop_works(data, player, hex, weapon, true);
+        }
         let nation = self
             .destroyed_tanks
             .get(hex)
@@ -336,6 +357,7 @@ impl GameState {
                 .row(die + plus)
                 .expect("destroyed-tank-repair.json has a row for 1 to 7");
             let outcome = match (player, nation) {
+                _ if kind == FacilityKind::Field => row.field,
                 (Side::Cw, _) => row.cw_facility,
                 (Side::Axis, Some(Nation::De)) => row.axis_facility_german,
                 (Side::Axis, Some(Nation::It)) => row.axis_facility_italian,
@@ -392,7 +414,7 @@ impl GameState {
             .iter_mut()
             .filter(|w| w.side == side && w.weapon == weapon)
         {
-            let k = n.min(w.points);
+            let k = n.min(w.points - w.towed);
             w.points -= k;
             n -= k;
         }

@@ -373,6 +373,7 @@ fn seen(state: &GameState, event: &Event) -> Seen {
         E::DummyTankPlaced { side, .. } | E::DummyTankLost { side, .. } => Own(Some(*side)),
         E::DummyTankExposed { .. } => Public,
         E::Towed { side, .. } => Own(Some(*side)),
+        E::ReserveMoved { piece, .. } => Own(of(piece)),
         E::FieldRepaired { hex, weapon, .. } | E::FacilityRepaired { hex, weapon, .. } => {
             let mut rolled = [Side::Axis, Side::Cw].into_iter().filter(|s| {
                 state

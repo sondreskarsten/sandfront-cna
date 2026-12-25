@@ -468,6 +468,9 @@ pub struct GameState {
     /// and weapon system: one attempt each per phase K (22.4x).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub destroyed_rolled: BTreeSet<(Side, HexId, String)>,
+    /// What each tank delivery or recovery squadron has done (22.6, 22.7).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub workshops: BTreeMap<PieceId, crate::workshop::Workshop>,
     /// Repaired TOE points by side, hex and weapon system: replacement
     /// points waiting where they were repaired for a unit to absorb them
     /// (22.5, 20.41). A save from before they stood in a hex loses them.
@@ -696,6 +699,7 @@ impl GameState {
             field_rolled: BTreeSet::new(),
             destroyed_tanks: BTreeMap::new(),
             destroyed_rolled: BTreeSet::new(),
+            workshops: BTreeMap::new(),
             repaired: BTreeMap::new(),
             railed: BTreeSet::new(),
             prisoners: BTreeMap::new(),
@@ -1036,8 +1040,18 @@ impl GameState {
                     weapon,
                     points,
                     path,
+                    destroyed,
                 },
-            ) => self.tow(data, player, hex, weapon, *points, path),
+            ) => self.tow(data, player, hex, weapon, *points, path, *destroyed),
+            (
+                None,
+                Order::MoveWorkshop {
+                    piece,
+                    path,
+                    tow,
+                    reserve,
+                },
+            ) => self.move_workshop(data, player, piece, path, tow, reserve),
             (None, Order::Station { ship, hex }) => self.station(data, player, ship, hex),
             (None, Order::Transfer { ship, to }) => self.transfer_ship(data, player, ship, *to),
             (None, Order::PlanChariotRaid) => self.plan_chariot_raid(data, player),

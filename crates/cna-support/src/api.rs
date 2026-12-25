@@ -192,7 +192,7 @@ fn air<'a>(r: &mut Run<'a>, after: &'a View, name: &str, args: &Args) -> Res<Str
         "convoyPlanes" => Ok(json(&r.convoy_planes(&*r.air()?))),
         "flyConvoy" => {
             let mission = args.at(4).as_str().unwrap_or("bomb");
-            done(r.fly_convoy(args.text(0), args.num(1), args.at(2).as_f64().unwrap_or(0.), args.at(3) == &Value::Bool(true), mission))
+            done(r.fly_convoy(args.text(0), args.num(1), args.at(2).as_f64().unwrap_or(0.), args.at(3) == &Value::Bool(true), mission, false))
         }
         "flak" => r.flak(args.num(0), args.num(1), args.at(2) == &Value::Bool(true), args.at(3) == &Value::Bool(true)).map(|f| json(&f)),
         _ => Err(format!("Unknown air call {name}.")),

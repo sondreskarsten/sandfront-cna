@@ -863,10 +863,8 @@
    "units": [
     "unit:de:33-pzjg-bn",
     "unit:de:528-arty-bn",
-    "unit:de:523-coastal-arty-bn"
-   ],
-   "notes": [
-    "not on the OA sheets: Tank Recovery Squadron"
+    "unit:de:523-coastal-arty-bn",
+    "unit:de:tank-recovery"
    ],
    "sources": [
     "CNA1979:4.43",
@@ -1211,10 +1209,10 @@
    "opstage": 2,
    "kind": "arrives",
    "units": [
-    "unit:cw:4-rtr"
-   ],
-   "notes": [
-    "not on the OA sheets: Desert Tank Delivery Squadrons A, B and C"
+    "unit:cw:4-rtr",
+    "unit:cw:tank-delivery-a",
+    "unit:cw:tank-delivery-b",
+    "unit:cw:tank-delivery-c"
    ],
    "sources": [
     "CNA1979:4.43",

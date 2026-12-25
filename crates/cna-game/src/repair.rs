@@ -3,8 +3,8 @@
 //! shared with a friendly unit, paying a fuel per point attempted
 //! first; what is repaired waits as replacement points (22.5).
 //!
-//! Facility repair (22.3x) is in `facility.rs`; towing (21.6x) is not
-//! built.
+//! Facility repair (22.3x) and towing (21.6x) are in `facility.rs`, the
+//! tank squadrons (22.6, 22.7) in `workshop.rs`.
 
 use crate::clock::Phase;
 use crate::data::Data;
@@ -116,6 +116,7 @@ impl GameState {
             || !self.facility_repairs(data).is_empty()
             || !self.destroyed_tank_repairs(data).is_empty()
             || (self.modules.towing && self.tows_to_try(data))
+            || self.workshops_to_move()
     }
 
     /// The real supply units with fuel that may pay for repairs in
@@ -194,9 +195,11 @@ impl GameState {
         let (attempted, paid_by) = self.pay_repair_fuel(data, player, hex, points, fuel_from)?;
         self.field_rolled.insert(key);
         let die = self.rng.d6();
+        // A tank squadron in the hex takes one off (22.62, 22.7).
+        let less = u8::from(self.workshop_works(data, player, hex, weapon, false));
         let row = data
             .vehicle_repair
-            .row(die)
+            .row(die - less)
             .expect("vehicle-repair.json has a row for every d6 roll");
         // Recce units' wrecks go by their class (R-125): armoured cars and
         // armoured recce, and trucks, as points; anything else is a tank

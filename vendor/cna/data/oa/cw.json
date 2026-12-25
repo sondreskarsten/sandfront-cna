@@ -9374,6 +9374,85 @@
      ]
     }
    ]
+  },
+  {
+   "id": "desert-tank-delivery",
+   "name": "Desert Tank Delivery Organization",
+   "basic_morale": null,
+   "sources": [
+    "CNA1979:22.6"
+   ],
+   "notes": [
+    "Not an OA sheet: the three squadrons of 22.61. The organization is a name, not an HQ. No combat ratings, so no morale applies."
+   ],
+   "units": [
+    {
+     "id": "unit:cw:tank-delivery-a",
+     "name": "Tank Delivery Squadron A",
+     "abbreviation": "TDS A",
+     "id_code": null,
+     "parent": null,
+     "fills": [],
+     "toe": [],
+     "arrives": null,
+     "workshop": {
+      "cpa": 25,
+      "combat_ratings": false,
+      "stacking_points": 0,
+      "reserve": 3,
+      "tow_points": 3,
+      "tow_cp": 20,
+      "returns_after": 8
+     },
+     "notes": [
+      "Not a row of any OA sheet: a 22.6 tank delivery squadron, which arrives by the reinforcement schedule (4.43)."
+     ]
+    },
+    {
+     "id": "unit:cw:tank-delivery-b",
+     "name": "Tank Delivery Squadron B",
+     "abbreviation": "TDS B",
+     "id_code": null,
+     "parent": null,
+     "fills": [],
+     "toe": [],
+     "arrives": null,
+     "workshop": {
+      "cpa": 25,
+      "combat_ratings": false,
+      "stacking_points": 0,
+      "reserve": 3,
+      "tow_points": 3,
+      "tow_cp": 20,
+      "returns_after": 8
+     },
+     "notes": [
+      "Not a row of any OA sheet: a 22.6 tank delivery squadron, which arrives by the reinforcement schedule (4.43)."
+     ]
+    },
+    {
+     "id": "unit:cw:tank-delivery-c",
+     "name": "Tank Delivery Squadron C",
+     "abbreviation": "TDS C",
+     "id_code": null,
+     "parent": null,
+     "fills": [],
+     "toe": [],
+     "arrives": null,
+     "workshop": {
+      "cpa": 25,
+      "combat_ratings": false,
+      "stacking_points": 0,
+      "reserve": 3,
+      "tow_points": 3,
+      "tow_cp": 20,
+      "returns_after": 8
+     },
+     "notes": [
+      "Not a row of any OA sheet: a 22.6 tank delivery squadron, which arrives by the reinforcement schedule (4.43)."
+     ]
+    }
+   ]
   }
  ]
 }

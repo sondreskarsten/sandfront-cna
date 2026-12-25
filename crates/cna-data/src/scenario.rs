@@ -412,6 +412,9 @@ pub struct SupplyBlock {
 pub enum FacilityKind {
     Temporary,
     Major,
+    /// No facility: a tank delivery or recovery squadron at work in the
+    /// field (22.62, 22.7). No scenario lists one.
+    Field,
 }
 
 /// A repair block: a facility of `kind` at `placement` (22.31).

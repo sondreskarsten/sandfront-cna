@@ -260,6 +260,7 @@ mod tests {
                 hex,
                 weapon,
                 points: small(rng),
+                destroyed: false,
             },
             16 => Order::Station { ship: own, hex },
             17 => Order::PlanChariotRaid,
