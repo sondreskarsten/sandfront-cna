@@ -5,7 +5,7 @@
 use super::cp::{BAD_ATTACK_REFUND, NON_PHASING_CEILING, PHASING_CEILING};
 use super::losses::Share;
 use super::strength::{Class, Kind, Part};
-use super::terrain::hexside_shift;
+use super::terrain::{all_crossing_shift, down_escarpment, hexside_shift};
 use super::{AssaultRecord, RetreatReason};
 use crate::clock::Segment;
 use crate::data::Data;
@@ -279,12 +279,9 @@ impl GameState {
         }
         for (target, firers) in by_target {
             let raw = self.raw_sum(data, &firers, Kind::AntiArmour);
-            // A hexside 14.34 bans was refused at assignment.
-            let hexside = firers
-                .iter()
-                .map(|c| hexside_shift(data, &c.hex, &target, Kind::AntiArmour).unwrap_or(0))
-                .min()
-                .unwrap_or(0);
+            // A hexside 14.34 bans was refused at assignment. The hexside
+            // shifts only where all the attackers cross one (chart 14.6).
+            let hexside = all_crossing_shift(data, firers.iter().map(|c| &c.hex), &target);
             let shift = cna_rules::anti_armour::terrain_shift(
                 &self.ruleset,
                 true,
@@ -366,7 +363,8 @@ impl GameState {
             let firers = self.defending_commits(data, other, &hex, false);
             let raw = self.raw_sum(data, &firers, Kind::AntiArmour);
             // Armour assaulting across a hexside 14.34 bans is out of
-            // reach of return fire too.
+            // reach of return fire too, and so is armour assaulting down
+            // an escarpment (note to chart 14.6).
             let armour: Vec<&Commit> = against
                 .iter()
                 .filter(|(c, t)| {
@@ -376,6 +374,7 @@ impl GameState {
                             .iter()
                             .any(Part::armoured)
                         && hexside_shift(data, &c.hex, &hex, Kind::AntiArmour).is_some()
+                        && !down_escarpment(data, &c.hex, &hex)
                 })
                 .map(|(c, _)| c)
                 .collect();
@@ -390,11 +389,7 @@ impl GameState {
                 })
                 .min()
                 .unwrap_or(0);
-            let hexside = armour
-                .iter()
-                .map(|c| hexside_shift(data, &c.hex, &hex, Kind::AntiArmour).unwrap_or(0))
-                .min()
-                .unwrap_or(0);
+            let hexside = all_crossing_shift(data, armour.iter().map(|c| &c.hex), &hex);
             let shift =
                 cna_rules::anti_armour::terrain_shift(&self.ruleset, false, hex_of_armour, hexside);
             attacks.push(AntiArmourAttack {
@@ -3060,6 +3055,60 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    /// The side and shift of each anti-armour shot when 1 RTR at `from`
+    /// fires at the anti-tank company at `to` and it fires back.
+    fn shots_between(from: &str, to: &str) -> Vec<(Side, i32)> {
+        let data = graziani();
+        let mut state = with_tanks(&data);
+        for p in state.pieces.values_mut() {
+            match p.hex().cloned() {
+                Some(h) if h == hex("C4020") => p.location = Location::Hex(hex(to)),
+                Some(h) if h == hex("C4021") => p.location = Location::Hex(hex(from)),
+                _ => {}
+            }
+        }
+        assigning_against_the_anti_tank_coy(&data, &mut state);
+        let mut events = Vec::new();
+        for (side, unit, at, points) in [
+            (Side::Cw, "unit:cw:1-rtr", Some(to), 7),
+            (Side::Axis, "unit:it:1st-libyan-anti-tank-coy", None, 2),
+        ] {
+            let assignments = vec![assign(unit, vec![alloc(at, points)], vec![])];
+            events.extend(
+                state
+                    .apply(&data, side, Order::AssignForces { assignments })
+                    .unwrap(),
+            );
+        }
+        events
+            .iter()
+            .filter_map(|e| match e {
+                Event::AntiArmour { side, shift, .. } => Some((*side, *shift)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn return_fire_is_shifted_by_the_hex_of_the_armour_and_not_by_the_hexside() {
+        // Chart 14.6 shifts for the hex of the target, whoever fires, and
+        // for a hexside that the attackers cross (R-015).
+        assert_eq!(
+            shots_between("C1108", "C1109"),
+            [(Side::Cw, 0), (Side::Axis, -1)]
+        );
+        // C4121 to C4220 climbs a slope.
+        assert_eq!(
+            shots_between("C4121", "C4220"),
+            [(Side::Cw, -1), (Side::Axis, 0)]
+        );
+    }
+
+    #[test]
+    fn armour_assaulting_down_an_escarpment_takes_no_return_fire_14_6() {
+        assert_eq!(shots_between("C4020", "C4121"), [(Side::Cw, -2)]);
     }
 
     /// Sets a one-weapon piece to `points` TOE points.

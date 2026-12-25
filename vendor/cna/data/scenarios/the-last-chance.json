@@ -1962,10 +1962,124 @@
      "units": [
       {
        "unit": "unit:de:778-naval-eng-koy"
+      },
+      {
+       "unit": "unit:de:1-oasis-koy"
+      },
+      {
+       "unit": "unit:de:2-oasis-koy"
+      },
+      {
+       "unit": "unit:de:3-oasis-koy"
+      },
+      {
+       "unit": "unit:de:4-oasis-koy"
+      },
+      {
+       "unit": "unit:de:1-afr-arty-regt-hq"
+      },
+      {
+       "unit": "unit:de:2-afr-arty-regt-hq"
+      },
+      {
+       "unit": "unit:de:arko-104-hq"
+      },
+      {
+       "unit": "unit:de:364-arty-bty"
+      },
+      {
+       "unit": "unit:de:523-coastal-arty-bn"
+      },
+      {
+       "unit": "unit:de:526-coastal-arty-bn"
+      },
+      {
+       "unit": "unit:de:529-coastal-arty-bn"
+      },
+      {
+       "unit": "unit:de:532-coastal-arty-bn"
+      },
+      {
+       "unit": "unit:de:533-coastal-arty-bn"
+      },
+      {
+       "unit": "unit:de:557-arty-bn"
+      },
+      {
+       "unit": "unit:de:i-722-arty-bty"
+      },
+      {
+       "unit": "unit:de:1-902-arty-bty"
+      },
+      {
+       "unit": "unit:de:30-flak-bty"
+      },
+      {
+       "unit": "unit:de:ii-5-flak-bn"
+      },
+      {
+       "unit": "unit:de:i-6-flak-bn"
+      },
+      {
+       "unit": "unit:de:ii-12-flak-bn"
+      },
+      {
+       "unit": "unit:de:i-18-flak-bn"
+      },
+      {
+       "unit": "unit:de:ii-25-flak-bn"
+      },
+      {
+       "unit": "unit:de:i-43-flak-bn"
+      },
+      {
+       "unit": "unit:de:ii-46-flak-bn"
+      },
+      {
+       "unit": "unit:de:i-53-flak-bn"
+      },
+      {
+       "unit": "unit:de:i-54-flak-bn"
+      },
+      {
+       "unit": "unit:de:114-flak-bn"
+      },
+      {
+       "unit": "unit:de:192-flak-bn"
+      },
+      {
+       "unit": "unit:de:211-flak-bn"
+      },
+      {
+       "unit": "unit:de:243-flak-bn"
+      },
+      {
+       "unit": "unit:de:329-flak-bn"
+      },
+      {
+       "unit": "unit:de:358-flak-bn"
+      },
+      {
+       "unit": "unit:de:368-heavy-flak-bn"
+      },
+      {
+       "unit": "unit:de:442-flak-bn"
+      },
+      {
+       "unit": "unit:de:612-army-flak-bn"
+      },
+      {
+       "unit": "unit:de:617-army-flak-bn"
+      },
+      {
+       "unit": "unit:de:841-lt-flak-bn"
+      },
+      {
+       "unit": "unit:de:860-flak-bn"
       }
      ],
      "notes": [
-      "Also any four oasis companies of the Axis player's choice, and every German independent artillery and AA unit not otherwise placed, including the 1st and 2nd African Arty HQs, the 155th and Arko 104 HQs and their units."
+      "The four oasis companies are the Axis player's choice; the 1st to 4th are used. The German artillery and AA units are those without a parent on their sheet and not placed elsewhere; Arko 104 brings its own."
      ]
     },
     {
