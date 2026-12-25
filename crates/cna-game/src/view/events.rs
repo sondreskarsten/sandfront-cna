@@ -290,6 +290,7 @@ fn seen(state: &GameState, event: &Event) -> Seen {
         | E::SetUpComplete
         | E::Arrived { .. }
         | E::Stationed { .. }
+        | E::Transferred { .. }
         | E::InPort { .. }
         // 30.3x: the damage shows on the Commonwealth's own counters, and
         // the Axis, who struck, sees what it did; the count left is not in it.

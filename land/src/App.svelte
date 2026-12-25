@@ -1122,7 +1122,7 @@
               }
             }}
           />
-          <FleetPanel {view} bind:picked={shipPick} />
+          <FleetPanel {view} bind:picked={shipPick} transfer={(ship, to) => send({ transfer: { ship, to } })} />
           <WithdrawalPanel {view} onsend={send} />
           <SetupPanel
             {view}
