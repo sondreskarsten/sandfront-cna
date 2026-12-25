@@ -83,12 +83,14 @@ impl GameState {
         if row.is_some_and(|r| r.unit_type.contains("Engineer")) {
             return true;
         }
-        piece.kind == PieceKind::Hq
-            && piece
-                .id
-                .unit()
-                .and_then(|u| data.oa.unit(&u))
-                .is_some_and(|u| u.name.contains("^E"))
+        // The Australian pioneers are engineers beside their own row.
+        piece.id.unit().and_then(|u| data.oa.unit(&u)).is_some_and(|u| {
+            if piece.kind == PieceKind::Hq {
+                u.name.contains("^E")
+            } else {
+                u.fills.iter().any(|f| f == "engineer-battalion")
+            }
+        })
     }
 
     /// A combat unit with at least three infantry TOE points (24.41).
@@ -211,8 +213,7 @@ impl GameState {
         if !city
             && matches!(
                 terrain,
-                Some(Terrain::SaltMarsh | Terrain::Delta | Terrain::Mountain | Terrain::Desert)
-                    | None
+                Some(Terrain::SaltMarsh | Terrain::Delta) | None
             )
         {
             return Err(Illegal::new(
@@ -245,10 +246,12 @@ impl GameState {
                 format!("{hex} has no minefield to clear"),
             ));
         }
-        if !self.lone_engineer(data, player, builders) {
+        let able = matches!(builders, [one] if self.pieces.get(one).is_some_and(|p|
+            p.side == player && (self.engineer_capable(data, p) || self.flails(p))));
+        if !able {
             return Err(Illegal::new(
                 "26.11",
-                "a minefield is cleared by one engineer unit or a Commonwealth E-HQ",
+                "a minefield is cleared by one engineer-capable unit or a tank battalion with 6 Scorpion points",
             ));
         }
         Ok(())
@@ -259,6 +262,19 @@ impl GameState {
     fn field_engineer(&self, data: &Data, p: &Piece) -> bool {
         self.engineer_capable(data, p)
             && (p.kind == PieceKind::Combat || (p.kind == PieceKind::Hq && p.side == Side::Cw))
+    }
+
+    /// A tank battalion clears mines while it has six Scorpion points
+    /// (addendum 23.15).
+    fn flails(&self, p: &Piece) -> bool {
+        p.weapons.iter().filter(|w| w.weapon == "Scorpion").map(|w| w.points).sum::<u32>() >= 6
+    }
+
+    /// A unit that leads others through a minefield (26.24): an engineer
+    /// battalion, not a company, a Commonwealth E-HQ or a battalion of
+    /// Scorpions.
+    fn leads(&self, data: &Data, p: &Piece) -> bool {
+        self.field_engineer(data, p) && p.equivalent != Some(cna_data::characteristics::Equivalent::Company) || self.flails(p)
     }
 
     /// `builders` is one field engineer of `player`'s.
@@ -298,7 +314,7 @@ impl GameState {
         let terrain = data.map.hex(hex).map(|h| h.terrain);
         if !matches!(
             terrain,
-            Some(Terrain::Clear | Terrain::Gravel | Terrain::Rough)
+            Some(Terrain::Clear | Terrain::Gravel | Terrain::SaltMarsh)
         ) {
             return Err(Illegal::new(
                 "24.35",
@@ -317,9 +333,10 @@ impl GameState {
     /// What `piece`, moving with `stack`, pays on top of the terrain to
     /// enter `to`'s minefield (TEC, 26.21–26.23): a friendly field 1 on
     /// foot and 4 motorised, an enemy one 4 on foot and the unit's CPA
-    /// motorised; with an engineer battalion or a Commonwealth E-HQ in the
-    /// stack (or being one), +4 into an enemy field and nothing into a
-    /// friendly one.
+    /// motorised; for an engineer, and with an engineer battalion or a
+    /// Commonwealth E-HQ in the stack or in the hex, +2 on foot and +4
+    /// motorised into an enemy field (the chart, over the text's 4) and
+    /// nothing into a friendly one.
     pub(crate) fn minefield_cost(
         &self,
         data: &Data,
@@ -333,21 +350,27 @@ impl GameState {
             return Cp::ZERO;
         };
         let friendly = field.side == side;
-        let escorted = self.escorted(data, stack);
+        let escorted = self.escorted(data, stack, piece, to);
         match (friendly, escorted, motorised) {
             (true, true, _) => Cp::ZERO,
             (true, false, false) => Cp::whole(1),
-            (true, false, true) | (false, true, _) | (false, false, false) => Cp::whole(4),
+            (false, true, false) => Cp::whole(2),
+            (true, false, true) | (false, true, true) | (false, false, false) => Cp::whole(4),
             (false, false, true) => Cp::whole(self.cpa(&self.pieces[piece]).unwrap_or(0)),
         }
     }
 
-    /// Whether `stack` has an engineer that escorts others through
-    /// minefields (26.23): an engineer combat unit or a Commonwealth E-HQ.
-    fn escorted(&self, data: &Data, stack: &[PieceId]) -> bool {
-        stack
-            .iter()
-            .any(|id| self.field_engineer(data, &self.pieces[id]))
+    /// Whether `piece`, moving with `stack`, has engineers for the
+    /// minefield of `to` (26.24): itself, or one that leads others in the
+    /// stack or in the hex.
+    fn escorted(&self, data: &Data, stack: &[PieceId], piece: &PieceId, to: &HexId) -> bool {
+        let p = &self.pieces[piece];
+        self.field_engineer(data, p)
+            || stack.iter().any(|id| self.leads(data, &self.pieces[id]))
+            || self
+                .pieces_at(to)
+                .into_iter()
+                .any(|q| q.side == p.side && self.leads(data, q))
     }
 
     /// Vehicles entering an enemy real minefield with no engineer escort
@@ -367,12 +390,15 @@ impl GameState {
             .minefields
             .get(to)
             .is_some_and(|f| f.side != side && f.real);
-        if !armed || self.escorted(data, stack) {
+        if !armed {
             return;
         }
         for id in stack {
             let p = &self.pieces[id];
-            if p.kind != PieceKind::Combat || !self.mobility(data, p).motorised() {
+            if p.kind != PieceKind::Combat
+                || !self.mobility(data, p).motorised()
+                || self.escorted(data, stack, id, to)
+            {
                 continue;
             }
             let die = self.rng.d6();
@@ -706,19 +732,19 @@ mod tests {
             .apply(&data, Side::Axis, build(&site, &builders))
             .unwrap_err();
         assert_eq!(err.case, "24.43");
-        let desert = data
+        let delta = data
             .map
             .hexes()
-            .find(|h| h.terrain == Terrain::Desert)
+            .find(|h| h.terrain == Terrain::Delta)
             .unwrap()
             .id
             .clone();
         for id in &builders {
             state.pieces.get_mut(id).unwrap().location =
-                crate::piece::Location::Hex(desert.clone());
+                crate::piece::Location::Hex(delta.clone());
         }
         let err = state
-            .apply(&data, Side::Axis, build(&desert, &builders))
+            .apply(&data, Side::Axis, build(&delta, &builders))
             .unwrap_err();
         assert_eq!(err.case, "24.44");
     }
@@ -793,7 +819,7 @@ mod tests {
     }
 
     #[test]
-    fn one_minefield_to_a_hex_rough_but_not_salt_marsh_r134() {
+    fn one_minefield_to_a_hex_salt_marsh_but_not_rough_24_17() {
         let data = graziani();
         let (mut state, site, builders) = organising(&data);
         state.minefields.insert(
@@ -812,38 +838,38 @@ mod tests {
             )
             .unwrap_err();
         assert_eq!(err.case, "24.35");
-        let marsh = data
+        let rough = data
             .map
             .hexes()
-            .find(|h| h.terrain == Terrain::SaltMarsh)
+            .find(|h| h.terrain == Terrain::Rough)
             .unwrap()
             .id
             .clone();
         state.pieces.get_mut(&builders[0]).unwrap().location =
-            crate::piece::Location::Hex(marsh.clone());
+            crate::piece::Location::Hex(rough.clone());
         let err = state
             .apply(
                 &data,
                 Side::Axis,
-                lay(Item::DummyMinefield, &marsh, &builders[0]),
+                lay(Item::DummyMinefield, &rough, &builders[0]),
             )
             .unwrap_err();
         assert_eq!(err.case, "24.35");
-        // Rough is a site (R-134).
-        let rough = data
+        // The construction chart takes salt marsh for the text's rough.
+        let marsh = data
             .map
             .hexes()
-            .filter(|h| h.terrain == Terrain::Rough)
+            .filter(|h| h.terrain == Terrain::SaltMarsh)
             .map(|h| h.id.clone())
             .find(|h| state.zoc_at(&data, h, Side::Axis) == Zoc::Clear && state.holder(h).is_none())
             .unwrap();
         state.pieces.get_mut(&builders[0]).unwrap().location =
-            crate::piece::Location::Hex(rough.clone());
+            crate::piece::Location::Hex(marsh.clone());
         state
             .apply(
                 &data,
                 Side::Axis,
-                lay(Item::DummyMinefield, &rough, &builders[0]),
+                lay(Item::DummyMinefield, &marsh, &builders[0]),
             )
             .unwrap();
     }
@@ -1029,6 +1055,65 @@ mod tests {
         let events = pass_stage(&data, &mut state);
         assert!(events.contains(&Event::MinefieldRemoved { hex: site.clone() }));
         assert!(!state.minefields.contains_key(&site));
+    }
+
+    #[test]
+    fn engineers_lead_others_by_battalion_or_headquarters_26_24() {
+        let data = Data::load("the-last-chance").unwrap();
+        let mut state = GameState::with_modules(&data, 3, Modules::ALL).unwrap();
+        auto_place(&data, &mut state);
+        let to = hex("D3030");
+        let cost = |state: &GameState, stack: &[&str], motorised| {
+            let ids: Vec<PieceId> = stack.iter().map(|s| pid(s)).collect();
+            state.minefield_cost(&data, state.pieces[&ids[0]].side, &ids, &ids[0], motorised, &to)
+        };
+        let field = |side| Minefield { side, real: true, revealed: true };
+        state.minefields.insert(to.clone(), field(Side::Axis));
+        let foot = "unit:cw:24-aus";
+        let hq = "unit:cw:4-in-hq";
+        assert!(state.engineer_capable(&data, &state.pieces[&pid(hq)]));
+        assert!(state.engineer_capable(&data, &state.pieces[&pid("unit:cw:2-1-ausp")]));
+        assert_eq!(cost(&state, &[foot], false), Cp::whole(4));
+        assert_eq!(cost(&state, &[foot, hq], false), Cp::whole(2));
+        assert_eq!(cost(&state, &[foot, "unit:cw:42-rtr"], true), Cp::whole(4));
+        assert_eq!(cost(&state, &[foot, "unit:cw:40-rtr"], true), Cp::whole(state.cpa(&state.pieces[&pid(foot)]).unwrap()));
+        // Engineers in the hex lead in a stack that enters it.
+        state.pieces.get_mut(&pid(hq)).unwrap().location = crate::piece::Location::Hex(to.clone());
+        assert_eq!(cost(&state, &[foot], false), Cp::whole(2));
+        // An engineer company leads itself only.
+        state.minefields.insert(to.clone(), field(Side::Cw));
+        let (company, other) = ("unit:de:288-pi-coy", "unit:de:3-aufkl-bn");
+        assert_eq!(cost(&state, &[company, other], true), Cp::whole(4));
+        assert_eq!(cost(&state, &[other, company], true), Cp::whole(state.cpa(&state.pieces[&pid(other)]).unwrap()));
+        // A tank battalion with ten Scorpion points clears a field.
+        let clears = |state: &GameState, id: &str| {
+            let p = &state.pieces[&pid(id)];
+            state.engineer_capable(&data, p) || state.flails(p)
+        };
+        assert!(clears(&state, "unit:cw:42-rtr") && !clears(&state, "unit:cw:40-rtr"));
+    }
+
+    #[test]
+    fn an_enemy_minefield_adds_two_breakdown_points_8_37() {
+        let data = graziani();
+        let points = |side: Option<Side>| {
+            let mut state = crate::movement::test_support::moving(&data, 3, Side::Axis);
+            state.modules.breakdown = true;
+            let id = state
+                .pieces
+                .values()
+                .find(|p| p.side == Side::Axis && p.kind == PieceKind::Combat && state.mobility(&data, p).motorised())
+                .unwrap()
+                .id
+                .clone();
+            if let Some(side) = side {
+                state.minefields.insert(hex("B1010"), Minefield { side, real: true, revealed: true });
+            }
+            state.collect_breakdown(&data, std::slice::from_ref(&id), &hex("B1011"), &hex("B1010"), Cp::whole(2));
+            state.pieces[&id].breakdown_halves
+        };
+        assert_eq!(points(Some(Side::Axis)), points(None));
+        assert_eq!(points(Some(Side::Cw)), points(None) + 4);
     }
 
     #[test]

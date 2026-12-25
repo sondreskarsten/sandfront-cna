@@ -20,13 +20,6 @@ const LOADS: [&str; 4] = ["ammo", "fuel", "stores", "water"];
 const TRUCKS: [&str; 3] = ["light", "medium", "heavy"];
 const HOLDS: [(&str, f64); 4] = [("A", 1000.), ("B", 1000.), ("C", 1000.), ("D", 2000.)];
 
-/// Commonwealth headquarters that the unit sheets give engineers.
-const ENGINEERS: [&str; 14] = [
-    "7tharmoreddivhq", "44thinfantrydivhq", "50thinfantrydivhq", "51stinfantrydivhq", "70thinfantrydivhq", "6thaustraliandivhq",
-    "4thindiandivhq", "5thindiandivhq", "10thindiandivhq", "2ndnewzealanddivhq", "1stsouthafricandivhq", "2ndsouthafricandivhq",
-    "1stfreefrenchbdehq", "2ndfreefrenchbdehq",
-];
-
 type Order = Choice<Sea>;
 
 #[derive(Default)]
@@ -232,11 +225,6 @@ pub fn air_distance(base: &str, lane: u32) -> f64 {
     }
     let near = ["A4827", "B5925", "C4807"].iter().enumerate().map(|(i, to)| distance(h, to) + row[6 + i].unwrap_or(0.));
     off.map_or(0., |r| r.distance) + near.fold(f64::INFINITY, f64::min)
-}
-
-fn hq_name(name: &str) -> String {
-    name.to_lowercase().replace("armoured", "armored").replace("division", "div").replace("brigade", "bde")
-        .chars().filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit()).collect()
 }
 
 const STEPS: [(i32, i32); 6] = [(1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1)];
@@ -1276,7 +1264,7 @@ impl<'a> Run<'a> {
             let staffs: Vec<&Piece> = here.iter().copied().filter(|x| {
                 let name = x.name.to_lowercase();
                 x.kind == "hq" && x.side == Side::Cw
-                    && (x.engineering || name.contains("engineer") || name.contains("^e") || ENGINEERS.contains(&hq_name(&x.name).as_str()))
+                    && (x.engineering || name.contains("engineer") || name.contains("^e"))
             }).collect();
             let hq = staffs.first();
             if engineers.is_empty() && hq.is_none() {

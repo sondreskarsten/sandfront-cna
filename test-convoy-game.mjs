@@ -212,7 +212,7 @@ test('A marked Commonwealth divisional HQ can block a harbour, an unmarked HQ ca
   begin(c,'harbour','cw')
   Object.assign(store(c,'D3714'),{ammo:25,stores:10})
   assert.throws(()=>api.act(c,'block-D3714'))
-  hq.name='7th Armored Div HQ'
+  hq.name='7th Armored Div HQ^E'
   c.busy=[hq.id]
   assert.throws(()=>api.act(c,'block-D3714'))
   c.busy=[]

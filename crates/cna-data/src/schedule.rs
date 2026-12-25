@@ -4,7 +4,7 @@
 
 use crate::errata::load_table;
 use crate::oa::UnitId;
-use crate::scenario::{Side, Trucks};
+use crate::scenario::{Side, Strength, Trucks};
 use crate::time::GameTime;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -41,8 +41,20 @@ pub struct Row {
     /// transport comes back with it (R-157).
     #[serde(default)]
     pub transport_from: Vec<GameTime>,
+    /// Units that arrive at another strength than their sheet's.
+    #[serde(default)]
+    pub strengths: Vec<Strength>,
+    /// Units that arrive attached to a formation they are not assigned to.
+    #[serde(default)]
+    pub hosts: Vec<Hosted>,
     #[serde(default)]
     pub notes: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Hosted {
+    pub unit: UnitId,
+    pub to: UnitId,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -116,7 +128,7 @@ mod tests {
     #[test]
     fn game_turns_one_to_six_are_six_commonwealth_rows() {
         let s = Schedule::load().unwrap();
-        assert_eq!(s.rows().count(), 280);
+        assert_eq!(s.rows().count(), 281);
         let early: Vec<&Row> = s.rows().filter(|r| r.at.game_turn <= 6).collect();
         assert_eq!(early.len(), 6);
         let expect = [

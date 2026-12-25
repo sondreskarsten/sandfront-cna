@@ -104,15 +104,16 @@ test('§24.6 rail fixture extends one printed edge and stops at a cut, never fol
  SandLogistics.deposit(sim.ctx({side:'cw'}),h,{stores:100,water:100})
  const v=steer(sim,v=>workWindow(v)&&v.to_act==='cw')
  const choices=v.support.commands.filter(o=>o.id.startsWith('rail-build.'))
- assert.equal(choices.length,3)
+ // The construction chart: one company builds a hex in one stage.
+ assert.equal(choices.length,2)
  const one=sim.fork()
  try{
    issue(one,choices[1].id)
-   assert.equal(one.state.works[0].left,2)
-   one.ctx().effect({kind:'cp',piece:units[0].id,amount:1});one.flush()
+   assert.equal(one.state.works[0].left,1)
+   one.ctx().effect({kind:'cp',piece:units[1].id,amount:1});one.flush()
    const n=steer(one,v=>v.clock.stage===2)
-   assert.equal(one.state.works[0].left,2)
-   assert.ok(!n.workers_rested.includes(units[0].id))
+   assert.equal(one.state.works[0].left,1)
+   assert.ok(!n.workers_rested.includes(units[1].id))
    reload(one)
  }finally{one.free()}
  issue(sim,choices[0].id)

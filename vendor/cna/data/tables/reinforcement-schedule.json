@@ -554,11 +554,10 @@
    "opstage": 2,
    "kind": "arrives",
    "units": [
-    "unit:de:dak-hq",
     "unit:de:rommel"
    ],
    "notes": [
-    "Rommel (31.0) is not printed here; his counter arrives with the DAK HQ (R-135)."
+    "Printed as Rommel (DAK): the counter of the sheet's Deutsches Afrika Korps HQ is Rommel's (31.0)."
    ],
    "sources": [
     "CNA1979:4.43",
@@ -1175,6 +1174,22 @@
    "sources": [
     "CNA1979:4.43",
     "scan:p113"
+   ]
+  },
+  {
+   "side": "cw",
+   "game_turn": 28,
+   "opstage": 3,
+   "kind": "arrives",
+   "units": [
+    "unit:cw:146-fld",
+    "unit:cw:27-laa"
+   ],
+   "notes": [
+    "146-fld, 27-laa: on its unit sheet for this date, not on the printed track"
+   ],
+   "sources": [
+    "sheet"
    ]
   },
   {
@@ -2935,7 +2950,10 @@
    "units": [
     "unit:it:littorio-133rd-div-hq",
     "unit:it:5th-desert-patrol",
-    "unit:it:23rd-desert-patrol"
+    "unit:it:23rd-desert-patrol",
+    "unit:it:21st-artillery-bn",
+    "unit:it:v-articelere-bn",
+    "unit:it:vi-articelere-bn"
    ],
    "trucks": {
     "light": 40,
@@ -2945,6 +2963,9 @@
    "sources": [
     "CNA1979:4.43",
     "scan:p145"
+   ],
+   "notes": [
+    "21st-artillery-bn, v-articelere-bn, vi-articelere-bn: on its unit sheet for this date, not on the printed track"
    ]
   },
   {
@@ -3000,7 +3021,8 @@
    "opstage": 1,
    "kind": "arrives",
    "units": [
-    "unit:cw:1-frstrs"
+    "unit:cw:1-frstrs",
+    "unit:cw:1-marine"
    ],
    "trucks": {
     "light": 2,
@@ -3010,6 +3032,9 @@
    "sources": [
     "CNA1979:4.43",
     "scan:p114"
+   ],
+   "notes": [
+    "1-marine: on its unit sheet for this date, not on the printed track"
    ]
   },
   {
@@ -3813,7 +3838,8 @@
    "units": [
     "unit:cw:11-fld",
     "unit:cw:53-laa",
-    "unit:cw:18-in-hq"
+    "unit:cw:18-in-hq",
+    "unit:cw:13-dcl"
    ],
    "trucks": {
     "light": 7,
@@ -3821,11 +3847,18 @@
     "heavy": 2
    },
    "notes": [
-    "Trucks come with the 18th Indian Brigade."
+    "Trucks come with the 18th Indian Brigade.",
+    "13-dcl: on its unit sheet for this date, not on the printed track"
    ],
    "sources": [
     "CNA1979:4.43",
     "scan:p114"
+   ],
+   "hosts": [
+    {
+     "unit": "unit:cw:13-dcl",
+     "to": "unit:cw:18-in-hq"
+    }
    ]
   },
   {
@@ -4208,11 +4241,15 @@
    "units": [
     "unit:cw:152-inf-bde-hq",
     "unit:cw:153-inf-bde-hq",
-    "unit:cw:154-inf-bde-hq"
+    "unit:cw:154-inf-bde-hq",
+    "unit:cw:11-rha"
    ],
    "sources": [
     "CNA1979:4.43",
     "scan:p114"
+   ],
+   "notes": [
+    "11-rha: on its unit sheet for this date, not on the printed track"
    ]
   },
   {
@@ -4586,6 +4623,26 @@
    "sources": [
     "CNA1979:4.43",
     "scan:p114"
+   ],
+   "strengths": [
+    {
+     "unit": "unit:cw:42-rtr",
+     "weapons": [
+      {
+       "weapon": "Scorpion",
+       "points": 10
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:44-rtr",
+     "weapons": [
+      {
+       "weapon": "Scorpion",
+       "points": 10
+      }
+     ]
+    }
    ]
   },
   {

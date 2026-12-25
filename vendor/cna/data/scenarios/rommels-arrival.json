@@ -217,10 +217,6 @@
      },
      "units": [
       {
-       "unit": "unit:de:dak-hq",
-       "alone": true
-      },
-      {
        "unit": "unit:de:rommel"
       },
       {
@@ -314,7 +310,14 @@
      },
      "units": [
       {
-       "unit": "unit:it:ariete-132nd-div-hq"
+       "unit": "unit:it:ariete-132nd-div-hq",
+       "attached": [
+        "unit:it:il-tank-bn",
+        "unit:it:iil-tank-bn"
+       ],
+       "notes": [
+        "I(L) and II(L) arrive attached to it, by the unit sheet."
+       ]
       }
      ]
     },
@@ -355,18 +358,44 @@
      },
      "units": [
       {
-       "unit": "unit:it:17th-pavia-div-hq"
+       "unit": "unit:it:17th-pavia-div-hq",
+       "attached": [
+        "unit:it:9th-ccnn-legion-hq",
+        "unit:it:59th-ccnn-bn",
+        "unit:it:60th-ccnn-bn"
+       ],
+       "notes": [
+        "Its CCNN units arrive attached to it, by the unit sheets."
+       ]
       },
       {
-       "unit": "unit:it:25th-bologna-div-hq"
+       "unit": "unit:it:25th-bologna-div-hq",
+       "attached": [
+        "unit:it:32nd-ccnn-bn"
+       ],
+       "notes": [
+        "Its CCNN units arrive attached to it, by the unit sheets."
+       ]
       },
       {
-       "unit": "unit:it:27-brescia-div-hq"
+       "unit": "unit:it:27-brescia-div-hq",
+       "attached": [
+        "unit:it:33rd-ccnn-bn",
+        "unit:it:56th-ccnn-bn"
+       ],
+       "notes": [
+        "Its CCNN units arrive attached to it, by the unit sheets."
+       ]
       },
       {
        "unit": "unit:it:55th-savona-div-hq",
        "notes": [
-        "Printed 'Savonna'."
+        "Printed 'Savonna'.",
+        "Its CCNN units arrive attached to it, by the unit sheets."
+       ],
+       "attached": [
+        "unit:it:7th-ccnn-legion-hq",
+        "unit:it:7th-ccnn-bn"
        ]
       }
      ],
@@ -731,6 +760,21 @@
     "German first-line trucks that the schedule attaches to arrived German units may be shared among those units freely (61.43).",
     "No Axis convoy comes in the opening Game-Turn; the next two Game-Turns' convoys are planned before play (61.44).",
     "Every Italian unit except the Sabratha starts as its OA sheet shows, tanks included (61.41)."
+   ],
+   "strengths": [
+    {
+     "unit": "unit:it:60th-machinegun-bn",
+     "points": 1
+    },
+    {
+     "unit": "unit:it:42nd-artillery-regt",
+     "weapons": [
+      {
+       "weapon": "75/27 Gun",
+       "points": 1
+      }
+     ]
+    }
    ]
   },
   "cw": {
@@ -1561,6 +1605,39 @@
      },
      "notes": [
       "61.38 by R-181: the brigade lands in Alexandria in the first OpStage of April 1941 instead of on its schedule turn (Game-Turn 14 OpStage 3, before this scenario starts), with the trucks its schedule row lists; release.free lets it move from the next OpStage."
+     ]
+    }
+   ],
+   "strengths": [
+    {
+     "unit": "unit:cw:3-hus",
+     "weapons": [
+      {
+       "weapon": "Mark VI Light",
+       "points": 3
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:5-rtr",
+     "weapons": [
+      {
+       "weapon": "A9",
+       "points": 1
+      },
+      {
+       "weapon": "A13",
+       "points": 4
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:6-rtr",
+     "weapons": [
+      {
+       "weapon": "M 13/40 (captured)",
+       "points": 5
+      }
      ]
     }
    ]

@@ -5842,7 +5842,7 @@
      "id": "unit:it:il-tank-bn",
      "name": "I(L) Tank Bn",
      "abbreviation": "I(L)",
-     "id_code": null,
+     "id_code": "k",
      "parent": null,
      "fills": [
       "tank-battalion"
@@ -5865,7 +5865,7 @@
      "id": "unit:it:iil-tank-bn",
      "name": "II(L) Tank Bn",
      "abbreviation": "II(L)",
-     "id_code": null,
+     "id_code": "k",
      "parent": null,
      "fills": [
       "tank-battalion"
@@ -5888,7 +5888,7 @@
      "id": "unit:it:iiim-tank-bn",
      "name": "III(M) Tank Bn",
      "abbreviation": "III(M)",
-     "id_code": null,
+     "id_code": "l",
      "parent": null,
      "fills": [
       "tank-battalion"
@@ -5911,7 +5911,7 @@
      "id": "unit:it:ivm-tank-bn",
      "name": "IV(M) Tank Bn",
      "abbreviation": "IV(M)",
-     "id_code": null,
+     "id_code": "l",
      "parent": null,
      "fills": [
       "tank-battalion"
@@ -5944,7 +5944,7 @@
      "id": "unit:it:vmtankbn",
      "name": "V(M)TankBn",
      "abbreviation": "V(M)",
-     "id_code": null,
+     "id_code": "l",
      "parent": null,
      "fills": [
       "tank-battalion"
@@ -5967,7 +5967,7 @@
      "id": "unit:it:xiiim-tank-bn",
      "name": "XIII(M) Tank Bn",
      "abbreviation": "XIII(M)",
-     "id_code": null,
+     "id_code": "l",
      "parent": null,
      "fills": [
       "tank-battalion"
@@ -5990,7 +5990,7 @@
      "id": "unit:it:xxim-tank-bn",
      "name": "XXI(M) Tank Bn",
      "abbreviation": "XXI(M)",
-     "id_code": null,
+     "id_code": "l",
      "parent": null,
      "fills": [
       "tank-battalion"
@@ -6013,7 +6013,7 @@
      "id": "unit:it:lim-tank-bn",
      "name": "LI(M) Tank Bn",
      "abbreviation": "LI(M)",
-     "id_code": null,
+     "id_code": "l",
      "parent": null,
      "fills": [
       "tank-battalion"
@@ -6046,7 +6046,7 @@
      "id": "unit:it:liim-tank-bn",
      "name": "LII(M) Tank Bn",
      "abbreviation": "LII(M)",
-     "id_code": null,
+     "id_code": "l",
      "parent": null,
      "fills": [
       "tank-battalion"

@@ -112,12 +112,17 @@ pub fn expand(
                 let members = members(e, oa, scenario.start, &named, &own)
                     .with_context(|| format!("{side} deployment {}", di + 1))?;
                 for m in members {
-                    let unit = oa.unit(&m.id).expect("resolved by members");
+                    let sheet = oa.unit(&m.id).expect("resolved by members");
+                    let printed = set.strengths.iter().find(|s| s.unit == m.id);
+                    let unit = &printed.map_or_else(|| sheet.clone(), |s| s.of(sheet));
                     if !placed.insert(m.id.clone()) {
                         bail!("{}: placed twice (R-094)", m.id);
                     }
                     let mut piece = piece(side, unit, m.parent, e, chars, oa, location.clone());
                     piece.host = m.host;
+                    if let (None, Some(share)) = (printed, set.infantry_share) {
+                        reduce_infantry(&mut piece, unit, chars, share);
+                    }
                     if d.placement.apart.is_some() {
                         piece.entry = Some(Entry {
                             block: blocks,
@@ -414,14 +419,17 @@ fn members(
             } else if let Some(list) = &e.consists_of {
                 subtree(u, oa, start, &mut out)?;
                 out.truncate(1);
+                // A listed headquarters comes with the units it has by then.
                 for x in list {
-                    oa.unit(x)
-                        .with_context(|| format!("{x}: not on any OA sheet"))?;
-                    out.push(Member {
-                        id: x.clone(),
-                        parent: Some(u.clone()),
-                        host: None,
-                    });
+                    let mut under = Vec::new();
+                    subtree(x, oa, start, &mut under)?;
+                    under[0].parent = Some(u.clone());
+                    under.retain(|m| &m.id == x || !own.contains(&m.id));
+                    for m in under {
+                        if !out.iter().any(|o| o.id == m.id) {
+                            out.push(m);
+                        }
+                    }
                 }
             } else {
                 subtree(u, oa, start, &mut out)?;
@@ -668,6 +676,22 @@ pub fn reinforcement(
             ))
         })
         .collect())
+}
+
+/// 63.41: an infantry-type unit starts at a share of its maximum TOE,
+/// fractions up. The guns printed with it are not infantry points.
+fn reduce_infantry(piece: &mut Piece, unit: &Unit, chars: &Characteristics, share: (u32, u32)) {
+    let row = unit
+        .id_code
+        .as_deref()
+        .and_then(|code| chars.row(unit.id.nation(), code));
+    let Some(row) = row.filter(|r| r.unit_type.starts_with("Infantry")) else {
+        return;
+    };
+    let max = row.max_toe.as_ref().and_then(|m| m.value).unwrap_or(0);
+    let guns: u32 = unit.toe.iter().map(|t| t.points).sum();
+    let max = u32::try_from(max).unwrap_or(0);
+    piece.toe = (max * share.0).div_ceil(share.1) + guns;
 }
 
 /// TOE points as the sheet prints them: `N` is the row's `max_toe` plus

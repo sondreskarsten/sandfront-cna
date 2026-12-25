@@ -455,6 +455,61 @@ pub struct SideSetup {
     /// schedule rows do not apply in this scenario.
     #[serde(default)]
     pub arrivals: Vec<ScenarioArrival>,
+    /// Units set up at another strength than their sheet's.
+    #[serde(default)]
+    pub strengths: Vec<Strength>,
+    /// The share of their maximum, rounded up, that infantry-type units
+    /// start at, as `[numerator, denominator]` (63.41).
+    #[serde(default)]
+    pub infantry_share: Option<(u32, u32)>,
+    #[serde(default)]
+    pub gains: Vec<Gain>,
+}
+
+/// A strength printed with the set-up or the schedule, in place of the
+/// one on the unit's sheet (61.32, 62.32, 62.42, 63.32, 63.42).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Strength {
+    pub unit: UnitId,
+    /// Points that name no weapon: infantry, or a recce unit's own.
+    #[serde(default)]
+    pub points: u32,
+    #[serde(default)]
+    pub weapons: Vec<ToeEntry>,
+    /// The unit counts as one of this identification code (63.32: the
+    /// 9th Australian cavalry as tanks, the 3rd RHA as artillery).
+    #[serde(default)]
+    pub id_code: Option<String>,
+}
+
+impl Strength {
+    pub fn total(&self) -> u32 {
+        self.points + self.weapons.iter().map(|w| w.points).sum::<u32>()
+    }
+
+    /// The sheet's unit at this strength.
+    pub fn of(&self, unit: &crate::oa::Unit) -> crate::oa::Unit {
+        let mut unit = unit.clone();
+        unit.toe = self.weapons.clone();
+        unit.toe_mark = Some(crate::oa::ToeMark::Under(self.total()));
+        if self.id_code.is_some() {
+            unit.id_code = self.id_code.clone();
+        }
+        unit
+    }
+}
+
+/// Points a unit takes on during play without an arrival (62.32): at
+/// `at` if it did not move in the stage before, else at `otherwise`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Gain {
+    pub unit: UnitId,
+    pub weapon: String,
+    pub points: u32,
+    pub at: GameTime,
+    pub otherwise: GameTime,
 }
 
 /// Units that enter play at `at` in the placement's hexes, each with its
@@ -1002,6 +1057,9 @@ impl Scenario {
             broken_down: Vec::new(),
             release: None,
             arrivals: Vec::new(),
+            strengths: Vec::new(),
+            infantry_share: None,
+            gains: Vec::new(),
         };
         self.sides.get(&side).unwrap_or(&EMPTY)
     }

@@ -558,9 +558,18 @@
       },
       {
        "unit": "unit:cw:4-in-hq",
-       "alone": true,
        "notes": [
-        "The division HQ only; the 11th Indian Bde, the 31st Field Regt and the Central India Horse are absent, and the 5th and 7th Indian Bdes and the 1st Field Regt start detached."
+        "Less the 11th Indian Brigade, the 31st Field Regiment and the Central India Horse; the 5th and 7th Brigades and the 1st Field Regiment start detached. The 25th Field Regiment is with it."
+       ],
+       "less": [
+        "unit:cw:11-in-hq",
+        "unit:cw:31-fld",
+        "unit:cw:1-cih"
+       ],
+       "detached": [
+        "unit:cw:5-in-hq",
+        "unit:cw:7-in-hq",
+        "unit:cw:1-fld"
        ]
       },
       {
@@ -1508,6 +1517,354 @@
     "Optional upgrades (63.31 A-E): foot battalions may add 1 TOE of 6-pdr AT, motorised battalions 2; up to 40% (rounded up) of AT units swap 2-pdr for 6-pdr; armoured cars upgrade free; 18-pdr and 18/25-pdr artillery may become 25-pdr.",
     "4/8 Hussars uses the 8 Hus counter (maximum TOE 10); 4/6 SA Armoured Car uses either counter (maximum TOE 8).",
     "Alexandria and Cairo hold unlimited supply; first-line trucks not carrying men may start loaded. No temporary repair facility (63.35)."
+   ],
+   "strengths": [
+    {
+     "unit": "unit:cw:40-rtr",
+     "weapons": [
+      {
+       "weapon": "Valentine",
+       "points": 8
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:46-rtr",
+     "weapons": [
+      {
+       "weapon": "Valentine",
+       "points": 10
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:50-rtr",
+     "weapons": [
+      {
+       "weapon": "Valentine",
+       "points": 9
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:8-rtr",
+     "weapons": [
+      {
+       "weapon": "Valentine",
+       "points": 10
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:3-hus",
+     "weapons": [
+      {
+       "weapon": "Grant",
+       "points": 2
+      },
+      {
+       "weapon": "Sherman",
+       "points": 2
+      },
+      {
+       "weapon": "Crusader Mk I",
+       "points": 3
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:rwiyeo",
+     "weapons": [
+      {
+       "weapon": "Grant",
+       "points": 3
+      },
+      {
+       "weapon": "Sherman",
+       "points": 2
+      },
+      {
+       "weapon": "Crusader Mk I",
+       "points": 3
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:wkyeo",
+     "weapons": [
+      {
+       "weapon": "Grant",
+       "points": 3
+      },
+      {
+       "weapon": "Sherman",
+       "points": 3
+      },
+      {
+       "weapon": "Crusader Mk II",
+       "points": 3
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:9-auscav",
+     "weapons": [
+      {
+       "weapon": "Crusader Mk II",
+       "points": 3
+      }
+     ],
+     "id_code": "g"
+    },
+    {
+     "unit": "unit:cw:sctsgry",
+     "weapons": [
+      {
+       "weapon": "Stuart",
+       "points": 4
+      },
+      {
+       "weapon": "Grant",
+       "points": 3
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:8-hus",
+     "weapons": [
+      {
+       "weapon": "Stuart",
+       "points": 9
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:1-rtr",
+     "weapons": [
+      {
+       "weapon": "Stuart",
+       "points": 4
+      },
+      {
+       "weapon": "Grant",
+       "points": 5
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:5-rtr",
+     "weapons": [
+      {
+       "weapon": "Crusader Mk II",
+       "points": 4
+      },
+      {
+       "weapon": "Grant",
+       "points": 5
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:4-cly",
+     "weapons": [
+      {
+       "weapon": "Crusader Mk II",
+       "points": 6
+      },
+      {
+       "weapon": "Grant",
+       "points": 2
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:2-bays",
+     "weapons": [
+      {
+       "weapon": "Sherman",
+       "points": 7
+      },
+      {
+       "weapon": "Crusader Mk II",
+       "points": 3
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:9-lancr",
+     "weapons": [
+      {
+       "weapon": "Sherman",
+       "points": 6
+      },
+      {
+       "weapon": "Crusader Mk II",
+       "points": 4
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:10-hus",
+     "weapons": [
+      {
+       "weapon": "Sherman",
+       "points": 5
+      },
+      {
+       "weapon": "Crusader Mk II",
+       "points": 5
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:7-mtr-hq",
+     "weapons": [
+      {
+       "weapon": "Churchill II",
+       "points": 1
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:3-rtr",
+     "weapons": [
+      {
+       "weapon": "Crusader Mk.III",
+       "points": 3
+      },
+      {
+       "weapon": "Sherman",
+       "points": 2
+      },
+      {
+       "weapon": "Grant",
+       "points": 3
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:nottyeo",
+     "weapons": [
+      {
+       "weapon": "Crusader Mk.III",
+       "points": 3
+      },
+      {
+       "weapon": "Sherman",
+       "points": 2
+      },
+      {
+       "weapon": "Grant",
+       "points": 4
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:stffyeo",
+     "weapons": [
+      {
+       "weapon": "Crusader Mk.III",
+       "points": 3
+      },
+      {
+       "weapon": "Sherman",
+       "points": 2
+      },
+      {
+       "weapon": "Grant",
+       "points": 4
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:41-rtr",
+     "weapons": [
+      {
+       "weapon": "Crusader Mk.III",
+       "points": 3
+      },
+      {
+       "weapon": "Sherman",
+       "points": 6
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:45-rtr",
+     "weapons": [
+      {
+       "weapon": "Crusader Mk.III",
+       "points": 3
+      },
+      {
+       "weapon": "Sherman",
+       "points": 6
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:47-rtr",
+     "weapons": [
+      {
+       "weapon": "Crusader Mk.III",
+       "points": 3
+      },
+      {
+       "weapon": "Sherman",
+       "points": 7
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:42-rtr",
+     "weapons": [
+      {
+       "weapon": "Scorpion",
+       "points": 10
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:44-rtr",
+     "weapons": [
+      {
+       "weapon": "Scorpion",
+       "points": 10
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:2-nz-cv",
+     "points": 5,
+     "weapons": [
+      {
+       "weapon": "Stuart",
+       "points": 6
+      }
+     ]
+    },
+    {
+     "unit": "unit:cw:11-hus",
+     "points": 8
+    },
+    {
+     "unit": "unit:cw:3-rha",
+     "weapons": [
+      {
+       "weapon": "25-pounder",
+       "points": 6
+      }
+     ],
+     "id_code": "x"
+    },
+    {
+     "unit": "unit:cw:2-deryeo",
+     "points": 6
+    },
+    {
+     "unit": "unit:cw:4-sa",
+     "points": 7
+    }
    ]
   },
   "axis": {
@@ -1755,7 +2112,8 @@
         "unit:it:ivm-tank-bn",
         "unit:it:lim-tank-bn",
         "unit:it:dliv-articelere-bn",
-        "unit:it:dlvi-articelere-bn"
+        "unit:it:dlvi-articelere-bn",
+        "unit:it:21st-artillery-bn"
        ]
       }
      ],
@@ -1826,7 +2184,13 @@
      },
      "units": [
       {
-       "unit": "unit:it:25th-bologna-div-hq"
+       "unit": "unit:it:25th-bologna-div-hq",
+       "attached": [
+        "unit:it:32nd-ccnn-bn"
+       ],
+       "notes": [
+        "Its CCNN units arrive attached to it, by the unit sheets."
+       ]
       },
       {
        "unit": "unit:it:21st-artillery-regt"
@@ -1846,7 +2210,14 @@
      },
      "units": [
       {
-       "unit": "unit:it:27-brescia-div-hq"
+       "unit": "unit:it:27-brescia-div-hq",
+       "attached": [
+        "unit:it:33rd-ccnn-bn",
+        "unit:it:56th-ccnn-bn"
+       ],
+       "notes": [
+        "Its CCNN units arrive attached to it, by the unit sheets."
+       ]
       }
      ],
      "trucks": {
@@ -1910,7 +2281,15 @@
      },
      "units": [
       {
-       "unit": "unit:it:17th-pavia-div-hq"
+       "unit": "unit:it:17th-pavia-div-hq",
+       "attached": [
+        "unit:it:9th-ccnn-legion-hq",
+        "unit:it:59th-ccnn-bn",
+        "unit:it:60th-ccnn-bn"
+       ],
+       "notes": [
+        "Its CCNN units arrive attached to it, by the unit sheets."
+       ]
       }
      ],
      "trucks": {
@@ -2558,6 +2937,158 @@
      "points": 1,
      "repair_from": null
     }
+   ],
+   "strengths": [
+    {
+     "unit": "unit:de:i-5-pz-bn",
+     "weapons": [
+      {
+       "weapon": "PzII",
+       "points": 2
+      },
+      {
+       "weapon": "PzIIIH",
+       "points": 4
+      },
+      {
+       "weapon": "PzIIIE",
+       "points": 1
+      },
+      {
+       "weapon": "Pz III J(Special)",
+       "points": 4
+      }
+     ]
+    },
+    {
+     "unit": "unit:de:ii-5-pz-bn",
+     "weapons": [
+      {
+       "weapon": "PzII",
+       "points": 2
+      },
+      {
+       "weapon": "PzIIIE",
+       "points": 2
+      },
+      {
+       "weapon": "PzIIIH",
+       "points": 4
+      },
+      {
+       "weapon": "Pz III J(Special)",
+       "points": 4
+      },
+      {
+       "weapon": "PzIVE",
+       "points": 1
+      }
+     ]
+    },
+    {
+     "unit": "unit:de:i-8-pz-bn",
+     "weapons": [
+      {
+       "weapon": "PzII",
+       "points": 1
+      },
+      {
+       "weapon": "PzIIIH",
+       "points": 4
+      },
+      {
+       "weapon": "Pz III J(Special)",
+       "points": 5
+      },
+      {
+       "weapon": "Pz IV F2 (Special)",
+       "points": 3
+      }
+     ]
+    },
+    {
+     "unit": "unit:de:ii-8-pz-bn",
+     "weapons": [
+      {
+       "weapon": "PzII",
+       "points": 1
+      },
+      {
+       "weapon": "PzIIIH",
+       "points": 3
+      },
+      {
+       "weapon": "Pz III J(Special)",
+       "points": 5
+      },
+      {
+       "weapon": "Pz IV F2 (Special)",
+       "points": 3
+      }
+     ]
+    },
+    {
+     "unit": "unit:it:liim-tank-bn",
+     "weapons": [
+      {
+       "weapon": "M13/40",
+       "points": 6
+      }
+     ]
+    },
+    {
+     "unit": "unit:it:viiim-tank-bn",
+     "weapons": [
+      {
+       "weapon": "M13/40",
+       "points": 6
+      }
+     ]
+    },
+    {
+     "unit": "unit:it:il-tank-bn",
+     "weapons": [
+      {
+       "weapon": "L6/40",
+       "points": 6
+      }
+     ]
+    },
+    {
+     "unit": "unit:it:iil-tank-bn",
+     "weapons": [
+      {
+       "weapon": "L6/40",
+       "points": 4
+      }
+     ]
+    },
+    {
+     "unit": "unit:it:132nd-artillery-regt",
+     "weapons": [
+      {
+       "weapon": "105/28 Gun",
+       "points": 3
+      },
+      {
+       "weapon": "Heavy (90/53)",
+       "points": 2
+      }
+     ]
+    },
+    {
+     "unit": "unit:de:ii-155-arty-bn",
+     "weapons": [
+      {
+       "weapon": "10.5cm Med Gun",
+       "points": 3
+      }
+     ]
+    }
+   ],
+   "infantry_share": [
+    2,
+    3
    ]
   }
  },

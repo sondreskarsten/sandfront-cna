@@ -112,12 +112,19 @@ pub struct Piece {
     pub face: Face,
 }
 
+#[derive(Debug, Clone, Deserialize)]
+pub struct Minefield {
+    pub side: Side,
+}
+
 /// What follows from the counter, worked out once for each board.
 #[derive(Debug, Clone, Default)]
 pub struct Face {
     pub cpa: f64,
     pub infantry: bool,
     pub engineer: bool,
+    /// An engineer or construction unit by its type.
+    pub crew: bool,
     pub fuel_rate: f64,
     /// What its tanks hold: each weapon's rate for its own allowance (49.14).
     pub fuel_tank: f64,
@@ -176,8 +183,14 @@ impl Piece {
     pub fn vehicle(&self) -> bool {
         self.kind == "hq" || !self.face.infantry || self.motorised > 0.
     }
+    /// Engineers that lead others through a minefield (26.24), not a
+    /// company, or a battalion with six Scorpion points.
+    pub fn leads_through_mines(&self) -> bool {
+        let flails = self.weapons.iter().filter(|w| w.weapon == "Scorpion").fold(0., |n, w| n + w.points);
+        self.face.engineer && self.equivalent != "company" || flails >= 6.
+    }
     pub fn stores_need(&self) -> f64 {
-        if self.kind == "hq" || self.face.engineer { 1. } else { 4. * self.toe }
+        if self.kind == "hq" || self.face.crew { 1. } else { 4. * self.toe }
     }
     pub fn fuel_issue(&self) -> f64 {
         self.face.fuel_tank
@@ -188,11 +201,14 @@ impl Piece {
 
     fn face(&self, d: &Data) -> Face {
         let kind = self.unit_type.to_lowercase();
-        let engineers = kind.contains("engineer") || kind.contains("construction");
-        let infantry = engineers || kind.contains("infantry");
-        let engineer = engineers || self.kind == "hq" && self.side == Side::Cw && self.name.contains("^E");
+        let crew = kind.contains("engineer") || kind.contains("construction");
+        let infantry = crew || kind.contains("infantry");
+        // Construction companies build roads and railways only (24.61); of
+        // the headquarters only the Commonwealth's build like a battalion.
+        let engineer = kind.contains("engineer") || self.engineer && self.kind != "hq"
+            || self.kind == "hq" && self.side == Side::Cw && self.name.contains("^E");
         let shot = self.shot(d, infantry);
-        let mut face = Face { cpa: leading(self.allowance()), infantry, engineer, shot, ..Face::default() };
+        let mut face = Face { cpa: leading(self.allowance()), infantry, engineer, crew, shot, ..Face::default() };
         let speed = leading(&self.cpa);
         face.fuel_rate = self.fuel_rate(d, infantry, |_| 1., 1.);
         face.fuel_tank = self.fuel_rate(d, infantry, |w| (d.weapon_cpa(&self.nation, w).unwrap_or(speed) / 5.).ceil(), (speed / 5.).ceil());
@@ -420,6 +436,8 @@ pub struct View {
     pub repair_sites: Sides<Dict<String>>,
     #[serde(deserialize_with = "or_default")]
     pub fortifications: Dict<f64>,
+    #[serde(deserialize_with = "or_default")]
+    pub minefields: Dict<Minefield>,
     #[serde(deserialize_with = "or_default")]
     pub projects: Dict<Value>,
     pub initiative: Option<Side>,

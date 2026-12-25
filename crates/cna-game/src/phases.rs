@@ -133,6 +133,7 @@ impl GameState {
             match clock.phase {
                 Phase::InitiativeDeclaration => {
                     self.count_construction(data, events);
+                    self.take_gains(data, events);
                     self.start_stage();
                     if clock.stage == 1 {
                         self.roll_rommel_recall(data, events);

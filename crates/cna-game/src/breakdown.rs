@@ -88,6 +88,9 @@ impl GameState {
             weather: self.weather_at(data, to),
         };
         let halves = (cna_rules::breakdown::step_points(&data.terrain, &step) * 2.0).round() as u32;
+        // The chart's 2 points for an enemy minefield (8.37).
+        let mines = |side| if self.minefields.get(to).is_some_and(|f| f.side != side) { 4 } else { 0 };
+        let halves = halves + pieces.first().map_or(0, |id| mines(self.pieces[id].side));
         for id in pieces {
             let p = &self.pieces[id];
             if matches!(p.kind, PieceKind::Combat | PieceKind::Hq)
