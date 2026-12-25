@@ -128,7 +128,7 @@ impl<'a> Run<'a> {
 
     pub fn begin_air(&mut self, air: &mut Air) -> Res<()> {
         let (side, now) = (self.side, self.clock());
-        let strategic = self.w.phase == "strategic-air";
+        let strategic = matches!(self.w.phase.as_str(), "air-plan" | "strategic-air");
         let a = air.wing_mut(side);
         a.pilot_menu.clear();
         a.abort_menu.clear();
@@ -205,6 +205,9 @@ impl<'a> Run<'a> {
         a.grid.set(None);
         a.via.set(None);
         a.flight_size.set(Some(0.));
+        if self.w.phase == "air-plan" {
+            return Ok(());
+        }
         if self.w.phase == "maintenance" {
             self.refit(air, side, true)?;
             let early = self.w.group == 1 && self.w.turn < 3. || self.w.group == 2 && self.w.turn < 27.;
@@ -286,6 +289,10 @@ impl<'a> Run<'a> {
                 format!("{} {}/{}", b.name.get().map_or(MALTA, String::as_str), num(b.capacity), num(b.aa.num()))
             }).collect();
             lines.push(format!("Malta · levels/AA · {}", list.join(" · ")));
+        }
+        if phase == "air-plan" {
+            let set = a.squadrons.iter().filter(|q| q.assigned.get() == Some(&self.w.turn));
+            lines.push(format!("{} squadrons set aside · the others fly land support", set.count()));
         }
         if phase == "strategic-air" && let Some(c) = &a.commitment {
             lines.push(format!("Malta · {}", match c.row.as_deref() {

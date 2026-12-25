@@ -196,7 +196,7 @@ impl<'a> Run<'a> {
         let charge = data().siphon_cp;
         let units = &self.me().units;
         let tank = |p: &Piece| units.get(&p.id).map_or(0., |u| u.fuel);
-        let able = |p: &&Piece| p.side == self.side && p.face.fuel_rate > 0. && self.left(p) >= charge;
+        let able = |p: &&Piece| p.side == self.side && p.face.fuel_rate > 0. && units.contains_key(&p.id) && self.left(p) >= charge;
         for to in self.v.pieces.values().filter(able).filter(|p| tank(p) < p.face.fuel_rate) {
             let Some(h) = to.hex().filter(|h| battlefield(h)) else { continue };
             let room = to.fuel_issue() - tank(to);
@@ -213,7 +213,7 @@ impl<'a> Run<'a> {
                     r.siphon(owner, source, n, charge);
                     r.emit(format!("{said} · {} CP.", num(charge)));
                     Ok(())
-                }).hex(h).priority(-1.).piece(&to.id));
+                }).hex(h).priority(-3.).piece(&to.id));
             }
             for from in self.v.pieces.values().filter(able).filter(|p| p.id != to.id && p.hex() == Some(h) && tank(p) > 0.) {
                 let max = room.min(tank(from));
@@ -229,7 +229,7 @@ impl<'a> Run<'a> {
                             r.spend(&taker, charge)?;
                             r.emit(format!("{said} · {} CP each.", num(charge)));
                             Ok(())
-                        }).hex(h).priority(-1.).piece(&to.id));
+                        }).hex(h).priority(-3.).piece(&to.id));
                 }
             }
         }

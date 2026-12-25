@@ -26,6 +26,7 @@ const game=(group=1,scenario='grazianis-offensive',die=3)=>{
 }
 const put=(c,id,side,h)=>c.view.pieces[id]={side,id,kind:'combat',location:{hex:h},toe:6,unit_type:'Infantry Bn-Eq'}
 const ids=c=>air.options(c).map(x=>x.id)
+const aside=(c,...sides)=>{for(const s of sides)for(const q of c.air[s].squadrons)q.assigned=c.turn}
 const finish=(c,s)=>{c.side=s;c.lastSide=s==='cw';air.finish(c)}
 function flight(c,h,role,filter=x=>true){
   air.act(c,'sector.'+h)
@@ -85,6 +86,8 @@ test('A storm blocks departure and arrival, sand also disrupts 20% of fitted air
 test('The 1979 early Commonwealth correction, range and one strategic assignment per turn are enforced',()=>{
   const c=game()
   c.side='cw'
+  assert.equal(air.convoyPlanes(c).length,0,'41.0: only squadrons set aside fly strategic missions')
+  for(const q of c.air.cw.squadrons)if(['Sunderland','Blenheim Mk. I'].includes(name(q)))q.assigned=c.turn
   const boats=air.convoyPlanes(c).find(o=>o.name==='Sunderland')
   assert.equal(boats.range,176)
   assert.equal(boats.reconRange,238)
@@ -130,6 +133,7 @@ test('CAP engages before bombardment. Battle outcomes, recoveries and reports re
 test('Strategic air availability has scenario limits and a raid only uses permitted aircraft',()=>{
   const c=game(2,'rommels-arrival',3)
   c.phase='strategic-air'
+  aside(c,'axis')
   air.begin(c)
   air.act(c,'level.3')
   assert.deepEqual(c.air.axis.commitment.row,[100,100])
@@ -482,6 +486,7 @@ test('Six permanent Malta locations use independent capacity, air defence and co
   assert.equal(total(sites,'aa'),26)
   assert.ok(a.squadrons.filter(q=>q.base==='M0506').some(q=>name(q)==='Sunderland'))
   c.phase='strategic-air'
+  aside(c,'axis')
   air.begin(c)
   air.act(c,'level.3')
   air.act(c,'A24.base.day.M0802')
@@ -884,6 +889,7 @@ test('§§41.34 and 44.21 land support attacks ships at Valletta, the strategic 
   const raid=game(2,'rommels-arrival')
   Object.assign(raid.view,{pieces:c.view.pieces,fleet:c.view.fleet})
   raid.phase='strategic-air'
+  aside(raid,'axis')
   for(let i=0;i<4;i++){
     const list=air.options(raid)
     assert.ok(!list.some(x=>/\.(fleet|torpedo)\./.test(x.id)))
@@ -894,4 +900,62 @@ test('§§41.34 and 44.21 land support attacks ships at Valletta, the strategic 
   delete c.view.pieces['ship:cw:valiant']
   const none=game(2,'rommels-arrival')
   assert.ok(!ids(none).includes('sector.M0805')||(air.act(none,'sector.M0805'),!ids(none).some(x=>/\.fleet\./.test(x))))
+})
+
+test('Squadrons are set aside for strategic missions before the roll for Malta and stay there for the game turn',()=>{
+  const c=game(2,'rommels-arrival',3)
+  c.phase='air-plan'
+  for(const side of ['axis','cw']){c.side=side;air.begin(c)}
+  c.side='axis'
+  assert.ok(!ids(c).some(id=>id.startsWith('level.')))
+  air.act(c,'assign.home')
+  const home=c.air.axis.squadrons.filter(q=>q.assigned===c.turn)
+  assert.ok(home.length>1&&home.every(q=>['Italy','Sicily'].includes(q.base)))
+  assert.ok(air.validate(c.air))
+  const back=home[0].id
+  air.act(c,'release.'+back)
+  assert.equal(c.air.axis.squadrons.find(q=>q.id===back).assigned,undefined)
+  finish(c,'axis');finish(c,'cw')
+  assert.equal(c.air.axis.sorties,0)
+  c.phase='strategic-air';c.side='axis';air.begin(c)
+  air.act(c,'level.3')
+  const raids=air.options(c).filter(o=>o.id.includes('.base.')).map(o=>o.id.split('.')[0])
+  assert.ok(raids.length&&raids.some(id=>home.some(q=>q.id===id)))
+  c.phase='air';air.begin(c)
+  put(c,'target','cw','C4021')
+  air.act(c,'sector.C4021')
+  assert.ok(!ids(c).some(id=>home.some(q=>q.id!==back&&id.startsWith(q.id+'.'))))
+})
+
+test('The extra planes for Malta are a share of those in play, also when none of these is ready',()=>{
+  const c=game(3,'operation-crusader',3)
+  c.phase='strategic-air'
+  for(const q of c.air.axis.squadrons)if(['Italy','Sicily'].includes(q.base))q.ready=0
+  air.begin(c)
+  air.act(c,'level.3')
+  const [real,extra]=c.air.axis.commitment.row,sent={}
+  assert.ok(extra>0)
+  for(let o;o=air.options(c).find(o=>o.id.includes('.base.'));)air.act(c,o.id)
+  for(const o of c.air.axis.orders){
+    const q=c.air.axis.squadrons.find(q=>q.id===o.id),key=q.model+q.nation
+    assert.equal(o.count,0)
+    sent[key]=(sent[key]||0)+o.extra
+    assert.notEqual(q.strategic,c.turn)
+  }
+  assert.ok(Object.keys(sent).length)
+  for(const [key,n] of Object.entries(sent)){
+    const own=c.air.axis.squadrons.filter(q=>['Italy','Sicily'].includes(q.base)&&q.model+q.nation===key)
+    assert.equal(n,Math.floor(total(own,'qty')*extra/100))
+  }
+  assert.ok(air.validate(c.air))
+  finish(c,'axis');finish(c,'cw')
+  assert.equal(c.air.axis.losses,0)
+})
+
+test('A storm of the last operations stage does not ground the strategic missions',()=>{
+  const c=game()
+  c.side='cw';c.phase='convoys';aside(c,'cw')
+  const all=air.convoyPlanes(c).length
+  c.view.weather={sandstorm:{sheets:['A','B','C','D','E']}}
+  assert.equal(air.convoyPlanes(c).length,all)
 })

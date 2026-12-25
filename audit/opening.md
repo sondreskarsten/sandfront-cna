@@ -89,8 +89,8 @@ I reviewed English auto-caption cues 1–999, from 0:00:04 through 2:06:56. Repe
 | Time | Video claim | Result | What the game does and how to check |
 |---|---|---|---|
 | 1:20:26 | Strategic air follows initiative determination and precedes the land sequence. | Match | campaign.js lines 236–239 enqueue strategic-air before convoys. At the opening with seed 7 there is no eligible Malta commitment and the first live decision is Commonwealth production. |
-| 1:21:11 | Strategic air has four separately planned steps. | Partial | Commitment, mission selection and resolution are present. Eligibility and role assignment are folded into flight orders. Convoy activity has its own window. |
-| 1:21:19 | Ready, armed and fueled aircraft can be earmarked for strategic use, land support or neither. | Partial | air-game.js canUse and flight eligibility check availability and equipment by mission. The tactical and strategic locks belong to the squadron and turn. There is no initial plane-by-plane allocation sheet. |
+| 1:21:11 | Strategic air has four separately planned steps. | Match | Both sides first set squadrons aside (air-plan window), then the Axis rolls for Malta, missions are flown and resolved (§33.0). Fixed after this review. |
+| 1:21:19 | Ready, armed and fueled aircraft can be earmarked for strategic use, land support or neither. | Partial | The air-plan window sets whole squadrons aside for strategic missions, all others fly land support. The print assigns plane by plane but also forbids a squadron to split between both (§39.16, §41.0). Fixed after this review. |
 | 1:23:14 | The opening has 394 Axis and 143 Commonwealth aircraft. | Partial | check-opening.mjs confirms 394 Axis and 143 mainland Commonwealth aircraft. Another 31 are on Malta, making 174 Commonwealth in 19 squadrons. Counts on hand are distinct from readiness. |
 | 1:23:35 | The Commonwealth chart lists 45 aircraft types and differentiates their capabilities. | Match | check-opening.mjs counts 45 Commonwealth entries in SimData.aircraft.aircraft. air-game.js uses type properties for range, maneuver and weapons. |
 | 1:24:15 | Land support occurs per operational stage, strategic air once per week. | Match | campaign.js lines 236–247 run tactical air on half A of each stage and strategic air on the weekly boundary. |
@@ -100,8 +100,8 @@ I reviewed English auto-caption cues 1–999, from 0:00:04 through 2:06:56. Repe
 | 1:25:50 | Shipping attacks and defense occur in the weekly convoy procedure. | Match | campaign.js lines 236–239 and convoy-game.js airOrders, strike and finish. |
 | 1:26:32 | Malta-based aircraft threaten the shipping lanes. | Match | convoy-game.js airDistance and flights permit eligible Malta-based sorties within range. |
 | 1:26:49 | Raids on island facilities can curtail operations. | Match | air-game.js islandFields, base strikes and flight availability tie operations to functional airfields. The invasion discussion supplies historical context. |
-| 1:27:32 | Aircraft committed strategically cannot fly tactical support that week. | Partial | air-game.js canUse checks q.strategic and q.tactical against the turn. The restriction operates on the squadron even for a smaller flight. |
-| 1:28:00 | Axis commitment draws additional abstract air support from Italy and Sicily. | Partial | air-game.js lines 1456–1467 require available aircraft in those bases, spend a commitment level and roll 2d6 for availability and extra support. air-game.js:249–260 and 1653–1658 attach extras for combat and payload. Players cannot direct the extras independently. |
+| 1:27:32 | Aircraft committed strategically cannot fly tactical support that week. | Match | A squadron set aside flies no land support in the game-turn, even if it never took off (§39.16, §41.0). Fixed after this review. |
+| 1:28:00 | Axis commitment draws additional abstract air support from Italy and Sicily. | Partial | The Axis spends a commitment level and rolls 2d6 for availability and extra planes. Both are shares of the planes in play, ready or not (§44.25); the extras fly with the squadrons of their type. Players cannot direct the extras independently. |
 | 1:28:55 | Specific mission assignment follows general designation, with convoy missions resolved later. | Partial | air-game.js assigns the mission and locks the role together. convoy-game.js retains the separate shipping procedure. |
 | 1:29:24 | A mission records its squadron, base, task and destination. | Match | air-game.js flight order records and squadron base identify all four, with lane numbers used at sea. |
 | 1:29:47 | Resolve Malta missions before attacking convoys. | Match | campaign.js enqueues strategic-air first, then production where active, then convoys. |
@@ -140,7 +140,7 @@ I reviewed English auto-caption cues 1–999, from 0:00:04 through 2:06:56. Repe
 | 1:43:29 | Spreading deliveries across stages avoids a single hit on concentrated land stocks. | Context | A tactical inference. At sea convoy-game.js laneMass aggregates multiple stages in one lane. |
 | 1:43:45 | A manifest identifies lane, turn, stage, tonnage and cargo. | Match | convoy-game.js planTurn and addOrder preserve turn, lane, stage and quantities. mass computes weight in 24ths of a ton. |
 | 1:44:08 | A historical monthly rating and die roll govern lift. | Match | convoy-game.js printedRates, level and planTurn use charts 56.4 and 56.5. The optional calendar order can exchange eligible future months. |
-| 1:44:31 | The calendar covers the whole game and gives a monthly tonnage. | Partial | Monthly letters drive separate weekly rolls. The schedule ends December 1942, leaving GT111 in January without fresh shipping. See test-convoy-game.mjs line 121. |
+| 1:44:31 | The calendar covers the whole game and gives a monthly tonnage. | Partial | Monthly letters drive separate weekly rolls. Chart 56.4 ends in December 1942, so GT111 has no letter and no fresh shipping. See test-convoy-game.mjs line 121. |
 | 1:44:46 | After correcting himself, the narrator ranks G highest and A lowest. | Match | Chart 56.5 gives level G 32,000 plus 3,000 per pip, A 6,000 plus 1,000 per pip. |
 | 1:55:06 | September 1940 starts at B, with 7,000 plus 1,500 per pip. | Match | convoy-game.js tonnage also rounds upward to a thousand. check-opening.mjs verifies the September result. |
 | 1:56:01 | Rolling 2 gives 10,000 tons. | Match | check-opening.mjs fixes the roll at 2 for both opening plans and obtains 10,000 each. |
@@ -156,12 +156,12 @@ I reviewed English auto-caption cues 1–999, from 0:00:04 through 2:06:56. Repe
 
 | Time | Video claim | Result | What the game does and how to check |
 |---|---|---|---|
-| 1:58:46 | Three sequential steps resolve reconnaissance, lane assignments and bombing. | Partial | convoy-game.js airOrders offers the tasks, but Axis cover is ordered before Commonwealth searches. Commonwealth search and attacks can interleave by lane. |
+| 1:58:46 | Three sequential steps resolve reconnaissance, lane assignments and bombing. | Match | All searches come first, then both sides assign aircraft to the located lanes, then the lanes resolve (§41.65). Fixed after this review. |
 | 1:59:21 | Scouts must locate shipping before bombers can attack it. | Match | convoy-game.js lines 226–233 and 412–421 require a located target. check-opening.mjs confirms strike availability changes with the result. |
 | 1:59:21 | A successful strike might sink everything in a convoy. | Partial | Chart 41.5 peaks at 50% for at least 471 points and a 64–66 roll. convoy-game.js:230–258 permits one attack per lane and rounds losses up per cargo type. Small loads can disappear entirely. |
-| 1:59:45 | Reconnaissance aircraft should have been assigned earlier in strategic air planning. | Partial | convoy-game.js airOrders selects available strategic aircraft during the shipping window. There is no mandatory advance allocation list. |
+| 1:59:45 | Reconnaissance aircraft should have been assigned earlier in strategic air planning. | Match | Reconnaissance needs a squadron that was set aside in strategic air planning (§41.0). Fixed after this review. |
 | 1:59:56 | The aircraft needs reconnaissance capability and sufficient range. | Match | convoy-game.js lines 384–385 check recon and reconRange or ordinary range against distance. |
-| 2:00:04 | Reach the nearest city, then add the chart distance from that city to the lane. | Partial | airDistance minimizes total via any of three rally points. From C4807 to lane 6 the code chooses 59 via Derna over 60 from Tobruk itself. Malta and other bases use distinct chart columns. |
+| 2:00:04 | Reach the nearest city, then add the chart distance from that city to the lane. | Partial | airDistance minimizes the total via any of the three cities. §42.52 lets the player use any city of the chart, so this is not a fault. |
 | 2:00:26 | Fighter patrols cannot intercept naval reconnaissance. | Match | convoy-game.js lines 398–407 fly and resolve scouts without a fighter engagement. Patrol interception is part of strike. |
 | 2:00:35 | Reconnaissance rolls two ordered d6 as a two-digit number. | Match | convoy-game.js dice computes ten times the first plus the second. The narrator retracts the impossible zero example. |
 | 2:00:50 | Four scouts succeed on 32 or below. A 41 misses. | Match | check-opening.mjs runs a four-Sunderland search against an actual lane. A 41 misses and 32 locates shipping. |
@@ -169,7 +169,7 @@ I reviewed English auto-caption cues 1–999, from 0:00:04 through 2:06:56. Repe
 | 2:01:54 | Both sides know the search outcome when assigning protective aircraft. | Conflict | convoy-game.js airOrders and campaign.js phase order commit Axis fighter cover first. The Commonwealth searches afterward. |
 | 2:02:11 | Axis air orders protect specific shipping lanes. | Match | convoy-game.js lines 373–382 offer fighter patrols for shipping lanes with cargo. |
 | 2:02:19 | Commonwealth lane orders include fighter cover, flak suppression and bombing. | Match | convoy-game.js fighterOrders, airOrders and strike. Torpedo attacks are also possible. The creator flags a visual highlight error at this point. |
-| 2:02:32 | Mission assignment ends before a separate bombing segment. | Partial | The strike order immediately resolves the lane, including cover and flak. A second raid on that lane is blocked by convoy-game.js bomb. |
+| 2:02:32 | Mission assignment ends before a separate bombing segment. | Match | The lanes resolve after both sides have finished the lanes window, all bombers of a lane together (§41.66). Fixed after this review. |
 | 2:02:48 | Air and logistics commanders can work concurrently at the table. | Context | The application serializes side orders, even if people plan together. Timing estimates and the running stage count add no procedure. |
 
 ## Stores, starvation and evaporation
