@@ -133,7 +133,7 @@ function bind(Native,map){
       effect(effect){
         const {piece,kind,amount=1}=effect
         const terrain=['fortification','dummy','road','railroad','road-repair','rail-repair','road-build','rail-build'].includes(kind)
-        check((terrain?!!effect.hex:view.pieces[piece]) && Number.isInteger(amount)&&amount>=0,'Invalid campaign effect')
+        check((terrain?!!effect.hex:view.pieces[piece]||ctx.view.pieces[piece]) && Number.isInteger(amount)&&amount>=0,'Invalid campaign effect')
         if(kind==='pin'){if(!s.pins.includes(piece))s.pins.push(piece)}
         else if(kind==='ammo'||kind==='fuel'){
           const p=view.pieces[piece]

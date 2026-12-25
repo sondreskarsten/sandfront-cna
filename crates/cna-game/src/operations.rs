@@ -59,6 +59,8 @@ pub struct Support {
     pub dumps: BTreeSet<HexId>,
     /// Truck points in convoy by the hex they stand in (9.29).
     pub convoys: Vec<(cna_data::scenario::Side,HexId,u32)>,
+    /// Replacement points by the hex they wait in (20.42).
+    pub drafts: Vec<(cna_data::scenario::Side,HexId,u32)>,
 }
 
 #[derive(Deserialize)]
@@ -234,7 +236,10 @@ impl GameState {
                 ensure!(e.hex.as_ref().is_some_and(|h|data.map.hex(h).is_some()), "bad works hex");
                 continue
             }
-            ensure!(e.piece.as_ref().is_some_and(|id|self.pieces.contains_key(id)), "bad campaign target");
+            // A unit that left with the stage (20.8) still gets the point
+            // its sixth stage of training earned (17.34).
+            let schooled=matches!(e.kind.as_str(),"morale"|"release-training");
+            ensure!(e.piece.as_ref().is_some_and(|id|self.pieces.contains_key(id) || schooled && self.withdrawn.contains_key(id)), "bad campaign target");
             ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"lose-raider"|"weapon"|"ship"|"replacement"|"anti-tank-guns"|"motorise"|"airlift"|"airdrop"|"sealift"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"|"wreck"),"unknown effect");
         }
         let mut events=Vec::new();
@@ -270,7 +275,7 @@ impl GameState {
                 self.damage_ship(data,&id,e.amount);
                 continue
             }
-            if self.pieces[&id].hex().is_none(){continue}
+            if self.pieces.get(&id).is_some_and(|p|p.hex().is_none()){continue}
             match e.kind.as_str(){
                 "airlift"|"airdrop"=>{
                     let Some(h)=e.hex else {anyhow::bail!("No landing hex")};
@@ -330,7 +335,7 @@ impl GameState {
                 },
                 "morale"|"release-training"=>{
                     use cna_data::scenario::{Status,Side};
-                    let p=self.pieces.get_mut(&id).unwrap();
+                    let p=self.pieces.get_mut(&id).or(self.withdrawn.get_mut(&id)).unwrap();
                     ensure!(p.side==Side::Cw,"Only Commonwealth formations train under 17.3");
                     if e.kind=="morale" {
                         let max=id.unit().and_then(|u|data.oa.morale(&u));
@@ -447,5 +452,19 @@ mod tests {
         assert_eq!(state.stacked(&data,&hex),points);
         assert_eq!(state.size_rank(&data,&host),rank);
         assert_eq!(state.size_rank(&data,&guest),rank);
+    }
+
+    #[test]
+    fn a_unit_withdrawn_as_its_sixth_stage_of_training_ends_keeps_the_morale_point_17_34_20_8() {
+        let data=Data::load("campaign-game").unwrap();
+        let mut state=GameState::combined_game(&data,7).unwrap();
+        let id=state.pieces.values().find(|p|p.side==Side::Cw && p.id.unit().and_then(|u|data.oa.morale(&u)).is_some_and(|m|m>0)).unwrap().id.clone();
+        let mut p=state.pieces.remove(&id).unwrap();
+        p.morale=Some(0);
+        state.withdrawn.insert(id.clone(),p);
+        let order=|kind:&str|format!(r#"[{{"kind":"{kind}","piece":"{id}","amount":1}}]"#);
+        state.resolve_support(&data,&order("morale")).unwrap();
+        assert_eq!(state.withdrawn[&id].morale,Some(1));
+        assert!(state.resolve_support(&data,&order("cp")).is_err());
     }
 }

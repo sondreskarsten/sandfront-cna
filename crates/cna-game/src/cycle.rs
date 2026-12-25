@@ -130,14 +130,19 @@ impl GameState {
     /// it (9.13, 9.21, 9.4); an HQ alone is 0 (9.25); anything else its
     /// equivalent's value, or nothing by 9.16. A shell counts one level
     /// smaller (9.28): a division 3, a brigade of either size 1, a
-    /// battalion 0 (9.4).
+    /// battalion 0 (9.4). Five replacement points, or part of them, stack
+    /// as a battalion (20.42, 20.45).
     pub(crate) fn stacked(&self, data: &Data, hex: &HexId) -> u32 {
         let in_hex: Vec<&Piece> = self
             .pieces
             .values()
             .filter(|p| p.hex() == Some(hex))
             .collect();
-        self.points_of(data, hex, &in_hex)
+        let drafts = self.support.drafts.iter().filter(|(_, at, _)| at == hex);
+        let repaired = self.repaired.values().filter_map(|by_hex| by_hex.get(hex));
+        let points: u32 = drafts.map(|(_, _, n)| n).sum::<u32>()
+            + repaired.flat_map(BTreeMap::values).sum::<u32>();
+        self.points_of(data, hex, &in_hex) + points.div_ceil(5)
     }
 
     /// The stacking points of some of the pieces in a hex, as `stacked`
@@ -549,6 +554,35 @@ mod tests {
             .apply(&data, Side::Cw, mv(&["unit:cw:1-rtr"], &["C3620"]))
             .unwrap();
         crate::state::test_support::through_combat(&data, &mut state);
+    }
+
+    #[test]
+    fn five_replacement_points_stack_as_a_battalion_20_42_20_45() {
+        let data = graziani();
+        let mut state = moving(&data, 3, Side::Cw);
+        let at = hex("C3721");
+        let stack = [
+            "unit:cw:3-cldgds",
+            "unit:cw:1-krrc",
+            "unit:cw:4-rha",
+            "unit:cw:7-med",
+        ];
+        let units = state.stacked(&data, &at);
+        state.support.drafts = vec![(Side::Cw, at.clone(), 3)];
+        state
+            .repaired
+            .entry(Side::Cw)
+            .or_default()
+            .insert(at.clone(), [("A9".to_owned(), 2)].into());
+        assert_eq!(state.stacked(&data, &at), units + 1);
+        // The points stand where they are; what moves in finds the clear
+        // ceiling of 6 passed.
+        state
+            .apply(&data, Side::Cw, mv(&stack, &["C3821", "C3721"]))
+            .unwrap();
+        assert_eq!(state.stacked(&data, &at), 7);
+        let err = state.apply(&data, Side::Cw, Order::EndSegment).unwrap_err();
+        assert_eq!(err.case, "9.14");
     }
 
     #[test]

@@ -64,6 +64,7 @@ pub struct Risk {
     supplied: Vec<String>,
     dumps: Vec<String>,
     convoys: Vec<(Side, String, u32)>,
+    drafts: Vec<(Side, String, u32)>,
     truck_repairs: Vec<Side>,
     temporary_sites: Vec<(Side, String)>,
     closed_sites: Vec<(Side, String)>,
@@ -385,6 +386,11 @@ impl<'a> Run<'a> {
                 }
             }
             out.convoys.extend(on_road.into_iter().map(|(h, n)| (side, h, n.ceil() as u32)));
+            let mut waiting: Dict<f64> = Dict::new();
+            for x in self.x.pools.iter().flat_map(|p| p.pool(side).stocks.iter()).filter(|x| !x.transit.yes() && on_map(&x.hex)) {
+                *waiting.entry(x.hex.clone()).or_default() += x.n;
+            }
+            out.drafts.extend(waiting.into_iter().map(|(h, n)| (side, h, n.ceil() as u32)));
         }
         if end && let Some(pools) = self.x.pools.clone() {
             let mut unused = |side| {
