@@ -101,6 +101,7 @@
 //! | `detached` | own | `piece` | as above |
 //! | `motorisation-attached` | own | `piece` | motorisation is the owner's |
 //! | `loss-order-set` | own | `piece` | names the unit's weapon entries: composition (3.61) |
+//! | `convoys-announced` | public | | the Axis announces the lanes in use (32.63) |
 //! | `convoy-bombed` | reduced | Axis | `units`, `sunk`: how many real supply units sailed (truck and supply numbers secret; it gives the dummies away) |
 //! | `supply-planned` | own | `side` | the real units to come |
 //! | `motorisation-lost` | own | `side` | motorisation is the owner's |
@@ -331,6 +332,7 @@ fn seen(state: &GameState, event: &Event) -> Seen {
         | E::EscapeesWalked { .. }
         | E::PrisonersFreed { .. }
         | E::BizertaOpened
+        | E::ConvoysAnnounced { .. }
         // 16.5x: what a patrol learns is its sanctioned breach of 3.61.
         | E::Patrolled(_)
         | E::GameOver { .. } => Public,
@@ -366,7 +368,7 @@ fn seen(state: &GameState, event: &Event) -> Seen {
         | E::AmmunitionSpent { from, .. }
         | E::LoadTransferred { from, .. } => Own(of(from)),
         E::SupplyPlanned { side, .. } | E::MotorisationLost { side, .. } => Own(Some(*side)),
-        // R-144: the Commonwealth learns only the lanes it bombs.
+        // 32.63: the lanes are announced when the convoys sail.
         E::ConvoyLanesSet { .. } | E::ConvoyCancelled { .. } => Own(Some(Side::Axis)),
         E::WithdrawalPicked { .. } => Own(Some(Side::Cw)),
         // 32.72: the number of strikes is rolled secretly.

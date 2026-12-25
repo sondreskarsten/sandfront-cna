@@ -78,6 +78,7 @@ const cases: [Event, string][] = [
   [{ "equipment-captured": { side: "cw", hex: "C3923", weapon: "captured tank", points: 4 } }, "Commonwealth captures 4 tank replacement points in C3923."],
   [{ "prisoners-marched": { side: "axis", path: ["C4021", "C4020", "C4120"], points: 12, cp: 2 } }, "Axis marches 12 prisoner points C4021 → C4120 (2 CP)."],
   [{ "convoy-bombed": { lane: 2, bomb_points: 201, reading: 45, percent: 20, units: 3, sunk: 1 } }, "The Axis convoy on lane 2 is bombed at 201 points: 45, 20 %; 1 of 3 supply units sunk."],
+  [{ "convoys-announced": { lanes: [6, 2] } }, "Axis convoys are at sea on lane 6 (Tobruk) and lane 2 (Tripoli)."],
   [{ "convoy-lanes-set": { lanes: [6, 2] } }, "Axis convoys sail by lane 6 (Tobruk), then lane 2 (Tripoli)."],
   [{ "convoy-lanes-set": { lanes: [] } }, "Axis convoys sail by the Tripoli lane."],
   [{ "convoy-cancelled": { lane: 3 } }, "No convoy sails on lane 3 (Benghazi): its port is in Commonwealth hands (56.15)."],
@@ -160,9 +161,9 @@ const names: Record<string, string> = { "u:a": "A", "u:b": "B", "u:s": "S" };
 const name = (id: string) => names[id] ?? id;
 
 describe("the log line of every event variant", () => {
-  it("covers all 113 variants", () => {
+  it("covers all 114 variants", () => {
     const tags = new Set(cases.map(([e]) => (typeof e === "string" ? e : Object.keys(e)[0])));
-    expect(tags.size).toBe(113);
+    expect(tags.size).toBe(114);
   });
 
   it.each(cases)("%j", (event, line) => {

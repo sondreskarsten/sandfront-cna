@@ -226,6 +226,7 @@ export function formatEvent(e: Event, name: Namer = plain): string {
     return lanes.length === 0 ? "Axis convoys sail by the Tripoli lane." : `Axis convoys sail by ${lanes.map(laneName).join(", then ")}.`;
   }
   if ("convoy-cancelled" in e) return `No convoy sails on ${laneName(e["convoy-cancelled"].lane)}: its port is in Commonwealth hands (56.15).`;
+  if ("convoys-announced" in e) return `Axis convoys are at sea on ${e["convoys-announced"].lanes.map(laneName).join(" and ")}.`;
   if ("convoy-bombed" in e) {
     const c = e["convoy-bombed"];
     return `The Axis convoy on lane ${c.lane} is bombed at ${c.bomb_points} points: ${c.reading}, ${c.percent} %; ${c.sunk === undefined || c.units === undefined ? "supply units sunk" : `${c.sunk} of ${c.units} supply units sunk`}.`;

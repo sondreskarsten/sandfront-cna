@@ -30,7 +30,7 @@
 //! | Field | Enemy sees |
 //! |---|---|
 //! | `scenario`, `rules_commit`, `ruleset`, `modules`, `clock`, `initiative`, `rommel_recalled`, `raiders_lost`, `player_a`, `weather`, `cycle`, `over`, `organised`, `attachment_tracked`, `rail_runs`, `rail_supply_way`, `bizerta_open`, `blockship_fired`, `coast_fire` | as is |
-//! | `convoy_lanes` | the Axis only: R-144 shows the Commonwealth only the lanes it bombs |
+//! | `convoy_lanes` | the Axis only: the Commonwealth learns the lanes when the convoys sail (32.63) |
 //! | `fortifications`, `projects` (bar `item`, layer 1), `minefields` (bar `real`, layer 1), `escapees`, `marched`, `zoc`, `air_lifted`, `fleet`, `stage_record` | as is: on the board, or known to both (30.1x: the ships and their port time are open; who fought and what was barraged this stage) |
 //! | `prisoners`, `fresh_prisoners`, `fresh_wrecks`, `fresh_tanks`, `prisoners_out`, `prisoners_off_map`, `guards`, `escaped`, `fleet_strikes`, `strike_plotted`, `chariot_raid`, `identified` | own only: 3.61 keeps POW and guard numbers secret, R-145 the count of escapees back with their own side, 32.72 the Axis's strikes on the fleet, 30.41 its chariot raid's plan, and R-182 which enemy units a side has identified |
 //! | `motorisation`, `repaired`, `pending_motorisation`, `motorisation_to_place` | own only (layer 1) |
