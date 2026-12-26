@@ -52,5 +52,18 @@ recce <- expand.grid(turn=c(38,39,40),code=c("ff","gg"),stringsAsFactors=FALSE)
 recce$eligible <- mapply(function(turn,code) r$recce_upgrade_ok(id_code=code,turn=turn),
                          recce$turn,recce$code)
 climate <- r$turn_season(1:111)
-cat(jsonlite::toJSON(list(instructor=instructor,recce=recce,climate=climate,starts=starts,calendar=calendar,distance=distance,fuel=fuel,
+# Isolate the Combined store debit and patrol ammo/fuel from movement.
+purchase <- lapply(c(0,9,10,11,20), function(stores) {
+  before <- r$game_new(logistics=TRUE,strict=FALSE) |>
+    r$add_custom_unit("A","Commonwealth","C3919",foot(4)) |>
+    r$add_dump("C3919",stores=stores)
+  after <- tryCatch(r$place_dummy_tanks(before,"C3919"),rule_violation=function(e) NULL)
+  list(stores=stores,allowed=!is.null(after),
+       left=if(is.null(after)) stores else r$stock(after,"C3919","commonwealth")$stores)
+})
+patrol <- lapply(1:2, function(points) {
+  cost <- r$patrol_supplies(points)
+  list(points=points,ammo=cost$ammunition,fuel=cost$fuel)
+})
+cat(jsonlite::toJSON(list(purchase=purchase,patrol=patrol,instructor=instructor,recce=recce,climate=climate,starts=starts,calendar=calendar,distance=distance,fuel=fuel,
    movement=movement,dummies=dummies,price=r$dummy_tank_values()$stores),auto_unbox=TRUE,na="null"))

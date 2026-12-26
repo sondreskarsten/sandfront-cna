@@ -261,3 +261,52 @@ function tryDummies(game,side) {
     }
   } finally {g.free()}
 }
+
+function supplies({stores=0,ammo=0,fuel=0}){
+  const p={id:'A',kind:'combat',name:'Patrol',unit_type:'Reconnaissance Battalion-Eq',
+    side:'cw',nation:'cw',toe:2,location:{hex:'C3919'}}
+  const c={scenario:'campaign-game',group:1,phase:'organisation',side:'cw',turn:1,stage:1,
+    view:{pieces:{A:p},weather:'normal',zoc:{}},emit:()=>{},effect:()=>{},roll:()=>1}
+  c.logistics=supply.create(c)
+  // Remove the opening carried ammunition to isolate the dump.
+  Object.assign(c.logistics.cw.units.A,{ammo:0,fuel:0})
+  Object.assign(c.logistics.cw,{trucks:[],dumps:{C3919:{stores,ammo,fuel,water:0}}})
+  return c
+}
+
+test('place_dummy_tanks | Combined availability, refusal and stores debit',()=>{
+  for(const {stores,allowed,left} of oracle.purchase){
+    const c=supplies({stores})
+    const order={'place-dummy-tank':{hex:'C3919'}}
+    const before=JSON.stringify(c.logistics)
+    const [,hexes]=supply.call(c,'land.field',[[],['C3919']])
+    assert.equal(hexes.includes('C3919'),allowed,'stores '+stores)
+    const refusal=supply.call(c,'land.refusal',[order])
+    assert.equal(Boolean(refusal),!allowed)
+    assert.equal(JSON.stringify(c.logistics),before)
+    if(allowed){
+      supply.call(c,'land.settle',[order,[],[]],c.view)
+      assert.equal(stores-left,oracle.price)
+    }
+    assert.equal(c.logistics.cw.dumps.C3919?.stores??0,left)
+  }
+})
+
+test('patrol_supplies | supply filter, refusal and price for one and two points',()=>{
+  for(const {points,ammo,fuel} of oracle.patrol){
+    for(const [a,f,ok] of [[ammo,fuel,true],[ammo-1,fuel,false],[ammo,fuel-1,false]]){
+      const c=supplies({ammo:a,fuel:f})
+      c.phase='patrol'
+      const order={patrol:{sources:[['A',points]],target:'C3920'}}
+      const [options]=supply.call(c,'land.field',[[{piece:'A',hex:'C3919',points}],[]])
+      assert.equal((options[0]?.points??0)===points,ok)
+      const refusal=supply.call(c,'land.refusal',[order])
+      assert.equal(Boolean(refusal),!ok)
+      if(ok){
+        supply.call(c,'land.settle',[order,[],[]],c.view)
+        assert.equal(c.logistics.cw.dumps.C3919?.ammo??0,0)
+        assert.equal(c.logistics.cw.dumps.C3919?.fuel??0,0)
+      }
+    }
+  }
+})
