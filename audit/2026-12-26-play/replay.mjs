@@ -5,7 +5,10 @@ import {createHash} from 'node:crypto'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
-const [mode,file,limit='48']=process.argv.slice(2)
+import {oldView,mounts} from './previous-view.mjs'
+const [mode,file,limit='48',option]=process.argv.slice(2)
+assert.ok(!option || mode==='check' && option==='--mounted')
+const viewBytes=raw=>option==='--mounted'?oldView(raw):raw
 assert.ok(['record','check'].includes(mode))
 const {Game,LandOrders}=await import(pathToFileURL(resolve('land-runtime.mjs')))
 const sha=x=>createHash('sha256').update(x).digest('hex')
@@ -21,7 +24,7 @@ for(const scenario of readdirSync('vendor/cna/data/scenarios').filter(f=>f.endsW
   for(let i=0;i<=Number(limit);i++){
    const save=g.save(),view=g.view(),v=JSON.parse(view),before=old?.[slug][i]
    const at=slug+' '+i
-   const row={save:sha(save),view:sha(view)}
+   const row={save:sha(save),view:sha(viewBytes(view))}
    if(before){assert.equal(row.save,before.save,at+' save');assert.equal(row.view,before.view,at+' view')}
    rows.push(row)
    if(v.over||i===Number(limit))break
@@ -46,10 +49,14 @@ for(const scenario of readdirSync('vendor/cna/data/scenarios').filter(f=>f.endsW
 for(const path of [...readdirSync('theatre3d').filter(f=>/^service-.*\.json$/.test(f)).map(f=>'theatre3d/'+f),'examples/campaign-game-7-last-order.json','examples/campaign-game-7.json']){
  const g=Game.load(readFileSync(path,'utf8'))
  try{
-  trace[path]=[sha(g.save()),sha(g.view())]
+  trace[path]=[sha(g.save()),sha(viewBytes(g.view()))]
   if(old)assert.deepEqual(trace[path],old[path],path)
  }finally{g.free()}
 }
 if(!old)writeFileSync(file,JSON.stringify(trace))
 else assert.deepEqual(Object.keys(old),Object.keys(trace))
 console.log({orders,changed,digest:sha(JSON.stringify(trace))})
+if(option==='--mounted'){
+ if(Number(limit)===48)assert.equal(mounts.size,14,'unexpected mounted identities in the 48-order sample')
+ console.log('Verified',mounts.size,'distinct mounted labels against the original views')
+}
