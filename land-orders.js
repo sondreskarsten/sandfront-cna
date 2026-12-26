@@ -148,7 +148,8 @@
       try{
         if(parse(trial.apply(side,encode(order))).illegal) return false;
         trial.apply(side==='axis'?'cw':'axis',encode('pass')); // the enemy may react first
-        return !parse(trial.preview(side,encode('end-segment'))).illegal?.reason.startsWith(hex);
+        const why=parse(trial.preview(side,encode('end-segment'))).illegal?.reason;
+        return !why || !why.startsWith(hex) && !friendly.has(hex); // it names one hex only
       } finally {trial.free()}
     }
     const pass=(text='Finish this phase',priority=0)=>add('pass',text,'pass',priority);
@@ -307,7 +308,7 @@
         origins.add(h);
         if(offered>=2) break;
         const ids=[p.id];
-        const options=rail || asked<5 ? reach(ids,purpose) : null;
+        const options=rail || excess || asked<5 ? reach(ids,purpose) : null;
         if(!options) break;
         // A load over the two points of 8.75 leaves the hex to a smaller one.
         if(rail && !options.length){origins.delete(h);continue}
@@ -328,9 +329,9 @@
         }
         ranked.sort((a,b)=>b.rating-a.rating);
         let shown=0;
-        for(const {r,rating} of ranked.slice(0,4)){
+        for(const {r,rating} of excess?ranked:ranked.slice(0,4)){
           const order={[purpose]:{pieces:ids,path:r.path}};
-          if((react || withdraw) && r.fuel && !valid(order)) continue;
+          if((rail || (react || withdraw) && r.fuel) && !valid(order)) continue;
           if(purpose==='move' && !fits(order,r.hex)) continue;
           const desc=name(p.id)+' '+h+' → '+r.hex+' '+r.cp+' CP'+(r.dp?' +'+r.dp+' DP':'')+
             (r.fuel?' '+r.fuel+' fuel':'')+(r.ends_in_zoc?' ZOC':'')+(r.may_be_interrupted?' interruptible':'');

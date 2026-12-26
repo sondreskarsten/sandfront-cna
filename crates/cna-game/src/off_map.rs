@@ -10,10 +10,9 @@
 //! (8.83, 8.88); no breakdown is checked there (8.83).
 
 use crate::clock::{Phase, Segment};
-use crate::cycle::ZERO_POINT_UNITS;
 use crate::data::Data;
 use crate::event::{Event, Illegal};
-use crate::piece::{Location, Piece, PieceId, PieceKind};
+use crate::piece::{Location, PieceId, PieceKind};
 use crate::state::GameState;
 use cna_data::cp::Cp;
 use cna_data::map::{HexId, HexsideFeature, Map};
@@ -235,7 +234,7 @@ impl GameState {
         let locations: Vec<Location> = if done >= needed {
             match end {
                 End::Box(b) => vec![Location::Box(b); pieces.len()],
-                End::Map => self.column_from(data, &nofilia, pieces),
+                End::Map => self.column_from(data, &nofilia, pieces)?,
             }
         } else {
             vec![Location::Transit { from, to, done }; pieces.len()]
@@ -257,8 +256,10 @@ impl GameState {
 
     /// Where an arriving column stands: 5 SP a hex along the road from
     /// Nofilia (8.8x), in the order given. A formation enters as one: what
-    /// is attached stands with its parent (19.41).
-    fn column_from(&self, data: &Data, nofilia: &HexId, pieces: &[PieceId]) -> Vec<Location> {
+    /// is attached stands with its parent (19.41). What stands there already
+    /// counts, as no unit stops in breach of the limit (9.31), and the
+    /// column does not pass the enemy.
+    fn column_from(&self, data: &Data, nofilia: &HexId, pieces: &[PieceId]) -> Result<Vec<Location>, Illegal> {
         let road = road_from(&data.map, nofilia);
         let mut formations: Vec<(PieceId, Vec<PieceId>)> = Vec::new();
         for id in pieces {
@@ -274,27 +275,27 @@ impl GameState {
             }
         }
         let mut placed: BTreeMap<PieceId, HexId> = BTreeMap::new();
-        let (mut i, mut filled) = (0, 0);
-        let mut small = self.small_units(data, &road[0]);
-        for (_, members) in &formations {
-            let mut arrived = self.clone();
-            for id in members {
-                arrived.pieces.get_mut(id).expect("checked").location = Location::Hex(road[i].clone());
-            }
-            let party: Vec<&Piece> = members.iter().map(|id| &arrived.pieces[id]).collect();
-            let sp = arrived.points_of(data, &road[i], &party);
-            let none = party.iter().filter(|p| arrived.is_small(data, p, &road[i])).count();
-            let full = filled > 0 && filled + sp > COLUMN_SP || none > 0 && small + none > ZERO_POINT_UNITS;
-            if full && i + 1 < road.len() {
+        let mut column = self.clone();
+        let mut i = 0;
+        for (root, members) in &formations {
+            loop {
+                let Some(at) = road.get(i).filter(|at| !self.friendly_combat_in(at, Side::Cw, &[])) else {
+                    return Err(Illegal::new("8.85", format!("the road from {nofilia} has no room for {root}")));
+                };
+                let mut arrived = column.clone();
+                for id in members {
+                    arrived.pieces.get_mut(id).expect("checked").location = Location::Hex(at.clone());
+                }
+                let (before, after) = (column.stacked(data, at), arrived.stacked(data, at));
+                if (before == 0 || after <= COLUMN_SP) && arrived.over_ceiling_at(data, at).is_none() {
+                    column = arrived;
+                    placed.extend(members.iter().map(|id| (id.clone(), at.clone())));
+                    break;
+                }
                 i += 1;
-                filled = 0;
-                small = self.small_units(data, &road[i]);
             }
-            filled += sp;
-            small += none;
-            placed.extend(members.iter().map(|id| (id.clone(), road[i].clone())));
         }
-        pieces.iter().map(|id| Location::Hex(placed[id].clone())).collect()
+        Ok(pieces.iter().map(|id| Location::Hex(placed[id].clone())).collect())
     }
 }
 
@@ -566,6 +567,29 @@ mod tests {
     }
 
     #[test]
+    fn a_unit_does_not_enter_a_full_road_hex_8_85_9_31() {
+        let data = graziani();
+        let mut state = moving(&data, 3, Side::Axis);
+        let ids = [
+            "unit:it:ix-libyan-bn",
+            "unit:it:viii-libyan-bn",
+            "unit:it:x-libyan-bn",
+            "unit:it:xi-libyan-bn",
+            "unit:it:xvii-libyan-bn",
+        ];
+        for id in ids {
+            state.put(&pid(id), Location::Hex(hex("A2703")));
+        }
+        let last = pid("unit:it:xix-libyan-bn");
+        state.put(&last, Location::Box(OffMapBox::Tripolitania));
+        let enter = |state: &GameState| state.column_from(&data, &hex("A2703"), std::slice::from_ref(&last));
+        assert_eq!(enter(&state).unwrap(), [Location::Hex(hex("A2704"))]);
+        // Nor does it pass the enemy.
+        state.put(&pid("unit:cw:1-krrc"), Location::Hex(hex("A2704")));
+        assert_eq!(enter(&state).unwrap_err().case, "8.85");
+    }
+
+    #[test]
     fn six_companies_do_not_enter_in_one_hex_9_25() {
         let data = graziani();
         let mut state = moving(&data, 3, Side::Axis);
@@ -584,7 +608,7 @@ mod tests {
             p.equivalent = Some(cna_data::characteristics::Equivalent::Company);
             p.location = Location::Box(OffMapBox::Tripolitania);
         }
-        let column = state.column_from(&data, &hex("A2703"), &ids.map(pid));
+        let column = state.column_from(&data, &hex("A2703"), &ids.map(pid)).unwrap();
         assert_eq!(column[4], Location::Hex(hex("A2703")));
         assert_eq!(column[5], Location::Hex(hex("A2704")));
     }
@@ -608,7 +632,7 @@ mod tests {
         assert!(division.len() > 4);
         let mut ids = vec![first];
         ids.extend(division.iter().cloned());
-        let column = state.column_from(&data, &hex("A2703"), &ids);
+        let column = state.column_from(&data, &hex("A2703"), &ids).unwrap();
         assert_eq!(column[0], Location::Hex(hex("A2703")));
         assert!(column[1..].iter().all(|at| *at == Location::Hex(hex("A2704"))));
     }
