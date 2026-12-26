@@ -1,0 +1,64 @@
+# Domain | code to inspect | decision surface | when to reveal or apply it
+setup|g/setup|SetupPanel|Before deployment ends, show remaining choices and locations for the current side.
+air-setup|s/air/setup|SupportPanel|At air deployment, distinguish allocated aircraft from available crews and free bases.
+time|g/phases|TopBar|When a stage changes, state the new actor and constraints.
+map|s/map|Map|With a route or hex selected, explain terrain, distance and sides.
+supply-mode|g/supply|MovePanel|In Land Game show abstract costs and legal sources only.
+stores|s/ledger|SupportPanel|While paying, show what each available source covers and what remains.
+water|s/land|SupportPanel|At water distribution, show eligible wells and units at risk.
+roads|g/road|MovePanel|On the proposed path, show congestion and stopping restrictions.
+travel|g/movement|MovePanel|On selection, show costs and legal endpoints for the actual stack.
+path|g/reach|MovePanel|During plotting, quote each step before committing.
+zone|g/zoc|MovePanel|On entry, disclose known commitments and retreat restrictions.
+stack|g/cycle|StackPanel|When ending a move or placing a unit, explain capacity and excess.
+strength|r/strength|StackPanel|For a visible formation, distinguish listed strength and usable ratings.
+cp|r/cohesion|StackPanel|For a selected unit, show points left and the next fatigue threshold.
+reaction|g/reaction|Pending|After an eligible move, offer only the reacting side a response.
+reserve|g/reserve|PhaseControls|During designation or release, indicate eligibility and costs.
+withdraw|g/withdraw|WithdrawalPanel|When due, name the formations, permitted substitutes and consequences.
+transport|s/orders|SupportPanel|When loading or unloading, show cargo, room and return options.
+rail|g/rail|MarchPanel|After selecting a rail move, show capacity, destination and arrival.
+sea|s/sea|SupportPanel|When a shipment is eligible, show legal ports, capacity and timing.
+off-map|g/off_map|OffMap|In transit, give destination and earliest arrival without a fictitious hex.
+field|g/construction|PhaseControls|With an eligible crew, show the next work and the remaining effort.
+works|s/engineering|SupportPanel|During planning, show available engineers, supply price and duration.
+breakdown|g/breakdown|TowPanel|After a breakdown, show lost mobility and recovery choices.
+repair|g/repair|TowPanel|When a workshop can help, show the repair roll and charges.
+tow|g/workshop|TowPanel|With a reachable wreck, show suitable recovery units and costs.
+capture|g/captured|TowPanel|On capture, show transport and repair before reassignment.
+training|s/training|SupportPanel|When trainees can start or finish, display instructor and stage requirements.
+drafts|s/pools|SupportPanel|At production or landing, show remaining pools, transport and destination limits.
+arrivals|g/arrival|OffMap|When entering, show eligible destinations and delay reasons.
+replace|g/replacements|StackPanel|When replacements are available, show matching recipients and stock.
+rebuild|g/rebuild|StackPanel|At reorganisation, show eligible headquarters and their costs.
+formation|g/organisation|StackPanel|For a formation, show permitted slots and current attachments.
+attach|g/attachment|StackPanel|At reorganisation, distinguish the permanent parent from a temporary attachment.
+group|g/battle_groups|StackPanel|When forming a group, show available units and required composition.
+sheet|g/sheet_notes|StackPanel|On selecting an affected unit, show its specific limits.
+barrage|g/combat/barrage|SealedPanel|At fire planning, show eligible guns and only known targets.
+anti|r/anti_armour|SealedPanel|When armour is exposed, explain shifts, targets and protection.
+assault|g/combat/assault|SealedPanel|At assault, explain obligations and terrain without exposing enemy orders.
+fight|g/combat/segment|SealedPanel|At each sealed step, show only this side's choices until both commit.
+loss|g/combat/losses|Pending|On a loss, request a valid allocation from the affected player.
+retreat|g/combat/retreat|Pending|When a retreat is due, show legal hexes and consequences.
+morale|r/morale|LogPanel|On resolution, show how morale changed and what is restricted.
+guards|g/guards|StackPanel|When guarding or releasing, show prisoners and units tied down.
+prisoners|g/prisoners|MarchPanel|During a march, state escort requirements and escape risk.
+patrol|g/patrol|PatrolPanel|When patrol is eligible, offer targets and costs. Reveal only an entitled report.
+dummy|g/dummy_tanks|PhaseControls|In organisation, show valid formations and the price to the owner.
+raider|g/raiders|MovePanel|For the owner's raider, show reach, supply deadline and targets.
+raid|s/raids|SupportPanel|During a raid window, show eligible targets and return cost.
+commando|g/commando|MarchPanel|At embarkation or landing, show transport and costs.
+fleet|s/fleet|FleetPanel|When deciding a sailing, report location, damage and eligible missions.
+coast|g/coast|FleetPanel|When committed ships are in range, offer support and show legal targets.
+lane|s/sea|LaneStrip|When lanes are announced, show only that side's reports and decisions.
+air|s/air/orders|SupportPanel|With a squadron selected, show eligible missions, payload and range.
+air-combat|s/air/combat|SupportPanel|When intercepted, show available replies and subsequent outcomes.
+pilots|s/air/crews|SupportPanel|On reassignment, show eligible pilots and squadron readiness.
+base|s/air/fields|SupportPanel|At an air base, show capacity, ground crews and damaged facilities.
+air-service|s/air/turn|SupportPanel|At refit, show commitments, ready count and supply constraints.
+victory|g/victory|EndDialog|At scoring, show objectives and supply tests with point changes.
+state|g/state|GamePanel|On load or transition, preserve the actor and legitimate visibility.
+reference|sim-library.js|FieldBook|On request, find the cited rule or table and note any differences.
+simulation|land-orders.js|App|When suggestions are requested, distinguish choices from mandatory effects.
+rng|g/rng|LogPanel|Explain dice after resolution. Keep future rolls hidden.
