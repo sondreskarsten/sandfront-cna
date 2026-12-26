@@ -1,0 +1,42 @@
+# R files followed by review areas. name=area starts a new run in source order.
+a-extra stack road_room=roads formation_is_shell=stack
+abstract supply-mode fuel_after_air_share=lane fleet_attacks=fleet depot_becomes_regular=supply-mode
+air air sgsu_limit=base planes_arriving=air-setup refit_squadron=air-service scramble=air night_search=air-combat reconnoitre_convoy=lane recover_plane=air-service airdrop_allowed=air rebuild_malta=base mission_capable=air facility_takes=base squadron_takes=air-service pilot_wait=pilots convoy_cap_ok=air air_attacker=air-combat air_cargo_ok=air ship_repair=fleet
+arrivals arrivals pilot_pool=pilots arrive_attached=arrivals add_replacements=drafts add_truck_points=arrivals add_squadrons=air-setup withdraw_unit=withdraw train_replacements=training arrival_dates=arrivals ships_due=fleet land_planes=air-setup withdrawals_due=air-service
+b-extra fight barrage_targets=barrage claim_destroyed_tanks=capture may_retreat_before_assault=retreat
+battle fight spend_ammunition=stores heavy_infantry=fight barrage_target=barrage fight_cp=fight blind_target=barrage dummy_hexes=dummy add_mark=fight fire_barrage=barrage combat_ids=fight lose_points=loss armor_rows=anti mine_at=assault unit_morale=morale fighting_size=assault take_losses=loss force_retreat=retreat duty_to_attack=assault end_combat=fight
+breakdown breakdown repair=repair towing_allowance=tow may_capture_vehicles=capture
+c-extra repair tank_delivery_squadron=tow engineer_kind=field repair_hex=repair squadron_tow=tow clear_minefields=field
+calendar time hot_weather_loss=stores
+capability cp dummy_dump_cost=stores formation_cpa=cp
+cargo transport wreck_rows=tow surrender_cargo=transport tow_wreck=tow
+combat barrage anti_armor_fire=anti combined_arms_penalty=assault assault_loss_points=loss combat_cp=fight
+construction works begin_construction=field
+d-extra supply-mode rail_connected=rail port_hexes=sea fly_supply_unit=supply-mode convoy_key=lane add_arriving_supply_unit=supply-mode raid_alexandria=fleet monthly_truck_losses=transport stranded_prisoners=prisoners
+derived state first_line_cargo=transport unit_facts=strength
+dice rng
+e-extra fleet malta_raid=air rebuild_air_facility=base move_on_malta=air lane_rows=lane
+game state mark_rommel_stack=sheet other_side=state unit_share=strength require_step=time
+hex map off_map_stages=off-map
+logistics stores carry_cargo=transport stock_of_dumps=stores draw_from_well=water rail_hexes=rail pipeline_sources=water infantry_rows=stores charge_vehicle_water=water start_project=works repair_vehicles=repair tow_vehicles=tow plan_convoy=lane land_points=drafts land_convoys=lane plan_replacements=drafts siphon_fuel=stores recovery_allowed=tow rail_load_ok=rail set_port=sea roll_bizerta=lane sea_reach=sea
+map map
+morale morale training_stages=training destroy_materiel=loss
+movement zone move_unit=travel require_room_in_zone=zone step_movers=travel retake_escapees=prisoners overrun_exposed=travel capture_broken_down=capture spend_cp=cp minefields_for=travel react=reaction retreat_before_assault=retreat legal_moves=path crowded_roads=roads check_breakdowns=breakdown set_reserve=reserve formation_key=attach absorb_replacements=replace historically_motorized=transport rail_move=rail road_from=off-map movement_segment=travel require_stacking=stack clear_no_contact=travel
+organization formation attachment_limit=attach battle_group_ok=group anti_tank_battery_ok=formation revive_headquarters=rebuild assign_unit=formation is_battle_group=group infantry_headquarters=formation rebuild_headquarters=rebuild augment_anti_tank=formation
+patrol patrol dummy_tanks_allowed=dummy
+players simulation
+ports sea bizerta_opens=lane coastal_voyage=sea damage_ship=fleet coastal_battery=coast ship_may_sail=fleet sea_transfer_allowed=sea
+raiders raid raider_spotted=raider commando_landing_cp=commando raider_supply_ok=raider layforce_may_land=commando sas_cpa=raid prisoner_care=prisoners
+replacements drafts rebuild_line=rebuild toe_limit=replace replacement_tons=drafts replacement_fits=replace rebuild_cp=rebuild upgrade_recce=replace withdrawal_choice=withdraw arrival_place=arrivals
+rulebook reference rule_violation=state chart_column=reference
+scenario setup scenario_game=setup start_prisoners=prisoners start_autoblinda=setup start_raiders=raider start_squadrons=air-setup reduced_toe=setup air_facility_list=base add_work=setup place_setup=setup stage_number=time scenario_rules=setup scenario_initiative=time scenario_replacement_points=drafts tripoli_release=arrivals share_in_italy_ok=drafts scenario_extras=setup release_from_base=arrivals stage_events=time setup_candidates=setup simulate_game=simulation random_arrivals=arrivals points_room=stack clock_ahead=time game_invariants=state open_map=map
+sequence time mark_setup_stacks=stack leave_duty=fight ruling_or=reference scenario_ended=victory monthly_losses=transport interrupt_training=training %|NA|%=state enter_step=time rommel_away=sheet run_breakdowns=breakdown clear_starts=time overstacked=stack
+setup-air air-setup ship_arrivals=fleet pilots_listed=air-setup base_room=base setup_rows=air-setup assign_setup_pilots=pilots axis_basing_ok=air-setup flight_distance=air coastal_start_ports=sea
+sheet-notes sheet
+sorties air pilot_roster=pilots table_squadron=air facility_at=base flight_key=air ready_planes=air-service fly_mission=air resolve_air_combat=air-combat drop_bombs=air return_planes=air-service add_sgsu=base reassign_planes=air-service abort_mission=air decline_air_combat=air-combat scramble_planes=air search_at_night=air-combat emergency_flight_from=air-service assign_pilot=pilots recover_planes=air-service lay_mines=air add_ship=fleet bombard_from_sea=coast ship_recalled=fleet move_by_sea=sea
+special patrol place_dummy_tanks=dummy move_by_rail=rail form_raiders=raider raid_hex=raid land_commandos=commando sas_raid=raid march_prisoners=prisoners guard_units=guards free_prisoners=prisoners form_guards=guards move_escapees=prisoners
+strength strength stacking_limit=stack
+supply stores water_use=water dump_capacity=stores truck_load=transport rail_capacity=rail abandoned=breakdown
+terrain path barrage_shift=barrage terrain_shift=fight anti_armor_shift=anti close_assault_shift=assault anti_armor_barred=anti
+victory victory
+withdrawals withdraw
