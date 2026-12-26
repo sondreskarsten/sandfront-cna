@@ -21,9 +21,7 @@ impl GameState {
         if let Some(fits) = self.fits_captured(data, piece, weapon) {
             return fits;
         }
-        let unit = piece.id.unit().and_then(|u| data.oa.unit(&u));
-        if unit
-            .and_then(|u| u.vehicle)
+        if crate::sheet_notes::recce_vehicle(data, piece)
             .is_some_and(|v| v.as_str() == weapon)
         {
             return true;
@@ -45,7 +43,10 @@ impl GameState {
         let Some(unit) = piece.id.unit().and_then(|u| data.oa.unit(&u)) else {
             return piece.toe;
         };
-        let row = unit
+        if let Some(most) = Self::coastal_ceiling(data, piece, &unit.toe) {
+            return most.max(piece.toe);
+        }
+        let row = piece
             .id_code
             .as_deref()
             .and_then(|code| data.chars.row(unit.id.nation(), code));
@@ -129,6 +130,7 @@ impl GameState {
                 format!("{weapon} points do not rebuild {piece}"),
             ));
         }
+        self.coastal_refusal(data, p, weapon, points)?;
         let ceiling = self.toe_ceiling(data, p) + if guns { points } else { 0 };
         // Points broken down for the unit come back to it when repaired,
         // so they keep their room under the ceiling (61.38's `all_tanks`).
@@ -165,6 +167,7 @@ impl GameState {
             points,
             cp,
         }];
+        self.note_coastal_point(piece);
         let unit = self.pieces.get_mut(piece).expect("checked");
         unit.toe += points;
         if listed {

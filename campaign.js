@@ -209,6 +209,8 @@ function bind(Native,map){
     if(!this.current)return []
     const ctx=this.ctx(), m=mod(phases[ctx.phase][0])
     const opts=m.options(ctx)||[]
+    // Work may be stopped at any time (24.16), in a window that opens anyway.
+    if(opts.length&&ctx.phase!=='works')opts.push(...mod('works').stops(ctx))
     const ids=new Set()
     for(const item of opts){
       check(item && typeof item.id==='string'&&item.id!=='end'&&!ids.has(item.id),'Duplicate '+ctx.phase+' order '+item?.id)
@@ -253,7 +255,7 @@ function bind(Native,map){
         result.support.target=a.target
         result.support.routes=a.orders.flatMap(o=>{
           const base=a.squadrons.find(q=>q.id===o.id)?.base
-          const stops=[base,o.via,o.h].filter(Boolean)
+          const stops=[base,...(o.via||'').split(' '),o.h].filter(Boolean)
           return stops.slice(1).flatMap((to,i)=>to===stops[i]?[]:[{from:stops[i],to,mission:o.mission}])
         })
       }
@@ -519,7 +521,8 @@ function bind(Native,map){
         const m=mod(phases[item.phase][0]),ctx=this.ctx()
         if(order.campaign==='end'){
           m.finish?.(ctx)
-        }else m.act(ctx,order.campaign)
+        }else if(item.phase!=='works'&&/^(stop|facility\.cancel|airworks\.cancel)\./.test(order.campaign))mod('works').act(ctx,order.campaign)
+        else m.act(ctx,order.campaign)
         const landed=this.raw.campaignRecord(side,order.campaign,false)
         this.refreshCommand()
         this.flush();this.note(landed);this.advance()

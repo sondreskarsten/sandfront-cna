@@ -299,9 +299,10 @@ fn points(data: &Data, state: &GameState, victory: &Victory, report: &mut Victor
                 }
                 None => state.passes_end_supply(data, id),
             };
-            // R-186 option 1 (62.8, 63.92): every holding combat unit
-            // must be able to draw. A route test or 64.73 needs only one.
-            if test.is_some_and(|t| t.draw) {
+            // 63.92: every combat unit in the place must have its supplies.
+            // Under 62.8 and 64.73 it is the unit that holds the place, so
+            // one is enough.
+            if test.is_some_and(|t| t.draw) && data.slug() == "the-long-retreat" {
                 unsupplied = ids.into_iter().filter(|id| !passes(id)).cloned().collect();
             } else if !ids.iter().any(|id| passes(id)) {
                 unsupplied = ids.into_iter().cloned().collect();
@@ -1403,12 +1404,20 @@ mod tests {
         assert!(!state.passes_end_supply(&data, &units[1]));
         let r = evaluate(&data, &state);
         let held = r.scored.iter().find(|s| s.objective == place).unwrap();
-        assert_eq!(held.unsupplied, [units[1].clone()]);
-        assert_eq!(held.points, 0);
         if slug == "the-long-retreat" {
+            assert_eq!(held.unsupplied, [units[1].clone()]);
+            assert_eq!(held.points, 0);
             assert_eq!(r.cw, Some(VictoryLevel::Tactical));
         } else {
+            assert!(held.unsupplied.is_empty());
+            assert_eq!(held.points, value);
+            state.pieces.get_mut(&su).unwrap().load = Some(crate::piece::Load { ammo: 0, fuel: 0 });
+            let r = evaluate(&data, &state);
+            let held = r.scored.iter().find(|s| s.objective == place).unwrap();
+            assert_eq!(held.unsupplied.len(), 2);
+            assert_eq!(held.points, 0);
             assert_eq!((r.axis, r.cw), (None, None));
+            state.pieces.get_mut(&su).unwrap().load = Some(crate::piece::Load { ammo: 5, fuel: 5 });
         }
         state.put(&su, Location::Hex(town));
         let r = evaluate(&data, &state);
@@ -1419,7 +1428,7 @@ mod tests {
     }
 
     #[test]
-    fn one_unsupplied_holder_loses_the_place_r_186() {
+    fn every_unit_needs_supplies_in_63_92_and_one_in_62_8() {
         mixed_supply("the-long-retreat", "mersa-matruh", "D3715", 1);
         mixed_supply("operation-crusader", "tobruk", "C4708", 6);
     }

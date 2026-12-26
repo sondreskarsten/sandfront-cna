@@ -216,6 +216,7 @@ pub struct Data {
     pub ammo: HashMap<String, f64>,
     rates: HashMap<String, f64>,
     speeds: HashMap<String, f64>,
+    shots: HashMap<String, f64>,
     units: HashMap<String, UnitType>,
     pub places: Dict<String>,
     pub bases: Vec<String>,
@@ -328,6 +329,12 @@ impl Data {
         let find = |n: &str| self.rates.get(&format!("{nation}:{n}")).copied();
         find(&name).or_else(|| find(alias(&name)?)).unwrap_or(1.)
     }
+    /// Ammunition for one shot of a gun (50.2).
+    pub fn weapon_shot(&self, nation: &str, name: &str) -> Option<f64> {
+        let name = weapon(name);
+        let find = |n: &str| self.shots.get(&format!("{nation}:{n}")).copied();
+        find(&name).or_else(|| find(alias(&name)?))
+    }
     pub fn weapon_cpa(&self, nation: &str, name: &str) -> Option<f64> {
         let name = weapon(name);
         let find = |n: &str| self.speeds.get(&format!("{nation}:{n}")).copied();
@@ -384,6 +391,11 @@ impl Data {
             (format!("{}:{}", nation(w["nation"].as_str().unwrap()), weapon(w["name"].as_str().unwrap())),
                 if rate == 0. { 1. } else { rate })
         });
+        // 50.2: the dearest fire of which each weapon is capable.
+        let shots = weapons["weapons"].as_array().unwrap().iter().filter(|w| w["class"] != "tank").map(|w| {
+            let rate = if number(&w["barrage"]) != 0. { 4. } else if w["anti_armor"].as_f64().unwrap_or(0.) > 0. { 3. } else { 2. };
+            (format!("{}:{}", nation(w["nation"].as_str().unwrap()), weapon(w["name"].as_str().unwrap())), rate)
+        }).collect();
         let speeds = weapons["weapons"].as_array().unwrap().iter()
             .filter_map(|w| Some((format!("{}:{}", nation(w["nation"].as_str().unwrap()), weapon(w["name"].as_str().unwrap())), w["cpa"].as_f64()?)))
             .collect();
@@ -435,6 +447,7 @@ impl Data {
                 .map(|(k, v)| (k.clone(), number(v))).collect(),
             rates: rates.collect(),
             speeds,
+            shots,
             units: units.unit_types.into_iter()
                 .map(|u| (format!("{}:{}", nation(&u.nation), u.id_code), u)).collect(),
             places,

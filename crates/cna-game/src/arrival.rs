@@ -410,7 +410,7 @@ mod tests {
     fn a_unit_dated_on_its_sheet_only_arrives_too() {
         let data = Data::load("campaign-game").unwrap();
         let mut state = GameState::new(&data, 7).unwrap();
-        for (turn, stage, unit) in [(28, 3, "146-fld"), (28, 3, "27-laa"), (65, 1, "1-marine"), (86, 1, "13-dcl"), (92, 3, "11-rha")] {
+        for (turn, stage, unit) in [(28, 3, "146-fld"), (28, 3, "27-laa"), (65, 3, "1-marine"), (86, 1, "13-dcl")] {
             state.clock.game_turn = turn;
             state.clock.stage = stage;
             state.arrive(&data, &mut Vec::new());

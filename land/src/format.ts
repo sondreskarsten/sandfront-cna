@@ -257,6 +257,7 @@ export function formatEvent(e: Event, name: Namer = plain): string {
   if ("detached" in e) return `${name(e.detached.piece)} detaches from ${name(e.detached.from)}.`;
   if ("battle-group-formed" in e) return `${name(e["battle-group-formed"].piece)} is formed at ${e["battle-group-formed"].hex}.`;
   if ("battle-group-disbanded" in e) return `${name(e["battle-group-disbanded"].piece)} is disbanded.`;
+  if ("upgraded-at-start" in e) return `${name(e["upgraded-at-start"].piece)} changes its guns or vehicles before play.`;
   if ("replaced" in e) return `${name(e.replaced.piece)} takes the place of ${name(e.replaced.was)}.`;
   if ("unassigned" in e) return `${name(e.unassigned.piece)} is independent: ${name(e.unassigned.from)} is gone.`;
   if ("reassigned" in e) {

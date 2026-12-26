@@ -294,7 +294,7 @@ impl Game {
             for (id,p) in &self.state.pieces {
                 if p.hex().is_none() {continue}
                 let Some(row)=result["pieces"].get_mut(id.to_string()) else {continue};
-                if let Some(v)=id.unit().and_then(|u|self.data.oa.unit(&u)).and_then(|u|u.vehicle){
+                if let Some(v)=cna_game::sheet_notes::recce_vehicle(self.data,p){
                     row["vehicle"]=json!(v.as_str());
                 }
                 if p.side==Side::Cw {
@@ -310,6 +310,7 @@ impl Game {
             }
             result["replacement_room"]=json!(self.state.production_room(self.data));
             result["gun_room"]=json!(self.state.gun_rooms(self.data));
+            result["refits"]=json!(self.state.refit_options(self.data));
         }
         Ok(result)
     }

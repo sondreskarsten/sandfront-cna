@@ -120,11 +120,19 @@ pub fn distance(a: &str, b: &str) -> f64 {
     best
 }
 
+/// The points a flight passes on its way, written with spaces between.
+pub fn waypoints(via: Option<&str>) -> impl Iterator<Item = &str> {
+    via.unwrap_or("").split_whitespace()
+}
+/// 37.12. The hexes of a flight along its path.
 pub fn routed(from: &str, to: &str, via: Option<&str>) -> f64 {
-    match via {
-        Some(via) => distance(from, via) + distance(via, to),
-        None => distance(from, to),
+    let mut at = from;
+    let mut sum = 0.;
+    for next in waypoints(via).chain([to]) {
+        sum += distance(at, next);
+        at = next;
     }
+    sum
 }
 
 /// §40.33. The hexes of the shortest scramble that enters none of `guarded`,

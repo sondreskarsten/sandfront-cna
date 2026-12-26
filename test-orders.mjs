@@ -18,8 +18,8 @@ test('Every embedded scenario can finish deployment after one manual placement',
   for(const {slug} of scenarios){
     const game=Game.newGame(slug,7n);
     try{
-      const v=read(game), choice=candidates(game,v)[0];
-      assert.ok(choice.order.place);
+      const v=read(game), choice=candidates(game,v).find(c=>c.order.place);
+      assert.ok(choice);
       const {piece,hex}=choice.order.place;
       if(slug==='grazianis-offensive') assert.equal(hex,'C4118');
       play(game,v,choice);

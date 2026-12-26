@@ -553,6 +553,10 @@ pub enum Event {
         piece: PieceId,
         was: PieceId,
     },
+    /// A unit changed its guns or vehicles before play (63.31, 63.48).
+    UpgradedAtStart {
+        piece: PieceId,
+    },
     /// A unit is assigned to a new parent (19.2x); `from` is the
     /// one it left, none for an independent unit.
     Reassigned {

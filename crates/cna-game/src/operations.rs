@@ -35,6 +35,9 @@ pub struct Theatre {
     /// Stages in a row that Layforce opened in Alexandria (27.73).
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
     pub berthed: BTreeMap<PieceId,u8>,
+    /// Warships that start at Valletta (note of chart 30.6).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub berths: BTreeSet<PieceId>,
 }
 impl Theatre {
     pub fn empty(&self)->bool{self==&Self::default()}
@@ -71,6 +74,9 @@ pub struct Support {
     /// The hexes in which a side has truck points of any line (16.34).
     #[serde(default)]
     pub trucks: BTreeSet<(cna_data::scenario::Side,HexId)>,
+    /// Truck points attached to a unit (54.5).
+    #[serde(default)]
+    pub loads: BTreeMap<PieceId,u32>,
     /// Replacement points by the hex they wait in (20.42).
     pub drafts: Vec<(cna_data::scenario::Side,HexId,u32)>,
     /// The parts of the railway the Axis holds and has rolling stock for,
@@ -86,6 +92,7 @@ pub(crate) fn initial_morale(data:&Data,p:&mut crate::piece::Piece){
         && let Some(u)=p.id.unit() && data.oa.untrained(&u) {
         p.morale=data.oa.formation_of(&u).basic_morale_alt;
     }
+    crate::sheet_notes::untrained_horse(data,p);
 }
 impl GameState {
     pub fn combined_game(data: &Data, seed: u64) -> Result<Self> {
@@ -110,7 +117,7 @@ impl GameState {
     pub fn production_room(&self, data:&Data) -> std::collections::BTreeMap<PieceId,u32> {
         if !matches!(self.clock.phase,crate::clock::Phase::Organisation|crate::clock::Phase::InitiativeDeclaration){return Default::default()}
         self.pieces.iter().filter(|(_,p)| p.hex().is_some() && matches!(p.kind,crate::piece::PieceKind::Combat|crate::piece::PieceKind::Hq))
-          .map(|(id,p)| (id.clone(), self.toe_ceiling(data,p).saturating_sub(p.toe+self.held_for(id)))).collect()
+          .map(|(id,p)| (id.clone(), self.coastal_room(p,self.toe_ceiling(data,p).saturating_sub(p.toe+self.held_for(id))))).collect()
     }
 
     /// Unknown enemy declarations count against a drop. A landing at
@@ -298,7 +305,7 @@ impl GameState {
         let effects:Vec<Effect>=serde_json::from_str(raw)?;
         for e in &effects {
             ensure!(e.amount<=100000,"bad campaign effect");
-            if matches!(e.kind.as_str(),"fortification"|"bombed"|"dummy"|"road"|"railroad"|"road-repair"|"rail-repair"|"road-build"|"rail-build"){
+            if matches!(e.kind.as_str(),"fortification"|"bombed"|"dummy"|"road"|"railroad"|"road-repair"|"rail-repair"|"road-build"|"rail-build"|"stop-work"){
                 ensure!(e.kind!="dummy" || e.side.is_some(),"dummy side needed");
                 ensure!(e.hex.as_ref().is_some_and(|h|data.map.hex(h).is_some()), "bad works hex");
                 continue
@@ -313,7 +320,7 @@ impl GameState {
             // its sixth stage of training earned (17.34).
             let schooled=matches!(e.kind.as_str(),"morale"|"release-training");
             ensure!(e.piece.as_ref().is_some_and(|id|self.pieces.contains_key(id) || schooled && self.withdrawn.contains_key(id)), "bad campaign target");
-            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"raider-enter"|"intercept"|"raider-back"|"lose-raider"|"weapon"|"ship"|"replacement"|"anti-tank-guns"|"motorise"|"airlift"|"airdrop"|"sealift"|"land-commandos"|"return-commandos"|"divert"|"must-leave"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"|"wreck"|"drive-ground-support"|"dismiss-ground-support"|"marsh"),"unknown effect");
+            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"raider-enter"|"intercept"|"raider-back"|"lose-raider"|"weapon"|"ship"|"replacement"|"anti-tank-guns"|"motorise"|"airlift"|"airdrop"|"sealift"|"land-commandos"|"return-commandos"|"divert"|"must-leave"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"|"refit"|"wreck"|"drive-ground-support"|"dismiss-ground-support"|"marsh"),"unknown effect");
         }
         let marshed: BTreeSet<PieceId> = effects.iter().filter(|e| e.kind=="marsh").filter_map(|e| e.piece.clone()).collect();
         let mut events=Vec::new();
@@ -334,6 +341,12 @@ impl GameState {
             }
             if let Some(h)=&e.hex {
                 match e.kind.as_str(){
+                    "stop-work"=>{
+                        if let Some(p)=self.projects.remove(h){
+                            events.push(Event::ConstructionLost{side:p.side,item:p.item,hex:h.clone()});
+                        }
+                        continue
+                    },
                     "road"=>{self.theatre.roads.insert(h.clone()); continue},
                     "railroad"=>{self.theatre.rails.insert(h.clone()); continue},
                     "road-repair"=>{self.theatre.roads.remove(h); continue},
@@ -440,6 +453,7 @@ impl GameState {
                         self.theatre.motor_cpa.insert(id,cpa);
                     }
                 },
+                "refit"=>{self.refit(data,&id,e.amount)?;},
                 "recce-upgrade"|"infantry-upgrade"=>{
                     let p=&self.pieces[&id];
                     ensure!(self.clock.phase==crate::clock::Phase::Organisation && p.kind==PieceKind::Combat && p.toe>0,
@@ -472,6 +486,7 @@ impl GameState {
                     if p.status==Some(Status::InTraining) && (e.kind=="release-training" || p.morale==id.unit().and_then(|u|data.oa.morale(&u))){
                         p.status=None;
                     }
+                    if p.morale==id.unit().and_then(|u|data.oa.morale(&u)){crate::sheet_notes::trained_horse(data,p);}
                 },
                 "replacement"=>{
                     let side=self.pieces[&id].side;

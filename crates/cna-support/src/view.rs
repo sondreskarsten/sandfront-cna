@@ -141,6 +141,8 @@ pub struct Face {
     pub fuel_tank: f64,
     pub shot: f64,
     pub max_shot: f64,
+    /// One shot of every weapon it has (63.92, 64.73).
+    pub full_shot: f64,
 }
 
 impl Piece {
@@ -203,6 +205,11 @@ impl Piece {
     pub fn at(&self) -> &str {
         self.hex().unwrap_or("")
     }
+    /// Where the trucks attached to it stand (8.98).
+    pub fn lorry_park(&self) -> Option<&str> {
+        let unit = self.kind == "combat" || self.kind == "hq";
+        self.hex().or_else(|| self.depot()).or_else(|| (self.road().is_some() || self.off_map_box().is_some()).then_some(crate::map::OFF_MAP)).filter(|_| unit)
+    }
     pub fn fights(&self) -> bool {
         (self.kind == "combat" || self.kind == "hq") && self.hex().is_some()
     }
@@ -246,6 +253,13 @@ impl Piece {
         face.fuel_rate = self.fuel_rate(d, infantry, |_| 1., 1.);
         face.fuel_tank = self.fuel_rate(d, infantry, |w| (d.weapon_cpa(&self.nation, w).unwrap_or(speed) / 5.).ceil(), (speed / 5.).ceil());
         face.max_shot = self.max_shot(d, shot);
+        let mut rest = self.toe;
+        for w in &self.weapons {
+            let n = rest.min(w.points);
+            face.full_shot += n * d.weapon_shot(&self.nation, &w.weapon).unwrap_or(face.max_shot);
+            rest -= n;
+        }
+        face.full_shot += rest * face.max_shot;
         face
     }
     /// Fuel for its points, each weapon's rate times `steps`; `other` for points without a listed weapon.
@@ -405,6 +419,16 @@ pub struct GunRoom {
     pub weapon: Option<String>,
 }
 
+/// A refit in Cairo that a unit may begin or end (notes of its sheet).
+#[derive(Debug, Clone, Deserialize)]
+pub struct Refit {
+    pub ends: bool,
+    pub weapon: String,
+    pub most: f64,
+    /// The stage by which its guns must have been trained.
+    pub since: f64,
+}
+
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct Upgrade {
@@ -495,6 +519,8 @@ pub struct View {
     pub replacement_room: Option<Dict<f64>>,
     #[serde(deserialize_with = "or_default")]
     pub gun_room: Dict<GunRoom>,
+    #[serde(deserialize_with = "or_default")]
+    pub refits: Dict<Refit>,
     #[serde(deserialize_with = "or_default")]
     pub campaign_upgrades: Dict<Upgrade>,
     #[serde(skip)]

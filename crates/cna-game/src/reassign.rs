@@ -188,7 +188,25 @@ impl GameState {
         let row = data
             .organisation
             .row(parent.nation(), key, u32::from(self.clock.game_turn))?;
-        Some(slots_filled_of(&data.organisation, row, holders, false))
+        let mut row = row.clone();
+        // The Gruppo Maletti may assign a third regiment (note of 19.32).
+        if parent.as_str() == "unit:it:maletti-div-hq" {
+            for c in row.components.iter_mut().filter(|c| c.unit.as_deref() == Some("infantry-regiment")) {
+                c.count += 1;
+            }
+        }
+        Some(slots_filled_of(&data.organisation, &row, holders, false))
+    }
+
+    /// Whether a formation has more units than its chart row has slots.
+    pub(crate) fn over_organisation(&self, data: &Data, to: &UnitId) -> bool {
+        let sheets: Vec<&Unit> = self
+            .pieces
+            .values()
+            .filter(|p| p.location != Location::Eliminated && p.parent.as_ref() == Some(to))
+            .filter_map(|p| data.oa.unit(&p.id.unit()?))
+            .collect();
+        self.filled(data, to, &sheets).is_some_and(|n| (n as usize) < sheets.len())
     }
 
     /// `Order::Reassign`: the independent `piece` takes a free slot of
@@ -231,6 +249,23 @@ impl GameState {
             ));
         }
         let mut holders = self.slot_holders(data, &to);
+        if let Some(most) = Self::artillery_slots(&to) {
+            let p = &self.pieces[piece];
+            if holders.len() >= most || !self.artillery_unit(data, p) {
+                return Err(Illegal::new(
+                    "19.2x",
+                    format!("{to} has at most {most} artillery units assigned"),
+                ));
+            }
+            let p = self.pieces.get_mut(piece).expect("checked");
+            p.parent = Some(to.clone());
+            p.substitute = false;
+            return Ok(vec![Event::Reassigned {
+                piece: piece.clone(),
+                to: Some(PieceId::from(&to)),
+                from: None,
+            }]);
+        }
         let Some(before) = self.filled(data, &to, &holders) else {
             return Err(Illegal::new(
                 "19.2x",

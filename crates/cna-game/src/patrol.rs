@@ -56,6 +56,9 @@ pub struct StageRecord {
     pub patrolled_from: BTreeMap<HexId, u32>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub patrolled_at: BTreeMap<HexId, u32>,
+    /// Coastal groups that took their anti-aircraft point this stage.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub flak_added: BTreeSet<PieceId>,
 }
 
 impl StageRecord {
@@ -64,6 +67,7 @@ impl StageRecord {
             && self.barraged.is_empty()
             && self.patrolled_from.is_empty()
             && self.patrolled_at.is_empty()
+            && self.flak_added.is_empty()
     }
 }
 
@@ -183,9 +187,7 @@ impl GameState {
     }
 
     pub(crate) fn is_recce(&self, data: &Data, p: &Piece) -> bool {
-        p.id.unit()
-            .and_then(|u| data.oa.unit(&u))
-            .is_some_and(|u| u.vehicle.is_some())
+        crate::sheet_notes::recce_vehicle(data, p).is_some()
     }
 
     /// TOE points `p` could send on patrol (16.11): all of a recce or

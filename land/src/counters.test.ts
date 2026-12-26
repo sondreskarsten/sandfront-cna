@@ -166,6 +166,7 @@ describe("stacks", () => {
       ["tripoli", ["unit:it:boxed"]],
       ["tunisia", []],
       ["tripolitania", []],
+      ["gabes", []],
       ["malta", []],
       ["italy-sicily", []],
       ["crete", []],

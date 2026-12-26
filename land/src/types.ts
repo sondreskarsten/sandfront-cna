@@ -48,7 +48,7 @@ export type Weather =
   | { sandstorm: { sheets: string[] } }
   | { rainstorm: { sheets: string[] } };
 
-export type OffMapBox = "tripoli" | "tunisia" | "tripolitania" | "malta" | "italy-sicily" | "crete";
+export type OffMapBox = "tripoli" | "tunisia" | "tripolitania" | "gabes" | "malta" | "italy-sicily" | "crete";
 export type OffMapPlace = "tunis" | "gabes" | "tripoli" | "tripolitania" | "nofilia";
 
 export type Country = "libya" | "egypt";
@@ -204,6 +204,7 @@ export type Order =
   | { unplace: { piece: PieceId } }
   | { "place-work": { item: WorkItem; hex: HexId } }
   | { "place-motorisation": { hex: HexId; points: number } }
+  | { "upgrade-at-start": { piece: PieceId } }
   | { "declare-initiative": { player_a: Side } }
   | { move: { pieces: PieceId[]; path: HexId[]; assault?: boolean; fuel_from?: PieceId } }
   | { react: { pieces: PieceId[]; path: HexId[] } }
@@ -479,6 +480,7 @@ export type Event =
   | { "battle-group-disbanded": { piece: PieceId } }
   | { unassigned: { piece: PieceId; from: PieceId } }
   | { replaced: { piece: PieceId; was: PieceId } }
+  | { "upgraded-at-start": { piece: PieceId } }
   /** Assigned to `to` (none: independent), leaving `from` (19.2x). */
   | { reassigned: { piece: PieceId; to: PieceId | null; from: PieceId | null } }
   | { "motorisation-attached": { piece: PieceId; points: number } }
@@ -740,6 +742,10 @@ export interface View {
   station_options?: { ships: PieceId[]; hexes: HexId[]; transfers?: [PieceId, "alexandria" | "valletta"][]; guns?: Record<PieceId, number> };
   /** Set-up: the hexes open to each of the viewer's set-up works, how many required ones are left, and whether a pass ends its set-up (59.12). */
   work_options?: WorkOptions;
+  start_upgrades?: { piece: PieceId; text: string }[];
+  /** Set-up: the ships that may start at the other port (note of chart 30.6). */
+  start_berths?: [PieceId, "alexandria" | "valletta"][];
+  working?: PieceId[];
   /** The scenario's roads and railroads finished at set-up, which the base map draws unfinished (`roads_built`). */
   built_hexsides?: { roads: [HexId, HexId][]; railroads: [HexId, HexId][] };
   /** Phase K: the facility rolls the phasing viewer may make (22.3x). */

@@ -431,6 +431,9 @@ pub struct GameState {
     pub support: crate::operations::Support,
     #[serde(default, skip_serializing_if = "crate::operations::Theatre::empty")]
     pub theatre: crate::operations::Theatre,
+    /// What the notes under the unit sheets keep.
+    #[serde(default, skip_serializing_if = "crate::sheet_notes::SheetNotes::is_empty")]
+    pub sheet_notes: crate::sheet_notes::SheetNotes,
     pub scenario: String,
     /// The `vendor/cna` commit the game was made from.
     pub rules_commit: String,
@@ -777,6 +780,7 @@ impl GameState {
             command: None,
             support: Default::default(),
             theatre: Default::default(),
+            sheet_notes: Default::default(),
             scenario: data.slug().to_owned(),
             rules_commit: data.rules_commit.clone(),
             ruleset: Ruleset::default(),
@@ -874,6 +878,7 @@ impl GameState {
         state.place_broken_down_starts(data);
         state.attach_where_stacked(None);
         state.spread_places(data);
+        state.start_prisoners(data);
         state.pending = state.next_set_up_with(data);
         if state.pending.is_none() {
             state.start_play(data);
@@ -1140,6 +1145,12 @@ impl GameState {
             (Some(Pending::SetUp { .. }), Order::PlaceMotorisation { hex, points }) => {
                 self.place_motorisation(data, player, hex, *points)
             }
+            (Some(Pending::SetUp { .. }), Order::UpgradeAtStart { piece }) => {
+                self.upgrade_at_start(data, player, piece)
+            }
+            (Some(Pending::SetUp { .. }), Order::Transfer { ship, to }) => {
+                self.berth_at_start(data, player, ship, *to)
+            }
             (Some(Pending::SetUp { .. }), Order::Pass) => self.decline_works(data, player),
             (Some(Pending::SetUp { .. }), _) => Err(self.pending_refusal().expect("pending")),
             (Some(Pending::FleetStrike { .. }), Order::StrikeFleet) => Ok(self.plot_strike(data, true)),
@@ -1200,7 +1211,8 @@ impl GameState {
                 Order::Place { .. }
                 | Order::Unplace { .. }
                 | Order::PlaceWork { .. }
-                | Order::PlaceMotorisation { .. },
+                | Order::PlaceMotorisation { .. }
+                | Order::UpgradeAtStart { .. },
             ) => Err(Illegal::new("59.2", "set-up is over; nothing is pending")),
             (Some(Pending::Sealed { step, .. }), order) if step.matches(order) => {
                 self.sealed(data, player, order)

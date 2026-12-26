@@ -1142,6 +1142,8 @@
             picked={pickedPiece}
             hexes={placements}
             {workItem}
+            onupgrade={(piece) => send({ "upgrade-at-start": { piece } })}
+            onberth={(ship, to) => send({ transfer: { ship, to } })}
             onwork={(item) => {
               picked = null;
               motorArmed = false;

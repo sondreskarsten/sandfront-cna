@@ -113,11 +113,7 @@ pub(crate) fn side_of(nation: Nation) -> Side {
 }
 
 fn vehicle(data: &Data, piece: &Piece) -> Option<ReconVehicle> {
-    piece
-        .id
-        .unit()
-        .and_then(|u| data.oa.unit(&u))
-        .and_then(|u| u.vehicle)
+    crate::sheet_notes::recce_vehicle(data, piece)
 }
 
 impl GameState {

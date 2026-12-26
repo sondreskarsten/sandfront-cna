@@ -520,7 +520,7 @@ impl<'a> Run<'a> {
         }
         let h = p.at();
         let s = self.ledger.army(p.side);
-        let targets: Vec<&Piece> = if campaign { vec![p] } else {
+        let targets: Vec<&Piece> = if campaign || crusader { vec![p] } else {
             self.v.side(p.side).filter(|x| x.kind == "combat" && x.toe != 0. && x.at() == h).collect()
         };
         let mut demand = Stock::default();
@@ -528,11 +528,11 @@ impl<'a> Run<'a> {
             let blank = crate::ledger::Unit::default();
             let u = s.units.get(&x.id).unwrap_or(&blank);
             demand.stores += (x.stores_need() * if crusader { 4. } else { 1. } - u.stores).max(0.);
-            demand.ammo += (x.toe * x.face.max_shot * if crusader || campaign { 3. } else { 2. } - u.ammo).max(0.);
+            demand.ammo += (x.face.full_shot * if crusader || campaign { 3. } else { 2. } - u.ammo).max(0.);
             demand.fuel += (if crusader { 0. } else { 4. } * x.face.fuel_rate - u.fuel).max(0.);
             let mounted = s.carrier(&x.id);
             if let Some(t) = mounted.filter(|_| !crusader) {
-                demand.fuel += (t.count * 4. - t.fuel).max(0.);
+                demand.fuel += (t.count * data().load(&t.class).fuel_rate * 4. - t.fuel).max(0.);
             }
             let infantry = f64::from(u8::from(x.face.infantry));
             let water = mounted.map_or(if x.face.infantry { 1. + x.motorised } else { x.toe }, |t| t.count + infantry);

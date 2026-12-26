@@ -1214,6 +1214,10 @@ impl GameState {
             .filter(|p| p.side == other && p.hex() == Some(target))
             .map(|p| p.id.clone())
             .collect();
+        if self.matruh_garrison() {
+            let garrison = in_hex.iter().filter(|id| id.as_str() == crate::sheet_notes::MATRUH);
+            self.sheet_notes.assaulted.extend(garrison.cloned());
+        }
         self.identify(phasing, in_hex);
         self.identify(other, attacker_ids.clone());
         let probe = self.combat.probed.contains(target);
@@ -1787,6 +1791,9 @@ impl GameState {
             return 0;
         }
         let artillery = part.barrage.is_some();
+        if artillery && crate::sheet_notes::coastal(&self.pieces[id]) {
+            return 0;
+        }
         let fired_aa = self
             .combat
             .assignments

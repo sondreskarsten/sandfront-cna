@@ -794,8 +794,8 @@ impl<'a> Run<'a> {
         let s = self.mine();
         for i in 0..s.trucks.len() {
             let Some(id) = s.trucks[i].attached.clone() else { continue };
-            if let Some(p) = v.piece(&id).filter(|p| p.fights()) {
-                s.trucks[i].hex = p.at().into();
+            if let Some(at) = v.piece(&id).and_then(|p| p.lorry_park()) {
+                s.trucks[i].hex = at.into();
             } else {
                 if let Some(rider) = s.trucks[i].rider.clear() && let Some(u) = s.units.get_mut(&rider) {
                     u.carrier.clear();

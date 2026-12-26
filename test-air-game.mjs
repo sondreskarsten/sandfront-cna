@@ -443,8 +443,9 @@ test('Land engine receives exact armor losses, separate torpedo and bomb hits, a
         game.flush()
         const after=game.board.pieces[before.id]
         assert.equal(strength(before,'PzIIIH')-strength(after,'PzIIIH'),4)
-        assert.equal(strength(before,'PzII')-strength(after,'PzII'),1)
-        assert.equal(after.toe,before.toe-5)
+        // The fifth point is one of the six Marders the hex starts with (63.48).
+        assert.equal(after.toe,before.toe-4)
+        assert.equal(game.board.pieces['unit:de:605-sp-pzjg-bn'].toe,5)
       }else{
         // Two flak groups. Each rolls two d66 pairs, destroys one
         // and aborts two on the 37+ column. Then use 66 for all strikes.
@@ -469,12 +470,13 @@ test('A combat air patrol intercepts an inbound formation once. A waypoint outsi
     put(c,'target','cw','C4426')
     put(c,'route','cw','C4420')
     put(c,'bend','cw','C4720')
-    if(detour){
-      air.act(c,'sector.C4720')
-      air.act(c,'via.C4720')
+    put(c,'further','cw','C4623')
+    for(const h of detour?['C4720','C4623']:[]){
+      air.act(c,'sector.'+h)
+      air.act(c,'via.'+h)
     }
     const order=flight(c,'C4426','pin',o=>o.id.startsWith('A7.'))
-    assert.equal(order.via,detour?'C4720':undefined)
+    assert.equal(order.via,detour?'C4720 C4623':undefined)
     assert.ok(air.validate(JSON.parse(JSON.stringify(c.air))))
     finish(c,'axis')
     c.side='cw'

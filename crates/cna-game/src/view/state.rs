@@ -403,6 +403,27 @@ pub fn view_for(
     if let Some(o) = viewer.and_then(|side| state.work_options(data, side)) {
         obj.insert("work_options".into(), o);
     }
+    if let Some(side) = viewer {
+        let upgrades = state.start_upgrades(data, side);
+        if !upgrades.is_empty() {
+            obj.insert("start_upgrades".into(), json!(upgrades));
+        }
+        let berths = state.start_berths(data, side);
+        if !berths.is_empty() {
+            obj.insert("start_berths".into(), json!(berths));
+        }
+    }
+    // Units at work (24.16): the computer player gives them no train.
+    let working: Vec<_> = state
+        .projects
+        .values()
+        .flat_map(|p| &p.builders)
+        .chain(&state.support.workers)
+        .filter(|id| viewer.is_some() && state.pieces.get(*id).map(|p| p.side) == viewer)
+        .collect();
+    if !working.is_empty() {
+        obj.insert("working".into(), json!(working));
+    }
     if let Some(o) = viewer.and_then(|side| state.station_options(data, side)) {
         obj.insert("station_options".into(), json!(o));
     }

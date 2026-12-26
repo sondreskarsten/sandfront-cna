@@ -211,6 +211,7 @@ impl GameState {
         let p = self.pieces.get_mut(piece).expect("checked");
         p.attached_to = None;
         p.substitute = false;
+        self.sheet_notes.parted.extend(crate::sheet_notes::legion(piece));
         events.push(Event::Detached {
             piece: piece.clone(),
             from: from.clone(),
@@ -244,6 +245,9 @@ impl GameState {
         }
         let unit = to.unit().expect("a unit has a sheet id");
         let assigned = p.parent.as_ref() == Some(&unit);
+        if let Some(why) = self.sheet_refusal(data, piece, to, assigned) {
+            return Err(Illegal::new("19.4x", why));
+        }
         let mut events = Vec::new();
         let substitute = !assigned && self.substitutes_for(data, to, Some(piece)).contains(piece);
         if !assigned {

@@ -34,17 +34,14 @@ enum End {
     Map,
 }
 
-/// The end of a journey to `place`, if the scenario model can hold a
-/// unit there. Gabes is on the 8.89 chart but is no box of the
-/// scenario schema, so a unit cannot stand there: it is refused rather
-/// than read as Tunis, whose chart rows differ.
-fn end_of(place: OffMapPlace) -> Option<End> {
+/// The end of a journey to `place` (8.81).
+fn end_of(place: OffMapPlace) -> End {
     match place {
-        OffMapPlace::Tunis => Some(End::Box(OffMapBox::Tunisia)),
-        OffMapPlace::Tripoli => Some(End::Box(OffMapBox::Tripoli)),
-        OffMapPlace::Tripolitania => Some(End::Box(OffMapBox::Tripolitania)),
-        OffMapPlace::Nofilia => Some(End::Map),
-        OffMapPlace::Gabes => None,
+        OffMapPlace::Tunis => End::Box(OffMapBox::Tunisia),
+        OffMapPlace::Gabes => End::Box(OffMapBox::Gabes),
+        OffMapPlace::Tripoli => End::Box(OffMapBox::Tripoli),
+        OffMapPlace::Tripolitania => End::Box(OffMapBox::Tripolitania),
+        OffMapPlace::Nofilia => End::Map,
     }
 }
 
@@ -53,6 +50,7 @@ fn end_of(place: OffMapPlace) -> Option<End> {
 fn place_of(b: OffMapBox) -> Option<OffMapPlace> {
     match b {
         OffMapBox::Tunisia => Some(OffMapPlace::Tunis),
+        OffMapBox::Gabes => Some(OffMapPlace::Gabes),
         OffMapBox::Tripoli => Some(OffMapPlace::Tripoli),
         OffMapBox::Tripolitania => Some(OffMapPlace::Tripolitania),
         OffMapBox::Malta | OffMapBox::ItalySicily | OffMapBox::Crete => None,
@@ -147,14 +145,7 @@ impl GameState {
         let Some(first) = pieces.first() else {
             return Err(Illegal::new("8.8x", "no pieces to move"));
         };
-        let Some(end) = end_of(to) else {
-            return Err(Illegal::new(
-                "8.8x",
-                format!(
-                    "{to} is on the distance chart but is no box of the scenario: no unit can be held there"
-                ),
-            ));
-        };
+        let end = end_of(to);
         let nofilia = Self::nofilia(data);
         let mut origin: Option<Origin> = None;
         let mut cpa = u32::MAX;
@@ -439,36 +430,30 @@ mod tests {
     }
 
     #[test]
-    fn gabes_is_refused_until_the_scenario_model_has_a_box_for_it() {
+    fn a_unit_may_stand_in_gabes_8_81() {
         let data = graziani();
         let mut state = moving(&data, 3, Side::Axis);
         let tanks = pid("unit:it:lxiil-tank-bn");
         state.put(&tanks, Location::Box(OffMapBox::Tripoli));
-        let before = snapshot(&state);
-        // The chart has a Gabes row, but the scenario's boxes do not, so
-        // the engine cannot hold a unit there; sending it is refused and
-        // it is never mistaken for Tunis.
-        let err = state
+        let mut far = state.clone();
+        state
             .apply(
                 &data,
                 Side::Axis,
                 off_map(&["unit:it:lxiil-tank-bn"], OffMapPlace::Gabes),
             )
-            .unwrap_err();
-        assert_eq!(err.case, "8.8x");
-        assert!(err.reason.contains("Gabes"), "{}", err.reason);
-        assert_eq!(snapshot(&state), before);
+            .unwrap();
+        assert_eq!(state.pieces[&tanks].location, Location::Box(OffMapBox::Gabes));
         // Tunis itself is two stages away at CPA 30 (the tunis/tripoli
         // row), not the one of gabes/tripoli.
-        state
-            .apply(
-                &data,
-                Side::Axis,
-                off_map(&["unit:it:lxiil-tank-bn"], OffMapPlace::Tunis),
-            )
-            .unwrap();
+        far.apply(
+            &data,
+            Side::Axis,
+            off_map(&["unit:it:lxiil-tank-bn"], OffMapPlace::Tunis),
+        )
+        .unwrap();
         assert_eq!(
-            state.pieces[&tanks].location,
+            far.pieces[&tanks].location,
             Location::Transit {
                 from: OffMapPlace::Tripoli,
                 to: OffMapPlace::Tunis,

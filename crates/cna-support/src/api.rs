@@ -272,6 +272,7 @@ fn works(r: &mut Run, name: &str, args: &Args) -> Res<String> {
     match name {
         "options" => r.engineering_orders(),
         "act" => done(r.act_engineering(args.text(0))),
+        "stops" => r.stop_orders(),
         "summary" => Ok(json(&r.engineering_summary())),
         "build" => done(r.start_field_work(args.at(0))),
         "validate" => valid(&r.x.works, validate_works),

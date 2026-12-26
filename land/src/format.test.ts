@@ -122,6 +122,7 @@ const cases: [Event, string][] = [
   [{ "battle-group-disbanded": { piece: "u:b" } }, "B is disbanded."],
   [{ unassigned: { piece: "u:s", from: "u:b" } }, "S is independent: B is gone."],
   [{ replaced: { piece: "u:s", was: "u:b" } }, "S takes the place of B."],
+  [{ "upgraded-at-start": { piece: "u:s" } }, "S changes its guns or vehicles before play."],
   [{ reassigned: { piece: "u:s", to: "u:b", from: null } }, "S is assigned to B."],
   [{ reassigned: { piece: "u:s", to: null, from: "u:b" } }, "S leaves B and is independent."],
   [{ "motorisation-detached": { piece: "u:s", points: 6 } }, "S gives up its 6 motorisation points."],
@@ -164,9 +165,9 @@ const names: Record<string, string> = { "u:a": "A", "u:b": "B", "u:s": "S" };
 const name = (id: string) => names[id] ?? id;
 
 describe("the log line of every event variant", () => {
-  it("covers all 116 variants", () => {
+  it("covers all 117 variants", () => {
     const tags = new Set(cases.map(([e]) => (typeof e === "string" ? e : Object.keys(e)[0])));
-    expect(tags.size).toBe(116);
+    expect(tags.size).toBe(117);
   });
 
   it.each(cases)("%j", (event, line) => {
