@@ -117,14 +117,15 @@
         "weapon": "CV33",
         "points": 5
       }
-    ]
-  },
-  "repaired": {
-    "axis": {
-      "C4021": {
-        "captured artillery": 12
+    ],
+    "C4021": [
+      {
+        "side": "axis",
+        "nation": null,
+        "weapon": "captured artillery",
+        "points": 12
       }
-    }
+    ]
   },
   "prisoners": {
     "axis": {
@@ -11310,6 +11311,10 @@
           "points": 12
         }
       }
+    },
+    {
+      "player": "axis",
+      "order": "pass"
     },
     {
       "player": "axis",
