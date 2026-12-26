@@ -14,6 +14,10 @@ sampled|rules-parity one crossing and one climb, not exact refusal label|path_co
 sampled|rules-parity one adjacent crossing|hex_distance
 sampled|rules-parity two tank models, three strengths and ten expenditures|strength_of fuel_use
 sampled|rules-parity 24 controlled instructor checks, full morale and one-third threshold|instructors
-sampled|rules-parity abstract dummy placement probes, cost excluded|dummy_tanks_allowed
+sampled|rules-parity abstract dummy placement and Combined affordability|dummy_tanks_allowed
 partial|rules-parity 38 to 40, ff accepted from 39 and gg disputed|recce_upgrade_ok
 data|rules-parity all 111 corrected E-025 turn bands including winter extension|turn_season
+sampled|rules-parity purchases at five levels through the Combined field ledger|place_dummy_tanks dummy_tank_values
+sampled|rules-parity one and two points with ammo or fuel shortage|patrol_supplies
+partial|rules-parity eight F201 model-count differences in El Alamein|plane_model
+sampled|rules-parity ratings by theatre and nation, 11 eligible German vectors|pilots_listed

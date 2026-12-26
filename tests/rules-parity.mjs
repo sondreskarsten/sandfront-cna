@@ -36,8 +36,8 @@ function opening(slug) {
       const group = c.group
       const air = {}
       for(const side of ['axis','cw']) {
-        air[side] = {squadrons:c.air[side].squadrons.map(({qty,ready,model})=>
-          ({qty,ready,plane:SimData.aircraft.aircraft[model].name}))}
+        air[side] = {squadrons:c.air[side].squadrons.map(({qty,ready,model,pilots,nation,base})=>
+          ({qty,ready,pilots,nation,base,plane:SimData.aircraft.aircraft[model].name}))}
       }
       openings.set(slug,{turn,stage,group,air,ports:sea.ports(c)})
     } finally {g.free()}
@@ -261,3 +261,96 @@ function tryDummies(game,side) {
     }
   } finally {g.free()}
 }
+
+function supplies({stores=0,ammo=0,fuel=0}){
+  const p={id:'A',kind:'combat',name:'Patrol',unit_type:'Reconnaissance Battalion-Eq',
+    side:'cw',nation:'cw',toe:2,location:{hex:'C3919'}}
+  const c={scenario:'campaign-game',group:1,phase:'organisation',side:'cw',turn:1,stage:1,
+    view:{pieces:{A:p},weather:'normal',zoc:{}},emit:()=>{},effect:()=>{},roll:()=>1}
+  c.logistics=supply.create(c)
+  // Remove the opening carried ammunition to isolate the dump.
+  Object.assign(c.logistics.cw.units.A,{ammo:0,fuel:0})
+  Object.assign(c.logistics.cw,{trucks:[],dumps:{C3919:{stores,ammo,fuel,water:0}}})
+  return c
+}
+
+test('place_dummy_tanks | Combined availability, refusal and stores debit',()=>{
+  for(const {stores,allowed,left} of oracle.purchase){
+    const c=supplies({stores})
+    const order={'place-dummy-tank':{hex:'C3919'}}
+    const before=JSON.stringify(c.logistics)
+    const [,hexes]=supply.call(c,'land.field',[[],['C3919']])
+    assert.equal(hexes.includes('C3919'),allowed,'stores '+stores)
+    const refusal=supply.call(c,'land.refusal',[order])
+    assert.equal(Boolean(refusal),!allowed)
+    assert.equal(JSON.stringify(c.logistics),before)
+    if(allowed){
+      supply.call(c,'land.settle',[order,[],[]],c.view)
+      assert.equal(stores-left,oracle.price)
+    }
+    assert.equal(c.logistics.cw.dumps.C3919?.stores??0,left)
+  }
+})
+
+test('patrol_supplies | supply filter, refusal and price for one and two points',()=>{
+  for(const {points,ammo,fuel} of oracle.patrol){
+    for(const [a,f,ok] of [[ammo,fuel,true],[ammo-1,fuel,false],[ammo,fuel-1,false]]){
+      const c=supplies({ammo:a,fuel:f})
+      c.phase='patrol'
+      const order={patrol:{sources:[['A',points]],target:'C3920'}}
+      const [options]=supply.call(c,'land.field',[[{piece:'A',hex:'C3919',points}],[]])
+      assert.equal((options[0]?.points??0)===points,ok)
+      const refusal=supply.call(c,'land.refusal',[order])
+      assert.equal(Boolean(refusal),!ok)
+      if(ok){
+        supply.call(c,'land.settle',[order,[],[]],c.view)
+        assert.equal(c.logistics.cw.dumps.C3919?.ammo??0,0)
+        assert.equal(c.logistics.cw.dumps.C3919?.fuel??0,0)
+      }
+    }
+  }
+})
+
+// Characterise two known proxy disagreements separately from parity. A fix
+// is welcome. Any new difference, including a different magnitude, fails.
+paired('plane_model | compare every model and report the known F201 differences',(x,c,same)=>{
+  const known={'Hurricane Mk. IIB':16,'Hurricane Mk. IID':-16,
+    'Wellington Mk. I':-16,'Wellington Mk. IV':16}
+  for(const side of ['axis','cw']){
+    const roster=x.planes.filter(p=>p.side===(side==='cw'?'commonwealth':side)&&
+      !(x.name==='The Last Chance'&&p.area==='Malta'))
+    const force=c.air[side].squadrons
+    const sum=(rows,model,key)=>rows.filter(p=>p.plane===model).reduce((n,p)=>n+p[key],0)
+    for(const model of new Set([...roster,...force].map(p=>p.plane))) {
+      const expected=[sum(roster,model,'count'),sum(roster,model,'refitted')]
+      const observed=[sum(force,model,'qty'),sum(force,model,'ready')]
+      const shift=x.group===4 && side==='cw' && known[model]
+      if(shift && observed.every((v,i)=>v-expected[i]===shift)){
+        console.info('F201 difference',x.name,model,'R',expected,'game',observed)
+        if(!process.env.SANDFRONT_STRICT_AIR)continue
+      }
+      same(side+' '+model,expected,observed)
+    }
+  }
+})
+paired('pilots_listed | starting rating counts by nation and theatre',(x,c,same)=>{
+  for(const nation of ['Commonwealth','German','Italian'])for(const malta of [true,false]){
+    const side=nation==='Commonwealth'?'cw':'axis'
+    const code={Commonwealth:'cw',German:'de',Italian:'it'}[nation]
+    const roster=x.pilots.filter(p=>p.nation===nation&&p.malta===malta&&
+      !(x.name==='The Last Chance'&&malta))
+    const pilots=c.air[side].squadrons.filter(p=>p.nation===code&&/^M[0-9]+$/.test(p.base)===malta)
+      .flatMap(p=>p.pilots??[])
+    if(x.group===2 && nation==='German' && !malta){
+      const counts=[1,2,3,4,6].map(n=>pilots.filter(p=>p===n).length)
+      assert.equal(counts.reduce((a,b)=>a+b,0),pilots.length)
+      assert.ok(oracle.german.some(row=>row.every((v,i)=>counts[i]===v)),x.name+' '+counts)
+      continue
+    }
+    const expected=roster.flatMap(p=>Array(p.left).fill(p.rating))
+    for(const rating of new Set([...expected,...pilots])) {
+      same(nation+(malta?' Malta':' mainland')+' rating '+rating,
+        expected.filter(r=>r===rating).length,pilots.filter(r=>r===rating).length)
+    }
+  }
+})
