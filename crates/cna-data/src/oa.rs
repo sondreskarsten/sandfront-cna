@@ -76,6 +76,18 @@ impl UnitId {
     }
 }
 
+/// Italian camel reconnaissance counters (4.22, 32.24). Both yy and zz
+/// have the generic Recce caption in 4.46. The regiment HQ is separate.
+pub fn camel_recce(id: &str) -> bool {
+    matches!(
+        id,
+        "unit:it:meharisiti-camel-cavalry"
+            | "unit:it:1-sahariano-camel-bn"
+            | "unit:it:2-sahariano-camel-bn"
+            | "unit:it:3-sahariano-camel-bn"
+    )
+}
+
 /// The units with the motorcycle symbol on their counters (4.22, 3.4).
 pub fn motorcycle(id: &str) -> bool {
     match id {

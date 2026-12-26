@@ -105,7 +105,7 @@
       {#if view.combined}
         <span class="hint">Field organisation · Select a stack to reorganise or pass to continue.</span>
       {:else if supply === null && unit !== null}
-        {#if !riding}
+        {#if !riding && !view.pieces[unit].mount}
           <button type="button" data-order="attach-motorisation" onclick={() => onorder({ "attach-motorisation": { piece: unit } })}>Motorise {label(view.pieces[unit]).short}</button>
         {/if}
         {#if unitPoints > 0}
