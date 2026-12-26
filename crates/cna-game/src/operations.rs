@@ -35,6 +35,9 @@ pub struct Theatre {
     /// Stages in a row that Layforce opened in Alexandria (27.73).
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
     pub berthed: BTreeMap<PieceId,u8>,
+    /// Warships that start at Valletta (note of chart 30.6).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub berths: BTreeSet<PieceId>,
 }
 impl Theatre {
     pub fn empty(&self)->bool{self==&Self::default()}

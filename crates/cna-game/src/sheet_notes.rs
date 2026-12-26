@@ -418,3 +418,180 @@ impl GameState {
         });
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::clock::Phase;
+
+    fn pid(id: &str) -> PieceId {
+        PieceId::from(id.to_owned())
+    }
+
+    fn at(slug: &str, turn: u32, stage: u32) -> (Data, GameState) {
+        let data = Data::load(slug).unwrap();
+        let mut state = GameState::new(&data, 7).unwrap();
+        state.clock.game_turn = turn.try_into().unwrap();
+        state.clock.stage = stage.try_into().unwrap();
+        state.clock.phase = Phase::Organisation;
+        (data, state)
+    }
+
+    fn put_all(state: &mut GameState, ids: &[&str], place: &HexId) {
+        for id in ids {
+            let p = state.pieces.get_mut(&pid(id)).unwrap_or_else(|| panic!("{id}"));
+            p.location = Location::Hex(place.clone());
+            p.attached_to = None;
+        }
+    }
+
+    #[test]
+    fn matruh_s_garrison_stays_until_it_is_selby_force() {
+        let (data, mut state) = at("campaign-game", 5, 1);
+        let id = pid(MATRUH);
+        let hex = data.map.place("mersa-matruh").unwrap().hex.clone();
+        let p = state.pieces[&id].clone();
+        assert_eq!(p.hex(), Some(&hex));
+        assert!(state.garrison_held(&p).is_err() && state.garrisons_matruh(&data, &p, &hex));
+        assert_eq!(state.chart_turn(&id), 5);
+        state.sheet_notes.assaulted.insert(id.clone());
+        assert!(state.garrison_held(&p).is_ok());
+        state.sheet_notes.assaulted.clear();
+        (state.clock.game_turn, state.clock.stage) = (12, 2);
+        assert!(state.garrison_held(&p).is_ok() && !state.garrisons_matruh(&data, &p, &hex));
+        assert_eq!(state.chart_turn(&id), 13);
+        let mut events = Vec::new();
+        (state.clock.game_turn, state.clock.stage) = (21, 2);
+        state.disband_selby_force(&mut events);
+        assert!(events.is_empty());
+        state.clock.stage = 3;
+        let units: Vec<PieceId> = state.pieces.values().filter(|q| q.attached_to == id.unit()).map(|q| q.id.clone()).collect();
+        state.disband_selby_force(&mut events);
+        assert!(!state.pieces.contains_key(&id));
+        assert!(units.iter().all(|u| state.pieces[u].attached_to.is_none()));
+        assert_eq!(events.len(), units.len() + 1);
+    }
+
+    #[test]
+    fn the_central_india_horse_is_infantry_before_its_training() {
+        let data = Data::load("campaign-game").unwrap();
+        let state = GameState::new(&data, 7).unwrap();
+        let mut p = state.pieces[&pid(HORSE)].clone();
+        let sheet = data.oa.unit(&p.id.unit().unwrap()).unwrap().id_code.clone();
+        p.id_code = sheet.clone();
+        p.morale = data.oa.morale(&p.id.unit().unwrap()).map(|m| m - 1);
+        untrained_horse(&data, &mut p);
+        assert_eq!((p.id_code.as_deref(), recce_vehicle(&data, &p)), (Some("l"), None));
+        trained_horse(&data, &mut p);
+        assert_eq!(p.id_code, sheet);
+        assert!(recce_vehicle(&data, &p).is_some());
+    }
+
+    #[test]
+    fn a_coastal_group_takes_one_anti_aircraft_point_a_stage_19_61() {
+        let (data, mut state) = at("campaign-game", 5, 1);
+        let p = state.pieces.values().find(|p| coastal(p)).unwrap().clone();
+        assert!(state.coastal_refusal(&data, &p, "Heavy AA", 1).is_ok());
+        assert!(state.coastal_refusal(&data, &p, "Heavy AA", 2).is_err());
+        assert!(state.coastal_refusal(&data, &p, "75/27 Gun", 1).is_err());
+        state.note_coastal_point(&p.id);
+        assert!(state.coastal_refusal(&data, &p, "Heavy AA", 1).is_err());
+        assert_eq!(state.coastal_room(&p, 5), 0);
+    }
+
+    #[test]
+    fn arko_takes_five_artillery_units_and_no_others() {
+        let (data, mut state) = at("campaign-game", 60, 1);
+        state.arrive_all(&data);
+        let hex = data.map.place("tobruk").unwrap().hex.clone();
+        put_all(&mut state, &[ARKO], &hex);
+        let to = pid(ARKO);
+        let guns: Vec<PieceId> = state.pieces.values().filter(|p| p.nation == Some(Nation::De) && p.kind == PieceKind::Combat && state.artillery_unit(&data, p)).map(|p| p.id.clone()).take(6).collect();
+        assert_eq!(guns.len(), 6);
+        for p in state.pieces.values_mut().filter(|p| p.attached_to == to.unit()) {
+            p.attached_to = None;
+        }
+        for id in &guns[..5] {
+            assert_eq!(state.sheet_refusal(&data, id, &to, false), None, "{id}");
+            state.pieces.get_mut(id).unwrap().attached_to = to.unit();
+        }
+        assert!(state.sheet_refusal(&data, &guns[5], &to, false).is_some());
+        state.pieces.get_mut(&guns[0]).unwrap().attached_to = None;
+        let foot = state.pieces.values().find(|p| p.nation == Some(Nation::De) && p.kind == PieceKind::Combat && state.is_infantry(&data, p)).unwrap().id.clone();
+        assert!(state.sheet_refusal(&data, &foot, &to, false).is_some());
+    }
+
+    #[test]
+    fn the_training_brigade_is_no_headquarters_until_game_turn_72() {
+        let (_, mut state) = at("campaign-game", 31, 1);
+        let id = pid(TRAINING_BRIGADE);
+        assert!(state.training_brigade(&id));
+        state.clock.game_turn = 71;
+        assert!(state.training_brigade(&id));
+        state.clock.game_turn = 72;
+        assert!(!state.training_brigade(&id));
+    }
+
+    #[test]
+    fn deacons_take_six_stages_in_cairo_4_45() {
+        let (data, mut state) = at("campaign-game", 60, 1);
+        state.arrive_all(&data);
+        let cairo = data.map.place("cairo").unwrap().hex.clone();
+        put_all(&mut state, &[DEACONS], &cairo);
+        let id = pid(DEACONS);
+        let toe = state.pieces[&id].toe;
+        let option = state.refit_options(&data).remove(&id).unwrap();
+        assert!(!option.ends && option.weapon == DEACON);
+        state.refit(&data, &id, 0).unwrap();
+        state.clock.game_turn = 61;
+        assert!(!state.refit_options(&data).contains_key(&id));
+        state.clock.game_turn = 62;
+        let option = state.refit_options(&data).remove(&id).unwrap();
+        assert!(option.ends);
+        assert!(state.refit(&data, &id, option.most + 1).is_err());
+        state.refit(&data, &id, 2).unwrap();
+        let p = &state.pieces[&id];
+        assert_eq!(p.toe, toe);
+        assert_eq!(p.weapons.iter().find(|w| w.weapon == DEACON).map(|w| w.points), Some(2));
+    }
+
+    #[test]
+    fn a_refit_ends_without_result_outside_cairo_4_45() {
+        let (data, mut state) = at("campaign-game", 60, 1);
+        state.arrive_all(&data);
+        let cairo = data.map.place("cairo").unwrap().hex.clone();
+        put_all(&mut state, &[DEACONS], &cairo);
+        state.refit(&data, &pid(DEACONS), 0).unwrap();
+        state.drop_refits(&data);
+        assert_eq!(state.sheet_notes.refits.len(), 1);
+        put_all(&mut state, &[DEACONS], &data.map.place("tobruk").unwrap().hex);
+        state.drop_refits(&data);
+        assert!(state.sheet_notes.refits.is_empty());
+    }
+
+    #[test]
+    fn ten_prisoners_and_their_guard_start_at_benghazi() {
+        for slug in ["rommels-arrival", "short-campaign-game", "desert-fox-campaign"] {
+            let data = Data::load(slug).unwrap();
+            let state = GameState::new(&data, 7).unwrap();
+            let hex = data.map.place("benghazi").unwrap().hex.clone();
+            assert_eq!(state.prisoners[&Side::Cw][&hex], 10, "{slug}");
+            assert!(state.pieces.values().any(|p| p.guard.is_some() && p.hex() == Some(&hex)), "{slug}");
+        }
+    }
+
+    impl GameState {
+        /// Every unit that is not yet in play, at its sheet's strength.
+        fn arrive_all(&mut self, data: &Data) {
+            let (turn, stage) = (self.clock.game_turn, self.clock.stage);
+            for t in 1..=u32::from(turn) {
+                for s in 1..=3u32 {
+                    self.clock.game_turn = t.try_into().unwrap();
+                    self.clock.stage = s.try_into().unwrap();
+                    self.arrive(data, &mut Vec::new());
+                }
+            }
+            (self.clock.game_turn, self.clock.stage) = (turn, stage);
+        }
+    }
+}

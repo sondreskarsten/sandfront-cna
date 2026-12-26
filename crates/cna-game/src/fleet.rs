@@ -323,6 +323,43 @@ impl GameState {
 }
 
 impl GameState {
+    /// The ships of the first stage that may start at the other port: one of
+    /// the cruisers and two of the destroyers at Valletta (note of chart
+    /// 30.6), and back.
+    pub fn start_berths(&self, data: &Data, side: Side) -> Vec<(PieceId, Port)> {
+        if self.pending != Some(crate::state::Pending::SetUp { side }) || side != Side::Cw || !self.modules.fleet || self.clock.game_turn != 1 {
+            return Vec::new();
+        }
+        let small = |r: &cna_data::fleet::Ship| Some(ship_class(&r.class)).filter(|c| matches!(*c, "light-cruiser" | "destroyer"));
+        let there = |class: &str| data.fleet.rows.iter().filter(|r| small(r) == Some(class) && self.theatre.berths.contains(&ship_id(&r.ship))).count();
+        data.fleet
+            .rows
+            .iter()
+            .filter(|r| r.arrives() <= GameTime::new(1, 1))
+            .filter_map(|r| {
+                let (id, class) = (ship_id(&r.ship), small(r)?);
+                if self.theatre.berths.contains(&id) {
+                    return Some((id, Port::Alexandria));
+                }
+                let most = if class == "destroyer" { 2 } else { 1 };
+                (there(class) < most).then_some((id, Port::Valletta))
+            })
+            .collect()
+    }
+
+    /// `Order::Transfer` during set-up.
+    pub(crate) fn berth_at_start(&mut self, data: &Data, player: Side, ship: &PieceId, to: Port) -> Result<Vec<Event>, Illegal> {
+        if !self.start_berths(data, player).contains(&(ship.clone(), to)) {
+            return Err(Illegal::new("30.6", format!("{ship} may not start at {to:?}")));
+        }
+        if to == Port::Valletta {
+            self.theatre.berths.insert(ship.clone());
+        } else {
+            self.theatre.berths.remove(ship);
+        }
+        Ok(vec![Event::Transferred { ship: ship.clone(), to }])
+    }
+
     /// The warships the schedule has deployed by now and not yet in
     /// play land in Alexandria (30.59). A scenario starting later has
     /// every ship deployed by its start.
@@ -349,7 +386,7 @@ impl GameState {
                 Side::Cw,
                 PieceKind::Ship,
                 id.clone(),
-                Location::Port(Port::Alexandria),
+                Location::Port(if self.theatre.berths.remove(&id) { Port::Valletta } else { Port::Alexandria }),
                 None,
             );
             self.pieces.insert(id.clone(), p);
@@ -1003,6 +1040,33 @@ mod tests {
                 station(&ship, &off_alexandria(&data).to_string()),
             )
             .unwrap();
+    }
+
+    #[test]
+    fn a_cruiser_and_two_destroyers_may_start_at_valletta_30_6() {
+        let data = crate::raiders::tests::graziani();
+        let mut state = GameState::with_modules(&data, 7, fleet_on()).unwrap();
+        state.pending = Some(crate::state::Pending::SetUp { side: Side::Cw });
+        assert_eq!(state.start_berths(&data, Side::Cw).len(), 10);
+        assert!(state.start_berths(&data, Side::Axis).is_empty());
+        let mut send = |state: &mut GameState, ship: &str, to: Port| {
+            let order = Order::Transfer { ship: ship_id(ship), to };
+            state.apply(&data, Side::Cw, order).map_err(|e| e.case)
+        };
+        assert_eq!(send(&mut state, "valiant", Port::Valletta).unwrap_err(), "30.6");
+        send(&mut state, "arethusa", Port::Valletta).unwrap();
+        assert_eq!(send(&mut state, "dido", Port::Valletta).unwrap_err(), "30.6");
+        send(&mut state, "arethusa", Port::Alexandria).unwrap();
+        for ship in ["dido", "jervis", "lance"] {
+            send(&mut state, ship, Port::Valletta).unwrap();
+        }
+        assert_eq!(send(&mut state, "nubian", Port::Valletta).unwrap_err(), "30.6");
+        assert_eq!(state.start_berths(&data, Side::Cw).len(), 3, "each may still go back");
+        state.pending = None;
+        state.ships_arrive(&data, &mut Vec::new());
+        for (ship, port) in [("dido", Port::Valletta), ("lance", Port::Valletta), ("nubian", Port::Alexandria)] {
+            assert_eq!(state.pieces[&ship_id(ship)].location, Location::Port(port), "{ship}");
+        }
     }
 
     fn fleet_on() -> Modules {

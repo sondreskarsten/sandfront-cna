@@ -3,7 +3,7 @@
   // allows (in words; the hexes are the engine's `placements`) and the
   // constraint prose the owner must honour (spec, *Placements*).
   import { sideName } from "./clock";
-  import { label, nameParts } from "./counters";
+  import { label, nameParts, shipName } from "./counters";
   import { placementWords } from "./setup";
   import type { WorkItem, HexId, Piece, Side, View } from "./types";
 
@@ -15,6 +15,7 @@
     onwork = () => {},
     onpass = () => {},
     onupgrade = () => {},
+    onberth = () => {},
     motorQuotas = [],
     motorArmed = false,
     motorPoints = $bindable(30),
@@ -27,6 +28,7 @@
     onwork?: (item: WorkItem) => void;
     onpass?: () => void;
     onupgrade?: (piece: string) => void;
+    onberth?: (ship: string, to: "alexandria" | "valletta") => void;
     motorQuotas?: { hexes: HexId[]; points: number }[];
     motorArmed?: boolean;
     motorPoints?: number;
@@ -83,6 +85,14 @@
               {/each}
             </select>
           </label>
+        </div>
+      {/if}
+      {#if view.start_berths?.length}
+        <div class="works" data-testid="start-berths">
+          <span class="where">Warships at Valletta (30.6): one cruiser and two destroyers may start there</span>
+          {#each view.start_berths as [ship, to] (ship)}
+            <button type="button" class:on={to === "alexandria"} onclick={() => onberth(ship, to)}>{shipName(ship)}</button>
+          {/each}
         </div>
       {/if}
       {#if view.work_options}

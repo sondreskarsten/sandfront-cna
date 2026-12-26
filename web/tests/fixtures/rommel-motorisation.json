@@ -71,6 +71,11 @@
   },
   "initiative": null,
   "player_a": null,
+  "prisoners": {
+    "cw": {
+      "A4827": 10
+    }
+  },
   "works_to_place": [
     {
       "side": "cw",
@@ -3737,6 +3742,31 @@
           },
           "constraint": "within one hex of either Alexandria hex (E3613 or E3714)"
         }
+      },
+      "cp_spent": 0.0,
+      "cp_enemy_half": 0.0,
+      "cohesion": {
+        "level": 0,
+        "dp_tally": 0
+      },
+      "contact": false,
+      "engaged": false
+    },
+    "unit:cw:guard-1": {
+      "id": "unit:cw:guard-1",
+      "side": "cw",
+      "kind": "combat",
+      "nation": "cw",
+      "id_code": null,
+      "parent": null,
+      "toe": 1,
+      "cpa": "10",
+      "morale": 1,
+      "status": null,
+      "equivalent": null,
+      "guard": "unit:cw:1-fr-mtr-marine",
+      "location": {
+        "hex": "A4827"
       },
       "cp_spent": 0.0,
       "cp_enemy_half": 0.0,

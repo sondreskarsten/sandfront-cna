@@ -158,6 +158,7 @@
       const q=v.motorisation_to_place?.[side]?.[0], w=v.work_options;
       meta.setup={pieces:waiting.length,works:w?.required_left||0};
       for(const u of v.start_upgrades||[]) add('upgrade-'+u.piece,'Upgrade '+name(u.piece)+' · '+u.text,{'upgrade-at-start':{piece:u.piece}},11);
+      for(const [ship,to] of v.start_berths||[]) add('berth-'+ship,'Start '+ship.split(':').at(-1)+' at '+(to==='valletta'?'Valletta':'Alexandria'),{transfer:{ship,to}},-2);
       if(w?.may_pass) pass('Finish setup without optional works',10);
       for(const p of waiting) {
         const hexes=parse(game.placements(p.id));
@@ -287,7 +288,7 @@
       }
       const pool=react ? pending.reaction.eligible.map(id=>v.pieces[id]).filter(Boolean) : mine;
       const available=pool.filter(p=>at(p) && !(leaving[p.id] && rear.includes(at(p)) && !excess) && (react || !p.attached_to) && (!p.garrison_of || excess) && p.status!=='in-training'
-        && (p.kind!=='hq' || children.has(p.id))
+        && (p.kind!=='hq' || children.has(p.id)) && !(rail && v.working?.includes(p.id))
         && (purpose!=='move' || (excess ? at(p)===excess : !moved.has(p.id) && (!v.cycle || continuing.has(p.id)))))
         .map(p=>{
           const h=at(p), d=contact(h);
@@ -308,7 +309,8 @@
         const ids=[p.id];
         const options=rail || asked<5 ? reach(ids,purpose) : null;
         if(!options) break;
-        if(rail && !options.length) continue;
+        // A load over the two points of 8.75 leaves the hex to a smaller one.
+        if(rail && !options.length){origins.delete(h);continue}
         asked++;
         const ranked=[], alone=react && p.kind==='ground-support' && !mine.some(x=>x.kind==='combat' && at(x)===h);
         for(const r of options){

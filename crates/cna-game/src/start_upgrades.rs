@@ -287,3 +287,101 @@ impl GameState {
         self.heads(data, p).into_iter().find(|u| u.name.contains("Div"))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn at_alamein(side: Side) -> (Data, GameState) {
+        let data = Data::load("the-last-chance").unwrap();
+        let mut state = GameState::new(&data, 7).unwrap();
+        state.pending = Some(Pending::SetUp { side });
+        (data, state)
+    }
+
+    fn pid(id: &str) -> PieceId {
+        PieceId::from(id.to_owned())
+    }
+
+    fn guns(p: &Piece) -> Vec<(&str, u32)> {
+        p.weapons.iter().map(|w| (w.weapon.as_str(), w.points)).collect()
+    }
+
+    #[test]
+    fn two_fifths_of_the_anti_tank_units_take_six_pounders_63_31() {
+        let (data, mut state) = at_alamein(Side::Cw);
+        let offered = |s: &GameState| -> Vec<PieceId> {
+            s.start_upgrades(&data, Side::Cw).into_iter().filter(|u| s.pieces[&u.piece].weapons.iter().any(|w| w.weapon.starts_with("2-pounder"))).map(|u| u.piece).collect()
+        };
+        let mut done = 0;
+        while let Some(id) = offered(&state).first().cloned() {
+            let toe = state.pieces[&id].toe;
+            state.upgrade_at_start(&data, Side::Cw, &id).unwrap();
+            assert_eq!(state.pieces[&id].toe, toe, "{id}");
+            assert!(state.upgrade_at_start(&data, Side::Cw, &id).is_err(), "{id} changes once");
+            done += 1;
+        }
+        let units = state.pieces.values().filter(|p| p.side == Side::Cw && p.location != Location::Eliminated && p.id_code.as_deref().and_then(|c| data.chars.row(Nation::Cw, c)).is_some_and(|r| r.unit_type.starts_with("Anti-tank"))).count();
+        assert_eq!(done, (units * 2).div_ceil(5));
+    }
+
+    #[test]
+    fn a_battalion_starts_with_one_or_two_six_pounders_63_31() {
+        let (data, mut state) = at_alamein(Side::Cw);
+        let id = pid("unit:cw:1-6-qns");
+        let toe = state.pieces[&id].toe;
+        state.upgrade_at_start(&data, Side::Cw, &id).unwrap();
+        assert_eq!((state.pieces[&id].toe, guns(&state.pieces[&id])), (toe + 1, vec![("6-pounder", 1)]));
+    }
+
+    #[test]
+    fn fixed_guns_and_two_italian_divisions_63_48() {
+        let (data, mut state) = at_alamein(Side::Axis);
+        for (unit, toe, first) in [
+            ("unit:de:605-sp-pzjg-bn", 6, "Marder III (SP)"),
+            ("unit:de:533-coastal-arty-bn", 3, "21cm (mrs18) Howitzer"),
+            ("unit:de:iii-220-arty-bn", 6, "15cm(K18) Gun"),
+            ("unit:it:dlvi-articelere-bn", 4, "75/18 SP Gun"),
+        ] {
+            state.upgrade_at_start(&data, Side::Axis, &pid(unit)).unwrap();
+            let p = &state.pieces[&pid(unit)];
+            assert_eq!((p.toe, p.weapons[0].weapon.as_str()), (toe, first), "{unit}");
+        }
+        let heavy = |s: &GameState| s.start_upgrades(&data, Side::Axis).iter().filter(|u| u.text.contains("90/53")).count();
+        assert_eq!(heavy(&state), 4);
+        for left in ["unit:it:10th-artillery-regt", "unit:it:26th-artillery-regt"] {
+            state.upgrade_at_start(&data, Side::Axis, &pid(left)).unwrap();
+        }
+        assert_eq!(heavy(&state), 0);
+    }
+
+    #[test]
+    fn four_italian_and_two_german_headquarters_get_batteries_63_48() {
+        let (data, mut state) = at_alamein(Side::Axis);
+        for (nation, most) in [(Nation::It, 4), (Nation::De, 2)] {
+            let next = |s: &GameState| {
+                s.start_upgrades(&data, Side::Axis).into_iter().map(|u| u.piece).find(|id| s.pieces[id].kind == PieceKind::Hq && s.pieces[id].nation == Some(nation))
+            };
+            let mut done = 0;
+            while let Some(id) = next(&state) {
+                let toe = state.pieces[&id].toe;
+                state.upgrade_at_start(&data, Side::Axis, &id).unwrap();
+                assert_eq!(state.pieces[&id].toe, toe + 4);
+                done += 1;
+            }
+            assert_eq!(done, most);
+        }
+    }
+
+    #[test]
+    fn no_other_time_and_no_other_scenario_63_31() {
+        let (data, mut state) = at_alamein(Side::Cw);
+        assert!(state.upgrade_at_start(&data, Side::Axis, &pid("unit:de:605-sp-pzjg-bn")).is_err());
+        state.pending = None;
+        assert!(state.start_upgrades(&data, Side::Cw).is_empty());
+        let data = Data::load("operation-crusader").unwrap();
+        let mut state = GameState::new(&data, 7).unwrap();
+        state.pending = Some(Pending::SetUp { side: Side::Cw });
+        assert!(state.start_upgrades(&data, Side::Cw).is_empty());
+    }
+}

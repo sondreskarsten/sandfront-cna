@@ -10,6 +10,8 @@ function ctx(overrides={}){
   c.effect=x=>c.effects.push(x)
   c.convoys=v.create(c)
   c.production=p.create(c)
+  // The two Autoblinda 40 points of 60.31 have a test of their own.
+  c.production.axis.stocks=[]
   return c
 }
 function order(c,...ids){

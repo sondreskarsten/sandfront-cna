@@ -743,6 +743,9 @@ export interface View {
   /** Set-up: the hexes open to each of the viewer's set-up works, how many required ones are left, and whether a pass ends its set-up (59.12). */
   work_options?: WorkOptions;
   start_upgrades?: { piece: PieceId; text: string }[];
+  /** Set-up: the ships that may start at the other port (note of chart 30.6). */
+  start_berths?: [PieceId, "alexandria" | "valletta"][];
+  working?: PieceId[];
   /** The scenario's roads and railroads finished at set-up, which the base map draws unfinished (`roads_built`). */
   built_hexsides?: { roads: [HexId, HexId][]; railroads: [HexId, HexId][] };
   /** Phase K: the facility rolls the phasing viewer may make (22.3x). */

@@ -19,6 +19,12 @@ impl GameState {
         !self.modules.abstract_supply
     }
 
+    /// Whether the unit works on a project: builders take no room on a road
+    /// or track (24.12).
+    fn building(&self, id: &PieceId) -> bool {
+        self.support.workers.contains(id) || self.projects.values().any(|p| p.builders.contains(id))
+    }
+
     /// Whether the road or track in `to` is too full for the stack: the
     /// units that stand on it, foot units too, and the stack together
     /// pass five points. An empty road takes any stack. The stack counts
@@ -33,7 +39,7 @@ impl GameState {
         let there: Vec<&Piece> = self
             .pieces_at(to)
             .into_iter()
-            .filter(|p| p.side == first.side && !p.off_road && !pieces.contains(&p.id))
+            .filter(|p| p.side == first.side && !p.off_road && !pieces.contains(&p.id) && !self.building(&p.id))
             .collect();
         // Half a point for every five truck points in convoy or part of
         // them (9.29).
@@ -183,6 +189,16 @@ mod tests {
         assert_eq!(price(&data, &state, &mover, &a, &b), free);
         state.support.convoys = vec![(Side::Cw, b.clone(), 1)];
         assert!(price(&data, &state, &mover, &a, &b) > free);
+    }
+
+    #[test]
+    fn builders_take_no_room_on_the_road_24_12() {
+        let (data, mut state, mover, others, a, b) = column(false);
+        let free = price(&data, &state, &mover, &a, &b);
+        stand(&mut state, &others, &b);
+        assert!(price(&data, &state, &mover, &a, &b) > free);
+        state.support.workers.insert(others[0].clone());
+        assert_eq!(price(&data, &state, &mover, &a, &b), free);
     }
 
     #[test]

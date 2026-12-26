@@ -83,6 +83,9 @@ impl Product {
     }
 }
 
+/// The scenarios that start with two Autoblinda 40 points at Tobruk (60.31).
+const AUTOBLINDA: [&str; 3] = ["grazianis-offensive", "italian-campaign", "campaign-game"];
+
 fn course(i: usize) -> f64 {
     charts().courses[i]
 }
@@ -429,10 +432,9 @@ impl<'a> Run<'a> {
         let pool = || Pool { lane: 2, stage: 1., hex: charts().place("Cairo")[0].clone(), ..Pool::default() };
         let mut axis = pool();
         // 60.31: the two Autoblinda 40 points in Tobruk.
-        if ["grazianis-offensive", "italian-campaign", "campaign-game"].contains(&self.w.scenario.as_str()) {
+        if AUTOBLINDA.contains(&self.w.scenario.as_str()) {
             axis.serial = 1.;
-            let hex = charts().place("Tobruk")[0].clone();
-            axis.stocks.push(Recruits { uid: 1., id: "it1".into(), n: 2., hex, ..Recruits::default() });
+            axis.stocks.push(Recruits { uid: 1., id: "it1".into(), n: 2., hex: "C4807".into(), ..Recruits::default() });
         }
         Pools { scenario: self.w.scenario.clone(), axis, cw: pool(), ..Pools::default() }
     }
@@ -1632,7 +1634,8 @@ pub fn validate_pools(s: &Pools) -> Res<()> {
         for (id, n) in held.iter().filter(|(id, _)| product(id).is_some_and(|r| r.total != 0.)) {
             let gift = TIGER.iter().find(|t| a.tiger.yes() && t.0 == id).map_or(0., |t| t.1);
             let back = if id == escapee(side) { a.escaped.num() } else { 0. };
-            check(*n <= charged(a.orders.get(id)) + gift + back, "Unpaid replacement stock.")?;
+            let start = if id == "it1" && AUTOBLINDA.contains(&s.scenario.as_str()) { 2. } else { 0. };
+            check(*n <= charged(a.orders.get(id)) + gift + back + start, "Unpaid replacement stock.")?;
         }
         check(match &a.menu {
             None => true,

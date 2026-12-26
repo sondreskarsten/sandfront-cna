@@ -1148,6 +1148,9 @@ impl GameState {
             (Some(Pending::SetUp { .. }), Order::UpgradeAtStart { piece }) => {
                 self.upgrade_at_start(data, player, piece)
             }
+            (Some(Pending::SetUp { .. }), Order::Transfer { ship, to }) => {
+                self.berth_at_start(data, player, ship, *to)
+            }
             (Some(Pending::SetUp { .. }), Order::Pass) => self.decline_works(data, player),
             (Some(Pending::SetUp { .. }), _) => Err(self.pending_refusal().expect("pending")),
             (Some(Pending::FleetStrike { .. }), Order::StrikeFleet) => Ok(self.plot_strike(data, true)),

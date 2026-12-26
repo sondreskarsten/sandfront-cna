@@ -165,9 +165,9 @@ const names: Record<string, string> = { "u:a": "A", "u:b": "B", "u:s": "S" };
 const name = (id: string) => names[id] ?? id;
 
 describe("the log line of every event variant", () => {
-  it("covers all 116 variants", () => {
+  it("covers all 117 variants", () => {
     const tags = new Set(cases.map(([e]) => (typeof e === "string" ? e : Object.keys(e)[0])));
-    expect(tags.size).toBe(116);
+    expect(tags.size).toBe(117);
   });
 
   it.each(cases)("%j", (event, line) => {
