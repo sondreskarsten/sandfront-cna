@@ -79,7 +79,7 @@ try{
       const state=inspect(battle,'forced-retreat',['C3922'])
       assert.deepEqual([...new Set(view.pending['forced-retreat'].from)],['C3921','C4021'])
       assert.equal(state.pending[0].label,'Retreat 1')
-      assert.match(state.decision.label,/10%/)
+      assert.match(state.decision.cost,/10%/)
       assert.equal(state.hexes.get('C3921')?.prisoners??0,0,'Other captor remains private')
       const fork=battle.fork()
       try{

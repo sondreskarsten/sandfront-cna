@@ -106,7 +106,7 @@ function orders(view,marks){
       mark(positions(q.pieces),'Retreat '+q.hexes)
       const cost={'assault-result':'10% of raw points per hex short',withheld:'10% of raw points per hex short',
         'must-attack':'Full retreat required','rommel-alone':'Reach safety or face capture'}[q.reason]
-      return action(cost?'Retreat · '+cost:'Review retreat')
+      return {...action('Check retreat costs'),cost}
     }
     case 'declare-zoc':mark(q.hexes,'Declare zone');return action('Choose control zones')
     case 'reaction':mark(positions(q.eligible),'React');return action('Choose units or pass')
@@ -114,7 +114,7 @@ function orders(view,marks){
       mark(positions(q.ask.options?.map(o=>o.piece)),'Assign losses')
       return action('Choose losses · absorb '+q.ask.needed)
     case 'patrol-report':mark([q.report?.target],'Answer patrol');return action('Choose what to report')
-    case 'patrol-loss':mark([q.report?.target],'Patrol loss');return action('Choose the unit to lose strength')
+    case 'patrol-loss':mark([q.report?.target],'Patrol loss');return action('Assign patrol loss')
     case 'fleet-strike':return action('Strike the fleet or wait')
     case 'harbour-damage':
       mark(positions(Object.keys(view.harbour?.guns||{})),'Assign hits')

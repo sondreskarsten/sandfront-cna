@@ -248,7 +248,7 @@ export function fieldBanners(c,units,project,{figures,perspective,width,height,l
   const occupied=[...serviceBounds],garrison=new Set(units.map(u=>u.hex))
   // Support marks sit on the interactive SVG above this canvas. Their
   // projected bounds include the current pitch and the symbol's CSS scale.
-  for(const el of board.querySelectorAll('.sf3-services,.sf3-pins button,.sf3-tools,.sf3-supply,.sf3-roster,[data-reopen],.sf3-focus,.inset,.locator,.sf3-facts,form.controls,.key,.overlays g[transform] > circle[r="5.1"]')){
+  for(const el of board.querySelectorAll('.sf3-services,.sf3-pins button,.sf3-tools,.sf3-orders > *,.sf3-supply,.sf3-roster,[data-reopen],.sf3-focus,.inset,.locator,.sf3-facts,form.controls,.key,.overlays g[transform] > circle[r="5.1"]')){
     const box=el.getBoundingClientRect()
     // A symbol behind the perspective camera can project across the
     // horizon. It cannot cover the board or suppress foreground labels.

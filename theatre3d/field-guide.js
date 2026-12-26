@@ -15,6 +15,7 @@ function findPanel(aside){
 let frame=0
 document.addEventListener('sf3-unit-report',()=>{
   document.querySelector('[data-testid=sf3-answer]')?.remove()
+  document.querySelector('[data-testid=sf3-retreat-cost]')?.remove()
   cancelAnimationFrame(frame)
   // Svelte updates its controls after publishing the commander's view.
   frame=requestAnimationFrame(()=>{
@@ -22,6 +23,12 @@ document.addEventListener('sf3-unit-report',()=>{
     const aside=guide?.closest('aside')
     const panel=findPanel(aside)
     if(!panel)return
+    if(field.decision?.cost){
+      const note=document.createElement('p')
+      note.dataset.testid='sf3-retreat-cost'
+      note.textContent=field.decision.cost+'.'
+      panel.querySelector('[data-testid=retreat-order]')?.after(note)
+    }
     const button=document.createElement('button')
     button.type='button'
     button.dataset.testid='sf3-answer'
