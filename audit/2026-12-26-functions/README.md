@@ -54,3 +54,18 @@ Run [the paired checks](../../tests/rules-parity.mjs) against the [R oracle](../
 * Land Game forks at the first organisation step check that an Italian placement fails, three Commonwealth dummy placements succeed, the same hex and a fourth placement fail, and the following player receives no Commonwealth dummy list. The R legality helper is evaluated with ten stores to isolate identity and count constraints. This Land Game branch cannot verify a Combined stores payment.
 
 The separate Combined checks create a finite dump at C3919. They compare the R purchase transaction and the WASM supply filter, refusal and debit for 0, 9, 10, 11 and 20 stores. The patrol checks use one and two points, with exact supplies and a shortage of one ammunition or fuel point. The onboard load is explicitly emptied first. Testing a rear supply centre or leaving the opening load in place would hide the shortage. These probes do not test complete Combined order dispatch.
+
+## Reaching functions in a real R stage
+
+[playback.R](playback.R) instruments entry to each named R function and order callback in a temporary environment. Run the script twice from the game root with the same RSCRIPT and SANDFRONT_RULES variables as above.
+
+```powershell
+& $env:RSCRIPT --vanilla "$d/playback.R" $env:SANDFRONT_RULES land
+& $env:RSCRIPT --vanilla "$d/playback.R" $env:SANDFRONT_RULES combined
+```
+
+Both runs use Graziani's Offensive on the printed map, seed 7, one stage, moves 2, budget 3 and max_units 12, following the bounded simulation in R's test-f-simulate.R. Combined enables combat, logistics and air. The Land sample leaves all three off. This is a reduced force by design. Each run compares its instrumented version against a second run with a fresh environment and no probes. The order resolver's asNamespace("sandfront") is directed to that environment. We check exact equality of event logs, unit state, strength, invariants and game RNG before saving counts. No saves or source excerpts are written.
+
+The positive counts in [played-land.csv](played-land.csv) and [played-combined.csv](played-combined.csv) measure R function entries, including rejected attempts and read-only checks. A callback can decline an action. A nested helper can run more than once for an order. Neither table measures native behavior, and the two modes are not paired outcomes. Blank or absent counts mean unobserved on this prefix. Changed package versions can change call counts.
+
+The Land trace reached 657 distinct bindings in 127 logged events. Combined reached 789 in 294 events. Both matched their uninstrumented controls on the five checks above and had no failed R invariants. See [unobserved.md](unobserved.md) for every binding absent from both traces. Run ledger.py after refreshing the two traces to update the per-binding counts in R_land and R_combined.
