@@ -91,7 +91,7 @@ nested <- do.call(rbind,declarations)
 print(table(nested$scope))
 stopifnot(all(keys %in% source_sites),!anyDuplicated(source_sites),
           sum(nested$scope!="auxiliary")+length(unique(keys))==length(source_sites))
-write.csv(nested,file.path(out,"closures.csv"),row.names=FALSE,eol="\n")
+write_inventory(nested,file.path(out,"closures.csv"))
 stopifnot(!anyDuplicated(nested$site))
 unreached <- read.csv(file.path(root,"tests/testthat/unreached_functions.csv"))
 unplayed <- read.csv(file.path(root,"tests/testthat/unplayed_functions.csv"))
@@ -108,5 +108,5 @@ tab <- data.frame(name=names(fns),site=unname(keys),
   direct_test=vapply(names(fns),function(n) join(test_calls[[n]]),""),
   R_idle=unreached$status[match(names(fns),unreached$name)],
   R_unplayed=names(fns) %in% unplayed$name)
-write.csv(tab,file.path(out,"bindings.tmp"),row.names=FALSE,na="")
-write.csv(e$step_plan,file.path(out,"steps.csv"),row.names=FALSE)
+write_inventory(tab,file.path(out,"bindings.tmp"),na="")
+write_inventory(e$step_plan,file.path(out,"steps.csv"))

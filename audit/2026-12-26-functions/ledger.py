@@ -57,7 +57,9 @@ domains = {}
 for line in lines("routes.txt"):
     module, area, *changes = line.split()
     only(domains, module + ".R", [area, *[s.split("=") for s in changes]])
-rows = csv_rows("bindings.tmp")
+# Reapply review notes to the last frozen inventory when no R rebuild is pending.
+pending = d / "bindings.tmp"
+rows = csv_rows(pending.name if pending.exists() else "functions.csv")
 def source(row):
     path, line, col = row["site"].split(":")
     return path, int(line), int(col)
@@ -107,4 +109,5 @@ with (d / "functions.csv").open("w",newline="",encoding="utf-8") as out:
     w = csv.DictWriter(out,fieldnames=fields,lineterminator="\n")
     w.writeheader()
     w.writerows(rows)
-(d / "bindings.tmp").unlink()
+if pending.exists():
+    pending.unlink()

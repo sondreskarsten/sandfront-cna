@@ -114,7 +114,7 @@ test('strength_of, fuel_use | motor fuel across started five CP blocks',()=>{
     assert.equal(supply.movementCost(c,['t'],cp),cost===0?0:cost,JSON.stringify({model,points,cp}))
   }
 })
-test('path_cost, step_cost, hex_distance | play Sollum then reject the escarpment',()=>{
+test('path_cost, step_cost, hex_distance | dummy forks, play Sollum then reject the escarpment',()=>{
   const path='land/fixtures/graziani-victory.json'
   const script=JSON.parse(existsSync(path)?readFileSync(path,'utf8'):git('show','HEAD:'+path))
   const g=Native.newGame(script.scenario,BigInt(script.seed))
@@ -124,7 +124,10 @@ test('path_cost, step_cost, hex_distance | play Sollum then reject the escarpmen
     assert.ok(result.ok,'order '+i+' '+JSON.stringify(result.illegal))
   }
   try {
-    for(let i=0;i<62;i++)turn(i)
+    for(let i=0;i<62;i++){
+      if(i===57||i===58) tryDummies(g,script.orders[i].player)
+      turn(i)
+    }
     const {from,to,distance,step:[step],climb:[climb]}=oracle.movement
     const {pieces,path:steps}=script.orders[62].order.move
     const view=JSON.parse(g.view())
@@ -144,3 +147,117 @@ test('path_cost, step_cost, hex_distance | play Sollum then reject the escarpmen
     assert.ok(g.save()===before)
   } finally {g.free()}
 })
+
+// Paired decisions use minimal, synthetic state on both sides. Each row is
+// independent. No campaign outcomes are inferred from these isolated probes.
+function production(side,turn,phase,pieces) {
+  const c={scenario:'campaign-game',group:1,turn,stage:1,phase,side,training:{},
+    view:{pieces,replacement_room:{}},roll:()=>1,emit:()=>{},effect:()=>{}}
+  c.convoys=sea.create(c)
+  c.production=SandProduction.create(c)
+  c.production.axis.stocks=[]
+  return c
+}
+
+test('instructors | one third of six, morale and correct battalion type',()=>{
+  const {SandProduction:p}=globalThis
+  assert.equal(oracle.instructor.length,24)
+  for(const {n,morale,type,can} of oracle.instructor){
+    const A={id:'A',name:'Trainees',nation:'cw',side:'cw',kind:'combat',unit_type:'Infantry',
+      equivalent:'battalion',toe:4,location:{hex:'E1730'},status:'in-training',morale:0,max_morale:1}
+    const B={...A,id:'B',name:'Instructor',toe:n,toe_max:6,status:null,morale,
+      unit_type:type==='infantry'?'Infantry':'Tank Bn-Eq'}
+    const c=production('cw',1,'training',{A,B})
+    const before=JSON.stringify(c.training)
+    const offered=p.trainingOptions(c).some(x=>x.id==='study-A')
+    assert.equal(offered,can,JSON.stringify({n,morale,type}))
+    assert.equal(JSON.stringify(c.training),before)
+    if(can){
+      p.trainingAct(c,'study-A')
+      assert.equal(c.training.roster.A.teacher,'B')
+      assert.throws(()=>p.trainingAct(c,'study-A'))
+    } else {
+      assert.throws(()=>p.trainingAct(c,'study-A'))
+      assert.equal(JSON.stringify(c.training),before)
+    }
+  }
+})
+
+test('recce_upgrade_ok | ff timing and the gg eligibility disagreement',()=>{
+  const {SandProduction:p}=globalThis
+  for(const {turn,code,eligible} of oracle.recce){
+    const car={id:'car',nation:'de',name:'Armoured car',side:'axis',kind:'combat',
+      unit_type:'Reconnaissance Battalion-Eq',id_code:code,vehicle:'armoured-car',
+      location:{hex:'Tripoli'},toe:2}
+    const c=production('axis',30,'replacement',{car})
+    p.land(c,'Tripoli',{de16:1})
+    c.turn=turn
+    p.begin(c)
+    const action='upgrade-recce-de16-car'
+    const available=p.options(c).some(x=>x.id===action)
+    assert.equal(eligible,turn>=39)
+    assert.equal(available,eligible&&code==='ff',JSON.stringify({turn,code,eligible}))
+    if(available) p.act(c,action)
+    else assert.throws(()=>p.act(c,action))
+  }
+})
+
+test('turn_season | data check against E-025, including winter extension',()=>{
+  const table=JSON.parse(readFileSync('vendor/cna/data/tables/weather.json','utf8'))
+  const errata=JSON.parse(readFileSync('vendor/cna/data/errata/E-025.json','utf8'))
+  for (const patch of errata.patches) {
+    assert.equal(patch.op,'replace')
+    const [,i]=patch.path.match(/^\/rows\/(\d+)\/turns$/)
+    table.rows[Number(i)].turns=patch.value
+  }
+  assert.equal(oracle.climate.length,111)
+  for (const [i,season] of oracle.climate.entries()) {
+    const t=i+1
+    const hits=table.rows.filter(r=>r.turns.some(b=>b.from<=t&&t<=b.to))
+    // weather.rs extends the chart to 111.
+    assert.equal(hits.length,t===111?0:1)
+    assert.equal(hits[0]?.season??'winter',season==='fall'?'autumn':season,'turn '+t)
+  }
+})
+// The Land Game has abstract supplies. Price and store availability are
+// independent Combined probes, not conditions on the Land Game fork.
+function tryDummies(game,side) {
+  const g=game.fork()
+  try {
+    const v=JSON.parse(g.view())
+    assert.equal(v.to_act,side)
+    assert.equal(v.clock.phase,'organisation')
+    const nation=side==='axis'?'Italian':'Commonwealth'
+    const hexes=[...new Set(Object.values(v.pieces).filter(p=>p.kind==='combat'&&p.side===side&&
+      p.nation===(side==='axis'?'it':'cw')&&p.location.hex).map(p=>p.location.hex))]
+    assert.ok(hexes.length>=4)
+    const check=(hex,n,sameHex)=>{
+      const expected=oracle.dummies.find(x=>x.nation===nation&&x.in_play===n&&x.in_hex===sameHex&&x.stores===10)
+      const before=g.save()
+      const raw=JSON.stringify({'place-dummy-tank':{hex}})
+      const quote=JSON.parse(g.preview(side,raw))
+      assert.equal(Boolean(quote.ok),expected.allowed,JSON.stringify({hex,n,sameHex}))
+      assert.ok(g.save()===before)
+      const result=JSON.parse(g.apply(side,raw))
+      assert.deepEqual(result,quote)
+      if(!expected.allowed) {
+        assert.equal(result.illegal.case,'16.43')
+        assert.ok(g.save()===before)
+      }
+    }
+    if(side==='axis') check(hexes[0],0,0)
+    else {
+      for(let n=0;n<3;n++){
+        check(hexes[n],n,0)
+        if(n===0)check(hexes[n],1,1)
+      }
+      check(hexes[3],3,0)
+      check(hexes[0],3,1)
+      const next=JSON.parse(g.apply(side,JSON.stringify('pass')))
+      assert.ok(next.ok)
+      const handoff=JSON.parse(g.view())
+      assert.equal(handoff.to_act,'axis')
+      assert.equal(handoff.dummy_tanks?.cw,undefined)
+    }
+  } finally {g.free()}
+}

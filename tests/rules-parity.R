@@ -32,5 +32,25 @@ movement$step <- r$path_cost(r$printed_map(),c(movement$from,movement$to),mover=
 movement$climb <- r$path_cost(r$printed_map(),c("C4021","C3921"),mover="motorized")
 dummies <- expand.grid(nation=c("Commonwealth","Italian"),in_play=0:3,in_hex=0:1,stores=c(9,10,11),stringsAsFactors=FALSE)
 dummies$allowed <- do.call(mapply,c(list(FUN=r$dummy_tanks_allowed),dummies))
-cat(jsonlite::toJSON(list(starts=starts,calendar=calendar,distance=distance,fuel=fuel,
+# A controlled two-unit class to test one change at a time.
+foot <- function(n) {
+  row <- r$strength_of("Matilda Mk.II",n)
+  row$model <- row$class <- "infantry"
+  row
+}
+school <- r$game_new(strict=FALSE) |>
+  r$add_custom_unit("A","Commonwealth","E1730",foot(4),basic_morale=1) |>
+  r$add_custom_unit("B","Commonwealth","E1730",foot(6),basic_morale=1) |>
+  r$edit_unit("A",morale=0)
+instructor <- expand.grid(n=1:6,morale=0:1,type=c("infantry","tank"),stringsAsFactors=FALSE)
+instructor$can <- mapply(function(n,morale,type) {
+  s <- r$edit_unit(school,"B",morale=morale,category=type)
+  s$strength$toe[s$strength$unit_id==s$units$unit_id[2]] <- n
+  length(r$instructors(s,s$units[1,]))>0
+},instructor$n,instructor$morale,instructor$type)
+recce <- expand.grid(turn=c(38,39,40),code=c("ff","gg"),stringsAsFactors=FALSE)
+recce$eligible <- mapply(function(turn,code) r$recce_upgrade_ok(id_code=code,turn=turn),
+                         recce$turn,recce$code)
+climate <- r$turn_season(1:111)
+cat(jsonlite::toJSON(list(instructor=instructor,recce=recce,climate=climate,starts=starts,calendar=calendar,distance=distance,fuel=fuel,
    movement=movement,dummies=dummies,price=r$dummy_tank_values()$stores),auto_unbox=TRUE,na="null"))
