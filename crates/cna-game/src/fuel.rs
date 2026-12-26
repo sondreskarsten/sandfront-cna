@@ -34,7 +34,7 @@ impl GameState {
             return FuelClass::Other;
         };
         let t = row.unit_type.as_str();
-        if t.contains("Camel") {
+        if cna_data::oa::camel_recce(piece.id.as_str()) {
             FuelClass::CamelRecce
         } else if t.starts_with("Tank") {
             FuelClass::Tank
@@ -98,7 +98,7 @@ impl GameState {
             let Some(p) = self.pieces.get(id) else {
                 continue;
             };
-            if self.fuel_class(data, p) == FuelClass::Other
+            if matches!(self.fuel_class(data, p), FuelClass::Other | FuelClass::CamelRecce)
                 && crate::organisation::riding(p).is_none()
             {
                 continue;
@@ -335,6 +335,32 @@ mod tests {
             }
         }
         panic!("no tank can move");
+    }
+
+    #[test]
+    fn camel_recce_is_not_motor_transport_32_24() {
+        let data = graziani();
+        let state = game(&data);
+        for name in [
+            "unit:it:1-sahariano-camel-bn",
+            "unit:it:2-sahariano-camel-bn",
+            "unit:it:3-sahariano-camel-bn",
+            "unit:it:meharisiti-camel-cavalry",
+        ] {
+            let id = PieceId::from(name.to_owned());
+            let p = &state.pieces[&id];
+            assert!(state.is_recce(&data, p));
+            assert_eq!(state.fuel_class(&data, p), FuelClass::CamelRecce);
+            assert_eq!(crate::organisation::carriable(p), None);
+            assert_eq!(state.fuel_due(&data, p, Cp::whole(20)), (0, false, false));
+            assert!(state.fuel_sources(&data, &[id]).is_empty());
+        }
+        let hq = PieceId::from("unit:it:sahariano-camel-regt-hq".to_owned());
+        assert_eq!(state.fuel_class(&data, &state.pieces[&hq]), FuelClass::Other);
+        let cars = PieceId::from("unit:cw:11-hus".to_owned());
+        let p = &state.pieces[&cars];
+        assert_eq!(state.fuel_class(&data, p), FuelClass::GunOrRecce);
+        assert_eq!(state.fuel_due(&data, p, Cp::whole(1)), (1, true, false));
     }
 
     #[test]
