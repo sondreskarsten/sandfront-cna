@@ -671,6 +671,21 @@ impl GameState {
                 .into_iter()
                 .map(|(start, ids)| (ids, start, end.clone())),
         );
+        // Where the units get off the stacking limit holds (8.77, 9.31); no
+        // movement segment follows in which they could go on.
+        let mut arrived = self.clone();
+        for (pieces, _, to) in &legs {
+            for id in pieces {
+                arrived.pieces.get_mut(id).expect("checked").location = Location::Hex(to.clone());
+            }
+        }
+        for (_, _, to) in &legs {
+            let more = arrived.stacked(data, to) > self.stacked(data, to)
+                || arrived.small_units(data, to) > self.small_units(data, to);
+            if more && let Some(over) = arrived.over_ceiling_at(data, to) {
+                return refuse("8.77", over.reason);
+            }
+        }
         let mut events = Vec::new();
         for (pieces, from, to) in legs {
             for id in &pieces {
@@ -752,6 +767,42 @@ mod tests {
             path: path.to_vec(),
             stops: Vec::new(),
         }
+    }
+
+    #[test]
+    fn a_train_sets_no_unit_down_in_a_full_hex_8_77() {
+        let data = graziani();
+        let (mut state, _) = at_rail(&data, "D3714");
+        let line = state.railway(&data);
+        let ids: Vec<PieceId> = state
+            .pieces
+            .values()
+            .filter(|p| {
+                p.side == Side::Cw
+                    && p.kind == PieceKind::Combat
+                    && p.hex().is_some()
+                    && p.attached_to.is_none()
+                    && state.formation_points(&data, &[p]) == 1
+            })
+            .map(|p| p.id.clone())
+            .collect();
+        let to = (1..line.len())
+            .find(|i| data.map.hex(&line[*i]).unwrap().terrain == cna_data::map::Terrain::Clear)
+            .unwrap();
+        let ceiling = data.terrain.ceiling("clear").unwrap() as usize;
+        assert!(ids.len() > ceiling);
+        for id in &ids {
+            state.put(id, Location::Hex(line[0].clone()));
+        }
+        for id in &ids[1..=ceiling] {
+            state.put(id, Location::Hex(line[to].clone()));
+        }
+        let order = run(&ids[..1], &line[1..=to]);
+        let refused = state.clone().apply(&data, Side::Cw, order.clone()).unwrap_err();
+        assert_eq!(refused.case, "8.77", "{refused:?}");
+        state.put(&ids[1], Location::Hex(line[0].clone()));
+        state.apply(&data, Side::Cw, order).unwrap();
+        assert_eq!(state.pieces[&ids[0]].hex(), Some(&line[to]));
     }
 
     #[test]
