@@ -1,0 +1,241 @@
+import {polygonPoints} from '../land/src/geom.ts'
+import {facts} from './hex-facts.js'
+import places from '../vendor/cna/data/map/places.json'
+
+const names=new Map(places.places.map(p=>[p.hex,p.name]))
+const place=h=>names.has(h)?h+' · '+names.get(h):h
+const verbs={move:'Move',react:'React',rail:'Rail', 'forced-retreat':'Retreat','retreat-before-assault':'Pull back'}
+const verb=m=>m.assault?'Assault move':verbs[m.purpose]
+const count=(n,word)=>n+' '+word+(n===1?'':'s')
+const cost=r=>r.cp+' CP · '+(r.fuel??0)+' fuel'+(r.dp?' · up to '+r.dp+' DP':'')
+
+// Prefer the engine's location. Some campaign options only name a base in
+// their caption. A named reference is useful for navigation, not a claim
+// that this is a destination. Lane-wide and other global orders stay global.
+function references(command){
+  if(facts(command.hex))return [command.hex]
+  const ids=(command.title+' '+(command.detail||'')).match(/\b[A-EM]\d{4}\b/g)||[]
+  return [...new Set(ids.filter(facts))]
+}
+
+function choices({support,move}){
+  if(move)return [...move.targets].sort((a,b)=>a.cp-b.cp||a.hex.localeCompare(b.hex))
+    .map(r=>({id:r.hex,sites:[r.hex],title:place(r.hex)+' · '+cost(r),route:r}))
+  return support.commands.map(c=>({...c,sites:references(c)}))
+}
+
+function routeDetail(m,r){
+  const notes=[]
+  if(r.fuel)notes.push('Fuel from '+m.fuel+'.')
+  if(r.dp)notes.push('DP can lower cohesion.')
+  if(r.ends_in_zoc)notes.push('Enemy control stops the move here.')
+  if(r.may_be_interrupted)notes.push('A reaction or hidden zone may stop you early.')
+  if(r.short)notes.push(r.short+(r.short===1?' hex':' hexes')+' short. Lose 10% of raw points per missing hex.')
+  if(m.assault)notes.push('Declares intent to attack adjacent enemies.')
+  if(m.stops)notes.push('Rail stops on this route apply.')
+  return notes.join(' ')
+}
+
+// App.svelte owns the active side, order construction and dispatch. A view
+// can arrive before the SVG mounts. Keep only the current offer, never a save.
+let offer=null,layer=null
+globalThis.sandfrontOrders=next=>{
+  offer=next
+  layer?.update()
+  return hex=>layer?.pick(hex)??false
+}
+
+export function mapOrders(board,svg,refresh){
+  const root=document.createElement('div')
+  root.className='sf3-orders'
+  root.hidden=true
+  root.innerHTML=`
+    <button type="button" data-testid="sf3-plan" aria-controls="sf3-draft" aria-expanded="false"></button>
+    <section id="sf3-draft" aria-label="Map order preview" hidden>
+      <header><div><small></small><strong></strong></div><button type="button" data-testid="sf3-cancel">Cancel</button></header>
+      <p data-hint></p>
+      <select data-testid="sf3-choice"></select>
+      <div role="status" aria-live="polite" aria-atomic="true">
+        <b></b><p data-detail></p><p data-warning></p>
+      </div>
+      <footer><button type="button" data-testid="sf3-all">All orders</button><button type="button" data-testid="sf3-confirm" disabled>Confirm</button></footer>
+    </section>`
+  board.append(root)
+  const q=s=>root.querySelector(s)
+  const [start,cancel,all,confirm]=root.querySelectorAll('button')
+  const panel=q('section'),select=q('select'),hint=q('[data-hint]'),detail=q('[data-detail]'),warning=q('[data-warning]')
+  const ns='http://www.w3.org/2000/svg',marks=document.createElementNS(ns,'g')
+  marks.setAttribute('aria-hidden','true')
+  marks.setAttribute('class','sf3-orders-marks')
+  svg.append(marks)
+  let rows=[],bySite=new Map(),draft=null,active=false,sending=false
+  function outline(h,chosen){
+    const shape=document.createElementNS(ns,'polygon')
+    shape.setAttribute('points',polygonPoints(h))
+    shape.dataset.site=h
+    if(chosen)shape.classList.add('chosen')
+    marks.append(shape)
+  }
+  function mark(row){
+    marks.replaceChildren()
+    if(!offer.move)for(const h of bySite.keys())outline(h,false)
+    for(const h of row?.sites||[])outline(h,true)
+    offer.pin(row?.route?.hex??null)
+  }
+  function reset(){
+    draft=null
+    confirm.disabled=true
+    confirm.textContent=offer?.move?'Confirm '+verb(offer.move).toLowerCase():'Confirm order'
+    q('b').textContent=detail.textContent=warning.textContent=''
+  }
+  async function choose(row,locate=false){
+    reset()
+    mark(row)
+    if(!row)return
+    select.value=row.id
+    if(locate&&row.sites.length===1)offer.locate(row.sites[0])
+    const ticket=draft={row}
+    if(row.route){
+      const r=row.route
+      q('b').textContent=(names.get(offer.move.from)||offer.move.from)+' → '+(names.get(r.hex)||r.hex)+
+        ' · '+facts(r.hex).terrain+' · '+count(r.path.length,'step')
+      detail.textContent=routeDetail(offer.move,r)
+    }else{
+      q('b').textContent=row.title+(row.hex&&!row.title.includes(row.hex)?' · '+place(row.hex):'')
+      detail.textContent=row.detail||offer.support.hint
+    }
+    confirm.textContent='Checking…'
+    try{
+      const why=await offer.check(row.id)
+      if(draft!==ticket)return
+      if(why){warning.textContent=why;confirm.textContent='Unavailable';return}
+      confirm.textContent=offer.move?'Confirm '+verb(offer.move).toLowerCase():'Confirm order'
+      confirm.disabled=false
+    }catch{
+      if(draft===ticket){warning.textContent='Could not check this order. Choose again.';confirm.textContent='Unavailable'}
+    }
+  }
+  function list(site){
+    const m=offer.move,items=site?bySite.get(site):rows
+    all.hidden=!site||items.length===rows.length
+    hint.textContent=m?'Pick a shaded hex or a destination below. CP is the movement cost.'
+      :site?'Orders at or referring to '+place(site)+'.'
+        :bySite.size?'Tap a gold outline or choose an order from any site.':'These orders have no single map site.'
+    const title=m?'Choose destination':'Choose order'
+    select.setAttribute('aria-label',title)
+    select.replaceChildren(new Option(title+' · '+items.length,''))
+    const sections=new Map()
+    for(const row of items){
+      const label=(!m&&row.hex&&!row.title.includes(row.hex)?row.hex+' · ':'')+row.title
+      const option=new Option(label,row.id)
+      if(!row.section)select.add(option)
+      else{
+        if(!sections.has(row.section)){
+          const group=document.createElement('optgroup')
+          group.label=row.section
+          sections.set(row.section,group)
+          select.append(group)
+        }
+        sections.get(row.section).append(option)
+      }
+    }
+    select.disabled=!items.length
+    select.hidden=!m&&items.length===1
+    if(select.hidden)hint.textContent=offer.support.hint
+    choose(items.length===1?items[0]:null, !site)
+    if(!items.length)hint.textContent=m?.refusal||'No destinations available. Check the selected pieces in the orders panel.'
+  }
+  function pick(hex){
+    if(!active)return false
+    if(sending)return true
+    const here=bySite.get(hex)
+    if(!here){
+      choose(null)
+      select.hidden=false
+      select.value=''
+      warning.textContent='No available '+(offer.move?'route to ':'order at ')+hex+'. Pick another hex or cancel.'
+    }else if(offer.move)choose(here[0])
+    else list(hex)
+    return true
+  }
+  function setOpen(open){
+    active=open
+    board.classList.toggle('sf3-planning',open)
+    start.hidden=open
+    start.setAttribute('aria-expanded',String(open))
+    panel.hidden=!open
+    if(open){
+      q('small').textContent=offer.side+' · '+(offer.move?offer.move.from:offer.support.title)
+      const m=offer.move
+      q('strong').textContent=m?verb(m)+' · '+(m.pieces.length===1?m.pieces[0]:count(m.pieces.length,'piece')):'Preview order'
+      list(!m&&bySite.has(offer.hex)?offer.hex:null)
+      ;(select.disabled||select.hidden?cancel:select).focus({preventScroll:true})
+    }else{
+      offer?.pin(null)
+      marks.replaceChildren()
+      select.replaceChildren()
+      q('small').textContent=q('strong').textContent=hint.textContent=''
+      reset()
+    }
+    refresh()
+  }
+  function update(){
+    sending=false
+    cancel.disabled=all.disabled=false
+    if(active)setOpen(false)
+    root.hidden=!offer
+    rows=offer?choices(offer):[]
+    bySite=new Map()
+    for(const row of rows)for(const h of row.sites){
+      if(!bySite.has(h))bySite.set(h,[])
+      bySite.get(h).push(row)
+    }
+    const m=offer?.move,n=bySite.get(offer?.hex)?.length||0
+    const only=rows.length===1&&rows[0].sites.length===1?rows[0].sites[0]:null
+    start.textContent=!offer?'':m?'Preview '+verb(m).toLowerCase()+' · '+m.from
+      :only?'Order · '+only:n?'Orders · '+n+' here':'Orders · '+rows.length+' total'
+    start.title=m?'Preview a route before committing. Direct map clicks still move immediately.':'Find and preview support orders across the theatre'
+    if(!m&&!rows.length)root.hidden=true
+  }
+  function dismiss(){
+    if(sending)return
+    setOpen(false)
+    start.focus({preventScroll:true})
+  }
+  function escape(event){
+    if(event.key!=='Escape'||!active||document.querySelector('dialog[open]'))return
+    event.preventDefault()
+    event.stopPropagation()
+    dismiss()
+  }
+  document.addEventListener('keydown',escape,true)
+  start.onclick=()=>setOpen(true)
+  cancel.onclick=dismiss
+  select.onchange=()=>choose(rows.find(row=>row.id===select.value),true)
+  all.onclick=()=>{list(null);select.focus({preventScroll:true})}
+  confirm.onclick=async()=>{
+    if(!draft||sending||confirm.disabled)return
+    const ticket=draft
+    sending=confirm.disabled=cancel.disabled=select.disabled=all.disabled=true
+    confirm.textContent='Sending…'
+    try{
+      if(await offer.issue(ticket.row.id))return // a new offer replaces this draft
+    }catch{ /* preserve the selection and let the native log explain refusals */ }
+    if(ticket!==draft)return
+    sending=cancel.disabled=select.disabled=all.disabled=false
+    warning.textContent='Order declined. Check the log, then choose again or cancel.'
+    confirm.textContent='Declined'
+  }
+  layer={update,pick}
+  update()
+  return {
+    get active(){return active},
+    close(){
+      layer=null
+      if(active)setOpen(false)
+      document.removeEventListener('keydown',escape,true)
+      marks.remove()
+      root.remove()
+    }
+  }
+}
