@@ -81,12 +81,42 @@ try{
       assert.equal(state.pending[0].label,'Retreat 1')
       assert.match(state.decision.cost,/10%/)
       assert.equal(state.hexes.get('C3921')?.prisoners??0,0,'Other captor remains private')
+      const original=battle.save()
+      const order=view.pending['forced-retreat']
+      const options=JSON.parse(battle.reachable(state.side,JSON.stringify(order.pieces),'forced-retreat')).ok
+      assert.equal(options.length,462)
+      assert.equal(options.filter(r=>!r.dp&&!r.short&&!r.ends_in_zoc&&!r.may_be_interrupted).length,15)
+      const stand=JSON.parse(battle.preview(state.side,'"pass"'))
+      assert.equal(stand.ok.find(e=>e['losses-due'])['losses-due'].points,3)
+      for(const [hex,cp] of [['C3822',1],['C3926',5]]){
+        const route=options.find(r=>r.hex===hex),trial=battle.fork()
+        try{
+          const events=issue(trial,state.side,{retreat:{path:route.path}})
+          const steps=events.filter(e=>e.moved)
+          assert.equal(steps.at(-1).moved.to,hex)
+          assert.equal(steps.reduce((n,e)=>n+e.moved.cost,0),route.cp)
+          assert.equal(route.cp,cp)
+          assert.deepEqual([route.fuel,route.dp,route.short],[0,0,0])
+          assert.equal(read(trial).to_act,'axis')
+        }finally{trial.free()}
+      }
+      assert.equal(battle.save(),original,'Price checks and alternate routes leave the standing decision untouched')
       const fork=battle.fork()
       try{
         issue(fork,state.side,'pass')
         const loss=inspect(fork,'losses',['C3922'],'stand')
         assert.match(loss.decision.label,/absorb 3/)
-        issue(fork,loss.side,{'take-losses':{losses:read(fork).pending.losses.ask.usual}})
+        const {usual,options:offers}=read(fork).pending.losses.ask
+        assert.equal(usual.reduce((n,o)=>n+o.points,0),2)
+        assert.equal(usual.reduce((n,o)=>n+o.points*o.rate,0),4)
+        const exact=fork.fork()
+        try{
+          const losses=[offers[0],offers.at(-1)].map(o=>({...o,points:1}))
+          assert.equal(losses[0].rate+losses[1].rate,3)
+          issue(exact,loss.side,{'take-losses':{losses}})
+          assert.equal(readField(read(exact)).decision,null)
+        }finally{exact.free()}
+        issue(fork,loss.side,{'take-losses':{losses:usual}})
         assert.equal(readField(read(fork)).decision,null)
       }finally{fork.free()}
     }
