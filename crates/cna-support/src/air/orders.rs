@@ -100,21 +100,18 @@ fn grid(part: &str) -> Vec<&'static str> {
 }
 
 impl<'a> Run<'a> {
-    /// §27 and §42. The airborne units of the order of battle.
+    /// §§27 and 42.41. The printed sheet grants drop qualification. A
+    /// custom unit outside the OA uses its name, as in is_airborne.
     fn airborne(&self, p: &Piece) -> bool {
-        let mut unit = Some(p);
-        for _ in 0..4 {
-            let Some(u) = unit else { break };
-            let text = [u.name.as_str(), u.parent.as_deref().unwrap_or(""), &u.abbreviation, &u.id].join(" ").to_lowercase();
-            if text.find("libyan").is_some_and(|i| text[i..].contains("parachute")) {
-                return false;
-            }
-            if ["folgore", "ramcke", "special air service"].iter().any(|w| text.contains(w)) || word(&text, "sas") {
-                return true;
-            }
-            unit = u.parent.as_deref().and_then(|id| self.v.piece(id));
+        if p.id.starts_with("unit:") {
+            return cna_data::oa::airborne(&p.id).is_some();
         }
-        p.nation == "it" && p.id_code == "v" || p.nation == "de" && p.id_code == "h"
+        let text = format!("{} {}", p.name, p.abbreviation).to_lowercase();
+        if text.contains("libyan") && text.contains("parachute") {
+            return false;
+        }
+        ["folgore", "ramcke", "fallschirm", "airborne", "parachute", "special air service"]
+            .iter().any(|s| text.contains(s)) || word(&text, "sas")
     }
     fn loadable(&self, p: &Piece) -> bool {
         if p.side != self.side || p.land().is_none() || p.attached_to.is_some() || p.engaged || p.contact || p.cp_spent != 0.

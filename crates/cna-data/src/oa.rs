@@ -76,6 +76,46 @@ impl UnitId {
     }
 }
 
+/// Printed airdrop qualifications (42.41, 27.83). They survive the loss or
+/// reassignment of a parent. A shared characteristics row is insufficient:
+/// the three Tobruk Gaf battalions also use the Italian code v.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Airborne {
+    Folgore,
+    Ramcke,
+    Sas,
+}
+
+/// The support layer also reads counters without the full OA. Check these
+/// IDs against the original sheets in airborne_counters_match_the_sheets.
+pub fn airborne(id: &str) -> Option<Airborne> {
+    match id {
+        "unit:it:185th-folgore-div-hq"
+        | "unit:it:186th-airborne-regt-hq"
+        | "unit:it:v-186-bn"
+        | "unit:it:vi-186-bn"
+        | "unit:it:vii-186-bn"
+        | "unit:it:187th-airborne-regt-hq"
+        | "unit:it:ii-187-bn"
+        | "unit:it:iv-187-bn"
+        | "unit:it:ix-187-bn"
+        | "unit:it:185th-artiglieria-regt" => Some(Airborne::Folgore),
+        "unit:de:ramcke-bde-hq"
+        | "unit:de:i-kroh-bn"
+        | "unit:de:ii-vdh-bn"
+        | "unit:de:iii-hub-bn"
+        | "unit:de:iv-sch-bn"
+        | "unit:de:v-brc-bn" => Some(Airborne::Ramcke),
+        "unit:cw:sas" => Some(Airborne::Sas),
+        _ => None,
+    }
+}
+
+/// Only the five battalions have the sheet's infantry-target exception.
+pub fn ramcke_battalion(id: &str) -> bool {
+    id != "unit:de:ramcke-bde-hq" && airborne(id) == Some(Airborne::Ramcke)
+}
+
 /// Italian camel reconnaissance counters (4.22, 32.24). Both yy and zz
 /// have the generic Recce caption in 4.46. The regiment HQ is separate.
 pub fn camel_recce(id: &str) -> bool {
@@ -600,6 +640,32 @@ mod tests {
         assert_eq!(echelon("unit:cw:6-rtr"), None);
         assert!(oa.units().any(|u| u.echelon == Some(Echelon::BattleGroup)));
         assert!(oa.units().any(|u| u.echelon == Some(Echelon::Corps)));
+    }
+
+    #[test]
+    fn airborne_counters_match_the_sheets() {
+        let oa = Oa::load_all().unwrap();
+        let mut eligible = 0;
+        let mut battalions = 0;
+        for u in oa.units() {
+            let id = u.id.as_str();
+            let expected = match oa.formation_of(&u.id).id.as_str() {
+                "it:185-folgore-div" => Some(Airborne::Folgore),
+                "de:fallschirmjaeger-bde-ramcke" => Some(Airborne::Ramcke),
+                _ if id == "unit:cw:sas" => Some(Airborne::Sas),
+                _ => None,
+            };
+            assert_eq!(airborne(id), expected, "{id}");
+            let original_parent = u.parent.as_ref().map(UnitId::as_str);
+            assert_eq!(
+                ramcke_battalion(id),
+                original_parent == Some("unit:de:ramcke-bde-hq"),
+                "{id}"
+            );
+            eligible += usize::from(expected.is_some());
+            battalions += usize::from(ramcke_battalion(id));
+        }
+        assert_eq!((eligible, battalions), (17, 5));
     }
 
     #[test]

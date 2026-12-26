@@ -110,6 +110,24 @@ fn view(pieces: serde_json::Value) -> View {
     View::read(json!({"pieces": pieces, "weather": "normal", "initiative": "axis"})).unwrap()
 }
 
+#[test]
+fn ramcke_bombing_target_follows_the_battalion_after_reassignment() {
+    // Same gun classification in each case. Only the printed battalion has
+    // the infantry exception, even if the parent has been lost.
+    for (id, parent, class) in [
+        ("unit:de:i-kroh-bn", None, "infantry"),
+        ("unit:de:v-brc-bn", Some("another-hq"), "infantry"),
+        ("unit:de:ramcke-bde-hq", None, "gun"),
+        ("other", Some("unit:de:ramcke-bde-hq"), "gun"),
+    ] {
+        let v = view(json!({(id): {
+            "id": id, "parent": parent, "nation": "de", "side": "axis",
+            "kind": "combat", "unit_type": "artillery", "toe": 1, "location": {"hex": H}
+        }}));
+        assert_eq!(combat::target_class(v.piece(id).unwrap()), class, "{id}");
+    }
+}
+
 fn flight(model: usize, count: f64, mission: &str, side: Side, pilots: &[f64]) -> Sortie {
     let q = Squadron { model: model as f64, ..Squadron::default() };
     let fit = loadout(&q, mission, 1., false).unwrap();

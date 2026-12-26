@@ -220,7 +220,7 @@ pub fn armored(p: &Piece) -> bool {
 
 /// The class of a target (§3.22), which a player names as for a barrage (§12.23, §41.31).
 pub fn target_class(p: &Piece) -> &'static str {
-    if p.fights() && p.kind == "combat" && p.parent.as_deref() == Some("unit:de:ramcke-bde-hq") {
+    if p.fights() && p.kind == "combat" && cna_data::oa::ramcke_battalion(&p.id) {
         return "infantry";
     }
     let text = p.unit_type.to_lowercase();
