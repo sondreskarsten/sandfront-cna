@@ -104,6 +104,38 @@
       default: return 'Secure supplied objectives, especially Tobruk C4807 and Bardia C4321. Protect supply and preserve cohesion.';
     }
   }
+  // Trucks can end a delivery far from the stock needed for the next
+  // trip. Only return empty trucks on routes already quoted by the engine.
+  function convoyChoice(v,commands,positive){
+    const stock=new Map(v.field.markers.map(m=>[m.hex,m]));
+    if(positive.length){
+      // Relieve a dry or short garrison first. At an objective already
+      // supplied with water and stores, get mobile troops moving again.
+      const goals=objectives(v);
+      const needs=new Map();
+      for(const p of Object.values(v.pieces)){
+        const h=at(p);
+        if(p.side!==v.to_act || p.kind!=='combat' || !h || nearest(h,goals)>4) continue;
+        const u=v.field.units[p.id], depot=stock.get(h);
+        if(u?.dry) needs.set(h,'water');
+        else if(u?.short && needs.get(h)!=='water') needs.set(h,'stores');
+        else if(u && !u.fuel && depot?.water && depot.stores && !needs.has(h)) needs.set(h,'fuel');
+      }
+      // Do not let an unreachable stack displace a feasible emergency run.
+      // Dry/short markers persist until the next distribution.
+      const urgency={water:0,stores:1,fuel:2};
+      return positive.filter(x=>x.id.startsWith('run-') && needs.has(x.hex) &&
+        !stock.get(x.hex)?.[needs.get(x.hex)] && x.id.endsWith('-'+needs.get(x.hex)))
+        .sort((a,b)=>urgency[needs.get(a.hex)]-urgency[needs.get(b.hex)] ||
+          nearest(a.hex,goals)-nearest(b.hex,goals))[0];
+    }
+    return commands.find(x=>{
+      if(!x.id.startsWith('empty-')) return false;
+      const from=stock.get(x.hex), to=stock.get(x.id.slice(-5));
+      return from?.truck && !from.ammo && !from.stores && !(from.fuel>from.truck) &&
+        to?.water>=from.truck && to.fuel>=from.truck && (to.ammo || to.stores) && !(to.truck>=from.truck);
+    });
+  }
   function decision(game,v) {
     const hit=cached.get(v);
     if (hit?.game===game) return hit;
@@ -115,6 +147,10 @@
     if(v.support){
       const {phase,title,rule,commands,lines}=v.support
       const positive=commands.filter(x=>x.priority>0), other=commands.filter(x=>!(x.priority>0))
+      if(phase==='convoy' && v.field){
+        const job=convoyChoice(v,commands,positive)
+        if(job) positive.unshift(job)
+      }
       const finish={id:'end',title:'Finish '+title.toLowerCase()}
       // Keep the recommended order first while reserving space for distinct
       // operations instead of presenting twelve near-identical deliveries.
@@ -139,7 +175,8 @@
     const theirs=pcs.filter(p=>p.side!==side && at(p) && unit(p));
     const goals=objectives(v);
     const friendly=new Set(mine.map(at)), enemies=[...new Set(theirs.map(at))];
-    const wanted=goals.filter(h=>!friendly.has(h));
+    const occupied=new Set(mine.filter(p=>p.kind==='combat' && p.toe>0).map(at));
+    const wanted=goals.filter(h=>!occupied.has(h));
     const add=(id,description,order,priority=0)=>entries.push({id,description,order,priority});
     const valid=order=>!parse(game.preview(side,encode(order))).illegal;
     const check=(id,text,order,priority=0)=>{if(valid(order)) add(id,text,order,priority)};
@@ -297,12 +334,17 @@
       const scored=h=>nearest(h,!march && !targets.length ? goals : targets);
       // Measure the force that will actually move with a headquarters. Use
       // only the acting side's view, including its own readiness report.
-      const strength=new Map(), defenders=new Map();
+      const strength=new Map(), defenders=new Map(), shortages=new Map(), empty=new Map();
+      const depots=(v.field?.markers||[]).filter(m=>m.dump && m.water && m.stores);
       if(march) for(const q of mine){
+        if(q.kind!=='combat' || !q.toe) continue;
         let p=q;
         while(p.attached_to && v.pieces[p.attached_to]) p=v.pieces[p.attached_to];
+        if(!strength.has(p.id) && q.unit_type!=='Infantry guard') defenders.set(at(p),(defenders.get(at(p))||0)+1);
         strength.set(p.id,(strength.get(p.id)||0)+(q.toe||0));
-        if(!q.attached_to && goals.includes(at(q))) defenders.set(at(q),(defenders.get(at(q))||0)+1);
+        const u=v.field?.units?.[q.id];
+        if(u?.dry || u?.short) shortages.set(p.id,(shortages.get(p.id)||0)+q.toe);
+        if(u?.ammo===0) empty.set(p.id,(empty.get(p.id)||0)+q.toe);
       }
       const fronts=new Map();
       function contact(h){
@@ -322,12 +364,18 @@
               (goals.includes(h) && !withdraw?10:0)+(mobility>35?3:0)-(p.kind==='hq'?2:0);
             return {p,h,cost,due};
           }
-          const hold=!due && (d<=1 || defenders.get(h)===1);
-          const readiness=v.field?.units?.[p.id];
-          const shortage=(readiness?.dry?6:0)+(readiness?.short?2:0);
-          const size=Math.min(5,Math.sqrt(strength.get(p.id)||0));
-          const cost=(due?-100:0)+(hold?100:0)+d+Math.min(15,scored(h))*0.55+shortage-size;
-          return {p,h,cost,due,hold};
+          const troops=strength.get(p.id)||0;
+          // A silent front can still be in contact. Rotate an empty
+          // formation out only if another combat formation covers the line.
+          const covered=defenders.get(h)>1;
+          const rearm=!due && troops && empty.get(p.id)===troops &&
+            !v.field.markers.some(m=>m.hex===h && m.ammo) && (covered || d>1 && !goals.includes(h));
+          const hold=!due && (!troops || p.unit_type==='Infantry guard' ||
+            d<=1 && !rearm || goals.includes(h) && !covered);
+          const short=(shortages.get(p.id)||0)/Math.max(1,troops);
+          const size=Math.min(5,Math.sqrt(troops));
+          const cost=(due?-100:rearm?-12:0)+d+Math.min(15,scored(h))*0.55+short*8-size;
+          return {p,h,cost,due,hold,short,rearm};
         }).sort((a,b)=>Number(!!a.hold)-Number(!!b.hold) || a.cost-b.cost);
       // Rotate the tail of a stalled column. The same immobile front units
       // must not consume the entire reachability budget on every stage.
@@ -338,10 +386,17 @@
           available.splice(4,tail.length,...tail.slice(offset),...tail.slice(0,offset));
         }
       }
+      // If the near column is immobilised, give one rested reserve a
+      // chance before spending the remaining probes on the same front.
+      if(march && available.length>4 && !available[4].due && available.slice(0,4).every(q=>q.short || q.hold)){
+        const fresh=available.slice(4).filter(q=>!q.hold && !q.short && !q.rearm && !v.field?.pins?.includes(q.p.id));
+        const reserve=fresh.find(q=>q.p.kind==='hq') || fresh[0];
+        if(reserve) available.splice(4,0,...available.splice(available.indexOf(reserve),1));
+      }
       let asked=0, offered=0, checks=0;
       const origins=new Set();
       let alternative;
-      for(const {p,h,due,hold} of available){
+      for(const {p,h,due,hold,short,rearm} of available){
         if((origins.has(h)&&!excess) || (withdraw && contact(h)>2)) continue;
         origins.add(h);
         if(offered>=2 || (march && checks>=6)) break;
@@ -353,9 +408,14 @@
         asked++;
         if(!options.length && march) {origins.delete(h);continue}
         const ranked=[], alone=react && p.kind==='ground-support' && !mine.some(x=>x.kind==='combat' && at(x)===h);
+        // An exhausted formation away from contact can approach a depot.
+        // Require visible stocks for the next issue.
+        const relief=(short>=0.5 || rearm) && !due && !hold ?
+          depots.filter(m=>m.water>=strength.get(p.id) && m.stores>=strength.get(p.id) &&
+            (!rearm || m.ammo>=strength.get(p.id)) && contact(m.hex)>1).map(m=>m.hex) : [];
         for(const r of options){
           if(!r.path.length || r.hex===h) continue;
-          if(friendly.has(r.hex) && !excess && !(due && rear.includes(r.hex)) && !(march && contact(r.hex)===1)) continue;
+          if(friendly.has(r.hex) && !excess && !(due && rear.includes(r.hex)) && !(march && contact(r.hex)===1) && !relief.includes(r.hex)) continue;
           if(purpose==='move' && r.may_be_interrupted && r.path.some(x=>friendly.has(x))) continue;
           if(!withdraw && !excess && r.dp>3) continue;
           if(due){ranked.push({r,rating:20+nearest(h,rear)-nearest(r.hex,rear)-r.dp*3});continue}
@@ -366,26 +426,29 @@
           // Seek contact and occupied objectives, but prefer a shorter,
           // cheaper approach when it does the same job. Avoid moving back
           // and forth between empty objectives after taking one.
-          const rating=withdraw || alone ? near*2-r.dp-r.cp/10 : !march ?
+          const rating=relief.length ?
+            (nearest(h,relief)-nearest(r.hex,relief))*2+(relief.includes(r.hex)&&!relief.includes(h)?6:0)-
+              (near===1?10:0)-r.dp*3-r.cp/10 :
+            withdraw || alone ? near*2-r.dp-r.cp/10 : !march ?
             progress*2+closing*0.65+(goals.includes(r.hex)?7:0)+(near===1?1:0)-r.dp*3-r.cp/12-(r.may_be_interrupted?1:0) :
             progress*1.5+closing*1.6+(capture?9:0)+(engage?8:0)+(cross?6:0)-
             r.dp*3-r.cp/10-Math.min(2,(r.fuel||0)/100)-(r.may_be_interrupted?1:0);
           ranked.push({r,rating});
         }
         ranked.sort((a,b)=>b.rating-a.rating);
-        if(march && !due && (hold || !(ranked[0]?.rating>0))){
+        if(march && !due && (hold || rearm && !relief.length || !(ranked[0]?.rating>0))){
           origins.delete(h);
           if(ranked.length && !alternative) alternative={p,h,ids,ranked,asked};
           continue;
         }
-        if(offer(p,h,ids,ranked,asked,alone)) offered++;
+        if(offer(p,h,ids,ranked,asked,alone,false,rearm)) offered++;
         else if(march) origins.delete(h);
       }
       if(!offered && alternative){
         const {p,h,ids,ranked,asked}=alternative;
         offer(p,h,ids,ranked,asked,false,true);
       }
-      function offer(p,h,ids,ranked,asked,alone,hold=false){
+      function offer(p,h,ids,ranked,asked,alone,hold=false,rearm=false){
         let shown=0;
         for(const {r,rating} of excess?ranked:ranked.slice(0,4)){
           const order={[purpose]:{pieces:ids,path:r.path}};
@@ -394,7 +457,7 @@
           if(purpose==='move' && !fits(order,r.hex)) continue;
           const desc=name(p.id)+' '+h+' → '+r.hex+' '+r.cp+' CP'+(r.dp?' +'+r.dp+' DP':'')+
             (r.fuel?' '+r.fuel+' fuel':'')+(r.ends_in_zoc?' ZOC':'')+(r.may_be_interrupted?' interruptible':'');
-          const advance=!hold && (purpose==='move' || rail) && rating>0 && (contact(h)>1 || leaving[p.id]);
+          const advance=!hold && (purpose==='move' || rail) && rating>0 && (rearm || contact(h)>1 || leaving[p.id]);
           add(purpose+'-'+asked+'-'+r.hex,desc,order,alone ? 5 : advance ? 4+rating/100 : -2);
           if(++shown===(march?2:3)) break;
         }
@@ -423,6 +486,51 @@
         add('road-'+(++i),list(pieces.slice(0,n).map(name))+' '+from+' → '+to,send(pieces.slice(0,n)),6);
       }
     }
+    function scouts(){
+      // Formation takes a real TOE point, and a patrol without water can
+      // be lost before it gets to raid. Only form near a supplied front.
+      const depot=h=>v.field?.markers.find(m=>m.hex===h);
+      const troops=h=>mine.filter(q=>at(q)===h);
+      const inNeed=h=>troops(h).some(q=>{
+        const u=v.field?.units[q.id];
+        return u?.dry || u?.short;
+      });
+      const patrol=own.some(p=>p.kind==='raider' && at(p));
+      const sources=new Set();
+      for(const {raider,from,name:patrolName} of v.raider_formings||[]){
+        const p=v.pieces[from], h=at(p);
+        if(!h || p.side!==side || sources.has(from)) continue;
+        const stock=depot(h), u=v.field?.units[from], d=nearest(h,enemies);
+        const ready=!patrol && p.toe>=4 && !p.garrison_of && u && !inNeed(h) &&
+          d<=5 && (d>1 || p.toe>=6 && p.attached_to) && stock?.water>troops(h).length &&
+          stock.ammo>1 && stock.fuel>2;
+        const order={'form-raider':{raider,from}};
+        if(!ready && sources.size>=2) continue;
+        if(valid(order)){
+          add('scout-'+from,'Form '+patrolName+' from '+name(from)+' at '+h+' · 1 TOE',order,ready?4:-2);
+          sources.add(from);
+          if(ready) break;
+        }
+      }
+      // One decoy near the line, with local stores left for the troops.
+      const deployed=v.dummy_tanks?.[side]?.length;
+      let offered=0;
+      for(const h of v.dummy_tank_options||[]){
+        const d=nearest(h,enemies), stock=depot(h);
+        // Reserve a full issue for the stack. Treat crews as regular
+        // troops here because their lower rate isn't in the public view.
+        const reserve=troops(h).reduce((n,q)=>n+(q.kind==='hq'?1:4*q.toe),0);
+        const ready=!deployed && occupied.has(h) && d>=2 && d<=5 &&
+          !inNeed(h) && stock?.stores>=10+reserve;
+        if(!ready && offered>=2) continue;
+        const order={'place-dummy-tank':{hex:h}};
+        if(valid(order)){
+          add('decoy-'+h,'Place dummy tanks at '+h+' · 10 stores',order,ready?3:-2);
+          offered++;
+          if(ready) break;
+        }
+      }
+    }
     function optional(){
       for(const pick of (v.withdrawal_pick_options||[]).slice(0,2)){
         if(pick.picked?.length) continue;
@@ -438,9 +546,16 @@
       const leaving=v.withdrawals_due||{};
       for(const p of mine.filter(p=>leaving[p.id] && p.attached_to && !leaving[p.attached_to] && !rear.includes(at(p))).slice(0,2))
         check('detach-'+p.id,'Detach '+name(p.id)+' to withdraw',{detach:{piece:p.id}},9);
-      for(const raid of (v.raids||[]).filter(r=>!/\.stop$|\.wait\./.test(r.id)).slice(0,5))
-        add('raid-'+raid.id,raid.title+' · '+raid.detail,{raid:raid.id},raid.priority??1)
+      // Keep draws and attacks ahead of the numerous optional fuel offers.
+      // Waiting is useful within striking distance. Never toggle stop/wait.
+      const raids=(v.raids||[]).filter(r=>!/\.stop$|\.wait\./.test(r.id)).map(raid=>{
+        const watch=raid.id.endsWith('.wait') && nearest(raid.hex,enemies)<=4;
+        return {raid,priority:watch?2:raid.priority??1};
+      }).sort((a,b)=>b.priority-a.priority);
+      for(const {raid,priority} of raids.slice(0,5))
+        add('raid-'+raid.id,raid.title+' · '+raid.detail,{raid:raid.id},priority)
       if(phase==='organisation'){
+        scouts();
         for(const [i,o] of (v.parent_shifts||[]).slice(0,2).entries())
           check('parent-'+i,'Reassign '+name(o.piece)+' to '+(o.to?name(o.to):'independent'),{'shift-parent':o},-1);
         if(v.chariot_raid_plannable) add('chariot','Plan Alexandria raid','plan-chariot-raid',1);
