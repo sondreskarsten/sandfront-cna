@@ -24,6 +24,7 @@
   box-shadow:0 4px 14px #13232b85,inset 0 0 0 2px #071f31;overflow-wrap:anywhere
 }
 #app .sf3-orders :is(header,footer){display:flex;align-items:center;justify-content:space-between;gap:10px}
+#app .sf3-orders header button{flex:none}
 #app .sf3-orders small{font-size:12px;letter-spacing:.05em;color:#f9cd7a;text-transform:uppercase}
 #app .sf3-orders strong{display:block;color:#fff6db;font-size:17px}
 #app .sf3-orders p{margin:6px 0}
