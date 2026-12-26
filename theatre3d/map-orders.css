@@ -39,10 +39,11 @@
 .sf3-orders-marks .chosen{fill:#ffdf721e;stroke:#fffcd7;stroke-width:2.5;stroke-dasharray:none;filter:drop-shadow(0 0 1px #112936)}
 #app .sf3-planning .map .path.hover{stroke:#fff9be;stroke-opacity:1;filter:drop-shadow(0 0 1.5px #062024)}
 @media(max-width:800px){
-  #app .sf3-orders > button{left:8px;top:91px;font-size:13px;padding:5px 8px}
-  #app .board:has(.sf3-services:not([hidden])) .sf3-orders > button{left:139px}
+  #app .board .sf3-services{top:62px}
+  #app .sf3-orders > button{left:8px;top:62px;font-size:13px;padding:5px 8px}
+  #app .board:has(.sf3-services:not([hidden])) .sf3-orders > button{left:139px;max-width:calc(100% - 147px)}
   #app .sf3-orders section{bottom:54px;right:8px;width:min(344px,calc(100% - 16px));padding:10px 12px;max-height:min(48%,330px)}
-  #app .sf3-expanded .board:has(.sf3-orders:not([hidden])) .sf3-brief{top:140px}
+  #app .sf3-expanded .board:has(.sf3-orders:not([hidden])) .sf3-brief{top:113px}
   #app .sf3-planning .inset{display:none}
 }
 @media(max-height:550px){
@@ -54,4 +55,17 @@
   #app .body:not(.sf3-expanded)>main.board:has(.sf3-orders:not([hidden])){min-height:410px}
   #app .sf3-orders section:has([data-testid=sf3-confirm]:enabled) [data-hint]{display:none}
   #app .sf3-orders section{max-height:38%;padding:7px 10px}
+}
+
+/* The card otherwise covers the very stack ordered to move. Keep the
+   roster and the textual levels, with the gauges in the inspector. */
+@media(max-width:600px){
+  #app .body:has([data-kind=forced-retreat]) .sf3-supply:not(.sf3-service-card) button[data-status] canvas{display:none}
+  #app .sf3-expanded .sf3-planning .sf3-tools{top:7px}
+}
+@media(max-width:355px){
+  #app .body.sf3-expanded>main.board{height:calc(100dvh - 90px)}
+  #app .board .sf3-supply{left:auto;right:8px;transform:none;max-width:calc(100% - 60px)}
+  #app .board:has(.sf3-supply:not([hidden])) .sf3-focus{bottom:58px;left:7px}
+  #app .board .sf3-supply button[data-status]{font-size:12px}
 }
