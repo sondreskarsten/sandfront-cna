@@ -125,6 +125,16 @@ test('No move ends in a hex over the stacking limit (9.14, 9.31), and a stack th
     const over=as({preview:(side,order)=>order==='"end-segment"'?full(from):game.preview(side,order),
       reachable:()=>JSON.stringify({ok:[way]}),fork:()=>({...trial,preview:()=>'{"ok":[]}'})});
     assert.ok(ends(candidates(over,v)).includes(to));
+    // Units there without fuel do not keep the one that can leave from being asked.
+    const idle=Object.fromEntries([1,2,3,4,5].map(i=>['idle:'+i,{...mine[0],id:'idle:'+i}]));
+    const some=as({preview:(side,order)=>order==='"end-segment"'?full(from):game.preview(side,order),
+      reachable:(side,ids)=>JSON.stringify({ok:ids.includes('idle:')?[]:[way]}),fork:()=>({...trial,preview:()=>'{"ok":[]}'})});
+    assert.ok(ends(candidates(some,{...v,pieces:{...idle,...v.pieces}})).includes(to));
+    // While another hex is over the limit too, only a hex without friends is sure to have room.
+    const near=[1,2,3,4].map(i=>({...way,hex:to,path:['X000'+i,to]})), empty={...way,dp:40,hex:'E0101',path:['E0101']};
+    const both=as({preview:(side,order)=>order==='"end-segment"'?full(from):game.preview(side,order),
+      reachable:()=>JSON.stringify({ok:[...near,empty]}),fork:()=>({...trial,preview:()=>full(from)})});
+    assert.deepEqual([...new Set(ends(candidates(both,v)))],['E0101']);
   } finally {game.free()}
 });
 

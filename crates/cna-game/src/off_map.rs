@@ -10,10 +10,9 @@
 //! (8.83, 8.88); no breakdown is checked there (8.83).
 
 use crate::clock::{Phase, Segment};
-use crate::cycle::ZERO_POINT_UNITS;
 use crate::data::Data;
 use crate::event::{Event, Illegal};
-use crate::piece::{Location, Piece, PieceId, PieceKind};
+use crate::piece::{Location, PieceId, PieceKind};
 use crate::state::GameState;
 use cna_data::cp::Cp;
 use cna_data::map::{HexId, HexsideFeature, Map};
@@ -253,17 +252,12 @@ impl GameState {
     }
 
     /// Where an arriving column stands: 5 SP a hex along the road from
-    /// the western exit (8.85), in the order given, with what already
-    /// stands in each hex counted (9.31), and short of the enemy. A formation enters as one: what
-    /// is attached stands with its parent (19.41).
+    /// the western exit (8.85), in the order given. A formation enters as one: what
+    /// is attached stands with its parent (19.41). What stands there already
+    /// counts, as no unit stops in breach of the limit (9.31), and the
+    /// column does not pass the enemy.
     fn column_from(&self, data: &Data, exit: &HexId, pieces: &[PieceId]) -> Result<Vec<Location>, Illegal> {
-        let mut road = road_from(&data.map, exit);
-        let held = road.iter().position(|h| self.friendly_combat_in(h, Side::Cw, &[]));
-        road.truncate(held.unwrap_or(road.len()));
-        let no_room = || Illegal::new("8.85", format!("the road from {exit} has no room for the column"));
-        if road.is_empty() {
-            return Err(no_room());
-        }
+        let road = road_from(&data.map, exit);
         let mut formations: Vec<(PieceId, Vec<PieceId>)> = Vec::new();
         for id in pieces {
             let mut root = id.clone();
@@ -278,32 +272,25 @@ impl GameState {
             }
         }
         let mut placed: BTreeMap<PieceId, HexId> = BTreeMap::new();
+        let mut column = self.clone();
         let mut i = 0;
-        let mut filled = self.stacked(data, &road[0]);
-        let mut small = self.small_units(data, &road[0]);
-        for (_, members) in &formations {
-            let (sp, none) = loop {
-                let mut arrived = self.clone();
+        for (root, members) in &formations {
+            loop {
+                let Some(at) = road.get(i).filter(|at| !self.friendly_combat_in(at, Side::Cw, &[])) else {
+                    return Err(Illegal::new("8.85", format!("the road from {exit} has no room for {root}")));
+                };
+                let mut arrived = column.clone();
                 for id in members {
-                    arrived.pieces.get_mut(id).expect("checked").location = Location::Hex(road[i].clone());
+                    arrived.pieces.get_mut(id).expect("checked").location = Location::Hex(at.clone());
                 }
-                let party: Vec<&Piece> = members.iter().map(|id| &arrived.pieces[id]).collect();
-                let sp = arrived.points_of(data, &road[i], &party);
-                let none = party.iter().filter(|p| arrived.is_small(data, p, &road[i])).count();
-                let full = filled > 0 && filled + sp > COLUMN_SP || none > 0 && small + none > ZERO_POINT_UNITS;
-                if !full {
-                    break (sp, none);
-                }
-                if i + 1 == road.len() {
-                    return Err(no_room());
+                let (before, after) = (column.stacked(data, at), arrived.stacked(data, at));
+                if (before == 0 || after <= COLUMN_SP) && arrived.over_ceiling_at(data, at).is_none() {
+                    column = arrived;
+                    placed.extend(members.iter().map(|id| (id.clone(), at.clone())));
+                    break;
                 }
                 i += 1;
-                filled = self.stacked(data, &road[i]);
-                small = self.small_units(data, &road[i]);
-            };
-            filled += sp;
-            small += none;
-            placed.extend(members.iter().map(|id| (id.clone(), road[i].clone())));
+            }
         }
         Ok(pieces.iter().map(|id| Location::Hex(placed[id].clone())).collect())
     }
@@ -577,7 +564,7 @@ mod tests {
     }
 
     #[test]
-    fn later_arrivals_stand_behind_those_on_the_road_9_31() {
+    fn a_unit_does_not_enter_a_full_road_hex_8_85_9_31() {
         let data = graziani();
         let mut state = moving(&data, 3, Side::Axis);
         let ids = [
@@ -586,25 +573,17 @@ mod tests {
             "unit:it:x-libyan-bn",
             "unit:it:xi-libyan-bn",
             "unit:it:xvii-libyan-bn",
-            "unit:it:xix-libyan-bn",
-        ]
-        .map(pid);
-        for id in &ids[..4] {
-            state.put(id, Location::Hex(hex("A2802")));
+        ];
+        for id in ids {
+            state.put(&pid(id), Location::Hex(hex("A2703")));
         }
-        for id in &ids[4..] {
-            state.put(id, Location::Box(OffMapBox::Tripolitania));
-        }
-        let column = state.column_from(&data, &hex("A2802"), &ids[4..]).unwrap();
-        assert_eq!(column, [Location::Hex(hex("A2802")), Location::Hex(hex("A2703"))]);
-        state.put(&ids[4], Location::Hex(hex("A2802")));
-        let column = state.column_from(&data, &hex("A2802"), &ids[5..]).unwrap();
-        assert_eq!(column, [Location::Hex(hex("A2703"))]);
-        let foe = state.pieces.values().find(|p| p.side == Side::Cw && state.is_combatant(p)).unwrap();
-        let foe = foe.id.clone();
-        state.put(&foe, Location::Hex(hex("A2703")));
-        let err = state.column_from(&data, &hex("A2802"), &ids[5..]).unwrap_err();
-        assert_eq!(err.case, "8.85");
+        let last = pid("unit:it:xix-libyan-bn");
+        state.put(&last, Location::Box(OffMapBox::Tripolitania));
+        let enter = |state: &GameState| state.column_from(&data, &hex("A2703"), std::slice::from_ref(&last));
+        assert_eq!(enter(&state).unwrap(), [Location::Hex(hex("A2704"))]);
+        // Nor does it pass the enemy.
+        state.put(&pid("unit:cw:1-krrc"), Location::Hex(hex("A2704")));
+        assert_eq!(enter(&state).unwrap_err().case, "8.85");
     }
 
     #[test]
