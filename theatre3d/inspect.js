@@ -3,14 +3,23 @@ import * as THREE from 'three'
 import {serviceModel} from './service-models.js'
 import {serviceStrip} from './service-icons.js'
 import { army } from './miniatures.js'
+import { field } from './field-state.js'
 import { gear,loadout } from './unit-gear.js'
 import { drawKit } from './unit-icons.js'
 import { levels,gearBand } from './unit-supplies.js'
 
 const names={
   armor:'Tank',scout:'Scout car',engineer:'Supply truck',infantry:'Infantry',
+  camel:'Camel reconnaissance','motorcycle-infantry':'Motorcycle infantry','motorcycle-recce':'Motorcycle reconnaissance',
   guns:'Field gun',antitank:'Anti-tank gun','flak-light':'Light anti-aircraft gun','flak-heavy':'Heavy anti-aircraft gun',
   sapper:'Engineer tractor',raider:'Raiding car',commander:'Staff car',hq:'Staff car',air:'Fighter',ship:'Destroyer',merchant:'Coastal freighter'
+}
+// The symbol describes the counter. Only its commander gets a movement
+// reminder, with no inference about readiness, stock or current orders.
+const mountedNotes={
+  camel:'Moves without fuel. Cannot ride in trucks.',
+  'motorcycle-recce':'Moves without fuel. Cannot enter desert, even on a track.',
+  'motorcycle-infantry':'Moves without fuel. Cannot enter desert, even on a track.'
 }
 const controls=[
   ['left','Rotate left','M8 4 3 9l5 5 M3 9h11a6 6 0 1 1 0 12h-3'],
@@ -292,6 +301,11 @@ function createDialog(info) {
   }
   if(row)addService(el,row,fact)
   if(info.kit)addKit(el,info.kit,fact)
+  if(!row&&mountedNotes[info.kind]){
+    const acting=field.side===(info.side==='Axis'?'axis':'cw')
+    set('.d-intro h3',model)
+    set('#sf3-intro',acting?mountedNotes[info.kind]:'')
+  }
   if(info.count!=null)fact('Stack size',info.count+' '+(info.count===1?'counter':'counters'),true)
   fact('TOE',info.toe)
   fact('CPA',info.cpa)

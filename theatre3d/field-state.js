@@ -12,6 +12,7 @@ export function armOf(p){
   if(p.kind==='raider')return 'raider'
   // A tank delivery or recovery squadron stands as its trucks (22.6, 22.7).
   if(p.kind==='workshop')return 'engineer'
+  if(p.kind==='combat'&&['camel','motorcycle-infantry','motorcycle-recce'].includes(p.mount))return p.mount
   const type=p.unit_type||p.name||''
   return arms.find(([test])=>test.test(type))?.[1]||'infantry'
 }
@@ -21,7 +22,7 @@ export function strengthBand(toe,max){
   const share=toe/max
   return share>=.999?3:share>=.6?2:share>=.3?1:0
 }
-const order=['armor','infantry','guns','antitank','flak-heavy','flak-light','scout','engineer','raider','hq','commander']
+const order=['armor','infantry','motorcycle-infantry','guns','antitank','flak-heavy','flak-light','scout','motorcycle-recce','camel','engineer','raider','hq','commander']
 const empty=()=>({pieces:[],fort:0,mine:null,wrecks:0,broken:0,repair:null,project:false,dump:null,trucks:0,air:0,cut:null,prisoners:0})
 const other=side=>side==='axis'?'cw':'axis'
 // Aircraft on a field in three sizes, never a count.

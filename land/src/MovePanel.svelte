@@ -4,6 +4,7 @@
   // path shift-clicks build; and the key to the overlay. The engine's
   // refusal is shown as it is when the stack cannot move at all.
   import { label } from "./counters";
+  import MountedMoves from "./MountedMoves.svelte";
   import { attachmentOrder, cpLabel, OFF_MAP_PLACES } from "./moves";
   import { fuelSummary, sourceLabel } from "./supply";
   import { aboardAt, toggleAtStop, waitingAt, type RailStop } from "./rail";
@@ -160,6 +161,12 @@
       </div>
     {/if}
     {#if purpose === "move"}
+      {@const selected = ticked.length === 1 && ticked[0] ? view.pieces[ticked[0]] : undefined}
+      {#if selected?.mount && selected.side === view.to_act && !assault && !custom.length && onorder}
+        {#key selected.id}
+          <MountedMoves piece={selected} {reaches} issue={onorder} />
+        {/key}
+      {/if}
       <label class="assault">
         <input type="checkbox" bind:checked={assault} data-testid="assault" />
         Assault: the stack means to attack whoever it ends next to

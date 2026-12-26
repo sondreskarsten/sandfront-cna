@@ -465,6 +465,95 @@ function sapper(p,c) {
   beam(p,gold,[-.52,.34,.12],[.34,.62,.12],.035)
   for(let i=0;i<4;i++) beam(p,ink,[-.42+i*.22,.38+i*.07,-.12],[-.42+i*.22,.38+i*.07,.12],.014)
 }
+// The same seated pose reaches for reins or handlebars. +X is forward.
+function rider(p,c,x,y,z,mounted){
+  const g=group(p,x,y,z)
+  const cloth=mounted?cream:khaki
+  for(const s of [-1,1]){
+    const knee=[.135,-.084,s*.152],boot=[.026,-.232,s*.157]
+    beam(g,cloth,[0,.02,s*.067],knee,.045)
+    beam(g,webbing,knee,boot,.032)
+    box(g,leather,boot[0]+.025,boot[1],boot[2],.124,.056,.067)
+    const elbow=[.092,.105,s*.131],hand=[.241,.108,s*(mounted?.053:.142)]
+    beam(g,cloth,[.025,.227,s*.087],elbow,.039)
+    beam(g,cloth,elbow,hand,.031)
+    box(g,leather,...hand,.068,.063,.058)
+  }
+  hull(g,cloth,.021,.135,0,.168,.266,.203,.9,1.15).rotation.z=-.17
+  box(g,leather,0,.063,0,.173,.04,.22)
+  box(g,c,-.085,.154,0,.063,.162,.189)
+  cyl(g,wood,.068,.312,0,.073,.141,9)
+  cyl(g,mounted?cream:olive,.055,.365,0,.109,.038,10)
+  dome(g,mounted?chalk:khaki,.055,.381,0,.096,.077)
+  if(mounted)box(g,cream,-.022,.298,0,.043,.159,.148)
+  else box(g,ink,.136,.324,0,.026,.034,.117)
+}
+
+function camel(p,c){
+  const g=group(p,-.05,0,0)
+  g.scale.setScalar(.92)
+  const coat=0xbc7c44,light=0xe1aa66
+  const oval=geometry('dromedary',()=>new THREE.SphereGeometry(1,10,7))
+  mesh(g,oval,coat,0,.48,0,.397,.192,.153)
+  mesh(g,oval,light,-.112,.611,0,.192,.155,.15)
+  for(const s of [-1,1]){
+    for(const end of [-1,1]){
+      const hip=[end*.249,.475,s*.085]
+      const knee=[end*.267+s*.057,.224,s*.101]
+      const hoof=[end*.254+s*.093,.034,s*.116]
+      beam(g,coat,hip,knee,.055,true)
+      beam(g,light,knee,hoof,.029,true)
+      mesh(g,oval,leather,hoof[0]+.024,.034,hoof[2],.071,.034,.043)
+    }
+    box(g,c,-.071,.571,s*.154,.301,.18,.028)
+    box(g,cream,-.071,.51,s*.171,.302,.02,.012)
+    box(g,canvas,-.237,.532,s*.17,.142,.147,.084)
+    box(g,webbing,-.237,.533,s*.17,.027,.152,.09)
+  }
+  beam(g,coat,[.26,.46,0],[.442,.614,0],.109,true)
+  beam(g,light,[.415,.555,0],[.497,.946,0],.084,true)
+  mesh(g,oval,coat,.546,.942,0,.132,.083,.074)
+  mesh(g,oval,light,.656,.915,0,.089,.055,.067)
+  for(const s of [-1,1]){
+    beam(g,coat,[.475,.969,s*.038],[.446,1.049,s*.075],.021,true)
+    mesh(g,oval,ink,.572,.96,s*.068,.014,.015,.01)
+    beam(g,leather,[.31,.79,s*.057],[.617,.901,s*.069],.008,true)
+  }
+  cyl(g,leather,.627,.92,0,.074,.018).rotation.z=half
+  beam(g,leather,[-.334,.513,0],[-.432,.261,0],.018,true)
+  rider(g,c,.068,.671,0,true)
+}
+
+// Reconnaissance rides singly. The infantry bike has a low sidecar.
+function motorcycle(p,c,recce){
+  const g=group(p,0,0,recce?0:-.15)
+  for(const x of [-.356,.356]){
+    cyl(g,rubber,x,.177,0,.177,.087,16).rotation.x=half
+    cyl(g,iron,x,.177,0,.13,.091,12).rotation.x=half
+    cyl(g,silver,x,.177,0,.058,.102,9).rotation.x=half
+    for(const s of [-1,1]){
+      beam(g,webbing,[x,.177,s*.066],[x*.62,.451,s*.063],.022,true)
+      beam(g,iron,[x,.177,s*.065],[0,.184,s*.065],.018,true)
+    }
+  }
+  box(g,iron,0,.261,0,.216,.173,.163)
+  hull(g,c,.112,.387,0,.254,.125,.199)
+  box(g,leather,-.126,.407,0,.223,.07,.167)
+  box(g,canvas,-.331,.412,0,.176,.122,.259)
+  box(g,webbing,-.331,.413,0,.042,.127,.263)
+  cyl(g,cream,.304,.402,0,.062,.086).rotation.z=half
+  beam(g,iron,[.247,.398,0],[.155,.55,0],.024,true)
+  beam(g,iron,[.155,.55,-.18],[.155,.55,.18],.015,true)
+  rider(g,c,-.085,.441,0,false)
+  if(!recce){
+    box(g,iron,0,.205,.232,.123,.077,.416)
+    hull(g,c,-.015,.267,.396,.619,.222,.264,1.08,1)
+    box(g,leather,-.066,.38,.396,.261,.022,.206)
+    box(g,glass,.084,.438,.396,.023,.121,.24).rotation.z=.16
+    wheel(g,-.089,.564,.151,1)
+  }
+}
+
 // A raiding party: an open desert car loaded with cans, no pennant staff.
 function raider(p,c) {
   box(p,iron,0,.17,0,.92,.08,.36)
@@ -648,6 +737,8 @@ export function army(kind,color,showFlag=true) {
   if (kind==='engineer'||kind==='infantry'||kind==='guns') vehicle.scale.x=.92
   if (kind==='ship') vehicle.scale.x=.95
   if(kind==='armor') tank(vehicle,color)
+  else if(kind==='camel') camel(vehicle,color)
+  else if(kind==='motorcycle-infantry'||kind==='motorcycle-recce') motorcycle(vehicle,color,kind==='motorcycle-recce')
   else if(kind==='scout') car(vehicle,color)
   else if(kind==='engineer') truck(vehicle,color)
   else if(kind==='infantry') squad(vehicle,color)
