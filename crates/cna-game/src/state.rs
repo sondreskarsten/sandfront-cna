@@ -153,8 +153,8 @@ pub struct Modules {
     /// Phase L opens for patrols (§16).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub patrols: bool,
-    /// Surrendered guns and tanks become the captor's replacement points
-    /// (28.3, R-152).
+    /// Surrendered guns and tanks become the captor's, to be repaired and
+    /// then used as replacement points (28.3, 22.5).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub captured_equipment: bool,
     /// Tanks destroyed in combat leave destroyed-tank markers, which a

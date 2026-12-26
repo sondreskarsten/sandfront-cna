@@ -682,8 +682,8 @@ pub enum Event {
         hex: HexId,
         points: u32,
     },
-    /// `side` (the captor) took `points` replacement points of a captured
-    /// class (`weapon`, e.g. `captured tank`) in `hex` (28.3, R-152).
+    /// `side` (the captor) took `points` points of a captured class
+    /// (`weapon`, e.g. `captured tank`) in `hex`, to be repaired (28.3).
     EquipmentCaptured {
         side: Side,
         hex: HexId,

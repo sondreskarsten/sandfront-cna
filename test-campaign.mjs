@@ -2,8 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,LandOrders,brief,apply} from './land-runtime.mjs'
 
-function setup(t,scenario='grazianis-offensive'){
-  const g=Game.combinedGame(scenario,7n)
+function setup(t,scenario='grazianis-offensive',seed=7n){
+  const g=Game.combinedGame(scenario,seed)
   t.after(()=>g.free())
   LandOrders.deploy(g)
   return g
@@ -281,29 +281,31 @@ test('§§34.82, 35.12 ground support units are counters that follow their plane
   restored(g)
 })
 test('§15.83 supplies and air support of an assault are settled once when its losses are held for their owner',t=>{
-  const g=setup(t)
-  let seen=0
-  for(let i=0;i<400&&seen<2;i++){
-    const save=g.save(),v=read(g),{pick,events}=play(g,v)
-    if(!events.some(e=>e['losses-due']))continue
-    seen++
-    const old=JSON.parse(save)
-    old.modules.loss_choices=false
-    const at=Game.load(JSON.stringify(old))
-    try{
-      assert.deepEqual(g.state.logistics,JSON.parse(save).sandfront.logistics)
-      restored(g)
-      while(read(g).pending?.losses){
-        const asked=read(g)
-        assert.ok(JSON.parse(g.apply(asked.to_act,'"pass"')).ok)
-      }
-      assert.ok(JSON.parse(at.apply(v.to_act,JSON.stringify(pick.order))).ok)
-      const [held,plain]=[g,at].map(x=>JSON.parse(x.save()))
-      assert.deepEqual(held.sandfront,plain.sandfront)
-      assert.deepEqual(held.pieces,plain.pieces)
-    }finally{at.free()}
+  for(const seed of [7n,8n]){
+    const g=setup(t,'grazianis-offensive',seed)
+    let seen=0
+    for(let i=0;i<400&&!seen;i++){
+      const save=g.save(),v=read(g),{pick,events}=play(g,v)
+      if(!events.some(e=>e['losses-due']))continue
+      seen++
+      const old=JSON.parse(save)
+      old.modules.loss_choices=false
+      const at=Game.load(JSON.stringify(old))
+      try{
+        assert.deepEqual(g.state.logistics,JSON.parse(save).sandfront.logistics)
+        restored(g)
+        while(read(g).pending?.losses){
+          const asked=read(g)
+          assert.ok(JSON.parse(g.apply(asked.to_act,'"pass"')).ok)
+        }
+        assert.ok(JSON.parse(at.apply(v.to_act,JSON.stringify(pick.order))).ok)
+        const [held,plain]=[g,at].map(x=>JSON.parse(x.save()))
+        assert.deepEqual(held.sandfront,plain.sandfront)
+        assert.deepEqual(held.pieces,plain.pieces)
+      }finally{at.free()}
+    }
+    assert.equal(seen,1)
   }
-  assert.equal(seen,2)
 })
 test('§8.72 and §54.31 a Commonwealth stack rides the railway once a stage in each direction',t=>{
   const g=setup(t,'operation-crusader')
