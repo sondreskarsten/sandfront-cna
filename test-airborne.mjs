@@ -9,6 +9,19 @@ const load=path=>JSON.parse(readFileSync(new URL('./vendor/cna/data/'+path+'.jso
 const gaf=['i','ii','iii'].map(n=>'unit:it:'+n+'-32-gaf-s-di-c-bn')
 const kroh='unit:de:i-kroh-bn', folgore='unit:it:v-186-bn'
 
+function advance(g,ready){
+  for(let n=0;n<80;n++){
+    const v=JSON.parse(g.view())
+    if(ready(v))return v
+    const choices=LandOrders.candidates(g,v)
+    const chosen=choices.find(x=>x.order?.campaign==='end'||x.order==='pass'||
+      x.order?.['declare-initiative']?.player_a==='axis')||choices[0]
+    const result=JSON.parse(g.apply(v.to_act,JSON.stringify(chosen.order)))
+    assert.ok(result.ok,JSON.stringify({order:chosen.order,illegal:result.illegal}))
+  }
+  assert.fail('Expected decision never appeared')
+}
+
 test('The drop menu recognises each sheet without an HQ and rejects other troops with the same code',()=>{
   // Normalise side, combat strength and transport capacity to isolate the
   // printed qualification. The live host gates HQs and attachments below.
@@ -60,20 +73,13 @@ for(const [scenario,ids,eligible] of [
   test('Combined host preserves ordinary airlift and checks drop training · '+scenario,()=>{
     const g=Game.combinedGame(scenario,7n)
     try{
-      let {view:v}=LandOrders.deploy(g)
+      LandOrders.deploy(g)
+      let v=advance(g,v=>!v.support&&!v.pending&&v.clock.segment==='movement'&&v.to_act==='axis')
       const send=order=>{
         const result=JSON.parse(g.apply(v.to_act,JSON.stringify(order)))
         assert.ok(result.ok,JSON.stringify({order,illegal:result.illegal}))
         v=JSON.parse(g.view())
       }
-      const moving=()=>!v.support&&!v.pending&&v.clock.segment==='movement'&&v.to_act==='axis'
-      for(let n=0;n<80&&!moving();n++){
-        const choices=LandOrders.candidates(g,v)
-        const chosen=choices.find(x=>x.order?.campaign==='end'||x.order==='pass'||
-          x.order?.['declare-initiative']?.player_a==='axis')||choices[0]
-        send(chosen.order)
-      }
-      assert.ok(moving())
       for(const id of ids){
         const p=v.pieces[id]
         assert.ok(p.location.hex)
@@ -90,6 +96,51 @@ for(const [scenario,ids,eligible] of [
     }finally{g.free()}
   })
 }
+
+test('An airborne order is sealed, charges on landing and records the unit’s own drop date',()=>{
+  // This opening has no Axis transports. Give A1 the charted S.M. 81 and
+  // put detached Kroh with the planes, then use ordinary campaign orders.
+  const game=Game.combinedGame('the-last-chance',7n)
+  let fixture
+  try{
+    LandOrders.deploy(game)
+    advance(game,v=>v.to_act==='axis'&&v.support?.phase==='air')
+    fixture=JSON.parse(game.save())
+  }finally{game.free()}
+  const a1=fixture.sandfront.air.axis.squadrons.find(q=>q.id==='A1')
+  a1.model=63
+  assert.equal(SimData.aircraft.aircraft[a1.model].name,'S.M. 81 Pipistrello')
+  fixture.pieces[kroh].attached_to=null
+  fixture.pieces[kroh].location={hex:a1.base}
+  const g=Game.load(JSON.stringify(fixture))
+  try{
+    const read=()=>JSON.parse(g.view())
+    const send=campaign=>{
+      const result=JSON.parse(g.apply(read().to_act,JSON.stringify({campaign})))
+      assert.ok(result.ok,JSON.stringify({campaign,illegal:result.illegal}))
+    }
+    const drop='A1.airdrop.D3132.'+kroh
+    send('sector.D3132')
+    const options=read().support.commands
+    assert.ok(options.some(o=>o.id===drop&&o.detail.includes('6× S.M. 81')))
+    assert.ok(!options.some(o=>o.id.startsWith('A1.airlift.')),'This plane can only drop troops')
+    const before=g.save()
+    assert.ok(JSON.parse(g.apply('cw',JSON.stringify({campaign:drop}))).illegal)
+    assert.ok(g.save()===before)
+    send(drop)
+    assert.equal(read().pieces[kroh].cp_spent,0)
+    send('end')
+    assert.equal(read().to_act,'cw')
+    assert.ok(!read().support.commands.some(o=>o.id.includes(kroh)||o.title.includes('Kroh')))
+    send('end')
+    const v=read(),p=v.pieces[kroh]
+    assert.equal(p.location.hex,'D3132')
+    assert.equal(p.cp_spent,5)
+    assert.equal(g.state.air.axis.lastDrop[kroh],(v.clock.game_turn-1)*3+v.clock.stage)
+    const saved=g.save(),loaded=Game.load(saved)
+    try{assert.ok(loaded.save()===saved)}finally{loaded.free()}
+  }finally{g.free()}
+})
 
 test('Airborne replacements retain the two-point cost after HQ loss (§20.3)',()=>{
   const p=globalThis.SandProduction
