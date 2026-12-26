@@ -287,8 +287,23 @@
       const react=purpose==='react', withdraw=purpose==='retreat-before-assault', rail=purpose==='rail';
       const moved=new Set(v.moved), continuing=new Set(v.continuing);
       const children=new Set(mine.map(p=>p.attached_to).filter(Boolean));
-      const scored=(h)=>nearest(h,wanted.length?wanted:goals);
       const leaving=v.withdrawals_due||{};
+      const march=purpose==='move' && !excess;
+      if(march && (v.cycle || mine.filter(p=>moved.has(p.id)&&!p.attached_to).length>=5)) return;
+      // A defended city is not an invitation to march away from the front.
+      // In The Last Chance the Commonwealth counterattacks across the seam.
+      const alamein=march && v.scenario.endsWith('the-last-chance');
+      const targets=alamein && side==='cw' ? wanted.filter(h=>!rear.includes(h) || enemies.includes(h)) : wanted;
+      const scored=h=>nearest(h,!march && !targets.length ? goals : targets);
+      // Measure the force that will actually move with a headquarters. Use
+      // only the acting side's view, including its own readiness report.
+      const strength=new Map(), defenders=new Map();
+      if(march) for(const q of mine){
+        let p=q;
+        while(p.attached_to && v.pieces[p.attached_to]) p=v.pieces[p.attached_to];
+        strength.set(p.id,(strength.get(p.id)||0)+(q.toe||0));
+        if(!q.attached_to && goals.includes(at(q))) defenders.set(at(q),(defenders.get(at(q))||0)+1);
+      }
       const fronts=new Map();
       function contact(h){
         if(!fronts.has(h)) fronts.set(h,nearest(h,enemies));
@@ -300,52 +315,90 @@
         && (purpose!=='move' || (excess ? at(p)===excess : !moved.has(p.id) && (!v.cycle || continuing.has(p.id)))))
         .map(p=>{
           const h=at(p), d=contact(h);
-          const mobility=p.kind==='hq'?0:parseInt(p.cpa)||0;
-          const cost=(leaving[p.id]?-100:0)+(d===1 && !withdraw ? 8 : 0)+d+scored(h)*0.65+
-            (goals.includes(h) && !withdraw?10:0)+(mobility>35?3:0)-(p.kind==='hq'?2:0);
-          return {p,h,cost};
-        }).sort((a,b)=>a.cost-b.cost);
-      const advanced=mine.filter(p=>moved.has(p.id)&&!p.attached_to).length;
-      const auto=purpose==='move' && (excess || (advanced<3 && !v.cycle));
-      if(purpose==='move' && !auto) return;
-      let asked=0, offered=0;
+          const due=leaving[p.id] && !react && !withdraw;
+          if(!march){
+            const mobility=p.kind==='hq'?0:parseInt(p.cpa)||0;
+            const cost=(leaving[p.id]?-100:0)+(d===1 && !withdraw ? 8 : 0)+d+scored(h)*0.65+
+              (goals.includes(h) && !withdraw?10:0)+(mobility>35?3:0)-(p.kind==='hq'?2:0);
+            return {p,h,cost,due};
+          }
+          const hold=!due && (d<=1 || defenders.get(h)===1);
+          const readiness=v.field?.units?.[p.id];
+          const shortage=(readiness?.dry?6:0)+(readiness?.short?2:0);
+          const size=Math.min(5,Math.sqrt(strength.get(p.id)||0));
+          const cost=(due?-100:0)+(hold?100:0)+d+Math.min(15,scored(h))*0.55+shortage-size;
+          return {p,h,cost,due,hold};
+        }).sort((a,b)=>Number(!!a.hold)-Number(!!b.hold) || a.cost-b.cost);
+      // Rotate the tail of a stalled column. The same immobile front units
+      // must not consume the entire reachability budget on every stage.
+      if(march && available.length>7 && !available.slice(4).some(x=>x.due)){
+        const tail=available.slice(4).filter(x=>!x.hold);
+        if(tail.length>3){
+          const offset=(3*((clock.game_turn-1)*3+clock.stage-1))%tail.length;
+          available.splice(4,tail.length,...tail.slice(offset),...tail.slice(0,offset));
+        }
+      }
+      let asked=0, offered=0, checks=0;
       const origins=new Set();
-      for(const {p,h} of available){
+      let alternative;
+      for(const {p,h,due,hold} of available){
         if((origins.has(h)&&!excess) || (withdraw && contact(h)>2)) continue;
         origins.add(h);
-        if(offered>=2) break;
+        if(offered>=2 || (march && checks>=6)) break;
         const ids=[p.id];
-        const options=rail || excess || asked<5 ? reach(ids,purpose) : null;
+        const options=rail || excess || asked<(march?7:5) ? reach(ids,purpose) : null;
         if(!options) break;
         // A load over the two points of 8.75 leaves the hex to a smaller one.
         if(rail && !options.length){origins.delete(h);continue}
         asked++;
+        if(!options.length && march) {origins.delete(h);continue}
         const ranked=[], alone=react && p.kind==='ground-support' && !mine.some(x=>x.kind==='combat' && at(x)===h);
         for(const r of options){
-          const due=leaving[p.id] && !react && !withdraw;
-          if(!r.path.length || r.hex===h || friendly.has(r.hex) && !excess && !(due && rear.includes(r.hex))) continue;
+          if(!r.path.length || r.hex===h) continue;
+          if(friendly.has(r.hex) && !excess && !(due && rear.includes(r.hex)) && !(march && contact(r.hex)===1)) continue;
           if(purpose==='move' && r.may_be_interrupted && r.path.some(x=>friendly.has(x))) continue;
           if(!withdraw && !excess && r.dp>3) continue;
           if(due){ranked.push({r,rating:20+nearest(h,rear)-nearest(r.hex,rear)-r.dp*3});continue}
-          const progress=scored(h)-scored(r.hex);
-          const near=contact(r.hex);
-          const rating=withdraw || alone ? near*2-r.dp-r.cp/10 :
-            progress*2+(contact(h)-near)*0.65+(goals.includes(r.hex)?7:0)+
-            (near===1?1:0)-r.dp*3-r.cp/12-(r.may_be_interrupted?1:0);
+          const near=contact(r.hex), closing=contact(h)-near;
+          const progress=scored(h)-scored(r.hex), capture=targets.includes(r.hex);
+          const engage=near===1 && contact(h)>1;
+          const cross=alamein && r.hex[0]===(side==='axis'?'E':'D') && h[0]!==r.hex[0];
+          // Seek contact and occupied objectives, but prefer a shorter,
+          // cheaper approach when it does the same job. Avoid moving back
+          // and forth between empty objectives after taking one.
+          const rating=withdraw || alone ? near*2-r.dp-r.cp/10 : !march ?
+            progress*2+closing*0.65+(goals.includes(r.hex)?7:0)+(near===1?1:0)-r.dp*3-r.cp/12-(r.may_be_interrupted?1:0) :
+            progress*1.5+closing*1.6+(capture?9:0)+(engage?8:0)+(cross?6:0)-
+            r.dp*3-r.cp/10-Math.min(2,(r.fuel||0)/100)-(r.may_be_interrupted?1:0);
           ranked.push({r,rating});
         }
         ranked.sort((a,b)=>b.rating-a.rating);
+        if(march && !due && (hold || !(ranked[0]?.rating>0))){
+          origins.delete(h);
+          if(ranked.length && !alternative) alternative={p,h,ids,ranked,asked};
+          continue;
+        }
+        if(offer(p,h,ids,ranked,asked,alone)) offered++;
+        else if(march) origins.delete(h);
+      }
+      if(!offered && alternative){
+        const {p,h,ids,ranked,asked}=alternative;
+        offer(p,h,ids,ranked,asked,false,true);
+      }
+      function offer(p,h,ids,ranked,asked,alone,hold=false){
         let shown=0;
         for(const {r,rating} of excess?ranked:ranked.slice(0,4)){
           const order={[purpose]:{pieces:ids,path:r.path}};
           if((rail || (react || withdraw) && r.fuel) && !valid(order)) continue;
+          if(march && ++checks>6) break;
           if(purpose==='move' && !fits(order,r.hex)) continue;
           const desc=name(p.id)+' '+h+' → '+r.hex+' '+r.cp+' CP'+(r.dp?' +'+r.dp+' DP':'')+
             (r.fuel?' '+r.fuel+' fuel':'')+(r.ends_in_zoc?' ZOC':'')+(r.may_be_interrupted?' interruptible':'');
-          add(purpose+'-'+asked+'-'+r.hex,desc,order,alone ? 5 : (auto || rail) && rating>0 && (contact(h)>1 || leaving[p.id]) ? 4+rating/100 : -2);
-          if(++shown===3) break;
+          const advance=!hold && (purpose==='move' || rail) && rating>0 && (contact(h)>1 || leaving[p.id]);
+          add(purpose+'-'+asked+'-'+r.hex,desc,order,alone ? 5 : advance ? 4+rating/100 : -2);
+          if(++shown===(march?2:3)) break;
         }
-        if(shown) offered++;
+        return shown;
       }
       if(react || withdraw) pass(react?'Decline reaction':'Keep positions');
     }
