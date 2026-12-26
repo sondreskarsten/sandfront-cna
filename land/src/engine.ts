@@ -20,6 +20,10 @@ export interface MapOrders {
   side: string;
   hex: HexId | null;
   support: View["support"];
+  supply?: {
+    sites: import("./types").FieldMarker[];
+    needs: { hex: HexId; name: string; water: boolean; stores: boolean }[];
+  };
   move: {purpose: Purpose; from: HexId; pieces: string[]; assault: boolean; fuel: string;
     retreat?: { distance: number; stand?: number };
     stops: number; targets: import("./types").Reach[]; refusal?: string} | null;

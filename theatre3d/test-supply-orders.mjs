@@ -1,0 +1,61 @@
+// A real convoy decision in The Last Chance. Optional argv[2] writes the
+// position for python theatre3d/test-supply-orders.py <save> [screenshots].
+import assert from 'node:assert/strict'
+import {readFileSync,writeFileSync} from 'node:fs'
+import {Game,LandOrders} from '../land-runtime.mjs'
+import {delivery,supplySites,describeSite,optionLabel} from './supply-orders.js'
+
+const replay=JSON.parse(readFileSync(new URL('./test-supply-trace.json',import.meta.url)))
+const game=Game.combinedGame('the-last-chance',1433256349n)
+const view=()=>JSON.parse(game.view())
+const apply=order=>{
+  const result=JSON.parse(game.apply(view().to_act,JSON.stringify(order)))
+  assert.ok(result.ok,JSON.stringify(result.illegal))
+  return result.ok
+}
+try{
+  LandOrders.deploy(game)
+  for(const order of replay)apply(order)
+  const v=view(),before=game.save()
+  assert.equal(v.to_act,'axis')
+  assert.equal(v.support.phase,'convoy')
+  const onBoard=new Set(JSON.parse(readFileSync(new URL('../vendor/cna/data/map/hexes.json',import.meta.url))).hexes.map(x=>x.id))
+  const valid=h=>onBoard.has(h)
+  const bySite=new Map()
+  for(const command of v.support.commands){
+    const trip=delivery(command,valid)
+    if(!trip)continue
+    for(const h of [trip.from,trip.to]){
+      if(!bySite.has(h))bySite.set(h,[])
+      bySite.get(h).push({...command,trip})
+    }
+  }
+  const needs=Object.entries(v.field.units).flatMap(([id,u])=>{
+    const piece=v.pieces[id]
+    if(piece?.side!==v.to_act||!piece.location?.hex||(!u.dry&&!u.short))return []
+    return [{hex:piece.location.hex,name:id,water:u.dry>0,stores:u.short>0}]
+  })
+  const sites=supplySites({needs,sites:v.field.markers},bySite,valid)
+  const deliveries=sites.get('D3031').incoming.filter(r=>r.trip.kind==='water')
+  assert.deepEqual(deliveries.map(r=>r.trip.from).sort(),['D2831','D3032'])
+  const row=deliveries.find(r=>r.trip.from==='D3032')
+  assert.equal(row.id,'run-T47-D3031-water')
+  assert.equal(row.trip.cargo,'4 water')
+  assert.match(optionLabel(row,'D3031'),/from D3032/)
+  assert.match(optionLabel(row,'D3032'),/to D3031/)
+  assert.equal(sites.get('D3032').stock.water,188)
+  assert.equal(sites.get('D3031').water,1)
+  assert.ok(sites.get('C4120').water>0)
+  assert.match(describeSite(sites.get('C4120'),'convoy'),/No truck delivery to C4120/)
+  assert.equal(delivery({...row,hex:'D2832'},valid),null,'Conflicting destination must not imply a route')
+  assert.equal(delivery({...row,title:'caption unavailable'},valid),null)
+  assert.equal(game.save(),before)
+  if(process.argv[2])writeFileSync(process.argv[2],before)
+  const result=apply({campaign:row.id})
+  assert.match(result[0].campaign,/4 water, 4 CP, 1 fuel, 1 water/)
+  const next=view()
+  assert.equal(next.field.markers.find(m=>m.hex==='D3032').water,183)
+  assert.equal(next.field.markers.find(m=>m.hex==='D3031').truck,1)
+  assert.equal(next.field.units['unit:it:31-guastatori-engineer-bn'].dry,1,'Shipment and issue differ')
+  console.log('PASS',replay.length,'fixed orders, two origins, unserved stack, 4 water cargo plus 1 water for travel')
+}finally{game.free()}

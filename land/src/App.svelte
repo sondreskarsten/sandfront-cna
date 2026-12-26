@@ -590,6 +590,19 @@
   let pickTarget: ((hex: HexId) => boolean) | undefined;
   let pinned: HexId | null = $state(null);
   let locating = false;
+  // Index only the current commander's own on-map shortages. A zero load
+  // alone does not imply a shortage. Reuse this projection across clicks.
+  const supplyReport = $derived.by(() => {
+    const v = view;
+    if (!window.sandfrontOrders || v?.support?.key !== "logistics" || !v.field || !v.to_act || curtain) return;
+    const needs = Object.entries(v.field.units).flatMap(([id, status]) => {
+      const p = v.pieces[id];
+      if (!p || p.side !== v.to_act || typeof p.location !== "object" || !("hex" in p.location)) return [];
+      const water = (status.dry ?? 0) > 0, stores = (status.short ?? 0) > 0;
+      return water || stores ? [{ hex: p.location.hex, name: label(p).short, water, stores }] : [];
+    });
+    return { sites: v.field.markers.filter(m => m.dump || m.truck), needs };
+  });
   $effect(() => {
     const publish = window.sandfrontOrders;
     if (!publish) return;
@@ -618,7 +631,7 @@
     const campaign = (id: string) => v.support?.commands.some(c => c.id === id);
     const route = (id: string) => move?.targets.find(r => r.hex === id);
     pickTarget = publish({
-      side: sideName(actor), hex, support: v.support, move,
+      side: sideName(actor), hex, support: v.support, move, supply: supplyReport,
       locate(h) {
         if (!current()) return;
         locating = true;
