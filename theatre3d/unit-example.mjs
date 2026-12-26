@@ -2,14 +2,16 @@
 import assert from 'node:assert/strict'
 import {Game,LandOrders} from '../land-runtime.mjs'
 import {unitStates} from './unit-state.js'
-import {writeFileSync} from 'node:fs'
+import {readFileSync,writeFileSync} from 'node:fs'
 const game=Game.combinedGame('grazianis-offensive',7n)
 try{
   LandOrders.deploy(game)
-  for(let i=0;i<69;i++){
+  // Reproduce the original 69 accepted orders even when the bot changes.
+  const orders=JSON.parse(readFileSync(new URL('./unit-example-orders.json',import.meta.url)))
+  assert.equal(orders.length,69)
+  for(const [i,order] of orders.entries()){
     const view=JSON.parse(game.view())
-    const {order}=LandOrders.candidates(game,view)[0]
-    assert.ok(JSON.parse(game.apply(view.to_act,JSON.stringify(order))).ok)
+    assert.ok(JSON.parse(game.apply(view.to_act,JSON.stringify(order))).ok,'Order '+(i+1))
   }
   const view=JSON.parse(game.view())
   const rows=[...unitStates(view,game.situation()).values()].filter(x=>x.hex==='D3701')

@@ -1,3 +1,4 @@
+import {grazianiOpening} from './tests/graziani-opening.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,LandOrders,LandBatch,brief} from './land-runtime.mjs'
@@ -58,6 +59,7 @@ function checkPartial(g,id,key,target,rounds){
 
 test('Combined Graziani quotes and charges fuel and ammunition consistently',async t=>{
   const g=own(t,Game.combinedGame('grazianis-offensive',18n))
+  const opening=grazianiOpening(18)
   LandOrders.deploy(g)
   const visited=new Set()
   for(let n=0;n<110&&visited.size<3;n++){
@@ -118,7 +120,7 @@ test('Combined Graziani quotes and charges fuel and ammunition consistently',asy
     if(visited.size===3)break
     // Keep both anti-tank points alive for the subsequent assault quote.
     const hold=v.to_act==='cw'&&key==='barrage'
-    play(g,v.to_act,hold?{barrage:{fires:[]}}:LandOrders.candidates(g,v)[0].order)
+    play(g,v.to_act,hold?{barrage:{fires:[]}}:opening(v,LandOrders.candidates(g,v)[0].order))
   }
   assert.deepEqual([...visited].sort(),['assign-forces','barrage','move'])
 })

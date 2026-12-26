@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {Game,LandOrders} from '../land-runtime.mjs'
 import {unitStates} from './unit-state.js'
 
@@ -70,11 +71,14 @@ try{
   view.field.units[enemy.id]={fuel:10,water:10,ammo:10,dry:0}
   for(const k of keys)assert.equal(unitStates(view,situation).get(enemy.id)[k].level,'unknown')
 
-  // Observe the handover after real orders, including a changed field report.
+  // Use the accepted orders behind units-example.json. A change in the
+  // bot's preferences can leave the other commander acting at order 50.
+  const orders=JSON.parse(readFileSync(new URL('./unit-example-orders.json',import.meta.url)))
+  let cursor=0
   function advance(){
     const v=JSON.parse(game.view())
-    const choice=LandOrders.candidates(game,v)[0]
-    assert.ok(JSON.parse(game.apply(v.to_act,JSON.stringify(choice.order))).ok)
+    const order=orders[cursor++]
+    assert.ok(JSON.parse(game.apply(v.to_act,JSON.stringify(order))).ok,'Order '+cursor)
   }
   for(let i=0;i<3;i++)advance()
   const next=inspect(game)
@@ -83,12 +87,17 @@ try{
   assert.ok([...next.units.values()].some(p=>p.side==='cw'&&p.ammo.level==='full'))
 
   // Reach a genuine depleted stack, then verify two different units in it.
-  for(let i=3;i<50;i++)advance()
+  while(cursor<49)advance()
+  const hidden=inspect(game)
+  assert.equal(hidden.view.to_act,'axis')
+  advance()
   const after=inspect(game)
+  assert.equal(after.view.to_act,'cw')
   const stack=[...after.units.values()].filter(u=>u.hex==='D3701')
   function levels(name){
     const row=stack.find(u=>u.name===name)
     assert.ok(row,name)
+    for(const k of keys)assert.equal(hidden.units.get(row.id)[k].level,'unknown')
     return keys.map(k=>row[k].level)
   }
   assert.deepEqual(levels('15th Light AA Regt'),['low','empty','empty','empty'])

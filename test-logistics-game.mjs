@@ -1,3 +1,4 @@
+import {grazianiOpening} from './tests/graziani-opening.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -505,6 +506,7 @@ test('Plotting or cancelling orders changes no balances and corrupted drafts are
 test('A live campaign resolves blind truck barrages, then issues and reopens a direct-route order',t=>{
   const game=Game.combinedGame('grazianis-offensive',7n)
   t.after(()=>game.free())
+  const opening=grazianiOpening(7)
   LandOrders.deploy(game)
   const view=()=>JSON.parse(game.view())
   const act=order=>{
@@ -539,7 +541,7 @@ test('A live campaign resolves blind truck barrages, then issues and reopens a d
     }
     const pick=LandOrders.candidates(game,v)[0]
     assert.ok(pick)
-    const events=act(pick.order)
+    const events=act(opening(v,pick.order))
     if(events.some(x=>x.campaign?.includes('§12.46'))){
       assert.ok(events.some(x=>x.barrage?.target.startsWith('blind:')))
       assert.ok(events.every(x=>!x.barrage||!Object.hasOwn(x.barrage,'victim')))
