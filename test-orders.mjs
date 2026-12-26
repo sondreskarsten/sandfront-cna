@@ -154,3 +154,17 @@ test('Optional full two-seat run ends with an engine result and an empty legal l
       assert.equal(choose(game,view),null);
     }finally{game.free()}
   });
+
+test('A forced retreat goes toward the nearest own dump or major city (15.82)',()=>{
+  const piece=(side,kind,hex)=>({side,kind,location:{hex}});
+  const paths=['C2203','C2005','C2010'].map(hex=>({hex,path:[hex],short:0,dp:0,cp:2}));
+  const game={reachable:()=>JSON.stringify({ok:paths}),preview:()=>'{}'};
+  const first=(extra,field)=>candidates(game,{scenario:'scenario:campaign-game',to_act:'axis',clock:{phase:'operations',segment:'combat'},
+    pieces:{a:piece('axis','combat','C2007'),e:piece('cw','combat','C2107'),...extra},field,
+    pending:{'forced-retreat':{pieces:['a'],from:'C2007',hexes:2,reason:'assault'}}})[0].id;
+  assert.equal(first({},{markers:[{hex:'M0101',dump:9},{hex:'C1904',dump:5}]}),'retreat-C2005');
+  assert.equal(first({},{markers:[{hex:'C1911',dump:5}]}),'retreat-C2010');
+  assert.equal(first({s:piece('axis','supply-unit','C1904')},{markers:[]}),'retreat-C2005');
+  assert.equal(first({s:piece('axis','dummy-supply-unit','C1904')},{markers:[]}),'retreat-C2010');
+  assert.equal(first({s:piece('cw','supply-unit','C1904')},{markers:[]}),'retreat-C2010');
+});

@@ -31,6 +31,7 @@
   };
   // Cairo and Alexandria, where units withdraw (20.83).
   const rear=['E1730','E1829','E1830','E1930','E1931','E3613','E3714'];
+  const majorCities=['A4827','C4321','C4807','E1430',...rear];
   const frontEast=['E3002','E2805','E2403'];
   const approaches={
     axis:['C4120','C3919','C3918','C3617','C4321','C4118','C3917','C4218','C4017','C4507','C4807','B4933','B4921','B5925','A4827','A1816'],
@@ -270,8 +271,13 @@
       return parse(game.reachable(side,encode(ids),purpose)).ok||[];
     }
     function retreat(p) {
+      // Toward the nearest supply dump or city by the easiest path (15.82).
+      // With abstract supply a supply unit stands for a dump (32.12).
+      const refuge=[...majorCities.filter(h=>!enemies.includes(h)),
+        ...own.filter(q=>at(q) && q.kind==='supply-unit').map(at),
+        ...(v.field?.markers||[]).filter(m=>m.dump).map(m=>m.hex)];
       const paths=reach(p.pieces,'forced-retreat').sort((a,b)=>a.short-b.short || a.dp-b.dp ||
-        nearest(b.hex,enemies)-nearest(a.hex,enemies) || a.cp-b.cp);
+        nearest(a.hex,refuge)-nearest(b.hex,refuge) || a.cp-b.cp);
       meta.retreat={reason:p.reason,from:p.from,hexes:p.hexes};
       for(const r of paths.slice(0,4))
         add('retreat-'+r.hex,'Fall back to '+r.hex+(r.short?' ('+r.short+' short)':''),{retreat:{path:r.path}},3);
