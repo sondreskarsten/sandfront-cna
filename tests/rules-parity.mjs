@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
+import {readFileSync, existsSync} from 'node:fs'
+import {test} from 'node:test'
+import {Game,LandOrders} from '../land-runtime.mjs'
+import {Game as Native} from '../land/src/pkg/cna_web.js'
+
+const {SandConvoys:sea, SandLogistics:supply, SimData} = globalThis
+const rules = process.env.SANDFRONT_RULES
+assert.ok(rules,'Set SANDFRONT_RULES to the local sandfront-rules checkout')
+const git = (...args) => execFileSync('git',args,{encoding:'utf8'}).trim()
+assert.equal(git('-C',rules,'rev-parse','HEAD'),'293eaaf86708ce81132a053bf2dec3045e32f530')
+assert.equal(git('-C',rules,'status','--porcelain','--','R','data','NAMESPACE','tests'),'', 'Use a clean oracle')
+const oracle = JSON.parse(execFileSync(process.env.RSCRIPT || 'Rscript',
+  ['--vanilla','tests/rules-parity.R',rules],{encoding:'utf8',maxBuffer:4*1024*1024}))
+const scenarios = {
+  "Graziani's Offensive": 'grazianis-offensive',
+  'The Italian Campaign': 'italian-campaign',
+  'The Race for Tobruk': 'rommels-arrival',
+  'Operation Crusader': 'operation-crusader',
+  'The Last Chance': 'the-last-chance',
+  'The Long Retreat': 'the-long-retreat',
+  'Full campaign': 'campaign-game',
+  'Short campaign': 'short-campaign-game'
+}
+// Keep only immutable, public metadata for later tests. A second deployment
+// could change the very conditions the next comparison is about.
+const openings = new Map()
+function opening(slug) {
+  if (!openings.has(slug)) {
+    const g = Game.combinedGame(slug,7n)
+    try {
+      LandOrders.deploy(g)
+      const c = g.ctx()
+      const {game_turn:turn,stage} = JSON.parse(g.view()).clock
+      const group = c.group
+      const air = {}
+      for(const side of ['axis','cw']) {
+        air[side] = {squadrons:c.air[side].squadrons.map(({qty,ready,model})=>
+          ({qty,ready,plane:SimData.aircraft.aircraft[model].name}))}
+      }
+      openings.set(slug,{turn,stage,group,air,ports:sea.ports(c)})
+    } finally {g.free()}
+  }
+  return openings.get(slug)
+}
+const paired = (title, fn) => test(title, () => {
+  assert.deepEqual(oracle.starts.map(x=>x.name).sort(),Object.keys(scenarios).sort())
+  const differences = []
+  for (const x of oracle.starts) {
+    const slug = scenarios[x.name]
+    const same = (key, expected, observed) => {
+      if (JSON.stringify(expected)!==JSON.stringify(observed)) differences.push({slug,key,expected,observed})
+    }
+    fn(x,opening(slug),same)
+  }
+  assert.deepEqual(differences,[])
+})
+paired('scenario_list, scenario_group | starting turn, stage and setup group',(x,c,same) => {
+  same('start',[x.turn,x.stage,x.group],[c.turn,c.stage,c.group])
+})
+paired('scenario_planes | both forces, including Malta',(x,c,same) => {
+  for(const side of ['axis','cw']){
+    const rows=x.planes.filter(p=>p.side===(side==='cw'?'commonwealth':side))
+    const force=c.air[side].squadrons
+    const sum=(a,k)=>a.reduce((n,p)=>n+p[k],0)
+    // 63.2 The Last Chance has a scenario-specific exclusion in air/setup.rs.
+    const malta = rows.filter(p=>p.area==='Malta')
+    const excluded = side==='cw' && x.name==='The Last Chance'
+    if (excluded) {
+      assert.deepEqual([sum(malta,'count'),sum(malta,'refitted')],[118,80])
+      assert.deepEqual([sum(rows,'count'),sum(rows,'refitted')],[925,887])
+    }
+    const roster=excluded?rows.filter(p=>p.area!=='Malta'):rows
+    same(side,[sum(roster,'count'),sum(roster,'refitted')],[sum(force,'qty'),sum(force,'ready')])
+  }
+})
+paired('port_spec, starting_port_level | opening level and maximum',(x,c,same) => {
+  for (const [name,pair] of Object.entries(x.ports)){
+    const port=c.ports.find(p=>p.name===name)
+    same(name,pair,[port?.max,port?.level])
+  }
+})
+test('lane_distance | four off-map origins, unreachable included',()=>{
+  const differences=[]
+  for (const {lane,base,range} of oracle.distance){
+    const actual=sea.airDistance(base,lane)
+    if ((range??Infinity)!==actual) differences.push({lane,base,range,actual})
+  }
+  assert.deepEqual(differences,[])
+})
+test('convoy_level, convoy_tonnage, convoy_lanes | campaign forecast and opening dates',()=>{
+  const g=Game.combinedGame('campaign-game',7n)
+  try {
+    LandOrders.deploy(g)
+    const c=g.ctx()
+    for (const {turn,min,lanes} of oracle.calendar){
+      const expected=lanes.filter(id=>id!==1 || c.convoys.bizerta)
+      assert.deepEqual(sea.lanes(c,turn).map(x=>x.lane),expected,'lanes turn '+turn)
+      assert.equal(sea.forecast(c,turn).minimum,min,'minimum tons turn '+turn)
+    }
+  } finally {g.free()}
+})
+test('strength_of, fuel_use | motor fuel across started five CP blocks',()=>{
+  const aliases={'Pz IV D':['PzIVD','de'],'Matilda Mk.II':['Matilda','cw']}
+  for(const {model,points,cp,cost} of oracle.fuel){
+    const [weapon,nation]=aliases[model]
+    const side=nation==='cw'?'cw':'axis'
+    const t={id:'t',side,nation,kind:'combat',unit_type:'Tank Bn-Eq',equivalent:'battalion',
+      toe:points,cpa:'25',location:{hex:'C3919'},weapons:[{weapon,points}]}
+    const c={scenario:'grazianis-offensive',turn:1,stage:1,group:1,phase:'stores',side,
+      view:{pieces:{t},weather:'normal',zoc:{}}}
+    c.logistics=supply.create(c)
+    assert.equal(supply.movementCost(c,['t'],cp),cost===0?0:cost,JSON.stringify({model,points,cp}))
+  }
+})
+test('path_cost, step_cost, hex_distance | play Sollum then reject the escarpment',()=>{
+  const path='land/fixtures/graziani-victory.json'
+  const script=JSON.parse(existsSync(path)?readFileSync(path,'utf8'):git('show','HEAD:'+path))
+  const g=Native.newGame(script.scenario,BigInt(script.seed))
+  const turn=i=>{
+    const {player,order}=script.orders[i]
+    const result=JSON.parse(g.apply(player,JSON.stringify(order)))
+    assert.ok(result.ok,'order '+i+' '+JSON.stringify(result.illegal))
+  }
+  try {
+    for(let i=0;i<62;i++)turn(i)
+    const {from,to,distance,step:[step],climb:[climb]}=oracle.movement
+    const {pieces,path:steps}=script.orders[62].order.move
+    const view=JSON.parse(g.view())
+    assert.ok(pieces.every(p=>view.pieces[p].location.hex===from))
+    assert.deepEqual(steps,[to])
+    const dest=JSON.parse(g.reachable('axis',JSON.stringify(pieces),'move')).ok.find(x=>x.hex===to)
+    assert.equal(Boolean(dest),step.allowed)
+    assert.equal(dest.path.length,distance)
+    assert.equal(dest.cp,step.cp)
+    turn(62)
+    assert.equal(JSON.parse(g.view()).to_act,'cw')
+    turn(63)
+    const before=g.save()
+    const refusal=JSON.parse(g.apply('axis',JSON.stringify({move:{pieces,path:[climb.to],assault:false}})))
+    assert.equal(Boolean(refusal.ok),climb.allowed)
+    assert.equal(refusal.illegal.case.slice(0,3),climb.case.slice(0,3))
+    assert.ok(g.save()===before)
+  } finally {g.free()}
+})

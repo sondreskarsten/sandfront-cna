@@ -1,0 +1,71 @@
+# Area | order or handler to inspect | planned R decisions
+air-service|s/air/turn|withdraw_squadron return_planes recover_planes ready_planes
+air|s/air/orders|send_malta_flak designate_strategic malta_raid fly_over_malta cancel_malta_raid fly_mission reassign_planes move_on_malta transfer_planes scramble_planes intercept_mission abort_mission
+base|s/air/fields|rebuild_air_facility add_sgsu overrun_sgsu
+air-combat|s/air/combat|fight_planes fire_flak drop_bombs search_at_night jettison decline_air_combat strafe_target reconnoitre_hex lay_mines
+air-service|s/air/combat|land_elsewhere emergency_flight_from
+air|AirLift|fly_supply_unit deliver_by_air
+pilots|s/air/crews|assign_pilot
+lane|s/sea|roll_bizerta roll_convoy_tonnage plan_convoy search_lanes reconnoitre_lane guard_lanes bomb_lanes bomb_convoy
+lane|ConvoyLanes|plan_abstract_convoy attack_abstract_convoy
+drafts|s/pools|plan_replacements plan_commonwealth roll_production
+fleet|PlanChariotRaid|plan_chariot_raid
+fleet|g/chariot_raid|raid_alexandria chariot_attack
+fleet|s/fleet|sail repair_ship
+sea|s/sea|ship_supplies sail_coastal
+sea|Transfer|ship_supply_unit move_by_sea
+water|s/land|draw_from_well treat_water
+stores|s/ledger|set_half_rations draw_first siphon_fuel issue_ammunition fill_tanks
+stores|TransferLoad|load_supplies
+stores|DestroySupply|demolish_dump
+supply-mode|g/supply|plan_supply_units receive_supply_units
+supply-mode|TransferLoad|rearrange_supply
+supply-mode|DestroySupply|destroy_supply_units
+supply-mode|AttachMotorisation|motorize_supply_unit
+supply-mode|React|react_supply_unit
+supply-mode|Move|move_supply_unit
+attach|Detach|detach_unit detach_together
+attach|Attach|attach_unit
+formation|Reassign|assign_unit
+formation|g/organisation|augment_anti_tank
+group|FormBattleGroup|form_battle_group
+replace|Absorb|absorb_replacements
+replace|g/start_upgrades|upgrade_recce_unit upgrade_infantry_unit
+guards|ReleaseGuards|return_guards
+guards|DetailGuards|form_guards
+transport|s/orders|split_trucks haul_supplies
+raider|FormRaider|form_raiders
+raider|Move|move_raider
+raider|TrySpot|spot_raider
+raid|s/raids|supply_raider raid_hex sas_raid intercept_convoy
+raid|RaidRommel|raid_on_rommel
+commando|g/commando|land_commandos reembark_commandos
+rebuild|g/rebuild|rebuild_headquarters
+withdraw|PickWithdrawal|withdraw_unit
+withdraw|ReturnWithdrawn|return_unit
+works|s/engineering|start_project begin_construction build_dump block_port clear_port sweep_mines stop_construction
+dummy|PlaceDummyTank|place_dummy_tanks
+training|s/training|train_units train_replacements
+arrivals|g/arrival|release_from_base
+reserve|DesignateReserve|set_reserve
+reserve|ReleaseReserve|release_reserve
+time|EndSegment|repeat_movement
+travel|Move|move_unit unstack move_sgsu march_points
+off-map|MoveOffMap|move_to_map off_map_move
+reaction|React|react
+capture|Tow|tow_captured
+capture|RepairDestroyedTanks|claim_destroyed_tanks
+tow|Tow|recover_vehicles squadron_tow tow_vehicles
+tow|g/workshop|return_squadron
+prisoners|MarchPrisoners|move_prisoners_free march_prisoners move_escapees
+fight|GunPositions|set_position
+barrage|Barrage|fire_barrage barrage_facility fire_at_ships bombard_from_sea
+retreat|RetreatBeforeAssault|retreat_before_assault
+retreat|g/combat/retreat|leave_vehicles
+fight|AssignForces|withhold_units
+anti|ReleaseAntiArmour|fire_anti_armor
+assault|Assault|close_assault
+rail|s/rail|buy_rolling_stock rail_supplies close_railway
+rail|Rail|rail_move rail_supply_units
+repair|Repair|repair_hex repair_vehicles
+patrol|Patrol|send_patrol
