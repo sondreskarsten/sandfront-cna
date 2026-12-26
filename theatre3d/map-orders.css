@@ -47,3 +47,10 @@
 @media(max-height:550px){
   #app .sf3-orders section{right:6px;width:min(258px,42%);max-height:calc(100% - 108px);padding:8px 10px}
 }
+
+/* Keep the launcher above an open unit card on compact portrait screens. */
+@media(max-width:760px) and (orientation:portrait) and (max-height:820px){
+  #app .body:not(.sf3-expanded)>main.board:has(.sf3-orders:not([hidden])){min-height:410px}
+  #app .sf3-orders section:has([data-testid=sf3-confirm]:enabled) [data-hint]{display:none}
+  #app .sf3-orders section{max-height:38%;padding:7px 10px}
+}
