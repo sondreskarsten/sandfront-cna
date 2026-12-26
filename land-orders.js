@@ -486,6 +486,51 @@
         add('road-'+(++i),list(pieces.slice(0,n).map(name))+' '+from+' → '+to,send(pieces.slice(0,n)),6);
       }
     }
+    function scouts(){
+      // Formation takes a real TOE point, and a patrol without water can
+      // be lost before it gets to raid. Only form near a supplied front.
+      const depot=h=>v.field?.markers.find(m=>m.hex===h);
+      const troops=h=>mine.filter(q=>at(q)===h);
+      const inNeed=h=>troops(h).some(q=>{
+        const u=v.field?.units[q.id];
+        return u?.dry || u?.short;
+      });
+      const patrol=own.some(p=>p.kind==='raider' && at(p));
+      const sources=new Set();
+      for(const {raider,from,name:patrolName} of v.raider_formings||[]){
+        const p=v.pieces[from], h=at(p);
+        if(!h || p.side!==side || sources.has(from)) continue;
+        const stock=depot(h), u=v.field?.units[from], d=nearest(h,enemies);
+        const ready=!patrol && p.toe>=4 && !p.garrison_of && u && !inNeed(h) &&
+          d<=5 && (d>1 || p.toe>=6 && p.attached_to) && stock?.water>troops(h).length &&
+          stock.ammo>1 && stock.fuel>2;
+        const order={'form-raider':{raider,from}};
+        if(!ready && sources.size>=2) continue;
+        if(valid(order)){
+          add('scout-'+from,'Form '+patrolName+' from '+name(from)+' at '+h+' · 1 TOE',order,ready?4:-2);
+          sources.add(from);
+          if(ready) break;
+        }
+      }
+      // One decoy near the line, with local stores left for the troops.
+      const deployed=v.dummy_tanks?.[side]?.length;
+      let offered=0;
+      for(const h of v.dummy_tank_options||[]){
+        const d=nearest(h,enemies), stock=depot(h);
+        // Reserve a full issue for the stack. Treat crews as regular
+        // troops here because their lower rate isn't in the public view.
+        const reserve=troops(h).reduce((n,q)=>n+(q.kind==='hq'?1:4*q.toe),0);
+        const ready=!deployed && occupied.has(h) && d>=2 && d<=5 &&
+          !inNeed(h) && stock?.stores>=10+reserve;
+        if(!ready && offered>=2) continue;
+        const order={'place-dummy-tank':{hex:h}};
+        if(valid(order)){
+          add('decoy-'+h,'Place dummy tanks at '+h+' · 10 stores',order,ready?3:-2);
+          offered++;
+          if(ready) break;
+        }
+      }
+    }
     function optional(){
       for(const pick of (v.withdrawal_pick_options||[]).slice(0,2)){
         if(pick.picked?.length) continue;
@@ -501,9 +546,16 @@
       const leaving=v.withdrawals_due||{};
       for(const p of mine.filter(p=>leaving[p.id] && p.attached_to && !leaving[p.attached_to] && !rear.includes(at(p))).slice(0,2))
         check('detach-'+p.id,'Detach '+name(p.id)+' to withdraw',{detach:{piece:p.id}},9);
-      for(const raid of (v.raids||[]).filter(r=>!/\.stop$|\.wait\./.test(r.id)).slice(0,5))
-        add('raid-'+raid.id,raid.title+' · '+raid.detail,{raid:raid.id},raid.priority??1)
+      // Keep draws and attacks ahead of the numerous optional fuel offers.
+      // Waiting is useful within striking distance. Never toggle stop/wait.
+      const raids=(v.raids||[]).filter(r=>!/\.stop$|\.wait\./.test(r.id)).map(raid=>{
+        const watch=raid.id.endsWith('.wait') && nearest(raid.hex,enemies)<=4;
+        return {raid,priority:watch?2:raid.priority??1};
+      }).sort((a,b)=>b.priority-a.priority);
+      for(const {raid,priority} of raids.slice(0,5))
+        add('raid-'+raid.id,raid.title+' · '+raid.detail,{raid:raid.id},priority)
       if(phase==='organisation'){
+        scouts();
         for(const [i,o] of (v.parent_shifts||[]).slice(0,2).entries())
           check('parent-'+i,'Reassign '+name(o.piece)+' to '+(o.to?name(o.to):'independent'),{'shift-parent':o},-1);
         if(v.chariot_raid_plannable) add('chariot','Plan Alexandria raid','plan-chariot-raid',1);

@@ -23,6 +23,8 @@ the Commonwealth to abandon the front.
 The normal search asks about at most seven formations and tries at most six
 stacking checks per decision. It considers the leading four first and varies
 the next group by stage so blocked troops do not permanently hide reserves.
+When all four leaders are short of supplies or holding position, the next
+probe favours a fresh formation if one is available.
 It stops looking for voluntary moves after five unattached leaders or units
 are marked moved in the first cycle. An interrupted move may take multiple
 orders. Clearing an illegal stack still has its own search. A human can use
@@ -46,6 +48,26 @@ losses, timing and shipping capacity. The staff does not spend replacements
 merely to reduce the unused balance. It cannot guarantee an open supply
 line, a favourable assault, or sustained contact throughout a campaign.
 
+### Patrols and dummy tanks
+
+Routine supply comes first. The computer considers a single patrol near the
+front with water, ammunition and fuel at its formation hex. The scout giving
+up one TOE point must have at least four. In contact it must have at least
+six and belong to a formation. A dry or short stack cannot supply a new
+computer patrol. In movement, the patrol can draw its weekly issue, attack
+an offered target or lie in wait near the enemy. The order to lie in wait
+does not establish that an enemy convoy passed or was intercepted.
+
+The computer puts at most one dummy tank formation in the field at a time.
+It keeps ten stores for the decoy separate from a conservative allowance
+for all combat units and headquarters at the hex. It counts four stores
+per combat TOE and one per headquarters, since the lower crew allowance
+is not available in the commander's view. A legal placement can still be
+a poor use of stock. For example, in the seed 1433256349 opening of
+*The Last Chance*, D2831 had 98 stores for 69 combat TOE. The staff
+retained the stores. It used surplus stores at E3001 for a Commonwealth
+decoy. Human commanders can choose differently.
+
 ## Reproduce a match
 
 Run these from the game root with the same engine build and seed.
@@ -67,7 +89,8 @@ orders, once per moving group at each step. The CP total excludes combat,
 refunds and any multiplier for the size of a stack. `fuel` sums the engine's movement
 payment reports. `crossings` counts steps across map sheet boundaries in
 either direction. `assaults` counts accepted orders to resolve an assault,
-including orders that pause for a loss choice. `batteries`
+including orders that pause for a loss choice. `resolvedAssaults` counts
+actual assault events attributed to the attackers. `batteries`
 counts plotted barrage rows. `supply` and `convoy` count bulk orders, each of
 which can perform several deliveries. `purchases` counts production buy
 orders. These counts do not measure casualties or ownership of objectives.
@@ -85,7 +108,16 @@ means the latest stage has no fresh observation. Carried amounts exclude
 nearby stocks. Low carried fuel alone does not show that a unit is immobile.
 `deliveries` counts individual truck runs outside the bulk operation,
 `returns` counts empty truck movements, and `raids` includes patrol support
-orders such as drawing supplies.
+orders such as drawing supplies. `rearmed` counts changes from zero to
+positive ammunition on the same combat counter across consecutive movement
+observations. A unit can contribute again after running out.
+
+For an attacking side that committed no forces, `noAssaultTargets` means
+the engine gave it no targets. `declinedAttacks` means a target appeared
+in the options. The latter does not establish that a joint order could
+be paid. `siteOnlyHolds` counts holds with at least one battery whose
+side could target only facilities. An attack on a nearby road or railway
+can be legal even when it would harm the player's own supply line.
 
 Use a private scratch directory outside the checkout for checkpoints. They
 contain both armies' orders. The runner replaces `rotation.json` every three
@@ -107,3 +139,12 @@ or a legal end of segment. An empty list does not establish why movement
 is unavailable. Sealed decisions report the acting side's options only.
 Resuming counts from the loaded decision through the next stage boundary
 as one stage, with a fresh ledger and no inferred seed.
+
+For a matched comparison use a trusted earlier copy of `land-orders.js`.
+The runner loads this script as code, reads the same save twice and reports
+both cumulative ledgers. Use a snapshot from the same engine build.
+
+```powershell
+git show a4f08ef:land-orders.js | Set-Content -Encoding utf8 ../checks/before.js
+node test-computer-play.mjs --compare ../checks/before.js ../checks/stall-axis.json 2
+```
