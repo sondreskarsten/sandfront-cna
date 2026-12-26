@@ -596,11 +596,20 @@
     const e = engine, v = view, actor = v?.to_act;
     if (!(e instanceof LocalEngine) || !v || !actor || v.over || curtain || deploying ||
         busy || (automatic && !paused) || chapter >= 0 || custom.length || stopping || flying || march || tow) return;
+    // A forced retreat can offer a real alternative to moving. Only report
+    // damage that the engine explicitly says this side would have to absorb.
+    const retreat = v.pending && "forced-retreat" in v.pending ? v.pending["forced-retreat"] : null;
+    const due = retreat && passPreview && "ok" in passPreview
+      ? passPreview.ok.find(event => typeof event === "object" && "losses-due" in event)
+      : null;
+    const stand = due && typeof due === "object" && "losses-due" in due && due["losses-due"].side === actor
+      ? due["losses-due"].points : undefined;
     const move = purpose && from && onMap && ticked.length ? {
       purpose, from, pieces: ticked.map(id => label(v.pieces[id]).short),
       assault: purpose === "move" && assault, stops: railStops.length,
       fuel: v.combined ? "stack and local stocks" : fuelFrom
         ? sourceLabel(v, fuelFrom, id => label(v.pieces[id]).short) : "nearest supply in range",
+      retreat: retreat ? { distance: retreat.hexes, stand } : undefined,
       targets: reaches, refusal: reach.illegal?.reason,
     } : null;
     if (!move && !v.support) return;

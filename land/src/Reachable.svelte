@@ -34,6 +34,15 @@
   /** Plain hexes first, so a flagged hex's outline is not overdrawn by a plain neighbour's stroke. */
   const flagged = (r: Reach) => r.dp > 0 || r.ends_in_zoc || r.may_be_interrupted || r.short > 0;
   const ordered = $derived([...reaches].sort((a, b) => Number(flagged(a)) - Number(flagged(b))));
+  // The terrain edition keeps the cells themselves as hit targets and
+  // quotes just the current route. It has a touch/keyboard route list.
+  const quiet = typeof window !== "undefined" && !!window.sandfrontOrders;
+  const labels = $derived.by(() => {
+    if (!quiet) return reaches;
+    const r = hovered ? index.get(hovered) : null;
+    return r ? [r] : [];
+  });
+  const low = $derived(quiet ? ordered.reduce((n, r) => flagged(r) ? n : Math.min(n, r.cp), Infinity) : Infinity);
   const hoverPath = $derived(hovered ? (index.get(hovered)?.path ?? null) : null);
 
   function line(path: HexId[]): string {
@@ -43,11 +52,12 @@
 </script>
 
 {#if part === "fill"}
-  <g class="reachable" data-testid="reachable" data-count={reaches.length}>
+  <g class="reachable" class:quiet data-testid="reachable" data-count={reaches.length}>
     {#each ordered as r (r.hex)}
       <polygon
         class="reach"
         class:dp={r.dp > 0}
+        class:low={quiet && !flagged(r) && r.cp === low}
         class:zoc={r.ends_in_zoc}
         class:maybe={r.may_be_interrupted}
         class:short={r.short > 0}
@@ -61,10 +71,16 @@
   </g>
 {:else}
   <g class="reach-labels">
-    {#each reaches as r (r.hex)}
+    {#each labels as r (r.hex)}
       {@const [cx, cy] = centre(r.hex)}
       {@const text = `${cpLabel(r.cp)}${r.dp > 0 ? ` +${r.dp}` : ""}${r.short > 0 ? ` −${r.short}h` : ""}`}
-      {#if occupied.has(r.hex)}
+      {#if quiet}
+        {@const quote = cpLabel(r.cp) + " CP · " + (r.fuel ?? 0) + " fuel" + (r.dp ? " · +" + r.dp + " DP" : "")}
+        <g class="quote" data-testid="route-quote" transform="translate({cx} {cy - 14})">
+          <rect x={-quote.length * 1.49 - 3} y="-5" width={quote.length * 2.98 + 6} height="10" rx="2" />
+          <text x="0" y="1.8">{quote}</text>
+        </g>
+      {:else if occupied.has(r.hex)}
         <!-- A pill on the top-right corner of the counter, the count badge's opposite. -->
         <g class="pill" class:dp={r.dp > 0} transform="translate({cx + COUNTER * 0.5} {cy - COUNTER * 0.5})">
           <rect x={-text.length * 2 - 2} y={-4} width={text.length * 4 + 4} height={8} rx={4} />
@@ -115,6 +131,33 @@
     stroke-width: 1.4;
     stroke-dasharray: 4 2;
   }
+  .quiet .reach {
+    fill: #087f74;
+    fill-opacity: .38;
+    stroke: #144740;
+    stroke-width: .65;
+  }
+  .quiet .reach.low {
+    fill: #1cd5aa;
+    stroke: #a9fff0;
+    stroke-width: 1.4;
+  }
+  .quiet .reach:is(.dp,.maybe) {
+    fill: #9a4e29;
+    fill-opacity: .16;
+    stroke: #873b29;
+    stroke-width: .8;
+    stroke-opacity: .72;
+  }
+  .quiet .reach:is(.zoc,.short) {
+    fill: #d68005;
+    fill-opacity: .34;
+    stroke: #7c3800;
+    stroke-width: 1.45;
+  }
+  .quote { pointer-events: none; }
+  .quote rect { fill: #0c2c3b; stroke: #ffdf96; stroke-width: .55; }
+  .quote text { font: 600 5px Plex,sans-serif; text-anchor: middle; fill: #fff4d9; }
   .cp {
     font: 700 6.5px system-ui, sans-serif;
     fill: #0b3d38;

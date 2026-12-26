@@ -66,9 +66,23 @@
     lost = (offer?.options ?? []).map((o) => offer?.usual?.find((u) => u.piece === o.piece && u.weapon === o.weapon && u.rate === o.rate)?.points ?? 0);
   });
   const absorbed = $derived((offer?.options ?? []).reduce((n, o, i) => n + o.rate * (lost[i] ?? 0), 0));
-  const overdrawn = $derived(
-    Object.entries(offer?.limits ?? {}).some(([id, most]) => (offer?.options ?? []).reduce((n, o, i) => n + (o.piece === id ? (lost[i] ?? 0) : 0), 0) > most),
-  );
+  const removed = $derived(lost.reduce((n, points) => n + (points ?? 0), 0));
+  const lossError = $derived.by(() => {
+    if (!offer?.options) return "";
+    const options = offer.options;
+    if (options.some((o,i) => !Number.isInteger(lost[i]) || lost[i] < 0 || lost[i] > o.points))
+      return "Use whole points between zero and the available strength.";
+    for (const [piece, limit] of Object.entries(offer.limits ?? {})) {
+      const n = options.reduce((sum, o, i) => sum + (o.piece === piece ? lost[i] : 0), 0);
+      if (n > limit) return `${name(piece)} can lose at most ${limit} in total.`;
+    }
+    if (offer.halftracks) {
+      const [limit, indices] = offer.halftracks;
+      if (indices.reduce((sum,i) => sum + lost[i], 0) > limit)
+        return `At most ${limit} halftrack points can be removed here.`;
+    }
+    return "";
+  });
   /** The strength told of each unit a patrol asks about, and of a dummy tank formation under a borrowed name. */
   let told: Record<PieceId, number> = $state({});
   let alias: PieceId = $state("");
@@ -160,18 +174,37 @@
       <p class="buttons"><button type="button" data-order="spread-harbour-damage" disabled={laid !== d.points} onclick={() => onorder({ "spread-harbour-damage": { hits: spread() } })}>Lay {laid} of {d.points}</button></p>
     {:else if "losses" in pending}
       {@const d = pending.losses.ask}
-      <p>Remove TOE points that absorb at least {d.needed} (14.43, 15.83).</p>
+      <p>Absorb at least <strong>{d.needed} damage</strong>. Choose how many strength points each unit loses.</p>
       {#if d.options}
-        <ul class="pieces">
+        <ul class="pieces loss-list">
           {#each d.options as o, i (i)}
+            {@const qty = lost[i] ?? 0}
             <li data-unit={o.piece}>
-              <label><input type="number" min="0" max={o.points} value={lost[i] ?? 0} onchange={(e) => (lost = lost.with(i, Number(e.currentTarget.value)))} /> {o.weapon ?? "TOE"} of {name(o.piece)}, {o.points} left, each absorbs {o.rate}</label>
+              <label>
+                <span><strong>{name(o.piece)}</strong>{o.weapon ? " · "+o.weapon : ""}
+                  <small>{o.points} available · {o.rate} damage per point</small>
+                </span>
+                <input type="number" inputmode="numeric" aria-label={"Remove points from "+name(o.piece)+(o.weapon ? " · "+o.weapon : "")}
+                  min="0" max={o.points} bind:value={lost[i]} />
+              </label>
+              {#if Number.isInteger(qty) && qty > 0 && qty <= o.points}
+                <small class="loss-calc">{o.points - qty} left · {qty} × {o.rate} absorbs {qty * o.rate}</small>
+              {/if}
             </li>
           {/each}
         </ul>
-        <p class="buttons">
-          <button type="button" data-order="take-losses" disabled={absorbed < d.needed || overdrawn} onclick={() => onorder({ "take-losses": { losses: d.options!.map((o, i) => ({ ...o, points: lost[i] ?? 0 })).filter((o) => o.points > 0) } })}>Absorb {absorbed} of {d.needed}</button>
-          <button type="button" data-order="pass" onclick={() => onorder("pass")}>Leave it to the engine</button>
+        <div class="loss-tally" role="status" data-testid="loss-tally">
+          {#if lossError}<strong>{lossError}</strong>
+          {:else}
+            <strong>{removed} strength lost · {absorbed} damage absorbed</strong>
+            {#if absorbed < d.needed}<small>Absorb {d.needed - absorbed} more to confirm.</small>
+            {:else if absorbed > d.needed}<small>{absorbed - d.needed} above the target. Only whole points can be removed.</small>
+            {:else}<small>Exactly covers the damage.</small>{/if}
+          {/if}
+        </div>
+        <p class="buttons loss-buttons">
+          <button type="button" data-order="take-losses" disabled={absorbed < d.needed || !!lossError} onclick={() => onorder({ "take-losses": { losses: d.options!.map((o, i) => ({ ...o, points: lost[i] ?? 0 })).filter((o) => o.points > 0) } })}>Confirm losses</button>
+          <button type="button" data-order="pass" onclick={() => onorder("pass")}>Use default losses</button>
         </p>
       {/if}
     {:else if "patrol-report" in pending}
@@ -233,6 +266,15 @@
   li {
     padding: 0.1rem 0;
   }
+  .loss-list li { padding: 6px 0; border-top: 1px solid #c9b78d; }
+  .loss-list label { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .loss-list input { font: inherit; width: 54px; min-height: 44px; box-sizing: border-box; padding: 5px; }
+  .loss-list small, .loss-tally small { display: block; font-size: 13px; }
+  .loss-calc { color: #075046; font-weight: 600; }
+  .loss-tally { background: #e7dfc1; color: #102f39; padding: 8px; margin-bottom: 8px; border-left: 3px solid #29695d; }
+  .loss-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
+  .loss-buttons button { min-height: 44px; }
+  .loss-buttons button:disabled { opacity: .55; cursor: default; }
   .hexes label {
     font-variant-numeric: tabular-nums;
   }

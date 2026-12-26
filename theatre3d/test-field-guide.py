@@ -17,6 +17,15 @@ def inspect(browser, saves):
     page.set_default_timeout(90000)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
+    # Count clears of the actual terrain canvas. A price change is SVG only.
+    page.add_init_script('''{
+        const proto=WebGL2RenderingContext.prototype,clear=proto.clear;
+        window.terrainClears=0;
+        proto.clear=function(...args){
+          if(this.canvas.classList?.contains('sf3-surface'))window.terrainClears++;
+          return clear.apply(this,args);
+        }
+    }''')
     page.goto((ROOT / 'Sandfront-3D.html').as_uri())
     test = page.get_by_test_id
     answer = test('sf3-answer')
@@ -68,6 +77,21 @@ def inspect(browser, saves):
           return r.left<0||r.right>innerWidth||!el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
         }).map(el=>el.dataset.testid||el.title)""")
         assert not blocked, (width,blocked)
+        if width == 1280:
+            expect(page.locator('polygon.reach')).to_have_count(462)
+            expect(page.locator('.reach-labels .cp')).to_have_count(0)
+            expect(page.locator('polygon.reach.low[data-hex=C3822]')).to_have_count(1)
+            # Bug Bug is visible beside the coastal road at this size.
+            dest=page.locator('.base .hexes [data-hex=C3926]')
+            before=saved()
+            calls=page.evaluate('window.terrainClears')
+            dest.hover(force=True)
+            expect(test('route-quote')).to_contain_text('5 CP')
+            snap('hover-quote')
+            page.mouse.move(5,5)
+            expect(test('route-quote')).to_have_count(0)
+            print('Terrain clears over pointer entry and exit',page.evaluate('window.terrainClears')-calls,flush=True)
+            assert saved()==before
         if width < 800:
             test('sf3-view').click()
             expect(test('sf3-grid')).to_be_visible()
@@ -80,7 +104,18 @@ def inspect(browser, saves):
     expect(test('sf3-choice')).to_be_visible()
     test('sf3-choice').select_option('C3926')
     expect(test('sf3-confirm')).to_be_enabled(timeout=30000)
+    expect(page.locator('#sf3-draft')).to_contain_text('Standing costs 3 damage')
+    expect(test('sf3-compare')).to_contain_text('save 4 CP')
     snap('retreat-route')
+    test('sf3-compare').click()
+    expect(test('sf3-choice')).to_have_value('C3822')
+    expect(test('sf3-compare')).to_contain_text('C3926')
+    snap('retreat-short')
+    test('sf3-choice').select_option('C3821')
+    expect(page.locator('#sf3-draft')).to_contain_text('Enemy control')
+    test('sf3-choice').select_option('C1624')
+    expect(page.locator('#sf3-draft')).to_contain_text('25 DP')
+    snap('retreat-risk')
     test('sf3-cancel').click()
     assert saved() == before
     jump(pending)
@@ -90,7 +125,27 @@ def inspect(browser, saves):
     expect(answer).to_contain_text('absorb 3',timeout=30000)
     expect(test('sf3-retreat-cost')).to_have_count(0)
     jump(pending)
+    expect(test('loss-tally')).to_contain_text('2 strength lost · 4 damage absorbed')
     snap('stand-loss')
+    before=saved()
+    inputs=pending.locator('.loss-list input')
+    accept=pending.locator('[data-order=take-losses]')
+    inputs.first.fill('1')
+    expect(accept).to_be_disabled()
+    expect(test('loss-tally')).to_contain_text('Absorb 1 more')
+    inputs.last.fill('1')
+    expect(test('loss-tally')).to_contain_text('Exactly covers')
+    assert saved()==before
+    snap('exact-loss')
+    accept.click()
+    expect(test('loss-tally')).to_have_count(0)
+    assert saved()!=before
+    load('forced-retreat','C3922')
+    test('sf3-plan').click()
+    test('sf3-choice').select_option('C3822')
+    test('sf3-confirm').click()
+    expect(test('sf3-confirm')).to_be_hidden()
+    expect(test('log')).to_contain_text('C3822')
     load('patrol-loss','C3721','C3721')
     snap('patrol-loss')
     jump(pending)

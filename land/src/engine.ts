@@ -21,6 +21,7 @@ export interface MapOrders {
   hex: HexId | null;
   support: View["support"];
   move: {purpose: Purpose; from: HexId; pieces: string[]; assault: boolean; fuel: string;
+    retreat?: { distance: number; stand?: number };
     stops: number; targets: import("./types").Reach[]; refusal?: string} | null;
   locate: (hex: HexId) => void;
   pin: (hex: HexId | null) => void;

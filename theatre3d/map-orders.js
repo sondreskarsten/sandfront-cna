@@ -18,16 +18,26 @@ function references(command){
   return [...new Set(ids.filter(facts))]
 }
 
+function caution(r){
+  if(r.short)return 'Stops short'
+  if(r.ends_in_zoc)return 'Enemy control'
+  if(r.dp)return 'Cohesion cost'
+  if(r.may_be_interrupted)return 'May stop early'
+  return ''
+}
+
 function choices({support,move}){
-  if(move)return [...move.targets].sort((a,b)=>a.cp-b.cp||a.hex.localeCompare(b.hex))
-    .map(r=>({id:r.hex,sites:[r.hex],title:place(r.hex)+' · '+cost(r),route:r}))
+  if(move)return [...move.targets].sort((a,b)=>a.cp-b.cp||a.path.length-b.path.length||a.hex.localeCompare(b.hex))
+    .map(r=>({id:r.hex,sites:[r.hex],section:caution(r)||'No listed warnings',title:place(r.hex)+' · '+cost(r),route:r}))
   return support.commands.map(c=>({...c,sites:references(c)}))
 }
 
 function routeDetail(m,r){
   const notes=[]
+  if(m.retreat&&!r.short)notes.push('Meets the '+m.retreat.distance+'-hex order.'+
+    (m.retreat.stand!==undefined?' Standing costs '+m.retreat.stand+' damage.':''))
   if(r.fuel)notes.push('Fuel from '+m.fuel+'.')
-  if(r.dp)notes.push('DP can lower cohesion.')
+  if(r.dp)notes.push('Up to '+r.dp+' DP can lower cohesion.')
   if(r.ends_in_zoc)notes.push('Enemy control stops the move here.')
   if(r.may_be_interrupted)notes.push('A reaction or hidden zone may stop you early.')
   if(r.short)notes.push(r.short+(r.short===1?' hex':' hexes')+' short. Lose 10% of raw points per missing hex.')
@@ -58,16 +68,18 @@ export function mapOrders(board,svg,refresh){
       <div role="status" aria-live="polite" aria-atomic="true">
         <b></b><p data-detail></p><p data-warning></p>
       </div>
+      <button type="button" data-testid="sf3-compare" hidden></button>
       <footer><button type="button" data-testid="sf3-all">All orders</button><button type="button" data-testid="sf3-confirm" disabled>Confirm</button></footer>
     </section>`
   board.append(root)
   const q=s=>root.querySelector(s)
-  const [start,cancel,all,confirm]=root.querySelectorAll('button')
+  const [start,cancel,compare,all,confirm]=root.querySelectorAll('button')
   const panel=q('section'),select=q('select'),hint=q('[data-hint]'),detail=q('[data-detail]'),warning=q('[data-warning]')
   const ns='http://www.w3.org/2000/svg',marks=document.createElementNS(ns,'g')
   marks.setAttribute('aria-hidden','true')
   marks.setAttribute('class','sf3-orders-marks')
   svg.append(marks)
+  let alternate=null,low=null
   let rows=[],bySite=new Map(),draft=null,active=false,sending=false
   function outline(h,chosen){
     const shape=document.createElementNS(ns,'polygon')
@@ -84,13 +96,29 @@ export function mapOrders(board,svg,refresh){
   }
   function reset(){
     draft=null
+    compare.hidden=true
+    alternate=null
+    compare.textContent=''
     confirm.disabled=true
     confirm.textContent=offer?.move?'Confirm '+verb(offer.move).toLowerCase():'Confirm order'
     q('b').textContent=detail.textContent=warning.textContent=''
   }
   async function choose(row,locate=false){
+    const previous=draft?.row
     reset()
     mark(row)
+    if(offer.move){
+      hint.hidden=!!row
+      alternate=row===low?previous:low
+      if(alternate&&alternate!==row){
+        compare.hidden=false
+        const route=alternate.route
+        const saving=row?row.route.cp-route.cp:0
+        compare.textContent=(alternate===low?'Low cost':'Back to')+' · '+alternate.id+' · '+route.cp+' CP'+
+          (saving>0?' · save '+saving+' CP':'')
+        compare.title=alternate===low?'Lowest CP among routes without a listed warning':'Preview the previous destination again'
+      }
+    }
     if(!row)return
     select.value=row.id
     if(locate&&row.sites.length===1)offer.locate(row.sites[0])
@@ -118,7 +146,9 @@ export function mapOrders(board,svg,refresh){
   function list(site){
     const m=offer.move,items=site?bySite.get(site):rows
     all.hidden=!site||items.length===rows.length
-    hint.textContent=m?'Pick a shaded hex or a destination below. CP is the movement cost.'
+    hint.hidden=false
+    hint.textContent=m?(m.retreat?'Retreat '+m.retreat.distance+(m.retreat.distance===1?' hex. ':' hexes. '):'')+
+      (low?'Teal has no listed warnings. Dashed edges flag risks.':'Pick a destination to check the cost and risks.')
       :site?'Orders at or referring to '+place(site)+'.'
         :bySite.size?'Tap a gold outline or choose an order from any site.':'These orders have no single map site.'
     const title=m?'Choose destination':'Choose order'
@@ -185,6 +215,7 @@ export function mapOrders(board,svg,refresh){
     if(active)setOpen(false)
     root.hidden=!offer
     rows=offer?choices(offer):[]
+    low=offer?.move?rows.find(row=>!caution(row.route)):null
     bySite=new Map()
     for(const row of rows)for(const h of row.sites){
       if(!bySite.has(h))bySite.set(h,[])
@@ -211,6 +242,10 @@ export function mapOrders(board,svg,refresh){
   document.addEventListener('keydown',escape,true)
   start.onclick=()=>setOpen(true)
   cancel.onclick=dismiss
+  compare.onclick=()=>{
+    if(alternate&&!sending)choose(alternate,true)
+    if(compare.hidden)select.focus({preventScroll:true})
+  }
   select.onchange=()=>choose(rows.find(row=>row.id===select.value),true)
   all.onclick=()=>{list(null);select.focus({preventScroll:true})}
   confirm.onclick=async()=>{
