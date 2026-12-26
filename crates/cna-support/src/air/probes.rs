@@ -124,7 +124,7 @@ fn ramcke_bombing_target_follows_the_battalion_after_reassignment() {
             "id": id, "parent": parent, "nation": "de", "side": "axis",
             "kind": "combat", "unit_type": "artillery", "toe": 1, "location": {"hex": H}
         }}));
-        assert_eq!(combat::target_class(v.piece(id).unwrap()), class, "{id}");
+        assert_eq!(target_class(v.piece(id).unwrap()), class, "{id}");
     }
 }
 
