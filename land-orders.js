@@ -334,16 +334,17 @@
       const scored=h=>nearest(h,!march && !targets.length ? goals : targets);
       // Measure the force that will actually move with a headquarters. Use
       // only the acting side's view, including its own readiness report.
-      const strength=new Map(), defenders=new Map(), shortages=new Map();
+      const strength=new Map(), defenders=new Map(), shortages=new Map(), empty=new Map();
       const depots=(v.field?.markers||[]).filter(m=>m.dump && m.water && m.stores);
       if(march) for(const q of mine){
         if(q.kind!=='combat' || !q.toe) continue;
         let p=q;
         while(p.attached_to && v.pieces[p.attached_to]) p=v.pieces[p.attached_to];
-        if(!strength.has(p.id) && goals.includes(at(p))) defenders.set(at(p),(defenders.get(at(p))||0)+1);
+        if(!strength.has(p.id) && q.unit_type!=='Infantry guard') defenders.set(at(p),(defenders.get(at(p))||0)+1);
         strength.set(p.id,(strength.get(p.id)||0)+(q.toe||0));
         const u=v.field?.units?.[q.id];
         if(u?.dry || u?.short) shortages.set(p.id,(shortages.get(p.id)||0)+q.toe);
+        if(u?.ammo===0) empty.set(p.id,(empty.get(p.id)||0)+q.toe);
       }
       const fronts=new Map();
       function contact(h){
@@ -364,11 +365,17 @@
             return {p,h,cost,due};
           }
           const troops=strength.get(p.id)||0;
-          const hold=!due && (!troops || d<=1 || defenders.get(h)===1);
+          // A silent front can still be in contact. Rotate an empty
+          // formation out only if another combat formation covers the line.
+          const covered=defenders.get(h)>1;
+          const rearm=!due && troops && empty.get(p.id)===troops &&
+            !v.field.markers.some(m=>m.hex===h && m.ammo) && (covered || d>1 && !goals.includes(h));
+          const hold=!due && (!troops || p.unit_type==='Infantry guard' ||
+            d<=1 && !rearm || goals.includes(h) && !covered);
           const short=(shortages.get(p.id)||0)/Math.max(1,troops);
           const size=Math.min(5,Math.sqrt(troops));
-          const cost=(due?-100:0)+d+Math.min(15,scored(h))*0.55+short*8-size;
-          return {p,h,cost,due,hold,short};
+          const cost=(due?-100:rearm?-12:0)+d+Math.min(15,scored(h))*0.55+short*8-size;
+          return {p,h,cost,due,hold,short,rearm};
         }).sort((a,b)=>Number(!!a.hold)-Number(!!b.hold) || a.cost-b.cost);
       // Rotate the tail of a stalled column. The same immobile front units
       // must not consume the entire reachability budget on every stage.
@@ -382,7 +389,7 @@
       let asked=0, offered=0, checks=0;
       const origins=new Set();
       let alternative;
-      for(const {p,h,due,hold,short} of available){
+      for(const {p,h,due,hold,short,rearm} of available){
         if((origins.has(h)&&!excess) || (withdraw && contact(h)>2)) continue;
         origins.add(h);
         if(offered>=2 || (march && checks>=6)) break;
@@ -396,8 +403,9 @@
         const ranked=[], alone=react && p.kind==='ground-support' && !mine.some(x=>x.kind==='combat' && at(x)===h);
         // An exhausted formation away from contact can approach a depot.
         // Require visible stocks for the next issue.
-        const relief=short>=0.5 && !due && !hold ?
-          depots.filter(m=>m.water>=strength.get(p.id) && m.stores>=strength.get(p.id) && contact(m.hex)>1).map(m=>m.hex) : [];
+        const relief=(short>=0.5 || rearm) && !due && !hold ?
+          depots.filter(m=>m.water>=strength.get(p.id) && m.stores>=strength.get(p.id) &&
+            (!rearm || m.ammo>=strength.get(p.id)) && contact(m.hex)>1).map(m=>m.hex) : [];
         for(const r of options){
           if(!r.path.length || r.hex===h) continue;
           if(friendly.has(r.hex) && !excess && !(due && rear.includes(r.hex)) && !(march && contact(r.hex)===1) && !relief.includes(r.hex)) continue;
@@ -412,7 +420,8 @@
           // cheaper approach when it does the same job. Avoid moving back
           // and forth between empty objectives after taking one.
           const rating=relief.length ?
-            (nearest(h,relief)-nearest(r.hex,relief))*2-(near===1?10:0)-r.dp*3-r.cp/10 :
+            (nearest(h,relief)-nearest(r.hex,relief))*2+(relief.includes(r.hex)&&!relief.includes(h)?6:0)-
+              (near===1?10:0)-r.dp*3-r.cp/10 :
             withdraw || alone ? near*2-r.dp-r.cp/10 : !march ?
             progress*2+closing*0.65+(goals.includes(r.hex)?7:0)+(near===1?1:0)-r.dp*3-r.cp/12-(r.may_be_interrupted?1:0) :
             progress*1.5+closing*1.6+(capture?9:0)+(engage?8:0)+(cross?6:0)-
@@ -420,19 +429,19 @@
           ranked.push({r,rating});
         }
         ranked.sort((a,b)=>b.rating-a.rating);
-        if(march && !due && (hold || !(ranked[0]?.rating>0))){
+        if(march && !due && (hold || rearm && !relief.length || !(ranked[0]?.rating>0))){
           origins.delete(h);
           if(ranked.length && !alternative) alternative={p,h,ids,ranked,asked};
           continue;
         }
-        if(offer(p,h,ids,ranked,asked,alone)) offered++;
+        if(offer(p,h,ids,ranked,asked,alone,false,rearm)) offered++;
         else if(march) origins.delete(h);
       }
       if(!offered && alternative){
         const {p,h,ids,ranked,asked}=alternative;
         offer(p,h,ids,ranked,asked,false,true);
       }
-      function offer(p,h,ids,ranked,asked,alone,hold=false){
+      function offer(p,h,ids,ranked,asked,alone,hold=false,rearm=false){
         let shown=0;
         for(const {r,rating} of excess?ranked:ranked.slice(0,4)){
           const order={[purpose]:{pieces:ids,path:r.path}};
@@ -441,7 +450,7 @@
           if(purpose==='move' && !fits(order,r.hex)) continue;
           const desc=name(p.id)+' '+h+' → '+r.hex+' '+r.cp+' CP'+(r.dp?' +'+r.dp+' DP':'')+
             (r.fuel?' '+r.fuel+' fuel':'')+(r.ends_in_zoc?' ZOC':'')+(r.may_be_interrupted?' interruptible':'');
-          const advance=!hold && (purpose==='move' || rail) && rating>0 && (contact(h)>1 || leaving[p.id]);
+          const advance=!hold && (purpose==='move' || rail) && rating>0 && (rearm || contact(h)>1 || leaving[p.id]);
           add(purpose+'-'+asked+'-'+r.hex,desc,order,alone ? 5 : advance ? 4+rating/100 : -2);
           if(++shown===(march?2:3)) break;
         }

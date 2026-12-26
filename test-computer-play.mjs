@@ -1,18 +1,81 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {join} from 'node:path'
 import {Game,LandOrders} from './land-runtime.mjs'
+
+// Inspect only the acting player's options. An empty overlay alone cannot
+// distinguish fuel shortage, terrain, existing contact or loss of mobility.
+function inspect(game,v){
+  const side=v.to_act, before=game.save(), checked=new Set()
+  const observed=new Proxy(game,{get(target,key){
+    if(key==='reachable') return (a,ids,why)=>{
+      if(why==='move') for(const id of JSON.parse(ids)) checked.add(id)
+      return target.reachable(a,ids,why)
+    }
+    const x=target[key]
+    return typeof x==='function'?x.bind(target):x
+  }})
+  const choices=LandOrders.candidates(observed,v)
+  const facts={side,turn:v.clock.game_turn,stage:v.clock.stage,pick:choices[0]?.id}
+  if(v.pending?.sealed){
+    const step=v.pending.sealed.step
+    const options=JSON.parse(game.sealedOptions(side)).ok[step]
+    const rows=options.firers||options.units||[]
+    const targets=rows.filter(r=>r.targets?.length||r.close_assault_targets?.length||r.anti_armour_targets?.length)
+    Object.assign(facts,{step,phasing:options.phasing,rows:rows.length,targets:targets.length,
+      usable:targets.filter(r=>!r.ammo_short&&r.points&&
+        (r.targets?.length || r.close_assault_targets?.length && r.close_max || r.anti_armour_targets?.length && r.anti_max)).length})
+  }else if(v.support){
+    const cmd=v.support.commands
+    Object.assign(facts,{phase:v.support.phase,commands:cmd.length,positive:cmd.filter(x=>x.priority>0).length,
+      deliveries:cmd.filter(x=>x.id.startsWith('run-')).length})
+  }else if(!v.pending && v.clock.segment==='movement'){
+    const own=Object.values(v.pieces).filter(p=>p.side===side && p.location?.hex)
+    const formations=new Set(own.map(p=>p.attached_to))
+    const pool=own.filter(p=>!p.attached_to && !p.garrison_of && !v.moved.includes(p.id) &&
+      (p.kind==='combat' || p.kind==='hq' && formations.has(p.id)))
+    const outcome={pool:pool.length,probed:checked.size,withRoutes:0,unprobedWithRoutes:0,
+      accepted:0,offeredZoc:0,paidRoutes:0,empty:0,refused:{}}
+    for(const p of pool){
+      const res=JSON.parse(game.reachable(side,JSON.stringify([p.id]),'move'))
+      if(res.illegal){
+        const reason=res.illegal.case||res.illegal.rule||'other'
+        outcome.refused[reason]=(outcome.refused[reason]||0)+1
+        continue
+      }
+      const paths=res.ok.filter(x=>x.path.length && x.hex!==p.location.hex)
+      if(!paths.length){outcome.empty++;continue}
+      outcome.withRoutes++
+      if(!checked.has(p.id)) outcome.unprobedWithRoutes++
+      const contact=paths.find(x=>x.ends_in_zoc)
+      if(contact) outcome.offeredZoc++
+      if(paths.some(x=>x.fuel)) outcome.paidRoutes++
+      const trial=game.fork()
+      try{
+        const order={move:{pieces:[p.id],path:(contact||paths[0]).path}}
+        if(JSON.parse(trial.apply(side,JSON.stringify(order))).ok) outcome.accepted++
+      }finally{trial.free()}
+    }
+    Object.assign(facts,outcome)
+  }
+  assert.ok(game.save()===before,'Opportunity inspection mutated the position')
+  return facts
+}
 
 // Exercise the first ranked order, including sealed responses and logistics.
 // Count actual movement events, since a move can stop short of its destination.
-function play(slug,stages,seed){
-  const game=Game.combinedGame(slug,BigInt(seed))
+function play(slug,stages,seed,dir,resume){
+  const game=resume?Game.load(readFileSync(resume,'utf8')):Game.combinedGame(slug,BigInt(seed))
+  if(dir) mkdirSync(dir,{recursive:true})
   const counts=()=>({moves:0,steps:0,cp:0,fuel:0,crossings:0,assaults:0,batteries:0,
     supply:0,convoy:0,purchases:0,deliveries:0,returns:0,raiders:0,decoys:0,raids:0})
   const totals={axis:counts(),cw:counts()}, opening={}, seen=new Set()
   const readiness={}
   let decisions=0, completed=0
   try{
-    let v=LandOrders.deploy(game).view
+    let v=resume?JSON.parse(game.view()):LandOrders.deploy(game).view
+    slug=v.scenario
     while(!v.over && completed<stages){
       const side=v.to_act, stats=totals[side], stamp=v.clock.game_turn+'.'+v.clock.stage
       const at=slug+' '+stamp+' '+side+' '+(v.support?.phase||v.clock.segment||v.clock.phase)
@@ -34,6 +97,10 @@ function play(slug,stages,seed){
         }finally{copy.free()}
       }
       const {order}=pick
+      if(dir && !v.support && !v.pending && v.clock.segment==='movement' &&
+        !v.moved?.length && (order==='pass'||order==='end-segment')){
+        writeFileSync(join(dir,'stall-'+side+'.json'),game.save())
+      }
       if(!v.support && !v.pending && v.clock.segment==='movement' && v.field && readiness[side]?.stage!==stamp){
         const formed=Object.values(v.pieces).filter(p=>p.side===side && p.kind==='combat' && p.location?.hex && p.toe)
         const loads=formed.map(p=>v.field.units[p.id]).filter(Boolean)
@@ -68,6 +135,7 @@ function play(slug,stages,seed){
       v=JSON.parse(game.view())
       if(stamp!==v.clock.game_turn+'.'+v.clock.stage || v.over){
         completed++
+        if(dir && completed%3===0) writeFileSync(join(dir,'rotation.json'),game.save())
         if(completed===1) Object.assign(opening,structuredClone(totals))
         console.log(JSON.stringify({slug,seed,completed,decisions,totals,readiness,score:v.over?.points}))
       }
@@ -77,10 +145,20 @@ function play(slug,stages,seed){
   }finally{game.free()}
 }
 
-const [scenario,stages='1',seed='7']=process.argv.slice(2)
-if(scenario){
+const [scenario,...args]=process.argv.slice(2)
+if(scenario==='--inspect'){
+  for(const file of args){
+    const g=Game.load(readFileSync(file,'utf8'))
+    try{console.log(JSON.stringify(inspect(g,JSON.parse(g.view()))))}finally{g.free()}
+  }
+}else if(scenario==='--resume'){
+  const [file,stages='1',directory]=args
+  assert.ok(file && Number.isSafeInteger(+stages) && +stages>0,'Expected a save path and positive stage count')
+  play(null,+stages,null,directory,file)
+}else if(scenario){
+  const [stages='1',seed='7',directory]=args
   assert.ok(Number.isSafeInteger(+stages) && +stages>0,'Expected a positive stage count')
-  play(scenario,+stages,seed)
+  play(scenario,+stages,seed,directory)
 }else{
   test('Both sides manoeuvre, pay for movement and attack in the opening at El Alamein',()=>{
     const {opening}=play('the-last-chance',1,'7')
