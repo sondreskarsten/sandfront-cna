@@ -162,4 +162,27 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn six_rows_as_the_scan_of_19_31_and_19_32_prints_them() {
+        let t = Organisation::load().unwrap();
+        let slots = |n, p: &str| -> Vec<(u32, String)> {
+            t.row(n, p, 30)
+                .unwrap()
+                .components
+                .iter()
+                .map(|c| (c.count, c.unit.clone().unwrap_or_else(|| c.any_of.join("|"))))
+                .collect()
+        };
+        let has = |n, p: &str, count, unit: &str| {
+            assert!(slots(n, p).contains(&(count, unit.to_string())), "{p}: {unit}")
+        };
+        has(Nation::Cw, "infantry-division", 1, "light-aa-unit");
+        has(Nation::It, "armoured-division", 1, "tank-regiment");
+        has(Nation::It, "armoured-division", 1, "infantry-regiment");
+        has(Nation::It, "armoured-division", 1, "armoured-car-battalion");
+        has(Nation::It, "motorised-infantry-division", 1, "artillery-battalion");
+        has(Nation::It, "semi-motorised-infantry-division", 1, "anti-tank-battalion|anti-tank-company");
+        has(Nation::It, "sahara-detachment", 1, "artillery-regiment");
+    }
 }
