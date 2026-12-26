@@ -386,6 +386,13 @@
           available.splice(4,tail.length,...tail.slice(offset),...tail.slice(0,offset));
         }
       }
+      // If the near column is immobilised, give one rested reserve a
+      // chance before spending the remaining probes on the same front.
+      if(march && available.length>4 && !available[4].due && available.slice(0,4).every(q=>q.short || q.hold)){
+        const fresh=available.slice(4).filter(q=>!q.hold && !q.short && !q.rearm && !v.field?.pins?.includes(q.p.id));
+        const reserve=fresh.find(q=>q.p.kind==='hq') || fresh[0];
+        if(reserve) available.splice(4,0,...available.splice(available.indexOf(reserve),1));
+      }
       let asked=0, offered=0, checks=0;
       const origins=new Set();
       let alternative;
