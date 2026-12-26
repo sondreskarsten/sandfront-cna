@@ -1,4 +1,6 @@
 import {drawKit} from './unit-icons.js'
+import {takeFieldFlags} from './field-overlay.js'
+import './field-guide.js'
 import locations from '../vendor/cna/data/map/places.json'
 
 // The order of the public place labels is independent of the order of battle.
@@ -246,7 +248,7 @@ export function fieldBanners(c,units,project,{figures,perspective,width,height,l
   const occupied=[...serviceBounds],garrison=new Set(units.map(u=>u.hex))
   // Support marks sit on the interactive SVG above this canvas. Their
   // projected bounds include the current pitch and the symbol's CSS scale.
-  for(const el of board.querySelectorAll('.sf3-services,.sf3-pins button,.sf3-tools,.sf3-supply,.sf3-roster,[data-reopen],.sf3-focus,.inset,.locator,.sf3-facts,form.controls,.key,.overlays g[transform] > circle[r="5.1"]')){
+  for(const el of board.querySelectorAll('.sf3-services,.sf3-pins button,.sf3-tools,.sf3-orders > *,.sf3-supply,.sf3-roster,[data-reopen],.sf3-focus,.inset,.locator,.sf3-facts,form.controls,.key,.overlays g[transform] > circle[r="5.1"]')){
     const box=el.getBoundingClientRect()
     // A symbol behind the perspective camera can project across the
     // horizon. It cannot cover the board or suppress foreground labels.
@@ -281,6 +283,24 @@ export function fieldBanners(c,units,project,{figures,perspective,width,height,l
     occupied.push({l:x-a,t,r:x+a,b:y+b})
     label.paint(x,y)
     return true
+  }
+  // A decision takes priority over regiment and town names. Let the
+  // existing collision checks move those names away from the answer.
+  for(const {p,label,custody} of takeFieldFlags(c)){
+    const {x,y,topRadius}=p
+    if(x<0||x>width||y<0||y>height)continue
+    c.font='700 12px Plex'
+    const w=c.measureText(label).width+16
+    const fill=custody?'#233442':'#ffda59',ink=custody?'#ffedc3':edge
+    const flag={w,h:22,paint(cx,cy){
+      const sign=cy<y?1:-1
+      c.beginPath();c.roundRect(cx-w/2,cy-10,w,20,4)
+      c.fillStyle=fill;c.strokeStyle=ink;c.lineWidth=1.6;c.fill();c.stroke()
+      c.beginPath();c.moveTo(cx-5,cy+sign*9);c.lineTo(cx,cy+sign*15);c.lineTo(cx+5,cy+sign*9)
+      c.stroke();c.fill();c.fillStyle=ink;c.fillText(label,cx,cy+.4)
+    }}
+    const lift=Math.max(22,topRadius+15)
+    if(!place(flag,x,y-lift))place(flag,x,y+lift)
   }
   for(const u of [...units].sort((a,b)=>Number(b.selected)-Number(a.selected))){
     const p=project(u.hex)

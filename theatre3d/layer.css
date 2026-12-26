@@ -38,10 +38,22 @@
 .sf3-active .map:not(.tint) polygon.hex:not(:hover){stroke-opacity:.68}
 .sf3-active .map .hexnum{fill:#f9e4ba;stroke:#42351fbd}
 .sf3-active .map .hex:hover{stroke:#ffedb6;stroke-width:.68;fill-opacity:.14}
-@media(max-width:900px){.sf3-active .sf3-tools button span{display:none}}
-@media(max-width:445px){
-  .sf3-active .sf3-tools [data-testid=sf3-inspect]{position:absolute;left:calc(100% + 7px);top:43px;background:#182b26f5;border:1px solid #a29268;white-space:nowrap}
+/* The board can be narrower than its window when the side panel opens. */
+.sf3-tools:not(.sf3-compact) .sf3-views{display:contents}
+#app .sf3-tools.sf3-compact{padding:3px;flex-wrap:nowrap}
+#app .sf3-tools.sf3-compact:has(.sf3-views:not([hidden])){z-index:6}
+#app .sf3-compact button[data-testid]{white-space:nowrap;min-height:38px;justify-content:center}
+#app .sf3-compact button:focus-visible{outline:2px solid #fff1b4;outline-offset:-2px}
+#app .sf3-compact [data-testid=sf3-view]::after{content:"▾"}
+#app .sf3-compact [data-testid=sf3-view][aria-expanded=true]::after{content:"▴"}
+#app .sf3-compact .sf3-views:not([hidden]){
+  display:grid;grid-template-columns:repeat(2,1fr);position:absolute;top:calc(100% + 5px);left:0;
+  width:min(276px,calc(100vw - 24px));padding:5px;gap:3px;border-radius:4px;
+  border:1px solid #d5b16c;box-shadow:var(--sf-frame);background:var(--sf-enamel)
 }
+#app .sf3-compact .sf3-views button{border:1px solid #967c4a8a}
+#app .sf3-compact .sf3-views [data-testid=sf3-tilt]::before{content:'Angle'}
+#app .sf3-compact .sf3-views [data-testid=sf3-key]{grid-column:1/-1}
 @media(max-width:355px){
   .sf3-active .sf3-tools button[data-testid]{padding:3px 4px;font-size:12px;gap:2px}
   .sf3-active .sf3-tools button[data-testid=terrain-3d] svg{display:none}
@@ -62,4 +74,3 @@
 @media(max-width:620px){.sf3-active:has(.inset.expanded) .sf3-facts:not([hidden]){display:none}}
 .sf3-sides{display:none;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;transform-origin:50% 50%;transform-box:border-box}
 .sf3-tools [data-testid=sf3-hex]{color:#ffd984}
-@media(max-width:540px){.sf3-tools [data-testid=sf3-hex]{position:absolute;top:43px;left:62px;background:#182b26f5;border:1px solid #a29268}}
