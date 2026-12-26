@@ -75,11 +75,9 @@
       {@const [cx, cy] = centre(r.hex)}
       {@const text = `${cpLabel(r.cp)}${r.dp > 0 ? ` +${r.dp}` : ""}${r.short > 0 ? ` −${r.short}h` : ""}`}
       {#if quiet}
-        {@const quote = cpLabel(r.cp) + " CP · " + (r.fuel ?? 0) + " fuel" + (r.dp ? " · +" + r.dp + " DP" : "")}
-        <g class="quote" data-testid="route-quote" transform="translate({cx} {cy - 14})">
-          <rect x={-quote.length * 1.49 - 3} y="-5" width={quote.length * 2.98 + 6} height="10" rx="2" />
-          <text x="0" y="1.8">{quote}</text>
-        </g>
+        <!-- The optional terrain layer projects just this point. The price
+             stays upright even when the map is tilted or zoomed out. -->
+        <circle class="quote" data-route={r.hex} {cx} {cy} r=".1" opacity="0" pointer-events="none" />
       {:else if occupied.has(r.hex)}
         <!-- A pill on the top-right corner of the counter, the count badge's opposite. -->
         <g class="pill" class:dp={r.dp > 0} transform="translate({cx + COUNTER * 0.5} {cy - COUNTER * 0.5})">
@@ -155,9 +153,6 @@
     stroke: #7c3800;
     stroke-width: 1.45;
   }
-  .quote { pointer-events: none; }
-  .quote rect { fill: #0c2c3b; stroke: #ffdf96; stroke-width: .55; }
-  .quote text { font: 600 5px Plex,sans-serif; text-anchor: middle; fill: #fff4d9; }
   .cp {
     font: 700 6.5px system-ui, sans-serif;
     fill: #0b3d38;

@@ -75,7 +75,15 @@
   background:#10393e;font-weight:500;padding:4px 6px
 }
 #app .sf3-expanded .sf3-planning .map .reachable{opacity:1}
-#app .sf3-planning .map .quote{display:none}
+#app .sf3-route-price{
+  position:absolute;pointer-events:none;z-index:1;max-width:210px;
+  transform:translate(-50%,calc(-100% - 20px));padding:5px 8px;box-sizing:border-box;
+  color:#fff8dd;background:#092636;border:1px solid #9bf0d6;border-radius:4px;
+  text-align:center;font:600 14px/1.25 Plex,sans-serif;box-shadow:0 2px 6px #06142199
+}
+#app .sf3-route-price.warning{color:#ffdfa3;border-color:#ffbf60}
+#app .sf3-route-price.below{transform:translate(-50%,20px)}
+#app .sf3-orders section:has([data-hint][hidden]) select{margin-top:6px}
 #app .sf3-orders section:has([data-testid=sf3-compare]:not([hidden])) b{margin-top:5px}
 @media(max-width:760px) and (max-height:820px){
   #app .sf3-orders section:has([data-testid=sf3-compare]:not([hidden])) [role=status] b{display:none}

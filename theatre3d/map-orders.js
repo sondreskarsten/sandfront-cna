@@ -79,19 +79,49 @@ export function mapOrders(board,svg,refresh){
   marks.setAttribute('aria-hidden','true')
   marks.setAttribute('class','sf3-orders-marks')
   svg.append(marks)
+  // Price a single hovered hex in screen space. Read the projected anchor
+  // once per frame, with no unit scan or world render on pointer movement.
+  const price=document.createElement('span')
+  price.className='sf3-route-price'
+  price.dataset.testid='route-quote'
+  price.setAttribute('aria-hidden','true')
+  const overlays=svg.querySelector('.overlays')
+  let priceFrame=0
+  function placePrice(){
+    priceFrame=0
+    const anchor=overlays.querySelector('.quote[data-route]')
+    const route=anchor&&bySite.get(anchor.dataset.route)?.[0]?.route
+    if(!route||draft||!anchor.getClientRects().length){price.remove();return}
+    const box=board.getBoundingClientRect(),at=anchor.getBoundingClientRect()
+    const x=at.left-box.left,y=at.top-box.top
+    if(x<0||x>box.width||y<0||y>box.height){price.remove();return}
+    const risk=caution(route)
+    const label=cost(route)+(risk&&risk!=='Cohesion cost'?' · '+risk:'')
+    if(price.textContent!==label)price.textContent=label
+    price.classList.toggle('warning',!!risk)
+    price.classList.toggle('below',y<152)
+    price.style.left=Math.max(117,Math.min(box.width-117,x))+'px'
+    price.style.top=y+'px'
+    if(!price.isConnected)board.append(price)
+  }
+  function quote(){
+    if(!offer?.move||draft){price.remove();return}
+    if(!priceFrame)priceFrame=requestAnimationFrame(placePrice)
+  }
   let alternate=null,low=null
   let rows=[],bySite=new Map(),draft=null,active=false,sending=false
-  function outline(h,chosen){
+  const selection=document.createElementNS(ns,'g')
+  function outline(h,target){
     const shape=document.createElementNS(ns,'polygon')
     shape.setAttribute('points',polygonPoints(h))
     shape.dataset.site=h
-    if(chosen)shape.classList.add('chosen')
-    marks.append(shape)
+    if(target===selection)shape.classList.add('chosen')
+    target.append(shape)
   }
   function mark(row){
-    marks.replaceChildren()
-    if(!offer.move)for(const h of bySite.keys())outline(h,false)
-    for(const h of row?.sites||[])outline(h,true)
+    selection.replaceChildren()
+    for(const h of row?.sites||[])outline(h,selection)
+    price.remove()
     offer.pin(row?.route?.hex??null)
   }
   function reset(){
@@ -148,7 +178,7 @@ export function mapOrders(board,svg,refresh){
     all.hidden=!site||items.length===rows.length
     hint.hidden=false
     hint.textContent=m?(m.retreat?'Retreat '+m.retreat.distance+(m.retreat.distance===1?' hex. ':' hexes. '):'')+
-      (low?'Teal has no listed warnings. Dashed edges flag risks.':'Pick a destination to check the cost and risks.')
+      (low?'Teal has no listed warnings. Check amber or dashed edges before moving.':'Pick a destination to check the cost and risks.')
       :site?'Orders at or referring to '+place(site)+'.'
         :bySite.size?'Tap a gold outline or choose an order from any site.':'These orders have no single map site.'
     const title=m?'Choose destination':'Choose order'
@@ -195,6 +225,11 @@ export function mapOrders(board,svg,refresh){
     start.setAttribute('aria-expanded',String(open))
     panel.hidden=!open
     if(open){
+      // The offer is immutable until invalidation. Draw its sites once and
+      // replace only the selected outline while browsing support orders.
+      const sites=document.createDocumentFragment()
+      if(!offer.move)for(const h of bySite.keys())outline(h,sites)
+      marks.append(sites,selection)
       q('small').textContent=offer.side+' · '+(offer.move?offer.move.from:offer.support.title)
       const m=offer.move
       q('strong').textContent=m?verb(m)+' · '+(m.pieces.length===1?m.pieces[0]:count(m.pieces.length,'piece')):'Preview order'
@@ -202,6 +237,7 @@ export function mapOrders(board,svg,refresh){
       ;(select.disabled||select.hidden?cancel:select).focus({preventScroll:true})
     }else{
       offer?.pin(null)
+      selection.replaceChildren()
       marks.replaceChildren()
       select.replaceChildren()
       q('small').textContent=q('strong').textContent=hint.textContent=''
@@ -211,6 +247,7 @@ export function mapOrders(board,svg,refresh){
   }
   function update(){
     sending=false
+    price.remove()
     cancel.disabled=all.disabled=false
     if(active)setOpen(false)
     root.hidden=!offer
@@ -265,10 +302,13 @@ export function mapOrders(board,svg,refresh){
   update()
   return {
     get active(){return active},
+    quote,
     close(){
       layer=null
       if(active)setOpen(false)
       document.removeEventListener('keydown',escape,true)
+      cancelAnimationFrame(priceFrame)
+      price.remove()
       marks.remove()
       root.remove()
     }

@@ -109,10 +109,46 @@ def exercise(browser, width, height, support):
     print('PASS',width,'support assignment' if support else 'move, fuel and reaction',flush=True)
 
 
+def support_sites(browser):
+    """Real multi-site offers keep the unselected markers while changing focus."""
+    page = browser.new_page(offline=True, viewport=dict(width=1280, height=720))
+    page.set_default_timeout(60000)
+    page.on('pageerror',lambda error: errors.append(str(error)))
+    page.goto((ROOT/'Sandfront-3D.html').as_uri())
+    test = page.get_by_test_id
+    for save, choice, site, quoted in [
+        ('service-assigned', 'sector.D3714', 'D3714', 'enemy units'),
+        ('service-cargo', 'sail-A-C4321', 'C4321', '113 CP'),
+    ]:
+        page.get_by_label('Load a save').set_input_files(ROOT/'theatre3d'/(save+'.json'))
+        # The previous board stays mounted while the selected file loads.
+        page.locator(f'[data-campaign="{choice}"]').first.wait_for(state='attached')
+        page.locator('.sf3-active').wait_for()
+        expect(test('sf3-plan')).to_be_visible()
+        test('sf3-plan').click()
+        before = page.evaluate("localStorage.getItem('cna:autosave')")
+        assert before
+        marker = page.locator(f'.sf3-orders-marks > polygon[data-site="{site}"]').element_handle()
+        test('sf3-choice').select_option(choice)
+        expect(test('sf3-confirm')).to_be_enabled()
+        expect(page.locator('#sf3-draft')).to_contain_text(quoted)
+        expect(page.locator(f'.sf3-orders-marks .chosen[data-site="{site}"]')).to_have_count(1)
+        assert marker.evaluate('el=>el.isConnected'), 'The base markers should be drawn once per draft'
+        if OUT:
+            page.wait_for_timeout(480)
+            page.screenshot(path=str(OUT/(save+'.png')))
+        test('sf3-cancel').click()
+        expect(page.locator('.sf3-orders-marks polygon')).to_have_count(0)
+        assert page.evaluate("localStorage.getItem('cna:autosave')")==before
+        print('PASS support preview',save,choice,flush=True)
+    page.close()
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel='chrome',headless=True,args=ARGS)
     for width,height in [(320,680),(390,844),(1340,800)]:
         for support in (False,True):
             exercise(browser,width,height,support)
+    support_sites(browser)
     browser.close()
 assert not errors, errors

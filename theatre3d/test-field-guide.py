@@ -87,6 +87,7 @@ def inspect(browser, saves):
             calls=page.evaluate('window.terrainClears')
             dest.hover(force=True)
             expect(test('route-quote')).to_contain_text('5 CP')
+            assert test('route-quote').bounding_box()['height'] >= 24
             snap('hover-quote')
             page.mouse.move(5,5)
             expect(test('route-quote')).to_have_count(0)
@@ -125,7 +126,7 @@ def inspect(browser, saves):
     expect(answer).to_contain_text('absorb 3',timeout=30000)
     expect(test('sf3-retreat-cost')).to_have_count(0)
     jump(pending)
-    expect(test('loss-tally')).to_contain_text('2 strength lost · 4 damage absorbed')
+    expect(test('loss-tally')).to_contain_text('Remove 2 strength · absorb 4 damage')
     snap('stand-loss')
     before=saved()
     inputs=pending.locator('.loss-list input')

@@ -182,13 +182,13 @@
             <li data-unit={o.piece}>
               <label>
                 <span><strong>{name(o.piece)}</strong>{o.weapon ? " · "+o.weapon : ""}
-                  <small>{o.points} available · {o.rate} damage per point</small>
+                  <span class="loss-note">{o.points} available · {o.rate} damage per point</span>
                 </span>
                 <input type="number" inputmode="numeric" aria-label={"Remove points from "+name(o.piece)+(o.weapon ? " · "+o.weapon : "")}
                   min="0" max={o.points} bind:value={lost[i]} />
               </label>
               {#if Number.isInteger(qty) && qty > 0 && qty <= o.points}
-                <small class="loss-calc">{o.points - qty} left · {qty} × {o.rate} absorbs {qty * o.rate}</small>
+                <span class="loss-note loss-calc">{o.points - qty} left · {qty} × {o.rate} absorbs {qty * o.rate}</span>
               {/if}
             </li>
           {/each}
@@ -196,10 +196,10 @@
         <div class="loss-tally" role="status" data-testid="loss-tally">
           {#if lossError}<strong>{lossError}</strong>
           {:else}
-            <strong>{removed} strength lost · {absorbed} damage absorbed</strong>
-            {#if absorbed < d.needed}<small>Absorb {d.needed - absorbed} more to confirm.</small>
-            {:else if absorbed > d.needed}<small>{absorbed - d.needed} above the target. Only whole points can be removed.</small>
-            {:else}<small>Exactly covers the damage.</small>{/if}
+            <strong>Remove {removed} strength · absorb {absorbed} damage</strong>
+            {#if absorbed < d.needed}<span class="loss-note">Absorb {d.needed - absorbed} more to confirm.</span>
+            {:else if absorbed > d.needed}<span class="loss-note">{absorbed - d.needed} above the target. Only whole points can be removed.</span>
+            {:else}<span class="loss-note">Exactly covers the damage.</span>{/if}
           {/if}
         </div>
         <p class="buttons loss-buttons">
@@ -269,11 +269,11 @@
   .loss-list li { padding: 6px 0; border-top: 1px solid #c9b78d; }
   .loss-list label { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
   .loss-list input { font: inherit; width: 54px; min-height: 44px; box-sizing: border-box; padding: 5px; }
-  .loss-list small, .loss-tally small { display: block; font-size: 13px; }
+  .loss-note { display: block; font-size: 13px; line-height: 1.4; }
   .loss-calc { color: #075046; font-weight: 600; }
   .loss-tally { background: #e7dfc1; color: #102f39; padding: 8px; margin-bottom: 8px; border-left: 3px solid #29695d; }
   .loss-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
-  .loss-buttons button { min-height: 44px; }
+  :global(#app) .loss-buttons button { min-height: 44px; }
   .loss-buttons button:disabled { opacity: .55; cursor: default; }
   .hexes label {
     font-variant-numeric: tabular-nums;
