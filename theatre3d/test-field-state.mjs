@@ -53,14 +53,19 @@ try{
   // Zones take the colour of the army that exerts them; a key names the army affected.
   const zoned=readField({...view,zoc:{C1111:true},campaign_zoc:{axis:['C2020','C2021'],cw:['C2021','C2022']}})
   assert.deepEqual([...zoned.zoc],[['C2020','cw'],['C2021','both'],['C2022','axis']])
-  // What waits for an answer comes from the pending decision and the assaults to resolve.
-  const waiting=readField({...view,assaults_to_resolve:['C3030'],pending:{'forced-retreat':{side:'cw',pieces:[],hexes:3,from:['C3131']}}})
-  assert.deepEqual(waiting.pending,[{hex:'C3030',kind:'assault'},{hex:'C3131',kind:'retreat',hexes:3}])
-  // Only the acting side's wrecks, prisoners as the view gives them, and the kind of a cut.
-  const works=readField({...view,to_act:'axis',destroyed_tanks:{C3232:[{side:'cw',points:1},{side:'axis',points:2}],C3233:[{side:'cw',points:1}]},prisoners:{cw:{C3234:59}},field:{markers:[],damage:[{hex:'C3235',rail:true},{hex:'C3236',road:true},{hex:'C3237',work:true}]}})
+  // The order takes priority over queued assaults. Never put the answer
+  // on a pursuer when the ordered pieces have no visible position.
+  const queued={pieces:{},to_act:'cw',assaults_to_resolve:['C3030']}
+  const waiting=readField({...queued,pending:{'forced-retreat':{side:'cw',pieces:[],hexes:3,from:['C3131']}}})
+  assert.deepEqual(waiting.pending,[])
+  assert.equal(waiting.decision.kind,'forced-retreat')
+  assert.deepEqual(readField(queued).pending.map(m=>m.hex),['C3030'])
+  // Only the acting side's wrecks, prisoners and guards, and the kind of a cut.
+  const works=readField({...view,to_act:'axis',destroyed_tanks:{C3232:[{side:'cw',points:1},{side:'axis',points:2}],C3233:[{side:'cw',points:1}]},prisoners:{axis:{C3234:59},cw:{C3234:7}},guards:{cw:{C3234:2}},field:{markers:[],damage:[{hex:'C3235',rail:true},{hex:'C3236',road:true},{hex:'C3237',work:true}]}})
   assert.equal(works.hexes.get('C3232').wrecks,1)
   assert.equal(works.hexes.get('C3233'),undefined)
   assert.equal(works.hexes.get('C3234').prisoners,59)
+  assert.equal(works.hexes.get('C3234').guards,undefined)
   assert.deepEqual(['C3235','C3236','C3237'].map(h=>works.hexes.get(h).cut),['rail','road','work'])
 
   readField(view)

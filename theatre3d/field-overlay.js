@@ -6,6 +6,47 @@ import {journeys,plate} from './journeys.js'
 // wait for a decision and a still record of the orders given. Nothing here animates and nothing accepts a pointer.
 const side={axis:'#c9582f',cw:'#2f7fc2'},gold='#ffda59',dark='#1d1712'
 
+// Place the flag itself in the banner pass, before the unit and town names.
+// Only the ground layer runs this pass. Consume its anchors once so that a
+// service view, a camera change or a handover cannot reuse them.
+const anchors=new WeakMap()
+export function takeFieldFlags(c){
+  const flags=anchors.get(c)||[]
+  anchors.delete(c)
+  return flags
+}
+function decisionFlags(c,project){
+  const flags=[]
+  for(const wait of field.pending){
+    const p=project(wait.hex)
+    if(!p)continue
+    const {x,y}=p,rx=Math.max(10,p.r*.74),ry=Math.max(7,p.topRadius*.78)
+    // Opposing brackets still locate the exact stack if there is no
+    // room for text. They leave the miniature and counter unobstructed.
+    c.beginPath()
+    for(const sign of [-1,1]){
+      c.moveTo(x+sign*rx*.73,y-ry*.49)
+      c.lineTo(x+sign*rx,y)
+      c.lineTo(x+sign*rx*.73,y+ry*.49)
+    }
+    c.lineWidth=5;c.strokeStyle=dark;c.stroke()
+    c.lineWidth=2.6;c.strokeStyle=gold;c.stroke()
+    flags.push({p,label:wait.label})
+  }
+  const waits=flags.length
+  if(!field.decision)for(const [hex,cell] of field.hexes){
+    if(!cell.prisoners&&!cell.guards)continue
+    const p=project(hex)
+    if(!p||p.r<29)continue
+    const parts=[]
+    if(cell.prisoners)parts.push(cell.prisoners+' POW')
+    if(cell.guards)parts.push(cell.guards+(cell.guards===1?' guard':' guards'))
+    flags.push({p,label:parts.join(' · '),custody:true})
+  }
+  anchors.set(c,flags)
+  return waits
+}
+
 // A still record of the orders given, drawn from the events the page's log
 // prints. The latest order is drawn in full strength and the earlier orders
 // of the same operations stage, by either side, fainter. The stage before is
@@ -257,7 +298,7 @@ function drawJourneys(c,cells,point){
 }
 export function fieldOverlay(c,cells,project,point,{showFront,showTransit,width,height}){
   c.save();c.textAlign='center';c.textBaseline='middle';c.lineJoin=c.lineCap='round'
-  let zones=0,lines=0,marks=0,waits=0
+  let zones=0,lines=0,marks=0
   const under=showTransit?drawJourneys(c,cells,point):{links:0,plates:0,pipes:0}
   if(showFront){
     for(const [hex,by] of field.zoc){
@@ -275,20 +316,6 @@ export function fieldOverlay(c,cells,project,point,{showFront,showTransit,width,
     }
     c.lineWidth=6;c.strokeStyle=dark+'a0';c.stroke()
     c.lineWidth=3;c.strokeStyle='#fff2d1';c.setLineDash([9,6]);c.stroke();c.setLineDash([])
-  }
-  // A gold plate names the answer a hex waits for. The supply seal keeps "!".
-  const ask={assault:'Assault',retreat:'Retreat',zone:'Zone?',react:'React'}
-  for(const wait of field.pending){
-    const p=project(wait.hex)
-    if(!p)continue
-    const text=ask[wait.kind]+(wait.hexes?' '+wait.hexes:''),y=p.y-p.topRadius*1.05
-    c.font='800 12px Plex'
-    const w=c.measureText(text).width+14
-    c.beginPath();c.moveTo(p.x-w/2,y-10);c.lineTo(p.x+w/2,y-10);c.lineTo(p.x+w/2,y+8);c.lineTo(p.x+6,y+8)
-    c.lineTo(p.x,y+15);c.lineTo(p.x-6,y+8);c.lineTo(p.x-w/2,y+8);c.closePath()
-    c.fillStyle=gold;c.strokeStyle=dark;c.lineWidth=2;c.fill();c.stroke()
-    c.fillStyle=dark;c.fillText(text,p.x,y-.5)
-    waits++
   }
   const fresh=record.now.length||record.run.length
   const layers=fresh?[[record.run,.45],[record.now,1]]:[[record.last,.6]]
@@ -336,6 +363,7 @@ export function fieldOverlay(c,cells,project,point,{showFront,showTransit,width,
    }
   }
   c.globalAlpha=1
+  const waits=decisionFlags(c,project)
   c.restore()
   return {zones,lines,marks,waits,under,record:record.last.length+record.run.length+record.now.length}
 }

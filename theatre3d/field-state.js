@@ -26,13 +26,14 @@ const empty=()=>({pieces:[],fort:0,mine:null,wrecks:0,broken:0,repair:null,proje
 const other=side=>side==='axis'?'cw':'axis'
 // Aircraft on a field in three sizes, never a count.
 export function airBand(n){return !n?0:n<10?1:n<40?2:3}
-export let field={rev:0,hexes:new Map(),zoc:new Map(),weather:null,side:null,stage:null,pending:[],ids:new Set()}
+export let field={rev:0,hexes:new Map(),zoc:new Map(),weather:null,side:null,stage:null,pending:[],ids:new Set(),decision:null}
 export function readField(view){
   const hexes=new Map(),at=hex=>{
     if(!hexes.has(hex))hexes.set(hex,empty())
     return hexes.get(hex)
   }
   const next={rev:field.rev+1,hexes,zoc:new Map(),weather:view?.weather??null,side:view?.to_act??null,stage:view?.clock?view.clock.game_turn+':'+view.clock.stage:null,pending:[],ids:new Set(Object.keys(view?.pieces||{}))}
+  next.decision=null
   if(!view?.pieces){field=next;return field}
   const pinned=new Set(view.combat?.pinned||[])
   for(const p of Object.values(view.pieces)){
@@ -50,7 +51,12 @@ export function readField(view){
     const own=list.filter(w=>w.side===view.to_act).length
     if(own)at(hex).wrecks=own
   }
-  for(const held of Object.values(view.prisoners||{}))for(const [hex,n] of Object.entries(held||{}))if(n>0)at(hex).prisoners+=n
+  // Even a local hot-seat view can contain both captors' totals. Only
+  // put the acting commander's pens and escorts on the ground.
+  if(next.side&&!view.over){
+    for(const [hex,n] of Object.entries(view.prisoners?.[next.side]||{}))if(n>0)at(hex).prisoners=n
+    for(const [hex,n] of Object.entries(view.guards?.[next.side]||{}))if(n>0)at(hex).guards=n
+  }
   for(const [hex,list] of Object.entries(view.broken_down||{}))at(hex).broken=list.length
   for(const hex of Object.keys(view.projects||{}))at(hex).project=true
   const sites=view.repair_sites?.[view.to_act]||{}
@@ -68,21 +74,53 @@ export function readField(view){
     const by=other(affected)
     next.zoc.set(hex,next.zoc.has(hex)&&next.zoc.get(hex)!==by?'both':by)
   }
-  // Hexes that wait for an answer, each with the kind of answer.
-  for(const hex of view.assaults_to_resolve||[])next.pending.push({hex,kind:'assault'})
-  const [kind,wait]=Object.entries(view.pending||{})[0]||[]
-  if(kind==='forced-retreat')for(const hex of wait.from||[])next.pending.push({hex,kind:'retreat',hexes:wait.hexes})
-  else if(kind==='declare-zoc')for(const hex of wait.hexes||[])next.pending.push({hex,kind:'zone'})
-  else if(kind==='reaction'){
-    const seen=new Set()
-    for(const id of wait.eligible||[]){
-      const hex=view.pieces[id]?.location?.hex
-      if(hex&&!seen.has(hex)){seen.add(hex);next.pending.push({hex,kind:'react'})}
-    }
-  }
+  if(next.side&&!view.over&&!view.support)next.decision=orders(view,next.pending)
   for(const cell of hexes.values())summarise(cell)
   field=next
   return field
+}
+// Each interrupt takes precedence over queued assaults. Keep one mark
+// per visible hex. A box, ship's port or sealed response is not a hex.
+function orders(view,marks){
+  const [kind,q]=Object.entries(view.pending||{})[0]||[]
+  const mark=(hexes,label,type=kind)=>{for(const hex of new Set(hexes))if(hex)marks.push({hex,kind:type,label})}
+  const positions=ids=>(ids||[]).map(id=>view.pieces[id]?.location?.hex)
+  if(!kind){
+    mark(view.assaults_to_resolve,'Resolve assault','assault')
+    if(marks.length)return {kind:'assault',label:'Resolve assault'}
+    if(view.patrol_options?.length){
+      mark(view.patrol_options.map(o=>o.hex),'Patrol source','patrol')
+      return {kind:'patrol',label:'Choose patrol units'}
+    }
+    return null
+  }
+  if((q.ask?.side??q.side??q.waiting?.[0])!==view.to_act)return null
+  const action=label=>({kind,label})
+  switch(kind){
+    case 'set-up':return action('Deploy units')
+    case 'sealed':return action('Review sealed orders')
+    case 'retreat-before-assault':return action('Choose a stack or pass')
+    case 'forced-retreat':{
+      // "from" lists the hexes that forced the retreat, often repeated
+      // for every attacker. The stack itself stands with its pieces.
+      mark(positions(q.pieces),'Retreat '+q.hexes)
+      const cost={'assault-result':'10% of raw points per hex short',withheld:'10% of raw points per hex short',
+        'must-attack':'Full retreat required','rommel-alone':'Reach safety or face capture'}[q.reason]
+      return action(cost?'Retreat · '+cost:'Review retreat')
+    }
+    case 'declare-zoc':mark(q.hexes,'Declare zone');return action('Choose control zones')
+    case 'reaction':mark(positions(q.eligible),'React');return action('Choose units or pass')
+    case 'losses':
+      mark(positions(q.ask.options?.map(o=>o.piece)),'Assign losses')
+      return action('Choose losses · absorb '+q.ask.needed)
+    case 'patrol-report':mark([q.report?.target],'Answer patrol');return action('Choose what to report')
+    case 'patrol-loss':mark([q.report?.target],'Patrol loss');return action('Choose the unit to lose strength')
+    case 'fleet-strike':return action('Strike the fleet or wait')
+    case 'harbour-damage':
+      mark(positions(Object.keys(view.harbour?.guns||{})),'Assign hits')
+      return action('Alexandria · assign '+q.points+' damage')
+    default:return null
+  }
 }
 function summarise(cell){
   const list=cell.pieces

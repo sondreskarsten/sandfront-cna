@@ -1,0 +1,98 @@
+// Real decisions, using the walkthrough and a fixed Combined battle.
+// The optional directory receives disposable inputs for the browser test.
+import assert from 'node:assert/strict'
+import {readFileSync,writeFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {Game,LandOrders} from '../land-runtime.mjs'
+import {readField} from './field-state.js'
+
+const load=name=>JSON.parse(readFileSync(new URL(name,import.meta.url)))
+const read=g=>JSON.parse(g.view())
+function issue(g,player,order){
+  const result=JSON.parse(g.apply(player,JSON.stringify(order)))
+  assert.ok(result.ok,JSON.stringify({order,illegal:result.illegal}))
+  return result.ok
+}
+const observed=new Set()
+function inspect(g,kind,hexes,file=kind){
+  const before=g.save(),v=read(g),state=readField(v)
+  assert.equal(state.decision?.kind??null,kind,file)
+  if(hexes)assert.deepEqual(state.pending.map(m=>m.hex),hexes,file)
+  assert.equal(g.save(),before,'Reading the field cannot issue orders')
+  const reopen=Game.load(before)
+  try{
+    const after=readField(read(reopen))
+    assert.deepEqual(after.pending,state.pending)
+    assert.deepEqual(after.decision,state.decision)
+  }finally{reopen.free()}
+  const out=process.env.SANDFRONT_FIELD_SAVES
+  if(out)writeFileSync(join(out,file+'.json'),before)
+  observed.add(file)
+  return state
+}
+const s=load('../land/fixtures/graziani-victory.json')
+const land=Game.newGame(s.scenario,BigInt(s.seed))
+try{
+  for(let i=0;i<=175;i++){
+    const {player,order}=s.orders[i]
+    if(i===0)inspect(land,'set-up',[])
+    if(i===59)inspect(land,'fleet-strike',[])
+    // The actual ships name a port, without a specific hex.
+    if(i===60)inspect(land,'harbour-damage',[])
+    if(i===63)inspect(land,'reaction',['C3922'])
+    if(i===66)inspect(land,'sealed',[])
+    if(i===70)inspect(land,'retreat-before-assault',[])
+    if(i===73)inspect(land,'assault',['C3922'])
+    if(i===77||i===78){
+      const hex=i===77?'C4021':'C4120'
+      const state=inspect(land,null,[],i===77?'escort':'marched')
+      assert.equal(state.hexes.get(hex).prisoners,12)
+      assert.equal(state.hexes.get(hex).guards,3)
+    }
+    if(i===99)inspect(land,'declare-zoc',['C3721'])
+    if(i===93||i===175){
+      const [piece,target,kind]=i===93?['unit:cw:11-hus','C3019','patrol-report']:['unit:it:aresca-1st-regt-hq','C3721','patrol-loss']
+      const options=inspect(land,'patrol',null,'sources-'+i)
+      assert.ok(options.pending.some(m=>m.hex===read(land).pieces[piece].location.hex))
+      const fork=land.fork()
+      try{
+        issue(fork,player,{patrol:{sources:[[piece,1]],target}})
+        const state=inspect(fork,kind,[target])
+        assert.notEqual(state.side,player,'The owner of the target answers the patrol')
+        assert.equal(readField({...read(fork),to_act:player}).decision,null)
+        assert.deepEqual(readField(null).pending,[])
+      }finally{fork.free()}
+    }
+    issue(land,player,order)
+  }
+}finally{land.free()}
+
+// Seed 23 forces a Commonwealth retreat from C3922. The 19 entries in
+// "from" are the attackers in two neighbouring hexes, not destinations.
+const battle=Game.combinedGame(s.scenario,23n)
+try{
+  LandOrders.deploy(battle)
+  for(const [i,order] of load('./test-field-battle.json').entries()){
+    const view=read(battle)
+    if(i===41)inspect(battle,'losses',['C3922'])
+    if(i===43){
+      const state=inspect(battle,'forced-retreat',['C3922'])
+      assert.deepEqual([...new Set(view.pending['forced-retreat'].from)],['C3921','C4021'])
+      assert.equal(state.pending[0].label,'Retreat 1')
+      assert.match(state.decision.label,/10%/)
+      assert.equal(state.hexes.get('C3921')?.prisoners??0,0,'Other captor remains private')
+      const fork=battle.fork()
+      try{
+        issue(fork,state.side,'pass')
+        const loss=inspect(fork,'losses',['C3922'],'stand')
+        assert.match(loss.decision.label,/absorb 3/)
+        issue(fork,loss.side,{'take-losses':{losses:read(fork).pending.losses.ask.usual}})
+        assert.equal(readField(read(fork)).decision,null)
+      }finally{fork.free()}
+    }
+    issue(battle,view.to_act,order)
+  }
+  assert.ok(observed.has('stand'))
+  assert.ok(!readField(read(battle)).pending.some(m=>m.kind==='forced-retreat'))
+}finally{battle.free()}
+console.log('Played and reopened',observed.size,'positions including all 11 interrupt kinds')
