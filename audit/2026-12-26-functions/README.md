@@ -45,3 +45,10 @@ Run [the paired checks](../../tests/rules-parity.mjs) against the [R oracle](../
 * Check maximum and starting level at five ports per R scenario. Compare all 24 off-map origin and convoy lane combinations including an unreachable origin. Compare the minimum shipping forecast and the lane calendar across 111 turns with the starting Bizerta gate held closed. This checks the forecast under opening conditions. It does not play those turns or exercise later capture and damage.
 
 [Three corrections for commanders](reference.md) cover instructor strength, reconnaissance timing and the June weather transition.
+
+## Decision boundaries
+
+* Training compares 24 two-unit positions. The native study order accepts a full-morale infantry battalion at two of six points, rejects one of six, rejects the wrong type and refuses a second order in the same stage. The R test calls instructors() on matched unit data. It does not test the native training sequence against a complete R campaign.
+* For a synthetic German armoured car with code ff, both implementations permit an otherwise eligible upgrade from turn 39. They disagree for a synthetic car given code gg. The pool implementation identifies gg as an engineer. No real German reconnaissance counter with that code was established. The check records this difference and does not change the roster.
+* The **data** status compares all 111 R seasons with corrected game bands and the explicit winter extension in weather.rs. It does not execute WASM weather rolls.
+* Land Game forks at the first organisation step check that an Italian placement fails, three Commonwealth dummy placements succeed, the same hex and a fourth placement fail, and the following player receives no Commonwealth dummy list. The R legality helper is evaluated with ten stores to isolate identity and count constraints. This Land Game branch cannot verify a Combined stores payment.
