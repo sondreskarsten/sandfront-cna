@@ -1,15 +1,21 @@
 # R oracle for the paired WASM checks. Send only numeric/identifier results.
 source("audit/2026-12-26-functions/load.R")
 r <- load_rules(commandArgs(TRUE)[1])
+set.seed(7)
 listed <- r$scenario_list()
+# Starts in group 2 use a random March issue for German pilots.
+# Compare all permitted 2d6 outcomes instead of equating unrelated RNGs.
+german_pilots <- lapply(2:12,function(roll)
+  unname(r$pilots_arriving("German",r$date_turn(1941,3,1),roll)))
 # Short campaign occurs under two groups. scenario_list keeps the later row.
 starts <- lapply(seq_len(nrow(listed)), function(i) {
   name <- listed$name[i]
   group <- r$scenario_group(name)$group
   air <- r$scenario_planes(name)
   fleet <- r$scenario_ships(name)
+  pilots <- r$pilots_listed(NULL,r$scenario_group(name))
   list(name=name, group=group, turn=listed$start_turn[i], stage=listed$start_stage[i],
-       planes=air[c("side","plane","area","count","refitted")],
+       pilots=pilots,planes=air[c("side","plane","area","count","refitted")],
        ships=fleet[c("ship","type","gun","aa")],
        ports=setNames(lapply(c("Tobruk","Benghazi","Tripoli","Alexandria","Aboukir"),
                 function(p) c(r$port_spec(p)$level,r$starting_port_level(p,group))),
@@ -52,5 +58,18 @@ recce <- expand.grid(turn=c(38,39,40),code=c("ff","gg"),stringsAsFactors=FALSE)
 recce$eligible <- mapply(function(turn,code) r$recce_upgrade_ok(id_code=code,turn=turn),
                          recce$turn,recce$code)
 climate <- r$turn_season(1:111)
-cat(jsonlite::toJSON(list(instructor=instructor,recce=recce,climate=climate,starts=starts,calendar=calendar,distance=distance,fuel=fuel,
+# Isolate the Combined store debit and patrol ammo/fuel from movement.
+purchase <- lapply(c(0,9,10,11,20), function(stores) {
+  before <- r$game_new(logistics=TRUE,strict=FALSE) |>
+    r$add_custom_unit("A","Commonwealth","C3919",foot(4)) |>
+    r$add_dump("C3919",stores=stores)
+  after <- tryCatch(r$place_dummy_tanks(before,"C3919"),rule_violation=function(e) NULL)
+  list(stores=stores,allowed=!is.null(after),
+       left=if(is.null(after)) stores else r$stock(after,"C3919","commonwealth")$stores)
+})
+patrol <- lapply(1:2, function(points) {
+  cost <- r$patrol_supplies(points)
+  list(points=points,ammo=cost$ammunition,fuel=cost$fuel)
+})
+cat(jsonlite::toJSON(list(german=german_pilots,purchase=purchase,patrol=patrol,instructor=instructor,recce=recce,climate=climate,starts=starts,calendar=calendar,distance=distance,fuel=fuel,
    movement=movement,dummies=dummies,price=r$dummy_tank_values()$stores),auto_unbox=TRUE,na="null"))

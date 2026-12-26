@@ -89,8 +89,19 @@ for line in lines("evidence.txt"):
         if name not in mapped:
             raise ValueError(name)
         only(evidence, name, (status,ref))
+# Entry counts describe R runtime reach only. They never promote a status.
+runs = {}
+for mode in ("land","combined"):
+    trace = {}
+    for item in csv_rows(f"played-{mode}.csv"):
+        if item["name"] not in mapped or int(item["entries"]) <= 0:
+            raise ValueError(item)
+        only(trace, item["name"], item["entries"])
+    runs[mode] = trace
 for row in rows:
     name = row["name"]
+    for mode, trace in runs.items():
+        row["R_" + mode] = trace.get(name,"")
     direct = name.removeprefix("random_orders$")
     area, order = orders.get(direct,(mapped[name],""))
     row["area"] = area
@@ -105,9 +116,37 @@ print("status",Counter(row["status"] for row in rows))
 print("named with direct R test calls",sum(bool(row["direct_test"]) for row in rows))
 print("planned", len(plan), "action-only", sorted(plan.keys() - mapped.keys()))
 with (d / "functions.csv").open("w",newline="",encoding="utf-8") as out:
-    fields = "name site role alias status evidence area review surface step cases direct_test R_idle R_unplayed dependencies".split()
+    fields = "name site role alias status evidence area review surface step cases direct_test R_land R_combined R_idle R_unplayed dependencies".split()
     w = csv.DictWriter(out,fieldnames=fields,lineterminator="\n")
     w.writeheader()
     w.writerows(rows)
 if pending.exists():
     pending.unlink()
+
+def unobserved():
+    yield "# R bindings outside the two played prefixes"
+    yield ""
+    missing = [r for r in rows if not r["R_land"] and not r["R_combined"]]
+    total = len(rows) - len(missing)
+    yield f"The two R prefixes together reached {total} of {len(rows)} runtime bindings. The following {len(missing)} did not run in either prefix. This is an R trace only. A binding can have a separate paired test even if the simulated player never calls it."
+    yield ""
+    for title, test in [
+        ("Decision callbacks",lambda r:r["name"].startswith("random_orders$")),
+        ("Setup callbacks",lambda r:r["name"].startswith("setup_orders$")),
+        ("Planned action functions",lambda r:r["name"] in plan),
+        ("Other functions",lambda r:r["role"]!="builder" and r["name"] not in plan)
+    ]:
+        subset = list(filter(test,missing))
+        yield f"## {title} ({len(subset)})"
+        yield ""
+        if not subset:
+            yield "All reached."
+            yield ""
+        for module, members in groupby(subset, key=lambda row:source(row)[0]):
+            yield f"**{module}**"
+            yield ""
+            yield ", ".join("`" + row["name"] + "`" for row in members)
+            yield ""
+
+with (d / "unobserved.md").open("w",newline="",encoding="utf-8") as out:
+    out.write("\n".join(unobserved()).rstrip()+"\n")
