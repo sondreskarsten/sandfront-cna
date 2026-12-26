@@ -1,7 +1,7 @@
 // The movement UI's own state (spec, *Moving*): which pieces of the
 // selected hex are ticked, how a CP figure reads, and the custom path
 // shift-clicks build. Pure functions; the engine prices every step.
-import { NOFILIA } from "./map";
+import { WESTERN_EXIT } from "./map";
 import type { HexId, OffMapPlace, Order, Piece, PieceId, Reach, Side, View } from "./types";
 
 /** The 8.89 chart's places, as `move-off-map` names them; the engine says which it can hold a unit at. */
@@ -13,10 +13,10 @@ export const OFF_MAP_PLACES: { place: OffMapPlace; name: string }[] = [
   { place: "nofilia", name: "Nofilia (the map)" },
 ];
 
-/** Whether a piece stands where an off-map move can start: a box, in transit, or Nofilia. */
+/** Whether a piece stands where an off-map move can start: a box, in transit, or the hex where the road leaves the map (8.85). */
 export function offMapCapable(p: Piece): boolean {
   const l = p.location;
-  return typeof l === "object" && ("box" in l || "transit" in l || ("hex" in l && l.hex === NOFILIA));
+  return typeof l === "object" && ("box" in l || "transit" in l || ("hex" in l && l.hex === WESTERN_EXIT));
 }
 
 /** Whether every ticked piece is on a hex, so `reachable` has a stack to price. */

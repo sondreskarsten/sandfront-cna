@@ -5515,9 +5515,9 @@
   {
    "id": "A2802",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A2803",

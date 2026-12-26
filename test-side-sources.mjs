@@ -146,3 +146,59 @@ test('8.83 the trucks of a unit go off the map with it and burn their own fuel',
   t.after(()=>back.free())
   assert.equal(back.view(),g.view())
 })
+
+test('19.62 and 23.12 trained points raise a lost unit again in their city',()=>{
+  const c=mock({phase:'replacement',turn:20})
+  c.view.pieces.I={id:'I',side:'axis',nation:'it',kind:'combat',unit_type:'Infantry Company',name:'Bersaglieri',location:'eliminated',toe:0,cpa:'10'}
+  c.view.rebuilds={I:{most:2,full:[]}}
+  c.production.axis.stocks=[]
+  c.production.axis.orders.it0={18:4}
+  L.deposit(c,'A2703',{stores:10,water:10})
+  P.land(c,'A2703',{it0:4})
+  c.turn=22
+  P.begin(c)
+  const id=P.options(c).map(x=>x.id).find(x=>x.startsWith('rebuild-'))
+  assert.ok(id,JSON.stringify(P.options(c).map(x=>x.id)))
+  P.act(c,id)
+  const raised=c.changes.find(x=>x.kind==='rebuild')
+  assert.equal(raised.piece,'I')
+  assert.equal(raised.hex,'A2703')
+  assert.equal(raised.amount,2)
+  c.view.rebuilds.I.full=['A2703']
+  assert.equal(P.options(c).some(x=>x.id.startsWith('rebuild-')),false)
+})
+
+test('17.55, 17.56, 28.3 and 50.16 trucks and loads go to the captor with a unit that surrenders',()=>{
+  for(const [die,left] of [[null,10],[1,10],[4,4],[6,0]]){
+    const c=mock({phase:'land'})
+    c.view.pieces.I={id:'I',side:'axis',nation:'it',kind:'combat',unit_type:'Infantry Bn-Eq',name:'Fanti',location:{hex:'C4020'},toe:3,cpa:'10'}
+    c.logistics.axis.trucks=[{id:'T1',hex:'C4020',type:'medium',count:10,cp:0,bp:0,storm:0,column:0,fuel:10,cargo:{ammo:7,fuel:0,stores:5,water:0},attached:'I'}]
+    c.logistics.axis.units.I={...c.logistics.axis.units.I,fuel:0,ammo:0,water:0,stores:0,dry:0,short:0,half:false,pasta:false,cp:0,issue:0}
+    const after=structuredClone(c.view)
+    delete after.pieces.I
+    const accepted=die===null?[]:[{'surrender-accepted':{side:'axis',hex:'C4020',to:'C4021',by:'x',guns:1,trucks:die,destroyed:0}}]
+    L.landEvents(c,[...accepted,{surrendered:{pieces:['I']}}],after)
+    assert.equal(c.logistics.axis.trucks.length,0)
+    const wrecks=c.logistics.cw.wrecks
+    assert.equal(wrecks.reduce((n,w)=>n+w.count,0),left)
+    if(left===10)assert.deepEqual([wrecks[0].cargo.ammo,wrecks[0].cargo.stores,wrecks[0].fuel,wrecks[0].origin],[3,2,10,'axis'])
+  }
+})
+
+test('28.18 a truck convoy carries prisoners with a guard for every five points',()=>{
+  const c=mock({phase:'convoy'})
+  c.view.prisoners={axis:{A2604:12}}
+  for(const n of [1,2,3])c.view.pieces['g'+n]={id:'g'+n,side:'axis',nation:'it',kind:'combat',unit_type:'Infantry Bn-Eq',name:'Guards',guard:'I',location:{hex:'A2604'},toe:1,cpa:'10'}
+  L.deposit(c,'A2604',{fuel:500,water:500,trucks:{medium:20}})
+  L.begin(c)
+  const o=L.options(c).find(x=>x.id.startsWith('prisoners-'))
+  assert.ok(o,JSON.stringify(L.options(c).map(x=>x.id)))
+  assert.match(o.detail,/12 prisoner points and 3 guards · 15 medium/)
+  L.act(c,o.id)
+  const e=c.changes.find(x=>x.kind==='haul-prisoners')
+  assert.equal(e.piece,'g1')
+  assert.equal(e.amount,12)
+  assert.equal(c.logistics.axis.trucks.find(t=>t.hex===e.hex).count,15)
+  c.view.marched=['A2604']
+  assert.equal(L.options(c).some(x=>x.id.startsWith('prisoners-')),false)
+})

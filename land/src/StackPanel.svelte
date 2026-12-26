@@ -90,6 +90,14 @@
         <button type="button" data-order="lay-dummy" title={view.combined?"One stage, three stores (§24.34)":"One stage, nothing spent (24.31)"} onclick={() => hex && onorder({ build: { item: "dummy-minefield", hex, builders } })}>Lay a dummy{view.combined?' · 3 stores':''}</button>
       </p>
     {/if}
+    {#if onorder && hex && view.surrender_options?.[hex]}
+      <p class="guarding" data-testid="surrender-controls">
+        {#each view.surrender_options[hex] as to (to)}
+          <button type="button" data-order="surrender" title="Everything here surrenders to the enemy in {to}: infantry become prisoners, guns, vehicles and trucks are captured (17.5)" onclick={() => onorder({ surrender: { hex: hex!, to } })}>Surrender to {to}</button>
+          <button type="button" data-order="surrender-destroy" title="First one die destroys 0 to 50 % of the guns and vehicles, another 0 to 100 % of the trucks (17.56)" onclick={() => onorder({ surrender: { hex: hex!, to, destroy: true } })}>Destroy, then surrender</button>
+        {/each}
+      </p>
+    {/if}
     {#each guards as g (g.side)}
       <p class="prisoners side-{g.side}" data-testid="guards">{g.points} guard point{g.points === 1 ? "" : "s"} of the {sideName(g.side)}</p>
     {/each}

@@ -46,7 +46,7 @@
     custom: HexId[];
     /** The ticked stack stands on a hex: the overlay applies. */
     onMap: boolean;
-    /** The ticked stack is in a box, in transit or at Nofilia: it may move off-map (8.8x). */
+    /** The ticked stack is in a box, in transit or where the road leaves the map: it may move off-map (8.8x). */
     offMap: boolean;
     /** The ticked raider, when the engine would take its raid on Rommel (27.6x). */
     raid?: PieceId | null;

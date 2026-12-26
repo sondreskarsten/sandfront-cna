@@ -247,6 +247,7 @@ export type Order =
   | { "raid-rommel": { piece: PieceId } }
   | { "pick-withdrawal": { fills: string; pieces: PieceId[] } }
   | { "substitute-withdrawal": { piece: PieceId; by?: PieceId } }
+  | { surrender: { hex: HexId; to: HexId; destroy?: boolean } }
   | { "withdraw-voluntarily": { piece: PieceId } }
   | { "return-withdrawn": { piece: PieceId } }
   | { "form-raider": { raider: PieceId; from: PieceId } }
@@ -462,6 +463,7 @@ export type Event =
       };
     }
   | { prisoners: { side: Side; points?: number } }
+  | { "surrender-accepted": { side: Side; hex: HexId; to: HexId; by: PieceId; guns?: number; trucks?: number; destroyed: number } }
   | { surrendered: { pieces: PieceId[] } }
   | { engaged: { pieces: PieceId[] } }
   | { "retreat-ordered": { pieces: PieceId[]; hexes: number; reason: RetreatReason } }
@@ -587,6 +589,8 @@ export interface Firer {
   ammo_short: boolean;
   /** A ship (30.2x): the one point count it fires at each target; absent for a land unit. */
   ship_points?: Record<PieceId, number>;
+  /** The coastal guns of Tobruk: the most points at targets on land, fewer than at ships. */
+  land_points?: number;
 }
 
 /** A unit that may commit TOE points in step 4 (`cna_game::combat::options::Committer`). */
@@ -735,6 +739,8 @@ export interface View {
   /** The Commonwealth, to act in a campaign game: the units it may withdraw voluntarily, those it may bring back, and its net withdrawal half-points (20.9, 64.75). */
   /** Pieces out of the game by withdrawal, as they left: the Commonwealth's own view (20.8x, 64.75). */
   withdrawn?: Record<PieceId, Piece>;
+  /** The viewer, to act: its hexes that may surrender now, each with the hexes whose enemy would accept (17.5). */
+  surrender_options?: Record<HexId, HexId[]>;
   voluntary_options?: { withdrawable: PieceId[]; returnable: PieceId[]; halves: number };
   /** Phase L: the viewer's units that may patrol now, the points each may send and the hexes it may send them against (16.x). */
   patrol_options?: PatrolSource[];

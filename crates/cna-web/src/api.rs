@@ -311,6 +311,7 @@ impl Game {
             result["replacement_room"]=json!(self.state.production_room(self.data));
             result["gun_room"]=json!(self.state.gun_rooms(self.data));
             result["refits"]=json!(self.state.refit_options(self.data));
+            result["rebuilds"]=json!(self.state.rebuild_options(self.data));
         }
         Ok(result)
     }

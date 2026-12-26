@@ -989,8 +989,8 @@ mod tests {
                 + m.edges().filter(|(_, _, hs)| hs.has(f)).count()
         };
         assert_eq!(count(HexsideFeature::Track), 1808);
-        // 355 with M-933's A2109|A2208.
-        assert_eq!(count(HexsideFeature::Road), 355);
+        // 356 with M-933's A2109|A2208 and the western exit A2703|A2802 (8.85).
+        assert_eq!(count(HexsideFeature::Road), 356);
         assert_eq!(count(HexsideFeature::Escarpment), 216);
     }
 

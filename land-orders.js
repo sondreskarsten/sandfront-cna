@@ -207,12 +207,13 @@
         add('back','Keep all guns back',{[step]:{forward:[]}});
       } else if(step==='barrage'){
         const fires=[], targeted=new Set();
+        const most=(f,target)=>target.startsWith('ship:')?f.points:Math.min(f.points,f.land_points??f.points);
         let paid=0;
         for(const f of opt.firers){
           if(!f.points || f.ammo_short) continue;
           const target=f.targets.find(id=>!id.startsWith('site:')&&!targeted.has(id));
           if(!target) continue;
-          const points=f.ship_points?.[target]??f.points;
+          const points=f.ship_points?.[target]??most(f,target);
           fires.push({piece:f.piece,target,points});
           targeted.add(target);
           if(f.ammo) paid++;
@@ -229,7 +230,7 @@
           if(f.ammo_short||locations.size>=5||!target.startsWith('site:')||locations.has(target))continue
           locations.add(target)
           const [,h,kind]=target.split(':')
-          const points=f.ship_points?.[target]??f.points
+          const points=f.ship_points?.[target]??most(f,target)
           add('site-'+locations.size,'Fire '+name(f.piece)+' at '+kind+' in '+h,{barrage:{fires:[{piece:f.piece,target,points}]}},-1)
         }
       } else {

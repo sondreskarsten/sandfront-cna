@@ -14,6 +14,7 @@ use crate::zoc::Zoc;
 use cna_data::characteristics::{Mark, Rating};
 use cna_data::cp::Cp;
 use cna_data::map::{HexId, Terrain};
+use cna_data::oa::ReconVehicle;
 use cna_data::scenario::{Side, Status};
 use cna_rules::movement::{Mobility, Step, Weather as StepWeather, step_cost};
 
@@ -221,6 +222,7 @@ impl GameState {
         }
         let prisoners = self.prisoner_points(data, &gone);
         let spoils = self.spoils(data, &gone);
+        self.capture_motorised(&gone, side, at, events);
         for id in &gone {
             self.surrender(id, events);
         }
@@ -272,7 +274,9 @@ impl GameState {
             .is_some_and(|r| {
                 r.unit_type.contains("Recce") || r.unit_type.contains("Reconnaissance")
             });
-        if recce {
+        // The desert patrols ride trucks: no recce vehicle of theirs is printed.
+        let trucks = crate::sheet_notes::recce_vehicle(data, piece) == Some(ReconVehicle::Truck);
+        if recce && !trucks {
             Mobility::Recce
         } else {
             Mobility::Vehicle

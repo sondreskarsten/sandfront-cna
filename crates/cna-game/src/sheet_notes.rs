@@ -26,6 +26,14 @@ const AFRIKA: [&str; 2] = ["unit:de:1-afr-arty-regt-hq", "unit:de:2-afr-arty-reg
 const LEGIONS: [(&str, u32); 2] = [("unit:it:7th-ccnn-legion-hq", 2), ("unit:it:9th-ccnn-legion-hq", 1)];
 const TOBRUK_FLAK: &str = "unit:it:tobruk-light-aa-bn";
 const COASTAL_FLAK: u32 = 8;
+const LAND_GUNS: [(&str, u32); 3] = [
+    ("unit:it:2nd-tobruk-cd-arty-group", 4),
+    ("unit:it:4th-tobruk-cd-arty-group", 2),
+    ("unit:it:5th-tobruk-cd-arty-group", 2),
+];
+const RAMCKE: &str = "unit:de:ramcke-bde-hq";
+/// Reconnaissance upgrades begin in July 1941 (20.55).
+const UPGRADES_FROM: u8 = 39;
 const DEACONS: &str = "unit:cw:102-nh";
 const BISHOP: &str = "SP 25-pounder Gun";
 const DEACON: &str = "SP 6-pounder";
@@ -124,6 +132,18 @@ pub(crate) fn legion(p: &PieceId) -> Option<PieceId> {
 /// The groups of coastal guns, whose artillery points are emplaced.
 pub(crate) fn coastal(p: &Piece) -> bool {
     p.nation == Some(Nation::It) && p.id_code.as_deref() == Some("pp")
+}
+
+/// The most points a coastal group of Tobruk fires at land targets; at
+/// ships it fires them all.
+pub(crate) fn land_barrage_limit(p: &Piece) -> Option<u32> {
+    LAND_GUNS.iter().find(|(id, _)| *id == p.id.as_str()).map(|(_, n)| *n)
+}
+
+/// The battalions of the Ramcke Brigade are infantry as targets of a
+/// barrage or of bombs, although they hold guns.
+pub(crate) fn infantry_target(p: &Piece) -> bool {
+    p.kind == PieceKind::Combat && p.parent.as_ref().is_some_and(|id| id.as_str() == RAMCKE)
 }
 
 impl GameState {
@@ -306,6 +326,27 @@ impl GameState {
             let flak = |w: &&ToeEntry| data.weapons.resolve(Nation::It, &w.weapon).is_some_and(|r| r.class == WeaponClass::AntiAir);
             sheet.iter().filter(|w| !flak(w)).map(|w| w.points).sum::<u32>() + COASTAL_FLAK
         })
+    }
+
+    /// Note 3 of the reinforcement schedule: a unit the schedule brings back
+    /// has all its strength points, the missing ones with its main weapon,
+    /// and a recce unit has the upgrade of 20.55 if it may have it.
+    pub(crate) fn restore(&mut self, data: &Data, p: &mut Piece) {
+        if !matches!(p.kind, PieceKind::Combat | PieceKind::Hq) {
+            return;
+        }
+        let short = self.toe_ceiling(data, p).saturating_sub(p.toe);
+        let unlisted = p.toe.saturating_sub(p.weapons.iter().map(|w| w.points).sum());
+        let sheet = p.id.unit().and_then(|u| data.oa.unit(&u)).map_or(&[][..], |u| &u.toe);
+        if p.toe == 0 {
+            p.weapons = sheet.to_vec();
+        } else if let Some(main) = p.weapons.iter_mut().max_by_key(|w| w.points).filter(|w| w.points >= unlisted) {
+            main.points += short;
+        }
+        p.toe += short;
+        if self.clock.game_turn >= UPGRADES_FROM && self.recce_upgradable(data, p) {
+            self.theatre.upgrades.entry(p.id.clone()).or_default().recce = p.toe;
+        }
     }
 
     fn in_cairo(data: &Data, p: &Piece) -> bool {
@@ -578,6 +619,58 @@ mod tests {
             assert_eq!(state.prisoners[&Side::Cw][&hex], 10, "{slug}");
             assert!(state.pieces.values().any(|p| p.guard.is_some() && p.hex() == Some(&hex)), "{slug}");
         }
+    }
+
+    #[test]
+    fn the_coastal_guns_of_tobruk_fire_fewer_points_at_the_land() {
+        let (_, state) = at("campaign-game", 5, 1);
+        for (id, n) in LAND_GUNS {
+            let p = &state.pieces[&pid(id)];
+            assert_eq!(land_barrage_limit(p), Some(n));
+            assert!(p.toe > n, "{id}");
+        }
+        assert_eq!(land_barrage_limit(&state.pieces[&pid(TOBRUK_FLAK)]), None);
+    }
+
+    #[test]
+    fn the_desert_patrols_move_as_trucks() {
+        let (data, mut state) = at("campaign-game", 111, 1);
+        state.arrive_all(&data);
+        for id in ["unit:it:5th-desert-patrol", "unit:it:23rd-desert-patrol"] {
+            assert_eq!(state.mobility(&data, &state.pieces[&pid(id)]), cna_rules::movement::Mobility::Vehicle, "{id}");
+        }
+    }
+
+    #[test]
+    fn ramcke_battalions_are_barraged_as_infantry() {
+        let (data, mut state) = at("campaign-game", 99, 1);
+        state.arrive_all(&data);
+        let men: Vec<&Piece> = state.pieces.values().filter(|p| infantry_target(p)).collect();
+        assert!(!men.is_empty());
+        for p in men {
+            assert_eq!(state.target_class(&data, p), crate::combat::strength::Class::Infantry, "{}", p.id);
+        }
+    }
+
+    #[test]
+    fn a_unit_the_schedule_brings_back_is_at_full_strength() {
+        let (data, mut state) = at("campaign-game", 40, 1);
+        state.arrive_all(&data);
+        let most = |s: &GameState, p: &Piece| s.toe_ceiling(&data, p);
+        let mut p = state.pieces.values().find(|p| p.side == Side::Cw && p.weapons.len() == 1 && p.weapons[0].points == p.toe && p.toe > 3).unwrap().clone();
+        let full = most(&state, &p);
+        p.toe = 2;
+        p.weapons[0].points = 2;
+        state.restore(&data, &mut p);
+        assert_eq!((p.toe, p.weapons[0].points), (full, full));
+        let recce = |s: &GameState| s.pieces.values().find(|p| p.side == Side::Cw && p.toe > 0 && s.recce_upgradable(&data, p)).unwrap().clone();
+        let mut car = recce(&state);
+        state.restore(&data, &mut car);
+        assert_eq!(state.theatre.upgrades[&car.id].recce, car.toe);
+        state.clock.game_turn = 38;
+        let mut other = recce(&state);
+        state.restore(&data, &mut other);
+        assert!(!state.theatre.upgrades.contains_key(&other.id));
     }
 
     impl GameState {

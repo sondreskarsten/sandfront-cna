@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assignOrder, barrageOrder, committed, fireRowFor, passConsequence, retreatOrderWords, roleRowFor, shipPoints } from "./sealed";
+import { assignOrder, barrageOrder, committed, fireRowFor, mostAt, passConsequence, retreatOrderWords, roleRowFor, shipPoints } from "./sealed";
 import type { Committer, Firer, PieceId } from "./types";
 
 const gun: Firer = { piece: "u:gun", points: 6, forward: true, targets: ["u:krrc", "u:cldgds"], ammo: 0, ammo_short: false };
@@ -21,6 +21,15 @@ describe("the barrage panel", () => {
       barrage: { fires: [{ piece: "u:gun", points: 6, target: "u:krrc" }, { piece: "u:gun", points: 2, target: "u:cldgds" }] },
     });
     expect(barrageOrder([])).toEqual({ barrage: { fires: [] } });
+  });
+});
+
+describe("the coastal guns of Tobruk", () => {
+  it("fire all points at a ship and fewer at the land", () => {
+    const guns = { piece: "u:coast", points: 6, land_points: 4, targets: ["u:x"] } as unknown as Firer;
+    expect(mostAt(guns, "u:x")).toBe(4);
+    expect(mostAt(guns, "ship:warspite")).toBe(6);
+    expect(fireRowFor(guns).points).toBe(4);
   });
 });
 

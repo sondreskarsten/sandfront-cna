@@ -254,8 +254,12 @@ impl GameState {
     /// The upgrade by replacement points of 20.55, here free: every point
     /// of an armoured car unit, or of an Axis reconnaissance unit.
     fn recce_change(&self, data: &Data, p: &Piece) -> Option<Change> {
-        let code = p.id_code.as_deref()?;
-        let eligible = match p.nation? {
+        self.recce_upgradable(data, p).then_some(Change { limit: None, kind: Kind::Recce })
+    }
+
+    pub(crate) fn recce_upgradable(&self, data: &Data, p: &Piece) -> bool {
+        let (Some(code), Some(nation)) = (p.id_code.as_deref(), p.nation) else { return false };
+        let eligible = match nation {
             Nation::Cw => {
                 crate::sheet_notes::recce_vehicle(data, p) == Some(ReconVehicle::ArmouredCar)
                     && CW_RECCE.contains(&code)
@@ -264,9 +268,9 @@ impl GameState {
             Nation::De => code == "ff",
             Nation::It => code == "ww",
         };
-        let armed = data.chars.row(p.nation?, code)?.anti_armour.as_ref().and_then(|r| r.value).unwrap_or(0) > 0;
+        let armed = data.chars.row(nation, code).and_then(|r| r.anti_armour.as_ref()?.value).unwrap_or(0) > 0;
         let done = self.theatre.upgrades.get(&p.id).is_some_and(|u| u.recce > 0);
-        (eligible && !armed && !done).then_some(Change { limit: None, kind: Kind::Recce })
+        eligible && !armed && !done
     }
 
     /// The sheets of the formations above a unit, the nearest first.

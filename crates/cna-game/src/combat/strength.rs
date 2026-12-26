@@ -305,6 +305,9 @@ impl GameState {
     /// The class a unit is barraged and bombed as (3.22): guns with armour
     /// protection are armour, and infantry able to barrage is gun-class.
     pub fn target_class(&self, data: &Data, piece: &Piece) -> Class {
+        if crate::sheet_notes::infantry_target(piece) {
+            return Class::Infantry;
+        }
         self.parts(data, piece)
             .iter()
             .map(|p| match p.class {

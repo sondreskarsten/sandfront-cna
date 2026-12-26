@@ -5,7 +5,7 @@ use crate::charts::{Arm, Period, PoolRow, charts};
 use crate::choice::{Choice, distinct};
 use crate::fleet::{Cargo, Draft, Draw, Lanes, Pick, Pool, Pools, Recruits, Sea};
 use crate::ledger::{Effect, Kind, TYPES};
-use crate::map::{distance, map};
+use crate::map::{distance, map, on_map};
 use crate::record::{Dict, num};
 use crate::run::{Res, Run, Window, ensure, quantity};
 use crate::sea::{Route, last_turn};
@@ -1012,6 +1012,52 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// Lost engineers and units of at most two points, rebuilt from trained
+    /// points where these stand; a headquarters for two infantry points.
+    fn rebuilds(&self, a: &Pool, out: &mut Orders) {
+        if a.menu.is_some() {
+            return;
+        }
+        let (now, side) = (self.step(), self.side);
+        for (id, lost) in &self.v.rebuilds {
+            let Some(unit) = self.v.piece(id).filter(|p| p.side == side) else { continue };
+            for x in a.stocks.iter().filter(|x| x.ready <= now && on_map(&x.hex) && !lost.full.contains(&x.hex)) {
+                let Some(r) = product(&x.id) else { continue };
+                let p = unit.placed(&x.hex);
+                let trained = x.id != "cwInf" || !commando(&p) || x.drills.num() == course(3);
+                if !compatible(&p, r) || !trained || lost.most == 0. && r.kind != "infantry" {
+                    continue;
+                }
+                let extra = r.kind == "infantry" && lost.most > 0. && heavy_weapons(&p);
+                let gun = a.stocks.iter().find(|g| {
+                    extra && g.hex == x.hex && g.ready <= now && product(&g.id).is_some_and(|g| g.kind == "gun" && g.nation == p.nation)
+                });
+                let guns = if extra { gun.map_or(0., |g| g.n) } else { f64::INFINITY };
+                let cost = if lost.most == 0. { 2. } else { self.conversion(&p, r) };
+                let n = lost.most.min((x.n / cost).floor()).min(guns);
+                if x.n < cost || lost.most > 0. && n <= 0. {
+                    continue;
+                }
+                let taken = if lost.most == 0. { cost } else { n * cost };
+                let (uid, gun, h) = (x.uid, gun.map(|g| g.uid), x.hex.clone());
+                let effect = Effect { weapon: matching_weapon(&p, r), hex: Some(h.clone()), ..Effect::piece("rebuild", id, n) };
+                let what = if lost.most == 0. { "cadre".to_owned() } else { format!("+{} TOE", num(n)) };
+                out.add(Order::new(format!("rebuild-{}-{id}", num(uid)), format!("Raise {} again · {what}", label(&p)),
+                    format!("{h} · {} {}{}", num(taken), r.name, if gun.is_some() { format!(" + {} gun", num(n)) } else { String::new() }), move |run, pools| {
+                        run.host.effect(effect);
+                        let a = pools.pool_mut(side);
+                        a.lot(uid)?.n -= taken;
+                        if let Some(gun) = gun {
+                            a.lot(gun)?.n -= n;
+                        }
+                        a.stocks.retain(|x| x.n != 0.);
+                        run.emit(format!("{} is raised again in {h} from trained {}.", p.name, r.name));
+                        Ok(())
+                    }).priority(2.), &x.hex);
+            }
+        }
+    }
+
     fn replacements(&self, a: &Pool, out: &mut Orders) {
         if a.stocks.is_empty() {
             return;
@@ -1504,6 +1550,7 @@ impl<'a> Run<'a> {
             "replacement" => {
                 self.replacements(a, &mut out);
                 self.refits(a, &mut out);
+                self.rebuilds(a, &mut out);
             }
             "drafts" if !a.stocks.is_empty() => self.drafts(a, &mut out)?,
             _ => {}

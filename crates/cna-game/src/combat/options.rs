@@ -71,6 +71,17 @@ pub struct Firer {
     /// for a land unit, which fires any points up to `points`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub ship_points: BTreeMap<PieceId, u32>,
+    /// The coastal guns of Tobruk: the most points they fire at targets
+    /// on land, fewer than at ships.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub land_points: Option<u32>,
+}
+
+impl Firer {
+    /// The most points it fires at `target`, a ship or not.
+    pub fn most_at(&self, ship: bool) -> u32 {
+        self.land_points.filter(|_| !ship).map_or(self.points, |n| n.min(self.points))
+    }
 }
 
 /// A unit that may commit TOE points to the roles of step 4.
@@ -161,6 +172,7 @@ impl GameState {
             ammo: 0,
             ammo_short: false,
             ship_points,
+            land_points: None,
         })
     }
 
@@ -248,6 +260,7 @@ impl GameState {
                             ammo,
                             ammo_short,
                             ship_points: BTreeMap::new(),
+                            land_points: crate::sheet_notes::land_barrage_limit(p),
                         })
                     })
                     .collect(),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NOFILIA } from "./map";
+import { WESTERN_EXIT } from "./map";
 import { allOffMapCapable, allOnMap, attachElsewhereOrders, attachmentOrder, byHex, cpLabel, defaultTicked, extendPath, lossOrderDraft, OFF_MAP_PLACES, raise, offMapCapable, reassignOrder, shiftOrders, swapOrders, tickable, toggle, toggleOffMap } from "./moves";
 import type { Piece, View } from "./types";
 
@@ -82,7 +82,7 @@ describe("off-map", () => {
   const boxed = { ...piece("a", "axis", "combat", "C1"), location: { box: "tripoli" } } as Piece;
   const boxed2 = { ...piece("b", "axis", "combat", "C1"), location: { box: "tripoli" } } as Piece;
   const transit = { ...piece("t", "axis", "combat", "C1"), location: { transit: { from: "tripoli", to: "nofilia", done: 1 } } } as Piece;
-  const nofilia = piece("n", "axis", "combat", NOFILIA);
+  const nofilia = piece("n", "axis", "combat", WESTERN_EXIT);
   const v = { pieces: { a: boxed, b: boxed2, t: transit, n: nofilia, bn: view.pieces.bn } } as unknown as View;
 
   it("knows where an off-map move can start", () => {

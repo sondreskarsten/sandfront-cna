@@ -295,6 +295,58 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// §§17.55, 17.56, 28.3, 50.16, 51.16. The trucks and loads of units
+    /// that surrender go to the captor, the trucks to be repaired first. A
+    /// die may destroy a share of the trucks, with what is on them.
+    fn surrendered(&mut self, units: &[String], die: Option<f64>) {
+        let Some(p) = units.iter().find_map(|id| self.v.piece(id)) else { return };
+        let (old, captor, now) = (p.side, p.side.other(), self.status());
+        let share = |x: Stock| Stock { ammo: (x.ammo / 3.).ceil(), stores: (x.stores / 2.).floor(), ..x };
+        let s = self.ledger.army_mut(old);
+        let ours = |t: &Truck| t.parked() && units.iter().any(|id| t.with(id) || t.rider.is(id));
+        let (mut taken, kept): (Vec<Truck>, Vec<Truck>) = std::mem::take(&mut s.trucks).into_iter().partition(ours);
+        s.trucks = kept;
+        let total = taken.iter().fold(0., |n, t| n + t.count);
+        let mut lost = die.map_or(0., |d| (total * (d - 1.) / 5. + 1e-9).floor());
+        let destroyed = lost;
+        for t in &mut taken {
+            let n = lost.min(t.count);
+            if n != 0. {
+                t.lose(n);
+                lost -= n;
+            }
+        }
+        let loads: Vec<(String, Stock)> = units.iter().filter_map(|id| {
+            let h = self.v.piece(id)?.hex()?.to_owned();
+            let u = self.ledger.army_mut(old).units.get_mut(id)?;
+            u.carrier.clear();
+            let mut load = Stock::default();
+            for k in KINDS {
+                *load.slot(k) = std::mem::take(u.slot(k));
+            }
+            (load.total() != 0.).then(|| (h, share(load)))
+        }).collect();
+        self.on(captor, |r| {
+            for (h, load) in &loads {
+                r.mark_loose(h);
+                r.mine().stock(h, load);
+                r.mine().captured.insert(h.clone(), now.clone());
+            }
+            if destroyed != 0. {
+                r.emit(format!("§17.56 · {} of {} truck points destroyed before the surrender.", num(destroyed), num(total)));
+            }
+            for t in taken.into_iter().filter(|t| t.count > 0.) {
+                r.emit(format!("{} · captured {} {} truck points with their unit.", t.hex, num(t.count), t.class));
+                let mut w = Wreck { hex: t.hex, class: t.class, count: t.count, ..Wreck::default() };
+                w.cargo.set(share(t.cargo));
+                w.fuel.set(t.fuel);
+                w.origin.set(old);
+                w.captured.set(now.clone());
+                r.mine().wrecks.push(w);
+            }
+        });
+    }
+
     /// Fuel stays with the surviving breakdown points of a formation.
     fn broken_fuel(&mut self, event: &Value, after: &View) {
         let b = &event["broke-down"];
@@ -387,8 +439,14 @@ impl<'a> Run<'a> {
             self.truck_barrages(events, after)?;
         }
         let rail = self.rail_network();
+        let mut die = None;
         for e in events {
             self.broken_fuel(e, after);
+            if e["surrender-accepted"].is_object() {
+                die = e["surrender-accepted"]["trucks"].as_f64();
+            } else if e["surrendered"].is_object() {
+                self.surrendered(&ids(&e["surrendered"]["pieces"]), die.take());
+            }
             let railed = e["railed"].is_object();
             let step = if railed { &e["railed"] } else { &e["moved"] };
             if !step.is_object() {

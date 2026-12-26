@@ -220,6 +220,9 @@ pub fn armored(p: &Piece) -> bool {
 
 /// The class of a target (§3.22), which a player names as for a barrage (§12.23, §41.31).
 pub fn target_class(p: &Piece) -> &'static str {
+    if p.fights() && p.kind == "combat" && p.parent.as_deref() == Some("unit:de:ramcke-bde-hq") {
+        return "infantry";
+    }
     let text = p.unit_type.to_lowercase();
     let armored = armor(p).iter().fold(0., |n, x| n + x.points);
     let barrages = || p.weapons.iter().any(|w| arm(&p.nation, &w.weapon).is_some_and(|a| a.armor == 0. && a.class.contains("artillery")));

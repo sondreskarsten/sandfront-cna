@@ -112,7 +112,7 @@ impl GameState {
     /// Where a counter that sets out for each of `to` stands at the end of
     /// this truck convoy phase; `None` when it cannot get nearer. Only the
     /// way to `home` may take more than this phase. From an off-map box it
-    /// takes the road to Nofilia (8.89).
+    /// takes the road to the western edge of the map (8.89).
     pub fn ground_support_reach(&self, data: &Data, id: &PieceId, home: Option<&HexId>, to: &[HexId]) -> Vec<Option<HexId>> {
         let none = vec![None; to.len()];
         let Some(p) = self.driver(id) else { return none };
@@ -122,7 +122,7 @@ impl GameState {
                 to.iter().map(|t| self.ground_support_steps(&ways, id, t).pop().map(|(h, _)| h)).collect()
             }
             Location::Box(_) | Location::Transit { .. } if p.cp_spent == Cp::ZERO => {
-                to.iter().map(|_| data.map.place("nofilia").map(|n| n.hex.clone())).collect()
+                to.iter().map(|_| Some(Self::western_exit())).collect()
             }
             _ => none,
         }

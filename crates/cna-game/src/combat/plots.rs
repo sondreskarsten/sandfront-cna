@@ -181,6 +181,7 @@ impl GameState {
         fires: &[Fire],
     ) -> Result<(), Illegal> {
         let mut spent: BTreeMap<&PieceId, u32> = BTreeMap::new();
+        let mut on_land: BTreeMap<&PieceId, u32> = BTreeMap::new();
         // (firing hex, target) -> the firers; a back gun must be alone.
         let mut per_hex: BTreeMap<(&HexId, &PieceId), Vec<&PieceId>> = BTreeMap::new();
         let mut ships = BTreeSet::new();
@@ -251,6 +252,16 @@ impl GameState {
             if self.is_ship(&f.target) {
                 self.coastal_target(data, player, p, &f.target)?;
                 continue;
+            }
+            if let Some(most) = crate::sheet_notes::land_barrage_limit(p) {
+                let total = on_land.entry(&f.piece).or_default();
+                *total = total.saturating_add(f.points);
+                if *total > most {
+                    return Err(Illegal::new(
+                        "4.45",
+                        format!("{} fires {most} points at most at land targets, not {total}", f.piece),
+                    ));
+                }
             }
             if !blind {
                 self.barrage_target(data, player, p, &f.target)?;

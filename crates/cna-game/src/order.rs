@@ -308,6 +308,15 @@ pub enum Order {
     /// nothing pending: combat unit `piece`, at 75 % of its TOE in Cairo
     /// or Alexandria, leaves the game for withdrawal points (20.9, 64.75).
     WithdrawVoluntarily { piece: PieceId },
+    /// The player to act, with nothing pending: everything it has in `hex`
+    /// surrenders to an enemy combat unit in the neighbouring `to`; with
+    /// `destroy`, after dice for its guns, vehicles and trucks (17.5).
+    Surrender {
+        hex: HexId,
+        to: HexId,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        destroy: bool,
+    },
     /// The Commonwealth, as for `WithdrawVoluntarily`: voluntarily
     /// withdrawn `piece` comes back to Cairo as it left, for two points
     /// (64.75).

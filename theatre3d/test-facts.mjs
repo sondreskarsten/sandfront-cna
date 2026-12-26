@@ -12,7 +12,7 @@ async function source(key){
   return JSON.parse(await readFile(url,'utf8'))[key]
 }
 const [hexes,sides,places]=await Promise.all(['hexes','hexsides','places'].map(source))
-assert.deepEqual([hexes.length,sides.length,places.length],[7073,4365,152])
+assert.deepEqual([hexes.length,sides.length,places.length],[7073,4366,152])
 let incidence=0
 for(const {id,terrain,settlement,coastal} of hexes){
   const site=places.find(p=>p.hex===id)

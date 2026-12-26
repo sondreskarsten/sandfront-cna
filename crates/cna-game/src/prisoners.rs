@@ -41,7 +41,7 @@ pub fn departure_hexes(data: &Data, captor: Side) -> Vec<HexId> {
                     .clone()
             })
             .collect(),
-        Side::Axis => vec![HexId::parse("A2802").expect("a hex id")],
+        Side::Axis => vec![GameState::western_exit()],
     }
 }
 
@@ -500,6 +500,58 @@ impl GameState {
         self.marched.insert(to.clone());
         Ok(events)
     }
+
+    /// 28.18. Trucks carry `points` prisoners and their guards from the hex
+    /// of `guard` to `to` for `cp`. The guards ride, so they do not need the
+    /// CP of a march on foot.
+    pub(crate) fn haul_prisoners(
+        &mut self,
+        data: &Data,
+        guard: &PieceId,
+        to: &HexId,
+        points: u32,
+        cp: Cp,
+    ) -> Result<Vec<Event>, Illegal> {
+        let side = self.pieces[guard].side;
+        let Some(from) = self.pieces[guard].hex().cloned() else {
+            return Err(Illegal::new("28.18", "the guard is not on the map"));
+        };
+        let guards = crate::guards::guards_needed(points);
+        let there = held(&self.prisoners, side, to);
+        if self.clock.phase != Phase::TruckConvoy
+            || self.phasing() != Some(side)
+            || points == 0
+            || points > held(&self.prisoners, side, &from)
+            || self.marched.contains(&from)
+            || self.guards_at(side, &from) < guards
+            || !departure_hexes(data, side).contains(to) && there + points > MAX_PER_HEX
+        {
+            return Err(Illegal::new(
+                "28.18",
+                format!("no trucks may carry {points} prisoner points from {from} to {to} now"),
+            ));
+        }
+        let escort: Vec<PieceId> = self
+            .guards_in(side, &from)
+            .into_iter()
+            .take(guards as usize)
+            .collect();
+        take(&mut self.prisoners, side, &from, points);
+        for id in escort {
+            let p = self.pieces.get_mut(&id).expect("listed");
+            p.location = Location::Hex(to.clone());
+            p.cp_spent += cp.min(Cp::whole(crate::guards::GUARD_CPA as u32));
+        }
+        let mut events = vec![Event::PrisonersMarched {
+            side,
+            path: vec![from, to.clone()],
+            points,
+            cp,
+        }];
+        self.add_prisoners(data, side, to, points, &mut events);
+        self.marched.insert(to.clone());
+        Ok(events)
+    }
 }
 
 #[cfg(test)]
@@ -581,6 +633,24 @@ mod tests {
             events[..],
             [Event::PrisonersGone { points: 4, .. }]
         ));
+    }
+
+    #[test]
+    fn trucks_carry_prisoners_with_their_guards_28_18() {
+        let data = graziani();
+        let mut state = marching(&data, "E2020", 12);
+        let to = hex("E2030");
+        let guard = state.guards_in(Side::Cw, &hex("E2020"))[0].clone();
+        let mut early = state.clone();
+        early.clock.phase = Phase::Rail;
+        assert!(early.haul_prisoners(&data, &guard, &to, 12, Cp::whole(20)).is_err());
+        assert!(state.clone().haul_prisoners(&data, &guard, &to, 13, Cp::whole(20)).is_err());
+        state.haul_prisoners(&data, &guard, &to, 12, Cp::whole(20)).unwrap();
+        assert_eq!(held(&state.prisoners, Side::Cw, &to), 12);
+        assert_eq!(held(&state.prisoners, Side::Cw, &hex("E2020")), 0);
+        assert_eq!(state.guards_at(Side::Cw, &to), 3);
+        let guard = state.guards_in(Side::Cw, &to)[0].clone();
+        assert!(state.haul_prisoners(&data, &guard, &hex("E2031"), 12, Cp::whole(2)).is_err());
     }
 
     #[test]
