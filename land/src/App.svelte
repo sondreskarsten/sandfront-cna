@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sourceLabel } from "./supply";
   import { clockLine, sideName } from "./clock";
   import Counters from "./Counters.svelte";
   import { label, stacks, unknownName } from "./counters";
@@ -145,8 +146,8 @@
     for(const candidate of list)if(!(await send(candidate.order)))throw Error('Order rejected. Read the field log.')
     input='';prompt='';problem='';commandDialog.close()
   }
-  async function issueCampaign(id:string){
-    const done=await send({campaign:id})
+  async function issueCampaign(id:string, current?:()=>boolean){
+    const done=await send({campaign:id},current)
     if(done && id.startsWith('sector.') && view?.support?.target){map?.goTo(view.support.target);hex=null}
     return done
   }
@@ -485,8 +486,8 @@
    * log line. Orders go one at a time: each is sent once the one before
    * it has been answered and its view taken, as the side then to act.
    */
-  function send(order: Order): Promise<boolean> {
-    const run = orders.then(() => sendNow(order));
+  function send(order: Order, current?: () => boolean): Promise<boolean> {
+    const run = orders.then(() => current && !current() ? false : sendNow(order));
     orders = run.catch(() => false);
     return run;
   }
@@ -565,10 +566,8 @@
   }
 
   /** The ticked stack along `path`, as the order the moment calls for. */
-  async function sendPath(path: HexId[]): Promise<boolean> {
-    if (!purpose || ticked.length === 0) return false;
-    const order: Order =
-      purpose === "react"
+  function pathOrder(path: HexId[]): Order {
+    return purpose === "react"
         ? { react: { pieces: ticked, path } }
         : purpose === "retreat-before-assault"
           ? { "retreat-before-assault": { pieces: ticked, path } }
@@ -577,10 +576,67 @@
             : purpose === "rail"
               ? { rail: { pieces: ticked, path, ...(stopsOn(railStops, path).length > 0 ? { stops: stopsOn(railStops, path) } : {}) } }
               : { move: { pieces: ticked, path, assault, ...(fuelFrom ? { fuel_from: fuelFrom } : {}) } };
-    const ok = await send(order);
+  }
+
+  async function sendPath(path: HexId[], current?: () => boolean): Promise<boolean> {
+    if (!purpose || ticked.length === 0) return false;
+    const ok = await send(pathOrder(path), current);
     if (ok) assault = false;
     return ok;
   }
+
+  // Offer only the active local player's current choices. Discard a draft
+  // whenever the view, checked units, payer or other path settings change.
+  let pickTarget: ((hex: HexId) => boolean) | undefined;
+  let pinned: HexId | null = $state(null);
+  let locating = false;
+  $effect(() => {
+    const publish = window.sandfrontOrders;
+    if (!publish) return;
+    const e = engine, v = view, actor = v?.to_act;
+    if (!(e instanceof LocalEngine) || !v || !actor || v.over || curtain || deploying ||
+        busy || (automatic && !paused) || chapter >= 0 || custom.length || stopping || flying || march || tow) return;
+    const move = purpose && from && onMap && ticked.length ? {
+      purpose, from, pieces: ticked.map(id => label(v.pieces[id]).short),
+      assault: purpose === "move" && assault, stops: railStops.length,
+      fuel: v.combined ? "stack and local stocks" : fuelFrom
+        ? sourceLabel(v, fuelFrom, id => label(v.pieces[id]).short) : "nearest supply in range",
+      targets: reaches, refusal: reach.illegal?.reason,
+    } : null;
+    if (!move && !v.support) return;
+    let live = true;
+    const current = () => live && v === view && engine === e;
+    const campaign = (id: string) => v.support?.commands.some(c => c.id === id);
+    const route = (id: string) => move?.targets.find(r => r.hex === id);
+    pickTarget = publish({
+      side: sideName(actor), hex, support: v.support, move,
+      locate(h) {
+        if (!current()) return;
+        locating = true;
+        try { map?.goTo(h); } finally { locating = false; }
+      },
+      pin(h) { if (current()) pinned = h; },
+      async check(id) {
+        const target = route(id);
+        if (!current() || (!target && !campaign(id))) return "This order is no longer offered.";
+        const result = await e.preview(actor, target ? pathOrder(target.path) : {campaign: id});
+        // Never export the events of a preview or a sealed answer.
+        return "illegal" in result ? result.illegal.reason : null;
+      },
+      async issue(id) {
+        if (!current()) return false;
+        const target = route(id);
+        if (target) return sendPath(target.path, current);
+        return campaign(id) ? issueCampaign(id, current) : false;
+      },
+    });
+    return () => {
+      live = false;
+      pickTarget = undefined;
+      pinned = null;
+      publish(null);
+    };
+  });
 
   /** The next piece of the same tray, so a run of placements is one click each. */
   function nextToPlace(v: View, side: string): PieceId | null {
@@ -589,6 +645,7 @@
   }
 
   async function onhex(h: HexId, shift = false) {
+    if (pickTarget?.(h)) return;
     if(chapter>=0||busy||(automatic&&!paused)||view?.support){hex=h;return}
     if (!view) return;
     if (!picked && workItem && view.work_options && workHexes.includes(h)) {
@@ -935,7 +992,7 @@
     <TopBar studying={chapter>=0} {view} hex={hover||hex} title={LocalEngine.scenarioName(view.scenario)} oncommand={commanders} />
     <div class="body">
       <main class="board" inert={deploying || busy || (automatic&&!paused)}>
-        <Map game={view} onfront={()=>{if(view?.support)hex=null}} scenario={view.scenario} bind:this={map} {onhex} onhover={(h) => (hover = h)} ongoto={(h) => (hex = h)}>
+        <Map game={view} onfront={()=>{if(view?.support)hex=null}} scenario={view.scenario} bind:this={map} {onhex} onhover={(h) => (hover = h)} ongoto={(h) => { if (!locating) hex = h; }}>
           {#snippet overlays(scale)}
             <BuiltHexsides built={view?.built_hexsides} />
             <Placements hexes={picked ? placements : workItem ? workHexes : motorHexes} />
@@ -950,7 +1007,7 @@
             {#if view?.field}
               <SupportMarks field={view.field} phase={view.support} {scale} selected={hex}/>
             {/if}
-            <Reachable {reaches} {from} hovered={hover} {custom} {occupied} part="labels" />
+            <Reachable {reaches} {from} hovered={pinned ?? hover} {custom} {occupied} part="labels" />
           {/snippet}
         </Map>
         {#if view.lanes?.length && (view.support?.key==='convoys' || view.lanes.some(r=>r.sailing?.length||r.planned?.length||r.searched||r.cover||r.attacked))}

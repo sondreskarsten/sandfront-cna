@@ -1,0 +1,118 @@
+"""Offline map order checks after building Sandfront-3D.html. Optional capture directory in argv[1]."""
+from pathlib import Path
+import json
+import sys
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+errors = []
+
+
+def point(page, site):
+    box = page.locator(f'.base .hexes [data-hex="{site}"]').bounding_box()
+    x, y = box['x'] + box['width']/2, box['y'] + box['height']/2
+    actual = page.evaluate("([x,y]) => document.elementFromPoint(x,y)?.closest('[data-hex]')?.dataset.hex", [x,y])
+    assert actual == site, (x,y,actual,site)
+    return x, y
+
+
+def exercise(browser, width, height, support):
+    phone = width < 800
+    page = browser.new_page(viewport=dict(width=width,height=height), has_touch=phone)
+    page.set_default_timeout(60000)
+    page.context.set_offline(True)
+    page.on('pageerror',lambda error: errors.append(str(error)))
+    page.goto((ROOT/'Sandfront-3D.html').as_uri())
+    test = page.get_by_test_id
+    saved = lambda: page.evaluate("localStorage.getItem('cna:autosave')")
+
+    def snap(step):
+        if OUT:
+            page.wait_for_timeout(480)
+            page.screenshot(path=str(OUT/f'{step}-{width}.png'))
+
+    def hit(h):
+        (page.touchscreen.tap if phone else page.mouse.click)(*point(page,h))
+
+    def press(name):
+        button = test('sf3-'+name)
+        (button.tap if phone else button.click)()
+
+    test('seed').fill('7')
+    if not support:
+        test('land-only').click()
+    test('deploy').click()
+    page.locator('.sf3-perspective').wait_for()
+    if not support:
+        test('suggest').click()
+        page.locator('[data-suggestion="first-axis"]').click()
+        for _ in range(4):
+            if 'movement' in test('clock').inner_text():
+                break
+            page.locator('[data-order="pass"]').first.click()
+        expect(test('clock')).to_contain_text('movement')
+
+    before = saved()
+    assert before
+    page.evaluate('window.scrollTo(0,0)')
+    hit('C4020')
+    plan = test('sf3-plan')
+    expect(plan).to_be_visible(timeout=30000)
+    snap('support' if support else 'movement')
+    press('plan')
+    draft = page.locator('#sf3-draft')
+    target = 'B5331' if support else 'C4021'
+    if phone:
+        page.locator('.body.sf3-expanded').wait_for()
+    if support:
+        expect(draft).to_contain_text('B5331')
+        expect(draft).not_to_contain_text('C4020')
+        expect(draft).to_contain_text('strategic missions')
+    else:
+        expect(draft).to_contain_text('C4020')
+        hit(target)
+        expect(draft).to_contain_text('Sollum')
+        expect(draft).to_contain_text('1 fuel')
+        expect(test('hover-path')).to_have_count(1)
+    expect(test('sf3-confirm')).to_be_enabled(timeout=20000)
+    expect(page.locator(f'.sf3-orders-marks .chosen[data-site="{target}"]')).to_have_count(1)
+    assert before == saved()
+    snap('assignment' if support else 'route')
+    if phone:
+        press('cancel')
+    else:
+        page.keyboard.press('Escape')
+    expect(draft).to_be_hidden()
+    expect(page.locator('.sf3-orders-marks polygon')).to_have_count(0)
+    assert before == saved()
+    press('plan')
+    if not support:
+        test('sf3-choice').select_option(target)
+    expect(test('sf3-confirm')).to_be_enabled(timeout=20000)
+    assert before == saved()
+    press('confirm')
+    page.wait_for_function("before=>localStorage.getItem('cna:autosave')!==before",arg=before)
+    expect(draft).to_be_hidden()
+    expect(draft).not_to_contain_text(target)
+    after=json.loads(saved())
+    if support:
+        expect(test('log')).to_contain_text('A36')
+    else:
+        assert 'reaction' in after['pending']
+        expect(test('log')).to_contain_text('fuel')
+        expect(plan).to_be_hidden()
+    snap('assigned' if support else 'reaction')
+    page.close()
+    print('PASS',width,'support assignment' if support else 'move, fuel and reaction',flush=True)
+
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(channel='chrome',headless=True,args=ARGS)
+    for width,height in [(320,680),(390,844),(1340,800)]:
+        for support in (False,True):
+            exercise(browser,width,height,support)
+    browser.close()
+assert not errors, errors
