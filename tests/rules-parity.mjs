@@ -36,8 +36,8 @@ function opening(slug) {
       const group = c.group
       const air = {}
       for(const side of ['axis','cw']) {
-        air[side] = {squadrons:c.air[side].squadrons.map(({qty,ready,model})=>
-          ({qty,ready,plane:SimData.aircraft.aircraft[model].name}))}
+        air[side] = {squadrons:c.air[side].squadrons.map(({qty,ready,model,pilots,nation,base})=>
+          ({qty,ready,pilots,nation,base,plane:SimData.aircraft.aircraft[model].name}))}
       }
       openings.set(slug,{turn,stage,group,air,ports:sea.ports(c)})
     } finally {g.free()}
@@ -307,6 +307,50 @@ test('patrol_supplies | supply filter, refusal and price for one and two points'
         assert.equal(c.logistics.cw.dumps.C3919?.ammo??0,0)
         assert.equal(c.logistics.cw.dumps.C3919?.fuel??0,0)
       }
+    }
+  }
+})
+
+// Characterise two known proxy disagreements separately from parity. A fix
+// is welcome. Any new difference, including a different magnitude, fails.
+paired('plane_model | compare every model and report the known F201 differences',(x,c,same)=>{
+  const known={'Hurricane Mk. IIB':16,'Hurricane Mk. IID':-16,
+    'Wellington Mk. I':-16,'Wellington Mk. IV':16}
+  for(const side of ['axis','cw']){
+    const roster=x.planes.filter(p=>p.side===(side==='cw'?'commonwealth':side)&&
+      !(x.name==='The Last Chance'&&p.area==='Malta'))
+    const force=c.air[side].squadrons
+    const sum=(rows,model,key)=>rows.filter(p=>p.plane===model).reduce((n,p)=>n+p[key],0)
+    for(const model of new Set([...roster,...force].map(p=>p.plane))) {
+      const expected=[sum(roster,model,'count'),sum(roster,model,'refitted')]
+      const observed=[sum(force,model,'qty'),sum(force,model,'ready')]
+      const shift=x.group===4 && side==='cw' && known[model]
+      if(shift && observed.every((v,i)=>v-expected[i]===shift)){
+        console.info('F201 difference',x.name,model,'R',expected,'game',observed)
+        if(!process.env.SANDFRONT_STRICT_AIR)continue
+      }
+      same(side+' '+model,expected,observed)
+    }
+  }
+})
+paired('pilots_listed | starting rating counts by nation and theatre',(x,c,same)=>{
+  for(const nation of ['Commonwealth','German','Italian'])for(const malta of [true,false]){
+    const side=nation==='Commonwealth'?'cw':'axis'
+    const code={Commonwealth:'cw',German:'de',Italian:'it'}[nation]
+    const roster=x.pilots.filter(p=>p.nation===nation&&p.malta===malta&&
+      !(x.name==='The Last Chance'&&malta))
+    const pilots=c.air[side].squadrons.filter(p=>p.nation===code&&/^M[0-9]+$/.test(p.base)===malta)
+      .flatMap(p=>p.pilots??[])
+    if(x.group===2 && nation==='German' && !malta){
+      const counts=[1,2,3,4,6].map(n=>pilots.filter(p=>p===n).length)
+      assert.equal(counts.reduce((a,b)=>a+b,0),pilots.length)
+      assert.ok(oracle.german.some(row=>row.every((v,i)=>counts[i]===v)),x.name+' '+counts)
+      continue
+    }
+    const expected=roster.flatMap(p=>Array(p.left).fill(p.rating))
+    for(const rating of new Set([...expected,...pilots])) {
+      same(nation+(malta?' Malta':' mainland')+' rating '+rating,
+        expected.filter(r=>r===rating).length,pilots.filter(r=>r===rating).length)
     }
   }
 })

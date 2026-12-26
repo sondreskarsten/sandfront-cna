@@ -1257,12 +1257,12 @@ start_weather,sequence.R:443:18,internal,,unknown,,time,g/phases,TopBar,,29.6 49
 end_stage,sequence.R:460:14,internal,,unknown,,time,g/phases,TopBar,,6.24 9.14 9.25 9.31 17.33 24.12 30.16 30.25 52.2,,1,1,,FALSE,check_squadrons clear_minefields drop_refits earns_idle_recovery get_mark idle_recovery interrupt_training note port_recovery progress_construction recall_ships
 overstacked,sequence.R:496:16,export,,unknown,,stack,g/cycle,StackPanel,,9.14 9.25 9.31,test-a-rail-boxes.R:180,26,16,,FALSE,local_rulings on_map pick_rows stack_ok stack_points stacking_limit sum_by
 scenario_planes,setup-air.R:91:20,export,,partial,rules-parity totals with 118 Malta aircraft absent in The Last Chance,air-setup,s/air/setup,SupportPanel,,30.17 30.6 36.12 43.11 43.13 59.31 59.32 59.33 59.34 59.35 60.35 60.45 61.33 61.37 61.42 62.37 62.46 63.33 63.36 63.45 63.46,,,1,,FALSE,german_planes_due plane_model scenario_group
-plane_model,setup-air.R:120:16,internal,,unknown,,air-setup,s/air/setup,SupportPanel,,,,,24,,FALSE,ruling
+plane_model,setup-air.R:120:16,internal,,partial,rules-parity eight F201 model-count differences in El Alamein,air-setup,s/air/setup,SupportPanel,,,,,24,,FALSE,ruling
 german_planes_due,setup-air.R:125:22,internal,,unknown,,air-setup,s/air/setup,SupportPanel,,,,,,,FALSE,planes_arriving
 ship_arrivals,setup-air.R:134:18,export,,unknown,,fleet,s/fleet,FleetPanel,,30.6,,3,3,,FALSE,
 scenario_ships,setup-air.R:144:19,export,,unknown,,fleet,s/fleet,FleetPanel,,,test-e-naval.R:105,1,1,,FALSE,scenario_group scenario_list ship_arrivals stage_number
 start_fleet,setup-air.R:161:16,internal,,unknown,,fleet,s/fleet,FleetPanel,,,,1,1,,FALSE,add_ship scenario_ships
-pilots_listed,setup-air.R:167:18,internal,,unknown,,air-setup,s/air/setup,SupportPanel,,,,,1,,FALSE,date_turn pilots_arriving
+pilots_listed,setup-air.R:167:18,internal,,sampled,"rules-parity ratings by theatre and nation, 11 eligible German vectors",air-setup,s/air/setup,SupportPanel,,,,,1,,FALSE,date_turn pilots_arriving
 start_air,setup-air.R:179:14,internal,,unknown,,air-setup,s/air/setup,SupportPanel,,,,1,1,,FALSE,add_work alamein_fields assign_setup_pilots facility_at facility_capacity hexes_of pilots_listed place_everywhere scenario_planes set_mark start_alamein_fields
 alamein_fields,setup-air.R:207:19,internal,,unknown,,air-setup,s/air/setup,SupportPanel,,,,,,,FALSE,hex_id hex_neighbours
 start_alamein_fields,setup-air.R:212:25,internal,,unknown,,air-setup,s/air/setup,SupportPanel,,,,,,,FALSE,add_work construction_site_ok facility_at facility_capacity hex_id hex_neighbours is_sea on_map
