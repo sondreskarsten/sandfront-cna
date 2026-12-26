@@ -1,0 +1,57 @@
+/* Share space with the selected formation. Restore its card on cancel. */
+#app .sf3-orders{font:500 14px/1.32 Plex,sans-serif;color:#fff5dc}
+#app .sf3-orders[hidden],#app .sf3-orders [hidden],
+#app .board.sf3-filter .sf3-orders,#app .board:has(.key) .sf3-orders:not(:has(#sf3-draft:not([hidden]))),
+#app .sf3-planning :is(.sf3-supply,[data-reopen],.sf3-services,.sf3-facts,.sf3-brief,.sf3-way,.sf3-focus){display:none}
+#app .sf3-orders button,#app .sf3-orders select{
+  min-height:44px;font:600 14px/1.25 Plex,sans-serif;border:1px solid #89a3ad;border-radius:4px;
+  color:#ecf6ff;background:#1b3c50;padding:6px 12px;cursor:pointer
+}
+#app .sf3-orders > button,#app .sf3-orders footer button:last-child{
+  color:#112a38;background:var(--sf-brass,#fbd477);border-color:#ffc75c;box-shadow:0 2px 6px #07182075
+}
+#app .sf3-orders button:enabled:hover{filter:brightness(1.15)}
+#app .sf3-orders button:enabled:active{transform:translateY(1px)}
+#app .sf3-orders button:disabled{cursor:default;opacity:.65}
+#app .sf3-orders :focus-visible{outline:3px solid #f9ffff;outline-offset:2px}
+#app .sf3-orders > button{position:absolute;z-index:2;left:12px;top:60px}
+#app .board:has(.sf3-services:not([hidden])) .sf3-orders > button{left:162px}
+#app .sf3-expanded .board:has(.sf3-orders:not([hidden])) .sf3-brief{top:110px}
+#app .sf3-orders section{
+  position:absolute;z-index:4;bottom:56px;right:12px;width:min(336px,calc(100% - 24px));
+  padding:12px 14px;max-height:calc(100% - 118px);overflow:auto;box-sizing:border-box;
+  background:linear-gradient(155deg,#224257,#091c29);border:1px solid #ffc76c;border-radius:5px;
+  box-shadow:0 4px 14px #13232b85,inset 0 0 0 2px #071f31;overflow-wrap:anywhere
+}
+#app .sf3-orders :is(header,footer){display:flex;align-items:center;justify-content:space-between;gap:10px}
+#app .sf3-orders header button{flex:none}
+#app .sf3-orders small{font-size:12px;letter-spacing:.05em;color:#f9cd7a;text-transform:uppercase}
+#app .sf3-orders strong{display:block;color:#fff6db;font-size:17px}
+#app .sf3-orders p{margin:6px 0}
+#app .sf3-orders [data-hint]{color:#c6dfeb}
+#app .sf3-orders select{width:100%;padding:5px;font-weight:500;color:#102433;background:#fff3d7}
+#app .sf3-orders b{display:block;margin-top:10px;color:#ffdc8b}
+#app .sf3-orders [data-warning]{color:#ffb59a}
+#app .sf3-orders footer{margin-top:10px}
+#app .sf3-orders footer button:last-child{flex:1}
+.sf3-orders-marks{pointer-events:none}
+.sf3-orders-marks polygon{fill:#ffc84738;stroke:#ffd264;stroke-width:1.6;stroke-dasharray:4 1.5}
+.sf3-orders-marks .chosen{fill:#ffdf721e;stroke:#fffcd7;stroke-width:2.5;stroke-dasharray:none;filter:drop-shadow(0 0 1px #112936)}
+#app .sf3-planning .map .path.hover{stroke:#fff9be;stroke-opacity:1;filter:drop-shadow(0 0 1.5px #062024)}
+@media(max-width:800px){
+  #app .sf3-orders > button{left:8px;top:91px;font-size:13px;padding:5px 8px}
+  #app .board:has(.sf3-services:not([hidden])) .sf3-orders > button{left:139px}
+  #app .sf3-orders section{bottom:54px;right:8px;width:min(344px,calc(100% - 16px));padding:10px 12px;max-height:min(48%,330px)}
+  #app .sf3-expanded .board:has(.sf3-orders:not([hidden])) .sf3-brief{top:140px}
+  #app .sf3-planning .inset{display:none}
+}
+@media(max-height:550px){
+  #app .sf3-orders section{right:6px;width:min(258px,42%);max-height:calc(100% - 108px);padding:8px 10px}
+}
+
+/* Keep the launcher above an open unit card on compact portrait screens. */
+@media(max-width:760px) and (orientation:portrait) and (max-height:820px){
+  #app .body:not(.sf3-expanded)>main.board:has(.sf3-orders:not([hidden])){min-height:410px}
+  #app .sf3-orders section:has([data-testid=sf3-confirm]:enabled) [data-hint]{display:none}
+  #app .sf3-orders section{max-height:38%;padding:7px 10px}
+}
