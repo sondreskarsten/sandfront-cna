@@ -6,6 +6,7 @@
 //! Facility repair (22.3x) and towing (21.6x) are in `facility.rs`, the
 //! tank squadrons (22.6, 22.7) in `workshop.rs`.
 
+use crate::captured::ARMOURED_RECCE;
 use crate::clock::Phase;
 use crate::data::Data;
 use crate::event::{Event, Illegal};
@@ -54,7 +55,7 @@ pub(crate) struct Taken {
 
 /// Field repair of trucks and recce points uses no supplies (22.23, 22.24).
 fn free_in_the_field(weapon: &str) -> bool {
-    matches!(weapon, "truck" | "armoured-car" | "armoured-recce")
+    matches!(weapon, "truck" | "armoured-car" | "armoured-recce" | ARMOURED_RECCE)
 }
 
 impl GameState {
@@ -257,7 +258,7 @@ impl GameState {
                 .row(die - less)
                 .expect("vehicle-repair.json has a row for every d6 roll");
             let repaired = match weapon {
-                "armoured-car" | "armoured-recce" => field(row.field_armoured_car).min(attempted),
+                "armoured-car" | "armoured-recce" | ARMOURED_RECCE => field(row.field_armoured_car).min(attempted),
                 "truck" => field(row.field_truck).min(attempted),
                 _ => cna_rules::breakdown::losses(attempted, field(row.field_tank_percent)),
             };

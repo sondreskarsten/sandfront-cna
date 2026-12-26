@@ -100,6 +100,15 @@
     }
   ],
   "broken_down": {
+    "C4021": [
+      {
+        "side": "axis",
+        "nation": null,
+        "weapon": "captured artillery",
+        "points": 12,
+        "this_stage": 12
+      }
+    ],
     "E3513": [
       {
         "side": "cw",
@@ -108,13 +117,6 @@
         "points": 4
       }
     ]
-  },
-  "repaired": {
-    "axis": {
-      "C4021": {
-        "captured artillery": 12
-      }
-    }
   },
   "prisoners": {
     "axis": {
@@ -10192,6 +10194,10 @@
           "points": 12
         }
       }
+    },
+    {
+      "player": "axis",
+      "order": "pass"
     },
     {
       "player": "axis",

@@ -1,10 +1,14 @@
-//! Captured equipment (28.3, R-152): the gun and vehicle TOE points of
-//! units that surrender become the captor's replacement points at once,
-//! with no repair, waiting in the captor's hex for a unit that may
-//! rebuild with their class to absorb them in phase C (20.41). They
-//! share `GameState::repaired` with repaired points, under a key per
-//! class (`captured tank` and so on) that no weapon system is named.
+//! Captured equipment (28.3): the gun and vehicle TOE points of units
+//! that surrender may be used against their former owner once they have
+//! been repaired. They lie broken down in the captor's hex, under a key
+//! per class (`captured tank` and so on) that no weapon system is named,
+//! take no stacking points (9.15) and are repaired in phase K (22.2,
+//! 22.3). Then they are replacement points in `GameState::repaired`
+//! (22.5), for a unit that may rebuild with their class to absorb in
+//! phase C (20.41). Without the `breakdown` module, which has no repairs,
+//! they are replacement points at once.
 
+use crate::breakdown::Wreck;
 use crate::data::Data;
 use crate::event::Event;
 use crate::piece::{Piece, PieceId, PieceKind};
@@ -27,7 +31,7 @@ pub(crate) enum Spoil {
 }
 
 /// The replacement points a captured recce point gives, by class.
-const ARMOURED_RECCE: &str = "captured armoured recce";
+pub(crate) const ARMOURED_RECCE: &str = "captured armoured recce";
 
 impl Spoil {
     /// By a characteristics row's unit type; none for infantry-type rows,
@@ -201,7 +205,7 @@ impl GameState {
         (prisoners, spoils)
     }
 
-    /// `captor` takes `spoils` in `hex` as replacement points (R-152),
+    /// `captor` takes `spoils` in `hex`, to be repaired before use (28.3),
     /// with the captured-equipment module on. Under abstract supply the
     /// Commonwealth removes captured Axis anti-air points at once (32.81).
     pub(crate) fn capture_spoils(
@@ -228,6 +232,25 @@ impl GameState {
                 weapon: key.to_string(),
                 points,
             });
+            if self.modules.breakdown {
+                let wrecks = self.broken_down.entry(hex.clone()).or_default();
+                match wrecks.iter_mut().find(|w| w.side == captor && w.weapon == key) {
+                    Some(w) => {
+                        w.points += points;
+                        w.this_stage += points;
+                    }
+                    None => wrecks.push(Wreck {
+                        side: captor,
+                        nation: None,
+                        weapon: key.to_string(),
+                        points,
+                        this_stage: points,
+                        towed: 0,
+                        unit: None,
+                    }),
+                }
+                continue;
+            }
             *self
                 .repaired
                 .entry(captor)
@@ -288,6 +311,7 @@ mod tests {
     fn surrender(data: &Data, captured_equipment: bool) -> (GameState, Vec<Event>, u32) {
         let mut state = moving(data, 3, Side::Cw);
         state.modules.captured_equipment = captured_equipment;
+        state.modules.breakdown = true;
         let spot = data
             .map
             .neighbours(&hex("C3924"))
@@ -318,9 +342,10 @@ mod tests {
     }
 
     #[test]
-    fn a_surrendered_tank_battalion_s_tanks_wait_as_the_captor_s_replacements_r152() {
+    fn a_surrendered_tank_battalion_s_tanks_serve_the_captor_once_repaired_28_3() {
         let data = graziani();
-        let (state, events, points) = surrender(&data, true);
+        let (mut state, events, points) = surrender(&data, true);
+        let at = hex("C3923");
         assert!(
             events.contains(&Event::EquipmentCaptured {
                 side: Side::Cw,
@@ -330,10 +355,43 @@ mod tests {
             }),
             "{events:?}"
         );
-        assert_eq!(
-            state.repaired[&Side::Cw][&hex("C3923")]["captured tank"],
-            points
-        );
+        let lying = |s: &GameState| -> u32 {
+            let wrecks = s.broken_down.get(&at).into_iter().flatten();
+            wrecks.filter(|w| w.side == Side::Cw && w.weapon == "captured tank").map(|w| w.points).sum()
+        };
+        assert_eq!(lying(&state), points);
+        assert!(state.repaired.is_empty(), "no use before repair");
+        // A marker takes no stacking points (9.15).
+        let mut bare = state.clone();
+        bare.broken_down.clear();
+        assert_eq!(state.stacked(&data, &at), bare.stacked(&data, &at));
+
+        state.clock.phase = Phase::Repair;
+        state.pieces.retain(|_, p| p.side == Side::Cw);
+        let krrc = state.pieces.get_mut(&pid("unit:cw:1-krrc")).unwrap();
+        krrc.location = Location::Hex(at.clone());
+        let events = state
+            .field_repair(&data, Side::Cw, &at, "captured tank", None, None)
+            .unwrap();
+        let Event::FieldRepaired { attempted, repaired, .. } = events[0] else {
+            panic!("{events:?}")
+        };
+        assert_eq!(attempted, points);
+        assert_eq!(lying(&state), points - repaired);
+        let ready = state.repaired.get(&Side::Cw).and_then(|h| h.get(&at)?.get("captured tank"));
+        assert_eq!(ready.copied().unwrap_or(0), repaired);
+    }
+
+    #[test]
+    fn without_breakdown_captured_tanks_need_no_repair() {
+        let data = graziani();
+        let mut state = GameState::new(&data, 3).unwrap();
+        state.modules.captured_equipment = true;
+        state.modules.breakdown = false;
+        let spoils = BTreeMap::from([("captured tank", 3)]);
+        state.capture_spoils(Side::Cw, &hex("C3923"), spoils, &mut Vec::new());
+        assert_eq!(state.repaired[&Side::Cw][&hex("C3923")]["captured tank"], 3);
+        assert!(state.broken_down.is_empty());
     }
 
     #[test]
@@ -378,12 +436,13 @@ mod tests {
         let spoils = BTreeMap::from([("captured anti-air", 2), ("captured artillery", 3)]);
         let mut events = Vec::new();
         state.capture_spoils(Side::Cw, &hex("C3923"), spoils.clone(), &mut events);
-        assert_eq!(
-            state.repaired[&Side::Cw][&hex("C3923")],
-            BTreeMap::from([("captured artillery".to_string(), 3)])
-        );
+        let held = |s: &GameState, side| -> Vec<(String, u32)> {
+            let wrecks = s.broken_down[&hex("C3923")].iter().filter(|w| w.side == side);
+            wrecks.map(|w| (w.weapon.clone(), w.points)).collect()
+        };
+        assert_eq!(held(&state, Side::Cw), [("captured artillery".to_string(), 3)]);
         state.capture_spoils(Side::Axis, &hex("C3923"), spoils, &mut events);
-        assert_eq!(state.repaired[&Side::Axis][&hex("C3923")].len(), 2);
+        assert_eq!(held(&state, Side::Axis).len(), 2);
     }
 
     #[test]

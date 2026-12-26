@@ -196,7 +196,7 @@ export function formatEvent(e: Event, name: Namer = plain): string {
   if ("equipment-captured" in e) {
     const d = e["equipment-captured"];
     const what = d.weapon.replace(/^captured /, "");
-    return `${sideName(d.side)} captures ${count(d.points, `${what} replacement points`, `${what} equipment`)} in ${d.hex}.`;
+    return `${sideName(d.side)} captures ${count(d.points, `${what} points`, `${what} equipment`)} in ${d.hex}.`;
   }
   if ("construction-begun" in e) return `${sideName(e["construction-begun"].side)} begins ${e["construction-begun"].item ? `a ${itemName(e["construction-begun"].item)}` : "a project"} in ${e["construction-begun"].hex}.`;
   if ("construction-lost" in e) return `${sideName(e["construction-lost"].side)} loses its ${e["construction-lost"].item ? `${itemName(e["construction-lost"].item)} ` : ""}project in ${e["construction-lost"].hex}: a builder left.`;

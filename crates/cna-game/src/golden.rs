@@ -97,6 +97,12 @@ mod tests {
                 let by = state.to_act().unwrap();
                 events.extend(state.apply(data, by, Order::Pass).unwrap());
             }
+            // Phase K, when captured guns wait for repair (28.3): none is
+            // tried in the script.
+            while state.clock.phase == crate::clock::Phase::Repair && state.to_act() != Some(side) {
+                let by = state.to_act().unwrap();
+                events.extend(state.apply(data, by, Order::Pass).unwrap());
+            }
             // Phase E, when it opens (the `fleet` module): every ship
             // stays in Alexandria in the script.
             while state.clock.phase == crate::clock::Phase::CwFleet

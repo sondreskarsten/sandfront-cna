@@ -76,7 +76,7 @@ const cases: [Event, string][] = [
   ],
   [{ prisoners: { side: "axis", points: 3 } }, "3 points of the Axis losses are prisoners."],
   [{ "prisoners-taken": { side: "cw", hex: "C3923", points: 5 } }, "Commonwealth takes 5 prisoner points in C3923."],
-  [{ "equipment-captured": { side: "cw", hex: "C3923", weapon: "captured tank", points: 4 } }, "Commonwealth captures 4 tank replacement points in C3923."],
+  [{ "equipment-captured": { side: "cw", hex: "C3923", weapon: "captured tank", points: 4 } }, "Commonwealth captures 4 tank points in C3923."],
   [{ "prisoners-marched": { side: "axis", path: ["C4021", "C4020", "C4120"], points: 12, cp: 2 } }, "Axis marches 12 prisoner points C4021 → C4120 (2 CP)."],
   [{ "convoy-bombed": { lane: 2, bomb_points: 201, reading: 45, percent: 20, units: 3, sunk: 1 } }, "The Axis convoy on lane 2 is bombed at 201 points: 45, 20 %; 1 of 3 supply units sunk."],
   [{ "convoys-announced": { lanes: [6, 2] } }, "Axis convoys are at sea on lane 6 (Tobruk) and lane 2 (Tripoli)."],
