@@ -38,13 +38,19 @@ test('The drop menu recognises each sheet without an HQ and rejects other troops
   assert.equal(excluded.length,5)
   air.act(c,'sector.'+target)
   const before=JSON.stringify(c.air)
-  const drops=air.options(c).map(o=>o.id).filter(id=>id.includes('.airdrop.'))
+  const options=air.options(c)
+  const drops=options.map(o=>o.id).filter(id=>id.includes('.airdrop.'))
   assert.equal(JSON.stringify(c.air),before)
+  for(const o of options){
+    const hint=/On landing, spend 5 CP and wait 12 stages to drop again\./
+    assert.equal(hint.test(o.detail),o.id.includes('.airdrop.'),o.id)
+  }
   const offered=id=>drops.some(item=>item.endsWith('.'+id))
   for(const id of expected)assert.ok(offered(id),id)
   for(const id of excluded)assert.ok(!offered(id),id)
   c.airLandable=()=>false
   assert.ok(!air.options(c).some(o=>o.id.includes('.airdrop.')))
+  assert.ok(!air.options(c).some(o=>o.detail?.includes('drop again')))
 })
 
 for(const [scenario,ids,eligible] of [
