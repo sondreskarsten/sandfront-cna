@@ -9,10 +9,24 @@ declare global {
   interface Window {
     SandCampaign: {bind:(engine:typeof Game,map:typeof geography)=>typeof Game}
     sandfrontUnitView?: (view: View, report: () => Situation | null, coastal: () => Coastal | null, journeys?: () => unknown) => void
+    sandfrontOrders?: (options: MapOrders | null) => ((hex: HexId) => boolean) | undefined;
     sandfrontEvents?: (result: ApplyResult) => void
   }
 }
 function client(){return window.SandCampaign.bind(Game,geography)}
+// The optional 3D board may inspect an offered choice and request its
+// execution by key. The client owns the actual order and its lifetime.
+export interface MapOrders {
+  side: string;
+  hex: HexId | null;
+  support: View["support"];
+  move: {purpose: Purpose; from: HexId; pieces: string[]; assault: boolean; fuel: string;
+    stops: number; targets: import("./types").Reach[]; refusal?: string} | null;
+  locate: (hex: HexId) => void;
+  pin: (hex: HexId | null) => void;
+  check: (id: string) => Promise<string | null>;
+  issue: (id: string) => Promise<boolean>;
+}
 import type { Situation } from "./types";
 type Coastal = { ships: ReadonlyArray<Readonly<Record<string,unknown>>>; ports: ReadonlyArray<Readonly<Record<string,unknown>>> };
 type LocalGame = Game & {situation?: () => Situation, coastal?: () => Coastal | null, journeys?: () => unknown};

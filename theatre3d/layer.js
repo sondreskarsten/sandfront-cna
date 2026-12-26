@@ -1,3 +1,4 @@
+import {mapOrders} from './map-orders.js'
 import {serviceLayer} from './services.js'
 import {supplyDock} from './unit-supplies.js'
 import {boardFacts} from './board-facts.js'
@@ -78,7 +79,7 @@ function attach(svg){
   const compact=matchMedia('(max-width:800px), (max-height:550px)')
   let autoExpanded=false
   function room(){
-    if(service.active&&compact.matches){
+    if((service.active||orders.active)&&compact.matches){
       if(!layout.classList.contains('sf3-expanded')){expand(true);autoExpanded=true}
     }else if(autoExpanded){
       autoExpanded=false;expand(false)
@@ -123,6 +124,7 @@ function attach(svg){
   let scene=null,selected,frame=0,unavailable=false
   const schedule=()=>{if(!frame)frame=requestAnimationFrame(draw)}
   const service=serviceLayer(board,schedule,inspect)
+  const orders=mapOrders(board,svg,schedule)
   const dock=supplyDock(board,schedule,inspect,service)
   function invalidate(){
     // A pending animation frame must never leave the previous side's
@@ -255,7 +257,7 @@ function attach(svg){
   const size=new ResizeObserver(schedule);size.observe(svg)
   document.fonts.ready.then(schedule)
   schedule()
-  return {svg,close(){service.close();dock.close();document.removeEventListener('sf3-unit-report',invalidate);document.removeEventListener('sf3-trace',schedule);brief.remove();key.remove();way.remove();document.removeEventListener('keydown',restore);expand(false);focus.remove();cancelAnimationFrame(frame);ob.disconnect();size.disconnect();dialog?.close();removeInset();regional.dispose();detail.dispose();scene?.dispose();el.remove();tags.remove();canvas.remove()}}
+  return {svg,close(){orders.close();service.close();dock.close();document.removeEventListener('sf3-unit-report',invalidate);document.removeEventListener('sf3-trace',schedule);brief.remove();key.remove();way.remove();document.removeEventListener('keydown',restore);expand(false);focus.remove();cancelAnimationFrame(frame);ob.disconnect();size.disconnect();dialog?.close();removeInset();regional.dispose();detail.dispose();scene?.dispose();el.remove();tags.remove();canvas.remove()}}
 }
 function watch(){
   if(attached?.svg.isConnected)return
