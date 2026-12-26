@@ -4,7 +4,7 @@ The combined Campaign Game, Short Campaign and Desert Fox Campaign use [the prod
 
 ## Commonwealth training
 
-Under §17.3, some new Commonwealth formations begin at the lower of two morale ratings. In **Commonwealth training**, choose individual units or **Train all eligible units**. Eligible hexes include Cairo, Alexandria, Helwan, Amiriya, Aboukir and Dekheila. A battalion in the same hex must have its full basic morale and at least half its assigned strength. Units carrying tanks need a tank instructor. Other units use an infantry instructor. One instructor can teach several units.
+Under §17.3, some new Commonwealth formations begin at the lower of two morale ratings. In **Commonwealth training**, choose individual units or **Train all eligible units**. Eligible hexes include Cairo, Alexandria, Helwan, Amiriya, Aboukir and Dekheila. A battalion in the same hex must have its full basic morale and at least one third of its assigned strength. For example, two of six points suffice. Units carrying tanks need a tank instructor. Other units use an infantry instructor. One instructor can teach several units.
 
 Keep the instructor and trainees together and spend zero CP with them until the stage ends. Each six completed stages raises a trainee’s morale by one, up to its basic rating. An interruption costs the current stage and preserves earlier progress. Units leave training automatically at full morale. **Release** lets a unit deploy early and return to study later. Existing saves retain their prior morale ratings.
 
@@ -26,7 +26,7 @@ The [reinforcement track](sandfront-rules/reinforcements.json) sends light, medi
 ## Upgrades
 
 - Under §20.5, an eligible zero-anti-armour reconnaissance unit can use one trained Stuart, Pz II, Italian L6/40 or Italian armoured recce point, according to nationality. An upgrade restores a missing point when there is room. At full strength it converts an existing point. Each upgraded point has anti-armour 1 and offensive close assault 3. The native engine tracks the number upgraded. Commonwealth units in infantry divisions are excluded, including the Australian 18th Brigade exception.
-- The printed German code in §20.51 conflicts with both rosters. Code gg identifies an engineer. The game uses ff, the actual zero-anti-armour German reconnaissance code. The earliest date in §20.55 is marked as misprinted, so availability of trained equipment determines timing. The chart has no M11/39 production line.
+- The printed German code in §20.51 conflicts with both rosters. Code gg identifies an engineer. The game uses ff, the actual zero-anti-armour German reconnaissance code. Reconnaissance upgrades open in turn 39, stage 1 (July 1941), under §20.55. The unit still needs eligible trained equipment in its hex. The chart has no M11/39 production line.
 - From turn 87, July 1942, §20.77 allows Commonwealth infantry with 1/2 ratings to spend one infantry point per current TOE in a single order. These points can be used before training finishes, once they have arrived at the unit. The new rating is 2/2 with unchanged TOE. Later replacements cost one point per TOE.
 
 ## Victory and planning limits

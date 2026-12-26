@@ -2,6 +2,22 @@
 // work in Node too. Keep the original records separate from corrections.
 (() => {
   'use strict';
+  // Guidance describes the playable rules. Preserve the supplied records,
+  // flags and errata separately, including conflicting readings.
+  const guidance = new Map([
+    ['rule:17.35', {
+      title:'Choosing an instructor',
+      text:'Use a battalion in the same hex at full basic morale with at least one third of its assigned strength. Two of six points qualify. Tank units need a tank instructor. Use infantry for the rest. Keep both units at zero CP this stage.'
+    }],
+    ['rule:20.55', {
+      title:'When reconnaissance upgrades open',
+      text:'Reconnaissance upgrades open in turn 39, stage 1 (July 1941). The unit still needs suitable trained replacement points in its hex.'
+    }],
+    ['rule:29.1', {
+      title:'June weather change',
+      text:'Spring includes the second week of June. Start using summer weather in the third week, on turn 37 in 1941 or turn 85 in 1942.'
+    }]
+  ]);
   const labels = {
     rule:'Rules', chart:'Charts', scenario:'Scenarios', setup:'Scenario groups',
     sheet:'Formation sheets', unit:'Units', type:'Unit types', aircraft:'Aircraft',
@@ -22,9 +38,10 @@
     function add(kind,id,title,subtitle,file,record,links=[],slug=id) {
       const key = kind+':'+slug;
       if (rows.has(key)) throw Error('Duplicate library key '+key);
-      const summary = {key,kind,id:String(id),title,subtitle};
-      const row = {summary,file,record,links,heading:norm(title),haystack:norm(
-        [key,id,title,subtitle,labels[kind],JSON.stringify(record)].join(' '))};
+      const note = guidance.get(key);
+      const summary = {key,kind,id:String(id),title:note?.title??title,subtitle};
+      const row = {summary,file,record,links,heading:norm(summary.title),haystack:norm(
+        [key,id,title,subtitle,labels[kind],note?.title,note?.text,JSON.stringify(record)].join(' '))};
       rows.set(key,row);
       if (kind==='rule'||kind==='chart') {
         if (!byCase.has(id)) byCase.set(id,[]);
@@ -182,7 +199,7 @@
       .map(k=>({key:k,file:rows.get(k).file+'.json',...rows.get(k).record}));
     const corrections=[...patches].map(k=>({key:k,origin:rows.get(k).summary.subtitle,...rows.get(k).record}));
     const links=[...linked].filter(k=>k!==key && rows.has(k));
-    return {...summary,file:file+'.json',record,corrections,flags,links};
+    return {...summary,file:file+'.json',record,corrections,flags,links,...(guidance.has(key)?{playNote:guidance.get(key).text}:{})};
   }
   globalThis.SimLibrary=Object.freeze({search,read,open});
 
@@ -255,7 +272,7 @@
     if (Array.isArray(copy.columns)&&Array.isArray(copy.rows)&&copy.rows.every(Array.isArray)) delete copy.columns;
     const page=r.page?' · p. '+(Array.isArray(r.page)?r.page.join('–'):r.page):'';
     if (page) delete copy.page;
-    const title=(kind==='rule'&&!r.title)?subtitle:(kind==='amendment'||kind==='flag')?subtitle:x.title;
+    const title=(kind==='rule'&&!r.title&&!x.playNote)?subtitle:(kind==='amendment'||kind==='flag')?subtitle:x.title;
     const kicker=labels[kind]+(kind==='source'?'':'  /  '+id)+page;
     const links=x.links.map(key=>{
       const y=rows.get(key).summary;
@@ -289,11 +306,14 @@
     const corrections=patches && ['aircraft','type','sheet','weapon','unit'].includes(kind)?
       '<details><summary>Corrections for the full chart ('+x.corrections.length+')</summary>'+patches+'</details>':patches;
     const flags=x.flags.map(f=>'<div class="sr-flag">'+jump(f.key,'Note '+f.id)+'<p>'+esc(f.text)+'</p></div>').join('');
+    const source=(r.text?'<p class="sr-text">'+esc(r.text)+'</p>':'')+corrections;
+    const guide=x.playNote?'<div class="sr-correction"><strong>In Sandfront</strong><p>'+esc(x.playNote)+'</p></div>'+
+      '<details><summary>Supplied rule and source notes</summary>'+source+fields+flags+'</details>':source;
     return '<div class="sr-title"><small>'+esc(kicker)+'</small><h2>'+esc(title)+'</h2>'+
       (title!==subtitle&&kind!=='source'?'<div class="sr-dim">'+esc(subtitle)+'</div>':'')+'</div>'+
-      (r.text?'<p class="sr-text">'+esc(r.text)+'</p>':'')+corrections+
+      guide+
       (links?'<div class="sr-links"><h4>'+(kind==='sheet'?'Units and references':'Related entries')+'</h4>'+links+'</div>':'')+
-      fields+flags+
+      (x.playNote?'':fields+flags)+
       (kind!=='source'?'<div class="sr-provenance">'+book+jump('source:'+file.slice(0,-5),file)+'</div>':'');
   }
   function open(query='') {

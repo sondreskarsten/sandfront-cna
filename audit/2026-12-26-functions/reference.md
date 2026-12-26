@@ -1,6 +1,6 @@
 # Three corrections for commanders
 
-These corrections apply to the field reference shipped with game 400a5429. They compare the structured entries with [sandfront-rules 293eaaf](https://github.com/sondreskarsten/sandfront-rules/tree/293eaaf86708ce81132a053bf2dec3045e32f530) and the game implementation. The embedded reference remains unchanged in this documentation patch.
+These corrections apply to the field reference shipped with game 400a5429. They compare the structured entries with [sandfront-rules 293eaaf](https://github.com/sondreskarsten/sandfront-rules/tree/293eaaf86708ce81132a053bf2dec3045e32f530) and the game implementation. [The active reader](../../sim-library.js) now shows current play advice first for these three cases. Expand **Supplied rule and source notes** to compare the original wording, parameters and flags. [Production help](../../PRODUCTION-GAME.md) follows the same thresholds.
 
 | When you need it | Advice | Why the reference can mislead |
 |---|---|---|
