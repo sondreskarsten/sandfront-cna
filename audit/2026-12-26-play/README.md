@@ -53,3 +53,13 @@ python theatre3d/test-map-orders.py
 ~~~
 
 See also [the source and decision review](../2026-12-26-council/README.md).
+
+## Comparing the mounted units release
+
+Keep strict replay for the original client. A newer counter face exposes the mount and removes the infantry truck option on the three Sahariano camel battalions. To test those two specified presentation changes alongside the original frozen orders, use
+
+~~~sh
+node audit/2026-12-26-play/replay.mjs check audit/2026-12-26-play/round1-frozen.json 48 --mounted
+~~~
+
+This mode checks the identity and mount on combat pieces. It compares all previous view bytes after removing only the mount field and restoring the earlier classification of the three battalions for this comparison. The SHA-256 expected for each result, save and view stays fixed. No order or save is rewritten. Separate mounted unit tests exercise the intentional difference in fuel payments using actual legal moves.
