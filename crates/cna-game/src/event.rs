@@ -258,6 +258,20 @@ pub enum Event {
         side: Side,
         points: u32,
     },
+    /// `side` gives up its units in `hex` to `by` in `to` (17.5). The dice
+    /// for guns and vehicles and for trucks are there when it tried to
+    /// destroy them; `destroyed` gun and vehicle points went (17.56).
+    SurrenderAccepted {
+        side: Side,
+        hex: HexId,
+        to: HexId,
+        by: PieceId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        guns: Option<u8>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        trucks: Option<u8>,
+        destroyed: u32,
+    },
     /// Pieces that surrendered when assaulted (15.88, E-009).
     Surrendered {
         pieces: Vec<PieceId>,

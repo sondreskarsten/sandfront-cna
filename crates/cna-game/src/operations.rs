@@ -104,6 +104,7 @@ impl GameState {
         state.combined=true;
         state.command = Some(crate::command::Command::new(data.slug(), seed)?);
         for p in state.pieces.values_mut(){initial_morale(data,p)}
+        state.enroll_sabratha(data);
         state.theatre.rails=data.built.railroad_destroyed.clone();
         state.pending=state.next_set_up_with(data);
         if state.pending.is_none() {
@@ -320,7 +321,7 @@ impl GameState {
             // its sixth stage of training earned (17.34).
             let schooled=matches!(e.kind.as_str(),"morale"|"release-training");
             ensure!(e.piece.as_ref().is_some_and(|id|self.pieces.contains_key(id) || schooled && self.withdrawn.contains_key(id)), "bad campaign target");
-            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"raider-enter"|"intercept"|"raider-back"|"lose-raider"|"weapon"|"ship"|"replacement"|"anti-tank-guns"|"motorise"|"airlift"|"airdrop"|"sealift"|"land-commandos"|"return-commandos"|"divert"|"must-leave"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"|"refit"|"wreck"|"drive-ground-support"|"dismiss-ground-support"|"marsh"),"unknown effect");
+            ensure!(matches!(e.kind.as_str(),"loss"|"cohesion"|"cp"|"surrender"|"raid"|"raider-enter"|"intercept"|"raider-back"|"lose-raider"|"weapon"|"ship"|"replacement"|"anti-tank-guns"|"motorise"|"airlift"|"airdrop"|"sealift"|"land-commandos"|"return-commandos"|"divert"|"must-leave"|"morale"|"release-training"|"recce-upgrade"|"infantry-upgrade"|"refit"|"rebuild"|"haul-prisoners"|"wreck"|"drive-ground-support"|"dismiss-ground-support"|"marsh"),"unknown effect");
         }
         let marshed: BTreeSet<PieceId> = effects.iter().filter(|e| e.kind=="marsh").filter_map(|e| e.piece.clone()).collect();
         let mut events=Vec::new();
@@ -404,6 +405,16 @@ impl GameState {
                 }
                 continue
             }
+            if e.kind=="rebuild" {
+                let Some(h)=e.hex else {anyhow::bail!("No hex to rebuild in")};
+                self.rebuild(data,&id,&h)?;
+                if e.amount>0 {
+                    let side=self.pieces[&id].side;
+                    let weapon=e.weapon.as_deref().unwrap_or("Personnel");
+                    events.extend(self.absorb_points(data,side,&id,weapon,e.amount,true,false)?);
+                }
+                continue
+            }
             if self.pieces.get(&id).is_some_and(|p|p.hex().is_none()){continue}
             match e.kind.as_str(){
                 "airlift"|"airdrop"=>{
@@ -418,6 +429,12 @@ impl GameState {
                     else {self.charge(&id,Cp::whole(5),false,&mut events);}
                     self.theatre.flights.insert(id,(self.clock.game_turn,self.clock.stage,drop));
                 },
+                "haul-prisoners"=>{
+                    let Some(h)=e.hex else {anyhow::bail!("No hex for the prisoners")};
+                    ensure!(data.map.hex(&h).is_some() && self.pieces[&id].guard.is_some(),"bad prisoner transport");
+                    let cp=Cp::whole(e.cpa.unwrap_or(0));
+                    events.extend(self.haul_prisoners(data,&id,&h,e.amount,cp).map_err(|e|anyhow::anyhow!(e.reason))?);
+                }
                 "sealift"=>{
                     let Some(h)=e.hex else {anyhow::bail!("No landing hex")};
                     ensure!(self.sea_landable(data,&id,&h).is_some(),"Ineligible sea transfer");

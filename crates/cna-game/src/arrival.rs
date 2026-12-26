@@ -175,6 +175,7 @@ impl GameState {
                         self.returned.insert(by.clone());
                         back.location = at.clone();
                         back.landed = true;
+                        self.restore(data, &mut back);
                         ids.push(by.clone());
                         self.pieces.insert(by, back);
                         continue;
@@ -194,11 +195,13 @@ impl GameState {
                         continue;
                     }
                     if self.combined {crate::operations::initial_morale(data,&mut p);}
-                    // A withdrawn unit comes back as it left (R-157).
+                    // A withdrawn unit comes back with the weapons it
+                    // left with, at full strength.
                     if let Some(back) = self.withdrawn.remove(&p.id) {
                         p = back;
                         self.returned.insert(p.id.clone());
                         p.location = at.clone();
+                        self.restore(data, &mut p);
                     }
                     // GT 99: 42 and 44 RTR return with Scorpions.
                     // GT 31 and 35: New Zealand battalions with 2 points.
@@ -372,7 +375,7 @@ mod tests {
         let data = Data::load("rommels-arrival").unwrap();
         let mut state = set_up(&data, 7);
         let (old, new) = (pid("unit:de:5le-div-hq"), pid("unit:de:21-pz-div-hq"));
-        let mut land = |state: &mut GameState, turn, stage| {
+        let land = |state: &mut GameState, turn, stage| {
             state.clock.game_turn = turn;
             state.clock.stage = stage;
             let mut events = Vec::new();

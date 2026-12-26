@@ -322,7 +322,7 @@ mod tests {
                     }
                     let points = match f.ship_points.get(&target) {
                         Some(&n) => n,
-                        None => share(rng, f.points),
+                        None => share(rng, f.most_at(target.as_str().starts_with("ship:"))),
                     };
                     fires.push(Fire {
                         piece: f.piece.clone(),

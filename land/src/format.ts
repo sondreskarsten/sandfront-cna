@@ -233,6 +233,11 @@ export function formatEvent(e: Event, name: Namer = plain): string {
   }
   if ("prisoners-left-map" in e) return `${count(e["prisoners-left-map"].points, `${sideName(e["prisoners-left-map"].side)} prisoner points`, `${sideName(e["prisoners-left-map"].side)} prisoners`)} leave the map; they reach the Tripolitania box in ${e["prisoners-left-map"].stages} truck convoy phases.`;
   if ("prisoners-gone" in e) return `${count(e["prisoners-gone"].points, `${sideName(e["prisoners-gone"].side)} prisoner points`, `${sideName(e["prisoners-gone"].side)} prisoners`)} leave play at ${e["prisoners-gone"].hex}.`;
+  if ("surrender-accepted" in e) {
+    const d = e["surrender-accepted"];
+    const dice = d.guns === undefined ? "" : `; the dice for guns and vehicles (${d.guns}) and for trucks (${d.trucks}) destroy ${d.destroyed} gun and vehicle point${d.destroyed === 1 ? "" : "s"}`;
+    return `${name(d.by)} in ${d.to} accepts the surrender of ${d.hex}${dice}.`;
+  }
   if ("surrendered" in e) return `${list(e.surrendered.pieces, name)} surrender.`;
   if ("engaged" in e) return `${list(e.engaged.pieces, name)} are engaged.`;
   if ("retreat-ordered" in e) {

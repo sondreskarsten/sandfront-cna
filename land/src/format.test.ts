@@ -104,6 +104,8 @@ const cases: [Event, string][] = [
   [{ absorbed: { piece: "unit:it:iim-tank-bn", weapon: "M11/39", points: 3, cp: 2 } }, "unit:it:iim-tank-bn absorbs 3 repaired M11/39 points for 2 CP."],
   [{ absorbed: { piece: "unit:it:iim-tank-bn", weapon: "captured tank", points: 2, cp: 1 } }, "unit:it:iim-tank-bn absorbs 2 captured tank points for 1 CP."],
   [{ surrendered: { pieces: ["u:b"] } }, "B surrender."],
+  [{ "surrender-accepted": { side: "axis", hex: "C4021", to: "C4020", by: "u:b", destroyed: 0 } }, "B in C4020 accepts the surrender of C4021."],
+  [{ "surrender-accepted": { side: "axis", hex: "C4021", to: "C4020", by: "u:b", guns: 3, trucks: 5, destroyed: 1 } }, "B in C4020 accepts the surrender of C4021; the dice for guns and vehicles (3) and for trucks (5) destroy 1 gun and vehicle point."],
   [{ engaged: { pieces: ["u:a", "u:b"] } }, "A, B are engaged."],
   [{ "retreat-ordered": { pieces: ["u:b"], hexes: 1, reason: "must-attack" } }, "B must retreat 1 hex (must attack or retreat)."],
   [{ "retreat-bought-out": { pieces: ["u:b"], short: 2 } }, "B stand 2 hexes short of the ordered retreat and pay for it."],
@@ -165,9 +167,9 @@ const names: Record<string, string> = { "u:a": "A", "u:b": "B", "u:s": "S" };
 const name = (id: string) => names[id] ?? id;
 
 describe("the log line of every event variant", () => {
-  it("covers all 117 variants", () => {
+  it("covers all 118 variants", () => {
     const tags = new Set(cases.map(([e]) => (typeof e === "string" ? e : Object.keys(e)[0])));
-    expect(tags.size).toBe(117);
+    expect(tags.size).toBe(118);
   });
 
   it.each(cases)("%j", (event, line) => {

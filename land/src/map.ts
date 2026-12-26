@@ -21,7 +21,7 @@ const PLACE_BY_ID = new Map(PLACES.map((p) => [p.id, p]));
 
 export const HEX_IDS: HexId[] = HEXES.map((h) => h.id);
 /** The map end of the off-map road (8.8x): where `move-off-map` lands and leaves. */
-export const NOFILIA: HexId = PLACES.find((p) => p.id === "nofilia")!.hex;
+export const WESTERN_EXIT: HexId = "A2802";
 export const THEATRE_BOUNDS = bounds(HEX_IDS);
 /** The frontier. The whole theatre remains accessible via the fit control. */
 export const START_BOUNDS = bounds(["C4416", "C3626", "C4021"]);

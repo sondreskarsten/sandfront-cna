@@ -1407,6 +1407,9 @@ impl GameState {
             (None, Order::WithdrawVoluntarily { piece }) => {
                 self.withdraw_voluntarily(data, player, piece)
             }
+            (None, Order::Surrender { hex, to, destroy }) => {
+                self.surrender_hex(data, player, hex, to, *destroy)
+            }
             (None, Order::ReturnWithdrawn { piece }) => self.return_withdrawn(data, player, piece),
             (None, Order::FormRaider { raider, from }) => {
                 self.form_raider(data, player, raider, from)

@@ -7,7 +7,7 @@
   // never outlive it; a refused answer keeps them.
   import { sideName } from "./clock";
   import { label, unknownName } from "./counters";
-  import { assignOrder, barrageOrder, committed, fireRowFor, roleRowFor, shipPoints, type FireRow, type RoleRow } from "./sealed";
+  import { assignOrder, barrageOrder, committed, fireRowFor, mostAt, roleRowFor, shipPoints, type FireRow, type RoleRow } from "./sealed";
   import { ammoNote } from "./supply";
   import type { Committer, Firer, Illegal, Order, PieceId, SealedOptions, View } from "./types";
 
@@ -104,10 +104,10 @@
                 <!-- A ship fires its guns, or half of them next door: one count per target (30.2x). -->
                 <span class="fixed" data-points title="A ship's count is fixed by its target (30.2x)">{row.points}</span>
               {:else}
-                <input type="number" min="1" max={f.points} data-points bind:value={row.points} aria-label="Points" />
+                <input type="number" min="1" max={mostAt(f, row.target)} data-points bind:value={row.points} aria-label="Points" />
               {/if}
               <span>points at</span>
-              <select data-target bind:value={row.target} onchange={() => { const n = shipPoints(f, row.target); if (n !== undefined) row.points = n; }} aria-label="Target">
+              <select data-target bind:value={row.target} onchange={() => { const n = shipPoints(f, row.target); row.points = n ?? Math.min(row.points, mostAt(f, row.target)); }} aria-label="Target">
                 {#each f.targets as t (t)}
                   <option value={t}>{name(t)}</option>
                 {/each}

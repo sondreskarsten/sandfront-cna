@@ -766,6 +766,7 @@ impl GameState {
     ) {
         let prisoners = self.prisoner_points(data, &pieces);
         let spoils = self.spoils(data, &pieces);
+        self.capture_motorised(&pieces, captor, hex, events);
         for id in &pieces {
             self.surrender(id, events);
         }

@@ -146,6 +146,10 @@ pub struct Face {
 }
 
 impl Piece {
+    /// The unit as it would stand in `hex`.
+    pub fn placed(&self, hex: &str) -> Piece {
+        Piece { location: Some(Place::Hex { hex: hex.into() }), ..self.clone() }
+    }
     pub fn hex(&self) -> Option<&str> {
         match &self.location {
             Some(Place::Hex { hex }) => Some(hex),
@@ -419,6 +423,15 @@ pub struct GunRoom {
     pub weapon: Option<String>,
 }
 
+/// A lost unit that replacement points may bring back (19.62, 19.63, 23.12).
+#[derive(Debug, Clone, Deserialize)]
+pub struct Rebuild {
+    /// No TOE points: a headquarters, for two infantry points.
+    pub most: f64,
+    /// Hexes without stacking room for it.
+    pub full: Vec<String>,
+}
+
 /// A refit in Cairo that a unit may begin or end (notes of its sheet).
 #[derive(Debug, Clone, Deserialize)]
 pub struct Refit {
@@ -487,6 +500,9 @@ pub struct View {
     pub guards: Sides<Dict<f64>>,
     #[serde(deserialize_with = "or_default")]
     pub escaped: Sides<f64>,
+    /// Hexes that prisoners reached this phase: they go no further (28.13).
+    #[serde(deserialize_with = "or_default")]
+    pub marched: Vec<String>,
     #[serde(deserialize_with = "or_default")]
     pub workers_rested: Vec<String>,
     /// Withdrawn units back in Cairo this stage (20.14).
@@ -521,6 +537,8 @@ pub struct View {
     pub gun_room: Dict<GunRoom>,
     #[serde(deserialize_with = "or_default")]
     pub refits: Dict<Refit>,
+    #[serde(deserialize_with = "or_default")]
+    pub rebuilds: Dict<Rebuild>,
     #[serde(deserialize_with = "or_default")]
     pub campaign_upgrades: Dict<Upgrade>,
     #[serde(skip)]

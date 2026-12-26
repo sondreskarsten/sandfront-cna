@@ -270,12 +270,67 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// §28.18. Trucks carry prisoners with one guard for each five points,
+    /// to a depot or to where they leave the game.
+    fn prisoner_jobs(&self, list: &mut List) {
+        let ends: Vec<String> = match self.side {
+            Side::Axis => vec!["A2802".into()],
+            Side::Cw => ["Cairo", "Alexandria"].iter().flat_map(|p| crate::charts::charts().place(p).to_vec()).collect(),
+        };
+        let near = |h: &str| ends.iter().map(|e| crate::map::distance(h, e)).fold(f64::INFINITY, f64::min);
+        for (h, &held) in self.v.prisoners.get(self.side).into_iter().flatten() {
+            let watch: Vec<&Piece> = self.v.pieces.values().filter(|p| p.side == self.side && p.is_guard() && p.hex() == Some(h)).collect();
+            let Some(guard) = watch.first().filter(|_| !self.v.marched.contains(h)) else { continue };
+            let guard = guard.id.clone();
+            let points = held.min(5. * watch.len() as f64);
+            for t in self.me().trucks.iter().filter(|t| t.hex == *h && t.count != 0. && t.attached.is_none() && t.parked()
+                && t.cargo.total() == 0. && !(t.moved.yes() && t.drive.num() == 0.))
+            {
+                let seats = crate::data::data().load(&t.class).toe_infantry;
+                let fits = move |n: f64| (0..=n as u32).rev().map(f64::from).find(|&k| k + (k / 5.).ceil() <= (n * seats).floor()).unwrap_or(0.);
+                let Some(way) = self.reach_draft(h, &t.class) else { continue };
+                let mut stops: Vec<&String> = ends.iter().chain(self.me().dumps.keys().filter(|d| !ends.contains(d))).filter(|d| near(d) < near(h)).collect();
+                stops.sort_by(|a, b| near(a).total_cmp(&near(b)));
+                for to in stops {
+                    let there = self.v.prisoners.get(self.side).and_then(|m| m.get(to)).copied().unwrap_or(0.);
+                    let space = if ends.contains(to) { f64::INFINITY } else { 40. - there };
+                    let n = points.min(fits(t.count)).min(space);
+                    if n <= 0. {
+                        continue;
+                    }
+                    let count = ((n + (n / 5.).ceil()) / seats).ceil();
+                    let Some(leg) = crate::map::map().id(to).and_then(|i| way.leg(i)) else { continue };
+                    let plan = Plot { count, kind: "empty".into(), ..Plot::default() };
+                    let Some(q) = self.manual_quote(t, &plan, &leg) else { continue };
+                    if t.cp + q.cp + 4. > crate::data::data().load(&t.class).cpa_convoy {
+                        continue;
+                    }
+                    let (id, guard, from, to) = (t.id.clone(), guard.clone(), h.clone(), to.clone());
+                    list.push(Offer::new(format!("prisoners-{}-{to}", t.id), format!("{h} → {to} · prisoners by truck"),
+                        format!("{} prisoner points and {} guards · {} {} trucks · {} CP · {} fuel", num(n), num((n / 5.).ceil()), num(count), t.class, num(q.cp + 4.), num(q.cost)),
+                        h, -1., "Prisoners", move |r| {
+                            let hop = r.truck_hop(&id, &to, count, true)?.ok_or("The trucks cannot go there.")?;
+                            let n = n.min(fits(hop.arrived));
+                            if n > 0. {
+                                r.host.effect(crate::ledger::Effect {
+                                    hex: Some(to.clone()), cpa: Some(hop.cp.ceil()), ..crate::ledger::Effect::piece("haul-prisoners", &guard, n)
+                                });
+                            }
+                            r.emit(format!("§28.18 · {} prisoner points go by truck from {from} to {to}.", num(n)));
+                            Ok(())
+                        }));
+                    break;
+                }
+            }
+        }
+    }
+
     fn return_road(&self, list: &mut List) {
         if self.side != Side::Axis {
             return;
         }
-        // The supplied map marks A2802 as sea. A2703 is also the land
-        // engine's arrival gateway at the western end of the road.
+        // Truck convoys load and unload in Nofilia, next to the hex where the
+        // road leaves the map (8.85).
         for t in self.me().trucks.iter().filter(|t| t.hex == "A2703") {
             if !t.parked() || t.attached.is_some() || t.moved.yes() || t.cp != 0. || self.routing().blocks(&t.hex) {
                 continue;
@@ -1086,6 +1141,7 @@ impl<'a> Run<'a> {
                 self.rail_jobs(&mut list);
                 self.convoy_jobs(&mut list);
                 if bulk {
+                    self.prisoner_jobs(&mut list);
                     self.manual_group(&mut list);
                     self.salvage_jobs(&mut list);
                     self.road_controls(&mut list);

@@ -77,6 +77,7 @@
 //! | `assault` | reduced | the side of `attackers[0]` (else the phasing side) attacks, the other defends | the enemy side's `attacker_raw` / `defender_raw` (raw points are finer than the totals 15.2 announces) and its roll's `raw_lost` and `toe_lost` ("not numbers or which weapons were lost"); actual totals (`basic`), column, readings, percentages and results kept |
 //! | `patrolled` | public | | 16.x: the sources and target are announced, and the descriptions (each unit's stated TOE) are what the patrol bought, the one breach of 3.61 the rules sanction; the losses behind it follow in `losses` (own) and `prisoners` (reduced) |
 //! | `prisoners` | reduced | the captor, `side.other()` | `points` (POW numbers secret) |
+//! | `surrender-accepted` | public | | the players agree on it, and the dice are open |
 //! | `surrendered` | public | | a board fact |
 //! | `engaged` | public | | a board marker |
 //! | `retreat-ordered` | public | | the retreat is seen; its reason follows from the public assault result |
@@ -312,6 +313,7 @@ fn seen(state: &GameState, event: &Event) -> Seen {
         | E::Sealed { .. }
         | E::GunPositionsSet { .. }
         | E::RetreatedBeforeAssault { .. }
+        | E::SurrenderAccepted { .. }
         | E::Surrendered { .. }
         | E::Engaged { .. }
         | E::RetreatOrdered { .. }
@@ -1070,6 +1072,15 @@ mod tests {
             Event::Captured {
                 piece: supply.clone(),
                 hex: hex("C0101"),
+            },
+            Event::SurrenderAccepted {
+                side: Side::Cw,
+                hex: hex("C0101"),
+                to: hex("C0102"),
+                by: unit.clone(),
+                guns: Some(3),
+                trucks: Some(4),
+                destroyed: 1,
             },
             Event::Surrendered {
                 pieces: vec![enemy_unit.clone()],

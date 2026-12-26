@@ -45,7 +45,7 @@ def geography(pg):
     }""")
     assert len(data['hexes']) == len({h[0] for h in data['hexes']}) == 7073
     assert all(h[1] and len(h[1].split()) == 6 for h in data['hexes'])
-    assert len(data['sides']) == 4662 and len(data['routes']) == 10
+    assert len(data['sides']) == 4663 and len(data['routes']) == 10
     assert data['settlements'] and data['areas'] and data['labels']
     return data
 

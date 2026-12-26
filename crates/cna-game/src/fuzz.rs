@@ -196,7 +196,7 @@ mod tests {
         let unit = other.unit();
         let kind = match pick(rng, kinds_for(state)) {
             Some(k) if !rng.next_u32().is_multiple_of(4) => k,
-            _ => rng.next_u32() % 41,
+            _ => rng.next_u32() % 42,
         };
         Some(match kind {
             0 => Order::Attach {
@@ -339,6 +339,11 @@ mod tests {
                 group: pick(rng, &state.free_battle_groups(data, side))
                     .unwrap_or_else(|| other.clone()),
                 units: vec![own],
+            },
+            40 => Order::Surrender {
+                hex: at,
+                to: hex,
+                destroy: rng.next_u32() & 1 == 0,
             },
             _ => Order::Unplace { piece: own },
         })

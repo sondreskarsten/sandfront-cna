@@ -23,7 +23,12 @@ export interface RoleRow {
 /** A fresh row for a firer: its whole TOE at its first target, the usual answer; a ship fires the one count it has at that target (30.2x). */
 export function fireRowFor(f: Firer): FireRow {
   const target = f.targets[0] ?? "";
-  return { piece: f.piece, points: shipPoints(f, target) ?? f.points, target };
+  return { piece: f.piece, points: shipPoints(f, target) ?? mostAt(f, target), target };
+}
+
+/** The most points a land unit fires at `target`: the coastal guns of Tobruk fire fewer at the land than at ships. */
+export function mostAt(f: Firer, target: PieceId | ""): number {
+  return target.startsWith("ship:") ? f.points : Math.min(f.points, f.land_points ?? f.points);
 }
 
 /** A ship's only point count at `target` (30.2x); undefined for a land unit, which chooses its points. */

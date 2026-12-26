@@ -24,7 +24,7 @@ use std::collections::BTreeMap;
 const COLUMN_SP: u32 = 5;
 
 /// How far the arriving column may stretch.
-const COLUMN_HEXES: usize = 8;
+const COLUMN_HEXES: usize = 100;
 
 /// Where a journey ends: a box, or the map at Nofilia.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,7 +67,7 @@ enum Origin {
     },
 }
 
-/// The road hexes from Nofilia outward, Nofilia first.
+/// The road hexes from a hex onward, that hex first.
 fn road_from(map: &Map, start: &HexId) -> Vec<HexId> {
     let mut out = vec![start.clone()];
     let mut prev: Option<HexId> = None;
@@ -91,12 +91,9 @@ fn road_from(map: &Map, start: &HexId) -> Vec<HexId> {
 }
 
 impl GameState {
-    fn nofilia(data: &Data) -> HexId {
-        data.map
-            .place("nofilia")
-            .expect("places.json has Nofilia")
-            .hex
-            .clone()
+    /// The coast road leaves map A in the hex west of Nofilia (8.85).
+    pub(crate) fn western_exit() -> HexId {
+        HexId::parse("A2802").expect("a hex id")
     }
 
     /// `Order::MoveOffMap`: the stack spends this OpStage moving toward
@@ -145,7 +142,7 @@ impl GameState {
             return Err(Illegal::new("8.8x", "no pieces to move"));
         };
         let end = end_of(to);
-        let nofilia = Self::nofilia(data);
+        let exit = Self::western_exit();
         let mut origin: Option<Origin> = None;
         let mut cpa = u32::MAX;
         for (i, id) in pieces.iter().enumerate() {
@@ -177,13 +174,13 @@ impl GameState {
                     to: *to,
                     done: *done,
                 }),
-                Location::Hex(h) if *h == nofilia => Some(Origin::At(OffMapPlace::Nofilia)),
+                Location::Hex(h) if *h == exit => Some(Origin::At(OffMapPlace::Nofilia)),
                 _ => None,
             };
             let Some(here) = here else {
                 return Err(Illegal::new(
                     "8.8x",
-                    format!("{id} is neither in a land box, in transit, nor at Nofilia {nofilia}"),
+                    format!("{id} is neither in a land box, in transit, nor in {exit}, where the road leaves the map"),
                 ));
             };
             match origin {
@@ -234,7 +231,7 @@ impl GameState {
         let locations: Vec<Location> = if done >= needed {
             match end {
                 End::Box(b) => vec![Location::Box(b); pieces.len()],
-                End::Map => self.column_from(data, &nofilia, pieces)?,
+                End::Map => self.column_from(data, &exit, pieces)?,
             }
         } else {
             vec![Location::Transit { from, to, done }; pieces.len()]
@@ -255,12 +252,12 @@ impl GameState {
     }
 
     /// Where an arriving column stands: 5 SP a hex along the road from
-    /// Nofilia (8.8x), in the order given. A formation enters as one: what
+    /// the western exit (8.85), in the order given. A formation enters as one: what
     /// is attached stands with its parent (19.41). What stands there already
     /// counts, as no unit stops in breach of the limit (9.31), and the
     /// column does not pass the enemy.
-    fn column_from(&self, data: &Data, nofilia: &HexId, pieces: &[PieceId]) -> Result<Vec<Location>, Illegal> {
-        let road = road_from(&data.map, nofilia);
+    fn column_from(&self, data: &Data, exit: &HexId, pieces: &[PieceId]) -> Result<Vec<Location>, Illegal> {
+        let road = road_from(&data.map, exit);
         let mut formations: Vec<(PieceId, Vec<PieceId>)> = Vec::new();
         for id in pieces {
             let mut root = id.clone();
@@ -280,7 +277,7 @@ impl GameState {
         for (root, members) in &formations {
             loop {
                 let Some(at) = road.get(i).filter(|at| !self.friendly_combat_in(at, Side::Cw, &[])) else {
-                    return Err(Illegal::new("8.85", format!("the road from {nofilia} has no room for {root}")));
+                    return Err(Illegal::new("8.85", format!("the road from {exit} has no room for {root}")));
                 };
                 let mut arrived = column.clone();
                 for id in members {
@@ -395,7 +392,7 @@ mod tests {
             events[0],
             Event::MovedOffMap {
                 piece: tanks.clone(),
-                location: Location::Hex(hex("A2703"))
+                location: Location::Hex(hex("A2802"))
             }
         );
         assert_eq!(state.pieces[&tanks].cp_spent, Cp::whole(25));
@@ -538,7 +535,7 @@ mod tests {
         let data = graziani();
         let mut state = moving(&data, 3, Side::Axis);
         // Six Libyan battalions (6 SP) at CPA 10 from Tripolitania: three
-        // stages, then 5 SP at Nofilia and 1 at A2704.
+        // stages, then 5 SP at Nofilia and 1 at A2703.
         let ids = [
             "unit:it:ix-libyan-bn",
             "unit:it:viii-libyan-bn",
@@ -560,9 +557,9 @@ mod tests {
             .apply(&data, Side::Axis, off_map(&ids, OffMapPlace::Nofilia))
             .unwrap();
         for id in &ids[..5] {
-            assert_eq!(state.pieces[&pid(id)].hex(), Some(&hex("A2703")));
+            assert_eq!(state.pieces[&pid(id)].hex(), Some(&hex("A2802")));
         }
-        assert_eq!(state.pieces[&pid(ids[5])].hex(), Some(&hex("A2704")));
+        assert_eq!(state.pieces[&pid(ids[5])].hex(), Some(&hex("A2703")));
         assert!(state.moved.contains(&pid(ids[5])));
     }
 
