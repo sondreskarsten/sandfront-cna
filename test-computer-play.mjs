@@ -7,8 +7,9 @@ import {Game,LandOrders} from './land-runtime.mjs'
 function play(slug,stages,seed){
   const game=Game.combinedGame(slug,BigInt(seed))
   const counts=()=>({moves:0,steps:0,cp:0,fuel:0,crossings:0,assaults:0,batteries:0,
-    supply:0,convoy:0,purchases:0})
+    supply:0,convoy:0,purchases:0,deliveries:0,returns:0,raiders:0,decoys:0,raids:0})
   const totals={axis:counts(),cw:counts()}, opening={}, seen=new Set()
+  const readiness={}
   let decisions=0, completed=0
   try{
     let v=LandOrders.deploy(game).view
@@ -33,6 +34,13 @@ function play(slug,stages,seed){
         }finally{copy.free()}
       }
       const {order}=pick
+      if(!v.support && !v.pending && v.clock.segment==='movement' && v.field && readiness[side]?.stage!==stamp){
+        const formed=Object.values(v.pieces).filter(p=>p.side===side && p.kind==='combat' && p.location?.hex && p.toe)
+        const loads=formed.map(p=>v.field.units[p.id]).filter(Boolean)
+        readiness[side]={stage:stamp,combat:formed.length,reported:loads.length,
+          dry:loads.filter(x=>x.dry).length,short:loads.filter(x=>x.short).length,
+          carryingFuel:loads.filter(x=>x.fuel>0).length,carryingAmmo:loads.filter(x=>x.ammo>0).length}
+      }
       const result=JSON.parse(game.apply(side,JSON.stringify(order)))
       assert.ok(result.ok,at+' '+pick.id+' '+JSON.stringify(result.illegal))
       if(order.move){
@@ -51,12 +59,17 @@ function play(slug,stages,seed){
       if(order.barrage) stats.batteries+=order.barrage.fires.length
       if(order.campaign==='auto-logistics') stats.supply++
       if(order.campaign==='auto-convoy') stats.convoy++
+      if(v.support?.phase==='convoy' && order.campaign?.startsWith('run-')) stats.deliveries++
+      if(v.support?.phase==='convoy' && order.campaign?.startsWith('empty-')) stats.returns++
+      if(order['form-raider']) stats.raiders++
+      if(order['place-dummy-tank']) stats.decoys++
+      if(order.raid) stats.raids++
       if(v.support?.phase==='production' && order.campaign?.startsWith('buy-')) stats.purchases++
       v=JSON.parse(game.view())
       if(stamp!==v.clock.game_turn+'.'+v.clock.stage || v.over){
         completed++
         if(completed===1) Object.assign(opening,structuredClone(totals))
-        console.log(JSON.stringify({slug,seed,completed,decisions,totals,score:v.over?.points}))
+        console.log(JSON.stringify({slug,seed,completed,decisions,totals,readiness,score:v.over?.points}))
       }
     }
     if(v.over) assert.deepEqual(LandOrders.candidates(game,v),[])
