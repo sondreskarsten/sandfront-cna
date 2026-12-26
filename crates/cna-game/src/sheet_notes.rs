@@ -10,7 +10,8 @@ use crate::piece::{Location, Piece, PieceId, PieceKind};
 use crate::state::GameState;
 use cna_data::characteristics::Equivalent;
 use cna_data::map::HexId;
-use cna_data::oa::{Nation, ReconVehicle, ToeEntry, UnitId};
+use cna_data::oa::{Echelon, Nation, ReconVehicle, ToeEntry, Unit, UnitId};
+use cna_data::organisation::Row;
 use cna_data::scenario::Side;
 use cna_data::weapons::WeaponClass;
 use serde::{Deserialize, Serialize};
@@ -20,6 +21,13 @@ pub(crate) const MATRUH: &str = "unit:cw:selby-force-the-matruh-garrison";
 const HORSE: &str = "unit:cw:1-cih";
 const TRAINING_BRIGADE: &str = "unit:cw:1-armd-bde-hq";
 const FREE_FRENCH: &str = "unit:cw:1-freefr-hq";
+const GUARDS: [&str; 2] = ["unit:cw:22-gds", "unit:cw:200-gds"];
+/// The brigade groups of the 10th Indian Division and their artillery.
+const INDIAN_GUNS: [(&str, &str); 3] = [
+    ("unit:cw:20-in-hq", "unit:cw:97-fld"),
+    ("unit:cw:21-in-hq", "unit:cw:157-fld"),
+    ("unit:cw:25-in-hq", "unit:cw:164-fld"),
+];
 const SCHUTZEN: &str = "unit:de:15-schutzen-bde-hq";
 const ARKO: &str = "unit:de:arko-104-hq";
 const AFRIKA: [&str; 2] = ["unit:de:1-afr-arty-regt-hq", "unit:de:2-afr-arty-regt-hq"];
@@ -276,6 +284,78 @@ impl GameState {
                 n.min(*most)
             })
             .sum()
+    }
+
+    fn is_armoured_division(data: &Data, unit: &UnitId) -> bool {
+        unit.nation() == Nation::Cw && data.oa.unit(unit).is_some_and(|u| u.organisation.as_deref() == Some("armoured-division"))
+    }
+
+    /// The Guards brigades among the holders under an armoured division,
+    /// which count there as motor brigade groups; they leave `holders`.
+    pub(crate) fn motor_brigades(data: &Data, parent: &UnitId, holders: &mut Vec<&Unit>) -> Vec<Unit> {
+        if !Self::is_armoured_division(data, parent) {
+            return Vec::new();
+        }
+        let guards = |u: &&Unit| GUARDS.contains(&u.id.as_str());
+        let out = holders.iter().filter(|u| guards(u)).map(|u| {
+            let mut motor = (*u).clone();
+            motor.fills.push("support-group".to_owned());
+            motor
+        });
+        let out = out.collect();
+        holders.retain(|u| !guards(u));
+        out
+    }
+
+    /// The row of a motor brigade group, which the Guards may follow while
+    /// they are attached to an armoured division.
+    pub(crate) fn motor_row<'d>(&self, data: &'d Data, parent: &UnitId) -> Option<&'d Row> {
+        let on = self.pieces.get(&PieceId::from(parent))?.attached_to.as_ref()?;
+        if !GUARDS.contains(&parent.as_str()) || !Self::is_armoured_division(data, on) {
+            return None;
+        }
+        data.organisation.row(Nation::Cw, "support-group", u32::from(self.clock.game_turn))
+    }
+
+    /// Whether the Guards may be attached to an armoured division: it has
+    /// a free place for a motor brigade group.
+    pub(crate) fn joins_as_motor_brigade(&self, data: &Data, piece: &PieceId, to: &PieceId) -> bool {
+        let (Some(unit), Some(to)) = (piece.unit(), to.unit()) else {
+            return false;
+        };
+        if !GUARDS.contains(&unit.as_str()) || !Self::is_armoured_division(data, &to) {
+            return false;
+        }
+        let Some(sheet) = data.oa.unit(&unit) else {
+            return false;
+        };
+        let mut holders = self.slot_holders(data, &to);
+        let before = self.filled(data, &to, &holders);
+        holders.push(sheet);
+        self.filled(data, &to, &holders) > before
+    }
+
+    /// The artillery of the 10th Indian Division's brigades, which counts
+    /// against the three units of the Commonwealth division that has the
+    /// brigades.
+    pub(crate) fn brigade_guns<'d>(&self, data: &'d Data, parent: &UnitId, holders: &[&Unit]) -> Vec<&'d Unit> {
+        let division = data.oa.unit(parent).is_some_and(|u| u.echelon == Some(Echelon::Division));
+        if parent.nation() != Nation::Cw || !division {
+            return Vec::new();
+        }
+        INDIAN_GUNS
+            .iter()
+            .filter(|(brigade, _)| holders.iter().any(|u| u.id.as_str() == *brigade))
+            .filter_map(|(brigade, guns)| {
+                let sheet = data.oa.unit(&UnitId::parse(guns).ok()?)?;
+                let id = PieceId::from(&sheet.id);
+                let held = match self.pieces.get(&id).or_else(|| self.withdrawn.get(&id)) {
+                    Some(p) => p.location != Location::Eliminated && p.parent.as_ref().is_some_and(|b| b.as_str() == *brigade),
+                    None => true,
+                };
+                held.then_some(sheet)
+            })
+            .collect()
     }
 
     /// The artillery units that may be assigned to a German artillery

@@ -57,6 +57,9 @@ impl GameState {
         if let Some(why) = self.italians_refusal(data, piece, to) {
             return Some(why);
         }
+        if self.joins_as_motor_brigade(data, piece, to) {
+            return None;
+        }
         let substitute = self.substitutes_for(data, to, Some(piece)).contains(piece);
         let carries = piece.unit().is_some_and(|u| {
             self.attached_under(&u)

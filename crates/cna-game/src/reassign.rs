@@ -155,7 +155,7 @@ impl GameState {
     /// the substitutes attached to it (19.4x); and the units its OA sheet
     /// assigns it that have yet to arrive, this OpStage's included (phase
     /// D comes after phase C).
-    fn slot_holders<'d>(&self, data: &'d Data, parent: &UnitId) -> Vec<&'d Unit> {
+    pub(crate) fn slot_holders<'d>(&self, data: &'d Data, parent: &UnitId) -> Vec<&'d Unit> {
         let now = GameTime::new(self.clock.game_turn, self.clock.stage);
         let mut out: Vec<&Unit> = self
             .pieces
@@ -183,8 +183,12 @@ impl GameState {
 
     /// The slots of `parent`'s chart row that `holders` fill; none when
     /// the chart has no row for it (the O/A notes govern).
-    fn filled(&self, data: &Data, parent: &UnitId, holders: &[&Unit]) -> Option<u32> {
+    pub(crate) fn filled(&self, data: &Data, parent: &UnitId, holders: &[&Unit]) -> Option<u32> {
         let key = data.oa.unit(parent)?.organisation.as_deref()?;
+        let mut holders = holders.to_vec();
+        holders.extend(self.brigade_guns(data, parent, &holders));
+        let motor = Self::motor_brigades(data, parent, &mut holders);
+        holders.extend(&motor);
         let row = data
             .organisation
             .row(parent.nation(), key, u32::from(self.clock.game_turn))?;
@@ -195,7 +199,9 @@ impl GameState {
                 c.count += 1;
             }
         }
-        Some(slots_filled_of(&data.organisation, &row, holders, false))
+        let own = slots_filled_of(&data.organisation, &row, &holders, false);
+        let motor = self.motor_row(data, parent).map_or(0, |r| slots_filled_of(&data.organisation, r, &holders, false));
+        Some(own.max(motor))
     }
 
     /// Whether a formation has more units than its chart row has slots.
@@ -272,8 +278,9 @@ impl GameState {
                 format!("{to} has no Formation Organisation Chart row: no slot to fill"),
             ));
         };
+        let joining = 1 + self.brigade_guns(data, &to, &[sheet]).len() as u32;
         holders.push(sheet);
-        if self.filled(data, &to, &holders) <= Some(before) {
+        if self.filled(data, &to, &holders) < Some(before + joining) {
             return Err(Illegal::new(
                 "19.2x",
                 format!("{to} has no free slot that {piece} fills"),
@@ -409,8 +416,9 @@ impl GameState {
             // and the note that dates this shift is one of them.
             let mut holders = self.slot_holders(data, to);
             if let Some(before) = self.filled(data, to, &holders) {
+                let joining = 1 + self.brigade_guns(data, to, &[sheet]).len() as u32;
                 holders.push(sheet);
-                if self.filled(data, to, &holders) <= Some(before) {
+                if self.filled(data, to, &holders) < Some(before + joining) {
                     return Err(Illegal::new(
                         "19.24",
                         format!("{to} has no free slot that {piece} fills"),
@@ -1121,6 +1129,60 @@ mod tests {
         g.parent = pid(SEVENTIETH).unit();
         g.attached_to = pid(SEVENTIETH).unit();
         state
+    }
+
+    /// Game-Turn `turn` with these units, and what is on their sheets,
+    /// in one hex.
+    fn gathered(data: &Data, turn: u32, heads: &[&str]) -> GameState {
+        let mut state = shifting(data, turn as u8);
+        let at = state.pieces[&pid(PUNJAB)].location.clone();
+        for head in heads {
+            let head = cna_data::oa::UnitId::parse(head).unwrap();
+            let time = cna_data::time::GameTime::new(turn as u8, 1);
+            for p in crate::setup::reinforcement(Side::Cw, &head, &data.oa, &data.chars, time, at.clone()).unwrap() {
+                state.pieces.entry(p.id.clone()).or_insert(p);
+            }
+        }
+        state
+    }
+
+    fn independent(state: &mut GameState, id: &str) {
+        let p = state.pieces.get_mut(&pid(id)).unwrap();
+        (p.parent, p.attached_to) = (None, None);
+    }
+
+    #[test]
+    fn the_guards_are_a_motor_brigade_group_in_an_armoured_division() {
+        const DIVISION: &str = "unit:cw:8-armd-div-hq";
+        const GUNS: &str = "unit:cw:97-fld";
+        let data = graziani();
+        let mut state = gathered(&data, 88, &[DIVISION, GUARDS, GUNS, "unit:cw:10-indian-div-hq"]);
+        independent(&mut state, GUARDS);
+        independent(&mut state, GUNS);
+        attach(&mut state, &data, Side::Cw, GUARDS, GUNS);
+        let why = refused(&mut state, &data, reassign(GUNS));
+        assert!(why.contains("no free slot"), "{why}");
+        attach(&mut state, &data, Side::Cw, DIVISION, GUARDS);
+        state.apply(&data, Side::Cw, reassign(GUARDS)).unwrap();
+        assert_eq!(state.pieces[&pid(GUARDS)].parent, pid(DIVISION).unit());
+        state.apply(&data, Side::Cw, reassign(GUNS)).unwrap();
+        assert_eq!(state.pieces[&pid(GUNS)].parent, pid(GUARDS).unit());
+    }
+
+    #[test]
+    fn the_guns_of_the_indian_brigades_count_against_the_division_s_three() {
+        const DIVISION: &str = "unit:cw:10-indian-div-hq";
+        const GUNS: &str = "unit:cw:1-rha";
+        let data = graziani();
+        let all = [DIVISION, "unit:cw:20-in-hq", "unit:cw:21-in-hq", "unit:cw:25-in-hq", "unit:cw:97-fld", "unit:cw:157-fld", "unit:cw:164-fld"];
+        let mut state = gathered(&data, 88, &[&all[..], &[GUNS]].concat());
+        independent(&mut state, GUNS);
+        attach(&mut state, &data, Side::Cw, DIVISION, GUNS);
+        let why = refused(&mut state, &data, reassign(GUNS));
+        assert!(why.contains("no free slot"), "{why}");
+        eliminate(&mut state, "unit:cw:97-fld");
+        state.apply(&data, Side::Cw, reassign(GUNS)).unwrap();
+        assert_eq!(state.pieces[&pid(GUNS)].parent, pid(DIVISION).unit());
     }
 
     #[test]
