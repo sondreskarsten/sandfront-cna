@@ -273,9 +273,13 @@ fn armoured(p: &Piece) -> bool {
         && !(p.nation == "it" && matches!(p.id_code.as_str(), "xx" | "yy" | "zz" | "aaa"))
 }
 
-/// Most airborne battalions are named after commanders or regiments, so
-/// their headquarters tells what they are.
+/// §20.3 uses the original two Axis sheets, even after HQ loss.
+/// Standalone counter records without OA identifiers use the unit labels.
 fn airborne(p: &Piece) -> bool {
+    if p.id.starts_with("unit:") {
+        use cna_data::oa::Airborne;
+        return matches!(cna_data::oa::airborne(&p.id), Some(Airborne::Folgore | Airborne::Ramcke));
+    }
     let text = || format!("{} {}", p.name, p.parent.as_deref().unwrap_or("")).to_lowercase();
     match p.nation.as_str() {
         "it" => {

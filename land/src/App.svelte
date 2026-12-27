@@ -268,6 +268,13 @@
   let ticked: PieceId[] = $state([]);
   const automatic=$derived(!!view?.to_act&&(seats[view.to_act]!=='human'||!!view.support&&staff[view.to_act]));
   const stageGuide=$derived(view ? guide(view) : null);
+  function reviewDecision() {
+    const panel = ordersPanel?.querySelector<HTMLElement>('[data-testid="pending"],[data-testid="setup"]');
+    if (!panel || panel.closest("[inert]")) return;
+    panel.tabIndex = -1;
+    panel.focus({ preventScroll: true });
+    panel.scrollIntoView({ block: "start" });
+  }
   const displayPiece=$derived(view && (picked||ticked[0]) ? view.pieces[picked||ticked[0]] : undefined);
 
   /** A supply unit armed to fly in phase C: the next hex clicked is where (32.37). */
@@ -1093,6 +1100,11 @@
                 {/if}
                 <button onclick={()=>manual(plans[view!.scenario][4])} data-testid="objectives">Objectives ↗</button>
               </div>
+              {#if view.pending&&!view.support&&!window.sandfrontOrders&&(!automatic||paused)}
+                <button class="sf-ochre" disabled={busy||deploying} data-testid="review-decision" onclick={reviewDecision}>
+                  {'set-up' in view.pending ? 'Review deployment' : 'Review choices'} ↓
+                </button>
+              {/if}
               {#if advice&&(!automatic||paused)}
                 <div class="sf-advice">
                   {#each advice as option (option.id)}

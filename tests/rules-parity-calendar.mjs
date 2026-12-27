@@ -10,7 +10,7 @@ import '../sim-library.js'
 const rules = process.env.SANDFRONT_RULES
 assert.ok(rules, 'Set SANDFRONT_RULES to the local sandfront-rules checkout')
 const git = (...args) => execFileSync('git', ['-C',rules,...args], {encoding:'utf8'}).trim()
-assert.equal(git('rev-parse','HEAD'), 'fdd2e4fbde75d9c5b3808c881b9653e82d9ffd96')
+assert.equal(git('rev-parse','HEAD'), '55b3aee28af5a06aa90682e9f28a034c3d5df2e4')
 assert.equal(git('status','--porcelain','--','R','data','NAMESPACE','data-raw/json'), '', 'Use a clean oracle')
 
 // Use the same isolated namespace as rules-parity.R. Minimal R states exercise the

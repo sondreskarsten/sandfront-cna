@@ -136,7 +136,8 @@ impl GameState {
             return false;
         }
         if let Some(u)=p.id.unit() && self.pieces.values().any(|x|x.attached_to.as_ref()==Some(&u)){return false}
-        if drop && (!matches!(h.terrain.name(),"clear"|"gravel"|"desert") ||
+        if drop && (cna_data::oa::airborne(id.as_str()).is_none() ||
+            !matches!(h.terrain.name(),"clear"|"gravel"|"desert") ||
             self.zoc_at(data,to,p.side)!=crate::zoc::Zoc::Clear){return false}
         let sp=self.own_points(data,p);
         let limit=data.terrain.ceiling(h.terrain.name()).unwrap_or(0).max(self.stack_allowance.get(to).copied().unwrap_or(0));

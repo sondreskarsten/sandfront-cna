@@ -9,14 +9,15 @@ import { drawKit } from './unit-icons.js'
 import { levels,gearBand } from './unit-supplies.js'
 
 const names={
-  armor:'Tank',scout:'Scout car',engineer:'Supply truck',infantry:'Infantry',
+  armor:'Tank',scorpion:'Scorpion flail tank',scout:'Scout car',engineer:'Supply truck',infantry:'Infantry',
   camel:'Camel reconnaissance','motorcycle-infantry':'Motorcycle infantry','motorcycle-recce':'Motorcycle reconnaissance',
   guns:'Field gun',antitank:'Anti-tank gun','flak-light':'Light anti-aircraft gun','flak-heavy':'Heavy anti-aircraft gun',
   sapper:'Engineer tractor',raider:'Raiding car',commander:'Staff car',hq:'Staff car',air:'Fighter',ship:'Destroyer',merchant:'Coastal freighter'
 }
 // The symbol describes the counter. Only its commander gets a movement
 // reminder, with no inference about readiness, stock or current orders.
-const mountedNotes={
+const movementNotes={
+  scorpion:'At six or more Scorpion points, this battalion can escort its stack through mines. Clearing a field takes a full stage without spending CP.',
   camel:'Moves without fuel. Cannot ride in trucks.',
   'motorcycle-recce':'Moves without fuel. Cannot enter desert, even on a track.',
   'motorcycle-infantry':'Moves without fuel. Cannot enter desert, even on a track.'
@@ -301,10 +302,10 @@ function createDialog(info) {
   }
   if(row)addService(el,row,fact)
   if(info.kit)addKit(el,info.kit,fact)
-  if(!row&&mountedNotes[info.kind]){
+  if(!row&&movementNotes[info.kind]){
     const acting=field.side===(info.side==='Axis'?'axis':'cw')
     set('.d-intro h3',model)
-    set('#sf3-intro',acting?mountedNotes[info.kind]:'')
+    set('#sf3-intro',acting?movementNotes[info.kind]:'')
   }
   if(info.count!=null)fact('Stack size',info.count+' '+(info.count===1?'counter':'counters'),true)
   fact('TOE',info.toe)

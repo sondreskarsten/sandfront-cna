@@ -314,7 +314,7 @@ test('patrol_supplies | supply filter, refusal and price for one and two points'
   }
 })
 
-paired('plane_model | every model, with the stand-ins for models without a chart row (R-169, F201)',(x,c,same)=>{
+paired('plane_model | compare every model including the F201 proxies',(x,c,same)=>{
   for(const side of ['axis','cw']){
     const roster=x.planes.filter(p=>p.side===(side==='cw'?'commonwealth':side)&&
       !(x.name==='The Last Chance'&&p.area==='Malta'))

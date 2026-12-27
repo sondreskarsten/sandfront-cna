@@ -14,6 +14,7 @@ const emblems={
   city:'M-6 5V-4H-3V0H3V-4H6V5ZM0 5V2M-3 -2L0 -5L3 -2',
   infantry:'M-5 5L5 -5M-5 -5L5 5M-5 3L-3 5M5 3L3 5',
   armor:'M-6 0H6L4 4H-4ZM-2 -1V-4H2V-1M2 -3H6',
+  scorpion:'M-6 0H2L1 4H-4ZM-4 -1V-4H0V-1M0 -3H6V4M4 0V4',
   guns:'M-6 4L5 -4M-3 2a3 3 0 1 1 6 0a3 3 0 1 1 -6 0M3 -4L5 -2',
   engineer:'M-6 4V-3H6V4M-6 3Q0 -5 6 3M-3 -3V-5M3 -3V-5',
   scout:'M-5 4L0 0L5 4M-5 -1L0 -5L5 -1',

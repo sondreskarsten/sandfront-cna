@@ -43,6 +43,19 @@ Keep fuel, water, ammunition and stores at the home field. Ground support, refit
 
 ## Scope and assumptions
 
+### Aircraft missing from the chart
+
+In **The Last Chance** and **The Long Retreat**, the scenario lists 16 Hurricane IIEs and 16 Wellington IIs. The aircraft chart has no ratings for either model. New games follow the scenario's aircraft IDs and the reference implementation's inferred ruling F201 A. The squadron report and orders show the aircraft whose ratings actually apply.
+
+| Listed in scenario | Model used in play | Effect |
+|---|---|---|
+| Hurricane IIE | Hurricane Mk. IID | Can strafe armor in the short-range configuration. |
+| Wellington II | Wellington Mk. I | Uses the Mk. I fuel, range and bomb loads. |
+
+Older saves keep their assigned models, including Hurricane Mk. IIB and Wellington Mk. IV where used. Loading a save preserves its squadron numbers and flight orders.
+
+### Other assumptions
+
 - Starting fields and rated pilot assignments are automatic where discretionary. Each squadron uses one aircraft type. Aircraft aliases in setup.rs record substitutions for missing ratings, such as using Baltimore I for Baltimore II and III. The engine chooses compatible loadouts and combat pairings: every defending fighter is attacked before any is attacked twice (§45.23). Both sides' types are named in the log before a combat (§45.22). A flight may take several waypoints on the way out, and its hexes are counted along them (§37.12). The optional kill-based pilot ratings are omitted.
 - Each squadron ground support unit is a counter on the map (§34.82, §35.12). It drives like a truck of its nation, 20 capability points for Italy and 25 for the others, refits only the planes where it stands (§35.17), and sets out for the new field when its squadron moves. Alone in a hex beside an enemy combat unit it may react; if it does not get away it is lost. Emergency escape and diversion use automatic nearby destinations. Occupation captures the field at its present level and the aircraft left behind (§35.27, §36.15). Captured aircraft form a squadron of the new owner that may fly from the next game-turn, once another squadron’s ground crew at the same field has refitted them at +1 on the die (§38.33). Crash survivors return through the original squadron's recovery queue. On rough terrain the game follows §24.73, which differs from chart §24.17. Builder qualifications include the supplied 1979 correction to §24.72.
 - One transport flight carries one whole unit, with one troop arrival reserved per destination per phase. Aircraft losses reduce carried strength. If the remaining transports abort and cannot land the full surviving unit, the survivors return to origin. A transport flight may be ordered to stay at the field it lands on, over twice the distance; if that field is lost it diverts with the range it has left (§§42.32, 42.33). Reconnaissance reports contacts on a shared board.

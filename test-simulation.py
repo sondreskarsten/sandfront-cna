@@ -120,13 +120,26 @@ def check(browser,base):
         rect=pg.locator('[data-hex='+target+']').first.bounding_box()
         pg.mouse.click(rect['x']+rect['width']/2,rect['y']+rect['height']/2)
         if target=='C4020':capture('preview')
-    # The zone of Halfaya reaches Sollum: its owner is asked, and the column goes on (10.16).
+    # The column stops before entry. The owner of the neighbouring
+    # stack declares control, then the moving player orders another move.
     assert 'declare-zoc' in saved()['pending']
+    guide=pg.locator('.sf-guide')
+    assert guide.locator('h2').inner_text()=='Control at C3922'
+    assert 'Clear the box to withhold control' in guide.inner_text()
+    before=saved()
+    guide.locator('.sf-guide-title button').click()
+    assert '10.16' in pg.locator('#sim-reference [aria-current=true] small').inner_text()
+    pg.keyboard.press('Escape')
+    click('review-decision')
+    assert pg.get_by_test_id('pending').evaluate('panel=>panel===document.activeElement')
+    assert saved()==before
     order('declare-zoc')
     for target in ('C4020','C4021'):
         rect=pg.locator('[data-hex='+target+']').first.bounding_box()
         pg.mouse.click(rect['x']+rect['width']/2,rect['y']+rect['height']/2)
     assert 'reaction' in saved()['pending']
+    assert guide.locator('h2').inner_text()=='React to movement'
+    assert '8.5' in guide.locator('.sf-guide-title button').inner_text()
     assert 'fuel' in pg.get_by_test_id('log').inner_text()
     click('reference')
     pg.locator('#sim-reference input').first.fill('8.17')

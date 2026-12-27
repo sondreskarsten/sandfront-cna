@@ -70,8 +70,15 @@ The positive counts in [played-land.csv](played-land.csv) and [played-combined.c
 
 The Land trace reached 657 distinct bindings in 127 logged events. Combined reached 789 in 294 events. Both matched their uninstrumented controls on the five checks above and had no failed R invariants. See [unobserved.md](unobserved.md) for every binding absent from both traces. Run ledger.py after refreshing the two traces to update the per-binding counts in R_land and R_combined.
 
-## Air roster
+## Air roster corrections
 
-The two stand-ins that differed at El Alamein are settled: the game now follows its own ruling R-169 as the R package does. The Hurricane IIE takes the row of the Mk. IID and the Wellington II that of the Mk. I. The test compares every aircraft model without an exception.
+The earlier comparison found two substitutions in each El Alamein opening. Matching total strength concealed 32 different assignments. Both scenario designations lack an exact entry on the supplied chart. Fresh campaigns now use the same rating rows as R setup-air.R under F201 A.
+
+| Scenario model | Current rating | Earlier rating | Effect of the correction |
+|---|---|---|---|
+| 16 Hurricane IIE at Amiriya | Hurricane Mk. IID | Hurricane Mk. IIB | TacAir rises from 6 to 8 and the IIB bomb option disappears. |
+| 16 Wellington II at Kabrit | Wellington Mk. I | Wellington Mk. IV | Fuel falls from 5 to 4 and the range and payload choices change. |
+
+The paired test requires every total and ready count to match by aircraft model. There is no exception list. Existing saves keep their stored numeric models, including aircraft already assigned to missions. Run `node --test test-aircraft-proxies.mjs` for the deployment, reload and mission controls.
 
 German pilot quality in the two turn-26 starts depends on a 2d6 arrival roll. Independent RNG draws cannot be compared by exact vector. For those issues the paired test checks membership in the full set of eleven possible R outcomes. For fixed pilot allocations the test compares rating counts by nationality and separates the Malta theatre. This does not test the distribution of rolls or pilot assignment to specific squadrons.
