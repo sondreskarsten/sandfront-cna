@@ -196,7 +196,141 @@ fn allowance(scenario: &str, orders: Option<&Lanes<f64>>, r: &Product, t: f64) -
     (cap - charged(orders)).min(p.max.unwrap_or(cap) - booked).max(0.)
 }
 
+type StageMix = Dict<[f64; 3]>;
+
+// §20.74. Rotate through all types together. The earliest stages get
+// any remainder, just as in the original automatic schedule.
+fn shares(start: f64, n: f64) -> [f64; 3] {
+    std::array::from_fn(|i| ((start + n + 2. - i as f64) / 3.).floor() - ((start + 2. - i as f64) / 3.).floor())
+}
+
+fn totals(mix: &StageMix) -> [f64; 3] {
+    std::array::from_fn(|i| mix.values().map(|row| row[i]).sum())
+}
+
+fn batch_name(id: &str) -> String {
+    product(id).map_or_else(|| format!("{id} trucks"), |r| r.name.clone())
+}
+
 impl Pool {
+    // Each type can be booked at multiple destinations. Keep the planned
+    // quantity at each city even when the owner changes the stage mix.
+    fn batches(&self, roll: &Draw, custom: bool) -> (Vec<Draft>, StageMix) {
+        let (cairo, alexandria) = (&charts().place("Cairo")[0], &charts().place("Alexandria")[0]);
+        let mut list: Vec<_> = self.incoming.iter().filter(|x| x.due == roll.due && x.stage.num() == 0.).cloned().collect();
+        let mut add = |id: &str, n: f64, h: &str| {
+            let mut draft = Draft { id: id.into(), n, due: roll.due, ..Draft::default() };
+            draft.hex.set(h.into());
+            list.push(draft);
+        };
+        if roll.infantry != 0. {
+            add("cwInf", roll.infantry, &self.hex);
+        }
+        for (class, &n) in TYPES.iter().zip(&roll.draws) {
+            let sent = if self.split { (n * charts().truck_draws.max_share_arriving_at_alexandria).floor() } else { 0. };
+            if sent != 0. {
+                add(class, sent, alexandria);
+            }
+            if n > sent {
+                add(class, n - sent, cairo);
+            }
+        }
+        let mut remaining = if custom { roll.stage_mix.get().cloned().unwrap_or_default() } else { StageMix::new() };
+        let (mut drafts, mut mix, mut next) = (vec![], StageMix::new(), 0.);
+        for order in list {
+            let mut counts = shares(next, order.n);
+            next += order.n;
+            if let Some(left) = remaining.get_mut(&order.id) {
+                for i in 0..3 {
+                    counts[i] = counts[i].min(left[i]);
+                    left[i] -= counts[i];
+                }
+                let mut rest = order.n - counts.iter().sum::<f64>();
+                for i in 0..3 {
+                    let add = rest.min(left[i]);
+                    counts[i] += add;
+                    left[i] -= add;
+                    rest -= add;
+                }
+            }
+            for (i, n) in counts.into_iter().enumerate().filter(|(_, n)| *n != 0.) {
+                mix.entry(order.id.clone()).or_default()[i] += n;
+                let mut draft = Draft { n, ..order.clone() };
+                draft.stage.set(i as f64 + 1.);
+                drafts.push(draft);
+            }
+        }
+        (drafts, mix)
+    }
+
+    fn batch_options(&self, roll: &Draw, out: &mut Orders) {
+        let (drafts, mix) = self.batches(roll, true);
+        if mix.len() < 2 {
+            return;
+        }
+        let counts = totals(&mix);
+        let label = format!("Turn {} · {} points in stages 1/2/3", num(roll.due), slashed(&counts));
+        let menu = |id: &str| Some(Pick::Text(id.into()));
+        let Some(Pick::Text(active)) = &self.menu else {
+            out.add(Order::new("stages", "Choose arrival stages", label, move |_, p| {
+                p.cw.menu = menu("stages");
+                Ok(())
+            }).section("Arrival stages"), "");
+            return;
+        };
+        let source = mix.keys().find_map(|id| (0..3).find_map(|i| {
+            (active == &format!("stage-{id}-{}", i + 1)).then_some((id,i))
+        }));
+        if source.is_some() {
+            out.add(Order::new("stages", "Choose another type", label, move |_, p| {
+                p.cw.menu = menu("stages");
+                Ok(())
+            }), "");
+        } else if roll.stage_mix.is_some() {
+            out.add(Order::new("stages-reset", "Restore automatic stages", "Keep all purchases and destinations.", |_, p| {
+                if let Some(roll) = p.cw.roll.get_mut() {
+                    roll.stage_mix.clear();
+                }
+                Ok(())
+            }), "");
+        }
+        for (id, row) in &mix {
+            let name = batch_name(id);
+            for (i, &n) in row.iter().enumerate().filter(|(_, n)| **n != 0.) {
+                let stage = i + 1;
+                let site = drafts.iter().find(|d| &d.id == id && d.stage.num() == stage as f64).map_or("", |d| d.hex.text());
+                let section = format!("Stage {stage}");
+                let Some((first, j)) = source else {
+                    let key = format!("stage-{id}-{stage}");
+                    out.add(Order::new(key.clone(), format!("Stage {stage} · {} {name}", num(n)),
+                        format!("{} in stages 1/2/3 · choose a type to exchange", slashed(row)), move |_, p| {
+                            p.cw.menu = menu(&key);
+                            Ok(())
+                        }).section(section), site);
+                    continue;
+                };
+                if id == first || i == j {
+                    continue;
+                }
+                let other = batch_name(first);
+                for amount in distinct([1., n.min(mix[first][j])]) {
+                    let mut changed = mix.clone();
+                    changed[first][j] -= amount;
+                    changed[first][i] += amount;
+                    changed[id][i] -= amount;
+                    changed[id][j] += amount;
+                    let title = format!("{} {other} to stage {stage}", num(amount));
+                    let detail = format!("Exchange for {} {name} to stage {} · {}", num(amount), j + 1, slashed(&counts));
+                    out.add(Order::new(format!("swap-{id}-{stage}-{}", num(amount)), title, detail, move |_, p| {
+                        let draw = p.cw.roll.get_mut().ok_or("No Commonwealth draw.")?;
+                        draw.stage_mix.set(changed);
+                        p.cw.menu = menu("stages");
+                        Ok(())
+                    }).section(section.clone()), site);
+                }
+            }
+        }
+    }
     fn room_for(&self, scenario: &str, r: &Product, t: f64) -> f64 {
         allowance(scenario, self.orders.get(&r.id), r, t)
     }
@@ -651,40 +785,9 @@ impl<'a> Run<'a> {
     }
     fn distribute(&self, a: &mut Pool) {
         let Some(roll) = a.roll.clear() else { return };
-        let (cairo, alexandria) = (&charts().place("Cairo")[0], &charts().place("Alexandria")[0]);
-        let (mut list, rest): (Vec<Draft>, Vec<Draft>) = std::mem::take(&mut a.incoming).into_iter()
-            .partition(|x| x.due == roll.due && x.stage.num() == 0.);
-        a.incoming = rest;
-        let mut add = |id: &str, n: f64, h: &str| {
-            let mut draft = Draft { id: id.into(), n, due: roll.due, ..Draft::default() };
-            draft.hex.set(h.into());
-            list.push(draft);
-        };
-        if roll.infantry != 0. {
-            add("cwInf", roll.infantry, &a.hex);
-        }
-        for (class, &n) in TYPES.iter().zip(&roll.draws) {
-            let sent = if a.split { (n * charts().truck_draws.max_share_arriving_at_alexandria).floor() } else { 0. };
-            if sent != 0. {
-                add(class, sent, alexandria);
-            }
-            if n > sent {
-                add(class, n - sent, cairo);
-            }
-        }
-        let mut next = 0;
-        for order in list {
-            let mut counts = [0.; 3];
-            for _ in 0..order.n as usize {
-                counts[next % 3] += 1.;
-                next += 1;
-            }
-            for (i, n) in counts.into_iter().enumerate().filter(|(_, n)| *n != 0.) {
-                let mut draft = Draft { n, ..order.clone() };
-                draft.stage.set(i as f64 + 1.);
-                a.incoming.push(draft);
-            }
-        }
+        let (drafts, _) = a.batches(&roll, true);
+        a.incoming.retain(|x| x.due != roll.due || x.stage.num() != 0.);
+        a.incoming.extend(drafts);
     }
     fn stamp(&self, a: &mut Pool, name: String) -> bool {
         let now = self.step();
@@ -819,6 +922,12 @@ impl<'a> Run<'a> {
         let sea = self.x.sea.as_deref();
         let lanes = sea.filter(|_| axis).map_or(vec![], |s| self.landing_lanes(s));
         let cairo = charts().place("Cairo");
+        if !axis && let Some(roll) = a.roll.get() && !matches!(&a.menu, Some(Pick::Text(key)) if key == "destination") {
+            a.batch_options(roll, out);
+            if a.menu.is_some() {
+                return;
+            }
+        }
         if a.menu.is_some() {
             for lane in &lanes {
                 for stage in [1., 2., 3.] {
@@ -911,6 +1020,14 @@ impl<'a> Run<'a> {
                                 draft.stage.set(a.stage);
                             } else {
                                 draft.hex.set(a.hex.clone());
+                                // Extend an edited plan without undoing earlier exchanges.
+                                if let Some(mix) = a.roll.get_mut().and_then(|d| d.stage_mix.get_mut()) {
+                                    let extra = shares(totals(mix).iter().sum(), n);
+                                    let row = mix.entry(r.id.clone()).or_default();
+                                    for i in 0..3 {
+                                        row[i] += extra[i];
+                                    }
+                                }
                             }
                             a.incoming.push(draft);
                         }
@@ -1716,15 +1833,26 @@ pub fn validate_pools(s: &Pools) -> Res<()> {
             let start = if id == "it1" && AUTOBLINDA.contains(&s.scenario.as_str()) { 2. } else { 0. };
             check(*n <= charged(a.orders.get(id)) + gift + back + start, "Unpaid replacement stock.")?;
         }
-        check(match &a.menu {
-            None => true,
-            Some(Pick::Text(t)) => t == "destination",
-            Some(Pick::Lot(uid)) => tags.contains(uid),
-        }, "Invalid production selection.")?;
         if let Some(roll) = a.roll.get() {
             check(!axis && !roll.missing && quantity(roll.infantry) && quantity(roll.due) && roll.draws.len() == 3
                 && roll.draws.iter().all(|&n| quantity(n)), "Invalid production roll.")?;
+            if let Some(mix) = roll.stage_mix.get() {
+                let (_, default) = a.batches(roll, false);
+                check(mix.len() == default.len() && totals(mix) == totals(&default) && default.iter().all(|(id, row)| {
+                    mix.get(id).is_some_and(|x| x.iter().all(|&n| quantity(n)) && x.iter().sum::<f64>() == row.iter().sum::<f64>())
+                }), "Invalid Commonwealth stage mix.")?;
+            }
         }
+        check(match &a.menu {
+            None => true,
+            Some(Pick::Text(t)) => t == "destination" || a.roll.get().is_some_and(|roll| {
+                let (_, mix) = a.batches(roll, true);
+                mix.len() > 1 && (t == "stages" || mix.iter().any(|(id,row)| {
+                    row.iter().enumerate().any(|(i, &n)| n > 0. && t == &format!("stage-{id}-{}", i + 1))
+                }))
+            }),
+            Some(Pick::Lot(uid)) => tags.contains(uid),
+        }, "Invalid production selection.")?
     }
     Ok(())
 }

@@ -166,7 +166,10 @@ record!(Recruits {
     transit as "transit": bool, fed as "fed": f64, drills as "drills": f64,
     origin as "origin": String, way as "way": f64, carrier as "carrier": String,
 });
-record!(Draw { draws as "draws": Vec<f64>, infantry as "infantry": f64, due as "due": f64, ; });
+record!(Draw {
+    draws as "draws": Vec<f64>, infantry as "infantry": f64, due as "due": f64, ;
+    stage_mix as "stageMix": Dict<[f64; 3]>,
+});
 record!(Pool {
     orders as "orders": Dict<Lanes<f64>>, incoming as "incoming": Vec<Draft>, stocks as "stocks": Vec<Recruits>,
     stamps as "stamps": Dict<f64>, serial as "serial": f64, menu as "menu": Option<Pick>, need as "need": Dict<f64>,
