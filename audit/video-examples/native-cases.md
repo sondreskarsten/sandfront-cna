@@ -285,3 +285,11 @@ All except case 27 passed in the baseline Rust run. The revised §30.15 check in
 ## Case 71
 
 [combat/terrain.rs](../../crates/cna-game/src/combat/terrain.rs) · `assaulting_down_a_slope_favours_the_attacker`
+
+## Case 72
+
+[combat/terrain.rs](../../crates/cna-game/src/combat/terrain.rs) · `minefields_shift_anti_armour_and_close_assault_one_for_the_defender_26_26`
+
+## Case 73
+
+[blind.rs](../../crates/cna-game/src/blind.rs) · `a_unit_is_named_only_once_identified`
