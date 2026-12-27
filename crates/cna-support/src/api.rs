@@ -62,7 +62,7 @@ pub fn reads(name: &str) -> bool {
     matches!(name.split_once('.').map_or(name, |n| n.1), "options" | "summary" | "validate" | "available" | "builders" | "worksBuilders"
         | "worksOptions" | "repairAllowed" | "railAllowed" | "escortAllowed" | "reachDraft" | "restrictions" | "scoreReady"
         | "movementCost" | "fireCost" | "route" | "raidTargets" | "targets" | "ready" | "readiness" | "convoyPlanes" | "flak"
-        | "intercept" | "ports" | "lanes" | "airDistance" | "forecast" | "distance" | "score" | "product" | "maltaAA"
+        | "intercept" | "ports" | "lanes" | "airDistance" | "laneReach" | "forecast" | "distance" | "score" | "product" | "maltaAA"
         | "busy" | "aims" | "markers" | "refusal" | "affordable" | "railStops" | "arm" | "field" | "risk")
 }
 
@@ -224,6 +224,7 @@ fn convoys(r: &mut Run, name: &str, args: &Args) -> Res<String> {
         "damage" => r.with_sea(|r, s| r.damage_port(s, args.text(0), args.num(1), args.text(2) == "mine")).map(|n| json(&n)),
         "lanes" => Ok(json(&r.lanes(&*sea(r)?, args.at(0).as_f64().unwrap_or(r.w.turn)))),
         "airDistance" => Ok(json(&finite(air_distance(args.text(0), args.num(1) as u32)))),
+        "laneReach" => Ok(json(&r.lane_reach(&*sea(r)?, args.at(0).as_f64().unwrap_or(r.w.turn)))),
         "builders" => Ok(json(&r.sea_builders(&*sea(r)?))),
         "forecast" => Ok(json(&r.forecast(&*sea(r)?, args.num(0)))),
         "distance" => Ok(json(&crate::map::distance(args.text(0), args.text(1)))),

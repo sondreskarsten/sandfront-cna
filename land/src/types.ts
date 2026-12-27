@@ -643,11 +643,21 @@ export interface FieldReport {
   damage?:{hex:string;rail?:boolean;road?:boolean;work?:boolean;closed?:boolean}[];
   units:Record<string,{ammo:number;fuel:number;water:number;stores:number;dry?:number;short?:number}>
 }
+/** A base of the side to act on the air distance chart (56.18): the way to a lane and the ranges flown from it. */
+export interface LaneBase {
+  base:string;rally:HexId|null;hexes:number;figure:number;distance:number;
+  search:number;strike:number;fighters:number
+}
 /** A convoy lane as the side to act may know it (56.1, 41.6, 42.5): it has no hex of its own. */
 export interface LaneRow {
   lane:number;origin:string;port:string;hex:string|null;
   planned?:{turn:number;stage:number}[];sailing?:number[];
   searched:string|null;cover:number;attacked:boolean
+}
+/** The air distances to a lane, and for the Axis the AA points of its own convoy there (56.16). */
+export interface LaneDistances {
+  lane:number;origin:string;port:string;
+  guns:number|null;figures:[HexId,number|null][];reach:LaneBase[]
 }
 /** A port of the side to act below its printed efficiency (55.1). */
 export interface Harbour {name:string;hex:string;level:number;max:number;mined:boolean;blocked:boolean}

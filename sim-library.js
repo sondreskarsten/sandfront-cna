@@ -16,6 +16,22 @@
     ['rule:29.1', {
       title:'June weather change',
       text:'Spring includes the second week of June. Start using summer weather in the third week, on turn 37 in 1941 or turn 85 in 1942.'
+    }],
+    ['chart:19.32', {
+      title:'Third battalion of a Bersaglieri regiment',
+      text:'The third unit of a Bersaglieri infantry regiment is a motorcycle infantry battalion or another Bersaglieri infantry battalion, not a company.'
+    }],
+    ['chart:19.33', {
+      title:'Battalions of the Ramcke Brigade',
+      text:'The five battalions of the Ramcke Brigade are heavy weapons parachute infantry battalions.'
+    }],
+    ['chart:50.2', {
+      title:'When aircraft spend their ammunition',
+      text:'Aircraft spend TacAir only in air combat, strafing and flak suppression. A plane that bombs spends its bombload.'
+    }],
+    ['chart:54.5', {
+      title:'Truck points by rail and sea',
+      text:'By rail and between ports, truck points count only when they are unattached or above the full strength of their parent.'
     }]
   ]);
   const labels = {

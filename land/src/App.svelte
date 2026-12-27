@@ -45,6 +45,8 @@
   import Ships from "./Ships.svelte";
   import { marchable } from "./prisoners";
   import LaneStrip from "./LaneStrip.svelte";
+  import LaneMarks from "./LaneMarks.svelte";
+  import LaneReach from "./LaneReach.svelte";
   import StackPanel from "./StackPanel.svelte";
   import Toast from "./Toast.svelte";
   import type {Situation} from "./types"
@@ -207,6 +209,10 @@
     view.lanes.some(r=>r.sailing?.length||r.planned?.length||r.searched||r.cover||r.attacked))
     ? view.lanes : undefined);
   let hex: string | null = $state(null);
+  /** The convoy lane whose air distances are shown (56.18). */
+  let lane: number | null = $state(null);
+  const distances = $derived(view?.support?.key === "convoys" && view.to_act && engine instanceof LocalEngine ? engine.game.reaches?.(view.to_act) ?? [] : []);
+  const laneShown = $derived(distances.find(r => r.lane === lane));
   let error: string | null = $state(null);
   /** The wasm is in; without a game yet the start screen shows. */
   let loaded = $state(false);
@@ -1041,6 +1047,7 @@
             <Reachable {reaches} {from} part="fill" />
             <Counters view={view!} selected={hex} {scale} />
             <Harbours harbours={view?.harbours} />
+            {#if laneShown}<LaneMarks lane={laneShown} />{/if}
             <Ships view={view!} />
             {#if view?.field}
               <SupportMarks field={view.field} phase={view.support} {scale} selected={hex}/>
@@ -1143,6 +1150,9 @@
                   execute={issueCampaign} locate={h=>{hex=h;if(h)map?.goTo(h)}}/>
               {/key}
             </div>
+          {/if}
+          {#if distances.length}
+            <LaneReach lanes={distances} {hex} bind:lane/>
           {/if}
           {#if view.raids?.length&&(!automatic||paused)}
             <section class="sf-dispatch" data-testid="raids">

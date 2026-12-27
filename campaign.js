@@ -426,6 +426,15 @@ function bind(Native,map){
       return row
     })
   }
+  // How far this side's aircraft fly to each lane, by the chart of 56.18, and
+  // for the Axis the guns of its own convoys (56.16). Asked for by the order
+  // panel and not part of the view.
+  reaches(side){
+    const lanes=this.lanes(side)
+    if(!lanes.length)return []
+    const found=new Map(mod('convoys').laneReach(this.ctx({side}),this.board.clock.game_turn).map(r=>[r.lane,r]))
+    return lanes.map(({lane,origin,port})=>({origin,port,...found.get(lane)}))
+  }
   situation(){
     const v=this.board,side=this.current?.side||v.to_act,s=this.state
     check(side&&s.ready&&!v.over,'Field reports require an active combined game after deployment.')
