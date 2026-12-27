@@ -9,11 +9,11 @@ const order=(g,v)=>LandOrders.candidates(g,v)[0].order.campaign
 
 const job=id=>({id,priority:-1,title:id})
 function advise({side='axis',scenario='campaign-game',short=1,stores=0,fuel=0,water=1,kind='combat',
-  turn=30,stage=1,journeys={side:'axis',list:[]},commands=[job('road-T1-fuel'),job('road-T1-stores')]}={}){
+  phase='convoy',truck=0,turn=30,stage=1,journeys={side:'axis',list:[]},commands=[job('road-T1-fuel'),job('road-T1-stores')]}={}){
   const v={scenario,to_act:side,clock:{game_turn:turn,stage},
-    support:{phase:'convoy',title:'Transport',lines:[],commands},
+    support:{phase,title:'Transport',lines:[],commands},
     pieces:{p:{id:'p',side,kind,location:{hex},toe:2}},
-    field:{markers:[{hex,water,stores,fuel}],units:{p:{short}}}}
+    field:{markers:[{hex,water,stores,fuel,truck}],units:{p:{short}}}}
   return order({journeys:()=>journeys},v)
 }
 
@@ -21,6 +21,11 @@ test('Nofilia | wait for the right shipment, preserve earlier orders and allow a
   assert.equal(advise(),'road-T1-stores')
   assert.equal(advise({fuel:10}),'road-T1-stores')
   assert.equal(advise({short:0,stores:4}),'road-T1-fuel')
+  assert.equal(advise({short:0,stores:4,commands:[{...job('road-T1-fuel'),priority:-2}]}),'end')
+  const build={phase:'logistics',commands:[job('depot-A2703')],stores:50,truck:9}
+  assert.equal(advise(build),'depot-A2703')
+  for(const change of [{water:0},{truck:0},{stores:9},{side:'cw'},{commands:[job('depot-A2109')]}])
+    assert.equal(advise({...build,...change}),'end')
   assert.equal(advise({commands:[{...job('auto-convoy'),priority:20},job('road-T1-stores')]}),'auto-convoy')
   const transit={side:'axis',list:[{kind:'trucks',to:hex}]}
   for(const opts of [
@@ -31,30 +36,58 @@ test('Nofilia | wait for the right shipment, preserve earlier orders and allow a
   ]) assert.equal(advise(opts),'end',JSON.stringify(opts))
 })
 
-function firstConvoy(){
+function opening(phase){
   const g=Game.combinedGame('campaign-game',7n)
   try{
     LandOrders.deploy(g)
     for(let i=0;i<95;i++){
       const v=read(g)
-      if(v.support?.phase==='convoy' && v.to_act==='axis')return JSON.parse(g.save())
+      if(v.support?.phase===phase && v.to_act==='axis')return JSON.parse(g.save())
       if(apply(g,v,v.support?{campaign:'end'}:'pass').ok)continue
       const options=LandOrders.candidates(g,v)
       const next=options.find(x=>['back','hold','decline','end','pass'].includes(x.id))??options[0]
       assert.ok(apply(g,v,next.order).ok,next.id)
     }
-    assert.fail('Expected an Axis convoy window')
+    assert.fail('Expected Axis '+phase)
   }finally{g.free()}
 }
 
+test('Nofilia | build a legal dump before using the depot for fuel',t=>{
+  const snapshot=opening('logistics'), army=snapshot.sandfront.logistics.axis
+  const id='unit:it:1st-libyan-artillery-regt'
+  snapshot.pieces[id].location={hex}
+  army.trucks.find(x=>x.id==='T26').hex=hex
+  army.dumps[hex]={stores:50,water:40,fuel:0,ammo:0}
+  army.loose={...army.loose,[hex]:true}
+  const g=Game.load(JSON.stringify(snapshot))
+  t.after(()=>g.free())
+  const act=expected=>{
+    const v=read(g)
+    assert.equal(order(g,v),expected)
+    assert.ok(apply(g,v,{campaign:expected}).ok)
+  }
+  act('auto-logistics')
+  act('depot-A2703')
+  assert.equal(g.state.logistics.axis.dumps[hex].stores,40)
+  assert.ok(!g.state.logistics.axis.loose?.[hex])
+  assert.equal(read(g).pieces[id].cp_spent,3)
+  assert.equal(order(g,read(g)),'end')
+  const resumed=Game.load(g.save())
+  t.after(()=>resumed.free())
+  assert.ok(!resumed.state.logistics.axis.loose?.[hex])
+  assert.ok(!read(resumed).support.commands.some(x=>x.id==='depot-A2703'))
+})
+
 test('Nofilia | load a real stores convoy only after the local quartermaster, then wait through reload',t=>{
-  const snapshot=firstConvoy()
+  const snapshot=opening('convoy')
   // Controlled demand in the first combined convoy window. Neither the
   // initial Nofilia garrison nor these stores are historical setup claims.
   const id='unit:it:1st-libyan-artillery-regt', army=snapshot.sandfront.logistics.axis
   snapshot.pieces[id].location={hex}
   army.units[id].short=1
+  // Start this full-load control with a real receiving dump.
   army.dumps[hex]={ammo:0,water:150,stores:0,fuel:0}
+  if(army.loose)delete army.loose[hex]
   army.dumps.Tripoli.stores=150
   const g=Game.load(JSON.stringify(snapshot))
   t.after(()=>g.free())
