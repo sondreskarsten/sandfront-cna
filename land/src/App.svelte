@@ -505,17 +505,17 @@
    * Every order goes to the engine as the side it is waiting on; the UI
    * never picks one. On `ok` the events go to the log and the view is
    * replaced whole; on `illegal` nothing changes but the toast and a red
-   * log line. Orders go one at a time: each is sent once the one before
-   * it has been answered and its view taken, as the side then to act.
+   * log line. Orders go one at a time. A pending click belongs to the
+   * game and commander that issued it, even with the board uncovered.
    */
   function send(order: Order, current?: () => boolean): Promise<boolean> {
     // Recheck at dispatch. A previous click may hand over the keyboard
     // before this queued command runs. Only a live map confirmation has
     // a current-offer check while a draft is open.
-    const actor = view?.to_act;
+    const session = engine, actor = view?.to_act;
     if (curtain || (planning && !current)) return Promise.resolve(false);
     const run = orders.then(() => {
-      if (curtain || (privacy && actor !== view?.to_act)) return false;
+      if (curtain || session !== engine || actor !== view?.to_act) return false;
       if (current ? !current() : planning) return false;
       return sendNow(order);
     });

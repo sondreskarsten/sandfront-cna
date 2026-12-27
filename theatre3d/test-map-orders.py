@@ -212,6 +212,23 @@ def exercise(browser, width, height, support):
         expect(test('support')).to_contain_text('Back to land support')
         expect(test('support')).to_contain_text('1 squadron set aside')
         expect(test('support')).to_contain_text('Ready at top 6 fields')
+        # A queued second click still belongs to the outgoing commander,
+        # even when the next commander can see the same board.
+        assigned=saved()
+        expect(test('staff-pick')).to_contain_text('End strategic air assignment')
+        test('staff-pick').evaluate('el=>{el.click();el.click()}')
+        page.evaluate('() => new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))')
+        open_board=json.loads(saved())
+        actions=open_board['sandfront']['actions']
+        assert actions[len(after['sandfront']['actions']):]==[[len(after['log']),'axis','air-plan','end']], actions[-2:]
+        expect(test('to-act')).to_contain_text('Commonwealth')
+        expect(test('clock')).to_contain_text('Strategic air assignment')
+        expect(test('curtain')).not_to_be_visible()
+        # Replay that exact handoff with a private board.
+        page.get_by_label('Load a save').set_input_files(
+            dict(name='assigned.json', mimeType='application/json', buffer=assigned.encode()))
+        expect(test('to-act')).to_contain_text('Axis')
+        assert json.loads(saved())['sandfront']['actions']==after['sandfront']['actions']
         test('commanders').click()
         page.get_by_label('Hide the board for hot-seat handover').check()
         test('run').click()
@@ -222,6 +239,7 @@ def exercise(browser, width, height, support):
         expect(curtain).to_have_attribute('data-side','cw',timeout=30000)
         expect(page.locator('.app')).to_have_attribute('inert','')
         covered=saved()
+        assert json.loads(covered)['sandfront']['actions']==actions
         for key in ['Tab','Shift+Tab','Tab']:
             page.keyboard.press(key)
             assert not page.evaluate("!!document.activeElement.closest('.app')")
