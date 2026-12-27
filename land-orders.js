@@ -142,6 +142,26 @@
         to?.water>=from.truck && to.fuel>=from.truck && (to.ammo || to.stores) && !(to.truck>=from.truck);
     });
   }
+  // Food and fuel at Nofilia also open §20.46 onward routes for trained
+  // drafts. The native quartermaster leaves off-map dispatch to the player.
+  function nofiliaRelief(game,v,commands){
+    if(v.to_act!=='axis' || v.scenario!=='campaign-game') return;
+    // Allow the longer of the two road journeys and a later issue.
+    if(3*(111-v.clock.game_turn)+3-v.clock.stage<=4) return;
+    const depot=v.field.markers.find(m=>m.hex==='A2703');
+    if(!(depot?.water>0) || (depot.stores && depot.fuel)) return;
+    const troops=Object.values(v.pieces).filter(p=>p.side==='axis' && p.kind==='combat' &&
+      p.toe>0 && at(p)==='A2703');
+    const kind=!depot.stores && troops.some(p=>v.field.units[p.id]?.short) ? 'stores'
+      : depot.stores>=4 && !depot.fuel && troops.length ? 'fuel' : null;
+    if(!kind) return;
+    const job=commands.find(x=>x.id.startsWith('road-') && x.id.endsWith('-'+kind));
+    if(!job) return;
+    // Only the acting side's journey list is needed. Wait for the
+    // first column to arrive before deciding what is still missing.
+    const trips=game.journeys?.();
+    if(trips?.side==='axis' && !trips.list.some(x=>x.kind==='trucks' && x.to==='A2703')) return job;
+  }
   function decision(game,v,reliefPlans=null) {
     const hit=cached.get(v);
     if (hit?.game===game) return hit;
@@ -154,7 +174,7 @@
       const {phase,title,rule,commands,lines}=v.support
       const positive=commands.filter(x=>x.priority>0), other=commands.filter(x=>!(x.priority>0))
       if(phase==='convoy' && v.field){
-        const job=convoyChoice(v,commands,positive)
+        const job=convoyChoice(v,commands,positive) || (!positive.length && nofiliaRelief(game,v,commands))
         if(job) positive.unshift(job)
       }
       const finish={id:'end',title:'Finish '+title.toLowerCase()}
