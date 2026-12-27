@@ -94,9 +94,10 @@ test('6:34:12 | spend ten stores in organisation, refuse duplicate and fourth du
     const e=issue(g,'cw',place(h))
     assert.deepEqual(e.find(x=>x['dummy-tank-placed'])['dummy-tank-placed'],{side:'cw',hex:h})
     assert.ok(e.some(x=>x.campaign?.includes('10 stores for a dummy')))
-    // Alexandria is an unlimited CW supply source. Its local three
+    // Alexandria is an unlimited CW supply source. Its two local
     // stores survive. The two ordinary dumps actually pay ten each.
-    assert.equal(stores(h),h==='E3613'?3:before-10)
+    if(h==='E3613')assert.equal(before,2)
+    assert.equal(stores(h),h==='E3613'?before:before-10)
     placed.push(h)
     assert.deepEqual(view(g).dummy_tanks.cw,placed)
     if(h===first)assert.match(refuse(g,place(h),'16.43'),/already holds/)
