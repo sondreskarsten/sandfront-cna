@@ -47,3 +47,5 @@ jobs:
         run: node --test test-lane-rows.mjs test-open-choices.mjs tests/rules-parity-guidance.mjs theatre3d/test-field-state.mjs theatre3d/test-journeys.mjs
       - name: Replay 432 recorded orders and reopen existing saves
         run: node audit/2026-12-26-play/replay.mjs check audit/2026-12-26-play/open-choices-frozen.json 48 --open-choices
+      - name: Keep all earlier orders across the additional air battle decisions
+        run: node audit/2026-12-26-play/compatible-orders.mjs
