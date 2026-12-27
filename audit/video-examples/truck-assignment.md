@@ -7,3 +7,5 @@ In the Combined Graziani opening with seed 9, T30 has ten light trucks and 76 fu
 [The two checks](../../tests/video-truck-assignment.mjs) use the deployed opening without save edits. The first preserves the original T29–T43 command order and the original T30 recipient. The second checks every same-hex recipient, chooses `attach-T30-unit:it:142nd-infantry-regt-hq`, reloads and refuses immediate detachment. Commands for an enemy or distant recipient must leave the game unchanged.
 
 The assignment moves the whole parked truck group. Existing rules for partial transport of personnel, cargo, previous actions and truck movement still apply.
+
+The [paired replay](https://github.com/sondreskarsten/sandfront-cna/actions/runs/52134874673) used 432 unchanged orders. Compared with the same positions before this fix, 33 logistics menus gained 3,588 recipient choices in total. The replay checks the complete menu digest, each recipient's side and location, and the original menu after removing only these extra choices. The old commands, events and saved bytes remain unchanged in this sample.

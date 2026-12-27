@@ -10,6 +10,32 @@ const [mode,file,limit='48',option]=process.argv.slice(2)
 assert.ok(!option || mode==='check' && ['--mounted','--arrival-choice','--production','--headquarters','--order-of-play'].includes(option))
 const headquarters=option==='--headquarters'
 const reordered=option==='--order-of-play'
+const trucks=reordered?JSON.parse(readFileSync(new URL('./truck-views.json',import.meta.url))):{}
+let truckViews=0,truckOffers=0
+// Verify the complete menu and each new recipient, then compare all the
+// old choices and their order with the previous replay.
+function priorRecipients(raw,v,at){
+ if(!trucks[at])return raw
+ assert.equal(sha(raw),trucks[at],at+' all truck choices')
+ assert.equal(v.support.phase,'logistics')
+ const o=JSON.parse(raw),retained=new Map()
+ const count=truckOffers
+ o.support.commands=o.support.commands.filter(c=>{
+   if(/^attach-T\d+$/.test(c.id))retained.set(c.id,c)
+   const m=/^(attach-T\d+)-(unit:.+)$/.exec(c.id)
+   if(!m)return true
+   const p=v.pieces[m[2]],first=retained.get(m[1])
+   assert.ok(first&&p&&p.side===v.to_act,at+' '+c.id)
+   assert.equal(c.hex,p.location?.hex)
+   assert.deepEqual({...c,id:first.id,detail:first.detail},first,at+' same truck')
+   assert.equal(c.detail,'Assign to '+p.name+' · '+m[1].slice(7))
+   truckOffers++
+   return false
+ })
+ assert.ok(truckOffers>count,at)
+ truckViews++
+ return JSON.stringify(o)
+}
 const demolition=reordered?JSON.parse(readFileSync(new URL('./demolition-display.json',import.meta.url))):null
 let demolitionViews=0,demolitionQuotes=0
 const actors=reordered?JSON.parse(readFileSync(new URL('./acting-views.json',import.meta.url))):{}
@@ -62,8 +88,9 @@ for(const scenario of readdirSync('vendor/cna/data/scenarios').filter(f=>f.endsW
   LandOrders.deploy(g)
   const rows=trace[slug]=[]
   for(let i=0;i<=Number(limit);i++){
-   const save=g.save(),view=g.view(),v=JSON.parse(view),before=old?.[slug][i]
+   const save=g.save(),raw=g.view(),v=JSON.parse(raw),before=old?.[slug][i]
    const at=slug+' '+i
+   const view=priorRecipients(raw,v,at)
    const delta=display[at],prior=priorOffers(view,v,g)
    const row={save:sha(save),view:sha(viewBytes(production?view:prior))}
    // Paired run 52076150830 found a single additional Axis command.
@@ -158,6 +185,7 @@ console.log({orders,changed,digest:sha(JSON.stringify(trace))})
 if(headquarters&&Number(limit)===48)assert.equal(checkedReplies,1,'sealed convoy reply checks')
 if(reordered&&Number(limit)===48)assert.deepEqual([Object.keys(demolition.views).length,demolitionViews,demolitionQuotes],[80,80,672])
 if(reordered&&Number(limit)===48)assert.deepEqual([Object.keys(actors).length,handovers,combinedQuotes],[156,156,13])
+if(reordered&&Number(limit)===48)assert.deepEqual([Object.keys(trucks).length,truckViews,truckOffers],[33,33,3588])
 if(production&&Number(limit)===48){
  assert.equal(checkedReplies,1,'sealed convoy reply checks')
  assert.deepEqual([Object.keys(display).length,checkedViews,checkedMessages],[22,22,14])
