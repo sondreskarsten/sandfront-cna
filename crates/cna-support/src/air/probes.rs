@@ -135,7 +135,7 @@ fn flight(model: usize, count: f64, mission: &str, side: Side, pilots: &[f64]) -
         id: String::new(), side, q: 0, model, base: String::new(), fit, mission: mission.into(), h: H.into(), count,
         real: count, extra: 0., bare: 0., night: false, cargo: 0., via: None, strafe: None, personnel: None, abort: None,
         lost: vec![], crew: vec![], pilots: pilots.to_vec(), recalled: 0., checked: false, fought: false, survivors: count,
-        aim: None, jettison: false, left_with: None, stay: false,
+        aim: None, jettison: false, left_with: None, up: None, stay: false,
     }
 }
 
@@ -758,7 +758,7 @@ fn a_patrol_meets_the_raid_its_owner_names_40_26() {
         if let Some(to) = prey {
             tactics[0].prey.insert("B5520".into(), to.into());
         }
-        s.run(|r| r.intercept_routes(&mut flights, &[0, 1, 2], &tactics)).unwrap();
+        s.run(|r| r.meet_near(&mut flights, &[0, 1, 2], &tactics));
         assert_eq!(flights[0].h, met);
     }
 }

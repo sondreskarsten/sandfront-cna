@@ -59,6 +59,7 @@ The entries above and the ledgers describe the reviewed release. These rows no l
 | 3:53:51 | §40.3 | A scramble with no enemy plane in reach stays on the ground and costs nothing. One that flies goes round hexes with enemy fighters (§40.33). |
 | 1:21:11, 1:27:32 | §33.0, §41.0 | Both sides set squadrons aside for strategic missions before the roll for Malta. Those fly no land support in the game-turn. |
 | 1:58:46, 2:01:54, 2:02:32 | §41.65, §41.66 | Every search comes before aircraft are assigned to the lanes, and the bombers of a lane attack together. |
+| 4:29:08 | §38.39 | Before the first flight the players may choose to roll two dice for each plane that is refitted. |
 | 3:57:47 | §37.13, §34.73, §40.32 | Both sides see which class of plane is over a hex. The defender then chooses where each scramble goes, or that it stays on the ground. |
 | 5:03:47, 6:17:41 | §49.16, §50.15 | The player says for each hex whether its own supplies or the local stocks are used first. |
 | 6:21:45 | §14.43, §15.83 | The loser picks the points that absorb the damage, after the dice. |

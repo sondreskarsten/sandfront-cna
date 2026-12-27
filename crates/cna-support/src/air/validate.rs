@@ -107,6 +107,9 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
         && matches!(x.strip_prefix("only-").unwrap_or(x), "fighter" | "low" | "bomber")), "Invalid flak order")?;
     ensure([a.double.get(), a.reply.get()].into_iter().flatten().all(|x| matches!(x.as_str(), "strong" | "weak" | "strong-one" | "weak-one"))
         && a.prey.get().into_iter().flatten().all(|(h, to)| battlefield(h) && battlefield(to)), "Invalid fighter orders")?;
+    ensure(a.fights.list().iter().all(|x| !x.missing && battlefield(&x.h)
+        && [x.double.get(), x.reply.get()].into_iter().flatten().all(|k| matches!(k.as_str(), "strong" | "weak" | "strong-one" | "weak-one"))
+        && x.spare.get().is_none_or(|k| matches!(k.as_str(), "spread" | "one" | "none"))), "Invalid battle orders")?;
     for o in &a.orders {
         let q = find(&o.id).ok_or("Invalid flight")?;
         let via = o.via.get().map(String::as_str).filter(|v| !v.is_empty());
@@ -118,6 +121,7 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
             && waypoints(via).all(battlefield) && range.is_finite() && cargo_mission(&o.mission) == (o.cargo > 0.)
             && (o.mission != "transfer" || a.bases.contains_key(&o.h) && o.count <= q.qty)
             && (!o.stay.yes() || (o.mission.starts_with("carry-") || o.mission == "airlift") && a.bases.contains_key(&o.h) && !o.night);
+        ensure(o.up.get().is_none_or(|n| matches!(n, -1. | 0. | 1.)) && o.met.get().is_none_or(|h| map().raw(h).is_some()), "Invalid battle")?;
         ensure(ok && loadout(q, &o.mission, range, o.night).is_some(), "Invalid flight")?;
         if let Some(x) = o.abort.get() {
             ensure(combat::may_recall(&o.mission) && matches!(x.condition.as_str(), "now" | "contact" | "outnumbered") && quantity(x.count) && x.count != 0.

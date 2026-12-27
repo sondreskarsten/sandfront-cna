@@ -8,7 +8,7 @@
   const OWNER=Symbol('campaign'),parts=['axis','cw']
   const fields={
     logistics:['wells',...parts],
-    air:['start',...parts,'worksHit','placed','crews'],
+    air:['start',...parts,'worksHit','placed','crews','single','joined'],
     convoys:['ports','ships','bizerta','bizertaRoll','scheduled','sailing','stamps','reports','patrols','escorts','raids','production',
       'truckTotal','menu','lastUnloaded','rates','currentRate','recovered'],
     production:['scenario',...parts],

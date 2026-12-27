@@ -277,10 +277,22 @@ impl<'a> Run<'a> {
             }
         }
         if self.w.last_side {
+            if self.w.phase != "strategic-air" && !air.joined.yes() {
+                self.join_battles(air)?;
+                self.name_fights(air);
+                air.joined.set(true);
+                if SIDES.iter().any(|&side| air.decides(side)) {
+                    air.placed.set(true);
+                    return Ok(());
+                }
+            }
             air.placed.clear();
             self.resolve_air(air)?;
+            air.joined.clear();
             for side in SIDES {
                 let a = air.wing_mut(side);
+                a.fights.clear();
+                a.abort_menu.clear();
                 a.scouted.clear();
                 a.stated.clear();
                 a.prey.clear();
@@ -362,7 +374,11 @@ impl<'a> Run<'a> {
         if !a.waiting.is_empty() {
             lines.push(format!("{} awaiting a free airfield slot", num(a.waiting.iter().fold(0., |n, w| n + w.qty))));
         }
-        if phase == "scramble" {
+        if phase == "scramble" && air.joined.yes() {
+            for x in a.fights.list() {
+                lines.push(format!("{}{} · {}", x.h, if x.night { " by night" } else { "" }, self.meeting(air, x)));
+            }
+        } else if phase == "scramble" {
             for side in SIDES {
                 let list: Vec<String> = self.counters(air, side).unwrap_or_default().iter()
                     .map(|(h, c)| format!("{h} {}", c.join(", "))).collect();
