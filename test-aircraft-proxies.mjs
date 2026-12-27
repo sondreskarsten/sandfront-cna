@@ -10,7 +10,9 @@ const legacy=[['C30',7,'Hurricane Mk. IIB'],['C40',44,'Wellington Mk. IV']]
 const read=g=>JSON.parse(g.view())
 // 4/6 SA Armoured Car has eight cars in both openings and six units their
 // printed morale and allowance; the rest is the opening in map-settled-frozen.json.
-const opening={'the-last-chance':'519258d03889fcdafffd2f12e9f08fd29f6d2f92441bedc7b8004240c8da7591','the-long-retreat':'e5240ac64ccccdbc84f9fd454f312a55c02a2c797efcede59ae9c8ee7f56567e'}
+// Since then only the depots changed: ten Axis dumps at El Alamein (63.45), three
+// truck parks that stand at them, and the list of dumps their owner may still place.
+const opening={'the-last-chance':'152f1835dfd38ea387f36c5c1e4b16f0ff7ee3f2288e1ac7c72ba42fdecd7d87','the-long-retreat':'3006d62c9ab46b5bf482e19b8e44c4d75cb5e1da3353338359be7c4859ce038e'}
 const openingLoads=JSON.parse(readFileSync(new URL('./audit/2026-12-26-play/opening-loads.json',import.meta.url)))
 function checkRoster(g,expected){
   const v=read(g),rows=airReader(v,g.situation())

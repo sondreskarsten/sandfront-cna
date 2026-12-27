@@ -91,6 +91,9 @@ fn army(s: &Army) -> Res<()> {
                 "Invalid vehicle water receipt.")?;
         }
     }
+    let placed = s.placed.list();
+    ensure(placed.iter().all(|d| !d.missing && stock(&d.lot) && valid(&d.hex)) && distinct(placed.iter().map(|d| &d.hex)), "Invalid opening dumps.")?;
+    ensure(s.placing.get().is_none_or(|h| valid(h)), "Invalid opening dump choice.")?;
     ensure(s.transfer.get().is_none_or(|t| valid(&t.hex) && s.units.contains_key(&t.unit)), "Invalid fuel transfer.")?;
     if let Some(p) = s.plot.get() {
         let kind = ["", "empty", "aboard"].contains(&p.kind.as_str()) || Kind::parse(&p.kind).is_some();

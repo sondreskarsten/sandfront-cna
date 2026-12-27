@@ -1086,7 +1086,7 @@ impl<'a> Run<'a> {
         }
     }
 
-    fn truck_jobs(&self, groups: &Dict<Vec<&Piece>>, list: &mut List) {
+    fn truck_jobs(&self, bulk: bool, groups: &Dict<Vec<&Piece>>, list: &mut List) {
         let s = self.me();
         for t in &s.trucks {
             if !t.parked() || t.moved.yes() {
@@ -1118,6 +1118,20 @@ impl<'a> Run<'a> {
                     "First line", move |r| {
                         r.truck_mut(&id)?.attached = None;
                         r.emit(format!("{h} · {id} released for convoy service."));
+                        Ok(())
+                    }));
+            }
+            // §35.15. Trucks of a ground support unit carry its supplies.
+            for p in self.v.pieces.values().filter(|p| bulk && p.kind == "ground-support" && p.side == self.side && p.hex() == Some(h)) {
+                if t.attached.is_some() || s.did(&format!("detach-{}", t.id)) {
+                    break;
+                }
+                let (id, h) = me();
+                let (unit, name) = (p.id.clone(), p.name.clone());
+                list.push(Offer::new(format!("attach-{id}-{unit}"), format!("{label} trucks"), format!("Assign to {} · {id} · §35.15", p.name), &t.hex, -12.,
+                    "First line", move |r| {
+                        r.truck_mut(&id)?.attached = Some(unit);
+                        r.emit(format!("{h} · {id} assigned to {name} (§35.15)."));
                         Ok(())
                     }));
             }
@@ -1224,6 +1238,9 @@ impl<'a> Run<'a> {
                     self.transfer_jobs(&t.hex, groups.get(&t.hex).map_or(&[][..], |g| g), &mut list);
                     return list;
                 }
+                if bulk && self.placing_jobs(&mut list) {
+                    return list;
+                }
                 for (h, pieces) in &groups {
                     if bulk {
                         self.mount_jobs(h, pieces, &mut list);
@@ -1237,7 +1254,7 @@ impl<'a> Run<'a> {
                     }
                     let _ = self.demolition(h, pieces, false, &mut list);
                 }
-                self.truck_jobs(&groups, &mut list);
+                self.truck_jobs(bulk, &groups, &mut list);
                 if bulk {
                     self.road_controls(&mut list);
                     self.protect_jobs(&mut list);

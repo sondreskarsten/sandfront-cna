@@ -178,6 +178,9 @@ record!(Plot {
     keep as "keep": bool, path as "path": Vec<String>, listing as "listing": bool, ;
 });
 
+// A dump that the owner may place before play, with its part of the pool.
+record!(Depot { pool as "pool": String, hex as "hex": String, lot as "lot": Stock, ; });
+
 record!(Army {
     dumps as "dumps": Dict<Stock>, units as "units": Dict<Unit>, trucks as "trucks": Vec<Truck>,
     serial as "serial": f64, dummies as "dummies": Vec<String>, pipe as "pipe": Dict<bool>,
@@ -193,7 +196,7 @@ record!(Army {
     removed_sites as "removedSites": Vec<String>, rolling as "rolling": Dict<f64>,
     rail_pipe_cuts as "railPipeCuts": Dict<bool>, closed as "closed": f64, transfer as "transfer": Transfer,
     plot as "plot": Plot, pipe_built as "pipeBuilt": String, protect_trucks as "protectTrucks": String,
-    watered as "watered": String,
+    watered as "watered": String, placed as "placed": Vec<Depot>, placing as "placing": String,
 });
 
 impl Army {

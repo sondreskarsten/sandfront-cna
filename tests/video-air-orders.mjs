@@ -55,6 +55,17 @@ function plan(c,side,...ids){
   air.begin(c)
   orders(c,...ids)
   air.finish(c)
+  if(c.air.joined&&c.lastSide)settle(c)
+}
+// The planes that meet are paired as printed: neither side gives an order.
+function settle(c){
+  const phase=c.phase
+  c.phase='scramble'
+  for(const side of ['axis','cw']){
+    Object.assign(c,{side,lastSide:side==='cw'})
+    air.finish(c)
+  }
+  c.phase=phase
 }
 function resolve(c,...responses){
   assert.ok(c.air.placed)

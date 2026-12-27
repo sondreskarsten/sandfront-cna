@@ -211,7 +211,7 @@ impl Piece {
     }
     /// Where the trucks attached to it stand (8.98).
     pub fn lorry_park(&self) -> Option<&str> {
-        let unit = self.kind == "combat" || self.kind == "hq";
+        let unit = matches!(self.kind.as_str(), "combat" | "hq" | "ground-support");
         self.hex().or_else(|| self.depot()).or_else(|| (self.road().is_some() || self.off_map_box().is_some()).then_some(crate::map::OFF_MAP)).filter(|_| unit)
     }
     pub fn fights(&self) -> bool {

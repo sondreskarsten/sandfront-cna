@@ -96,6 +96,17 @@ function position(){
   return c
 }
 
+// The planes that meet are paired as printed: neither side gives an order.
+function settle(c){
+  assert.equal(c.air.joined,true)
+  c.phase='scramble'
+  for(const side of ['axis','cw']){
+    Object.assign(c,{side,lastSide:side==='cw'})
+    air.finish(c)
+  }
+  c.phase='air'
+}
+
 function flight(c,index,size){
   const wing=c.air[c.side]
   const q=wing.squadrons[index]
@@ -165,6 +176,7 @@ for(const divided of [false,true])for(const abort of [false,true])test('3:58:28�
     c.air=sealed
   }
   air.finish(c)
+  settle(c)
   assert.equal(c.air.cw.fighterReserve,undefined)
   assert.equal(dice.length,0)
   assert.deepEqual(limits.filter(n=>n!==6),abort?[22,21]:[22],'22 bombers remained for flak')
@@ -243,6 +255,7 @@ test('4:14:36 | three surplus Hurricanes may concentrate on one bomber, or sprea
     assert.equal(!!c.air.cw.concentrate,focus)
     assert.ok(!c.air.axis.concentrate)
     air.finish(c)
+    settle(c)
     assert.equal(c.logs.some(t=>t.includes('3 spare fighters against one')),focus)
     assert.equal(c.air.cw.concentrate,undefined)
   }
@@ -266,6 +279,7 @@ test('4:08:04–4:10:11 | Bf 109E and Hurricane I direct fire cutoffs in native 
       assert.equal(flight(c,0),1)
       air.finish(c)
     }
+    settle(c)
     return [c.air.axis.losses,c.air.cw.losses]
   }
   assert.deepEqual(duel(1,3,6),[0,1],'German first shot at 13')
@@ -302,6 +316,7 @@ test('4:03:48–4:08:04 | 24 Hurricanes pair once with 21 opponents before assig
     assert.ok(air.validate(c.air))
     assert.deepEqual([c.air.axis.reply,c.air.cw.double],['weak',target])
     air.finish(c)
+    settle(c)
     assert.deepEqual([c.air.cw.losses,c.air.axis.losses],[0,german+italian])
     assert.deepEqual(c.air.axis.squadrons.map(q=>q.qty),[12-german,9-italian])
     assert.deepEqual([c.air.axis.reply,c.air.cw.double],[undefined,undefined])
@@ -334,6 +349,7 @@ test('4:19:41 | a bomber recall on contact needs three escorts against twelve en
     air.begin(c)
     assert.equal(flight(c,0,opposition===12?undefined:opposition),opposition)
     air.finish(c)
+    if(c.air.joined)settle(c)
     const events=c.logs.filter(x=>x.includes('recalled before combat'))
     assert.deepEqual(events,recalled===null?[]:['A3 · C4029 · '+recalled+' of 12 recalled before combat (§39.3)'])
     assert.equal(c.logs.some(x=>x.includes('396 bomb points')),recalled!==12)

@@ -15,6 +15,9 @@ use crate::record::num;
 pub const CITIES: [&str; 7] = ["E3613", "E3714", "E1730", "E1829", "E1830", "E1930", "E1931"];
 /// The first game-turn of August 1942 (§35.18).
 const USAAF: f64 = 91.;
+/// The models that may share a squadron (§60.42).
+const MORANE: f64 = 21.;
+const POTEZ: f64 = 38.;
 
 /// The CPA and the number of the counters printed for a nation.
 fn printed(nation: &str) -> (f64, usize) {
@@ -31,6 +34,19 @@ impl Wing {
         (1..).map(|n| format!("unit:{nation}:sgsu-{n}"))
             .find(|id| v.piece(id).is_none() && !self.squadrons.iter().any(|q| q.crew.is(id)))
             .unwrap_or_default()
+    }
+    /// Two types in one squadron have one counter (§60.42).
+    fn give_crew(&mut self, i: usize, id: &str) {
+        for i in std::iter::once(i).chain(self.mate(i)) {
+            let q = &mut self.squadrons[i];
+            q.crew.set(id.into());
+            q.crew_lost.clear();
+        }
+    }
+    /// Whether another squadron with planes has the same counter.
+    fn crew_shared(&self, i: usize) -> bool {
+        let q = &self.squadrons[i];
+        self.squadrons.iter().enumerate().any(|(j, x)| j != i && x.qty != 0. && x.crew.is_some() && x.crew.get() == q.crew.get())
     }
     /// The largest number of squadrons a hex may have (§36.12).
     fn stands(&self, h: &str) -> f64 {
@@ -109,7 +125,7 @@ impl<'a> Run<'a> {
             && (self.crew_at(air, q).as_deref() == Some(h) || air.counted() && !battlefield(h) && q.base == h && q.qty != 0.)
     }
     fn crews_in(&self, a: &Wing, h: &str) -> f64 {
-        a.squadrons.iter().filter(|q| self.crew(q).and_then(Piece::hex) == Some(h)).count() as f64
+        crate::data::unique(a.squadrons.iter().filter_map(|q| self.crew(q)).filter(|p| p.hex() == Some(h)).map(|p| p.id.clone())).len() as f64
     }
 
     /// Counters for the squadrons that a scenario sets up on the map.
@@ -135,9 +151,42 @@ impl<'a> Run<'a> {
             cpa: Some(cpa), side: a.side, hex: on_map.then(|| h.into()), weapon: (!on_map).then(|| h.into()),
             ..Effect::piece("ground-support", &id, 1.)
         });
-        let q = &mut a.squadrons[i];
-        q.crew.set(id);
-        q.crew_lost.clear();
+        a.give_crew(i, &id);
+    }
+
+    /// §60.42. The Morane 406 and the Potez 63/11 of the Free French may be
+    /// one squadron: one ground support unit, one place at a facility and
+    /// one limit of planes. Decided as the planes are set up.
+    pub fn join_types(&self, air: &Air, out: &mut Vec<Order>) {
+        let side = self.side;
+        let a = air.wing(side);
+        for (i, q) in a.squadrons.iter().enumerate().filter(|(_, q)| q.model == MORANE && q.mate.is_none()) {
+            for (j, t) in a.squadrons.iter().enumerate().filter(|(_, t)| t.model == POTEZ && t.mate.is_none()) {
+                if q.qty == 0. || t.qty == 0. || q.captured() || t.captured() || q.flying + t.flying != 0. || q.qty + t.qty > limits(&q.nation, self.w.turn)[1] {
+                    continue;
+                }
+                out.push(Order::new(format!("squadron.join.{}.{}", q.id, t.id), format!("{} and {} · one squadron", q.label(), t.label()),
+                    format!("{}× and {}× at {} · one ground support unit · §60.42", num(q.qty), num(t.qty), q.base), move |r, air| {
+                        let a = air.wing_mut(side);
+                        let (first, base) = (a.squadrons[i].id.clone(), a.squadrons[i].base.clone());
+                        let second = a.squadrons[j].id.clone();
+                        a.squadrons[i].mate.set(second.clone());
+                        let t = &mut a.squadrons[j];
+                        t.mate.set(first.clone());
+                        t.base = base.clone();
+                        let spare = t.crew.clear();
+                        let keep = a.squadrons[i].crew.get().cloned();
+                        if let Some(id) = keep.clone().or_else(|| spare.clone().filter(|id| r.v.piece(id).and_then(Piece::hex) == Some(&base))) {
+                            a.give_crew(i, &id);
+                        }
+                        if let Some(id) = spare.filter(|id| !a.squadrons[i].crew.is(id)) {
+                            r.host.effect(Effect::piece("dismiss-ground-support", &id, 1.));
+                        }
+                        r.emit(format!("{base} · {first} and {second} are one squadron (§60.42)"));
+                        Ok(())
+                    }).hex(&q.base).priority(-12.).section("Set-up"));
+            }
+        }
     }
 
     /// §34.82. Ground support units that come in with the convoys, and
@@ -152,10 +201,10 @@ impl<'a> Run<'a> {
         let a = air.wing(side);
         let idle: Vec<usize> = (0..a.squadrons.len()).filter(|&i| {
             let q = &a.squadrons[i];
-            q.qty == 0. && a.queued(&q.id) == 0. && self.crew(q).is_some()
+            q.qty == 0. && a.queued(&q.id) == 0. && self.crew(q).is_some() && !a.crew_shared(i)
         }).collect();
         for (i, q) in a.squadrons.iter().enumerate() {
-            if q.qty == 0. || q.captured() || self.crew(q).is_some() {
+            if q.qty == 0. || q.captured() || self.crew(q).is_some() || a.mate(i).is_some_and(|j| j < i && a.squadrons[j].qty != 0.) {
                 continue;
             }
             let on_map = battlefield(&q.base);
@@ -165,9 +214,10 @@ impl<'a> Run<'a> {
                     format!("{what} · the unit in the hex has no planes · §35.22"), move |r, air| {
                         let a = air.wing_mut(side);
                         if let Some(id) = a.squadrons[j].crew.get().cloned() {
-                            a.squadrons[j].crew.clear();
-                            a.squadrons[i].crew.set(id);
-                            a.squadrons[i].crew_lost.clear();
+                            for q in a.squadrons.iter_mut().filter(|q| q.crew.is(&id)) {
+                                q.crew.clear();
+                            }
+                            a.give_crew(i, &id);
                         }
                         let text = format!("{} · {} has a ground support unit (§35.22)", a.squadrons[i].base, a.squadrons[i].id);
                         r.emit(text);
@@ -179,7 +229,9 @@ impl<'a> Run<'a> {
             if q.crew_lost.get().is_some_and(|&at| now - at <= 3.) {
                 continue;
             }
-            let own: Vec<&Piece> = a.squadrons.iter().filter(|x| x.nation == q.nation).filter_map(|x| self.crew(x)).collect();
+            let mut own: Vec<&Piece> = a.squadrons.iter().filter(|x| x.nation == q.nation).filter_map(|x| self.crew(x)).collect();
+            own.sort_by(|x, y| x.id.cmp(&y.id));
+            own.dedup_by(|x, y| x.id == y.id);
             let american = own.iter().filter(|p| p.cp_limit() == 30.).count();
             let (cpa, mix) = printed(&q.nation);
             let usaaf = side == Side::Cw && self.w.turn >= USAAF && american < 3;
@@ -243,8 +295,12 @@ impl<'a> Run<'a> {
         let places = crate::data::unique(places);
         let mut known: Vec<((String, f64, f64, Option<&str>), Vec<String>)> = vec![];
         let mut follow = 0;
-        for q in &a.squadrons {
-            let Some(p) = self.crew(q).filter(|_| !a.crew_works(q)) else { continue };
+        for (i, q) in a.squadrons.iter().enumerate() {
+            let Some(p) = self.crew(q).filter(|_| !a.crew_works(q) && !(q.qty == 0. && a.crew_shared(i))) else { continue };
+            // One counter for two types follows the first of them (§60.42).
+            if a.squadrons[..i].iter().any(|x| x.crew.is(&p.id) && (x.qty != 0. || q.qty == 0.)) {
+                continue;
+            }
             if p.cp_spent >= p.cp_limit() {
                 continue;
             }
@@ -274,8 +330,7 @@ impl<'a> Run<'a> {
                 follow += usize::from(home);
                 let title = format!("{} · ground support unit to {h}{}", q.id, if home { ", after its planes" } else { "" });
                 list.push(Offer::new(format!("crew.{}.{h}", q.id), title, detail, h, if home { 2. } else { -3. }, "Ground support units", move |r| {
-                    r.drive_crew(&id, &to, &stop);
-                    Ok(())
+                    r.drive_crew(&id, &to, &stop)
                 }));
             }
         }
@@ -290,9 +345,12 @@ impl<'a> Run<'a> {
             }));
         }
     }
-    fn drive_crew(&mut self, id: &str, to: &str, stop: &str) {
+    fn drive_crew(&mut self, id: &str, to: &str, stop: &str) -> Res<()> {
+        let (cp, path) = self.host.crew_path(id, to);
+        self.escort(&[id.to_owned()], cp, &path, false)?;
         self.host.effect(Effect { hex: Some(to.into()), ..Effect::piece("drive-ground-support", id, 1.) });
         self.emit(format!("Ground support unit drives to {stop} (§35.12)"));
+        Ok(())
     }
 
     /// §§35.12, 35.27. A lost ground support unit leaves its planes on the
@@ -302,6 +360,7 @@ impl<'a> Run<'a> {
             return;
         }
         for side in SIDES {
+            let mut gone: Vec<String> = vec![];
             for i in 0..air.wing(side).squadrons.len() {
                 let q = &air.wing(side).squadrons[i];
                 let Some(id) = q.crew.get().filter(|id| self.v.piece(id).is_none_or(Piece::lost)).cloned() else { continue };
@@ -311,7 +370,10 @@ impl<'a> Run<'a> {
                 q.crew.clear();
                 q.crew_lost.set(now);
                 self.emit(format!("{h} · ground support unit of {name} lost (§35.12)"));
-                self.host.effect(Effect::piece("dismiss-ground-support", &id, 1.));
+                if !gone.contains(&id) {
+                    self.host.effect(Effect::piece("dismiss-ground-support", &id, 1.));
+                    gone.push(id);
+                }
                 if q.base == h {
                     self.lose_planes(air, side, i);
                 }

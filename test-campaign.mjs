@@ -209,6 +209,8 @@ test('§§30.43, 40.32 the scramble window follows the last air window, and the 
         restored(g)
         assert.equal(JSON.parse(g.save()).sandfront.air.placed,true)
         assert.ok(JSON.parse(g.apply('axis',JSON.stringify({campaign:'end'}))).ok)
+        while(g.state.air.joined)
+          assert.ok(JSON.parse(g.apply(read(g).to_act,JSON.stringify({campaign:'end'}))).ok)
         assert.notEqual(read(g).support?.phase,'scramble')
         assert.equal(JSON.parse(g.save()).sandfront.air.placed,undefined)
       }

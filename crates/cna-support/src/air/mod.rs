@@ -288,7 +288,13 @@ impl Wing {
         Ok(&mut self.squadrons[i])
     }
     pub fn slots(&self, h: &str) -> f64 {
-        self.squadrons.iter().filter(|q| q.base == h && q.qty > 0.).count() as f64
+        let here = |q: &Squadron| q.base == h && q.qty > 0.;
+        self.squadrons.iter().enumerate().filter(|(i, q)| here(q) && !self.mate(*i).is_some_and(|j| j < *i && here(&self.squadrons[j]))).count() as f64
+    }
+    /// §60.42. The planes of the other type in the same squadron.
+    pub fn mate(&self, i: usize) -> Option<usize> {
+        let q = &self.squadrons[i];
+        self.at(q.mate.get()?).ok().filter(|&j| self.squadrons[j].base == q.base)
     }
     pub fn on_field(&self, h: &str) -> f64 {
         self.squadrons.iter().filter(|q| q.base == h).fold(0., |n, q| n + q.qty)
@@ -569,7 +575,10 @@ impl<'a> Run<'a> {
         // A squadron may split over targets (39.16), its limit of ready planes
         // holds for all its strategic flights of the game-turn.
         let flown = if q.strategic == self.w.turn { q.flown.num() } else { 0. };
-        let n = (q.ready.min(q.fuelled).min(limits(&q.nation, self.w.turn)[0] - flown) - q.flying).max(0.);
+        // §60.42. Two types in one squadron share that limit.
+        let mate = q.mate.get().and_then(|m| SIDES.iter().find_map(|&s| air.wing(s).squadrons.iter().find(|x| x.id == *m && x.base == q.base)))
+            .map_or(0., |m| if m.strategic == self.w.turn { m.flown.num().max(m.flying) } else { m.flying });
+        let n = (q.ready.min(q.fuelled).min(limits(&q.nation, self.w.turn)[0] - flown - mate) - q.flying).max(0.);
         if maltese(&q.base) && let Some(b) = air.cw.bases.get(&q.base) {
             return n.min((b.capacity * 18. - air.cw.flying_from(&q.base)).max(0.));
         }
@@ -622,7 +631,13 @@ impl<'a> Run<'a> {
         if !self.has_logistics() {
             return 0.;
         }
-        self.on(side, |r| r.available(h, k, &[]))
+        let crews = self.crews_at(side, h);
+        self.on(side, |r| r.available(h, k, &crews))
+    }
+    /// §35.15. The ground support units in a hex, whose trucks carry what
+    /// their planes need.
+    fn crews_at(&self, side: Side, h: &str) -> Vec<String> {
+        self.v.pieces.values().filter(|p| p.kind == "ground-support" && p.side == side && p.hex() == Some(h)).map(|p| p.id.clone()).collect()
     }
     /// Pay a field's bill, or nothing when any part of it is short.
     pub fn bill(&mut self, side: Side, h: &str, cost: &[(Kind, f64)]) -> Res<bool> {
@@ -634,9 +649,10 @@ impl<'a> Run<'a> {
                 return Ok(false);
             }
         }
+        let crews = self.crews_at(side, h);
         for &(k, n) in cost {
             if n != 0. {
-                self.on(side, |r| r.consume(h, k, n, &[]))?;
+                self.on(side, |r| r.consume(h, k, n, &crews))?;
             }
         }
         Ok(true)

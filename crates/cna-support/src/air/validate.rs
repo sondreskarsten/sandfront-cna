@@ -13,6 +13,7 @@ fn numbered(id: &str, letter: char) -> bool {
 }
 
 pub fn validate_air(x: &Air) -> Res<()> {
+    ensure(!x.joined.yes() || x.placed.yes(), "Air battles without a window")?;
     if let Some(w) = x.works_hit.get() {
         ensure(!w.missing && quantity(w.stage) && w.hexes.iter().all(|h| battlefield(h)), "Invalid fortification damage")?;
     }
@@ -46,6 +47,7 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
         ensure(quantity(guns) && guns <= 48. && a.island().all(|b| b.aa.get().is_some_and(|&n| quantity(n)))
             && a.island().fold(0., |n, b| n + b.aa.num()) == guns, "Invalid Malta air defence")?;
     }
+    let find = |id: &str| a.squadrons.iter().find(|q| q.id == id);
     let mut ids: HashSet<&str> = HashSet::new();
     let mut crews: HashSet<&String> = HashSet::new();
     for q in &a.squadrons {
@@ -56,13 +58,13 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
             && [q.arm_debt, q.strategic, q.tactical].into_iter().all(quantity)
             && [q.ready, q.flying, q.fuelled, q.armed].into_iter().all(|n| quantity(n) && n <= q.qty)
             && q.flown.get().is_none_or(|&n| quantity(n) && n <= 24.)
-            && q.crew.get().is_none_or(|c| c.starts_with("unit:") && crews.insert(c)) && q.crew_lost.get().is_none_or(|&n| quantity(n))
+            && q.crew.get().is_none_or(|c| c.starts_with("unit:") && (crews.insert(c) || find(q.mate.text()).is_some_and(|m| m.crew.is(c))))
+            && q.mate.get().is_none_or(|m| *m != q.id && find(m).is_some_and(|x| x.mate.is(&q.id) && x.nation == q.nation)) && q.crew_lost.get().is_none_or(|&n| quantity(n))
             && q.away.get().is_none_or(|&n| quantity(n) && n + q.flying <= q.qty)
             && q.prize.get().is_none_or(|&n| quantity(n)) && q.make.get().is_none_or(|m| if cw { m == "de" || m == "it" } else { m == "cw" });
         ensure(ok, format!("Invalid squadron {}", q.id))?;
         ids.insert(&q.id);
     }
-    let find = |id: &str| a.squadrons.iter().find(|q| q.id == id);
     for t in a.training.get().and_then(Option::as_deref).unwrap_or(&[]) {
         let ok = find(&t.from).zip(find(&t.to)).is_some_and(|(from, to)| {
             from.id != to.id && from.nation == to.nation && from.fighter() && to.fighter() && rating(t.rating) && quantity(t.due)
@@ -106,6 +108,9 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
         && matches!(x.strip_prefix("only-").unwrap_or(x), "fighter" | "low" | "bomber")), "Invalid flak order")?;
     ensure([a.double.get(), a.reply.get()].into_iter().flatten().all(|x| matches!(x.as_str(), "strong" | "weak" | "strong-one" | "weak-one"))
         && a.prey.get().into_iter().flatten().all(|(h, to)| battlefield(h) && battlefield(to)), "Invalid fighter orders")?;
+    ensure(a.fights.list().iter().all(|x| !x.missing && battlefield(&x.h)
+        && [x.double.get(), x.reply.get()].into_iter().flatten().all(|k| matches!(k.as_str(), "strong" | "weak" | "strong-one" | "weak-one"))
+        && x.spare.get().is_none_or(|k| matches!(k.as_str(), "spread" | "one" | "none"))), "Invalid battle orders")?;
     for o in &a.orders {
         let q = find(&o.id).ok_or("Invalid flight")?;
         let via = o.via.get().map(String::as_str).filter(|v| !v.is_empty());
@@ -117,6 +122,7 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
             && waypoints(via).all(battlefield) && range.is_finite() && cargo_mission(&o.mission) == (o.cargo > 0.)
             && (o.mission != "transfer" || a.bases.contains_key(&o.h) && o.count <= q.qty)
             && (!o.stay.yes() || (o.mission.starts_with("carry-") || o.mission == "airlift") && a.bases.contains_key(&o.h) && !o.night);
+        ensure(o.up.get().is_none_or(|n| matches!(n, -1. | 0. | 1.)) && o.met.get().is_none_or(|h| map().raw(h).is_some()), "Invalid battle")?;
         ensure(ok && loadout(q, &o.mission, range, o.night).is_some(), "Invalid flight")?;
         if let Some(x) = o.abort.get() {
             ensure(combat::may_recall(&o.mission) && matches!(x.condition.as_str(), "now" | "contact" | "outnumbered") && quantity(x.count) && x.count != 0.
