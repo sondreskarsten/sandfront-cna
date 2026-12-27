@@ -580,7 +580,7 @@ impl<'a> Run<'a> {
             let office = self.office(&h);
             let need = pieces.iter().fold(0., |n, p| n + p.stores_need());
             let short = need - self.balance(&office, Kind::Stores);
-            let half = if self.me().half.get(&h).copied().unwrap_or(false) { halved(&pieces, short) } else { vec![] };
+            let half = if self.me().half.get(&h).copied().unwrap_or(false) { halved(&pieces, short, &self.me().half) } else { vec![] };
             for p in pieces {
                 let n = p.stores_need();
                 let halved = half.contains(&p.id);
@@ -981,10 +981,17 @@ impl Truck {
 
 /// §51.23. The units that go on half rations when a hex is `short` of stores:
 /// no more than it takes for the rest to eat in full.
-fn halved(pieces: &[&Piece], mut short: f64) -> Vec<String> {
+/// Those the player named go first.
+fn halved(pieces: &[&Piece], mut short: f64, chosen: &Dict<bool>) -> Vec<String> {
     let mut full: Vec<(&str, f64)> = pieces.iter().map(|p| (p.id.as_str(), p.stores_need() / 2.)).filter(|x| x.1 >= 2.).collect();
     full.sort_by(|a, b| a.1.total_cmp(&b.1));
     let mut out = vec![];
+    for id in chosen.keys() {
+        if short > 0. && let Some(i) = full.iter().position(|x| x.0 == id) {
+            short -= full.remove(i).1;
+            out.push(id.clone());
+        }
+    }
     while short > 0. && !full.is_empty() {
         let i = full.iter().position(|x| x.1 >= short).unwrap_or(full.len() - 1);
         let (id, saved) = full.remove(i);

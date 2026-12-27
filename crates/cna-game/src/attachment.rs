@@ -326,8 +326,11 @@ impl GameState {
         let from = PieceId::from(&on);
         self.reorganising(player, [piece, &from])?;
         let mut events = Vec::new();
+        let assigned = self.pieces[piece].parent == from.unit();
         self.part(data, piece, &from, &mut events);
-        if self.clock.segment == Some(Segment::Movement) {
+        // A unit leaves the formation it is assigned to at any time, and
+        // neither stops the other (19.43); any other halts one of them (19.44).
+        if !assigned && self.clock.segment == Some(Segment::Movement) {
             self.split.insert(piece.clone(), from);
         }
         Ok(events)

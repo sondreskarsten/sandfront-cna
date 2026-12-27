@@ -1190,6 +1190,21 @@ impl<'a> Run<'a> {
                                 Ok(())
                             }));
                     }
+                    // §51.23. The player says which units go short; the rest are picked.
+                    let saved = pieces.iter().filter(|p| s.half.contains_key(&p.id)).fold(0., |n, p| n + p.stores_need() / 2.);
+                    let all = pieces.iter().filter(|p| p.stores_need() >= 4.).fold(0., |n, p| n + p.stores_need() / 2.);
+                    if s.half.contains_key(h) && stock + saved < need && stock + all > need {
+                        for p in pieces.iter().filter(|p| p.stores_need() >= 4. && !s.half.contains_key(&p.id)) {
+                            let (id, title) = (p.id.clone(), format!("{} · half rations before the others", crate::raids::name_of(p)));
+                            let said = title.clone();
+                            list.push(Offer::new(format!("half-{h}-{id}"), title,
+                                format!("{h} · 2 stores instead of 4 for each battalion · §51.23"), h, -1., "Rations", move |r| {
+                                    r.mine().half.insert(id, true);
+                                    r.emit(format!("{said}."));
+                                    Ok(())
+                                }));
+                        }
+                    }
                 }
             }
             "logistics" => {
@@ -1236,6 +1251,9 @@ impl<'a> Run<'a> {
                 }
                 self.rail_jobs(&mut list);
                 self.convoy_jobs(&mut list);
+                for (h, pieces) in &self.stacks() {
+                    let _ = self.demolition(h, pieces, false, &mut list);
+                }
                 if bulk {
                     self.prisoner_jobs(&mut list);
                     self.manual_group(&mut list);

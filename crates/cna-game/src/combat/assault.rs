@@ -1707,6 +1707,7 @@ impl GameState {
                 &mut events,
             );
             self.combat.victors = attacker_ids;
+            self.combat.engages = a_roll.engaged && !probe;
         } else if !probe {
             let engaged = a_roll.engaged;
             let mut locked = Vec::new();

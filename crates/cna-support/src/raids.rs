@@ -338,7 +338,7 @@ impl<'a> Run<'a> {
         let v = self.v;
         let retreating = v.pending && v.clock.segment == "retreat-before-assault";
         if v.over || v.clock.phase != "movement-combat" || v.to_act != Some(self.side)
-            || !(retreating || !v.pending && v.clock.segment == "movement")
+            || !(retreating || !v.pending && (v.clock.segment == "movement" || self.acting() == Some(self.side)))
         {
             return Ok(out);
         }
@@ -346,14 +346,19 @@ impl<'a> Run<'a> {
             self.blow_orders(true, &mut out)?;
             return Ok(out);
         }
-        self.fuel_orders(&mut out);
-        self.landing_orders(&mut out)?;
+        // The phasing side blows its dumps in any segment (54.14), and the
+        // SAS raids in any segment (27.85); the rest belongs to movement.
+        let moving = v.clock.segment == "movement";
+        if moving {
+            self.fuel_orders(&mut out);
+            self.landing_orders(&mut out)?;
+        }
         let none = Raids::default();
         let s = self.x.raids.as_deref().unwrap_or(&none);
         let air = self.air()?;
         for p in v.pieces.values() {
             let sas = commandos(p);
-            let Some(h) = p.hex().filter(|h| p.side == self.side && battlefield(h) && (sas || p.kind == "raider")) else { continue };
+            let Some(h) = p.hex().filter(|h| p.side == self.side && battlefield(h) && (sas || moving && p.kind == "raider")) else { continue };
             if !sas {
                 self.patrol_orders(s, p, h, &mut out);
             }
@@ -576,7 +581,7 @@ impl<'a> Run<'a> {
     }
 }
 
-fn name_of(p: &Piece) -> &str {
+pub(crate) fn name_of(p: &Piece) -> &str {
     [&p.abbreviation, &p.name].into_iter().find(|s| !s.is_empty()).unwrap_or(&p.id)
 }
 

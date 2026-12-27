@@ -97,7 +97,7 @@ try{
   assert.ok([...next.units.values()].some(p=>p.side==='cw'&&p.ammo.level==='full'))
 
   // Reach a genuine depleted stack, then verify two different units in it.
-  while(cursor<51)advance()
+  while(cursor<52)advance()
   const hidden=inspect(game)
   assert.equal(hidden.view.to_act,'axis')
   advance()

@@ -658,3 +658,20 @@ test('A scenario that starts in the third stage only plans its next convoys, 48.
     }finally{g.free()}
   }
 })
+
+test('§39.16 a squadron divides its planes over the lanes and one lane adds them up',()=>{
+  const c=fleet()
+  begin(c)
+  for(const stage of [1,2])play(c,'custom-1','lane-1-'+(stage+1),'stage-1-'+(stage+1)+'-'+stage,'load-1-'+(stage+1)+'-'+stage+'-stores-1000','back')
+  api.finish(c)
+  begin(c,'convoys','cw')
+  play(c,'recon-2-C3-8','recon-3-C3-3')
+  api.finish(c)
+  begin(c,'lanes','axis')
+  play(c,'cap-2-A1-part-6','cap-2-A1-part-1')
+  assert.deepEqual(c.convoys.patrols[2].map(f=>[f.id,f.count]),[['A1',7]])
+  const other=api.options(c).map(o=>o.id).find(id=>/^cap-[^2]-A1$/.test(id))
+  play(c,other)
+  assert.equal(c.convoys.patrols[other.split('-')[1]][0].count,5)
+  assert.equal(api.options(c).filter(o=>o.id.includes('cap-')).length,0)
+})

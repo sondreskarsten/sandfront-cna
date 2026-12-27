@@ -74,8 +74,8 @@ try{
   LandOrders.deploy(battle)
   for(const [i,order] of load('./test-field-battle.json').entries()){
     const view=read(battle)
-    if(i===42)inspect(battle,'losses',['C3922'])
-    if(i===44){
+    if(i===43)inspect(battle,'losses',['C3922'])
+    if(i===45){
       const state=inspect(battle,'forced-retreat',['C3922'])
       assert.deepEqual([...new Set(view.pending['forced-retreat'].from)],['C3921','C4021'])
       assert.equal(state.pending[0].label,'Retreat 1')

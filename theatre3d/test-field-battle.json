@@ -5,6 +5,7 @@
   {"campaign":"dispatch-2-front"},
   {"campaign":"end"},
   {"campaign":"auto-stores"},
+  {"campaign":"end"},
   {"declare-initiative":{"player_a":"axis"}},
   {"campaign":"study-all"},
   {"campaign":"end"},

@@ -55,7 +55,13 @@ function replay(game,opening){
   const rowsByPly=JSON.parse(readFileSync(trace,'utf8'))['grazianis-offensive']
   assert.deepEqual(rowsByPly[26].order,{campaign:'A7.pin.day.D3701'})
   for(let i=1;i<=39;i++){
-    const v=JSON.parse(game.view()),action=rowsByPly[i-1]
+    let v=JSON.parse(game.view())
+    const action=rowsByPly[i-1]
+    // The rations window now stays open for the units that go short (51.23).
+    if(v.support?.phase==='stores'&&!action.order.campaign){
+      assert.ok(JSON.parse(game.apply(v.to_act,JSON.stringify({campaign:'end'}))).ok)
+      v=JSON.parse(game.view())
+    }
     assert.ok(JSON.parse(game.apply(v.to_act,JSON.stringify(action.order))).ok)
     if(i===27||i===39){
       const row=inspect(game).rows.find(r=>r.id==='A7')

@@ -1,9 +1,9 @@
 file,part,kind,case,reason
 AIR-GAME.md,rated pilot assignments are automatic,choice,59.34,The program gives the listed pilots to squadrons where the owner may choose.
-AIR-GAME.md,The engine chooses compatible loadouts and combat pairings,choice,45.23,The program pairs the fighters under the limits of the case.
+AIR-GAME.md,The engine chooses compatible loadouts,choice,41.12,The program arms each plane for its mission; the owner names the target.
 AIR-GAME.md,The optional kill-based pilot ratings are omitted,optional,40.18,The case is optional.
 AIR-GAME.md,Emergency escape and diversion use automatic nearby destinations,choice,37.23,The owner may choose between fields at the same distance.
-AIR-GAME.md,Route interceptions and pilot recovery choices are automatic,choice,37.23,The program chooses for the owner.
+AIR-GAME.md,Pilot recovery choices are automatic,choice,37.23,The program chooses for the owner.
 COMBINED.md,The computer assigns some starting positions and aircrew,choice,59.34,The set-up lets the owner place these.
 COMBINED.md,The optional pilot ratings by kills,optional,40.18,The case is optional.
 LOGISTICS-GAME.md,with the following simplifications,heading,,It opens the list that follows.

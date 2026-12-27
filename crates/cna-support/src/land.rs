@@ -218,7 +218,7 @@ impl<'a> Run<'a> {
         Ok(())
     }
     /// The player whose half of the stage it is.
-    fn acting(&self) -> Option<Side> {
+    pub(crate) fn acting(&self) -> Option<Side> {
         let first = self.v.player_a;
         if self.v.clock.half == "A" { first } else { Some(if first == Some(Side::Axis) { Side::Cw } else { Side::Axis }) }
     }

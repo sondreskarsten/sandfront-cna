@@ -98,6 +98,10 @@ pub struct CombatSegment {
     /// they earn 6.24's points if it leaves its hex.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub victors: Vec<PieceId>,
+    /// The attacker's result that has the defender retreating reads
+    /// "engaged" too: a defender that stands is locked with them (15.81).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub engages: bool,
     /// While part of a stack retreats and the rest is still asked (9.35).
     #[serde(skip)]
     pub(crate) retreating_in_parts: bool,
