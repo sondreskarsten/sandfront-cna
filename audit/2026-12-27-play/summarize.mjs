@@ -12,6 +12,8 @@ export function summarize(rows,seed){
     score:last.score,adjudication:last.adjudication}
   for(const side of ['axis','cw']){
     let previous,first=null,end=null,gap=0,longest=0,busy=0
+    let orders=0,quiet=0,longestQuiet=0
+    const tracksSurrender=Object.hasOwn(rows[0].totals[side],'assaultOrdersWithSurrender')
     for(const [index,r] of rows.entries()){
       assert.equal(r.slug,'campaign-game')
       assert.equal(r.seed,String(seed))
@@ -23,6 +25,16 @@ export function summarize(rows,seed){
         assert.ok(Number.isFinite(counts[key])&&counts[key]>=(previous?.[key]??0),
           side+' '+key+' missing or decreasing at stage '+r.completed)
       }
+      // Older logs lack this field. Keep it absent rather than implying zero.
+      assert.equal(Object.hasOwn(counts,'assaultOrdersWithSurrender'),tracksSurrender)
+      if(tracksSurrender){
+        const delta=counts.assaultOrdersWithSurrender-(previous?.assaultOrdersWithSurrender??0)
+        assert.ok(Number.isSafeInteger(delta)&&delta>=0&&delta<=counts.assaults-(previous?.assaults??0))
+      }
+      const ordered=counts.assaults>(previous?.assaults??0)
+      if(ordered)orders++
+      if(ordered||counts.batteries>(previous?.batteries??0))quiet=0
+      else longestQuiet=Math.max(longestQuiet,++quiet)
       if(counts.resolvedAssaults>(previous?.resolvedAssaults??0)){
         first??=r.completed
         end=r.completed
@@ -33,7 +45,8 @@ export function summarize(rows,seed){
       }
       previous=counts
     }
-    out[side]={totals:previous,stagesWithAssaults:busy,firstAssault:first,lastAssault:end,
+    out[side]={totals:previous,stagesWithAssaultOrders:orders,longestWithoutAssaultOrderOrBattery:longestQuiet,
+      stagesWithAssaults:busy,firstAssault:first,lastAssault:end,
       longestWithoutAssault:longest,closingWithoutAssault:gap,lastMovementReport:last.readiness?.[side]??null}
   }
   return out
