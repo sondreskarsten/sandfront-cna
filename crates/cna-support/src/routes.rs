@@ -67,6 +67,13 @@ impl Plans {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Search {
+    Light,
+    Medium,
+    Demolition,
+}
+
 pub struct Net {
     key: u64,
     pub blocked: HashSet<usize>,
@@ -79,7 +86,7 @@ pub struct Net {
     guided: HashSet<usize>,
     rain: Vec<u8>,
     sand: Vec<u8>,
-    plans: RefCell<HashMap<(usize, usize), Rc<Plans>>>,
+    plans: RefCell<HashMap<(usize, Search), Rc<Plans>>>,
 }
 
 thread_local!(static NETS: RefCell<Vec<Rc<Net>>> = const { RefCell::new(vec![]) });
@@ -168,10 +175,26 @@ impl Net {
         }
         Some(Cost { cp: if sandy { 2. * cp } else { cp } + mines, bp, sandy })
     }
+    /// §54.14 measures medium truck CP to the enemy. Its occupied hex
+    /// and ZOC must count in the measurement even though a real convoy
+    /// may not enter them. Keep the survey separate from dispatch plans.
+    pub fn remote_dump(&self, from: &str, enemies: Vec<&str>) -> bool {
+        if enemies.is_empty() {
+            return true;
+        }
+        let plans = self.search(from, Search::Demolition);
+        enemies.into_iter().filter_map(|h| map().id(h)).all(|id| {
+            plans.best.get(&id).is_none_or(|&n| plans.nodes[n].cp >= 20.)
+        })
+    }
     pub fn reach(&self, from: &str, light: bool) -> Rc<Plans> {
+        self.search(from, if light { Search::Light } else { Search::Medium })
+    }
+    fn search(&self, from: &str, mode: Search) -> Rc<Plans> {
         let Some(start) = map().id(from) else { return Rc::new(Plans { nodes: vec![], best: IndexMap::new() }) };
-        let max = if light { 40 } else { 30 };
-        if let Some(p) = self.plans.borrow().get(&(start, max)) {
+        let max = match mode { Search::Light => 40, Search::Medium => 30, Search::Demolition => 20 };
+        let light = mode == Search::Light;
+        if let Some(p) = self.plans.borrow().get(&(start, mode)) {
             return p.clone();
         }
         let mut buckets: Vec<Vec<usize>> = vec![vec![]; max * 4 + 1];
@@ -192,7 +215,7 @@ impl Net {
                 }
                 let Some(cell) = map().at(here) else { continue };
                 for e in &cell.adj {
-                    if self.blocked.contains(&e.to) {
+                    if mode != Search::Demolition && self.blocked.contains(&e.to) {
                         continue;
                     }
                     let Some(cost) = self.cost(here, e, light) else { continue };
@@ -211,7 +234,7 @@ impl Net {
             }
         }
         let plans = Rc::new(plans);
-        self.plans.borrow_mut().insert((start, max), plans.clone());
+        self.plans.borrow_mut().insert((start, mode), plans.clone());
         plans
     }
     /// The same ground with other hexes closed.

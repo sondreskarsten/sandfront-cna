@@ -184,6 +184,19 @@ export function mapOrders(board,svg,refresh){
     confirm.textContent=offer?.move?'Confirm '+verb(offer.move).toLowerCase():'Confirm order'
     q('b').textContent=detail.textContent=warning.textContent=''
   }
+  // Put a requested destination in the unobstructed part of the map.
+  // Measure after filling the draft. Phone cards grow when text wraps.
+  let closeFrame
+  function frame(hex){
+    const map=board.getBoundingClientRect(), card=panel.getBoundingClientRect()
+    const left=card.left-map.left, top=card.top-map.top
+    let offset
+    if(card.width && left<=map.width/2+135 && top<=map.height/2+135){
+      if(left>=Math.max(230,top-48))offset={x:(left-map.width)/2,y:0}
+      else if(top>132)offset={x:0,y:(top+48-map.height)/2}
+    }
+    closeFrame=offer.locate(hex,offset)
+  }
   async function choose(row,locate=false){
     const previous=draft?.row
     reset()
@@ -208,7 +221,7 @@ export function mapOrders(board,svg,refresh){
     if(sites){
       q('strong').textContent=row?.trip?'Send '+row.trip.cargo+' · '+row.trip.park:
         row?'Preview order':focusSite?place(focusSite):'Select a supply site'
-      showEnds(ends,row?.trip,sites,h=>{if(!sending)offer.locate(h)})
+      showEnds(ends,row?.trip,sites,h=>{if(!sending)frame(h)})
       siteSelect.hidden=!!row
       relief.hidden=!!row||!canFilter
       hint.hidden=!!row
@@ -218,8 +231,6 @@ export function mapOrders(board,svg,refresh){
     }
     if(!row)return
     select.value=row.id
-    if(locate&&row.trip)offer.locate(row.trip.to)
-    else if(locate&&row.sites.length===1)offer.locate(row.sites[0])
     const ticket=draft={row}
     if(row.route){
       const r=row.route
@@ -234,6 +245,8 @@ export function mapOrders(board,svg,refresh){
       detail.textContent=row.detail||offer.support.hint
     }
     confirm.textContent='Checking…'
+    if(locate&&row.trip)frame(row.trip.to)
+    else if(locate&&row.sites.length===1)frame(row.sites[0])
     try{
       const why=await offer.check(row.id)
       if(draft!==ticket)return
@@ -339,6 +352,8 @@ export function mapOrders(board,svg,refresh){
       list(!m&&bySite.has(offer.hex)?offer.hex:null)
       ;(sites?siteSelect:select.disabled||select.hidden?cancel:select).focus({preventScroll:true})
     }else{
+      closeFrame?.()
+      closeFrame=undefined
       offer?.pin(null)
       selection.replaceChildren()
       focusSite=null
@@ -393,7 +408,17 @@ export function mapOrders(board,svg,refresh){
     dismiss()
   }
   document.addEventListener('keydown',escape,true)
-  start.onclick=()=>setOpen(true)
+  // A tap selects a stack on pointerup. On a compact board this can
+  // place the new preview button directly under the same finger before
+  // the compatibility click arrives. Only open on a separate gesture.
+  let pressed=false
+  start.onpointerdown=()=>{pressed=true}
+  start.onpointercancel=()=>{pressed=false}
+  start.onclick=event=>{
+    const deliberate=pressed||event.detail===0
+    pressed=false
+    if(deliberate)setOpen(true)
+  }
   cancel.onclick=dismiss
   compare.onclick=()=>{
     if(alternate&&!sending)choose(alternate,true)
@@ -402,8 +427,8 @@ export function mapOrders(board,svg,refresh){
   select.onchange=()=>choose(rows.find(row=>row.id===select.value),true)
   siteSelect.onchange=()=>{
     const hex=siteSelect.value
-    if(hex)offer.locate(hex)
     list(hex||null)
+    if(hex)frame(hex)
   }
   all.onclick=()=>{
     list(sites?focusSite:null,filter)

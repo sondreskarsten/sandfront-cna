@@ -1,6 +1,6 @@
 # Replacement planning in the turn sequence
 
-F129 in [the R rules source](https://github.com/sondreskarsten/sandfront-rules/blob/55b3aee28af5a06aa90682e9f28a034c3d5df2e4/data-raw/rulings.R#L80) compares three readings. Its [selected reading A](https://github.com/sondreskarsten/sandfront-rules/blob/55b3aee28af5a06aa90682e9f28a034c3d5df2e4/data-raw/rulings.R#L183) follows each sequence outline. Reading B gives every game a planning opportunity at convoy scheduling. Reading C puts every game at convoy arrival. The executable R rules implement B. Sandfront Combined also plans in the prelude. The timing discrepancy is open.
+F129 in [the R rules source](https://github.com/sondreskarsten/sandfront-rules/blob/c62ff7e52f1923270bcadf5a9d7b40dfd5faf295/data-raw/rulings.R#L80) compares three readings. Its [selected reading A](https://github.com/sondreskarsten/sandfront-rules/blob/c62ff7e52f1923270bcadf5a9d7b40dfd5faf295/data-raw/rulings.R#L183) follows each sequence outline. Reading B gives every game a planning opportunity at convoy scheduling. Reading C puts every game at convoy arrival. The executable R rules implement B. Sandfront Combined also plans in the prelude. The timing discrepancy is open.
 
 ## Comparing the supplied rules
 

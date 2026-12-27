@@ -12,6 +12,11 @@ pub type Res<T> = Result<T, String>;
 
 /// What the caller supplies: dice, the field log and the land board.
 pub trait Host {
+    /// Basic morale and assigned strength for §17.35 when the public
+    /// board omits either rating, including the Tripoli box.
+    fn instructor_ratings(&self, _piece: &str) -> Option<(f64, f64)> {
+        None
+    }
     fn roll(&mut self) -> Res<f64>;
     fn pick(&mut self, count: f64) -> Res<f64>;
     fn emit(&mut self, text: String);

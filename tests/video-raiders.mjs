@@ -181,3 +181,106 @@ test('6:43:25 | raider placed at formation hides when it starts moving',t=>{
   assert.equal(piece().hidden,true)
   roundTrip(g)
 })
+
+function desertPatrol(t){
+  const g=Game.combinedGame('rommels-arrival',7n)
+  t.after(()=>g.free())
+  LandOrders.deploy(g)
+  for(let i=0;i<100;i++){
+    const v=view(g)
+    if(!v.support&&v.clock.segment==='movement'&&v.to_act==='cw'&&!v.pending)return JSON.parse(g.save())
+    issue(g,v.to_act,v.support?{campaign:'end'}:LandOrders.candidates(g,v)[0].order)
+  }
+  assert.fail('No CW movement')
+}
+
+test('6:43:48 | a real LRDG patrol attacks planes, field, truck or dump at B0513',t=>{
+  const s=desertPatrol(t)
+  const h='B0513'
+  const p=s.pieces[lrdg]
+  assert.deepEqual([p.location.hex,p.hidden,p.cp_spent],[h,true,0])
+  // The patrol is in its actual position. Add one target of each class
+  // there and use the same controlled support dice in every copy.
+  const a=s.sandfront.air.axis,m=s.sandfront.logistics.axis
+  a.bases[h]={hex:h,capacity:6,maximum:6,water:false,offmap:false}
+  for(const q of a.squadrons.slice(0,2)){
+    assert.deepEqual([q.model,q.qty,q.flying],[46,12,0])
+    q.base=h
+    s.pieces[q.crew].location={hex:h}
+  }
+  const truck=army=>army.trucks.find(x=>x.id==='T41')
+  const convoy=truck(m)
+  assert.deepEqual([convoy.type,convoy.count,convoy.fuel,convoy.attached],['medium',14,84,null])
+  convoy.hex=h
+  convoy.cargo.stores=210
+  convoy.cargo.water=0
+  m.dumps[h]={ammo:10,stores:100,water:0,fuel:50}
+  s.sandfront.rng=1
+  const both=lrdg+'.both.'+h+'.46',trucks=lrdg+'.convoy.'+h+'.T41',dump=lrdg+'.dump.'+h
+  for(const raid of [both,trucks,dump]){
+    const g=reopen(t,JSON.stringify(s))
+    assert.ok(view(g).raids.some(o=>o.id===raid))
+    const out=issue(g,'cw',{raid})
+    assert.equal(out.filter(e=>e.campaign?.includes('roll 1')).length,raid===both?2:1)
+    const patrol=view(g).pieces[lrdg]
+    assert.ok(!patrol.hidden)
+    assert.equal(patrol.cp_spent,raid===both?10:5)
+    const a=g.state.air.axis,m=g.state.logistics.axis,c=truck(m)
+    assert.deepEqual([a.bases[h].capacity,a.bases[h].maximum],raid===both?[5,6]:[6,6])
+    assert.deepEqual(a.squadrons.slice(0,2).map(q=>q.qty),raid===both?[9,12]:[12,12])
+    assert.deepEqual([c.count,c.fuel,c.cargo.stores],raid===trucks?[13,78,195]:[14,84,210])
+    assert.deepEqual(m.dumps[h],raid===dump?{ammo:9,stores:90,water:0,fuel:45}:{ammo:10,stores:100,water:0,fuel:50})
+    const again=reopen(t,g.save())
+    assert.ok(!view(again).raids.some(o=>o.id===raid))
+    rejected(again,{raid},'27.5')
+  }
+  // Ground crews permit sabotage. Add an actual combat unit and only
+  // the guarded dump remains a legal target.
+  const guard=s.pieces['unit:de:2-mg-bn']
+  guard.attached_to=null
+  guard.location.hex=h
+  const guarded=reopen(t,JSON.stringify(s))
+  assert.deepEqual(view(guarded).raids.filter(o=>o.hex===h&&o.id.includes('.'+h)).map(o=>o.id),[dump])
+  for(const raid of [both,trucks])rejected(guarded,{raid},'27.5')
+  roundTrip(guarded)
+})
+
+test('6:44:59 | the same supplied defender gains one morale shift with its commander present',t=>{
+  const base=JSON.parse(deploy(t).save())
+  const attacker='unit:cw:2-13-aus',defender='unit:de:i-104-schutzen-bn'
+  assert.equal(base.pieces[rommel].location.hex,'C3919')
+  assert.deepEqual([attacker,defender].map(id=>base.pieces[id].morale),[1,2])
+  // Isolate the two battalions on adjacent hexes. Keep the actual
+  // Crusader half-turn and random stream, changing only the locations,
+  // the recall flag and the defending ammunition control.
+  for(const trial of ['present','distant','recalled','unsupplied']){
+    const s=structuredClone(base)
+    if(trial!=='distant')s.pieces[rommel].location.hex='C4020'
+    s.rommel_recalled=trial==='recalled'
+    s.pieces[defender].location.hex='C4020'
+    s.pieces[attacker].location.hex='C4021'
+    if(trial!=='unsupplied')s.pieces['supply:axis:10'].location.hex='C4020'
+    const g=reopen(t,JSON.stringify(s))
+    issue(g,'cw','end-segment')
+    for(const side of ['cw','axis'])issue(g,side,{'gun-positions':{forward:[]}})
+    for(const side of ['cw','axis'])issue(g,side,{barrage:{fires:[]}})
+    issue(g,'axis','pass')
+    const assign=(piece,row)=>({'assign-forces':{assignments:[{piece,close_assault:[row]}]}})
+    issue(g,'cw',assign(attacker,{points:6,target:'C4020'}))
+    issue(g,'axis',assign(defender,{points:7}))
+    let out=issue(g,'cw',{assault:{target:'C4020'}})
+    for(let i=0;i<8&&view(g).pending?.losses;i++)out=issue(g,view(g).to_act,'pass')
+    if(trial==='unsupplied'){
+      assert.ok(out.some(e=>e['ammunition-short']?.piece===defender))
+      assert.deepEqual(out.find(e=>e['prisoners-taken'])['prisoners-taken'],{hex:'C4021',points:7,side:'cw'})
+      assert.equal(view(g).pending['forced-retreat'].reason,'rommel-alone')
+    }else{
+      const a=out.find(e=>e.assault).assault
+      assert.deepEqual(out.filter(e=>e['die-rolled']).map(e=>e['die-rolled'].value),[64,12,14,63,3])
+      assert.deepEqual([a.attacker_raw,a.defender_raw,a.basic],[6,14,0])
+      assert.deepEqual([a.shifts,a.column],trial==='present'?[-6,'-8']:[-5,'-6'])
+      assert.equal(view(g).pieces[defender].morale,2)
+    }
+    roundTrip(g)
+  }
+})

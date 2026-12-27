@@ -272,7 +272,7 @@ impl GameState {
             {
                 pieces
                     .iter()
-                    .map(|id| Self::departure_cost(&self.pieces[id], retreat_zoc))
+                    .map(|id| self.departure_cost(id, retreat_zoc))
                     .max()
                     .unwrap_or(Cp::ZERO)
             }

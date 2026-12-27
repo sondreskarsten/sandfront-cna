@@ -64,10 +64,12 @@ try{
   assert.equal(read().metrics[3].ratio,0.25)
   assert.equal(read().metrics[2].level,'empty')
 
-  while(!JSON.parse(fleet.view()).station_options)act(fleet)
-  // The native CW fleet exists while an Axis arrivals order is in progress.
+  while(JSON.parse(fleet.view()).clock.phase!=='cw-fleet')act(fleet)
+  // The CW fleet phase is open, but the Axis gives an arrivals order first
+  // and its view does not hold the choices of the CW fleet.
   const arrivals=inspect(fleet)
-  assert.ok(arrivals.view.station_options)
+  assert.equal(arrivals.view.to_act,'axis')
+  assert.equal(arrivals.view.station_options,undefined)
   assert.deepEqual(arrivals.rows.map(r=>r.kind),Array(4).fill('merchant'))
   while(JSON.parse(fleet.view()).support)act(fleet)
   const dock=inspect(fleet)

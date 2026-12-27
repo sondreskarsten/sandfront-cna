@@ -55,6 +55,7 @@ function bind(Native,map){
     return new this(raw,{scenario,pins:[],ready:false})
   }
   static scenarios(){return Native.scenarios()}
+  static turnSequence(logistics,air){return Native.turnSequence(logistics,air)}
   static rulesCommit(){return Native.rulesCommit()}
   static load(snapshot){
     const head=parse(snapshot),data=head.sandfront
@@ -84,6 +85,9 @@ function bind(Native,map){
   }
   refreshCommand(){
     const {queue,group,production}=parse(this.raw.campaignStatus())
+    // Passing a support window can change whose secrets are visible
+    // without moving a counter or emitting a board event (§3.61).
+    if(this.state.queue?.[0]?.side!==queue[0]?.side)this._view=null
     this.state.group=group;this.state.queue=queue;this.production=production
   }
   free(){this.raw.free();this._view=null}

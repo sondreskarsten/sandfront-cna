@@ -269,3 +269,71 @@ All except case 27 passed in the baseline Rust run. The revised §30.15 check in
 ## Case 67
 
 [combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `a_steady_side_reads_a_surrender_as_minus_four_17_26`
+
+## Case 68
+
+[combat/terrain.rs](../../crates/cna-game/src/combat/terrain.rs) · `a_ridge_bans_anti_armour_fire_unless_a_road_or_track_crosses_it`
+
+## Case 69
+
+[combat/terrain.rs](../../crates/cna-game/src/combat/terrain.rs) · `a_slope_bans_anti_armour_fire_downward_unless_a_road_or_track_crosses_it`
+
+## Case 70
+
+[combat/terrain.rs](../../crates/cna-game/src/combat/terrain.rs) · `an_escarpment_bans_anti_armour_fire_downward_unless_a_track_crosses_it`
+
+## Case 71
+
+[combat/terrain.rs](../../crates/cna-game/src/combat/terrain.rs) · `assaulting_down_a_slope_favours_the_attacker`
+
+## Case 72
+
+[combat/terrain.rs](../../crates/cna-game/src/combat/terrain.rs) · `minefields_shift_anti_armour_and_close_assault_one_for_the_defender_26_26`
+
+## Case 73
+
+[blind.rs](../../crates/cna-game/src/blind.rs) · `a_unit_is_named_only_once_identified`
+
+## Case 74
+
+[view/state.rs](../../crates/cna-game/src/view/state.rs) · `own_pieces_keep_everything_and_enemy_ones_their_face`
+
+## Case 75
+
+[view/state.rs](../../crates/cna-game/src/view/state.rs) · `a_sealed_answer_is_hidden_from_the_other_viewer_even_with_open_information`
+
+## Case 76
+
+[view/state.rs](../../crates/cna-game/src/view/state.rs) · `the_enemy_does_not_learn_which_units_fired_a_barrage`
+
+## Case 77
+
+[view/events.rs](../../crates/cna-game/src/view/events.rs) · `an_assault_hides_each_side_s_raw_points_and_losses_from_the_other`
+
+## Case 78
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `artillery_vulnerability_halves_in_an_assault_and_is_two_after_anti_armour_fire_14_14`
+
+## Case 79
+
+[guards.rs](../../crates/cna-game/src/guards.rs) · `a_guard_is_an_infantry_unit_of_one_point_that_fights_and_blocks_28_22`
+
+## Case 80
+
+[rommel.rs](../../crates/cna-game/src/rommel.rs) · `axis_units_with_rommel_fight_a_point_braver`
+
+## Case 81
+
+[commando.rs](../../crates/cna-game/src/commando.rs) · `layforce_lands_after_a_game_turn_in_alexandria_27_72_27_73`
+
+## Case 82
+
+[captured.rs](../../crates/cna-game/src/captured.rs) · `a_tank_unit_absorbs_captured_tanks_into_its_own_model_and_an_hq_may_not`
+
+## Case 83
+
+[captured.rs](../../crates/cna-game/src/captured.rs) · `a_surrendered_tank_battalion_s_tanks_serve_the_captor_once_repaired_28_3`
+
+## Case 84
+
+[operations.rs](../../crates/cna-game/src/operations.rs) · `an_airfield_takes_three_anti_aircraft_units_free_and_a_strip_one_9_16`
