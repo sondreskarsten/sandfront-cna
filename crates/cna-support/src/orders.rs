@@ -1206,6 +1206,9 @@ impl<'a> Run<'a> {
                     self.transfer_jobs(&t.hex, groups.get(&t.hex).map_or(&[][..], |g| g), &mut list);
                     return list;
                 }
+                if bulk && self.placing_jobs(&mut list) {
+                    return list;
+                }
                 for (h, pieces) in &groups {
                     if bulk {
                         self.mount_jobs(h, pieces, &mut list);

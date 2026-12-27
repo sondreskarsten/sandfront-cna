@@ -846,6 +846,10 @@ impl<'a> Run<'a> {
         self.mine().actions = vec![];
         if self.me().stage != now {
             let s = self.mine();
+            if !s.stage.is_empty() {
+                s.placed.clear();
+                s.placing.clear();
+            }
             s.stage = now.clone();
             s.received = Dict::new();
             s.blown = Dict::new();

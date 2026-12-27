@@ -14,6 +14,7 @@ pub mod land;
 pub mod ledger;
 pub mod map;
 pub mod orders;
+pub mod placing;
 pub mod pools;
 pub mod raids;
 pub mod rail;
