@@ -49,6 +49,20 @@ out <- list(table=table,port=case(r$sail(s,"San Giorgio","Alexandria")),
             sailed=atSea$ships$hex[2],sailing=nrow(atSea$supplies),
             fire=nrow(fired$supplies),battle=lapply(c(11,62,66),hit),
             attack=attack,cargo=coast$supplies$kind)
+# Compare the raw half and the next integer independently. R's table
+# lookup does not cover a half point between two printed ranges.
+battery <- function(n) {
+  s <- r$add_custom_unit(b,"Battery","Italian","C4807",r$strength_of("105/28 Gun",n,"Italian"))
+  before <- s$supplies
+  z <- r$fire_at_ships(s,"Battery","Valiant",roll=66)
+  p <- r$coastal_battery(9*n,6,FALSE)
+  list(points=p,column=r$chart_column("41.5",p),
+       untouched=identical(before,z$supplies),damage=6-z$ships$current[2],
+       full=r$bombard("fleet",ceiling(p),"bombs",0,FALSE,66),
+       readings=as.list(setNames(vapply(rolls,function(d)
+         r$bombard("fleet",ceiling(p),"bombs",0,FALSE,d),numeric(1)),rolls)))
+}
+out$batteries <- lapply(c(4,9),battery)
 cat(jsonlite::toJSON(out,auto_unbox=TRUE,na="null"))
 `
 const oracle = JSON.parse(execFileSync(process.env.RSCRIPT || 'Rscript',
@@ -176,5 +190,52 @@ test('3:28:20 | the Axis coaster is cargo shipping outside the warship target ro
   for (const s of ships) {
     assert.ok(!Object.hasOwn(v.fleet,s.id))
     assert.ok(!Object.hasOwn(v.pieces,s.id))
+  }
+})
+
+test('3:41:08 | §30.35 ordinary 105/28 guns spend ammo and pool before rounding',t=>{
+  const original = JSON.parse(opening(t).save())
+  original.clock.game_turn = 2
+  const baseline = resume(t,JSON.stringify(original))
+  until(baseline,v=>!v.support && v.clock.phase==='cw-fleet')
+  issue(baseline,{station:{ship:battleship,hex:harbour}})
+  until(baseline,v=>!v.support && v.clock.segment==='barrage')
+  const saved = baseline.save()
+  // A controlled position just before firing. Replace the artillery
+  // regiment's armament and personal load, keeping its unit identity.
+  const id = 'unit:it:1st-libyan-artillery-regt'
+  for (const [i,points] of [4,9].entries()) {
+    const raw = JSON.parse(saved)
+    const p = raw.pieces[id]
+    Object.assign(p,{location:{hex:harbour},toe:points,weapons:[{weapon:'105/28 Gun',points}]})
+    const side = raw.sandfront.logistics.axis
+    const ammo = 4*points
+    side.units[id].ammo = ammo
+    if (side.dumps[harbour]) side.dumps[harbour].ammo = 0
+    for (const truck of side.trucks) if (truck.hex===harbour) truck.cargo.ammo = 0
+    const g = resume(t,JSON.stringify(raw))
+    const fire = {barrage:{fires:[{piece:id,points,target:battleship}]}}
+    const events = []
+    const ref = oracle.batteries[i]
+    for (let turn=0;turn<2;turn++) {
+      const axis = view(g).to_act==='axis'
+      if (axis) {
+        const rows = JSON.parse(g.sealedOptions('axis')).ok.barrage.firers
+        const legal = rows.find(f=>f.piece===id)
+        assert.ok(legal?.targets.includes(battleship),JSON.stringify(legal??'battery absent'))
+        assert.equal(L.fireCost(g.ctx({side:'axis'}),[id],fire),ammo)
+      }
+      events.push(...issue(g,axis?fire:{barrage:{fires:[]}}))
+    }
+    const shot = events.find(e=>e['ship-shelled'])?.['ship-shelled']
+    assert.ok(shot)
+    assert.deepEqual([shot.firers,shot.target,shot.points],[[id],battleship,Math.ceil(ref.points)])
+    assert.equal(shot.damage,ref.readings[String(shot.reading)])
+    assert.equal(g.state.logistics.axis.units[id].ammo,0)
+    // Explicit divergences. R accepts the ordinary gun order without
+    // consuming supplies, and chart_column leaves 40.5 outside its bands.
+    assert.equal(ref.untouched,true)
+    assert.deepEqual([ref.points,ref.column,ref.damage,ref.full],
+      i===0?[18,1,1,1]:[40.5,0,0,1])
   }
 })
