@@ -14,7 +14,7 @@ At C4021 the three empty trucks had no fuel. Several fueled groups carried just 
 
 Two independent controls isolated the cause. Giving one empty medium truck two fuel made the route available. Alternatively, unloading T136's single water into the source dump during distribution let the game offer the route without adding fuel. In the no-loss control, a shipment of 21 at GT20 rehydrated seven of the ten units at the next issue. A shipment of 87 at GT30 rehydrated all ten. These are experiments on copies, holding position and weather fixed. A trip in the full campaign is subject to breakdowns, weather and combat.
 
-## Legal order replay
+## Legal order replay before the priority change
 
 The revised engine `ff97e7d`, WASM blob `ffb9bacb43d7cc2f197d4eb2db8e4e467fb5590b`, was tested with the JS files from `b4806a1`. The two movement saves were advanced with pass and end orders. In both truck windows, the game's order list offered `run-T136-C3925-water` directly under **Truck deliveries**. The 12-item commander list in that JS version omitted it. These checks exercised the game command surface, without rendering a browser. The checkpoint files are outside this repository.
 
@@ -41,4 +41,35 @@ The failed trip still paid eight CP, two fuel and two water. At C4021 one truck 
 
 The test uses R's actual load and vehicle charge helpers in that order. It deliberately requests an extra point past capacity and checks the §54.2 refusal. Sandfront checks the same space when quoting a delivery and settles the net amounts when the trucks depart. A two-truck group can split. Unused water stays with the trucks left at the source. The capacity test also covers stores, a truck that has enough water to drive without any draw and the same truck unable to drive in heat. A separate test prevents a convoy from relaying just-delivered stock.
 
-The R comparison stops at the water and cargo balances. The native receipt at C3925 remains on a staged truck, available for the next local issue. The R tests do not establish an identical unloading step there. The route checks use ordinary map distances and hold breakdown dice at a no-loss result.
+The R charge comparison stops at the water and cargo balances. The native receipt at C3925 remains on a staged truck, available for the next local issue. The R tests do not establish an identical unloading step there. The no-loss route checks use ordinary map distances with fixed dice.
+
+## Which convoy helps first?
+
+A later change in [the native order generator](../../crates/cna-support/src/orders.rs) ranks water deliveries after retaining the same two offers per destination and commodity. The usual water score was eight plus the fraction of the request filled, less 0.01 per CP. This rewarded nearby stacks with small deficits. At GT20, delivering 10 of 10 to C4121 for 4 CP scored 8.96. C3925 requested 87, but the available load of 22 for 8 CP scored just 8.173. C4613 also had room for 22 and cost 20 CP.
+
+The revised ranking compares local issue with and without each proposed shipment. It uses current weather, includes parked staged or attached water, and pays infantry before engines in stack order. A combat unit counts if it is dry, would receive water and can cover a fresh movement block and one point of close-assault ammunition. The estimate excludes stranded guns, counts shared fuel and ammo only once, and lets extra points funded by personal ammunition break ties. Then it prefers lower CP with breakdown points as a tie-breaker. Only offers with a positive net gain in such units receive priorities from 10 to below 20. The full automatic batch stays at 20. A batch now reports individual trips and breakdowns.
+
+This is Sandfront's selection policy. The pinned [R shortage check](https://github.com/sondreskarsten/sandfront-rules/blob/55b3aee28af5a06aa90682e9f28a034c3d5df2e4/R/players.R#L358-L377) considers stores, ammunition and fuel. Its [convoy player](https://github.com/sondreskarsten/sandfront-rules/blob/55b3aee28af5a06aa90682e9f28a034c3d5df2e4/R/players.R#L1560-L1583) spreads loads over needy destinations. A controlled R probe with one dry Italian unit at C3925 left it on that list after adding water alone. It disappeared after adding stores, ammunition and fuel while leaving no water. C4218 qualified as a rich dump and C4021 with 58 water alone did not.
+
+The revised engine used the `a840385` WASM build (blob `b3e1d352cd7d3e3f8788b3e83b104ca2a84c0493`) with the matching commander in `land-orders.js`. Six new ranking and reporting checks failed against the previous `ff97e7d` WASM build. The revised version passed all 17 checks including the additional R policy control and the original ten shipping checks. A batch control with fixed dice 6 and 5 charged a wrecked trip in full and reported both the breakdown and zero delivered.
+
+### Campaign comparison
+
+The [optional replay](convoy-checkpoints.mjs) accepts the original two campaign saves as command-line arguments. It follows legal orders from each saved position and compares branches at the next water issue. The game uses its own stored random state. The script does not change stock, weather, positions or dice. In the commander branch, it follows the first recommendation repeatedly until the convoy window closes. The separate automatic branch uses the single **Supply the front** order.
+
+The scope is combat counters on hexes with a delivery offer at the opening of the window, 17 counters across nine hexes at GT20 and 19 across eleven at GT30. Each counter is checked individually for movement and assault restrictions, fuel for one CP and ammo for one point. The points column caps each unit's individually affordable fire by its TOE. This is a supply check, with no attack, route to an enemy, simultaneous spending or victory assumed.
+
+| Window and order | Water left at C4021 | Combat units able to move and fire | Affordable points |
+| --- | ---: | ---: | ---: |
+| GT20 previous auto | 37 | 1 | 1 |
+| GT20 revised auto | 36 | 4 | 14 |
+| GT20 direct C3925 | 36 | 4 | 14 |
+| GT20 revised commander | 36 | 4 | 14 |
+| GT30 previous auto | 157 | 9 | 35 |
+| GT30 revised auto | 157 | 9 | 35 |
+| GT30 direct C3925 | 403 | 6 | 20 |
+| GT30 revised commander | 157 | 9 | 35 |
+
+Stock is measured immediately after dispatch. Finishing the phase raised C4021 stock from 36 to 50 in the GT20 commander run and from 157 to 185 at GT30. With no shipments, no combat counter in either group passed all the checks.
+
+The revised build retained all 18 and 22 delivery IDs respectively. The first of the 12 commander choices in both cases was `campaign-run-T136-C3925-water`. The GT20 estimate was five dry combat units at C3925, while four passed the check after the intervening turn boundary. At GT30 six were estimated and six passed at C3925. The estimate makes no prediction of upcoming weather, combat, intervening consumption, well draws or breakdowns.

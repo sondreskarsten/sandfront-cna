@@ -28,10 +28,10 @@ at <- function(s, key) {
   s$clock$player_a <- "axis"
   s
 }
-truck <- function(water=1, held=491, weather="hot") {
+truck <- function(water=1, held=491, weather="hot", stores=100) {
   s <- r$add_custom_unit(blank,"Truck","Italian",from,trucks=c(0,1,0))
   s$weather$kind <- weather
-  s <- r$add_dump(s,from,"axis",water=held,stores=100)
+  s <- r$add_dump(s,from,"axis",water=held,stores=stores)
   id <- s$units$unit_id
   s <- r$put_supplies(s,from,"axis","cargo",as.character(id),water=water)
   s <- r$put_supplies(s,from,"axis","load",as.character(id),fuel=4)
@@ -59,7 +59,16 @@ s <- truck(held=0,weather="normal")
 medium <- r$truck_load("medium","stores")
 refused <- tryCatch(r$load_supplies(s,"Truck",stores=medium),rule_violation=function(e)e$case)
 sent <- r$charge_vehicle_water(r$load_supplies(s,"Truck",stores=medium-1),s$units$unit_id)
-out <- list(normal=probe("normal"), hot=probe("hot"),
+# Isolate the R player's target selection from its rules for loading and movement.
+dry <- truck(weather="normal",held=58,stores=0)
+dry <- r$add_dump(dry,"C4218","axis",ammunition=598,fuel=28,stores=243)
+dry <- r$add_custom_unit(dry,"Front","Italian","C3925",r$strength_of("m",1,"Italian"))
+dry$units$no_water[2] <- 31
+water <- r$add_dump(dry,"C3925","axis",water=100)
+other <- r$add_dump(dry,"C3925","axis",ammunition=100,fuel=100,stores=20)
+policy <- list(rich=r$rich_dumps(dry,"axis"), water_only=r$needy_hexes(water,"axis"),
+               other_only=r$needy_hexes(other,"axis"), laden=r$laden(dry,dry$units$unit_id[1]))
+out <- list(policy=policy, normal=probe("normal"), hot=probe("hot"),
             stores=list(refused=refused, delivered=r$cargo_of(sent,s$units$unit_id)[["stores"]],
                         remaining=r$stock_of_dumps(sent,from,"axis")$stores),
             hot_dry=truck(held=0)$units$no_water)
@@ -72,12 +81,15 @@ const L = globalThis.SandLogistics
 const from = 'C4021', to = 'C3925'
 
 function fixture({weather = 'hot', trucks = 2, fuel = 9, held = 491, aboard = 1,
-    stores = 0, toe = 29, infantry = false} = {}) {
+    stores = 0, toe = 29, infantry = false, formation = []} = {}) {
   const target = {id:'troops',name:'Troops',kind:'combat',nation:'it',side:'axis',
     unit_type:infantry ? 'Infantry Bn-Eq' : 'Tank Bn-Eq', equivalent:'company',
     cp_spent:0, cpa:'10', toe, location:{hex:to}}
   const c = {side:'axis', scenario:'campaign-game', group:1, phase:'convoy', turn:30, stage:2,
     view:{pieces:{troops:target},weather,zoc:{}}, effect:()=>{}, emit:()=>{}, roll:()=>2}
+  for (const [id,hex,strength,fields] of formation) {
+    c.view.pieces[id] = {...target,id,name:id,toe:strength,location:{hex},...fields}
+  }
   c.logistics = L.create(c)
   for (const side of ['axis','cw']) Object.assign(c.logistics[side],{dumps:{},trucks:[],dummies:[]})
   const dump = L.deposit(c,from,{water:held,stores,trucks:{medium:trucks}})
@@ -204,4 +216,119 @@ test('Collected stock cannot be relayed again and still follows normal truck rul
   const empty = fixture({aboard:0})
   assert.ok(empty.get('water'))
   assert.ok(!empty.get('water').detail.includes('on board'))
+})
+
+// Ranking is a Sandfront policy. The R controls above constrain the legal
+// shipment, capacity and charges, not which of the offered routes to prefer.
+test('R player treats a water-only convoy as unladen and omits water from its shortage test', () => {
+  assert.deepEqual(oracle.policy,{rich:'C4218',water_only:to,other_only:[],laden:false})
+})
+
+const nearby = 'C4121'
+const runs = c => L.options(c).filter(x => x.id.startsWith('run-') && x.id.endsWith('-water'))
+const dry = s => { for (const u of Object.values(s.units)) u.dry = 2 }
+function issue(c) {
+  c.stage++
+  c.phase = 'logistics'
+  L.begin(c)
+  L.act(c,'water-now')
+}
+
+test('One truck favours two dry units over one nearby and retains both human options', () => {
+  const {c,s,dump,truck} = fixture({trucks:1,fuel:4,held:23,toe:4,
+    formation:[['wing',to,3],['rear',nearby,1],['base',from,2]]})
+  const routine = runs(c)
+  assert.deepEqual(routine.map(x => x.hex),[nearby,to])
+  assert.ok(routine.every(x => x.priority < 9))
+  dry(s)
+  const before = JSON.stringify(s)
+  const relief = runs(c)
+  assert.deepEqual(relief.map(x => x.title),routine.map(x => x.title).reverse())
+  assert.deepEqual(relief.map(x => x.id),routine.map(x => x.id).reverse())
+  assert.ok(relief.every(x => x.priority >= 10 && x.priority < 20))
+  assert.match(relief[0].detail,/estimated relief for 2 dry combat units/)
+  assert.equal(L.options(c).find(x => x.id === 'auto-convoy').priority,20)
+  assert.equal(JSON.stringify(s),before)
+
+  const events = []
+  c.emit = message => events.push(message)
+  L.act(c,'auto-convoy')
+  assert.ok(events.some(text => text.includes('C4021 → C3925') && text.includes('17 water, 8 CP, 2 fuel, 2 water')))
+  assert.match(events.at(-1),/Supply the front/)
+  assert.deepEqual([truck.hex,truck.cargo.water,truck.fuel,dump.water],[to,17,2,5])
+  issue(c)
+  assert.deepEqual(['troops','wing','rear','base'].map(id => s.units[id].dry),[0,0,3,0])
+})
+
+test('Equal relief favours lower CP and still permits the longer trip by hand', () => {
+  const {c,s,truck,get} = fixture({trucks:1,fuel:4,toe:1,formation:[['rear',nearby,1]]})
+  dry(s)
+  const [a,b] = runs(c)
+  assert.ok(a.priority > b.priority && b.priority >= 10)
+  assert.deepEqual([a.hex,b.hex],[nearby,to])
+  L.act(c,get('water').id)
+  assert.equal(truck.hex,to)
+})
+
+test('No emergency boost for a dry unit unable to move one block or fire a single point', () => {
+  const {c,s,get} = fixture({toe:4})
+  const u = s.units.troops
+  u.dry = 2
+  const cost = L.movementCost(c,['troops'],1)
+  const shot = L.fireCost(c,['troops'],{close_assault:{points:1}})
+  assert.deepEqual([cost,shot],[4,2])
+  u.ammo = shot - 1
+  assert.ok(get('water').priority < 9)
+  u.ammo = shot
+  u.fuel = cost - 1
+  assert.ok(get('water').priority < 9)
+  u.fuel = cost
+  assert.ok(get('water').priority >= 10)
+  L.deposit(c,to,{water:8})
+  assert.ok(get('water').priority < 9)
+})
+
+test('Two dry units cannot both rely on one share of dump ammo or fuel', () => {
+  const {c,s,get} = fixture({toe:4,formation:[['wing',to,4]]})
+  dry(s)
+  for (const u of Object.values(s.units)) Object.assign(u,{fuel:0,ammo:0})
+  const stock = L.deposit(c,to,{fuel:4,ammo:2})
+  assert.match(get('water').detail,/relief for 1 dry combat unit/)
+  stock.fuel += 4
+  assert.match(get('water').detail,/relief for 1 dry combat unit/)
+  stock.ammo += 2
+  assert.match(get('water').detail,/relief for 2 dry combat units/)
+  stock.fuel -= 4
+  assert.match(get('water').detail,/relief for 1 dry combat unit/)
+})
+
+test('Foot issue precedes engine bills even when the hot-weather tank is listed first', () => {
+  const {c,s,get} = fixture({trucks:1,fuel:4,held:7,toe:3,
+    formation:[['foot',to,1,{unit_type:'Infantry Bn-Eq'}]]})
+  dry(s)
+  const order = get('water')
+  assert.match(order.title,/6 water/)
+  assert.match(order.detail,/relief for 1 dry combat unit/)
+  s.units.foot.dry = 0
+  assert.ok(get('water').priority < 9)
+  s.units.foot.dry = 2
+  L.act(c,order.id)
+  issue(c)
+  assert.deepEqual([s.units.troops.dry,s.units.foot.dry],[3,0])
+})
+
+test('A batch records failed delivery and full trip cost when its only truck breaks down', () => {
+  const {c,s,dump} = fixture({trucks:1,fuel:4,held:466,formation:[['rear',nearby,1]]})
+  s.units.troops.dry = 3
+  const events = [], dice = [6,5]
+  c.emit = text => events.push(text)
+  c.roll = () => dice.shift()
+  L.act(c,'auto-convoy')
+  assert.deepEqual(dice,[])
+  assert.ok(events.some(text => text.includes('broke down on 65')))
+  assert.ok(events.some(text => text.includes('C4021 → C3925') && text.includes('0 water, 8 CP, 2 fuel, 2 water')))
+  assert.match(events.at(-1),/Supply the front/)
+  assert.equal(dump.water,378)
+  assert.equal(s.wrecks.find(w => w.hex === to).cargo.water,87)
+  assert.equal(L.available(c,to,'water'),0)
 })
