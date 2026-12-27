@@ -7,7 +7,7 @@ AIR-GAME.md,Pilot recovery choices are automatic,choice,37.23,The program choose
 COMBINED.md,The computer assigns some starting positions and aircrew,choice,59.34,The set-up lets the owner place these.
 COMBINED.md,The optional pilot ratings by kills,optional,40.18,The case is optional.
 LOGISTICS-GAME.md,with the following simplifications,heading,,It opens the list that follows.
-LOGISTICS-GAME.md,Flexible placement,choice,59.2,The set-up lets the owner divide these.
+LOGISTICS-GAME.md,Ambiguous truck assignments,choice,59.45,The trucks go to the unit that the chart names first; the owner may attach them again.
 LOGISTICS-GAME.md,The optional abstract air system of §58 is omitted,optional,58.0,The combined game always plays the air game.
 WORKS-GAME.md,The sealed order does not resolve until both players have answered,heading,,It describes play and is no limit.
 WORKS-GAME.md,Mixed construction and rebuilding in a single assignment are omitted,choice,24.0,Two orders do the same work.

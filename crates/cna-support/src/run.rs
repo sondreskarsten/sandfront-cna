@@ -46,6 +46,10 @@ pub trait Host {
     fn crew_ways(&self, _piece: &str, _home: Option<&str>, to: &[String]) -> Vec<String> {
         vec![String::new(); to.len()]
     }
+    /// The CP and the hexes of the way it takes to a goal in this phase.
+    fn crew_path(&self, _piece: &str, _to: &str) -> (f64, Vec<String>) {
+        (0., vec![])
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -320,7 +324,7 @@ impl<'a> Run<'a> {
         if ids.iter().any(|id| self.v.piece(id).is_some_and(|p| p.side == self.side && p.fights() && p.hex() == Some(h))) {
             self.first_line_ammo(h)
         } else {
-            vec![]
+            self.attached_cargo(h, ids)
         }
     }
     fn carriers_here(&self, h: &str, ids: &[String]) -> Vec<String> {
@@ -851,6 +855,10 @@ impl<'a> Run<'a> {
         self.mine().actions = vec![];
         if self.me().stage != now {
             let s = self.mine();
+            if !s.stage.is_empty() {
+                s.placed.clear();
+                s.placing.clear();
+            }
             s.stage = now.clone();
             s.received = Dict::new();
             s.blown = Dict::new();

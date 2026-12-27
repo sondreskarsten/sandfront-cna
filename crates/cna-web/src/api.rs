@@ -86,6 +86,10 @@ impl cna_support::run::Host for Native<'_> {
         let stops = self.game.state.ground_support_reach(self.game.data, &PieceId::from(piece.to_string()), home.as_ref(), &goals);
         stops.into_iter().map(|h| h.map_or(String::new(), |h| h.to_string())).collect()
     }
+    fn crew_path(&self, piece: &str, to: &str) -> (f64, Vec<String>) {
+        let steps = self.game.state.ground_support_path(self.game.data, &PieceId::from(piece.to_string()), &HexId::parse(to).expect("a hex of the map"));
+        (steps.iter().map(|(_, cp)| f64::from(cp.in_halves()) / 2.).sum(), steps.into_iter().map(|(h, _)| h.to_string()).collect())
+    }
 }
 
 impl Game {

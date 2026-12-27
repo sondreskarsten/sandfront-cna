@@ -301,6 +301,28 @@ impl Map {
     }
 }
 
+/// Whether a hex of maps A to E lies in Egypt (the printed frontier).
+pub fn egypt(h: &str) -> bool {
+    #[derive(Deserialize)]
+    struct Regions {
+        split_sheet: Split,
+    }
+    #[derive(Deserialize)]
+    struct Split {
+        first_east_col: HashMap<String, i32>,
+    }
+    static ROWS: OnceLock<HashMap<String, i32>> = OnceLock::new();
+    let rows = ROWS.get_or_init(|| {
+        let r: Regions = serde_json::from_str(include_str!("../../../vendor/cna/data/map/regions.json")).unwrap();
+        r.split_sheet.first_east_col
+    });
+    match h.as_bytes().first() {
+        Some(b'D' | b'E') => true,
+        Some(b'C') => rows.get(&number(h, 1..3).to_string()).is_some_and(|&n| number(h, 3..5) >= n),
+        _ => false,
+    }
+}
+
 pub fn map() -> &'static Map {
     static MAP: OnceLock<Map> = OnceLock::new();
     MAP.get_or_init(Map::read)

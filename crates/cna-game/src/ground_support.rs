@@ -128,6 +128,16 @@ impl GameState {
         }
     }
 
+    /// The steps toward `to` in this truck convoy phase; none from a box.
+    pub fn ground_support_path(&self, data: &Data, id: &PieceId, to: &HexId) -> Vec<(HexId, Cp)> {
+        match self.driver(id).map(|p| (&p.location, p.side)) {
+            Some((Location::Hex(h), side)) if self.zoc_at(data, h, side) == Zoc::Clear => {
+                self.ground_support_steps(&self.ground_support_ways(data, h, side, self.ground_support_cp(id), Some(to)), id, to)
+            }
+            _ => vec![],
+        }
+    }
+
     /// Drives a counter toward `to`, as far as its CP allow (35.12).
     pub(crate) fn drive_ground_support(&mut self, data: &Data, id: &PieceId, to: &HexId) -> Result<Vec<Event>, Illegal> {
         let refused = |why: &str| Illegal::new("35.12", format!("{id} {why}"));

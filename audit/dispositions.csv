@@ -18,16 +18,16 @@ air,3:57:47,Missing,fixed,37.1,
 air,3:59:36,Partial,not a fault,35.21,One type in a squadron is the advice of the case.
 air,3:59:49,Partial,not a fault,35.1,The ground support unit services the planes.
 air,4:01:58,Partial,not a fault,39.31,A recall is written before the enemy is seen.
-air,4:03:18,Partial,not a fault,45.23,The program pairs the fighters under the limits of the case.
+air,4:03:18,Partial,not a fault,45.23,The owner says for each hex whom the spare fighters attack; the program lays out the pairs.
 air,4:03:48,Missing,fixed,45.1,"The log names the types of both sides before a combat; the pairing itself is automatic."
 air,4:06:44,Partial,not a fault,40.13,Pilots change squadron on the player's order.
-air,4:07:31,Partial,not a fault,45.23,The program pairs the fighters under the limits of the case.
+air,4:07:31,Partial,not a fault,45.23,The owner says for each hex whom the spare fighters attack; the program lays out the pairs.
 air,4:10:33,Unclear,outside,,The speaker corrects a sum.
 air,4:11:29,Unclear,outside,,Results of the speaker's dice.
 air,4:12:01,Conflict,not a fault,45.4,The aircraft chart gives 3 and 25.
 air,4:12:09,Partial,not a fault,45.5,The chart allows it down to minus twelve.
 air,4:12:24,Partial,not a fault,4.44,The list has no Hurricane III.
-air,4:14:13,Partial,not a fault,45.23,The program pairs the fighters under the limits of the case.
+air,4:14:13,Partial,not a fault,45.23,The owner says for each hex whom the spare fighters attack; the program lays out the pairs.
 air,4:15:01,Conflict,not a fault,45.4,The chart threshold holds; the example gives the same.
 air,4:16:56,Partial,not a fault,45.2,Groups follow the mission.
 air,4:17:08,Missing,not a fault,46.0,Groups are attacked apart and in any order; the order changes no result.
@@ -46,7 +46,7 @@ air,4:27:17,Missing,fixed,38.33,A crewed squadron at the same field refits plane
 air,4:28:06,Partial,not a fault,38.35,A foreign crew adds one; an off-map crew works at its own facility.
 air,4:28:14,Missing,fixed,38.35,Captured planes fly for their new owner from the next game-turn.
 air,4:28:31,Partial,fixed,38.37,One fifth of all refitted planes in the hex need refit again.
-air,4:29:08,Missing,outside,38.39,Optional rule.
+air,4:29:08,Missing,fixed,38.39,A choice before the first flight.
 air,4:31:56,Partial,not a fault,36.1,Every working airfield services planes.
 air,6:28:39,Partial,not a fault,54.3,Trains run after the truck convoys.
 air,6:28:46,Conflict,open,54.43,"The print contradicts itself: it names the Convoy Stage but gives the capacity per Operations Stage, and 54.46 does not settle it."

@@ -38,7 +38,7 @@ pub fn place(label: &str) -> Option<String> {
     data().places.iter().find(|(name, _)| label.contains(name.as_str())).map(|(_, h)| h.clone())
 }
 
-fn share(total: f64, n: usize, i: usize) -> f64 {
+pub(crate) fn share(total: f64, n: usize, i: usize) -> f64 {
     let n = n as f64;
     (total / n).floor() + if (i as f64) < total % n { 1. } else { 0. }
 }
@@ -108,12 +108,12 @@ impl<'a> Run<'a> {
                         _ if axis => if row.at == "Dump 1" { "C4707" } else { "C4507" }.into(),
                         _ => "C3922".into(),
                     };
-                    self.mine().stock(&h, &cargo);
+                    self.divide_pool(&row.at, &[h], &cargo);
                 } else if g == 4 {
                     let list = if row.at == "map D dumps" { front[..4].to_vec() } else {
-                        hexes(&["A1816", "B4921", "B4933", "B4432", "C4504", "C4507"])
+                        hexes(&["B4933", "B4432", "C4504"])
                     };
-                    self.divide(&list, &cargo);
+                    self.divide_pool(&row.at, &list, &cargo);
                 }
             }
         }
@@ -135,12 +135,12 @@ impl<'a> Run<'a> {
             _ => {
                 let abstracted = start.air_abstracted.as_ref().filter(|_| air.is_none());
                 let (near, rest) = abstracted.map_or((&start.front_line_total, &start.other_total), |a| (&a.front_line_total, &a.other_total));
-                self.divide(&hexes(&["E3002", "E2805", "E2403", "E3001", "E3101"]), &near.stock());
-                self.divide(&hexes(&["E3005", "E3007", "E3109", "E2212", "E2904"]), &rest.stock());
+                self.divide_pool("front line dumps", &hexes(&["E3002", "E2805", "E2403", "E3001", "E3101"]), &near.stock());
+                self.divide_pool("other dumps", &hexes(&["E3005", "E3007", "E3109", "E2212", "E2904"]), &rest.stock());
                 (vec![], hexes(&["E2208", "E2417", "E3012"]))
             }
         };
-        self.divide(&stocked, &cargo.stock());
+        self.divide_pool("dumps", &stocked, &cargo.stock());
         let s = self.mine();
         s.dummies = dummies.into_iter().filter(|h| !s.dumps.contains_key(h)).collect();
         if !axis {

@@ -86,7 +86,12 @@ try{
   const orders=JSON.parse(readFileSync(new URL('./unit-example-orders.json',import.meta.url)))
   let cursor=0
   function advance(){
-    const v=JSON.parse(game.view())
+    let v=JSON.parse(game.view())
+    // Each side now closes the window for the air battles before they are fought.
+    while(game.state.air.joined&&orders[cursor].campaign!=='end'){
+      assert.ok(JSON.parse(game.apply(v.to_act,JSON.stringify({campaign:'end'}))).ok)
+      v=JSON.parse(game.view())
+    }
     const order=orders[cursor++]
     assert.ok(JSON.parse(game.apply(v.to_act,JSON.stringify(order))).ok,'Order '+cursor)
   }
