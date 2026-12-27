@@ -545,7 +545,7 @@ impl<'a> Run<'a> {
         let mut plans: HashMap<String, (Stock, Stock)> = stops.iter().map(|h| (h.clone(), self.demand(at(h), h))).collect();
         let mut jobs = vec![];
         for t in &s.trucks {
-            if t.attached.is_some() || !t.parked() || t.moved.yes() || t.cargo.total() != 0. || t.count == 0. {
+            if t.attached.is_some() || !t.parked() || t.moved.yes() || !self.can_load_convoy(t) || t.count == 0. {
                 continue;
             }
             let from = &t.hex;
@@ -567,7 +567,7 @@ impl<'a> Run<'a> {
                 plans.insert(from.clone(), plan);
             }
             let outgoing = &plans[from].1;
-            if outgoing.water == 0. {
+            if outgoing.water + t.cargo.water < self.v.daily() {
                 continue;
             }
             let reach = net.reach(from, t.class == "light");
@@ -610,8 +610,10 @@ impl<'a> Run<'a> {
             *n += 1;
             let id = t.id.clone();
             let to = job.to.clone();
+            let own = t.cargo.water.min(job.water);
+            let aboard = if own > 0. { format!(" ({} on board)", num(own)) } else { String::new() };
             list.push(Offer::new(format!("run-{}-{to}-{k}", t.id), format!("{} → {to} · {} {k}", job.from, num(job.n)),
-                format!("{} {} trucks · {} CP · {} fuel · {} water", num(job.count), t.class, num(job.cp), num(job.cost), num(job.water)),
+                format!("{} {} trucks · {} CP · {} fuel · {} water{aboard}", num(job.count), t.class, num(job.cp), num(job.cost), num(job.water)),
                 &to, priority, "Truck deliveries", move |r| r.dispatch(&id, &job).map(drop)));
         }
     }
@@ -818,9 +820,14 @@ impl<'a> Run<'a> {
 
     fn refill_jobs(&self, h: &str, pieces: &[&Piece], list: &mut List) {
         let s = self.me();
-        let staged = |t: &Truck, h: &str| t.staged.yes() && t.parked() && t.hex == h;
         for k in [Kind::Ammo, Kind::Fuel] {
-            let mut n = self.stocked(h, k) + s.trucks.iter().filter(|t| staged(t, h)).fold(0., |n, t| n + t.cargo.get(k));
+            let mut trucks = if k == Kind::Ammo { self.first_line_ammo(h) } else { vec![] };
+            for (i, t) in s.trucks.iter().enumerate() {
+                if t.staged.yes() && t.parked() && t.hex == h && (k != Kind::Ammo || t.attached.is_none()) {
+                    trucks.push(i);
+                }
+            }
+            let mut n = self.stocked(h, k) + trucks.iter().fold(0., |n, &i| n + s.trucks[i].cargo.get(k));
             let mut fills = vec![];
             let mut qty = 0.;
             if n == 0. {
@@ -828,7 +835,7 @@ impl<'a> Run<'a> {
             }
             for p in pieces {
                 let Some(u) = s.units.get(&p.id) else { continue };
-                let full = if k == Kind::Fuel { p.fuel_issue() } else { p.toe * p.face.max_shot };
+                let full = if k == Kind::Fuel { p.fuel_issue() } else { p.face.full_shot };
                 let amount = n.min((full - u.get(k)).max(0.));
                 if amount != 0. {
                     fills.push((p.id.clone(), amount));
@@ -843,8 +850,8 @@ impl<'a> Run<'a> {
             list.push(Offer::new(format!("fill-{k}-{h}"), format!("{h} · issue {} {k}", num(qty)),
                 format!("{} units · from local stocks", fills.len()), h, 1., "Distribution", move |r| {
                     let mut left = qty;
-                    for t in r.mine().trucks.iter_mut().filter(|t| staged(t, &at)) {
-                        left -= t.cargo.paid(k, left);
+                    for &i in &trucks {
+                        left -= r.mine().trucks[i].cargo.paid(k, left);
                     }
                     r.draw_from(&at, k, left)?;
                     for (id, n) in &fills {

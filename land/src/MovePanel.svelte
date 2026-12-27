@@ -177,7 +177,7 @@
       <li><span class="swatch dp"></span>earns DP (+n)</li>
       {#if zocStops > 0}<li><span class="swatch zoc"></span>enemy ZOC: the move ends there ({zocStops})</li>{/if}
       {#if maybe > 0}<li><span class="swatch maybe"></span>the engine may stop the stack short ({maybe})</li>{/if}
-      {#if shorts > 0}<li><span class="swatch short"></span>short of the ordered distance: stands and pays ({shorts})</li>{/if}
+      {#if shorts > 0}<li><span class="swatch short"></span>short of the ordered distance ({shorts})</li>{/if}
     </ul>
   {/if}
   {#if raid && onorder}

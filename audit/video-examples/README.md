@@ -1,5 +1,7 @@
 # Video example replay
 
+The [timestamp index](coverage.md) links each worked example to its checks and lists outstanding gaps.
+
 Source order follows [Valefisk’s video](https://www.youtube.com/watch?v=1FnyNfSdzEE) and its [correction sheet](https://docs.google.com/document/d/e/2PACX-1vQH5CTMboN5vgIyFM82dY8ZCrOuql1uDGY3XefA3p_7QxDRGpQ1eljKoSAJ_qXun7xB7fC4ccObPjhi/pub). Timestamps are transcript cue windows. Each row identifies what can actually be checked. The source transcript and screen captures stay outside this repository.
 
 ## 00:00–09:56 · Session length, sides and clock
@@ -167,3 +169,32 @@ Run `node tests/video-fleet.mjs`. These controlled Land Game cases reuse native 
 ## 4:38:41–6:22:20 · Ground engagement
 
 [Combined deployment, movement, breakdown, barrage, anti-armour, close assault and retreat](ground.md) uses the augmented 1st Libyan Division against six Commonwealth battalions. Run `node tests/video-ground.mjs`.
+
+## 6:24:01–6:25:07 · Guard strength, marching and escapes
+
+Run `node tests/video-prisoners.mjs`. The speaker gives rules and no named camp, so each position is a controlled Land Game example. Move 1 KRRC to E2020 and use actual guard orders.
+
+* One guard costs one infantry TOE. It can hold 40 standing prisoners. The §28.17 correction E-029 permits five moving prisoners per guard. A march with six fails, five pass. A destination of 41 fails and exactly 40 succeeds.
+* Prisoner CPA is 8. The E2020–E2024 path costs 7. Adding E2025 gives 9 and fails. A remaining unguarded point escapes. In a separate position 40 unguarded prisoners rejoin an adjacent friendly unit immediately.
+* Declining reserve release opens the convoy phase. Two controlled groups of 40 and 19 in the desert lose four and two respectively. Another eleven reach C3020 without loss. The test stops at rejoining. Delayed replacement processing is separate.
+
+## 6:26:56–6:34:56 · Patrol after the illustrated withdrawal
+
+The combined case in `node tests/video-ground.mjs` continues after the withdrawal by declining reserve release and passing through convoy, coastal shipping and repair. §16.21 with F59 A applies to the phasing side. The actual attack makes the engine skip patrol even though Aresca HQ stayed out of combat. A controlled attempt at that window is explicitly refused. This settles the two interpretations in creator note EM.1 for the current build.
+
+| Control | Outcome |
+| --- | --- |
+| Remove the battle record, preserving positions | No legal five-hex path from Aresca at C3919 to the chosen withdrawal at C3825. The video does not fix these coordinates unambiguously. |
+| Put Aresca at C3822, seed 9 at draw 171 | Its sole CV33 can patrol. F126 A reserves the survival bonus for recce units. A natural 4 captures this tank point. The HQ remains in its hex at zero TOE. |
+| Aresca at C3822 with natural 3, then 4 | One ammunition and two fuel are consumed. 3 Coldstream Guards at five actual TOE may be reported as seven, motorized. Eight is rejected. Draw 875 gives the narrated objective 3 with no loss. Draw 42 gives the subsequent correction 6 and one loss which the test assigns to 1 KRRC. |
+| Reverse the sides, draw 309 | 11 Hussars at C3825 against C3823 provide genuine recce. A 4 now survives. The next 4 reveals one unit. Objective 3 causes no losses. |
+| Dummy in C3825 | 4 RTR arrives only in GT29 stage 2 in the roster. A hypothetical copy at C3520 and a preplaced dummy allow reporting 4 RTR with 1,300,000 points. The real counter stays at C3520. This exercises §16.45 reporting only. |
+
+## 6:43:09–6:49:38 · Raiders, recall and the commando battalions
+
+Run `node tests/video-raiders.mjs`. In Operation Crusader, 11 Hussars can form both LRDGs, dropping from six TOE to four. Only German donors are offered for the single DSA. Despite the narration at 6:43:25, §27.31 places the new raider in the donor hex. Concealment begins when it moves, demonstrated from C3410 to C3411.
+
+* The I/104 battalion shares Rommel’s C3919 and gains five CPA. Its commander’s data assigns a morale bonus of one. Two controlled turn transitions use identical initiative rolls of 3 vs 3. On a recall roll of 6 + 6 the Commonwealth wins. On 4 + 6 in the next copy Rommel returns and the Axis wins.
+* The chart headed 27.54 corresponds to §27.92. The tests place LRDG 1 in the guarded hex and exercise all eleven totals through the raid order. Two at GT57 sets the initiative limit through GT59. Three, nine and eleven eliminate the raider. Four through eight and ten leave both pieces in play. Twelve removes Rommel. A separate unguarded three spares the raider. Each same-hex raid costs ten CP and reveals the party. Using the last ten eliminates it. Starting with nine left prevents the attempt.
+* Crusader denies a second attempt. A controlled Short Campaign Game position with three prior attempts permits a fourth at A1816 and refuses a fifth. “Short” in that scenario name still denotes a campaign.
+* The optional §27.65 adjustment is an arithmetic comparison only. Eleven plus one changes the target lost. There is no family connection input in the native order. Both commando units are rated as battalions. Their arrival stages are checked separately from the untested supply exemption.

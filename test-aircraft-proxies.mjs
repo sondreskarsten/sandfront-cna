@@ -9,6 +9,7 @@ const fresh=[['C30',9,'Hurricane Mk. IID'],['C40',43,'Wellington Mk. I']]
 const legacy=[['C30',7,'Hurricane Mk. IIB'],['C40',44,'Wellington Mk. IV']]
 const read=g=>JSON.parse(g.view())
 const previous=JSON.parse(readFileSync(new URL('./audit/2026-12-26-play/map-settled-frozen.json',import.meta.url)))
+const openingLoads=JSON.parse(readFileSync(new URL('./audit/2026-12-26-play/opening-loads.json',import.meta.url)))
 function checkRoster(g,expected){
   const v=read(g),rows=airReader(v,g.situation())
   assert.equal(v.to_act,'cw')
@@ -35,11 +36,22 @@ for(const slug of ['the-last-chance','the-long-retreat']){
         checkRoster(loaded,fresh)
         assert.ok(loaded.save()===saved)
       }finally{loaded.free()}
-      // Undo only the two ratings in a disposable copy. This must reproduce
-      // every byte of the deployed opening recorded before F201.
+      // The archived deployment predates both F201 and per-weapon loads.
+      // Check every adjusted load before undoing the two independent changes.
+      // No version of the save reader supplies these values on load.
       const air=structuredClone(g.state.air)
       for(const [id,model] of legacy)air.cw.squadrons.find(q=>q.id===id).model=model
       g.state.air=air
+      const logistics=structuredClone(g.state.logistics)
+      for(const side of ['axis','cw']){
+        for(const [id,[before,now]] of Object.entries(openingLoads[slug][side])){
+          assert.notEqual(before,now,id)
+          const unit=logistics[side].units[id]
+          assert.equal(unit.ammo,now,id)
+          unit.ammo=before
+        }
+      }
+      g.state.logistics=logistics
       assert.equal(createHash('sha256').update(g.save()).digest('hex'),previous[slug][0].save)
     }finally{g.free()}
   })

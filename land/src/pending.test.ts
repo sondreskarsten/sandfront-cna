@@ -67,6 +67,18 @@ describe("pending", () => {
       "Loss to a patrol · Axis",
     ]);
   });
+  it("distinguishes terrain, mandatory withdrawal and a lone commander from paid shortfalls", () => {
+    const base = all[5]!;
+    if (!("forced-retreat" in base)) throw Error("expected the forced retreat fixture");
+    const question = (reason: "must-attack" | "rommel-alone", hexes: number) =>
+      pendingGuide({ "forced-retreat": { ...base["forced-retreat"], reason, hexes } }, "close-assault");
+    expect(question("must-attack", 3)[1]).toContain("3 DP");
+    expect(question("must-attack", 3)[2]).toBe("10.36");
+    expect(question("must-attack", 1)[1]).not.toContain("3 DP");
+    expect(question("must-attack", 1)[2]).toBe("15.34");
+    expect(question("rommel-alone", 1)[1]).toContain("capture");
+    expect(question("rommel-alone", 1)[2]).toBe("31.0");
+  });
   it("throws, not guesses, on a variant it does not know", () => {
     expect(() => pendingKind({ teleport: {} } as unknown as Pending)).toThrow(/unknown pending/);
   });

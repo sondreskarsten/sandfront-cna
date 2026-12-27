@@ -75,13 +75,21 @@ export function committed(rows: RoleRow[], piece: PieceId): number {
  * preview of it: the shortfall and losses it would take, a surrender,
  * nothing at all, or a refusal. Each as the panel's line and its button.
  */
-export function passConsequence(preview: PreviewResult, name: Namer): { text: string; button: string } {
+export function passConsequence(preview: PreviewResult, name: Namer, stack?: { side: string; pieces: PieceId[] }): { text: string; button: string } {
   if ("hidden" in preview) return { text: "Can't preview Pass: it rolls dice.", button: "Pass" };
   if ("illegal" in preview) {
     return { text: `Pass would be refused: ${preview.illegal.reason} (${preview.illegal.case}).`, button: "Pass" };
   }
   // `set-up-complete` is the one bare-string event; it never follows a Pass here.
   const events = preview.ok.filter((e) => typeof e === "object");
+  const captured = events.find((e) => "captured" in e && (!stack || stack.pieces.includes(e.captured.piece)));
+  if (captured && "captured" in captured) {
+    return { text: `If you stand, the enemy captures ${name(captured.captured.piece)} at ${captured.captured.hex}.`, button: "Stand and accept capture" };
+  }
+  const due = events.find((e) => "losses-due" in e && (!stack || stack.side === e["losses-due"].side));
+  if (due && "losses-due" in due) {
+    return { text: `Standing costs ${due["losses-due"].points} damage. Choose which units take the losses next.`, button: "Stand and allocate losses" };
+  }
   const surrendered = events.find((e) => "surrendered" in e);
   if (surrendered && "surrendered" in surrendered) {
     return { text: `Pass surrenders ${surrendered.surrendered.pieces.map(name).join(", ")}.`, button: "Pass: surrender" };

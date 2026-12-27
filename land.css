@@ -146,6 +146,7 @@ dialog::backdrop,.sf-loading{background:#101916ab;backdrop-filter:blur(3px)}
 .sf-dispatch input,.sf-dispatch select{color:#342f26;font:500 16px var(--body);border:1px solid #b8ac92;padding:8px 10px;background:#fffaf0;border-radius:4px;min-width:0}
 .sf-resources{display:flex;justify-content:space-around;flex-wrap:wrap;gap:6px;font:14px/1.2 var(--body);margin:-6px 0 12px;padding:8px 4px;background:#eadfca;color:#333b30}
 .sf-resources strong{color:#9d3e21}
+.sf-resources .sf-water{flex-basis:100%;text-align:center;text-wrap:balance;border-top:1px solid #4f452837;padding-top:5px}
 @media(max-width:800px){.sf-modes button span{display:block;margin:3px 0 0;font-size:13px}#app .sf-modes button{font-size:16px}}
 @media(max-height:880px) and (min-width:801px){.sf-hero{padding:18px}.sf-cover{padding:6.4vh 5%}.sf-plan{padding:20px 5%}.sf-foot{margin-top:14px;padding-top:10px}}
 

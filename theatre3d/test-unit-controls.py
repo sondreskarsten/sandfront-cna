@@ -1,7 +1,9 @@
 """Integration tests for responsive selection and side changes. Uses an isolated browser profile."""
 from pathlib import Path
+import sys
 from playwright.sync_api import sync_playwright,expect
 root=Path(__file__).resolve().parent
+proof=Path(sys.argv[1]) if len(sys.argv)>1 else root
 errors=[]
 with sync_playwright() as pw:
     b=pw.chromium.launch(channel='chrome',headless=True)
@@ -17,7 +19,7 @@ with sync_playwright() as pw:
     def snap(name):
         p.mouse.move(0,0)
         p.wait_for_timeout(420)
-        p.screenshot(path=str(root/('units-'+name+'.png')))
+        p.screenshot(path=str(proof/('units-'+name+'.png')))
     def save():return p.evaluate("localStorage.getItem('cna:autosave')")
     start()
     T('seed').fill('7')
@@ -25,6 +27,16 @@ with sync_playwright() as pw:
     p.locator('.sf3-perspective').wait_for()
     p.locator('g.stack[data-stack="C3919"]').click()
     expect(panel).to_be_visible()
+    before=save()
+    panel.locator('button[data-status]').click()
+    dossier=p.locator('#sf3-dossier')
+    expect(dossier).to_be_visible()
+    expect(dossier.locator('footer p')).to_contain_text('A check means no shortage')
+    expect(dossier.locator('.d-captions b').nth(1)).to_have_text('No shortage')
+    snap('opening-inspect')
+    T('inspect-close').click()
+    expect(dossier).to_be_hidden()
+    assert save()==before
     T('support-end').click()
     expect(p.locator('.sf-guide')).to_contain_text('Commonwealth',ignore_case=True)
     expect(panel).to_be_hidden()
@@ -76,6 +88,7 @@ with sync_playwright() as pw:
         chooser.click()
         p.keyboard.press('Home');p.keyboard.press('Enter')
         expect(chooser).to_contain_text('15th Light')
+        expect(panel.locator('span[data-status] b').nth(1)).to_have_text('Shortage')
         if w==390:snap('depleted-phone')
         chooser.click()
         p.keyboard.press('Escape')
@@ -85,6 +98,9 @@ with sync_playwright() as pw:
         print('PASS first and last row, keyboard, bounds and reopen',w,h)
     panel.locator('button[data-status]').click()
     expect(p.locator('#sf3-dossier')).to_be_visible()
+    expect(p.locator('#sf3-dossier .d-captions b').nth(1)).to_have_text('Shortage')
+    p.set_viewport_size({'width':390,'height':844})
+    snap('depleted-inspect')
     # A refresh can arrive while the modal prevents manual orders. Exercise
     # the presentation receiver directly, without altering any game data.
     assert p.evaluate("""()=>{

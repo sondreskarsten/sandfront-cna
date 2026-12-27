@@ -36,10 +36,13 @@ function carried(value,target,kind){
 
 function waterReport(u,marker){
   if(!valid(u?.dry))return unknown('No water issue report.')
+  // The public dry flag covers personnel and engines. Cargo alone cannot
+  // establish whether an issue succeeded, or whether another one is due.
+  const carried=valid(u.water)?u.water+' carried. ':''
   const reserve=marker?.water>0?' A shared water dump is present here.':''
   return u.dry>0
-    ?metric('empty','Water shortage','Personnel or vehicles lack water.'+reserve)
-    :metric('full','No shortage','No current water shortage reported. Water is issued from shared supplies.'+reserve)
+    ?metric('empty','Water shortage',carried+'Personnel or vehicles lack water. Delivery and issue are separate.'+reserve)
+    :metric('full','No shortage',carried+'Units can draw water from shared supplies.'+reserve)
 }
 
 function readinessReport(p,u,row,pinned,flags){

@@ -20,6 +20,7 @@
   import { addStop, stopsOn, type RailStop } from "./rail";
   import OffMap from "./OffMap.svelte";
   import Pending from "./Pending.svelte";
+  import { retreatException } from "./pending";
   import PhaseControls from "./PhaseControls.svelte";
   import Placements from "./Placements.svelte";
   import BuiltHexsides from "./BuiltHexsides.svelte";
@@ -625,7 +626,7 @@
       assault: purpose === "move" && assault, stops: railStops.length,
       fuel: v.combined ? "stack and local stocks" : fuelFrom
         ? sourceLabel(v, fuelFrom, id => label(v.pieces[id]).short) : "nearest supply in range",
-      retreat: retreat ? { distance: retreat.hexes, stand } : undefined,
+      retreat: retreat ? { distance: retreat.hexes, stand, note: retreatException(retreat)?.note } : undefined,
       targets: reaches, refusal: reach.illegal?.reason,
     } : null;
     if (!move && !v.support) return;
@@ -1151,11 +1152,23 @@
               </span>
             </div>
           {/if}
-          {#if displayPiece&&view.field?.units[displayPiece.id]}
+          {#if displayPiece&&displayPiece.side===view.to_act&&view.field?.units[displayPiece.id]}
             {@const cargo=view.field.units[displayPiece.id]}
             <div class="sf-resources" data-testid="field-stocks">
-              <span>Fuel <b>{cargo.fuel}</b></span><span>Ammo <b>{cargo.ammo}</b></span>
-              <span>Water <b>{cargo.water}</b></span><span>Stores <b>{cargo.stores}</b></span>
+              <b>Carried</b>
+              <span>{cargo.fuel} fuel</span><span>{cargo.ammo} ammo</span>
+              <span>{cargo.water} water</span><span>{cargo.stores} stores</span>
+              {#if displayPiece.kind==="combat" || displayPiece.kind==="hq"}
+                <span class="sf-water" data-testid="water-status">
+                  {#if cargo.dry===0}
+                    <b>No water shortage.</b> Units can draw from shared stocks.
+                  {:else if (cargo.dry??0)>0}
+                    <strong>Water shortage.</strong> Delivery and issue are separate.
+                  {:else}
+                    Water status unknown.
+                  {/if}
+                </span>
+              {/if}
               {#if view.field.pins.includes(displayPiece.id)}<strong>Pinned</strong>{/if}
             </div>
           {/if}
