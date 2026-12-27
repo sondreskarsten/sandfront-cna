@@ -168,7 +168,10 @@
      "west_side": "E",
      "east": "B1201",
      "east_side": "W",
-     "features": []
+     "features": [
+      "slope"
+     ],
+     "up": "A1233"
     },
     {
      "west": "A1233",
@@ -196,7 +199,10 @@
      "west_side": "E",
      "east": "B1401",
      "east_side": "W",
-     "features": []
+     "features": [
+      "slope"
+     ],
+     "up": "A1433"
     },
     {
      "west": "A1433",
@@ -230,7 +236,10 @@
      "west_side": "E",
      "east": "B1601",
      "east_side": "W",
-     "features": []
+     "features": [
+      "slope"
+     ],
+     "up": "A1633"
     },
     {
      "west": "A1633",
@@ -323,7 +332,10 @@
      "west_side": "E",
      "east": "B2201",
      "east_side": "W",
-     "features": []
+     "features": [
+      "slope"
+     ],
+     "up": "A2233"
     },
     {
      "west": "A2233",

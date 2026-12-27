@@ -56,7 +56,7 @@ for(const id of ids){
 }
 assert.equal(totals.cells,7073)
 assert.equal(totals.directions,42438)
-assert.equal(totals.marked,8749)
+assert.equal(totals.marked,8757)
 assert.equal(totals.boundary,990)
 assert.equal(totals.joined,718)
 assert.equal(totals.oneSheet,8)
