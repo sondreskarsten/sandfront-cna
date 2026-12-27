@@ -193,7 +193,7 @@ test('§54.14 | a retreating unit needs room to leave, spends only one third and
 })
 
 // Freeze the setup choices rather than relying on a particular commander's preferences.
-for (const archived of [false,true]) test('§54.14 | GT1 Graziani, B5925 charges the 54th and persists across reload ('+(archived?'existing save':'new game')+')',()=>{
+function checkGrazianiDemolition(archived){
   const g = archived
     ? Game.load(gunzipSync(readFileSync(new URL('../audit/2026-12-26-play/openings/grazianis-offensive.json.gz',import.meta.url))).toString())
     : Game.combinedGame('grazianis-offensive',7n)
@@ -234,4 +234,7 @@ for (const archived of [false,true]) test('§54.14 | GT1 Graziani, B5925 charges
       assert.equal(restored.save()===save,true)
     } finally { restored.free() }
   } finally { g.free() }
-})
+}
+
+test('§54.14 | GT1 Graziani, B5925 charges the 54th and persists across reload (new game)',()=>checkGrazianiDemolition(false))
+test('§54.14 | GT1 Graziani, B5925 charges the 54th and persists across reload (existing save)',()=>checkGrazianiDemolition(true))
