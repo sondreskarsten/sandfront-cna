@@ -351,3 +351,158 @@ test('2:31:36–2:31:53 | first dry stage and each further loss, then double wat
   assert.equal(L.restrictions(c,['i']).noAssault,false)
   assert.equal(c.logistics.axis.units.i.dry,0)
 })
+
+test('3:25:14–3:26:55 | newly arrived stores cannot leapfrog onto a second waiting truck',()=>{
+  const source='C4020',relay='C4021',front='C3921'
+  const c=context({i:foot(relay),j:foot(front,{id:'j'})})
+  c.phase='convoy'
+  const origin=L.deposit(c,source,{stores:100,fuel:10,water:10,trucks:{medium:2}})
+  const middle=L.deposit(c,relay,{fuel:10,water:10,trucks:{medium:2}})
+  const army=c.logistics.axis
+  L.begin(c)
+  const first=army.trucks.find(t=>t.hex===source)
+  const second=army.trucks.find(t=>t.hex===relay)
+  assert.deepEqual([first.fuel,second.fuel],[12,12])
+  assert.equal(L.route(c,source,relay).cp,.5)
+  order(L,c,'run-'+first.id+'-'+relay+'-stores')
+  assert.deepEqual([origin.stores,origin.fuel,origin.water],[84,10,8])
+  assert.deepEqual([first.hex,first.count,first.fuel,first.cp],[relay,2,10,4.5])
+  assert.equal(middle.stores,16)
+  assert.equal(army.received[relay].stores,16)
+  assert.deepEqual([second.cp,second.fuel],[0,12])
+  const forward='run-'+second.id+'-'+front+'-stores'
+  assert.ok(!offers(c,forward))
+  assert.throws(()=>L.act(c,forward),/unavailable/)
+  assert.equal(middle.stores,16)
+  // Positive control. Add independent stock without changing vehicle readiness.
+  L.deposit(c,relay,{stores:16})
+  order(L,c,forward)
+  assert.equal(middle.stores,16)
+  assert.equal(second.hex,front)
+  assert.equal(second.cargo.stores,0)
+  assert.equal(army.dumps[front].stores,16)
+  assert.equal(army.received[front].stores,16)
+})
+
+test('1:37:27–1:41:25, 3:15:47, 3:33:34 | reserve on turn 5, ship on 6 for 7, train three stages',()=>{
+  const production=globalThis.SandProduction
+  const c=context({},'axis',5)
+  c.phase='production'
+  c.roll=()=>1
+  c.view.replacement_room={}
+  c.production=production.create(c)
+  c.production.axis.stocks=[]
+  c.convoys=C.create(c)
+  production.begin(c)
+  for(const id of ['destination','port-6-1','buy-it0-5'])order(production,c,id)
+  production.finish(c)
+  c.turn=6
+  c.phase='convoys'
+  C.begin(c)
+  const shipment=c.convoys.scheduled[7]
+  assert.deepEqual(shipment.orders,[{lane:6,stage:1,cargo:{it0:5}}])
+  order(C,c,'dispatch-7-rear')
+  C.finish(c)
+  assert.ok(shipment.sealed)
+  assert.equal(c.production.axis.stocks.length,0)
+  c.turn=7
+  C.begin(c)
+  C.finish(c)
+  c.phase='arrivals'
+  C.begin(c)
+  const cargo=c.logistics.axis.dumps.Tripoli
+  assert.equal(4*cargo.ammo+cargo.fuel/8+cargo.stores,9000-5*30)
+  assert.equal(c.production.axis.stocks[0].n,5)
+  c.view.pieces.i=foot('C4807',{toe:3})
+  c.view.replacement_room.i=2
+  c.phase='replacement'
+  c.stage=3
+  production.begin(c)
+  assert.ok(!production.options(c).some(o=>o.id.startsWith('attach-it0-')))
+  c.turn=8
+  c.stage=1
+  production.begin(c)
+  order(production,c,'attach-it0-i-2')
+  assert.ok(c.changes.some(x=>x.kind==='replacement'&&x.piece==='i'&&x.amount===2))
+})
+
+test('3:27:53–3:28:20 | Alexandria to Tobruk debits both Commonwealth port capacities',()=>{
+  const c=context({},'cw')
+  c.phase='harbour'
+  c.shippingWindows=true
+  c.convoys=C.create(c)
+  const origin=c.convoys.ports.find(p=>p.name==='Alexandria')
+  const target=c.convoys.ports.find(p=>p.name==='Tobruk')
+  // A controlled transfer after occupation and clearance of the harbour.
+  Object.assign(target,{owner:'cw',blocked:0})
+  C.begin(c)
+  assert.equal(L.available(c,origin.hex,'ammo'),Infinity)
+  L.deposit(c,target.hex,{stores:1})
+  const ships=structuredClone(c.convoys.ships)
+  order(C,c,'cargo-'+origin.hex)
+  assert.equal(target.tons,1700)
+  const cargo='cargo-'+origin.hex+'-'+target.hex+'-ammo-'
+  assert.throws(()=>C.act(c,cargo+'426'))
+  order(C,c,cargo+'425')
+  assert.equal(L.available(c,origin.hex,'ammo'),Infinity)
+  assert.equal(c.logistics.cw.dumps[target.hex].ammo,425)
+  assert.equal(origin.used,425*4*24)
+  assert.equal(target.used,origin.used)
+  assert.deepEqual(c.convoys.ships,ships)
+})
+
+test('3:28:20–3:29:58 | F110 A reserves Axis coastal ships for the truck convoy phase',()=>{
+  const c=context()
+  c.shippingWindows=true
+  c.convoys=C.create(c)
+  const stock=L.deposit(c,'Tripoli',{ammo:300,fuel:2000})
+  for(const phase of ['harbour','arrivals']){
+    c.phase=phase
+    C.begin(c)
+    assert.throws(()=>C.act(c,'ship-A'))
+    C.finish(c)
+  }
+  c.phase='coastal'
+  C.begin(c)
+  const ship=c.convoys.ships.find(x=>x.id==='A')
+  order(C,c,'ship-A')
+  order(C,c,'embark-A-ammo-250')
+  assert.equal(stock.ammo,50)
+  assert.equal(ship.cp,45)
+  assert.throws(()=>C.act(c,'embark-A-fuel-1'))
+  order(C,c,'sail-A-A2703')
+  assert.equal(ship.cp,20)
+  order(C,c,'discharge-A')
+  assert.equal(ship.cp,15)
+  assert.equal(ship.amount,225)
+  assert.equal(c.logistics.axis.dumps.A2703.ammo,25)
+  assert.equal(stock.fuel,2000)
+})
+
+test('3:35:25–3:37:21 | San Giorgio lowers Tobruk from five to two until three clearance stages',()=>{
+  const hex='C4807'
+  const id='unit:it:the-san-giorgio'
+  const sheet=JSON.parse(readFileSync(new URL('../vendor/cna/data/oa/it.json',import.meta.url)))
+  const unit=sheet.formations.flatMap(x=>x.units).find(u=>u.id===id)
+  assert.deepEqual([unit.blockship.hex,unit.blockship.gun_rating,unit.blockship.aa_rating],[hex,2,6])
+  const wreck={id,kind:'blockship',nation:'it',side:'axis',location:{hex},toe:0,cp_spent:0}
+  const eng=foot(hex,{side:'cw',nation:'cw',kind:'hq',name:'2nd NZ Div ^E',engineering:true,toe:0})
+  const c=context({[id]:wreck,i:eng},'cw')
+  c.phase='harbour'
+  c.shippingWindows=true
+  c.convoys=C.create(c)
+  const port=c.convoys.ports.find(p=>p.name==='Tobruk')
+  assert.equal(port.max,5)
+  assert.equal(port.max-port.blocked,2)
+  port.owner='cw'
+  const stock=L.deposit(c,hex,{ammo:75,stores:30})
+  for(const stage of [1,2,3]){
+    c.stage=stage
+    C.begin(c)
+    order(C,c,'unblock-C4807')
+    assert.equal(port.max-port.blocked,2+stage)
+    assert.deepEqual([stock.ammo,stock.stores],[(3-stage)*25,(3-stage)*10])
+    assert.throws(()=>C.act(c,'unblock-C4807'))
+    assert.equal(c.changes.filter(e=>e.kind==='wreck'&&e.piece===id).length,Number(stage===3))
+  }
+})
