@@ -235,14 +235,28 @@ function approach(t){
   return {save:JSON.stringify(s),carrier:heavy.id}
 }
 
+function prepare(t,{save,carrier},mounted){
+  const g=reopen(t,save)
+  issue(g,'axis',{campaign:'source-C3922'})
+  if(mounted)for(const id of battalions)issue(g,'axis',{campaign:'mount-'+id+'-'+carrier})
+  beginMovement(g)
+  return g
+}
+
+function takeRoad(g,party){
+  const first=issue(g,'axis',move(party,'C3822','C3823'))
+  assert.deepEqual(view(g).pending['declare-zoc'].hexes,['C3824'])
+  issue(g,'cw',{'declare-zoc':{exerting:['C3824']}})
+  const second=issue(g,'axis',move(party,'C3823'))
+  const travelled=[...first,...second].map(e=>e.moved).filter(Boolean)
+  assert.deepEqual(travelled.map(e=>[e.from,e.to,e.cost]),[['C3922','C3822',1],['C3822','C3823',1]])
+}
+
 test('4:50:12–4:51:20 | two points spent by 1st Libyan, then compare the same march on foot and mounted',t=>{
-  const {save,carrier}=approach(t)
+  const position=approach(t)
   assert.equal(battalions.length,6)
   for(const mounted of [false,true]){
-    const g=reopen(t,save)
-    issue(g,'axis',{campaign:'source-C3922'})
-    if(mounted)for(const id of battalions)issue(g,'axis',{campaign:'mount-'+id+'-'+carrier})
-    beginMovement(g)
+    const g=prepare(t,position,mounted)
     const p=view(g).pieces
     assert.equal(p[tanks].cpa,'30')
     for(const id of battalions){
@@ -267,12 +281,7 @@ test('4:50:12–4:51:20 | two points spent by 1st Libyan, then compare the same 
     assert.equal(q[tanks].cp_spent,12)
     roundTrip(march)
 
-    const first=issue(g,'axis',move([libya],'C3822','C3823'))
-    assert.deepEqual(view(g).pending['declare-zoc'].hexes,['C3824'])
-    issue(g,'cw',{'declare-zoc':{exerting:['C3824']}})
-    const second=issue(g,'axis',move([libya],'C3823'))
-    const travelled=[...first,...second].map(e=>e.moved).filter(Boolean)
-    assert.deepEqual(travelled.map(e=>[e.from,e.to,e.cost]),[['C3922','C3822',1],['C3822','C3823',1]])
+    takeRoad(g,[libya])
     const after=view(g).pieces
     for(const id of force){
       assert.equal(after[id].location.hex,'C3823')
@@ -285,6 +294,49 @@ test('4:50:12–4:51:20 | two points spent by 1st Libyan, then compare the same 
       assert.equal(allowance-spent,8)
       assert.equal(spent/allowance,0.2)
     }
+    roundTrip(g)
+  }
+})
+
+// Keep the same eight surviving CV33 points, defending stack and native dice.
+// Sending only the tanks into the assault makes the morale source observable.
+test('6:10:41–6:11:05 | 1st Libyan leads an attached tank attack, a detached XXI(L) uses its own morale',t=>{
+  const position=approach(t)
+  const guards='unit:cw:3-cldgds'
+  for(const detached of [false,true]){
+    const g=prepare(t,position,true)
+    if(detached)issue(g,'axis',detach(tanks))
+    takeRoad(g,detached?[libya,tanks]:[libya])
+    issue(g,'cw','pass')
+    issue(g,'axis','end-segment')
+    const p=view(g).pieces
+    assert.equal(p[tanks].toe,8)
+    assert.equal(p[tanks].abbreviation,'XXI(L)')
+    assert.equal(p[tanks].attached_to??null,detached?null:libya)
+    assert.deepEqual([p[libya].morale,p[tanks].morale],[-2,0])
+    assert.deepEqual([p[libya].cohesion.level,p[tanks].cohesion.level],[0,0])
+    for(const side of ['axis','cw'])issue(g,side,{'gun-positions':{forward:[]}})
+    for(const side of ['axis','cw'])issue(g,side,{barrage:{fires:[]}})
+    issue(g,'cw','pass')
+    const assign=(side,piece,part)=>issue(g,side,{'assign-forces':{assignments:[{piece,close_assault:[part]}]}})
+    assign('axis',tanks,{points:8,target:'C3824'})
+    assign('cw',guards,{points:6})
+    const events=issue(g,'axis',{assault:{target:'C3824'}})
+    if(detached){
+      const ask=view(g).pending.losses.ask
+      assert.equal(ask.needed,1)
+      const option=ask.options.find(o=>o.piece===guards)
+      assert.equal(option.rate,2)
+      events.push(...issue(g,'cw',{'take-losses':{losses:[{...option,points:1}]}}))
+    }
+    const dice=events.map(e=>e['die-rolled']).filter(Boolean)
+    assert.deepEqual(dice.map(d=>d.value),[65,24,62,22])
+    assert.equal(dice[0].purpose,'morale of '+(detached?tanks:libya))
+    const result=events.find(e=>e.assault).assault
+    assert.deepEqual(result.attackers,[tanks])
+    assert.deepEqual([result.attacker_raw,result.defender_raw,result.basic],[8,24,-2])
+    assert.equal(result.shifts,detached?-4:-6)
+    assert.equal(result.defender.toe_lost,detached?1:0)
     roundTrip(g)
   }
 })
