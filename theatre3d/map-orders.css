@@ -86,7 +86,10 @@
 #app .sf3-orders section:has([data-hint][hidden]) select{margin-top:6px}
 #app .sf3-orders section:has([data-testid=sf3-compare]:not([hidden])) b{margin-top:5px}
 @media(max-width:760px) and (max-height:820px){
-  #app .sf3-orders section:has([data-testid=sf3-compare]:not([hidden])) [role=status] b{display:none}
+  #app .sf3-orders [data-actions]:has(>button:not([hidden])){
+    display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px
+  }
+  #app .sf3-orders [data-actions]:has(>button:not([hidden])) :is(button,footer){margin-top:0;padding-inline:4px}
   #app .sf3-orders section:has([data-testid=sf3-compare]:not([hidden])){max-height:40%}
 }
 

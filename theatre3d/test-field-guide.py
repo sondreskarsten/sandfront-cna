@@ -17,7 +17,7 @@ def inspect(browser, saves):
     page.set_default_timeout(90000)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
-    # Count clears of the actual terrain canvas. A price change is SVG only.
+    # Count clears of the actual terrain canvas. A price change is overlay only.
     page.add_init_script('''{
         const proto=WebGL2RenderingContext.prototype,clear=proto.clear;
         window.terrainClears=0;
@@ -81,12 +81,13 @@ def inspect(browser, saves):
             expect(page.locator('polygon.reach')).to_have_count(462)
             expect(page.locator('.reach-labels .cp')).to_have_count(0)
             expect(page.locator('polygon.reach.low[data-hex=C3822]')).to_have_count(1)
-            # Bug Bug is visible beside the coastal road at this size.
+            # Buq Buq is visible beside the coastal road at this size.
             dest=page.locator('.base .hexes [data-hex=C3926]')
             before=saved()
             calls=page.evaluate('window.terrainClears')
             dest.hover(force=True)
             expect(test('route-quote')).to_contain_text('5 CP')
+            expect(test('route-quote')).to_contain_text('Buq Buq')
             assert test('route-quote').bounding_box()['height'] >= 24
             snap('hover-quote')
             page.mouse.move(5,5)
@@ -106,6 +107,7 @@ def inspect(browser, saves):
     test('sf3-choice').select_option('C3926')
     expect(test('sf3-confirm')).to_be_enabled(timeout=30000)
     expect(page.locator('#sf3-draft')).to_contain_text('Standing costs 3 damage')
+    expect(page.locator('#sf3-draft [role=status] b')).to_be_visible()
     expect(test('sf3-compare')).to_contain_text('save 4 CP')
     snap('retreat-route')
     test('sf3-compare').click()

@@ -73,10 +73,39 @@ def exercise(browser, width, height, support):
         expect(draft).to_contain_text('strategic missions')
     else:
         expect(draft).to_contain_text('C4020')
+        # Sample the real town labels in CSS pixels. The old lateral
+        # fallback put Fort Capuzzo across Sollum's white polygon.
+        page.locator('canvas.sf3-tags').evaluate("""canvas=>{
+          const c=canvas.getContext('2d'),clear=c.clearRect,text=c.fillText
+          c.clearRect=function(...args){
+            window.townLabels=[]
+            return clear.apply(c,args)
+          }
+          c.fillText=function(name,x,y,...args){
+            if(window.townLabels&&['Fort Capuzzo','Sollum'].includes(name)){
+              const p=c.getTransform().transformPoint({x,y}),b=canvas.getBoundingClientRect()
+              window.townLabels.push({name,x:b.left+p.x*b.width/canvas.width,
+                y:b.top+p.y*b.height/canvas.height,a:c.measureText(name).width/2})
+            }
+            return text.call(c,name,x,y,...args)
+          }
+        }""")
         hit(target)
         expect(draft).to_contain_text('Sollum')
         expect(draft).to_contain_text('1 fuel')
+        summary = draft.locator('[role=status] b')
+        expect(summary).to_be_visible()
+        expect(summary).to_contain_text('Fort Capuzzo → Sollum')
+        expect(test('sf3-compare')).to_be_hidden()
         expect(test('hover-path')).to_have_count(1)
+        page.wait_for_function("window.townLabels?.some(t=>t.name==='Sollum')")
+        expect(page.locator('.sf3-orders-marks .destination')).to_have_attribute('data-site','C4021')
+        collision = page.locator('.sf3-orders-marks .chosen').evaluate("""el=>{
+          const b=el.getBoundingClientRect()
+          return window.townLabels.find(t=>t.name!=='Sollum'&&t.x+t.a>b.left&&
+            t.x-t.a<b.right&&t.y+6>b.top&&t.y-6<b.bottom)
+        }""")
+        assert not collision, collision
     expect(test('sf3-confirm')).to_be_enabled(timeout=20000)
     expect(page.locator(f'.sf3-orders-marks .chosen[data-site="{target}"]')).to_have_count(1)
     assert before == saved()

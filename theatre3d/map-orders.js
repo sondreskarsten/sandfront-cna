@@ -74,8 +74,10 @@ export function mapOrders(board,svg,refresh){
         <b></b><p data-detail></p><p data-warning></p>
       </div>
       <div data-ends hidden></div>
-      <button type="button" data-testid="sf3-compare" hidden></button>
-      <footer><button type="button" data-testid="sf3-all">All orders</button><button type="button" data-testid="sf3-confirm" disabled>Confirm</button></footer>
+      <div data-actions>
+        <button type="button" data-testid="sf3-compare" hidden></button>
+        <footer><button type="button" data-testid="sf3-all">All orders</button><button type="button" data-testid="sf3-confirm" disabled>Confirm</button></footer>
+      </div>
     </section>`
   board.append(root)
   const q=s=>root.querySelector(s)
@@ -104,7 +106,8 @@ export function mapOrders(board,svg,refresh){
     const x=at.left-box.left,y=at.top-box.top
     if(x<0||x>box.width||y<0||y>box.height){price.remove();return}
     const risk=caution(route)
-    const label=cost(route)+(risk&&risk!=='Cohesion cost'?' · '+risk:'')
+    const name=names.get(route.hex)
+    const label=(name?name+' · ':'')+cost(route)+(risk&&risk!=='Cohesion cost'?' · '+risk:'')
     if(price.textContent!==label)price.textContent=label
     price.classList.toggle('warning',!!risk)
     price.classList.toggle('below',y<152)
@@ -131,9 +134,12 @@ export function mapOrders(board,svg,refresh){
     target.append(shape)
   }
   function mark(row){
+    const previous=selection.querySelector('.destination')?.dataset.site
+    const destination=row?.route?.hex??row?.trip?.to
     selection.replaceChildren()
     for(const h of row?.sites||(focusSite?[focusSite]:[]))outline(h,selection)
     if(row?.trip)selection.firstElementChild.classList.add('source')
+    if(destination)selection.lastElementChild.classList.add('destination')
     if(sites){
       for(const h of nearby)baseShapes.get(h)?.classList.remove('related')
       nearby.clear()
@@ -147,6 +153,8 @@ export function mapOrders(board,svg,refresh){
     }
     price.remove()
     offer.pin(row?.route?.hex??null)
+    // Reflow map captions around a new endpoint, never on hover.
+    if(previous!==destination)refresh()
   }
   function reset(){
     draft=null
@@ -164,6 +172,10 @@ export function mapOrders(board,svg,refresh){
     if(offer.move){
       hint.hidden=!!row
       alternate=row===low?previous:low
+      // A nearby hex at the same price adds no useful trade-off. Still
+      // offer a return to the player's own previous destination.
+      if(row&&alternate===low&&low&&!caution(row.route)&&low.route.cp===row.route.cp&&
+        (low.route.fuel??0)>=(row.route.fuel??0)&&low.route.path.length>=row.route.path.length)alternate=null
       if(alternate&&alternate!==row){
         compare.hidden=false
         const route=alternate.route
