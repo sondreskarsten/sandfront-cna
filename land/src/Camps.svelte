@@ -23,7 +23,7 @@
     {@const caption = points + " prisoner points at " + hex + ". " +
       guard.available + " guards here, " + guard.needed + " needed to march all."}
     <g role="img" aria-label={caption} data-testid="prisoner-camp" data-hex={hex}
-       transform={`translate(${x + (close ? 7 : 0)} ${y + (close ? 9 : 0)}) scale(${Math.min(1.7,Math.max(.8,2.3/scale))})`}>
+       transform={`translate(${x - 5} ${y + 17.5}) scale(${Math.min(.95,Math.max(.76,1.95/scale))})`}>
       <title>{caption}</title>
       <rect x="-5.6" y="-4.6" rx="1.8" width={close?18.5:11.2} height="9.2"
         fill={short?"#843523":"#183b44"} stroke="#f6da9b" stroke-width=".6" />
