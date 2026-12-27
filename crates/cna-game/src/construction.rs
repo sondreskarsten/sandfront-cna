@@ -147,6 +147,19 @@ impl GameState {
                 format!("a project is already under way in {hex}"),
             ));
         }
+        // §§29.42, 29.54 prohibit starting construction. Existing work
+        // instead waits out the storm (§24.22). Clearance is a §26 order.
+        if item != Item::ClearMinefield {
+            match self.weather_at(data, hex) {
+                StepWeather::Rainstorm => return Err(Illegal::new(
+                    "29.54", format!("Rain prevents new construction at {hex}."),
+                )),
+                StepWeather::Sandstorm => return Err(Illegal::new(
+                    "29.42", format!("A sandstorm prevents new construction at {hex}."),
+                )),
+                StepWeather::Normal => {}
+            }
+        }
         match item {
             Item::Fortification => self.fortification_site(data, player, hex, builders)?,
             Item::RealMinefield | Item::DummyMinefield => {
