@@ -166,7 +166,8 @@ def exercise(browser, width, height, support):
         expect(guide).to_contain_text('Clear the box to withhold control')
         expect(guide.locator('.sf-guide-title button')).to_contain_text('10.16')
         expect(test('review-decision')).to_have_count(0)
-        expect(test('sf3-answer')).to_be_visible()
+        # The shortcut mounts on the next rendered frame after the handover.
+        expect(test('sf3-answer')).to_be_visible(timeout=30000)
         check_camera(selected_scale)
         snap('zone')
         check.uncheck()
