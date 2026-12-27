@@ -179,7 +179,7 @@ impl GameState {
                 }
                 // A stack that cannot pay its fuel makes no forced
                 // retreat; it stands and pays instead (R-120).
-                if self.unfuelled(data, pieces) {
+                if self.unfuelled(data, pieces) || pieces.iter().any(|id| self.support.dry_vehicles.contains(id)) {
                     return Ok(Vec::new());
                 }
                 forced = Some((*hexes, from.clone(), *reason));
@@ -289,6 +289,10 @@ impl GameState {
         if margin.is_some_and(|m| break_off > m) {
             return Ok(Vec::new());
         }
+        let water = match purpose {
+            Purpose::ForcedRetreat | Purpose::Rail => None,
+            _ => self.water_margin(pieces).map(|(left, _)| left),
+        };
         // A stack retreating before assault from no enemy combat unit's
         // side moves one hex, or further for 4 CP at most (13.22).
         let cap = match purpose {
@@ -363,6 +367,7 @@ impl GameState {
                 };
                 let total = cost + step;
                 if margin.is_some_and(|m| total + break_off > m)
+                    || water.is_some_and(|m| total > m)
                     || self.would_collapse(pieces, total + break_off)
                     || (len > 0 && cap.is_some_and(|c| total + break_off > c))
                 {

@@ -59,6 +59,8 @@ pub struct Support {
     pub pinned: BTreeSet<PieceId>,
     pub immobile: BTreeSet<PieceId>,
     pub rationed: BTreeSet<PieceId>,
+    pub dry_vehicles: BTreeSet<PieceId>,
+    pub dry_infantry: BTreeSet<PieceId>,
     pub no_entry: BTreeSet<PieceId>,
     pub pasta: BTreeSet<PieceId>,
     pub armed_dumps: BTreeSet<(cna_data::scenario::Side,HexId)>,
