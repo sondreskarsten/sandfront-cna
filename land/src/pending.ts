@@ -3,7 +3,7 @@
 // panels hang off. A new variant in `types.ts` fails `tsc` at the
 // `never`, so the panel for it cannot be forgotten.
 import { sideName } from "./clock";
-import type { Pending, SealedStep } from "./types";
+import type { Pending, SealedStep, Segment } from "./types";
 
 export type PendingKind = "set-up" | "declare-zoc" | "reaction" | "sealed" | "retreat-before-assault" | "forced-retreat" | "fleet-strike" | "harbour-damage" | "losses" | "patrol-report" | "patrol-loss";
 
@@ -23,6 +23,46 @@ export function pendingKind(p: Pending): PendingKind {
 }
 
 const STEP: Record<SealedStep, string> = { "gun-positions": "gun positions", barrage: "barrage", "assign-forces": "force assignment" };
+
+type Guide = [title: string, hint: string, rule: string];
+const sealedGuides: Record<SealedStep, Guide> = {
+  "gun-positions": ["Position guns", "Tick the guns to send forward. Unticked guns stay back. Seal your choice.", "12.1"],
+  barrage: ["Plan the barrage", "Add fire for each target. Seal an empty plan to hold fire.", "12.2"],
+  "assign-forces": ["Commit forces", "Divide strength between anti-armour fire and close assault, then seal your choices.", "14.12"],
+};
+
+/** The shared map and orders guide. Use the current question, even when
+ * the clock still names the other player's movement or assault segment. */
+export function pendingGuide(p: Pending, segment: Segment | null): Guide {
+  if ("set-up" in p) return ["Deploy forces", "Choose a unit and a highlighted hex, or auto-deploy the remaining forces.", "59.2"];
+  if ("declare-zoc" in p) {
+    const { hexes, at_start } = p["declare-zoc"];
+    const title = hexes.length === 1 ? `Control at ${hexes[0]}` : "Zones of control";
+    const situation = at_start ? "Enemy units start adjacent." : "Enemy move paused.";
+    return [title, `${situation} Clear ${hexes.length === 1 ? "the box" : "boxes"} to withhold control, then choose Declare.`, "10.16"];
+  }
+  if ("reaction" in p) {
+    const n = p.reaction.eligible.length;
+    return ["React to movement", n === 0 ? "No units can react. Pass to continue."
+      : `Tick ${n === 1 ? "the unit" : "units from one stack"} and pick a shaded hex, or pass to stay put.`, "8.5"];
+  }
+  if ("sealed" in p) return sealedGuides[p.sealed.step];
+  if ("retreat-before-assault" in p) return ["Before the assault", "Select a stack and a shaded hex to pull back. Pass to finish retreats.", "13.2"];
+  if ("forced-retreat" in p) {
+    const n = p["forced-retreat"].hexes;
+    return [`Retreat ${n} ${n === 1 ? "hex" : "hexes"}`, "Choose a shaded destination. Check the cost of stopping short or standing before you decide.", "15.82"];
+  }
+  if ("fleet-strike" in p) return ["Strike the fleet", "Attack ships in Alexandria harbour now or save the strike for later.", "32.73"];
+  if ("harbour-damage" in p) {
+    const { points, strike } = p["harbour-damage"];
+    return ["Hits at Alexandria", `Spread ${points} damage across the ships. Each ship can take up to its gun count.`, strike ? "32.74" : "30.46"];
+  }
+  if ("losses" in p) return ["Allocate losses", `Remove enough strength to absorb ${p.losses.ask.needed} damage. Check the points left before confirming.`,
+    segment === "anti-armour" ? "14.43" : "15.83"];
+  if ("patrol-report" in p) return [`Patrol at ${p["patrol-report"].report.target}`, "Choose which units to report and give each strength within two points of its actual value.", "16.51"];
+  if ("patrol-loss" in p) return [`Patrol at ${p["patrol-loss"].report.target}`, "Choose the unit that takes the patrol loss.", "16.34"];
+  return unreachable(p);
+}
 
 /** The panel's heading for a pending. */
 export function pendingTitle(p: Pending): string {

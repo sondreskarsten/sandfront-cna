@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { pendingKind, pendingTitle, zocQuestion } from "./pending";
+import { pendingGuide, pendingKind, pendingTitle, zocQuestion } from "./pending";
+import { readFileSync, readdirSync } from "node:fs";
 import type { PatrolReport, Pending } from "./types";
 
 const report: PatrolReport = { side: "cw", target: "C4020", sources: [], killed: 0, captured: 0, objective_die: 0, objective_killed: 0, objective_captured: 0 };
@@ -18,6 +19,38 @@ const all: Pending[] = [
 ];
 
 describe("pending", () => {
+  it("points each interrupt at the matching rule in the packaged reference", () => {
+    const directory = new URL("../../sandfront-rules/", import.meta.url);
+    const references = new Set<string>();
+    for (const file of readdirSync(directory).filter(name => name.startsWith("sandfront_rules_"))) {
+      const book = JSON.parse(readFileSync(new URL(file, directory), "utf8"));
+      for (const row of book.rules) references.add(row.id);
+      for (const id of Object.keys(book.headings ?? {})) references.add(id);
+    }
+    const guides = all.map(p => pendingGuide(p, "movement"));
+    expect(guides.map(g => g[2])).toEqual([
+      "59.2", "10.16", "8.5", "12.2", "13.2", "15.82", "32.73", "30.46", "15.83", "16.51", "16.34",
+    ]);
+    for (const [title, hint, rule] of guides) {
+      expect(references.has(rule), rule).toBe(true);
+      expect(title).toMatch(/^[A-Z]/);
+      expect(hint).not.toContain("pending decision");
+    }
+    expect(guides[1][0]).toContain("C3922");
+    expect(guides[1][1]).toContain("start adjacent");
+    expect(guides[5][0]).toContain("2 hexes");
+    expect(guides[8][1]).toContain("7 damage");
+    expect(guides[9][0]).toContain("C4020");
+    expect(guides[10][0]).toContain("C4020");
+    expect(pendingGuide(all[8]!, "anti-armour")[2]).toBe("14.43");
+    expect(pendingGuide({ "harbour-damage": { side: "axis", points: 4, strike: true } }, null)[2]).toBe("32.74");
+    expect(pendingGuide({ sealed: { step: "gun-positions", waiting: ["axis"] } }, null)[2]).toBe("12.1");
+    expect(pendingGuide({ sealed: { step: "assign-forces", waiting: ["cw"] } }, null)[2]).toBe("14.12");
+    const stopped = pendingGuide({ "declare-zoc": { side: "axis", at_start: false, hexes: ["C3922"] } }, "movement");
+    expect(stopped[1]).toContain("move paused");
+    expect(stopped[1]).toContain("Declare");
+  });
+
   it("names every variant", () => {
     expect(all.map(pendingKind)).toEqual(["set-up", "declare-zoc", "reaction", "sealed", "retreat-before-assault", "forced-retreat", "fleet-strike", "harbour-damage", "losses", "patrol-report", "patrol-loss"]);
     expect(all.map(pendingTitle)).toEqual([
