@@ -111,7 +111,7 @@
 #app .sf-status-title,#app .sf-dispatch .sf-deselect{color:#f0c575}
 #app .sf-dispatch .sf-command-row{background:linear-gradient(110deg,#254255,#132e41);border:1px solid #4e6670;border-left:3px solid #bd9b5e;border-radius:2px}
 #app .sf-command-row button.sf-issue,#app .sf-command-row .sf-locate{color:#ffe7b1}
-#app .sf-command-row button span{color:#dae2de}
+#app .sf-command-row button span:not(.dry-warning){color:#dae2de}
 #app .sf-command-row button:hover{background:#acbfb721}
 #app .side:has(.sf-dispatch) .panel{color:#273339;background:#f6ecd5;border:1px solid #b39866;padding:8px}
 #app .side:has(.sf-dispatch) .more{background:linear-gradient(transparent,#0d2030 94%)}

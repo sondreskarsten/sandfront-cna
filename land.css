@@ -140,7 +140,7 @@ dialog::backdrop,.sf-loading{background:#101916ab;backdrop-filter:blur(3px)}
 #app .sf-command-row .sf-issue{flex:1;overflow-wrap:anywhere;color:#293a33}
 #app .sf-command-row strong{font-weight:600;font-size:16px}
 #app .sf-command-row .sf-locate{align-items:center;border-left:1px solid #d2c5ad;padding:7px;font-size:12px;color:#785025}
-#app .sf-command-row span{font:400 14px/1.25 var(--body);color:#5b594c}
+#app .sf-command-row span:not(.dry-warning){font:400 14px/1.25 var(--body);color:#5b594c}
 .sf-locate svg{width:19px}
 #app .sf-deselect{display:block;width:100%;font:600 15px var(--body);color:#83401f;margin-top:9px;text-align:left}
 .sf-dispatch input,.sf-dispatch select{color:#342f26;font:500 16px var(--body);border:1px solid #b8ac92;padding:8px 10px;background:#fffaf0;border-radius:4px;min-width:0}
