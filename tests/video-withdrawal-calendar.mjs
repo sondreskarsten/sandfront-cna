@@ -137,7 +137,7 @@ test('F79 | GT72.2 retains 4 NZ in Alexandria while the rest of 2 NZ leaves',t=>
   for(const key of leaving)assert.ok(out.withdrawn[key])
   for(const key of staying){
     assert.equal(out.pieces[key].location.hex,'E3613')
-    assert.equal(out.pieces[key].attached_to,key===brigade?null:brigade)
+    assert.equal(out.pieces[key].attached_to,key===brigade?undefined:brigade)
     assert.ok(!out.withdrawn[key])
   }
   roundTrip(g)
