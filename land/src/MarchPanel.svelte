@@ -3,7 +3,7 @@
   // hexes free of cost (28.12), and in phase H by marching (28.13). Arm a
   // hex's march, click the path hex by hex on the map, then send; the
   // engine judges the path.
-  import { escortPlan, marchable, placeable } from "./prisoners";
+  import { checkPrisonerOrder, escortPlan, marchable, placeable, type PrisonerPreview } from "./prisoners";
   import type { HexId, View } from "./types";
 
   export interface March {
@@ -15,12 +15,14 @@
   let {
     view,
     march = null,
+    preview,
     onarm,
     onsend,
     oncancel,
   }: {
     view: View;
     march?: March | null;
+    preview?: PrisonerPreview;
     onarm: (m: March) => void;
     onsend: () => void;
     oncancel: () => void;
@@ -29,22 +31,36 @@
   const groups = $derived(marchable(view));
   const fresh = $derived(placeable(view).length > 0);
   let counts: Record<HexId, number> = $state({});
+  // The path can stay armed while a guard order changes the position.
+  // Recheck it against each new view before allowing it to be sent.
+  let refusal = $state<string | null>();
+  $effect(() => {
+    refusal = undefined;
+    if (!preview || !view.to_act || !march?.path.length) return;
+    return checkPrisonerOrder(preview, view.to_act, { "march-prisoners": march }, r => refusal = r);
+  });
 </script>
 
 {#snippet escort(hex: HexId, points: number)}
   {@const plan = fresh ? null : escortPlan(view, hex, points)}
   {#if plan}
-    <div class="escort" data-testid="escort-plan" aria-live="polite">
-      <strong>{plan.needed} guard{plan.needed === 1 ? "" : "s"} needed · {plan.available} here</strong>
-      {#if plan.available < plan.needed}
-        <p>Detail {plan.needed - plan.available} more at {hex} or send fewer prisoners.</p>
-      {:else if plan.exposed}
-        <p class="risk">{plan.exposed} left unguarded at {hex}. Leave a guard at camp. Never abandon prisoners without water (§28.24).</p>
-      {:else if plan.remaining}
-        <p>{plan.remaining} stay under guard at {hex}.</p>
+    <div class="escort" data-testid="escort-plan" aria-live="polite" aria-atomic="true">
+      {#if plan.atCamp === null}
+        <p class="risk">March needs {plan.needed} guard{plan.needed === 1 ? "" : "s"}. Only {plan.available} here.</p>
+        <p>Detail {plan.needed - plan.available} more at {hex}{#if plan.available} or send fewer prisoners{/if}. All {points + plan.remaining} remain until then.</p>
+      {:else}
+        <div class="division">
+          <strong data-testid="escort-march">{points} marching · {plan.needed} guard{plan.needed === 1 ? "" : "s"}</strong>
+          <strong data-testid="escort-camp">{plan.remaining} remaining · {plan.atCamp} guard{plan.atCamp === 1 ? "" : "s"}</strong>
+        </div>
+        {#if plan.exposed}
+          <p class="risk">{plan.exposed} left unguarded at {hex}. Detail 1 more guard{plan.available > 1 ? " or march at most " + (plan.available - 1) * 5 : ""}. Keep water available (§28.24).</p>
+        {:else if plan.remaining}
+          <p>{plan.remaining} stay under guard at {hex}.</p>
+        {/if}
       {/if}
       {#if view.combined}
-        <p>Stores here · {plan.campStores} per stage for prisoners, {plan.guardStores} per turn for guards.</p>
+        <p>Stores before the march · {plan.campStores} per stage for prisoners, {plan.guardStores} per turn for guards.</p>
       {/if}
     </div>
   {/if}
@@ -58,15 +74,29 @@
         Marching {march.points} from {march.from}{#if march.path.length > 0}: {march.path.join(" → ")}{:else}: click the hexes of the path, {fresh ? "three at most, free of cost" : "8 CP as foot infantry"}{/if}.
       </p>
       {@render escort(march.from, march.points)}
-      <button type="button" data-testid="march-send" disabled={march.path.length === 0} onclick={onsend}>{fresh ? "Place" : "March"}</button>
-      <button type="button" onclick={oncancel}>Cancel</button>
+      {@const short = !fresh && escortPlan(view, march.from, march.points)?.atCamp === null}
+      {#if refusal && !short}
+        <p class="risk" data-testid="march-refused" role="status">{refusal}</p>
+      {/if}
+      <div class="actions">
+        <button type="button" data-testid="march-send" disabled={short || refusal !== null} onclick={onsend}>{fresh ? "Place" : "March"}</button>
+        <button type="button" onclick={oncancel}>Cancel</button>
+      </div>
     {:else}
       <ul>
         {#each groups as g (g.hex)}
+          {@const points = counts[g.hex] ?? g.points}
+          {@const valid = Number.isInteger(points) && points >= 1 && points <= g.points}
           <li>
-            <label>{g.hex}: <input type="number" min="1" max={g.points} value={counts[g.hex] ?? g.points} oninput={(e) => (counts[g.hex] = Number((e.target as HTMLInputElement).value))} aria-label="Points to march from {g.hex}" /> of {g.points}</label>
-            <button type="button" data-testid="march-arm" onclick={() => onarm({ from: g.hex, points: counts[g.hex] ?? g.points, path: [] })}>{fresh ? "Place…" : "March…"}</button>
-            {@render escort(g.hex, counts[g.hex] ?? g.points)}
+            <div class="controls">
+              <label>{g.hex} <input type="number" min="1" max={g.points} value={points} oninput={(e) => (counts[g.hex] = Number((e.target as HTMLInputElement).value))} aria-label="Points to march from {g.hex}" /> of {g.points}</label>
+              <button type="button" data-testid="march-arm" disabled={!valid || (!fresh && escortPlan(view, g.hex, points)?.atCamp === null)} onclick={() => onarm({ from: g.hex, points, path: [] })}>{fresh ? "Place…" : "March…"}</button>
+            </div>
+            {#if valid}
+              {@render escort(g.hex, points)}
+            {:else}
+              <p class="risk" role="status">Choose a whole number from 1 to {g.points}.</p>
+            {/if}
           </li>
         {/each}
       </ul>
@@ -80,7 +110,21 @@
     margin: 0.4rem 0;
     padding-left: 0.5rem;
   }
-  .risk { font-weight: 600; }
+  .division {
+    display: grid;
+    gap: 2px;
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 4px;
+  }
+  .division strong:first-child { color: #493462; }
+  .risk { color: #832f16; font-weight: 600; }
+  .controls, .actions, label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .controls { justify-content: space-between; }
   .panel {
     font: 14px/1.35 system-ui, sans-serif;
     color: #1b1b1b;
@@ -96,6 +140,10 @@
   }
   p {
     margin: 0 0 0.3rem;
+  }
+  /* The desktop manual sets a 32px minimum on its other commands. */
+  button, :global(#app .side .sf-manual) .panel button {
+    min-height: 44px;
   }
   button {
     font: inherit;
@@ -117,5 +165,8 @@
   }
   input {
     width: 3.5rem;
+    min-height: 44px;
+    box-sizing: border-box;
+    font: inherit;
   }
 </style>

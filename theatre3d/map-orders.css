@@ -1,3 +1,8 @@
+/* Keep the report readable while competing orders are unavailable. */
+#app aside.side[inert] :is(button,select,input){opacity:.55}
+#app aside.side[inert] [data-testid=support-preview]{font-weight:600}
+/* Keep the labels above route tint and station outlines, below controls. */
+#app .board.sf3-active.sf3-planning .sf3-tags{z-index:1}
 /* Share space with the selected formation. Restore its card on cancel. */
 #app .sf3-orders{font:500 14px/1.32 Plex,sans-serif;color:#fff5dc}
 #app .sf3-orders[hidden],#app .sf3-orders [hidden],

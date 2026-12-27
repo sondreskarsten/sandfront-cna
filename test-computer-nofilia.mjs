@@ -5,51 +5,143 @@ import {Game,LandOrders} from './land-runtime.mjs'
 const hex='A2703'
 const read=g=>JSON.parse(g.view())
 const apply=(g,v,order)=>JSON.parse(g.apply(v.to_act,JSON.stringify(order)))
-const order=(g,v)=>LandOrders.candidates(g,v)[0].order.campaign
+const choices=(g,v)=>LandOrders.candidates(g,v).map(x=>x.order.campaign)
+const order=(g,v)=>choices(g,v)[0]
 
 const job=id=>({id,priority:-1,title:id})
+// Place the road outside the ordinary twelve choices. This distinguishes
+// a deliberate manual suggestion from a road that happens to be visible.
+const crowded=Array.from({length:14},(_,i)=>job('local'+i+'-order'))
 function advise({side='axis',scenario='campaign-game',short=1,stores=0,fuel=0,water=1,kind='combat',
-  phase='convoy',truck=0,turn=30,stage=1,journeys={side:'axis',list:[]},commands=[job('road-T1-fuel'),job('road-T1-stores')]}={}){
+  phase='convoy',truck=0,turn=30,stage=1,journeys={side:'axis',list:[]},commands=[job('road-T1-fuel'),job('road-T1-stores')],markers=[]}={}){
   const v={scenario,to_act:side,clock:{game_turn:turn,stage},
-    support:{phase,title:'Transport',lines:[],commands},
+    support:{phase,title:'Transport',lines:[],commands:[...crowded,...commands]},
     pieces:{p:{id:'p',side,kind,location:{hex},toe:2}},
-    field:{markers:[{hex,water,stores,fuel,truck}],units:{p:{short}}}}
-  return order({journeys:()=>journeys},v)
+    field:{markers:[{hex,water,stores,fuel,truck},...markers],units:{p:{short}}}}
+  const before=structuredClone(v.support.commands)
+  const list=choices({journeys:()=>journeys},v)
+  assert.deepEqual(v.support.commands,before)
+  assert.equal(list.length,12)
+  assert.equal(new Set(list).size,12)
+  return list
 }
 
-test('Nofilia | wait for the right shipment, preserve earlier orders and allow a later issue',()=>{
-  assert.equal(advise(),'road-T1-stores')
-  assert.equal(advise({fuel:10}),'road-T1-stores')
-  assert.equal(advise({short:0,stores:4}),'road-T1-fuel')
-  assert.equal(advise({short:0,stores:4,commands:[{...job('road-T1-fuel'),priority:-2}]}),'end')
+test('Nofilia | only an eligible manual job follows Finish in a crowded menu',()=>{
+  const manual=(opts,id)=>assert.deepEqual(advise(opts),['end',id,...crowded.slice(0,10).map(x=>x.id)])
+  const ordinary=opts=>assert.deepEqual(advise(opts),['end',...crowded.slice(0,11).map(x=>x.id)],JSON.stringify(opts))
+  manual({},'road-T1-stores')
+  manual({fuel:10},'road-T1-stores')
+  manual({turn:110,stage:1},'road-T1-stores')
+  manual({short:0,stores:4},'road-T1-fuel')
+  ordinary({short:0,stores:4,commands:[{...job('road-T1-fuel'),priority:-2}]})
   const build={phase:'logistics',commands:[job('depot-A2703')],stores:50,truck:9}
-  assert.equal(advise(build),'depot-A2703')
+  manual(build,'depot-A2703')
   for(const change of [{water:0},{truck:0},{stores:9},{side:'cw'},{commands:[job('depot-A2109')]}])
-    assert.equal(advise({...build,...change}),'end')
-  assert.equal(advise({commands:[{...job('auto-convoy'),priority:20},job('road-T1-stores')]}),'auto-convoy')
+    ordinary({...build,...change})
   const transit={side:'axis',list:[{kind:'trucks',to:hex}]}
   for(const opts of [
     {journeys:transit},{journeys:null},{journeys:{side:'cw',list:[]}},
     {kind:'hq'},{short:0},{side:'cw'},{scenario:'operation-crusader'},
     {water:0},{stores:3},{stores:4,fuel:1},{commands:[job('road-T1-fuel')]},
     {turn:110,stage:2},{turn:111,stage:3}
-  ]) assert.equal(advise(opts),'end',JSON.stringify(opts))
+  ]) ordinary(opts)
 })
+
+test('Nofilia | emergency water, routine dispatch and empty truck returns keep precedence',()=>{
+  const road=job('road-T1-stores'),batch={...job('auto-convoy'),priority:20}
+  const water={...job('run-T3-C3925-water'),priority:15}
+  const empty={...job('empty-T4-C4021'),hex:'C4020'}
+  const markers=[{hex:'C4020',truck:3},{hex:'C4021',stores:4,water:10,fuel:10}]
+  for(const [commands,expected] of [
+    [[batch,road],[batch.id,'end']],
+    [[batch,road,water],[water.id,batch.id,'end']],
+    [[empty,road],[empty.id,'end']]
+  ]){
+    const list=advise({commands,markers})
+    assert.deepEqual(list.slice(0,expected.length),expected)
+    assert.ok(!list.includes(road.id))
+  }
+})
+
+test('Nofilia | a rebuild at an empty site waits when the casualty was already dry',()=>{
+  const lost='unit:it:17th-engineer-bn',fresh='unit:it:201st-bersaglieri-mitrg-coy'
+  const offer=id=>({id:'rebuild-53-'+id,hex,priority:2,title:id})
+  const first=offer(lost),second=offer(fresh)
+  const advice=({commands=[first],water=0,stores=0,dry=2,carried=0,side='axis',
+    scenario='campaign-game',phase='replacement',markers=[{hex,water,stores,fuel:228}]}={},warned=[first.id])=>{
+    const view={to_act:side,scenario,clock:{game_turn:30,stage:3},
+      support:{phase,title:'Replacements',lines:[],commands},
+      field:{markers,units:{
+        [lost]:{dry,water:carried},[fresh]:{dry:0,water:0}}}}
+    const result=LandOrders.candidates({},view)
+    assert.deepEqual(commands.filter(x=>LandOrders.rebuildWarning(view,x)).map(x=>x.id),warned)
+    assert.deepEqual(result.filter(x=>x.description.includes('Already dry · No water or stores here'))
+      .map(x=>x.order.campaign),warned)
+    return result.map(x=>x.order.campaign)
+  }
+  assert.deepEqual(advice(),['end',first.id])
+  for(const markers of [[],[{hex:'C4807',water:8}],[{hex,air:1}],[{hex,truck:1}]])
+    assert.deepEqual(advice({markers}),['end',first.id])
+  assert.equal(advice({markers:null},[])[0],first.id)
+  assert.deepEqual(advice({commands:[first,second]}),[second.id,'end',first.id])
+  assert.equal(first.priority,2)
+  for(const change of [
+    {water:1},{stores:6},{carried:1},{dry:0},{dry:1},{side:'cw'},
+    {scenario:'operation-crusader'},{phase:'drafts'},{commands:[{...first,hex:'C4807'}]}
+  ])assert.equal(advice(change,[])[0],first.id,JSON.stringify(change))
+  const assign={...first,id:'assign-53'}
+  assert.equal(advice({commands:[first,assign]})[0],assign.id)
+})
+
+function advance(g,phase){
+  for(let i=0;i<95;i++){
+    const v=read(g)
+    if(v.support?.phase===phase && v.to_act==='axis')return
+    if(apply(g,v,v.support?{campaign:'end'}:'pass').ok)continue
+    const options=LandOrders.candidates(g,v)
+    const next=options.find(x=>['back','hold','decline','end','pass'].includes(x.id))??options[0]
+    assert.ok(apply(g,v,next.order).ok,next.id)
+  }
+  assert.fail('Expected Axis '+phase)
+}
 
 function opening(phase){
   const g=Game.combinedGame('campaign-game',7n)
   try{
     LandOrders.deploy(g)
-    for(let i=0;i<95;i++){
-      const v=read(g)
-      if(v.support?.phase===phase && v.to_act==='axis')return JSON.parse(g.save())
-      if(apply(g,v,v.support?{campaign:'end'}:'pass').ok)continue
-      const options=LandOrders.candidates(g,v)
-      const next=options.find(x=>['back','hold','decline','end','pass'].includes(x.id))??options[0]
-      assert.ok(apply(g,v,next.order).ok,next.id)
-    }
-    assert.fail('Expected Axis '+phase)
+    advance(g,phase)
+    return JSON.parse(g.save())
   }finally{g.free()}
+}
+
+function finishLocal(g){
+  for(let n=0;n<24;n++){
+    const v=read(g), choice=order(g,v)
+    if(choice==='end')return n
+    assert.ok(!choice.startsWith('road-'),choice)
+    assert.ok(apply(g,v,{campaign:choice}).ok,choice)
+  }
+  assert.fail('Expected local dispatch to finish')
+}
+
+function manual(g,id){
+  const v=read(g),before=structuredClone(v.support.commands)
+  const list=choices(g,v)
+  assert.deepEqual(list.slice(0,2),['end',id])
+  assert.equal(list.filter(x=>x===id).length,1)
+  assert.deepEqual(v.support.commands,before)
+  assert.equal(before.find(c=>c.id===id)?.priority,-1)
+  const saved=Game.load(g.save())
+  try{
+    const restored=read(saved)
+    assert.deepEqual(choices(saved,restored),list)
+    assert.ok(apply(saved,restored,{campaign:'end'}).ok)
+    const axis=saved.state.logistics.axis
+    assert.ok(!axis.trucks.some(x=>x.transit?.to===hex))
+    if(id==='depot-A2703')assert.ok(axis.loose[hex])
+    else assert.deepEqual(axis.dumps.Tripoli,g.state.logistics.axis.dumps.Tripoli)
+  }finally{saved.free()}
+  assert.ok(apply(g,v,{campaign:list[1]}).ok)
 }
 
 test('Nofilia | build a legal dump before using the depot for fuel',t=>{
@@ -61,13 +153,10 @@ test('Nofilia | build a legal dump before using the depot for fuel',t=>{
   army.loose={...army.loose,[hex]:true}
   const g=Game.load(JSON.stringify(snapshot))
   t.after(()=>g.free())
-  const act=expected=>{
-    const v=read(g)
-    assert.equal(order(g,v),expected)
-    assert.ok(apply(g,v,{campaign:expected}).ok)
-  }
-  act('auto-logistics')
-  act('depot-A2703')
+  const initial=read(g)
+  assert.equal(order(g,initial),'auto-logistics')
+  assert.ok(apply(g,initial,{campaign:'auto-logistics'}).ok)
+  manual(g,'depot-A2703')
   assert.equal(g.state.logistics.axis.dumps[hex].stores,40)
   assert.ok(!g.state.logistics.axis.loose?.[hex])
   assert.equal(read(g).pieces[id].cp_spent,3)
@@ -76,6 +165,27 @@ test('Nofilia | build a legal dump before using the depot for fuel',t=>{
   t.after(()=>resumed.free())
   assert.ok(!resumed.state.logistics.axis.loose?.[hex])
   assert.ok(!read(resumed).support.commands.some(x=>x.id==='depot-A2703'))
+  advance(resumed,'convoy')
+  finishLocal(resumed)
+  const quote=read(resumed).support.commands.find(c=>c.id.startsWith('road-') && c.id.endsWith('-fuel'))
+  assert.ok(quote)
+  const fuel=resumed.state.logistics.axis.dumps.Tripoli.fuel
+  manual(resumed,quote.id)
+  const trucks=resumed.state.logistics.axis.trucks.filter(x=>x.transit?.to===hex)
+  assert.equal(trucks.length,1)
+  assert.ok(trucks[0].cargo.fuel>0)
+  assert.ok(resumed.state.logistics.axis.dumps.Tripoli.fuel<fuel)
+  assert.equal(resumed.state.logistics.axis.dumps[hex].fuel,0)
+  assert.equal(order(resumed,read(resumed)),'end')
+  const cargo=trucks[0].cargo.fuel
+  const L=globalThis.SandLogistics
+  L.finish(resumed.ctx())
+  for(const stage of [2,3]){
+    const c=resumed.ctx({side:'axis',phase:'convoy',stage})
+    L.begin(c)
+    assert.equal(resumed.state.logistics.axis.dumps[hex].fuel,stage===2?0:cargo)
+    L.finish(c)
+  }
 })
 
 test('Nofilia | load a real stores convoy only after the local quartermaster, then wait through reload',t=>{
@@ -91,19 +201,11 @@ test('Nofilia | load a real stores convoy only after the local quartermaster, th
   army.dumps.Tripoli.stores=150
   const g=Game.load(JSON.stringify(snapshot))
   t.after(()=>g.free())
-  let local=0
-  for(;local<24;local++){
-    const v=read(g), choice=order(g,v)
-    if(choice.startsWith('road-'))break
-    assert.notEqual(choice,'end')
-    assert.ok(apply(g,v,{campaign:choice}).ok,choice)
-  }
+  const local=finishLocal(g)
   assert.ok(local>0 && local<24,'local relief takes precedence')
-  const v=read(g)
-  assert.equal(order(g,v),'road-T26-stores')
   const from=g.state.logistics.axis.dumps.Tripoli
   const fuel=from.fuel
-  assert.ok(apply(g,v,{campaign:order(g,v)}).ok)
+  manual(g,'road-T26-stores')
   const after=g.state.logistics.axis
   assert.equal(after.dumps.Tripoli.stores,0)
   // The unit starts with 200 fuel aboard and reserves 400 for two stages.
@@ -153,7 +255,7 @@ if(process.argv[2]==='--compare')test('Nofilia | isolated six-stage archive comp
     const units=Object.values(raw.pieces).filter(p=>p.side==='axis'&&p.kind==='combat'&&p.location.hex===hex)
     for(const staff of [previous,LandOrders]){
       const g=Game.load(JSON.stringify(raw))
-      const road=[],history=[]
+      const road=[],afterFinish=[],history=[]
       try{
         assert.equal(read(g).to_act,'axis')
         for(let i=0;i<6;i++){
@@ -170,8 +272,15 @@ if(process.argv[2]==='--compare')test('Nofilia | isolated six-stage archive comp
               const v=read(g)
               v.clock={...v.clock,game_turn:turn,stage}
               v.support={phase,commands:L.options(c),lines:[],title:phase}
-              const id=staff.candidates(g,v)[0].order.campaign
-              if(id==='end')break
+              const [first,second]=staff.candidates(g,v)
+              const id=first.order.campaign
+              if(id==='end'){
+                // Report what a player can choose next without dispatching it.
+                const manual=second?.order.campaign
+                if(manual==='depot-A2703'||/^road-.*-(stores|fuel)$/.test(manual))
+                  afterFinish.push([i,manual])
+                break
+              }
               if(id.startsWith('road-')||id==='depot-A2703')road.push([i,id])
               L.act(c,id)
             }
@@ -182,7 +291,7 @@ if(process.argv[2]==='--compare')test('Nofilia | isolated six-stage archive comp
           const offers=P.options(context('drafts')).filter(x=>x.priority>0 && x.hex===hex)
           history.push({short,drafts:offers.length,...stock.dumps[hex]})
         }
-        console.log(JSON.stringify({index,game_turn,stage,terminal,prior:staff===previous,road,history}))
+        console.log(JSON.stringify({index,game_turn,stage,terminal,prior:staff===previous,road,afterFinish,history}))
       }finally{g.free()}
     }
   }

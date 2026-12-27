@@ -171,7 +171,9 @@ export function mapOrders(board,svg,refresh){
       marks.classList.toggle('focused',!!row?.trip||nearby.size>0)
     }
     price.remove()
-    offer.pin(row?.route?.hex??null)
+    // A single referenced base can be inspected without committing the
+    // order. Trips with two endpoints keep the player's selected site.
+    offer.pin(row?.sites.length===1?row.sites[0]:null)
     // Reflow map captions around a new endpoint, never on hover.
     if(previous!==destination)refresh()
   }
@@ -212,9 +214,9 @@ export function mapOrders(board,svg,refresh){
         compare.hidden=false
         const route=alternate.route
         const saving=row?row.route.cp-route.cp:0
-        const reason=alternate!==low?'Back to':row&&caution(row.route)&&saving<=0?'No listed warning':'Low cost'
-        compare.textContent=reason+' · '+alternate.id+' · '+route.cp+' CP'+
-          (saving>0?' · save '+saving+' CP':'')
+        const verb=alternate!==low?'Back to ':row?'Compare ':'Preview '
+        const benefit=saving>0?'save '+saving+' CP':alternate===low?'no listed warning':''
+        compare.textContent=verb+alternate.id+' · '+route.cp+' CP'+(benefit?' · '+benefit:'')
         compare.title=alternate===low?'Lowest CP among routes without a listed warning':'Preview the previous destination again'
       }
     }
@@ -251,6 +253,7 @@ export function mapOrders(board,svg,refresh){
       const why=await offer.check(row.id)
       if(draft!==ticket)return
       if(why){warning.textContent=why;confirm.textContent='Unavailable';return}
+      if(row.warning)warning.textContent=row.warning
       confirm.textContent=row.trip?'Dispatch trucks':offer.move?'Confirm '+verb(offer.move).toLowerCase():
         row.section==='First line'&&/^attach-T\d+/.test(row.id)?'Assign trucks':'Confirm order'
       confirm.disabled=false
@@ -334,6 +337,7 @@ export function mapOrders(board,svg,refresh){
   }
   function setOpen(open){
     active=open
+    offer?.planning(open)
     board.classList.toggle('sf3-planning',open)
     start.hidden=open
     start.setAttribute('aria-expanded',String(open))

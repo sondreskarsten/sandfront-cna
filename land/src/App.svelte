@@ -112,6 +112,18 @@
     }
     return ''
   }
+  // Use the same replacement recommendation as the computer commander.
+  // The full list stays available for manual orders, including a risky rebuild.
+  const staffOrder=$derived.by(()=>{
+    const phase=view?.support
+    if(!phase)return
+    if(phase.phase==='replacement' && engine instanceof LocalEngine && view){
+      const order=window.LandOrders.candidates(engine.game,view)[0]?.order
+      if(order && typeof order==='object' && 'campaign' in order)
+        return phase.commands.find(c=>c.id===order.campaign)
+    }
+    return phase.commands[0]
+  })
   let advice=$state.raw<Candidate[]|null>(null)
   function suggest(){
     if(advice){advice=null;return}
@@ -122,10 +134,11 @@
   }
   let report=$state.raw<Situation|null>(null)
   function fieldReport(){
-    if(!(engine instanceof LocalEngine)||!view?.field||busy)return
+    if(curtain||planning||!(engine instanceof LocalEngine)||!view?.field||busy)return
     report=engine.game.situation?.() ?? null
   }
   function commanders(){
+    if(curtain||planning)return
     if(chapter>=0)return
     paused=true;editing=true;version++;busy=false;input='';prompt='';problem='';advice=null;
     commandDialog.showModal();
@@ -498,11 +511,20 @@
    * Every order goes to the engine as the side it is waiting on; the UI
    * never picks one. On `ok` the events go to the log and the view is
    * replaced whole; on `illegal` nothing changes but the toast and a red
-   * log line. Orders go one at a time: each is sent once the one before
-   * it has been answered and its view taken, as the side then to act.
+   * log line. Orders go one at a time. A pending click belongs to the
+   * game and commander that issued it, even with the board uncovered.
    */
   function send(order: Order, current?: () => boolean): Promise<boolean> {
-    const run = orders.then(() => current && !current() ? false : sendNow(order));
+    // Recheck at dispatch. A previous click may hand over the keyboard
+    // before this queued command runs. Only a live map confirmation has
+    // a current-offer check while a draft is open.
+    const session = engine, actor = view?.to_act;
+    if (curtain || (planning && !current)) return Promise.resolve(false);
+    const run = orders.then(() => {
+      if (curtain || session !== engine || actor !== view?.to_act) return false;
+      if (current ? !current() : planning) return false;
+      return sendNow(order);
+    });
     orders = run.catch(() => false);
     return run;
   }
@@ -547,6 +569,8 @@
       return p ? label(p).long : unknownName(id);
     };
     if (engine !== e) return false;
+    // The inspected route belongs to one commander's convoy window.
+    if (next.to_act !== before.to_act || next.support?.key !== 'convoys') lane = null;
     view = next;
     // Online, the stream logs every order, this seat's own included.
     if (!(e instanceof NetworkEngine)) {
@@ -564,6 +588,10 @@
     if (curtain) {
       if(!privacy||seats[before.to_act!]=='bot'||seats[before.to_act!]=='model'||(view.to_act&&seats[view.to_act]!=='human'))curtain=null;
       picked = null;
+      if (curtain) {
+        report = null;
+        if (commandDialog.open) commandDialog.close();
+      }
       // An armed set-up tool is the last side's, not the next one's.
       workItem = null;
       motorArmed = false;
@@ -607,7 +635,13 @@
   // Offer only the active local player's current choices. Discard a draft
   // whenever the view, checked units, payer or other path settings change.
   let pickTarget: ((hex: HexId) => boolean) | undefined;
+  let planning = $state(false);
   let pinned: HexId | null = $state(null);
+  const previewOrder = $derived(myTurn && !curtain && !view?.support && chapter < 0
+    ? engine?.preview.bind(engine) : undefined);
+  // Inspect a base while drafting a support order. Keep the selection
+  // that opened the map intact so cancellation restores both panels.
+  const panelHex = $derived(view?.support && pinned ? pinned : hex);
   let locating = false;
   // Index only the current commander's own on-map shortages. A zero load
   // alone does not imply a shortage. Reuse this projection across clicks.
@@ -649,14 +683,18 @@
     const current = () => live && v === view && engine === e;
     const campaign = (id: string) => v.support?.commands.some(c => c.id === id);
     const route = (id: string) => move?.targets.find(r => r.hex === id);
+    const support = v.support?.phase === 'replacement'
+      ? {...v.support, commands:v.support.commands.map(c=>({...c, warning:window.LandOrders.rebuildWarning(v,c)}))}
+      : v.support;
     pickTarget = publish({
-      side: sideName(actor), hex, support: v.support, move, supply: supplyReport,
+      side: sideName(actor), hex, support, move, supply: supplyReport,
       locate(h, offset) {
         if (!current()) return;
         locating = true;
         try { map?.goTo(h, offset); } finally { locating = false; }
         if (offset) return () => map?.closeFrame();
       },
+      planning(open) { if (current()) planning = open; },
       pin(h) { if (current()) pinned = h; },
       async check(id) {
         const target = route(id);
@@ -675,6 +713,7 @@
     return () => {
       live = false;
       pickTarget = undefined;
+      planning = false;
       pinned = null;
       publish(null);
     };
@@ -806,7 +845,7 @@
   }
 
   function onkey(e: KeyboardEvent) {
-    if(editing||document.querySelector('dialog[open]')||curtain||deploying)return;
+    if(editing||document.querySelector('dialog[open]')||curtain||planning||deploying)return;
     if(e.key==='?'){manual();return}
     if ((e.target as HTMLElement | null)?.tagName === "INPUT") return;
     if (e.key === "Enter" && custom.length > 0) {
@@ -832,6 +871,7 @@
     version++;busy=false;problem='';message='';advice=null;
     engine = e;
     view = first;
+    lane = null;
     hex = null;
     picked = null;
     workItem = null;
@@ -983,7 +1023,10 @@
 
 <svelte:window onkeydown={onkey} />
 
-<div class="app">
+{#if curtain}
+  <Curtain side={curtain} ondismiss={() => (curtain = null)} />
+{/if}
+<div class="app" inert={!!curtain}>
   {#if deploying}<div class="sf-loading" role="status"><b>Deploying both armies…</b><p>Checking placements against the scenario.</p></div>{/if}
   <dialog class="sf-commanders" bind:this={commandDialog} onclose={()=>{editing=false}}>
     <div class="sf-cap"><h2>Commanders</h2><button aria-label="Close" onclick={()=>commandDialog.close()}>×</button></div>
@@ -1016,9 +1059,7 @@
       <button class="sf-ochre" data-testid="run" onclick={resume}>Return to map →</button>
     </div>
   </dialog>
-  {#if curtain}
-    <Curtain side={curtain} ondismiss={() => (curtain = null)} />
-  {/if}
+
   {#if illegal}
     {#key refusals}
       <Toast text={illegal} ondone={() => (illegal = null)} />
@@ -1031,7 +1072,7 @@
     {#if report}
       <FieldBook {report} close={()=>report=null} locate={h=>{if(view?.support)hex=h;else select(h);map?.goTo(h)}}/>
     {/if}
-    <TopBar studying={chapter>=0} {view} hex={hover||hex} title={LocalEngine.scenarioName(view.scenario)} oncommand={commanders} />
+    <TopBar {planning} studying={chapter>=0} {view} hex={hover||hex} title={LocalEngine.scenarioName(view.scenario)} oncommand={commanders} />
     <div class="body">
       <main class="board" bind:clientWidth={boardWidth} inert={deploying || busy || (automatic&&!paused)}>
         <Map game={view} onfront={()=>{if(view?.support)hex=null}} scenario={view.scenario} bind:this={map} {onhex} onhover={(h) => (hover = h)} ongoto={(h) => { if (!locating) hex = h; }}>
@@ -1057,10 +1098,10 @@
           {/snippet}
         </Map>
         {#if visibleLanes && boardWidth>=820}
-          <LaneStrip lanes={visibleLanes}/>
+          <LaneStrip lanes={visibleLanes} inspected={laneShown?.lane}/>
         {/if}
       </main>
-      <aside class="side" class:combined={!!view.combined}>
+      <aside class="side" inert={planning} class:combined={!!view.combined}>
         <div class="panels" bind:this={ordersPanel}>
           {#if chapter>=0}
             <section class="sf-guide sf-tour">
@@ -1108,7 +1149,7 @@
                 {#if (!automatic||paused)&&!deploying&&!view.support}
                   <button aria-expanded={advice!==null} disabled={busy} data-testid="suggest" onclick={suggest}>{advice?'Hide orders ↑':'Suggest orders ↓'}</button>
                 {/if}
-                {#if view.support&&(!automatic||paused)&&(hex||(view.support.commands[0]?.priority??0)>0)}
+                {#if view.support&&(!automatic||paused)&&(hex||(staffOrder?.priority??0)>0)}
                   <button disabled={busy||deploying} data-testid="support-end" onclick={()=>send({campaign:'end'})}>Finish phase →</button>
                 {/if}
                 {#if view.field&&(!automatic||paused)}
@@ -1131,28 +1172,28 @@
                 </div>
               {/if}
               {#if view.support&&(!automatic||paused)&&!hex}
-                {@const best=view.support.commands[0]}
-                {@const proceed=(best?.priority??0)>0}
+                {@const best=(staffOrder?.priority??0)>0 ? staffOrder : undefined}
                 <button class="sf-ochre" disabled={busy||deploying} data-testid="staff-pick"
-                  onclick={()=>issueCampaign(proceed?best.id:'end')}>{proceed?best.title:'End '+view.support.title.toLowerCase()} →</button>
+                  onclick={()=>issueCampaign(best?.id??'end')}>{best?best.title:'End '+view.support.title.toLowerCase()} →</button>
               {/if}
               {#if message&&!advice}<p class="sf-result">{message}</p>{/if}
               {#if problem}<p role="alert">{problem}</p>{/if}
             </section>
           {/if}
           {#if visibleLanes && boardWidth<820}
-            <LaneStrip lanes={visibleLanes} docked/>
+            <LaneStrip lanes={visibleLanes} inspected={laneShown?.lane} docked/>
           {/if}
           {#if view.support}
             <div inert={deploying||busy||(automatic&&!paused)}>
               {#key view.support.phase+view.to_act}
-                <SupportPanel phase={view.support} {hex} field={view.field}
+                <SupportPanel phase={view.support} hex={panelHex} preview={!!pinned} field={view.field}
+                  warning={item=>view ? window.LandOrders.rebuildWarning(view,item) : ''}
                   execute={issueCampaign} locate={h=>{hex=h;if(h)map?.goTo(h)}}/>
               {/key}
             </div>
           {/if}
           {#if distances.length}
-            <LaneReach lanes={distances} {hex} bind:lane/>
+            <LaneReach lanes={distances} hex={panelHex} bind:lane/>
           {/if}
           {#if view.raids?.length&&(!automatic||paused)}
             <section class="sf-dispatch" data-testid="raids">
@@ -1226,7 +1267,7 @@
           {#if myTurn}
           <div class="sf-manual" inert={deploying||busy||(automatic&&!paused)}>
           <PhaseControls {view} {ticked} {hex} {flying} onfly={(p) => (flying = p)} onorder={(o) => send(o)} />
-          <MarchPanel
+          <MarchPanel preview={previewOrder}
             {view}
             {march}
             onarm={(m) => (march = m)}
@@ -1298,7 +1339,7 @@
           {/if}
           {/if}
           <div inert={chapter>=0||busy||(automatic&&!paused)||!!view.support}>
-          <StackPanel {view} {hex} {ticked} {ontoggle} takeBack={placedNow} onorder={async (o) => {
+          <StackPanel preview={previewOrder} {view} hex={panelHex} {ticked} {ontoggle} takeBack={placedNow} onorder={async (o) => {
             if ((await send(o)) && typeof o === "object" && "unplace" in o) {
               placedNow = placedNow.filter((id) => id !== o.unplace.piece);
               picked = o.unplace.piece;

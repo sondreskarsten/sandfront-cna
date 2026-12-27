@@ -369,7 +369,7 @@ test('4:28:31 | sandstorm counts ready aircraft in one hex, ignores the delta an
   }
 })
 
-test('4:29:08 | optional §38.39 two-die refit by individual aircraft, arithmetic only',()=>{
+test('4:29:08 | optional §38.39 refit by individual aircraft, all 36 pairs per crew and nation',()=>{
   const limits=table('aircraft-refit').by_plane
   const outcomes=Array.from({length:36},(_,n)=>2+Math.floor(n/6)+n%6)
   const count=(nation,borrowed)=>{
@@ -378,6 +378,46 @@ test('4:29:08 | optional §38.39 two-die refit by individual aircraft, arithmeti
     return outcomes.filter(n=>n+add>=from&&n+add<=to).length
   }
   assert.deepEqual(['cw','de','it'].map(n=>[count(n,false),count(n,true)]),[[26,15],[21,10],[15,6]])
+
+  // Choose the method through the initial air menu. The desk represents
+  // a controlled start one stage earlier than the displayed combat.
+  const opening=desk()
+  opening.stage=2
+  plan(opening,'axis','refit.method')
+  plan(opening,'cw')
+  assert.equal(opening.air.single,true)
+  const saved=JSON.stringify(opening.air)
+  for(const [nation,side,index,model] of [['cw','cw',0,5],['de','axis',0,65],['it','axis',1,45]]){
+    for(const borrowed of [false,true]){
+      let refitted=0
+      for(let first=1;first<=6;first++){
+        const c=desk()
+        c.air=JSON.parse(saved)
+        // As in the previous service test, captured aircraft must borrow
+        // a crew. Their original nationality determines the threshold.
+        const owner=borrowed?(side==='axis'?'cw':'axis'):side
+        const q=c.air[owner].squadrons[borrowed?1:index]
+        if(borrowed)Object.assign(q,{model,make:nation})
+        assert.equal(q.model,model)
+        q.ready-=6
+        const ready=q.ready
+        assert.ok(air.validate(c.air))
+        const dice=Array.from({length:6},(_,n)=>[first,n+1]).flat()
+        c.roll=max=>{
+          assert.equal(max,6)
+          assert.ok(dice.length)
+          return dice.shift()
+        }
+        plan(c,'axis')
+        plan(c,'cw')
+        assert.deepEqual(dice,[])
+        const gain=q.ready-ready
+        assert.equal(gain,Math.min(6,Math.max(0,limits[nation].to-first-(borrowed?2:0))))
+        refitted+=gain
+      }
+      assert.equal(refitted,count(nation,borrowed))
+    }
+  }
 })
 
 test('4:31:45 | a Bf 109E defensive patrol can reach 41 hexes but cannot launch to 42',()=>{

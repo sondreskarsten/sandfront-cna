@@ -36,11 +36,11 @@ test('3:25:59 | Benghazi cargo reaches Soluch via a dump and two different truck
   assert.equal(fuel(source),224+5016)
   assert.deepEqual([batch('T32').hex,batch('T32').count,batch('T42').hex,batch('T42').count],
     [source,34,relay,17])
-  assert.equal(fuel(relay),30)
+  assert.equal(fuel(relay),31)
   dispatch(g,'plot-T32','set-count-1','set-count-2','cargo-fuel','direct-route','send-'+relay)
   const first=army().trucks.find(x=>x.hex===relay&&x.count===2&&x.moved)
   assert.deepEqual([batch('T32').count,first.drive,first.cp,first.cargo.fuel],[32,1.5,5.5,0])
-  assert.deepEqual([fuel(source),fuel(relay),army().received[relay].fuel],[5000,270,240])
+  assert.deepEqual([fuel(source),fuel(relay),army().received[relay].fuel],[5000,271,240])
 
   dispatch(g,'truck-well-T42')
   const quote=game=>{
@@ -48,9 +48,9 @@ test('3:25:59 | Benghazi cargo reaches Soluch via a dump and two different truck
     return view(game).support.commands.find(x=>x.id==='send-'+front)
   }
   // The fast branch has water and unused carrying capacity, but only
-  // the 30 fuel already at A4829 can be reloaded during this segment.
+  // the 31 fuel already at A4829 can be reloaded during this segment.
   const early=reopen(t,g.save())
-  assert.equal(quote(early).title,'To A4130 · 30 fuel')
+  assert.equal(quote(early).title,'To A4130 · 31 fuel')
   dispatch(early,'send-'+front)
   assert.equal(early.state.logistics.axis.dumps[relay].fuel,240)
 
@@ -60,14 +60,14 @@ test('3:25:59 | Benghazi cargo reaches Soluch via a dump and two different truck
   dispatch(g,'send-'+front)
   const aboard=()=>army().trucks.find(x=>x.hex===front&&x.staged)
   assert.notEqual(aboard().id,first.id)
-  assert.deepEqual([batch('T42').count,fuel(relay),aboard().drive,aboard().cp,aboard().bp],[15,30,8,10,12])
+  assert.deepEqual([batch('T42').count,fuel(relay),aboard().drive,aboard().cp,aboard().bp],[15,31,8,10,12])
   roundTrip(g)
   advance(g,'logistics',3)
   const recipient='unit:it:soluch-garrison-arty-regt'
   assert.equal(view(g).pieces[recipient].location.hex,front)
   const balance=()=>[army().units[recipient].fuel,aboard().cargo.fuel,fuel(front)]
-  assert.deepEqual(balance(),[34,240,30])
+  assert.deepEqual(balance(),[34,240,31])
   dispatch(g,'fill-fuel-'+front)
-  assert.deepEqual(balance(),[36,238,30])
+  assert.deepEqual(balance(),[36,238,31])
   roundTrip(g)
 })

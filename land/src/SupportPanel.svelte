@@ -1,9 +1,10 @@
 <script lang="ts">
-  import type {TheatrePhase,FieldReport} from './types'
+  import type {TheatreOrder,TheatrePhase,FieldReport} from './types'
   import {isHex} from './map'
-  let {phase,hex,field,execute,locate}:{
-    phase:TheatrePhase;hex:string|null;field:FieldReport|undefined
+  let {phase,hex,field,execute,locate,warning,preview=false}:{
+    phase:TheatrePhase;hex:string|null;field:FieldReport|undefined;preview?:boolean
     execute:(id:string)=>Promise<boolean>;locate:(hex:string|null)=>void
+    warning:(order:TheatreOrder)=>string
   }=$props()
   let expanded=$state(false)
   let filter=$state(''),section=$state(''),limit=$state(10)
@@ -15,6 +16,14 @@
     const text=[o.hex,o.title,o.detail,o.section].join(' ').toLowerCase()
     return filter.toLowerCase().trim().split(/\s+/).every(part=>text.includes(part))
   }))
+  // The air report lists at most six stations. Its headline covers the
+  // whole air force, including fields outside this short list.
+  function reportLine(line:string){
+    if(phase.key!=='air')return line
+    if(line.startsWith('Ready by field · ') && line.split(' · ').length===7)
+      return line.replace('Ready by field','Ready at top 6 fields')
+    return line.replace(/^1 squadrons set aside/,'1 squadron set aside')
+  }
   function clear(){section='';filter='';limit=10;locate(null)}
   async function pick(id:string){if(await execute(id))clear()}
 </script>
@@ -23,7 +32,7 @@
     <div class="sf-status-title"><small>{phase.key==='air'?'Air command':phase.key==='convoys'?'Naval command':phase.key==='production'?'Replacements':phase.key==='training'?'Training command':phase.key==='works'?'Engineer command':'Quartermaster'}</small>
       <span>{phase.commands.length} {phase.commands.length===1?'option':'options'}</span></div>
     {#each phase.lines.slice(0,expanded?undefined:4) as line}
-      <p>{line}</p>
+      <p>{reportLine(line)}</p>
     {/each}
     {#if phase.lines.length>4}
       <button class="sf-deselect" aria-expanded={expanded} onclick={()=>expanded=!expanded}>
@@ -31,7 +40,14 @@
       </button>
     {/if}
     {#if hex}
-      <button class="sf-deselect" onclick={clear}>{hex} {#if marker?.air} · {marker.air} ready{/if}{#if marker?.dump} · {marker.dump} stock{/if}{#if marker?.truck} · {marker.truck} trucks{/if} ×</button>
+      {#snippet site()}
+        {[hex,marker?.air && marker.air+' ready',marker?.dump && marker.dump+' stock',marker?.truck && marker.truck+' trucks'].filter(Boolean).join(' · ')}
+      {/snippet}
+      {#if preview}
+        <p class="sf-deselect" data-testid="support-preview">Preview · {@render site()}</p>
+      {:else}
+        <button class="sf-deselect" onclick={clear}>{@render site()} ×</button>
+      {/if}
       {#if marker?.dump}
         <p class="sf-stock">{marker.stores||0} stores · {marker.ammo||0} ammo · {marker.fuel||0} fuel · {marker.water||0} water</p>
       {/if}
@@ -48,10 +64,19 @@
     </select>
   {/if}
   {#each options.slice(0,limit) as item (item.id)}
+    {@const risk=phase.phase==='replacement' ? warning(item) : ''}
     <div class="sf-command-row">
       <button class="sf-issue" data-campaign={item.id} onclick={()=>pick(item.id)}>
         <strong>{item.title}</strong>
         {#if item.detail}<span>{item.detail}</span>{/if}
+        {#if risk}
+          <span class="dry-warning" data-testid="dry-rebuild">
+            <svg aria-hidden="true" viewBox="0 0 20 22" width="18" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M10 2C8 6 3 10 3 14a7 7 0 0 0 14 0c0-4-5-8-7-12Z M1 3l18 17"/>
+            </svg>
+            {risk}
+          </span>
+        {/if}
       </button>
       {#if item.hex&&isHex(item.hex)}
         <button class="sf-locate" aria-label={'Locate '+item.hex} title="Show on map" onclick={()=>locate(item.hex!)}>
@@ -69,3 +94,11 @@
     <button class="sf-secondary" onclick={()=>limit+=15}>More orders · {options.length-limit} left ↓</button>
   {/if}
 </section>
+
+<style>
+  .sf-issue .dry-warning {
+    display:flex; align-items:center; gap:6px; margin-top:5px; padding:4px 6px;
+    background:#ffe7bd; color:#632e11; font-weight:600; font-size:15px; line-height:1.25;
+  }
+  .dry-warning svg { flex:none; }
+</style>

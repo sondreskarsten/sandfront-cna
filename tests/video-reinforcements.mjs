@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
+import {Game,LandOrders} from '../land-runtime.mjs'
 import {campaign,issue,reopen,roundTrip,view} from './video-tools.mjs'
 
 const table=name=>JSON.parse(readFileSync(new URL('../vendor/cna/data/tables/'+name+'.json',import.meta.url)))
@@ -74,5 +75,30 @@ test('3:40:05 | all nineteen warships enter at their printed gun and AA strength
       assert.deepEqual(Object.values(v.fleet).reduce(([g,a],s)=>[g+s.guns,a+s.aa],[0,0]),[47,101])
       roundTrip(g)
     }
+  }
+})
+
+test('1:08:47 | opening aircraft totals vary by scenario and side',()=>{
+  // All aircraft on the roster, including off-map and unavailable machines.
+  // The final column counts rated pilots only. An unrated crew is implicit.
+  // The estimate in the walkthrough is not a minimum or a capacity rule.
+  const openings=[
+    ['grazianis-offensive', [36,394,127,28],[19,174,130,24]],
+    ['rommels-arrival',     [31,325,245,30],[11,113,113,11]],
+    ['operation-crusader',  [38,431,281,40],[51,702,530,51]],
+    ['the-last-chance',     [62,747,457,77],[44,807,807,59]],
+    ['the-long-retreat',    [62,747,457,77],[56,925,887,70]]
+  ]
+  for(const [scenario,axis,cw] of openings){
+    const g=Game.combinedGame(scenario,7n)
+    try{
+      LandOrders.deploy(g)
+      for(const [side,expected] of [['axis',axis],['cw',cw]]){
+        const units=g.state.air[side].squadrons
+        const sum=f=>units.reduce((n,q)=>n+f(q),0)
+        assert.deepEqual([units.length,sum(q=>q.qty),sum(q=>q.ready),sum(q=>q.pilots.length)],expected,scenario+' '+side)
+        assert.ok(units.every(q=>q.ready<=q.qty))
+      }
+    }finally{g.free()}
   }
 })

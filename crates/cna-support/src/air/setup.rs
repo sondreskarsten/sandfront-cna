@@ -251,7 +251,12 @@ impl<'a> Run<'a> {
         for (kind, max, sea) in [("airfields", 6., false), ("landing_strips", 1., false), ("flying_boat_basins", 3., true), ("alighting_areas", 1., true)] {
             for entry in spec[kind].as_array().into_iter().flatten().filter_map(Value::as_str) {
                 let Some(h) = printed_hex(entry).filter(|_| !entry.contains("off-map")) else { continue };
-                let egypt = h.starts_with(['D', 'E']) || matches!(h, "C3926" | "C4131" | "C4021" | "C0127");
+                // §60.5 misprints this airfield. Sheet E and §§61.33, 62.33 put
+                // Amiriya at E3212. The El Alamein dump at E2212 is separate.
+                let h = if group == 1 && kind == "airfields" && entry == "Amiriya E2212" { "E3212" } else { h };
+                // §60.5 shares one list. Sidi Omar lies on the Egyptian side of the
+                // C3618–C3718 border, so the opening Commonwealth wing takes the strip.
+                let egypt = h.starts_with(['D', 'E']) || matches!(h, "C3618" | "C3926" | "C4131" | "C4021" | "C0127");
                 if group == 1 && cw != egypt {
                     continue;
                 }

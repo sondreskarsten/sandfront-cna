@@ -109,7 +109,17 @@ try{
       // The corrected terrain and crossings in #55 open five more destinations.
       // Two more are full and take nobody (9.35).
       const hexes=options.map(r=>r.hex).sort()
-      assert.equal(hexes.length,465)
+      // The Axis ground crew formerly placed at Sidi Omar blocked one
+      // more destination. Check the long approach and the order itself.
+      assert.equal(hexes.length,466)
+      const sidi=options.find(r=>r.hex==='C3618')
+      assert.deepEqual([sidi.cp,sidi.dp,sidi.fuel,sidi.ends_in_zoc],[27,20,66,true])
+      const toStrip=battle.fork()
+      try{
+        const events=issue(toStrip,state.side,{retreat:{path:sidi.path}})
+        assert.equal(events.filter(e=>e.moved).at(-1).moved.to,'C3618')
+        assert.ok(events.some(e=>e.campaign==='Forced retreat · 66 fuel at C3922'))
+      }finally{toStrip.free()}
       assert.equal(new Set(hexes).size,hexes.length)
       if(process.env.SANDFRONT_FIELD_SAVES)
         writeFileSync(join(process.env.SANDFRONT_FIELD_SAVES,'retreat-hexes.json'),JSON.stringify(hexes))

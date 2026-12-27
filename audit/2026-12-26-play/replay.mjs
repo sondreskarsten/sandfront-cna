@@ -4,10 +4,12 @@ import {readFileSync,writeFileSync,readdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
+import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {oldView,mounts} from './previous-view.mjs'
 const [mode,file,limit='48',option]=process.argv.slice(2)
-assert.ok(!option || mode==='check' && ['--mounted','--arrival-choice','--production','--headquarters','--order-of-play'].includes(option))
+assert.ok(!option || mode==='check' && ['--mounted','--arrival-choice','--production','--headquarters','--order-of-play','--open-choices'].includes(option))
+const choices=option==='--open-choices'
 const headquarters=option==='--headquarters'
 const reordered=option==='--order-of-play'
 const trucks=reordered?JSON.parse(readFileSync(new URL('./truck-views.json',import.meta.url))):{}
@@ -85,7 +87,18 @@ for(const scenario of readdirSync('vendor/cna/data/scenarios').filter(f=>f.endsW
    g.free()
    g=Game.load(legacy)
   }
-  LandOrders.deploy(g)
+  // Sidi Omar changes aircraft IDs, loads, and the orders they can fly.
+  // Never send a previous formation's order to a different squadron.
+  // These are the original, already deployed, seed 7 saves. The first
+  // comparison below checks the complete position against its old digest.
+  if((choices||reordered)&&['campaign-game','grazianis-offensive','italian-campaign'].includes(slug)){
+   const prefix=choices?'choices-':''
+   const archived=gunzipSync(readFileSync(new URL('./openings/'+prefix+slug+'.json.gz',import.meta.url))).toString()
+   assert.equal(sha(archived),old[slug][0].save,slug+' archived opening')
+   const loaded=Game.load(archived)
+   g.free()
+   g=loaded
+  }else LandOrders.deploy(g)
   const rows=trace[slug]=[]
   for(let i=0;i<=Number(limit);i++){
    const save=g.save(),raw=g.view(),v=JSON.parse(raw),before=old?.[slug][i]

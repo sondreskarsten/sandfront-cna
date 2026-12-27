@@ -144,6 +144,8 @@ pub struct AirForce {
     pub pilots_italian: Option<Dict<f64>>,
     pub italian: Option<Box<AirForce>>,
     pub german: Option<Box<AirForce>>,
+    /// The main wing lists a total, Malta a breakdown by aircraft.
+    pub sgsu: Value,
     pub capacity_sgsu: Option<f64>,
     pub capacity_squadrons: Option<f64>,
     pub capacity: Value,
@@ -651,5 +653,9 @@ mod tests {
         assert_eq!((d.lanes.len(), d.rates.len(), d.groups.len()), (6, 28, 4));
         assert_eq!(d.convoy_loss.at(column(&d.bomb_columns, 25.), 55.), 5.);
         assert_eq!(d.targets.len(), 7);
+        let opening = &d.groups[0];
+        assert_eq!((opening.axis.air.sgsu.as_u64(), opening.commonwealth.air.sgsu.as_u64()), (Some(39), Some(14)));
+        assert!(opening.commonwealth.malta.sgsu.is_object());
+        assert!(d.groups[1..].iter().all(|g| g.axis.air.sgsu.is_null() && g.commonwealth.air.sgsu.is_null()));
     }
 }

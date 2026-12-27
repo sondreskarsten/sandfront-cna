@@ -81,12 +81,23 @@ def exercise(browser, width, height, support):
     press('plan')
     draft = page.locator('#sf3-draft')
     target = 'B5331' if support else 'C4021'
+    expect(page.locator('aside.side')).to_have_attribute('inert', '')
+    expect(test('commanders')).to_be_disabled()
     if phone:
         page.locator('.body.sf3-expanded').wait_for()
     if support:
         expect(draft).to_contain_text('B5331')
         expect(draft).not_to_contain_text('C4020')
         expect(draft).to_contain_text('strategic missions')
+        expect(test('support-preview')).to_contain_text('Preview · B5331 · 9 ready')
+        if not phone:
+            # Late clicks cannot execute or end the phase while drafting.
+            page.locator('[data-campaign="assign.A36"]').evaluate('el=>el.click()')
+            test('support-end').evaluate('el=>el.click()')
+            expect(test('sf3-confirm')).to_be_enabled(timeout=30000)
+            assert saved() == before
+        expect(test('support')).not_to_contain_text('No local orders')
+        expect(test('stack-panel').locator('.hex').first).to_have_text('B5331')
     else:
         expect(draft).to_contain_text('C4020')
         # Sample the real town labels in CSS pixels. The old lateral
@@ -114,7 +125,7 @@ def exercise(browser, width, height, support):
         expect(summary).to_contain_text('Fort Capuzzo → Sollum')
         # Halfaya may exert control across the approach to Sollum. The
         # other one-CP option has the same price but no listed warning.
-        expect(test('sf3-compare')).to_have_text('No listed warning · C3920 · 1 CP')
+        expect(test('sf3-compare')).to_have_text('Compare C3920 · 1 CP · no listed warning')
         expect(draft).to_contain_text('may stop you early')
         expect(test('hover-path')).to_have_count(1)
         page.wait_for_function("window.townLabels?.some(t=>t.name==='Sollum')")
@@ -135,6 +146,12 @@ def exercise(browser, width, height, support):
         page.keyboard.press('Escape')
     expect(draft).to_be_hidden()
     expect(page.locator('.sf3-orders-marks polygon')).to_have_count(0)
+    if support:
+        expect(test('support-preview')).to_have_count(0)
+        expect(page.locator('aside.side')).not_to_have_attribute('inert', '')
+        expect(test('commanders')).to_be_enabled()
+        expect(test('support')).to_contain_text('C4020 · 9 ready')
+        expect(test('stack-panel').locator('.hex').first).to_have_text('C4020')
     assert before == saved()
     press('plan')
     if not support:
@@ -191,6 +208,56 @@ def exercise(browser, width, height, support):
         expect(test('log')).to_contain_text('fuel')
         expect(plan).to_be_hidden()
     snap('assigned' if support else 'reaction')
+    if support and not phone:
+        expect(test('support')).to_contain_text('Back to land support')
+        expect(test('support')).to_contain_text('1 squadron set aside')
+        expect(test('support')).to_contain_text('Ready at top 6 fields')
+        # A queued second click still belongs to the outgoing commander,
+        # even when the next commander can see the same board.
+        assigned=saved()
+        expect(test('staff-pick')).to_contain_text('End strategic air assignment')
+        test('staff-pick').evaluate('el=>{el.click();el.click()}')
+        page.evaluate('() => new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))')
+        open_board=json.loads(saved())
+        actions=open_board['sandfront']['actions']
+        assert actions[len(after['sandfront']['actions']):]==[[len(after['log']),'axis','air-plan','end']], actions[-2:]
+        expect(test('to-act')).to_contain_text('Commonwealth')
+        expect(test('clock')).to_contain_text('Strategic air assignment')
+        expect(test('curtain')).not_to_be_visible()
+        # Replay that exact handoff with a private board.
+        page.get_by_label('Load a save').set_input_files(
+            dict(name='assigned.json', mimeType='application/json', buffer=assigned.encode()))
+        expect(test('to-act')).to_contain_text('Axis')
+        assert json.loads(saved())['sandfront']['actions']==after['sandfront']['actions']
+        test('commanders').click()
+        page.get_by_label('Hide the board for hot-seat handover').check()
+        test('run').click()
+        expect(test('staff-pick')).to_contain_text('End strategic air assignment')
+        # Both clicks arrive before the first order has completed.
+        test('staff-pick').evaluate('el=>{el.click();el.click()}')
+        curtain=test('curtain')
+        expect(curtain).to_have_attribute('data-side','cw',timeout=30000)
+        expect(page.locator('.app')).to_have_attribute('inert','')
+        covered=saved()
+        assert json.loads(covered)['sandfront']['actions']==actions
+        for key in ['Tab','Shift+Tab','Tab']:
+            page.keyboard.press(key)
+            assert not page.evaluate("!!document.activeElement.closest('.app')")
+        for key in ['Enter','Space']:
+            curtain.evaluate('el=>el.blur()')
+            test('field-report').evaluate('el=>{el.focus();el.click()}')
+            assert not page.evaluate("!!document.activeElement.closest('.app')")
+            page.keyboard.press(key)
+            expect(page.locator('dialog[open]')).to_have_count(0)
+            expect(curtain).to_be_visible()
+            assert saved()==covered
+        snap('handover')
+        curtain.click()
+        expect(page.locator('.app')).not_to_have_attribute('inert','')
+        expect(test('to-act')).to_contain_text('Commonwealth')
+        expect(test('clock')).to_contain_text('Strategic air assignment')
+        expect(test('field-report')).to_be_enabled()
+        assert saved()==covered
     if width == 320 and not support:
         # A deliberate change of presentation must survive a resize too.
         test('terrain-3d').tap()
@@ -241,11 +308,99 @@ def support_sites(browser):
     page.close()
 
 
+def convoy_distances(browser):
+    """Read the active commander's flight range without issuing an order."""
+    import subprocess
+    position=json.loads(subprocess.check_output(['node','--input-type=module','-e',"""
+import {Game,LandOrders} from './land-runtime.mjs'
+import assert from 'node:assert/strict'
+const g=Game.combinedGame('grazianis-offensive',7n)
+try{
+ let v=LandOrders.deploy(g).view, axis
+ for(let i=0;i<100;i++){
+   if(v.support?.key==='convoys' && v.to_act==='axis'){
+     axis=g.save()
+     assert.ok(JSON.parse(g.apply('axis',JSON.stringify({campaign:'end'}))).ok)
+     v=JSON.parse(g.view())
+     continue
+   }
+   if(v.support?.key==='convoys' && v.to_act==='cw'){
+     const row=g.reaches('cw').find(x=>x.lane===6)
+     assert.ok(row && row.guns===null)
+     process.stdout.write(JSON.stringify({axis,row}))
+     break
+   }
+   const {order}=LandOrders.candidates(g,v)[0]
+   assert.ok(JSON.parse(g.apply(v.to_act,JSON.stringify(order))).ok)
+   v=JSON.parse(g.view())
+ }
+}finally{g.free()}
+"""],cwd=ROOT))
+    page=browser.new_page(offline=True,viewport=dict(width=1440,height=900))
+    page.set_default_timeout(45000)
+    page.on('pageerror',lambda error: errors.append(str(error)))
+    page.goto((ROOT/'Sandfront-3D.html').as_uri())
+    def open_axis():
+        page.get_by_label('Load a save').set_input_files(
+            dict(name='convoy-range.json',mimeType='application/json',buffer=position['axis'].encode()))
+    test=page.get_by_test_id
+    panel=test('lane-reach')
+    pick=panel.locator('[data-lane="6"]')
+    open_axis()
+    expect(test('to-act')).to_contain_text('Axis')
+    pick.click()
+    expect(test('lane-marks')).to_have_count(1)
+    finish=test('support-end')
+    if not finish.count():
+        finish=test('staff-pick')
+        expect(finish).to_contain_text('End naval convoys')
+    finish.click()
+    expect(test('to-act')).to_contain_text('Commonwealth')
+    expect(test('lane-marks')).to_have_count(0)
+    expect(pick).to_have_attribute('aria-pressed','false')
+    saved=lambda: page.evaluate("localStorage.getItem('cna:autosave')")
+    before=saved()
+    assert before
+    pick.click()
+    expect(pick).to_have_attribute('aria-pressed','true')
+    expect(panel).not_to_contain_text('AA points')
+    for field,figure in position['row']['figures']:
+        expect(test('lane-marks').locator(f'[data-rally="{field}"] text')).to_have_text(f'+{figure}')
+    expect(pick).to_contain_text('1 base in range')
+    marked=test('lane-strip').locator('[aria-current="true"]')
+    expect(marked).to_have_attribute('data-lane','6')
+    best=panel.locator('[data-base]').first
+    expect(best).to_have_attribute('data-base','E3614')
+    expect(best.locator('summary')).to_contain_text('Search · Strike')
+    selected=panel.locator('[data-base="D3516"]')
+    expect(selected.locator('summary')).to_contain_text('Out of range')
+    selected.locator('summary').click()
+    expect(selected).to_contain_text('69 to Derna + 38 = 107 hexes')
+    expect(selected).to_contain_text('Search 75, out of range')
+    panel.evaluate("el=>el.scrollIntoView({block:'center'})")
+    if OUT:
+        page.wait_for_timeout(450)
+        page.screenshot(path=OUT/'convoy-range-1440.png')
+    pick.click()
+    expect(test('lane-marks')).to_have_count(0)
+    expect(marked).to_have_count(0)
+    assert saved()==before
+    pick.click()
+    expect(test('lane-marks')).to_have_count(1)
+    open_axis()
+    expect(test('to-act')).to_contain_text('Axis')
+    expect(test('lane-marks')).to_have_count(0)
+    expect(pick).to_have_attribute('aria-pressed','false')
+    page.close()
+    print('PASS convoy range from D3516, acting side and unchanged save',flush=True)
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel='chrome',headless=True,args=ARGS)
     for width,height in [(320,680),(390,844),(1340,800)]:
         for support in (False,True):
             exercise(browser,width,height,support)
     support_sites(browser)
+    convoy_distances(browser)
     browser.close()
 assert not errors, errors

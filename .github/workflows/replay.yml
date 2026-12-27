@@ -43,5 +43,9 @@ jobs:
           node theatre3d/test-field-decisions.mjs
           node theatre3d/test-retreat-water.mjs
           node theatre3d/test-unit-state.mjs
+      - name: Check convoy distances, observations, journeys and reference notes
+        run: node --test test-lane-rows.mjs test-open-choices.mjs tests/rules-parity-guidance.mjs theatre3d/test-field-state.mjs theatre3d/test-journeys.mjs
       - name: Replay 432 recorded orders and reopen existing saves
-        run: node audit/2026-12-26-play/replay.mjs check audit/2026-12-26-play/open-choices-frozen.json 48
+        run: node audit/2026-12-26-play/replay.mjs check audit/2026-12-26-play/open-choices-frozen.json 48 --open-choices
+      - name: Keep all earlier orders across the additional air battle decisions
+        run: node audit/2026-12-26-play/compatible-orders.mjs

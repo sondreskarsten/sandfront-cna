@@ -1,9 +1,9 @@
 import {test} from 'node:test'
-import {writeFileSync} from 'node:fs'
+import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import {LandOrders} from '../land-runtime.mjs'
-import {campaign,reopen,roundTrip,view} from './video-tools.mjs'
+import {campaign,fixture,issue,reopen,roundTrip,view} from './video-tools.mjs'
 
 const schedule=globalThis.SimData.scenarios.groups[0]
 const goods=['ammo','fuel','stores','water']
@@ -18,8 +18,8 @@ test('1:58:15 | deployed dumps and air facility allowances precede the first sai
   assert.equal(schedule.case,'60.0')
   assert.deepEqual(g.state.convoys.sailing,[])
   for(const [side,source,locations,dummies,count] of [
-    ['axis',schedule.axis.supply,['C4807','C4321','A4827','B5925','Tripoli','C4218','C4707','C0716'],['C4308','C4706'],27],
-    ['cw',schedule.commonwealth.supply,['D3714','C4131','C3922'],['D3701'],23]
+    ['axis',schedule.axis.supply,['C4807','C4321','A4827','B5925','Tripoli','C4218','C4707','C0716'],['C4308','C4706'],26],
+    ['cw',schedule.commonwealth.supply,['D3714','C4131','C3922'],['D3701'],24]
   ]){
     const actual=g.state.logistics[side]
     const fields=Object.values(g.state.air[side].bases).filter(b=>!b.offmap).map(b=>b.hex)
@@ -136,10 +136,10 @@ test('1:14:41, 1:32:10, 1:42:15 | sea lift, port and truck to a named unit, then
   assert.equal(view(g).pieces[id].location.hex,'A4130')
   const before=g.state.logistics.axis
   const aboard=a=>a.trucks.find(t=>t.id===sent.id).cargo.fuel
-  assert.deepEqual([before.units[id].fuel,aboard(before),before.dumps.A4130.fuel],[34,240,30])
+  assert.deepEqual([before.units[id].fuel,aboard(before),before.dumps.A4130.fuel],[34,240,31])
   dispatch(g,'fill-fuel-A4130')
   const after=g.state.logistics.axis
-  assert.deepEqual([after.units[id].fuel,aboard(after),after.dumps.A4130.fuel],[36,238,30])
+  assert.deepEqual([after.units[id].fuel,aboard(after),after.dumps.A4130.fuel],[36,238,31])
   assert.ok(!view(g).support.commands.some(c=>c.id==='fill-fuel-A4130'))
   assert.deepEqual(ports(g).map(p=>p.used),[16320,60000,163680])
   seek(g,'cw','harbour',2)
@@ -178,4 +178,158 @@ test('1:43:37 | Tripoli manifest survives handover and sails at its exact gross 
   assert.ok(sailing.support.lines.includes('Sailing · Tripoli · '+weight+' t'))
   assert.deepEqual(sailing.lanes.find(r=>r.lane===2).sailing,[2])
   snapshot('sailing')
+})
+
+function checkAmiriya(g,group){
+  const {air,logistics}=g.state
+  assert.equal(g.state.group,group)
+  const site=air.cw.bases.E3212
+  assert.deepEqual(site,{hex:'E3212',capacity:6,maximum:6,offmap:false,water:false})
+  for(const wing of [air.cw,air.axis])assert.equal(wing.bases.E2212,undefined)
+  assert.equal(air.axis.bases.E3212,undefined)
+  const supplies=logistics.cw.dumps
+  const stock={
+    1:{ammo:9,fuel:11,stores:2,water:0},
+    2:{ammo:9,fuel:6,stores:2,water:0},
+    3:{ammo:150,fuel:350,stores:25,water:50},
+    4:empty()
+  }
+  assert.deepEqual(supplies.E3212,stock[group])
+  assert.deepEqual(supplies.E2212,group===4?{ammo:200,fuel:600,stores:100,water:400}:undefined)
+  const stationed=air.cw.squadrons.filter(q=>q.base===site.hex)
+  const sumPlanes=key=>stationed.reduce((n,q)=>n+q[key],0)
+  assert.deepEqual([stationed.length,sumPlanes('qty'),sumPlanes('ready')],
+    group===4?[6,136,136]:group===3?[6,86,80]:[0,0,0])
+}
+
+function checkAirOpening(g,side,source){
+  const wing=g.state.air[side]
+  const bases=Object.values(wing.bases).filter(b=>!b.offmap)
+  const expected=source.facilities.filter(p=>p.hex).map(p=>{
+    const hex=p.hex
+    const water=p.kind.startsWith('flying-boat-')
+    const maximum=p.kind==='airfield'?6:p.kind==='flying-boat-basin'?3:1
+    return {hex,capacity:maximum,maximum,water,offmap:false}
+  })
+  assert.deepEqual(bases,expected)
+  const pieces=JSON.parse(g.save()).pieces
+  for(const b of bases){
+    const at=wing.squadrons.filter(q=>q.base===b.hex&&q.qty>0)
+    assert.ok(at.length<=b.capacity,b.hex)
+    for(const q of at){
+      if(q.crew)assert.deepEqual(pieces[q.crew].location,{hex:b.hex})
+    }
+  }
+  // Compare by model and theatre, keeping the Malta detachment separate.
+  const totals=new Map()
+  for(const q of wing.squadrons){
+    const type=globalThis.SimData.aircraft.aircraft[q.model].name
+    const key=type.split(' (')[0].toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'')
+    const id=(q.base.startsWith('M0')?'malta:':'')+'aircraft:'+q.nation+':'+key
+    const counts=totals.get(id)??[0,0]
+    totals.set(id,[counts[0]+q.qty,counts[1]+q.ready])
+  }
+  const roster=new Map()
+  for(const row of source.planes??source.north_africa.planes){
+    roster.set(row.aircraft_id,[row.available,row.refitted])
+  }
+  if(source.malta)for(const row of source.malta.planes){
+    roster.set('malta:'+row.aircraft_id,[row.count,row.ready])
+  }
+  assert.deepEqual(totals,roster)
+}
+
+test('1:58:15 | Sidi Omar belongs to the Commonwealth in all three group 1 openings',t=>{
+  const {sides}=JSON.parse(readFileSync(new URL('../vendor/cna/data/scenarios/grazianis-offensive.json',import.meta.url)))
+  for(const name of [slug,'italian-campaign','campaign-game']){
+    const g=campaign(t,name)
+    const {air,logistics}=g.state
+    checkAmiriya(g,1)
+    for(const side of ['cw','axis'])checkAirOpening(g,side,sides[side].air)
+    const openingAircraft=wing=>wing.squadrons.filter(q=>q.base==='C3618')
+      .map(q=>[q.id,globalThis.SimData.aircraft.aircraft[q.model].name,q.qty,q.ready])
+    assert.deepEqual(openingAircraft(air.cw),[['C5','Blenheim Mk. I',16,16]])
+    assert.equal(air.axis.bases.C3618,undefined)
+    assert.equal(air.axis.squadrons.some(q=>q.base==='C3618'),false)
+    assert.equal(logistics.axis.dumps.C3618,undefined)
+    assert.deepEqual(air.cw.bases.C3618,{hex:'C3618',capacity:1,maximum:1,offmap:false,water:false})
+    assert.deepEqual(logistics.cw.dumps.C3618,{ammo:8,fuel:10,stores:2,water:0})
+    assert.deepEqual(logistics.axis.dumps.C4807,{ammo:246,fuel:2032,stores:504,water:4})
+    roundTrip(g)
+  }
+})
+
+test('1:08:47, 4:27:17 | fourteen Commonwealth ground crews leave one squadron without its own crew',t=>{
+  const g=campaign(t,slug)
+  if(process.env.SANDFRONT_CREW_OPENING)writeFileSync(process.env.SANDFRONT_CREW_OPENING,g.save())
+  const squad=(a,id)=>a.squadrons.find(q=>q.id===id)
+  const q=g.state.air.cw.squadrons.filter(s=>s.crew)
+  const italian=g.state.air.axis.squadrons.filter(s=>s.crew)
+  assert.equal(new Set(q.map(u=>u.crew)).size,14)
+  assert.equal(new Set(italian.map(u=>u.crew)).size,36)
+  const all=Object.values(JSON.parse(g.save()).pieces).filter(p=>p.kind==='ground-support')
+  assert.equal(all.filter(p=>p.side==='cw').length,14)
+  assert.equal(all.filter(p=>p.side==='axis').length,36)
+  const status=game=>{
+    const s=squad(game.state.air.cw,'C15')
+    return [s.base,s.crew,s.qty,s.ready,s.fuelled,s.armed]
+  }
+  assert.deepEqual(status(g),['D3416',undefined,3,1,3,3])
+  // The §34.82 allowance is already full. No automatic fifteenth counter
+  // arrives before the first maintenance that can process this flight.
+  for(let i=0;i<80;i++){
+    const v=view(g),side=v.to_act
+    assert.equal(v.clock.game_turn,1)
+    if(v.clock.stage===2&&side==='cw'&&v.support?.phase==='air')break
+    if(v.support)issue(g,side,{campaign:'end'})
+    else if(!JSON.parse(g.apply(side,'"pass"')).ok){
+      const choices=LandOrders.candidates(g,v)
+      const next=choices.find(c=>['back','hold','decline','end','pass'].includes(c.id))??choices[0]
+      issue(g,side,next.order)
+    }
+  }
+  assert.deepEqual([g.current?.stage,g.current?.side,g.current?.phase],[2,'cw','air'])
+  assert.deepEqual(status(g),['D3416',undefined,3,1,3,3])
+  const snap=JSON.parse(g.save())
+  const stock={ammo:8,fuel:10,water:30,stores:30}
+  // Isolate ground support from water availability. Move only the counter
+  // of the neighbouring Potez squadron in the second copy.
+  snap.sandfront.logistics.cw.dumps.D3416=stock
+  const crew=squad(snap.sandfront.air.cw,'C14').crew
+  assert.deepEqual(snap.pieces[crew].location,{hex:'D3516'})
+  for(const present of [false,true]){
+    if(present)snap.pieces[crew].location={hex:'D3416'}
+    const copy=reopen(t,JSON.stringify(snap))
+    issue(copy,'cw',{campaign:'end'})
+    const d=copy.state.logistics.cw.dumps.D3416
+    assert.deepEqual(d,present?{ammo:8,fuel:9,stores:28,water:29}:stock)
+    assert.deepEqual(status(copy),['D3416',undefined,3,present?2:1,3,3])
+    roundTrip(copy)
+  }
+})
+
+test('1:58:15 | Amiriya on sheet E agrees with the later openings, including the separate E2212 dump',t=>{
+  const read=kind=>JSON.parse(readFileSync(new URL('../vendor/cna/data/map/'+kind+'.json',import.meta.url)))[kind]
+  assert.equal(read('places').find(p=>p.id==='amiriya').hex,'E3212')
+  const map=read('hexes')
+  assert.equal(map.find(h=>h.id==='E3212').settlement,'village')
+  assert.equal(map.find(h=>h.id==='E2212').settlement,null)
+  for(const [name,group] of [
+    ['rommels-arrival',2],['desert-fox-campaign',2],['short-campaign-game',2],
+    ['operation-crusader',3],['the-last-chance',4],['the-long-retreat',4]
+  ]){
+    const g=campaign(t,name)
+    checkAmiriya(g,group)
+    roundTrip(g)
+  }
+})
+
+test('1:58:15 | an archived campaign keeps its original E2212 airfield and stock',t=>{
+  const archived=fixture('campaign-game-7.json')
+  const g=reopen(t,archived)
+  assert.deepEqual(g.state.air.cw.bases.E2212,{hex:'E2212',capacity:6,maximum:6,offmap:false,water:false})
+  assert.equal(g.state.air.cw.bases.E3212,undefined)
+  assert.deepEqual(g.state.logistics.cw.dumps.E2212,{ammo:9,fuel:11,stores:2,water:0})
+  assert.equal(g.state.logistics.cw.dumps.E3212,undefined)
+  roundTrip(g)
 })

@@ -8,7 +8,7 @@ All except case 27 passed in the baseline Rust run. The revised §30.15 check in
 
 ## Case 2
 
-[withdraw.rs](../../crates/cna-game/src/withdraw.rs) · `under_strength_or_away_from_cairo_or_unmotorised_is_eliminated`
+[withdraw.rs](../../crates/cna-game/src/withdraw.rs) · `under_strength_or_away_from_base_or_unmotorised_is_eliminated`
 
 ## Case 3
 

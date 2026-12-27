@@ -170,6 +170,23 @@
     const trips=game.journeys?.();
     if(trips?.side==='axis' && !trips.list.some(x=>x.kind==='trucks' && x.to==='A2703')) return job;
   }
+  // At Nofilia a former casualty can arrive with its dry count intact.
+  // Without either stored water or rations, keep the order manual until
+  // the depot recovers. A functioning well can still save a rebuild.
+  function exposedRebuild(v,x){
+    if(v.support?.phase!=='replacement' || v.to_act!=='axis' || v.scenario!=='campaign-game' || x.hex!=='A2703') return false;
+    const id=/^rebuild-\d+-(.+)$/.exec(x.id)?.[1];
+    const u=id && v.field?.units?.[id];
+    if(!(u?.dry>=2) || u.water) return false;
+    // Campaign marks only non-zero resources. An empty list is a full
+    // report of no stock. Without the report leave the native order alone.
+    if(!Array.isArray(v.field?.markers)) return false;
+    const depot=v.field.markers.find(m=>m.hex===x.hex);
+    return !depot?.water && !depot?.stores;
+  }
+  function rebuildWarning(v,x){
+    return exposedRebuild(v,x)?'Already dry · No water or stores here':''
+  }
   function decision(game,v,reliefPlans=null) {
     const hit=cached.get(v);
     if (hit?.game===game) return hit;
@@ -180,11 +197,22 @@
     if(v.over || !side) return result;
     if(v.support){
       const {phase,title,rule,commands,lines}=v.support
-      const positive=commands.filter(x=>x.priority>0), other=commands.filter(x=>!(x.priority>0))
+      const positive=[], other=[]
+      for(const x of commands){
+        if(x.priority>0 && !exposedRebuild(v,x)) positive.push(x)
+        else other.push(x)
+      }
+      const optional=[]
       if((phase==='convoy'||phase==='logistics') && v.field){
-        const job=(phase==='convoy' && convoyChoice(v,commands,positive)) ||
-          (!positive.length && nofiliaRelief(game,v,commands))
+        const job=phase==='convoy' && convoyChoice(v,commands,positive)
         if(job) positive.unshift(job)
+        // Three paired campaigns left every arriving draft at Nofilia.
+        // Preserve a manual route in the shortlist without committing
+        // trucks, fuel or construction points on the commander's behalf.
+        if(!positive.length){
+          const relief=nofiliaRelief(game,v,commands)
+          if(relief) optional.push(relief)
+        }
       }
       const finish={id:'end',title:'Finish '+title.toLowerCase()}
       // Keep the recommended order first while reserving space for distinct
@@ -196,12 +224,13 @@
         groups.get(key).push(x)
       }
       const choices=[]
-      for(const x of [...positive.slice(0,5),finish,...Array.from(groups.values(),xs=>xs[0]),...positive,...other]){
+      for(const x of [...positive.slice(0,5),finish,...optional,...Array.from(groups.values(),xs=>xs[0]),...positive,...other]){
         if(!choices.includes(x))choices.push(x)
         if(choices.length===12)break
       }
       if(commands.length>11)meta.sections=Object.fromEntries([...groups].slice(0,10).map(([key,xs])=>[key,xs.length]))
-      for(const x of choices)entries.push({id:'campaign-'+x.id,description:x.title+(x.detail?' · '+x.detail:''),order:{campaign:x.id}})
+      for(const x of choices)entries.push({id:'campaign-'+x.id,
+        description:[x.title,x.detail,rebuildWarning(v,x)].filter(Boolean).join(' · '),order:{campaign:x.id}})
       Object.assign(meta,{phase,turn:v.support.turn,stage:v.support.stage,segment:null,half:null,pending:null,rule,report:lines.slice(0,5),menuSize:commands.length})
       return result
     }
@@ -958,5 +987,5 @@
     }
     return {view,count};
   }
-  globalThis.LandOrders=Object.freeze({brief,candidates,choose,deploy});
+  globalThis.LandOrders=Object.freeze({brief,candidates,choose,deploy,rebuildWarning});
 })();

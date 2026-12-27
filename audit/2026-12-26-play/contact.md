@@ -112,3 +112,54 @@ Run the game at the linked revision and save each trial's stdout to its own file
 node test-computer-play.mjs campaign-game 333 7 > seed7.log
 node audit/2026-12-26-play/campaign-summary.mjs 333 seed7.log
 ```
+
+## What the Nofilia depot changed
+
+A paired test began from one saved position at turn 20, stage 3 and ended at 27.3. Both seats took their first suggested order. Both runs used the [same game build](https://github.com/sondreskarsten/sandfront-cna/commit/fcbd5a4). The computer policy changed from [fbf318a](https://github.com/sondreskarsten/sandfront-cna/commit/fbf318a) to [2b03060](https://github.com/sondreskarsten/sandfront-cna/commit/2b03060). The starting save had 2,416 orders and SHA-256 `ec870f654f758a1b59a9e7bc8e3bd0d8f5435bab101998a945d131772580d116`.
+
+| Through stage 27.3 | Earlier policy | Depot policy |
+| --- | ---: | ---: |
+| Orders by both sides | 1,632 | 1,675 |
+| Axis moves | 28 | 34 |
+| Resolved assaults by Axis / Commonwealth | 0 / 3 | 1 / 2 |
+| Axis combat counters dry | 69 of 143 | 25 of 150 |
+| Axis combat counters short of stores | 105 of 143 | 112 of 150 |
+
+At 23.1 nine light trucks took 50 stores from Tripoli to Nofilia. They arrived at 23.3. At 24.1 the 606 Flak Battalion spent three CP and ten stores to build a dump. A second column delivered 800 fuel at 24.3. The new route carried 186 replacement points in eight lots and one further gun. By 27.3, 15 points had funded 11 gross points of unit strength and 172 remained at Nofilia.
+
+Each side's assault count uses the first attacker's side on the resolution event. The total stayed at three. This test shows more Axis movement and one Axis attack, with continuing supply problems. A follow-up experiment through 31.3 sent another 345 stores at a cost of 276 fuel. It left 337 stores unused at a site with no water and moved no replacements onward. Both policies resolved Axis assaults at 27.2 and 28.1 only. That extra dispatch was rejected.
+
+### Repeated losses between turns 28 and 32
+
+The [stage records](nofilia-rebuild.jsonl) follow the same position from 28.1. The original recommendations (`base`) and the [revised policy](https://github.com/sondreskarsten/sandfront-cna/commit/9c9eb8c) (`guard`) ran through 32.3. The `direct` rows start a separate three-stage check at 30.3 from the original position. In each row `stock` counts unissued replacement points at A2703, `issues` lists accepted replacement orders, and `trace` records phase, position, strength and consecutive dry issues for the affected unit.
+
+| From 28.1 to 32.3 | Original | Revised |
+| --- | ---: | ---: |
+| Accepted orders by both sides | 1,275 | 1,249 |
+| Axis moves | 24 | 25 |
+| Resolved Axis assaults | 1 | 1 |
+| Replacement points remaining from 172 | 142 | 170 |
+| Lots sent on from Nofilia | 0 | 0 |
+
+The 17th Machine Gun Battalion lost strength at water issue. From 30.3 the staff then raised the 17th Engineer Battalion at one strength point seven times in a row. All seven times the next water issue eliminated it. The revised staff defers a previously dry casualty at this depot when the unit carries no water and the site has neither water nor stores. A human commander can still raise it. The direct check raised the 201st instead. It survived three stages and was dry and short of stores at the end.
+
+The extra 28 replacement points retained did not produce another attack. Eight lots at the depot needed rations, and the site had no stores at any observed draft window. The campaign recorder now counts `unitsRaised` and `repeatRaises` separately from `rebuilds`, which only counts strength attached to existing units. Older comparison runs lack the new fields.
+
+### Three full campaigns with each depot policy
+
+The [six runs](https://github.com/sondreskarsten/sandfront-cna/actions/runs/52136581975) paired each seed on one engine. Both commanders chose the first suggestion through all 333 stages. Only the order policy changed, from [earlier](https://github.com/sondreskarsten/sandfront-cna/commit/da74a9f) to [automatic depot routing](https://github.com/sondreskarsten/sandfront-cna/commit/2b03060). These runs predate the corrected airfield openings and the dry casualty check.
+
+| Seed | Policy | Orders | Axis movement CP | Axis moves | Assaults by Axis / CW | Last Axis assault stage | Dry Axis combat counters | Draft orders to / from Nofilia | Axis unused quota / score | CW score |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 7 | Earlier | 25518 | 2449 | 204 | 11 / 8 | 93 | 127 / 194 | 0 / 0 | 2249 / 2344 | 789 |
+| 7 | Depot | 24038 | 2366.5 | 219 | 9 / 12 | 19 | 135 / 192 | 6 / 0 | 2241 / 2336 | 822 |
+| 23 | Earlier | 24536 | 2255.5 | 204 | 10 / 14 | 17 | 136 / 180 | 7 / 0 | 2290 / 2385 | 792 |
+| 23 | Depot | 25841 | 2079 | 191 | 10 / 12 | 17 | 131 / 184 | 4 / 0 | 2289 / 2384 | 776 |
+| 41 | Earlier | 24373 | 2344.5 | 190 | 12 / 11 | 254 | 134 / 201 | 0 / 0 | 2210 / 2305 | 784 |
+| 41 | Depot | 21608 | 2031 | 175 | 6 / 10 | 252 | 149 / 198 | 21 / 0 | 2188 / 2263 | 794 |
+
+Automatic routing raised the number of draft orders to Nofilia from 7 to 31. No move order took a draft onward in either group. Across the three games Axis moves fell from 598 to 585, movement CP spent fell from 7,049 to 6,476.5, and resolved Axis assaults fell from 33 to 25. The last movement reports counted 397 dry counters of 575 before and 415 of 574 with the depot policy. A draft order may cover multiple points. The assault columns count resolutions, including probes.
+
+All six games awarded an Axis strategic win. Unused replacement purchase allowance accounted for 95.9–96.7% of the Axis score. Movement CP carry no such reward. Neither side made an empty phasing assignment while its native menu offered a close assault or anti-armour target. This check cannot establish that the commander manoeuvred into contact when it could have.
+
+Consequently, an eligible stores, construction or fuel order for Nofilia stays near the top of the manual shortlist after Finish. Automatic play no longer commits a column or builds the depot solely on this heuristic. Emergency water deliveries and beneficial empty truck returns retain priority.

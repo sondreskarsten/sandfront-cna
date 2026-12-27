@@ -200,11 +200,29 @@ function inventory(c){
   const state=()=>({dumps:{},units:{},pipe:{},trucks:[],dummies:[]})
   c.logistics={axis:state(),cw:state()}
 }
+// These controls use A7 alone at C4414. With Sidi Omar on the
+// Commonwealth side the deployment fills that strip with A6 instead.
+// Exchange their stations and any ground crews, keeping both rosters.
+function stationA7(c){
+  const a=c.air.axis
+  const q=a.squadrons.find(q=>q.id==='A7')
+  const strip='C4414',old=q.base
+  const stationed=a.squadrons.filter(x=>x.base===strip)
+  assert.equal(stationed.length,1)
+  const move=(x,h)=>{
+    x.base=h
+    if(c.crews)c.view.pieces[x.crew].location.hex=h
+  }
+  move(stationed[0],old)
+  move(q,strip)
+  assert.ok(air.validate(c.air))
+  return q
+}
 test('SGSU servicing, aircraft fuel consumption and bomb ammunition are separate, with first-stage refit barred',()=>{
   const c=game(1,undefined,6)
   inventory(c)
   put(c,'target','cw','C4021')
-  const q=c.air.axis.squadrons.find(q=>q.id==='A7')
+  const q=stationA7(c)
   const bin=c.logistics.axis.dumps[q.base]={fuel:100,ammo:100,stores:100,water:100}
   const order=flight(c,'C4021','pin',o=>o.id.startsWith(q.id+'.'))
   finish(c,'axis');finish(c,'cw')
@@ -329,7 +347,7 @@ test('Split the ready aircraft among destinations without assigning the reserve,
 
 test('An enemy approach causes one emergency attempt per fuelled plane, including reserves, with pilots following survivors',()=>{
   const c=game(),a=c.air.axis
-  const q=a.squadrons.find(q=>q.id==='A7'),h=q.base
+  const q=stationA7(c),h=q.base
   a.squadrons=[q]
   q.pilots=[4,2,1]
   const p=put(c,'enemy','cw','E3312'),before=structuredClone(c.view)
@@ -488,6 +506,7 @@ test('Land engine receives exact armor losses, separate torpedo and bomb hits, a
 test('A combat air patrol intercepts an inbound formation once. A waypoint outside its zone avoids the encounter',()=>{
   function fly(detour){
     const c=game(1,undefined,1)
+    stationA7(c)
     put(c,'target','cw','C4426')
     put(c,'route','cw','C4420')
     put(c,'bend','cw','C4720')
@@ -1143,7 +1162,7 @@ test('§§35.12, 35.17 planes are refitted by the ground support unit where they
     for(const e of c.effects.filter(e=>e.kind==='ground-support'))
       c.view.pieces[e.piece]={side:e.side,id:e.piece,kind:'ground-support',location:{hex:e.hex},toe:0,cpa:String(e.cpa),cp_spent:0}
     inventory(c)
-    const q=c.air.axis.squadrons.find(q=>q.id==='A7'),mate=c.air.axis.squadrons.find(q=>q.id==='A8')
+    const q=stationA7(c),mate=c.air.axis.squadrons.find(q=>q.id==='A8')
     mate.base=c.view.pieces[mate.crew].location.hex=q.base
     Object.assign(c.air.axis.bases[q.base],{maximum:2,capacity:2})
     c.logistics.axis.dumps[q.base]={fuel:900,ammo:900,stores:900,water:900}

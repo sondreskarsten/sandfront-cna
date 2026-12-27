@@ -1,7 +1,40 @@
 // Prisoner points (§28): open information, each captor's by hex; the
 // side to act marches its own in its truck convoy phase, guarded by
 // guard points (28.2x), and escapees wait where they got away.
-import type { HexId, Side, View } from "./types";
+import type { HexId, Order, PreviewResult, Side, View } from "./types";
+
+export type PrisonerPreview = (side: Side, order: Order) => Promise<PreviewResult>;
+type PrisonerOrder = Extract<Order, { "detail-guards": unknown } | { "release-guards": unknown } | { "march-prisoners": unknown }>;
+
+/** Report only legality, never projected events. A native dice response
+ * passed validation, but a sealed answer did not run validation at all.
+ * The effect's cleanup drops a late reply to a superseded selection. */
+export function checkPrisonerOrder(
+  preview: PrisonerPreview, side: Side, order: PrisonerOrder, receive: (refusal: string | null) => void,
+): () => void {
+  let current = true;
+  preview(side, order).then(result => {
+    if (!current) return;
+    if ("illegal" in result) {
+      const { reason, case: rule } = result.illegal;
+      const guard = "detail-guards" in order ? order["detail-guards"] : "release-guards" in order ? order["release-guards"] : null;
+      let message = guard ? reason.replace(guard.piece, "This unit") : reason;
+      if (guard && rule === "28.21" && reason.startsWith(guard.piece)) {
+        message = `Choose a unit that can spare ${guard.points} infantry TOE and keep at least 1 TOE`;
+      } else if (guard && rule === "28.22") {
+        message = "Choose the unit that posted these guards or return fewer";
+      } else if (guard && rule === "19.61") {
+        message = "Return fewer guards to stay within the unit’s printed strength";
+      }
+      receive(`${message} (§${rule})`);
+    } else {
+      receive("hidden" in result && result.hidden === "sealed" ? "Complete the sealed decision first." : null);
+    }
+  }, () => {
+    if (current) receive("Could not check the order. Select it again.");
+  });
+  return () => { current = false; };
+}
 
 type BySide = Partial<Record<Side, Record<HexId, number>>> | undefined;
 
@@ -31,9 +64,13 @@ export function escortPlan(view: View, hex: HexId, points: number) {
   const available = view.guards?.[view.to_act]?.[hex] ?? 0;
   const needed = Math.ceil(points / 5);
   const remaining = held - points;
+  // Only the marching group costs a guard for every started five.
+  // Stationary prisoners at the origin need one guard (28.23).
+  // If the column cannot depart, there is no hypothetical camp balance.
+  const atCamp = needed > available ? null : available - needed;
   return {
-    available, needed, remaining,
-    exposed: available === needed ? remaining : 0,
+    available, needed, remaining, atCamp,
+    exposed: atCamp === 0 ? remaining : 0,
     campStores: Math.ceil(held / 5), guardStores: available * 2,
   };
 }

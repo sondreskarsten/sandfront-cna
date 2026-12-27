@@ -6,7 +6,7 @@
   import { hexInfo } from "./map";
   import { attachElsewhereOrders, attachmentOrder, lossOrderDraft, raise, reassignOrder, shiftOrders, swapOrders, tickable } from "./moves";
   import { itemName, itemStages } from "./construction";
-  import { escapeesAt, guardPhase, guardsAt, prisonersAt, uncoveredAfterRelease } from "./prisoners";
+  import { checkPrisonerOrder, escapeesAt, guardPhase, guardsAt, prisonersAt, uncoveredAfterRelease, type PrisonerPreview } from "./prisoners";
   import { repairedAt } from "./replacements";
   import { replacementName } from "./format";
   import { loadLabel, motorisationAt } from "./supply";
@@ -19,7 +19,11 @@
     takeBack = [],
     ontoggle,
     onorder,
-  }: { view: View; hex: string | null; ticked?: PieceId[]; takeBack?: PieceId[]; ontoggle?: (id: PieceId) => void; onorder?: (o: Order) => void } = $props();
+    preview,
+  }: {
+    view: View; hex: string | null; ticked?: PieceId[]; takeBack?: PieceId[];
+    ontoggle?: (id: PieceId) => void; onorder?: (o: Order) => void; preview?: PrisonerPreview;
+  } = $props();
 
   const info = $derived(hex ? hexInfo(hex) : null);
   const pieces = $derived(hex ? (stacks(view).get(hex) ?? []) : []);
@@ -36,8 +40,28 @@
   const builders = $derived(ticked.filter((id) => pieces.some((p) => p.id === id && p.side === view.to_act)));
   const escapees = $derived(hex ? escapeesAt(view, hex) : []);
   /** The side to act's combat units in the hex, which detail guards or take them back (28.21, 28.22). */
-  const guarders = $derived(pieces.filter((p) => p.side === view.to_act && p.kind === "combat"));
+  const guarders = $derived(pieces.filter((p) =>
+    p.side === view.to_act && p.kind === "combat" && p.unit_type !== "Infantry guard"));
   let guarding: { piece: PieceId | null; points: number } = $state({ piece: null, points: 1 });
+  const guardUnit = $derived(guarders.find((p) => p.id === guarding.piece)
+    ?? guarders.find((p) => p.unit_type?.startsWith("Infantry") && (p.toe ?? 0) > 1)
+    ?? guarders[0]);
+  const guardPick = $derived(guardUnit && { piece: guardUnit.id, points: guarding.points });
+  const available = $derived(guards.find((g) => g.side === view.to_act)?.points ?? 0);
+  const valid = $derived(Number.isInteger(guarding.points) && guarding.points > 0);
+  // A hex total cannot identify the guards' parent or the infantry share
+  // of a mixed unit. Check only the selected unit and quantity.
+  let detailRefusal = $state<string | null>();
+  let releaseRefusal = $state<string | null>();
+  $effect(() => {
+    detailRefusal = releaseRefusal = undefined;
+    if (!preview || !onorder || !guardPick || !valid || !guardPhase(view) || !view.to_act) return;
+    const detail = checkPrisonerOrder(preview, view.to_act, { "detail-guards": guardPick }, r => detailRefusal = r);
+    const release = guardPick.points <= available
+      ? checkPrisonerOrder(preview, view.to_act, { "release-guards": guardPick }, r => releaseRefusal = r)
+      : undefined;
+    return () => { detail(); release?.(); };
+  });
   /** The side to act's units in the hex, which may absorb repaired points in phase C (20.41). */
   const absorbers = $derived(pieces.filter((p) => p.side === view.to_act && (p.kind === "combat" || p.kind === "hq")));
   let absorbing: Record<string, { piece: PieceId | null; points: number }> = $state({});
@@ -104,22 +128,37 @@
     {#each escapees as g (g.side)}
       <p class="prisoners side-{g.side}" data-testid="escapees">{g.points} {sideName(g.side)} escapee point{g.points === 1 ? "" : "s"}</p>
     {/each}
-    {#if onorder && guardPhase(view) && guarders.length > 0}
-      {@const pick = { piece: guarding.piece && guarders.some((p) => p.id === guarding.piece) ? guarding.piece : guarders[0].id, points: guarding.points }}
-      {@const exposed = uncoveredAfterRelease(view, hex, pick.points)}
-      <p class="guarding" data-testid="guard-controls">
-        Guards:
-        <select aria-label="Unit for guards" value={pick.piece} onchange={(e) => (guarding = { ...pick, piece: (e.target as HTMLSelectElement).value })}>
-          {#each guarders as a (a.id)}
-            <option value={a.id}>{label(a).short}</option>
-          {/each}
-        </select>
-        <input type="number" min="1" value={pick.points} aria-label="Guard points" oninput={(e) => (guarding = { ...pick, points: Number((e.target as HTMLInputElement).value) })} />
-        <button type="button" data-order="detail-guards" title="Infantry TOE points become guards, one per five prisoners on the march (28.17, 28.21)" onclick={() => onorder({ "detail-guards": { piece: pick.piece, points: pick.points } })}>Detail</button>
-        <button type="button" data-order="release-guards" title="Guards here rejoin the unit (28.22)" onclick={() => onorder({ "release-guards": { piece: pick.piece, points: pick.points } })}>Release</button>
-      </p>
-      {#if exposed}
-        <p class="prisoners" role="status">Releasing these guards leaves {exposed} prisoner points uncovered. Keep an escort and access to water (§28.24).</p>
+    {#if onorder && preview && guardPhase(view) && guardPick}
+      {@const pick = guardPick}
+      {@const exposed = releaseRefusal === null && uncoveredAfterRelease(view, hex, pick.points)}
+      <div class="guard-orders" data-testid="guard-controls">
+        <label>Guard unit
+          <select aria-label="Unit for guards" value={pick.piece} onchange={(e) => (guarding = { ...pick, piece: (e.target as HTMLSelectElement).value })}>
+            {#each guarders as a (a.id)}
+              <option value={a.id}>{label(a).short}{a.toe != null ? " · " + a.toe + " TOE" : ""}</option>
+            {/each}
+          </select>
+        </label>
+        <label>Points
+          <input type="number" min="1" value={pick.points} aria-label="Guard points" oninput={(e) => (guarding = { ...pick, points: Number((e.target as HTMLInputElement).value) })} />
+        </label>
+        {#if valid && exposed}
+          <p class="guard-alert" id="guard-risk" data-testid="guard-release-risk" role="status">Releasing {pick.points} leaves {exposed} prisoner point{exposed === 1 ? "" : "s"} uncovered. Keep an escort and access to water (§28.24).</p>
+        {/if}
+        <button type="button" data-order="detail-guards" disabled={detailRefusal !== null} title="Take infantry strength from this unit to post guards here (§28.21)" onclick={() => onorder({ "detail-guards": pick })}>Detail guards</button>
+        <button type="button" data-order="release-guards" aria-describedby={valid && exposed ? "guard-risk" : undefined} disabled={releaseRefusal !== null} title="Guards can rejoin only the unit that supplied them (§28.22)" onclick={() => onorder({ "release-guards": pick })}>Release guards</button>
+      </div>
+      {#if !valid}
+        <p class="guard-alert" role="status">Choose at least one whole guard point.</p>
+      {:else}
+        {#if detailRefusal}
+          <p class="guard-alert" data-testid="guard-detail-refused" role="status">Cannot detail guards. {detailRefusal}</p>
+        {/if}
+        {#if releaseRefusal}
+          <p class="guard-alert" data-testid="guard-release-refused" role="status">Cannot release guards. {releaseRefusal}</p>
+        {:else if available && pick.points > available}
+          <p class="guard-alert" role="status">Only {available} guard{available === 1 ? "" : "s"} here.</p>
+        {/if}
       {/if}
     {/if}
     {#if onorder && view.battle_groups?.length && builders.length > 0}
@@ -278,6 +317,53 @@
     color: #1f4d3a;
   }
   .repaired input,
+  .guard-orders {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 8px 0;
+  }
+  .guard-orders label {
+    display: grid;
+    min-width: 0;
+    gap: 3px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .guard-orders :is(select, input, button) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    font: inherit;
+    border: 1px solid #756189;
+    border-radius: 4px;
+    padding: 4px 6px;
+  }
+  .guard-orders .guard-alert {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .guard-orders button {
+    color: #fff9ed;
+    background: #433452;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .guard-orders button[data-order="release-guards"] {
+    color: #433452;
+    background: #fbf8ff;
+  }
+  .guard-orders button:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  .guard-alert {
+    margin: 0 0 8px;
+    color: #832f16;
+    font-size: 14px;
+    font-weight: 600;
+  }
   .guarding input {
     width: 3rem;
   }
