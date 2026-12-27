@@ -67,3 +67,74 @@ test('4:55:28 | distinguish the named Wadi Natrun village, nearby salt marsh and
     check(t,s,v.hex,'E2417',tank,wet,'8.4x')
   }
 })
+
+test('4:56:59–4:59:14 | only the battalion within two hexes can move again',t=>{
+  const s=movement('axis'),enemy='unit:cw:1-krrc'
+  for(const id of [foot,enemy])delete s.pieces[id].attached_to
+  s.pieces[foot].location={hex:'C2020'}
+  for(const hex of ['C2023','C2024']){
+    s.pieces[enemy].location={hex}
+    const g=reopen(t,JSON.stringify(s))
+    const step=to=>({move:{pieces:[foot],path:[to]}})
+    assert.equal(issue(g,'axis',step('C2021')).find(x=>x.moved).moved.cost,2)
+    issue(g,'axis','end-segment')
+    assert.equal(view(g).continuing.includes(foot),hex==='C2023')
+    const both=order=>{for(const side of ['axis','cw'])issue(g,side,order)}
+    both({'gun-positions':{forward:[]}})
+    both({barrage:{fires:[]}})
+    issue(g,'cw','pass')
+    both({'assign-forces':{assignments:[]}})
+    assert.equal(view(g).clock.segment,'reserve-release')
+    issue(g,'axis','end-segment')
+    assert.equal(view(g).clock.segment,'movement')
+    if(hex==='C2023'){
+      issue(g,'axis',step('C2020'))
+      assert.equal(view(g).pieces[foot].cp_spent,4)
+    }else{
+      const before=g.save()
+      assert.equal(JSON.parse(g.apply('axis',JSON.stringify(step('C2020')))).illegal.case,'8.2x')
+      assert.equal(g.save(),before)
+    }
+    roundTrip(g)
+  }
+})
+
+test('4:57:21 and 6:09:12 | IX on foot hits its voluntary cap, XXI(L) continues at a cost',t=>{
+  const s=movement('axis'),supply='supply:axis:1'
+  const march=n=>Array.from({length:n},(_,i)=>i%2?'C2020':'C2021')
+  function start(id){
+    const current=structuredClone(s)
+    delete current.pieces[id].attached_to
+    current.pieces[id].location={hex:'C2020'}
+    current.pieces[supply].location={hex:'C2020'}
+    return reopen(t,JSON.stringify(current))
+  }
+  const ix=start(foot)
+  assert.equal(view(ix).pieces[foot].cpa,'10')
+  const e=issue(ix,'axis',{move:{pieces:[foot],path:march(7)}})
+  assert.deepEqual(e.flatMap(x=>x.disorganised?[x.disorganised]:[]),[
+    {piece:foot,dp:2,level:-2},{piece:foot,dp:2,level:-4}
+  ])
+  const p=view(ix).pieces[foot]
+  assert.deepEqual([p.cp_spent,p.cohesion],[14,{level:-4,dp_tally:4}])
+  const before=ix.save()
+  const extra={move:{pieces:[foot],path:['C2020']}}
+  const denial=JSON.parse(ix.apply('axis',JSON.stringify(extra))).illegal
+  assert.equal(denial.case,'8.1x')
+  assert.match(denial.reason,/past 15/)
+  assert.equal(ix.save(),before)
+  roundTrip(ix)
+
+  // Separate Land Game copy. This mode abstracts fuel. The tank pays DP
+  // from its pace of 25, while the foot unit's 150% limit does not apply.
+  const motor=start(tank)
+  const events=issue(motor,'axis',{move:{pieces:[tank],path:march(23)}})
+  const q=view(motor).pieces[tank]
+  assert.deepEqual([q.cpa,q.pace,q.cp_spent,q.breakdown_halves],['30','25',46,184])
+  assert.deepEqual(q.cohesion,{dp_tally:21,level:-21})
+  assert.deepEqual(events.find(x=>x['fuel-spent'])['fuel-spent'],{from:supply,piece:tank,fuel:4})
+  assert.deepEqual(events.find(x=>x['broke-down'])['broke-down'],
+    {piece:tank,reading:64,percent:75,points:7,weapon:'CV33'})
+  assert.equal(q.toe,2)
+  roundTrip(motor)
+})

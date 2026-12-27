@@ -253,3 +253,19 @@ All except case 27 passed in the baseline Rust run. The revised §30.15 check in
 ## Case 63
 
 [combat/barrage.rs](../../crates/cna-game/src/combat/barrage.rs) · `a_barrage_that_takes_points_pins_too_12_6`
+
+## Case 64
+
+[movement.rs](../../crates/cna-game/src/movement.rs) · `a_foot_battalion_pays_the_chart_and_overspend_is_dp`
+
+## Case 65
+
+[movement.rs](../../crates/cna-game/src/movement.rs) · `cp_is_reset_at_the_start_of_an_opstage_and_rest_restores_cohesion`
+
+## Case 66
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `a_battalion_under_a_whole_division_on_its_hex_counts_as_a_division_15_55`
+
+## Case 67
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `a_steady_side_reads_a_surrender_as_minus_four_17_26`
