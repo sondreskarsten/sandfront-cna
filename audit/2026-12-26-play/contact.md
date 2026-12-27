@@ -66,6 +66,24 @@ The [next two 333-stage games](https://github.com/sondreskarsten/sandfront-cna/a
 
 The revised Axis made its last new attack or barrage plot in stage 153. It made 242 moves and won with 2,255 of its 2,350 points from unused replacements. Neither score awards unused movement CP. A higher count of individual truck orders alone does not establish how much water reached troops. Both Axis runs ended with almost three quarters of combat units dry.
 
+## Empty truck returns
+
+In a [paired 333-stage run](https://github.com/sondreskarsten/sandfront-cna/actions/runs/52074253388) both commanders played seed 7 on the same pre-Sirte engine. One policy additionally returned empty trucks to dumps where supplies exceeded parked vehicles. It took those orders only after higher-priority offers ran out. Each row compares complete campaigns. Subsequent decisions and dice use can diverge.
+
+| Axis result | Existing policy | Additional depot returns |
+| --- | ---: | ---: |
+| Decisions by both seats | 24,689 | 26,621 |
+| Command points | 2,778 | 2,630.5 |
+| Empty returns | 0 | 9 |
+| Deliveries | 74 | 43 |
+| Resolved assaults | 9 | 9 |
+| Last resolved assault, stage | 107 | 21 |
+| Final dry units | 139 of 186 | 136 of 189 |
+| Unused replacement points | 2,255 | 2,288 |
+| Objectives | 95 | 95 |
+
+Keep the existing policy. Returning more trucks alone did not sustain contact. The experiment also left the Commonwealth with 199 deliveries instead of 248, and ten resolved assaults instead of thirteen. This single seed does not establish how often either side wins. The test predates the later movement and observer corrections.
+
 ## Why the points differ
 
 On a separate archived position, the last patrol order in [the victory replay](../../tests/video-victory.mjs) gives 2,247 unused replacement points and 75 for Benghazi to the Axis. The Commonwealth scores 870 entirely from unused replacements. Removing only the ammunition in the Benghazi dump leaves the same four defending units and loses 75 points. This is a controlled comparison against the archive, distinct from the two policy trials.

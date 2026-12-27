@@ -2,6 +2,7 @@
   import { sourceLabel } from "./supply";
   import { clockLine, phaseReason, sideName } from "./clock";
   import Counters from "./Counters.svelte";
+  import Camps from "./Camps.svelte";
   import { label, stacks, unknownName } from "./counters";
   import Curtain from "./Curtain.svelte";
   import { curtainAfter } from "./curtain";
@@ -1039,6 +1040,7 @@
             {#if view?.field}
               <SupportMarks field={view.field} phase={view.support} {scale} selected={hex}/>
             {/if}
+            <Camps view={view!} {scale} />
             <Reachable {reaches} {from} hovered={pinned ?? hover} {custom} {occupied} part="labels" />
           {/snippet}
         </Map>

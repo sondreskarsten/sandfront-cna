@@ -443,6 +443,7 @@ test('4:06:21 | two opposed flights launch their full twelve fighters with no ra
   // Keep one full squadron per side. Every plane has skill zero,
   // including the last aircraft in each flight. Sixes miss throughout.
   for(const side of ['axis','cw']){
+    c.side=side
     const a=c.air[side]
     const q=a.squadrons[0]
     assert.deepEqual([q.qty,air.ready(c,q),q.pilots],[12,12,[]])

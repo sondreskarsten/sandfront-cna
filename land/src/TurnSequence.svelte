@@ -85,6 +85,7 @@
   small,h3 {color:#efc384; font:bold 12px/1.4 sans-serif; text-transform:uppercase; letter-spacing:.1em}
   h2 {font:normal 26px Georgia,serif; margin:2px 0 0; color:#fff1cf}
   dialog button {
+    transition:none;
     cursor:pointer; font:inherit; font-size:15px; background:#16394b; color:inherit;
     padding:7px 14px; border:1px solid #608293; border-radius:4px; min-height:40px;
   }
@@ -93,7 +94,7 @@
   dialog :focus-visible {outline:2px solid #8bf4e5; outline-offset:1px}
   .module {padding:14px 20px 4px}
   strong {margin-left:auto; color:#abe2db; white-space:nowrap}
-  p {padding:3px 20px 10px; margin:0; font-size:14px; color:#cfdfdf}
+  dialog p {padding:3px 20px 10px; margin:0; font-size:14px; color:#cfdfdf}
   .periods {padding:0 20px; gap:3px}
   .periods button {flex:1; padding:6px 0; border-radius:4px 4px 0 0; white-space:nowrap}
   .steps {overflow-y:auto; overscroll-behavior:contain; padding:12px 20px; background:#f4e7cd; color:#172e37; border-top:2px solid #e9ba71}
@@ -105,7 +106,7 @@
   .halves {display:grid; grid-template-columns:1fr 1fr; gap:24px; margin:16px 0}
   footer {padding:12px 20px; color:#cfdfdf; font-size:14px}
   @media(max-width:560px) {
-    header,.module,.periods,p,footer,.steps {padding-left:10px; padding-right:10px}
+    header,.module,.periods,dialog p,footer,.steps {padding-left:10px; padding-right:10px}
     dialog button, .periods button {font-size:14px}
     dialog button {padding:6px 9px}
     .periods button:first-child,.periods button:last-child {flex:.75}
