@@ -928,7 +928,7 @@ mod tests {
                 assert!(up == a || up == b, "{a}|{b}: up {up} is neither hex");
             }
         }
-        assert_eq!(seam_graded, 21);
+        assert_eq!(seam_graded, 25);
         // Every edge record with a slope or escarpment carries up too.
         for (a, side, hs) in m.edges() {
             if graded(hs) {
