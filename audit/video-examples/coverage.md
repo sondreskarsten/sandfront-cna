@@ -6,10 +6,10 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
-| Native scenario | 31 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 353 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Native scenario | 32 | Native orders from a deployed start without editing the board or the dice position. |
+| Controlled | 354 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
 | Table or calculation | 40 | Executable arithmetic or data checks. No full order sequence for this claim. |
-| Partial | 27 | Part of the example has executable evidence. The last column identifies outstanding scope. |
+| Partial | 25 | Part of the example has executable evidence. The last column identifies outstanding scope. |
 | Open | 2 | No linked executable check yet. |
 
 Follow the file link and count top-level tests in source order, starting at one. Air combat links use the test subject. Peterhead covers four runs combining each account with the full or divided flak rule. Run the linked JavaScript file with `node` from the repository root.
@@ -92,7 +92,7 @@ Air controls in `air/probes.rs`
 | [1:29:39](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5379s) | Controlled | [air 1](../../tests/video-air.mjs) | Malta land-support strike can target a ship. The same order fails in strategic air. |
 | [1:30:25](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5425s) | Controlled | [calendar-orders 2](../../tests/video-calendar-orders.mjs), [calendar-orders 4](../../tests/video-calendar-orders.mjs), [supply 4](../../tests/video-supply.mjs), [air-sequence 1](../../tests/video-air-sequence.mjs) | Malta is II.D. Convoy scheduling comes next. Search, lane assignment and bombing belong to III.B. The operational windows also put strategic air before convoys. |
 | [1:32:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5530s) | Native scenario | [supply-chain 2](../../tests/video-supply-chain.mjs), [supply 13](../../tests/video-supply.mjs) | A 10,000-ton convoy lands 5,016 fuel at Benghazi. Two T32 trucks carry 240 to Soluch. The artillery rises from 34 to 36 and cargo falls to 238. |
-| [1:36:03](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5763s) | Partial | [fleet 2](../../tests/video-fleet.mjs), [supply 3](../../tests/video-supply.mjs) | Physical CW vessel and Axis convoy controls. No direct fleet abstraction comparison. |
+| [1:36:03](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5763s) | Native scenario | [coasters 1](../../tests/video-coasters.mjs), [coasters 2](../../tests/video-coasters.mjs), [reinforcements 2](../../tests/video-reinforcements.mjs), [supply-chain 2](../../tests/video-supply-chain.mjs) | Opening Axis cargo sails by lane, stage and cargo. Eleven named Commonwealth warships enter the fleet. Four Axis coasters remain separate. Valiant fires in a controlled second-turn branch. |
 | [1:37:27](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5847s) | Controlled | [supply 18](../../tests/video-supply.mjs) | All five Cairo and both Alexandria hexes have unlimited basic stocks. Two medium trucks carry 24 stores from Cairo to E1729. |
 | [1:37:41](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5861s) | Controlled | [supply 14](../../tests/video-supply.mjs), [supply 19](../../tests/video-supply.mjs) | An Axis booking on GT5 is due GT7. A CW booking is due GT9 under the one-month correction. |
 | [1:39:22](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5962s) | Native scenario | [calendar-orders 2](../../tests/video-calendar-orders.mjs), [segments 1](../../tests/video-segments.mjs) | After GT102.1 organisation, both sides process arrivals. The six-point Axis order is refused during each arrival and accepted in production for GT104.1. All three arrival phases also run in the full opening week. |
@@ -219,7 +219,7 @@ Air controls in `air/probes.rs`
 | [3:26:31](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12391s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Mounting infantry and cargo capacity control. |
 | [3:27:38](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12458s) | Controlled | [supply 15](../../tests/video-supply.mjs), [supply 16](../../tests/video-supply.mjs) | Port transfers on both sides. |
 | [3:27:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12473s) | Controlled | [supply 15](../../tests/video-supply.mjs) | Alexandria to Tobruk accepts 425 ammunition, rejects 426, debits both ports. |
-| [3:28:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12500s) | Partial | [supply 16](../../tests/video-supply.mjs), [fleet parity 3](../../tests/rules-parity-fleet.mjs) | The reference rejects an attack under §41.34. Native coasters have cargo records and no targetable fleet counters. A direct native attack refusal remains untested. |
+| [3:28:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12500s) | Controlled | [supply 16](../../tests/video-supply.mjs), [fleet parity 3](../../tests/rules-parity-fleet.mjs), [coasters 2](../../tests/video-coasters.mjs) | Tobruk with loaded coaster A. Commonwealth aircraft can attack the airfield but cannot select a fleet. Both Valiant and the 25th Field Regiment can bombard a gun but cannot name A as a target. Axis torpedo crews can attack Valiant. |
 | [3:29:16](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12556s) | Controlled | [supply 16](../../tests/video-supply.mjs) | F110 A restricts coastal shipping to truck convoy phase. |
 | [3:33:32](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12812s) | Controlled | [supply 14](../../tests/video-supply.mjs) | Axis two-turn production lead and port unloading. |
 | [3:33:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12830s) | Controlled | [supply 19](../../tests/video-supply.mjs), [supply 21](../../tests/video-supply.mjs) | The four-turn lead follows §20.72. Weekly orders and monthly limits coexist. |
