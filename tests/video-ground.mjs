@@ -297,6 +297,7 @@ function antiArmour(t,s,shared=false){
   const axis=[...foot.filter(id=>id!==ix).map(id=>role(id,5)),role(tank,8),role(artillery,6),
     ...gunHQs.map(id=>role(id,1)),role(at,2,'anti_armour')]
   const defence=[role(cw[1],6),role(cw[5],7),role(cw[4],6,'anti_armour')]
+  if(!s.combat.pinned.includes(cw[0]))defence.unshift(role(cw[0],6))
   const commit=(side,assignments)=>issue(g,side,{'assign-forces':{assignments}})
   assert.deepEqual(commit('axis',axis),[{sealed:{side:'axis',step:'assign-forces'}}])
   const events=commit('cw',defence)
@@ -1503,4 +1504,35 @@ test('5:01:53 | voluntary barrage and anti-armour fire cost a DP after release f
     }
     roundTrip(g)
   }
+})
+
+test('6:04:08, 6:05:15 | the unpinned 1 KRRC adds twelve raw strength and supports the seventh A9',t=>{
+  // Controlled alternative. Withhold Axis fire, retain both British shots
+  // and their dice and keep all unmodified anti-armour assignments.
+  const s=JSON.parse(attack(t).save())
+  s.rng.draws=109698
+  const g=reopen(t,JSON.stringify(s))
+  issue(g,'axis',{'gun-positions':{forward:itGuns}})
+  issue(g,'cw',{'gun-positions':{forward:[cw[4]]}})
+  issue(g,'axis',{barrage:{fires:[]}})
+  const events=issue(g,'cw',{barrage:{fires:[
+    {piece:cw[3],points:6,target:'blind:C3823:infantry:2'},
+    {piece:cw[2],points:6,target:'blind:C3823:infantry:4'}
+  ]}})
+  const shots=events.map(e=>e.barrage).filter(Boolean)
+  assert.deepEqual(shots.map(b=>[b.reading,b.result]),[[46,'pinned'],[32,'no-effect']])
+  assert.deepEqual(JSON.parse(g.save()).combat.pinned,[ix])
+  issue(g,'cw','pass')
+  const unpinned=antiArmour(t,JSON.parse(g.save()))
+  unpinned.sandfront.logistics.cw.dumps.C3824=stock(48)
+  unpinned.rng.draws=77
+  const fight=reopen(t,JSON.stringify(unpinned))
+  let result=issue(fight,'axis',{assault:{target:'C3824'}})
+  for(let i=0;i<5&&view(fight).pending?.losses;i++)result=issue(fight,view(fight).to_act,'pass')
+  const a=result.find(e=>e.assault).assault
+  assert.deepEqual(result.filter(x=>x['die-rolled']).map(x=>x['die-rolled'].value),[32,25,34,42])
+  assert.deepEqual([a.attacker_raw,a.defender_raw,a.basic,a.shifts,a.column],[38,45,-1,0,'-1'])
+  assert.deepEqual([a.attacker.pct,a.attacker.raw_lost,a.attacker.toe_lost],[10,4,5])
+  assert.deepEqual([a.defender.pct,a.defender.raw_lost,a.defender.retreat],[5,2,0])
+  roundTrip(fight)
 })

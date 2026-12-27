@@ -7,8 +7,8 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
 | Native scenario | 34 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 356 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
-| Table or calculation | 40 | Executable arithmetic or data checks. No full order sequence for this claim. |
+| Controlled | 361 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Table or calculation | 35 | Executable arithmetic or data checks. No full order sequence for this claim. |
 | Partial | 21 | Part of the example has executable evidence. The last column identifies outstanding scope. |
 | Open | 2 | No linked executable check yet. |
 
@@ -52,7 +52,7 @@ Air controls in `air/probes.rs`
 | [0:34:07](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2047s) | Open | — | Brevity training setup is missing from this build. Reduced map, two stages at GT32, no air and assumed ample supplies. |
 | [0:37:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2241s) | Controlled | [initiative 1](../../tests/video-initiative.mjs) | First player depends on the holder’s choice. |
 | [0:38:27](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2307s) | Controlled | [initiative 1](../../tests/video-initiative.mjs) | Visible 6 vs 1 gives CW initiative. Axis +1 and +3 compared in a different controlled setup. |
-| [0:38:55](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2335s) | Table or calculation | [ground 1](../../tests/video-ground.mjs) | Foot versus motorized terrain costs. |
+| [0:38:55](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2335s) | Controlled | [ground 1](../../tests/video-ground.mjs), [organisation 14](../../tests/video-organisation.mjs) | The 1 KRRC foot battalion and 1 RTR pay different mountain and city costs. The tank uses two Land Game fuel points per order. |
 | [0:39:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2348s) | Controlled | [brevity 1](../../tests/video-brevity.mjs) | The 39:22 log shows three CW moves. Tracks, unfinished road and clear terrain each give two CP per moving unit. Intermediate steps and available strength are controlled. |
 | [0:39:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2376s) | Partial | [brevity 2](../../tests/video-brevity.mjs) | The four readings at 39:45 have multiple possible barrage results. Fire assignments and actual damage remain unidentified. |
 | [0:40:11](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2411s) | Open | — | Unspecified Brevity morale treatment. |
@@ -323,7 +323,7 @@ Air controls in `air/probes.rs`
 | [4:47:24](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17244s) | Controlled | [ground 6](../../tests/video-ground.mjs) | CP per moved record and combat participant. |
 | [4:48:06](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17286s) | Controlled | [patrol 1](../../tests/video-patrol.mjs), [supply 8](../../tests/video-supply.mjs), [organisation 2](../../tests/video-organisation.mjs), [ground 6](../../tests/video-ground.mjs) | Table 6.3 prices a phasing assault at 5 CP, a probe at 2, well poisoning at 1 and assigned attachment and detachment at 1 each. Patrol costs zero CP even though three patrol points consume three ammo and six fuel. |
 | [4:48:23](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17303s) | Controlled | [formations 6](../../tests/video-formations.mjs) | In a controlled 12-CP march the HQ and unmounted infantry take two DP. The mounted infantry and tanks take none. |
-| [4:49:04](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17344s) | Table or calculation | [ground 1](../../tests/video-ground.mjs) | Mountain 4/6, major city 1/0.5 and clear 2/2. Two clear entries normally cost 4. |
+| [4:49:04](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17344s) | Controlled | [ground 1](../../tests/video-ground.mjs), [organisation 14](../../tests/video-organisation.mjs) | Movement events confirm 4/6 in mountain and 1/0.5 in a major city on foot and motorised. Two clear entries cost 2+2 either way. |
 | [4:49:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17387s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Actual unfinished road 1+1. |
 | [4:50:12](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17412s) | Controlled | [formations 6](../../tests/video-formations.mjs), [ground 6](../../tests/video-ground.mjs) | 1st Libyan C3922 through C3822 to C3823. Two of ten CP spent by the infantry, eight remain. |
 | [4:51:05](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17465s) | Controlled | [ground 6](../../tests/video-ground.mjs), [ground 7](../../tests/video-ground.mjs) | All 30 infantry mount. The declared assault values the whole formation at 5 SP and 15 CPA. |
@@ -444,9 +444,9 @@ Air controls in `air/probes.rs`
 | [6:00:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21614s) | Table or calculation | [ground 5](../../tests/video-ground.mjs) | Both sides use final attacker differential. |
 | [6:01:25](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21685s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Five Axis infantry, eight guns and five tank points against Guards and seven A9s. |
 | [6:02:34](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21754s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | 25+8+5 gives 38 against 12+21 for 33. |
-| [6:04:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21848s) | Table or calculation | [ground 5](../../tests/video-ground.mjs) | Without the pin, KRRC adds 12 for 45 and five. |
+| [6:04:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21848s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 25](../../tests/video-ground.mjs) | With Axis barrage withheld, 1 KRRC adds twelve to the defence. Raw 45 rounds to five. The same 34 and 42 combat readings now use column −1 and cause no retreat. |
 | [6:04:27](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21867s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Six infantry cannot support seven tanks. Reduce three to two. |
-| [6:05:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21915s) | Table or calculation | [ground 5](../../tests/video-ground.mjs) | Twelve infantry support seven tanks without penalty. |
+| [6:05:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21915s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs), [ground 25](../../tests/video-ground.mjs) | Twelve infantry support all seven A9s. Defence remains five and the attacker's four give a basic differential of −1. |
 | [6:05:33](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21933s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Voluntary withdrawal declined. |
 | [6:06:39](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21999s) | Controlled | [ground 6](../../tests/video-ground.mjs) | 1st Libyan morale −2. |
 | [6:06:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22007s) | Controlled | [ground 6](../../tests/video-ground.mjs), [ground 23](../../tests/video-ground.mjs), [training 1](../../tests/video-training.mjs) | After victory participating Axis units gain three cohesion and retain basic morale. The six defenders also retain their ratings. Separate training raises morale. |
@@ -461,7 +461,7 @@ Air controls in `air/probes.rs`
 | [6:12:16](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22336s) | Controlled | [assault 61](native-cases.md#case-61) | 1 KRRC at two of six TOE counts as company size rather than battalion. |
 | [6:13:04](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22384s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Division versus battalion adds four. Net shift zero. |
 | [6:13:37](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22417s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Final +2 and rolls 34/42. Attacker loses 5%. |
-| [6:14:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22450s) | Table or calculation | [ground 5](../../tests/video-ground.mjs) | Sum seven misses the engagement threshold of nine. |
+| [6:14:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22450s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | The attacker’s 34 sums to seven, short of nine. Native resolution records no engagement. |
 | [6:15:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22515s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Defender loses 5%. |
 | [6:15:29](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22529s) | Table or calculation | [ground 5](../../tests/video-ground.mjs) | Defender 11 would inflict 25% and capture. |
 | [6:15:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22536s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Defender sum six orders one hex, no prisoners. |
