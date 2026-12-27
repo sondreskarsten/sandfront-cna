@@ -7,8 +7,8 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
 | Native scenario | 35 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 374 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
-| Table or calculation | 21 | Executable arithmetic or data checks. No full order sequence for this claim. |
+| Controlled | 377 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Table or calculation | 18 | Executable arithmetic or data checks. No full order sequence for this claim. |
 | Partial | 21 | Part of the example has executable evidence. The last column identifies outstanding scope. |
 | Open | 2 | No linked executable check yet. |
 
@@ -381,7 +381,7 @@ Air controls in `air/probes.rs`
 | [5:16:06](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18966s) | Controlled | [ground 3](../../tests/video-ground.mjs), [terrain 6](../../tests/video-terrain.mjs) | No check at three BP. Four invokes BAR 2R and a 64 removes three CV33s. Eleven rolls again, this time 12 costs none. |
 | [5:16:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18996s) | Controlled | [breakdown 30](native-cases.md#case-30), [weather-movement 1](../../tests/video-weather-movement.mjs), [weather-movement 2](../../tests/video-weather-movement.mjs) | Weather on real scenario starts. Rain prices road as track. Hot 64 costs three M11/39s against two normally. Local sand at 32 costs one instead of zero. |
 | [5:16:55](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19015s) | Controlled | [ground 3](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Normal d66 33 at 10% leaves one of nine broken. |
-| [5:17:30](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19050s) | Table or calculation | [ground 3](../../tests/video-ground.mjs) | 25% would break three. |
+| [5:17:30](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19050s) | Controlled | [ground 3](../../tests/video-ground.mjs), [ground 29](../../tests/video-ground.mjs) | With the same nine CV33s at C3823, 33 or 55 breaks one. A controlled 62 breaks three at 25% and leaves six mobile. |
 | [5:17:39](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19059s) | Controlled | [ground 3](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | F152 unresolved. Four and six light-truck BP both avoid losses under 2L. |
 | [5:18:25](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19105s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Eight CV33 remain, one at C3823 for repair. |
 | [5:19:07](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19147s) | Controlled | [breakdown 31](native-cases.md#case-31), [repair 32](native-cases.md#case-32), [captured 82](native-cases.md#case-82), [captured 83](native-cases.md#case-83) | Captured wrecks require repair. Separate controls repair captured tanks and return two points as the recipient battalion’s own model and TOE. No further shot is shown. |
@@ -431,7 +431,7 @@ Air controls in `air/probes.rs`
 | [5:54:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21290s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Full assault chosen. |
 | [5:55:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21328s) | Controlled | [ground 6](../../tests/video-ground.mjs), [ground 19](../../tests/video-ground.mjs) | Against unarmoured 3 RHA alone an identical 65 does four nominal damage but no loss. Three of the six attacking gun points may rejoin close assault. |
 | [5:55:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21351s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Later forward gun losses. |
-| [5:56:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21370s) | Table or calculation | [ground 4](../../tests/video-ground.mjs) | Tank protection one each, A9 and CV33 fire factors. |
+| [5:56:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21370s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs), [ground 27](../../tests/video-ground.mjs), [ground 30](../../tests/video-ground.mjs) | Both tanks have protection one. CV33 anti-armour is refused. A9 fire converts one, two, four, five and seven TOE to zero, one, one, two and two actual points. |
 | [5:56:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21405s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Six 2-pounders at four give 24 or two. A 42 removes three of eight CV33s. |
 | [5:58:34](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21514s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 27](../../tests/video-ground.mjs) | The same reading of 42 destroys three CV33 or one M14/41. A separate shot inflicting three damage destroys three A9 or one Matilda with protection six. |
 | [5:58:56](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21536s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Return fire of two 47/32s at four gives eight or one. A 24 misses. |
@@ -441,7 +441,7 @@ Air controls in `air/probes.rs`
 
 | Cue | Evidence | Test | What the check covers or still needs |
 | --- | --- | --- | --- |
-| [6:00:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21614s) | Table or calculation | [ground 5](../../tests/video-ground.mjs) | Both sides use final attacker differential. |
+| [6:00:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21614s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs), [ground 25](../../tests/video-ground.mjs) | Both sides use the final attacker column. With assault dice 34 and 42 the results are 5% and 5% at +2 versus 10% and 5% at −1. |
 | [6:01:25](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21685s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Five Axis infantry, eight guns and five tank points against Guards and seven A9s. |
 | [6:02:34](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21754s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | 25+8+5 gives 38 against 12+21 for 33. |
 | [6:04:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21848s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 25](../../tests/video-ground.mjs) | With Axis barrage withheld, 1 KRRC adds twelve to the defence. Raw 45 rounds to five. The same 34 and 42 combat readings now use column −1 and cause no retreat. |

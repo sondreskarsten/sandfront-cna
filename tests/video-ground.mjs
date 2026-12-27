@@ -359,6 +359,7 @@ function resolveLosses(t,base,supplied){
   assert.equal(surrender,undefined)
   assert.deepEqual(events.filter(e=>e['die-rolled']).map(e=>e['die-rolled'].value),[32,25,34,42])
   const a=events.find(e=>e.assault).assault
+  checkColumns(a)
   assert.deepEqual([a.attacker_raw,a.defender_raw,a.basic,a.shifts,a.column,a.probe],[38,33,2,0,'+2',false])
   assert.deepEqual(a.attacker,{reading:34,pct:5,raw_lost:2,toe_lost:3,retreat:0,engaged:false,captured:false})
   assert.deepEqual(a.defender,{reading:42,pct:5,raw_lost:2,toe_lost:2,retreat:1,engaged:false,captured:false})
@@ -1498,6 +1499,7 @@ test('6:04:08, 6:05:15 | the unpinned 1 KRRC adds twelve raw strength and suppor
   for(let i=0;i<5&&view(fight).pending?.losses;i++)result=issue(fight,view(fight).to_act,'pass')
   const a=result.find(e=>e.assault).assault
   assert.deepEqual(result.filter(x=>x['die-rolled']).map(x=>x['die-rolled'].value),[32,25,34,42])
+  checkColumns(a)
   assert.deepEqual([a.attacker_raw,a.defender_raw,a.basic,a.shifts,a.column],[38,45,-1,0,'-1'])
   assert.deepEqual([a.attacker.pct,a.attacker.raw_lost,a.attacker.toe_lost],[10,4,5])
   assert.deepEqual([a.defender.pct,a.defender.raw_lost,a.defender.retreat],[5,2,0])
@@ -1612,5 +1614,68 @@ test('5:32:32–5:36:45 | one barrage pool converts the sum of the raw gun stren
       assert.ok(result.some(e=>e.campaign?.includes(' '+4*(guns+hqs)+' ammunition for barrage')))
       if(raw===11||raw===35||raw===46)roundTrip(copy)
     }finally{copy.free()}
+  }
+})
+
+test('5:17:30 | a quarter of nine CV33s leaves three breakdowns on the approach to C3824',t=>{
+  const g=place(t)
+  const step=(...path)=>issue(g,'axis',{move:{pieces:[hq],path}})
+  step('C3822','C3823')
+  issue(g,'cw',{'declare-zoc':{exerting:['C3824']}})
+  step('C3823')
+  issue(g,'cw','pass')
+  const s=JSON.parse(g.save())
+  assert.deepEqual([s.pieces[tank].toe,s.pieces[tank].breakdown_halves],[9,8])
+  // Same encounter. Only the next two dice change in the alternatives.
+  for(const [draws,reading,percent,points] of [[s.rng.draws,33,10,1],[13,55,10,1],[109696,62,25,3]]){
+    const branch=reopen(t,JSON.stringify({...s,rng:{...s.rng,draws}}))
+    const result=issue(branch,'axis','end-segment')
+    assert.deepEqual(result.map(x=>x['broke-down']).filter(Boolean),
+      [{piece:tank,reading,percent,points,weapon:'CV33'}])
+    const saved=JSON.parse(branch.save())
+    assert.equal(saved.pieces[tank].toe,9-points)
+    assert.deepEqual(saved.broken_down.C3823,[{side:'axis',nation:'it',weapon:'CV33',points,this_stage:points}])
+    roundTrip(branch)
+  }
+})
+
+function checkColumns(a){
+  // Read both loss rows in the attacker's final column, even on defence.
+  const table=data('tables/close-assault-results')
+  for(const side of ['attacker','defender']){
+    const {reading,pct}=a[side]
+    const band=table.losses[side][pct][a.column]
+    assert.ok(reading>=band.from&&reading<=band.to)
+  }
+}
+
+test('5:56:10 | CV33s cannot fire anti-armour, each A9 contributes three raw points',t=>{
+  const s=salvo(t,JSON.parse(attack(t).save()),true)
+  // Substitute A9 fire for the British guns, with a local ammunition stock.
+  // Keep the same 42 by skipping the Italian AT shot in the dice window.
+  s.sandfront.logistics.cw.dumps.C3824=stock(48)
+  s.rng.draws=498
+  const target='C3824'
+  const assign=assignments=>({'assign-forces':{assignments}})
+  const saved=JSON.stringify(s)
+  for(const [points,damage] of [[1,0],[2,2],[4,2],[5,3],[7,3]]){
+    const g=reopen(t,saved)
+    const before=g.save()
+    const denied=assign([{piece:tank,anti_armour:[{points:8,target}]}])
+    const {illegal}=JSON.parse(g.apply('axis',JSON.stringify(denied)))
+    assert.equal(illegal.case,'14.0')
+    assert.match(illegal.reason,/no anti-armour rating/)
+    assert.ok(g.save()===before)
+    issue(g,'axis',assign([{piece:tank,close_assault:[{points:8,target}]}]))
+    const result=issue(g,'cw',assign([
+      {piece:cw[1],close_assault:[{points:6}]},
+      {piece:cw[5],anti_armour:[{points}]}
+    ]))
+    assert.deepEqual(result.map(e=>e['anti-armour']).filter(Boolean),
+      [{side:'cw',target,points:actual(3*points),reading:42,shift:0,damage}])
+    const out=JSON.parse(g.save())
+    assert.equal(out.pieces[tank].toe,8-damage)
+    assert.deepEqual(out.destroyed_tanks?.C3823,damage?[{side:'axis',nation:'it',weapon:'CV33',points:damage}]:undefined)
+    if(points===1||points===7)roundTrip(g)
   }
 })
