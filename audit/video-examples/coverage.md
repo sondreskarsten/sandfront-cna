@@ -6,10 +6,10 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
-| Native scenario | 27 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 345 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Native scenario | 28 | Native orders from a deployed start without editing the board or the dice position. |
+| Controlled | 346 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
 | Table or calculation | 40 | Executable arithmetic or data checks. No full order sequence for this claim. |
-| Partial | 39 | Part of the example has executable evidence. The last column identifies outstanding scope. |
+| Partial | 37 | Part of the example has executable evidence. The last column identifies outstanding scope. |
 | Open | 2 | No linked executable check yet. |
 
 Follow the file link and count top-level tests in source order, starting at one. Air combat links use the test subject. Peterhead covers four runs combining each account with the full or divided flak rule. Run the linked JavaScript file with `node` from the repository root.
@@ -100,7 +100,7 @@ Air controls in `air/probes.rs`
 | [1:41:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6068s) | Controlled | [supply 19](../../tests/video-supply.mjs), [opening 1](../../tests/video-opening.mjs), [stage selection](../../tests/rules-parity-stages.mjs) | GT5 plan delivers 31 points in GT9 batches of 11, 10 and 10. F156 A allows swapping one equipment point for one infantry in a balanced batch without changing city totals. |
 | [1:41:59](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6119s) | Controlled | [organisation 9](../../tests/video-organisation.mjs) | The 61st Sirte formation enters Tripoli as a scheduled arrival with no replacement order. |
 | [1:42:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6135s) | Controlled | [supply 15](../../tests/video-supply.mjs), [supply-chain 2](../../tests/video-supply-chain.mjs), [ports 1](../../tests/rules-parity-ports.mjs) | Three charged convoy ports reset at the next harbour window. Mersa Matruh also receives a new 250-store allowance. |
-| [1:43:37](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6217s) | Partial | [supply 3](../../tests/video-supply.mjs), [supply 14](../../tests/video-supply.mjs), [supply-chain 2](../../tests/video-supply-chain.mjs), [ports 8](../../tests/rules-parity-ports.mjs) | Tripoli lane 2, stage 2, 100 ammunition, 10 fuel and 1,000 stores give 1,401.25 tons. Summary and events match, rendered display unverified. |
+| [1:43:37](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6217s) | Native scenario | [supply-chain 3](../../tests/video-supply-chain.mjs), [supply 3](../../tests/video-supply.mjs), [ports 8](../../tests/rules-parity-ports.mjs) | Tripoli lane 2, stage 2. 100 ammunition, 10 fuel and 1,000 stores total 1,401.25 tons. The manifest shows 11,598.75 left of 13,000, and the sailing view confirms 1,401.25 tons. |
 | [1:43:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6233s) | Controlled | [supply 3](../../tests/video-supply.mjs), [sea 1](../../tests/rules-parity-sea.mjs) | All six lift rolls checked through all 111 turns against the R tables. Rates cover A–G with no lift in GT111. |
 | [1:54:58](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6898s) | Table or calculation | [supply 3](../../tests/video-supply.mjs) | September B uses 7,000 plus 1,500 per die point. |
 | [1:56:01](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6961s) | Controlled | [supply 3](../../tests/video-supply.mjs) | A 2 produces 10,000 tons. |
@@ -518,4 +518,4 @@ Air controls in `air/probes.rs`
 | [6:47:02](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=24422s) | Controlled | [raiders 2](../../tests/video-raiders.mjs) | Twelve removes Rommel. |
 | [6:47:17](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=24437s) | Controlled | [raiders 2](../../tests/video-raiders.mjs) | Check the other sums, guard exception and exhausting all fifty CP. |
 | [6:47:17](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=24437s) | Table or calculation | [raiders 5](../../tests/video-raiders.mjs) | Optional §27.65 changes eleven into twelve. No family input in the native order. |
-| [6:49:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=24554s) | Partial | [raiders 5](../../tests/video-raiders.mjs), [air probes 4](../../crates/cna-support/src/air/probes.rs), [commando 81](native-cases.md#case-81) | Both rate as battalions. Layforce lands for 12 CP after three stages in Alexandria. Three stages of supply tested from a landing record. SAS delivery remains. |
+| [6:49:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=24554s) | Controlled | [raiders 5](../../tests/video-raiders.mjs), [air probes 4](../../crates/cna-support/src/air/probes.rs), [commando 81](native-cases.md#case-81), [commandos 1](../../tests/video-commandos.mjs) | Both rate as battalions. Layforce lands for 12 CP after three stages in Alexandria. The SAS arrives in Cairo, marches to E3613 and boards Valiant. Landing at C4903 costs 10 CP. The fourth stage without local water bars assault. |
