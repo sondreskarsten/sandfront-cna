@@ -189,7 +189,9 @@ fn allowance(scenario: &str, orders: Option<&Lanes<f64>>, r: &Product, t: f64) -
     }
     let same = |u: f64| match p.max_per.as_deref() {
         Some("month") => month(u) == month(t),
-        Some("two_weeks") => u == t || u == t - 1.,
+        // §§20.66, 20.78C: GT1 is week three. Pair weeks 1–2 and 3–4
+        // of each month by planning date, irrespective of the delivery delay.
+        Some("two_weeks") => ((u + 1.) / 2.).floor() == ((t + 1.) / 2.).floor(),
         _ => u == t,
     };
     let booked = orders.map_or(0., |o| o.iter().filter(|(u, _)| same(f64::from(**u))).fold(0., |n, (_, v)| n + v));
