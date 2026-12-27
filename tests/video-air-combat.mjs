@@ -204,6 +204,34 @@ for(const divided of [false,true])for(const abort of [false,true])test('3:58:28â
   assert.deepEqual(c.air.cw.squadrons[1].pilots,[4,3,2,2,2,1])
 })
 
+test('4:14:36 | three surplus Hurricanes may concentrate on one bomber, or spread out',()=>{
+  for(const focus of [true,false]){
+    const c=position()
+    delete c.view.pieces.aa
+    c.roll=max=>max
+    const available=id=>air.options(c).some(o=>o.id===id)
+    air.begin(c)
+    assert.equal(flight(c,2),12)
+    air.finish(c)
+    c.side='cw'
+    c.lastSide=true
+    air.begin(c)
+    assert.ok(!available('fighters.focus'))
+    assert.equal(flight(c,0,3),3)
+    assert.ok(available('fighters.focus'))
+    air.act(c,'fighters.focus')
+    assert.ok(available('fighters.spread'))
+    if(!focus)air.act(c,'fighters.spread')
+    c.air=JSON.parse(JSON.stringify(c.air))
+    assert.ok(air.validate(c.air))
+    assert.equal(!!c.air.cw.concentrate,focus)
+    assert.ok(!c.air.axis.concentrate)
+    air.finish(c)
+    assert.equal(c.logs.some(t=>t.includes('3 spare fighters against one')),focus)
+    assert.equal(c.air.cw.concentrate,undefined)
+  }
+})
+
 test('4:08:04â€“4:10:11 | Bf 109E and Hurricane I direct fire cutoffs in native orders',()=>{
   function duel(...dice){
     const c=position()

@@ -1,4 +1,6 @@
 import test from 'node:test'
+import {readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {Game,LandOrders} from './land-runtime.mjs'
 import {airReader} from './theatre3d/air-reader.js'
@@ -6,6 +8,7 @@ import {airReader} from './theatre3d/air-reader.js'
 const fresh=[['C30',9,'Hurricane Mk. IID'],['C40',43,'Wellington Mk. I']]
 const legacy=[['C30',7,'Hurricane Mk. IIB'],['C40',44,'Wellington Mk. IV']]
 const read=g=>JSON.parse(g.view())
+const previous=JSON.parse(readFileSync(new URL('./audit/2026-12-26-play/map-settled-frozen.json',import.meta.url)))
 function checkRoster(g,expected){
   const v=read(g),rows=airReader(v,g.situation())
   assert.equal(v.to_act,'cw')
@@ -32,6 +35,12 @@ for(const slug of ['the-last-chance','the-long-retreat']){
         checkRoster(loaded,fresh)
         assert.ok(loaded.save()===saved)
       }finally{loaded.free()}
+      // Undo only the two ratings in a disposable copy. This must reproduce
+      // every byte of the deployed opening recorded before F201.
+      const air=structuredClone(g.state.air)
+      for(const [id,model] of legacy)air.cw.squadrons.find(q=>q.id===id).model=model
+      g.state.air=air
+      assert.equal(createHash('sha256').update(g.save()).digest('hex'),previous[slug][0].save)
     }finally{g.free()}
   })
 }
