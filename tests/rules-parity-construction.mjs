@@ -39,9 +39,20 @@ build <- function(project) {
   list(cost=stock(s)-stock(q),count=c(q$projects$done,z$projects$done),exists=c(mine(q),mine(z),mine(x)),
        real=r$get_mark(x,hex,"dummy minefield")==0,done=nrow(x$projects))
 }
+storm <- function(kind) {
+  wet <- s
+  wet$weather$kind <- kind
+  from <- at(wet,"construction")
+  job <- start("minefield")
+  job$weather <- wet$weather
+  held <- r$enter_step(at(job,"stage end"),NULL)
+  list(begin=case(r$begin_construction(from,"minefield","201st Engineers")),
+       alternate=case(r$start_project(from,"minefield","201st Engineers")),
+       counted=held$projects$done,present=nrow(held$projects),built=mine(held))
+}
 watered <- r$advance_to(at(s,"water"),"construction")
 late <- case(r$begin_construction(watered,"minefield","201st Engineers"))
-out <- list(order=order,real=build("minefield"),dummy=build("dummy minefield"),
+out <- list(order=order,real=build("minefield"),dummy=build("dummy minefield"),storms=lapply(c("rainstorm","sandstorm"),storm),
             afterWater=sum(watered$supplies$water),late=late)
 cat(jsonlite::toJSON(out,auto_unbox=TRUE,na="null"))
 `
@@ -193,5 +204,40 @@ test('3:05:43 | §§24.11, 24.31, 3.61 hidden minefields finish at the next orga
     }
     assert.deepEqual(windows,[['training','cw'],['logistics','axis'],['logistics','cw'],
       ['works','axis'],['works','cw'],['harbour','cw'],['organisation','axis']])
+  }
+})
+
+test('2:15:45 | §§24.22, 29.42, 29.54 storms bar starts at the site and preserve earlier projects',t=>{
+  const g = start(t,1n)
+  const {v} = until(g,land)
+  assert.deepEqual(v.weather,{rainstorm:{sheets:['B','C','D']}})
+  const initial = JSON.parse(g.save())
+  const orders = [build('real-minefield'),build('dummy-minefield'),build('fortification')]
+  orders[2].build.builders.push('unit:it:114th-infantry-bn')
+  const preview = (game,order) => JSON.parse(game.preview('axis',JSON.stringify(order)))
+  for (const [i,kind] of ['rainstorm','sandstorm'].entries()) {
+    const denied = i===0?'29.54':'29.42'
+    const r = oracle.storms[i]
+    assert.equal(r.begin,'24.22')
+    assert.equal(r.alternate,null) // R start_project lacks the site weather guard.
+    const weather = i===0?v.weather:{sandstorm:{sheets:['C']}}
+    const wet = resume(t,JSON.stringify({...initial,weather}))
+    const dry = resume(t,JSON.stringify({...initial,weather:{[kind]:{sheets:['D']}}}))
+    const before = wet.save()
+    for (const order of orders) {
+      assert.ok(preview(dry,order).ok)
+      assert.equal(preview(wet,order).illegal?.case,denied,kind+' preview of '+order.build.item)
+      assert.equal(apply(wet,order).illegal?.case,denied,kind+' order for '+order.build.item)
+      assert.equal(wet.save()===before,true,'a rejected project spent supplies or reserved a builder')
+    }
+    // Subject a project that has already been paid for to a controlled storm.
+    issue(dry,orders[0])
+    const underway = JSON.parse(dry.save())
+    const held = resume(t,JSON.stringify({...underway,weather}))
+    const stage = until(held,v=>v.clock.stage===2).v
+    assert.equal(r.present,1)
+    assert.equal(r.counted,0)
+    assert.equal(stage.projects[h].stages,r.counted)
+    assert.equal(!!stage.minefields?.[h],r.built)
   }
 })
