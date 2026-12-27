@@ -2,9 +2,15 @@
   // How far the aircraft of the side to act fly to a convoy lane (56.18): from
   // the base to a port, then the figure the chart prints from there.
   import { hexInfo, isHex } from "./map";
+<<<<<<< HEAD
   import type { HexId, LaneBase, LaneRow } from "./types";
 
   let { lanes, hex, lane = $bindable() }: { lanes: LaneRow[]; hex: HexId | null; lane: number | null } = $props();
+=======
+  import type { HexId, LaneBase, LaneDistances } from "./types";
+
+  let { lanes, hex, lane = $bindable() }: { lanes: LaneDistances[]; hex: HexId | null; lane: number | null } = $props();
+>>>>>>> origin/main
   const chosen = $derived(lanes.find((r) => r.lane === lane));
   const bases = $derived(chosen?.reach.some((b) => b.base === hex) ? chosen.reach.filter((b) => b.base === hex) : (chosen?.reach ?? []));
   const named = (id: string) => (isHex(id) ? hexInfo(id).place ?? id : id);
@@ -23,6 +29,10 @@
     {/each}
   </div>
   {#if chosen}
+<<<<<<< HEAD
+=======
+    {#if chosen.guns}<p>Your convoy has {chosen.guns} AA points.</p>{/if}
+>>>>>>> origin/main
     <ul>
       {#each bases as b (b.base)}
         <li data-base={b.base}>

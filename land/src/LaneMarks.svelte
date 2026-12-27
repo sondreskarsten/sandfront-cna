@@ -4,9 +4,15 @@
   // The three ports the air distance chart measures a lane from (56.18), with
   // the printed figure of the chosen lane. A dash on the chart stays a dash.
   import { SIZE, centre } from "./geom";
+<<<<<<< HEAD
   import type { LaneRow } from "./types";
 
   let { lane }: { lane: LaneRow } = $props();
+=======
+  import type { LaneDistances } from "./types";
+
+  let { lane }: { lane: LaneDistances } = $props();
+>>>>>>> origin/main
 </script>
 
 <g class="lane-marks" data-testid="lane-marks" data-lane={lane.lane}>
