@@ -452,7 +452,8 @@
       // only the acting side's view, including its own readiness report.
       const strength=new Map(), defenders=new Map(), counted=new Set(), shortages=new Map(), empty=new Map();
       const dry=new Set();
-      const depots=(v.field?.markers||[]).filter(m=>m.dump && m.water && m.stores);
+      const markers=v.field?.markers||[];
+      const depots=markers.filter(m=>m.dump && m.water && m.stores);
       if(march) for(const q of mine){
         if(q.kind!=='combat' || !q.toe) continue;
         const p=lead(q);
@@ -492,7 +493,7 @@
           // formation out only if another combat formation covers the line.
           const covered=defenders.get(h)>1;
           const rearm=!due && troops && empty.get(p.id)===troops &&
-            !v.field.markers.some(m=>m.hex===h && m.ammo) && (covered || d>1 && !goals.includes(h));
+            !markers.some(m=>m.hex===h && m.ammo) && (covered || d>1 && !goals.includes(h));
           const hold=!due && (!troops || p.unit_type==='Infantry guard' ||
             d<=1 && !rearm || goals.includes(h) && !covered);
           const short=(shortages.get(p.id)||0)/Math.max(1,troops);
@@ -596,6 +597,7 @@
           if(!reserve && ranked.length && !alternative) alternative={p,h,ids,ranked,asked};
           continue;
         }
+        if(march && v.combined && markers.length && v.field.units && !due && !rearm && !relief.length) reinforce(p,h,ranked);
         if(offer(p,h,ids,ranked,asked,alone,false,rearm,relief)) offered++;
         else if(march) origins.delete(h);
       }
@@ -607,12 +609,49 @@
         const stranded=available.find(({p,h,hold,due})=>hold && !due && p.kind==='hq' &&
           goals.includes(h) && contact(h)===1 && defenders.get(h)===1 && counted.has(p.id) &&
           strength.has(p.id) && empty.get(p.id)===strength.get(p.id) &&
-          !v.field.markers.some(m=>m.hex===h && m.ammo));
+          !markers.some(m=>m.hex===h && m.ammo));
         if(stranded) tryRelief(stranded.p,stranded.h);
       }
       if(!offered && alternative){
         const {p,h,ids,ranked,asked}=alternative;
         offer(p,h,ids,ranked,asked,false,true);
+      }
+      // When already closing to contact, prefer reinforcing armed troops
+      // with water for both groups. Compare today's visible dump only,
+      // without counting future deliveries or guessing the opposing force.
+      function reinforce(p,h,ranked){
+        const best=ranked[0].r;
+        if(contact(h)<=1 || contact(best.hex)!==1 || goals.includes(best.hex) ||
+            dry.has(p.id) || markers.some(m=>m.hex===best.hex && m.water)) return;
+        const column=mine.filter(q=>lead(q)===p);
+        const guard=q=>q.guard || q.unit_type==='Infantry guard';
+        const armed=q=>q.kind==='combat' && q.toe && v.field.units[q.id]?.ammo>0;
+        const ready=group=>group.some(armed) && group.every(q=>!guard(q) &&
+          (q.kind!=='combat' || v.field.units[q.id] && !v.field.units[q.id].dry));
+        if(!ready(column)) return;
+        const daily=v.weather==='hot'?2:1;
+        // Estimate only. The engine uses actual carrier counts plus a foot
+        // issue for infantry. The field report omits truck class and count.
+        // Allow two light trucks per full TOE (§54.2), even after losses.
+        const need=group=>daily*group.reduce((n,q)=>n+(q.motorised?
+          1+2*Math.max(q.toe_max||0,q.toe||0,q.motorised):Math.max(q.toe||0,1)),0);
+        const water=need(column);
+        const i=ranked.findIndex(({r,rating})=>{
+          if(rating<=0 || r.dp || r.may_be_interrupted || r.cp>best.cp || (r.fuel||0)>(best.fuel||0) ||
+              (r.carrier_fuel||0)>(best.carrier_fuel||0) || v.prisoners?.[side]?.[r.hex] ||
+              !friendly.has(r.hex) || contact(r.hex)!==1) return false;
+          const depot=markers.find(m=>m.hex===r.hex && m.dump && m.water>=water);
+          if(!depot) return false;
+          const present=mine.filter(q=>at(q)===r.hex);
+          return ready(present) && depot.water>=water+need(present) &&
+            theirs.some(q=>q.kind==='combat' && !guard(q) && distance(at(q),r.hex)===1);
+        });
+        // Keep the original priority relative to other formations. Both
+        // options must still pass the normal stacking and legality checks.
+        if(i>0){
+          const [better]=ranked.splice(i,1);
+          ranked.unshift({r:better.r,rating:ranked[0].rating});
+        }
       }
       function tryRelief(parent,h){
         // Require two independent bodies of combat troops. Empty HQs and

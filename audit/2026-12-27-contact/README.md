@@ -1,0 +1,26 @@
+# Reinforcing a reported contact
+
+The commander now compares two approaches when it already intends to close to one hex from an enemy. It can prefer a friendly stack with ammunition and enough reported dump water for both groups. This applies to a normal march in the combined game. It leaves exits, withdrawals, reactions, depot relief and objective captures to their existing priorities. It does not add a reachability query or bypass the normal movement and stacking checks.
+
+The alternative must carry no extra CP, direct fuel or carrier fuel and no projected disruption or interruption. The [engine](../../crates/cna-support/src/run.rs) calculates the eventual water bill from infantry, vehicles and actual carriers. A commander sees motorisation but lacks a per-unit truck count. The estimate allows one water per strength point with a minimum of one. For motorised troops it allows the light truck case of two trucks per full strength point plus one foot issue. Hot weather doubles the estimate. This is a screen based on the current report. Breakdowns, prisoners, deliveries and weather can still change the next issue.
+
+## What changed at turn 31
+
+A private campaign-game save at turn 30, stage 3 was loaded without changing pieces, orders or dice. Both seats took the first suggestion. Comparing the policy at `c32027e` with the revised policy on the same movement windows gave these orders.
+
+| Commonwealth 9th Australian Cavalry | Prior | Revised |
+| --- | --- | --- |
+| 30.3 from E1730 | D3903, 48 CP, 80 fuel, 3 DP | Same |
+| 31.1 from D3903 | C3922, 15 CP, 21 fuel | C3427, 14 CP, 21 fuel |
+| Visible destination stock before the second march | 37 fuel, no water | 12 water, no fuel |
+| First assault target | C3821 | C3426 |
+
+At C3427 the 3rd Royal Tank Regiment had three strength points and the incoming cavalry had seven. Both carried ammunition. The combined water estimate was ten in normal weather. At 31.1 six Axis counters surrendered to the revised assault, which took three prisoner points. Both Commonwealth units paid five combat CP. The cavalry was still watered at 31.2, then went on to C3922 and was dry again at 31.3. The change gained one supplied stage for this formation. It did not repair the supply network.
+
+The prior assault captured a guard at C3821. The revised run reached this guard one stage later. Surrender can finish combat before the rolled assault event appears. A rolled result and a surrender can also appear together, as observed at D2933 on the first stage of The Last Chance, seed 19. Do not add these categories to estimate engagement.
+
+## Controls and limits
+
+Run `node --test test-computer-contact.mjs test-computer-reserve.mjs test-computer-relief.mjs test-computer-nofilia.mjs` using the checked-in browser engine. The [native control](../../test-computer-contact.mjs) uses a reduced position with opening units and a guard detailed by the engine. It deliberately differs from the private campaign. It needs thirteen water for the tank and guns, checks the fallback at twelve, and lets both commanders play through the surrender. The other controls cover the cost ceilings, mixed stacks, guards, absence of a report, heat and rejected moves.
+
+For a local checkpoint run `node test-computer-play.mjs --resume <save> 10` with each policy on the same engine. The checkpoint is private. A fresh opening can be exercised with `node test-computer-play.mjs the-last-chance 1 19`. These are short policy comparisons. They do not measure campaign win rates.
