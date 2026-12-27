@@ -338,17 +338,32 @@ export function fieldBanners(c,units,project,{figures,perspective,width,height,l
       if(place(badge,x-reach,y)||place(badge,x+reach,y))break
     }
   }
+  // Offset place names can otherwise land over the neighboring town
+  // (Fort Capuzzo and Sollum) or inside a white destination outline.
+  // Reserve only the visible town cores, after laying out unit badges.
+  const captions=[]
+  const endpoint=far?null:board.querySelector('.sf3-orders-marks .destination')?.dataset.site
+  const dest=endpoint&&project(endpoint)
+  if(dest)occupied.push({l:dest.x-dest.r,t:dest.y-dest.topRadius-3,r:dest.x+dest.r,b:dest.y+dest.topRadius*1.15+3})
   if(!far)for(const town of places){
     if(town.hex===selectedPort)continue
     const p=project(town.hex)
     if(!p)continue
+    if(town.hex===endpoint)captions.unshift({town,p})
+    else{
+      const a=p.r*.48,b=p.topRadius*.48
+      occupied.push({l:p.x-a,t:p.y-b,r:p.x+a,b:p.y+b})
+      captions.push({town,p})
+    }
+  }
+  for(const {town,p} of captions){
     const {x,y,r}=p,held=garrison.has(town.hex)
     const plaque=major(town)&&r>=(held?74:36)
     const caption=title(c,town,p,plaque)
     // Keep large titles clear of the interactive SVG's selected-hex stroke.
-    const above=y-(r>=64?p.topRadius+6:r*(held?.78:.62))-caption.h/2
+    const above=y-(r>=64||town.hex===endpoint?p.topRadius+6:r*(held?.78:.62))-caption.h/2
     if(place(caption,x,above))continue
-    const reach=r>=64?r*.93:r*.67
+    const reach=town.hex===endpoint?r+5:r>=64?r*.93:r*.67
     const gap=reach+caption.w/2
     const sides=town.port?[gap,-gap]:[-gap,gap]
     for(const dx of sides){
