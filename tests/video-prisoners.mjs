@@ -1,0 +1,81 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {view,issue,reopen,roundTrip,movement} from './video-tools.mjs'
+
+const donor='unit:cw:1-krrc'
+const origin='E2020'
+const guards=points=>({'detail-guards':{piece:donor,points}})
+const march=(points,path=['E2021'])=>({'march-prisoners':{points,from:origin,path}})
+const order=(g,o)=>JSON.parse(g.apply(view(g).to_act,JSON.stringify(o)))
+function camp(n){
+  const s=movement('cw')
+  s.clock.phase='truck-convoy'
+  delete s.clock.segment
+  s.pieces[donor].location={hex:origin}
+  s.prisoners={cw:{[origin]:n}}
+  return s
+}
+
+test('6:24:01–6:24:43 | one stationary guard and the corrected 1 per 5 moving',t=>{
+  const base=camp(40)
+  const hold=reopen(t,JSON.stringify(base))
+  issue(hold,'cw',guards(1))
+  const p=view(hold).pieces
+  const guard=Object.values(p).find(x=>x.guard===donor)
+  assert.deepEqual([p[donor].toe,guard.toe,guard.cpa,guard.location.hex],[5,1,'10',origin])
+  issue(hold,'cw','pass')
+  assert.equal(view(hold).prisoners.cw[origin],40)
+  roundTrip(hold)
+
+  base.prisoners.cw[origin]=6
+  const g=reopen(t,JSON.stringify(base))
+  issue(g,'cw',guards(1))
+  assert.equal(order(g,march(6)).illegal.case,'28.17')
+  const path=['E2021','E2022','E2023','E2024','E2025']
+  const far=order(g,march(5,path)).illegal
+  assert.equal(far.case,'28.13')
+  assert.match(far.reason,/9 CP.*8/)
+  const step=issue(g,'cw',march(5,path.slice(0,4))).find(e=>e['prisoners-marched'])['prisoners-marched']
+  assert.deepEqual([step.cp,step.points],[7,5])
+  assert.equal(view(g).guards.cw.E2024,1)
+  const escape=issue(g,'cw','pass').find(e=>e['prisoners-escaped'])['prisoners-escaped']
+  assert.deepEqual(escape,{escapees:1,hex:origin,rejoined:0,side:'axis'})
+  assert.deepEqual(view(g).prisoners.cw,{E2024:5})
+  assert.deepEqual(view(g).escapees.axis,{E2020:1})
+  roundTrip(g)
+})
+
+test('6:24:01 | exactly 40 in the destination, with a separate 41 rejection',t=>{
+  const s=camp(6)
+  s.prisoners.cw.E2021=35
+  const g=reopen(t,JSON.stringify(s))
+  issue(g,'cw',guards(2))
+  assert.equal(order(g,march(6)).illegal.case,'28.14')
+  issue(g,'cw',march(5))
+  assert.deepEqual(view(g).prisoners.cw,{E2020:1,E2021:40})
+  roundTrip(g)
+})
+
+test('6:24:43–6:25:07 | immediate return, movement and 10 percent dry attrition',t=>{
+  const s=camp(40)
+  const near=structuredClone(s)
+  near.pieces['unit:it:ix-libyan-bn'].location={hex:'E2021'}
+  const g=reopen(t,JSON.stringify(near))
+  issue(g,'cw','pass')
+  assert.equal(JSON.parse(g.save()).escaped.axis,40)
+  // Independent positions in the same controlled stage. Let the engine
+  // open convoy movement and walk each group when reserves are declined.
+  s.clock.phase='movement-combat'
+  s.clock.segment='reserve-release'
+  s.escapees={cw:{B2208:40,C3026:11,D2519:19}}
+  const walk=reopen(t,JSON.stringify(s))
+  const steps=issue(walk,'cw','pass').map(e=>e['escapees-walked']).filter(Boolean)
+  assert.deepEqual(steps.map(x=>[x.from,x.to,x.points,x.lost,x.rejoined]),[
+    ['B2208','B2112',36,4,false],
+    ['C3026','C3020',11,0,true],
+    ['D2519','D2820',17,2,false]
+  ])
+  assert.equal(view(walk).clock.phase,'truck-convoy')
+  assert.equal(JSON.parse(walk.save()).escaped.cw,11)
+  roundTrip(walk)
+})
