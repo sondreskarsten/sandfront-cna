@@ -34,7 +34,7 @@ Select a friendly stack to see the condition of a named ground unit or HQ. Its m
 | Symbol | Meaning |
 |---|---|
 | Gold jerrycan | Carried fuel compared with standard issue at current strength. An exclamation mark highlights even a small deficit. |
-| Blue drop | An upright drum means no water shortage is reported. A fallen drum with a red band signals a missed issue. Water can come from shared supplies. |
+| Blue drop | A check in the drop and an upright drum mean no water shortage is reported. A warning and a fallen drum with a red band signal a missed issue for people or vehicles. The unit can carry zero water and still draw from shared supplies. Delivering cargo and issuing water are separate actions. |
 | Copper rounds | Carried ammunition compared with standard issue. A slash indicates an empty load. Shared supplies may still support firing. |
 | Shield | A check means no reported restrictions. An amber exclamation mark signals restrictions. A fractured red shield signals a reported ammunition block, breakdown or loss of combat strength. Eligibility depends on the action. |
 

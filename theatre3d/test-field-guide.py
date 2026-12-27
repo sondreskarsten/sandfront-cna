@@ -66,6 +66,15 @@ def inspect(browser, saves):
         expect(page.locator('.sf3-active .sf3-surface')).to_have_attribute('data-waits','1',timeout=30000)
         expect(test('sf3-inspect')).to_be_visible()
         expect(test('sf3-plan')).to_be_visible()
+        # The battalion reports no shortage despite carrying zero water.
+        # Both facts must remain distinct with or without the canvas strip.
+        dock = page.locator('.sf3-supply')
+        expect(dock.locator('[data-list]')).to_have_text('1st KRRC')
+        expect(dock.locator('span[data-status] b').nth(1)).to_have_text('No shortage')
+        expect(test('field-stocks')).to_contain_text('Carried')
+        expect(test('field-stocks')).to_contain_text('0 water')
+        expect(test('water-status')).to_contain_text('No water shortage')
+        assert test('field-stocks').evaluate('el=>el.scrollWidth<=el.clientWidth')
         page.wait_for_timeout(500)
         snap('retreat-'+str(width))
         # Visible controls must be in bounds and reachable, including
