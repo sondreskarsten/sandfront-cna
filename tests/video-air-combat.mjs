@@ -143,6 +143,9 @@ for(const abort of [false,true])test('3:58:28–4:29:45 | Peterhead defensive pa
   air.begin(c)
   assert.deepEqual([2,3,0,1].map(i=>flight(c,i)),[12,12,12,9])
   air.finish(c)
+  // 3:50:01, §33.0 F.1–7. Assignment is private until both plots close.
+  assert.equal(c.air.axis.orders.length,4)
+  assert.ok(!c.logs.some(x=>x.includes('§37.13')||x.includes('§45.22')))
   c.side='cw'
   c.lastSide=true
   air.begin(c)
@@ -157,6 +160,19 @@ for(const abort of [false,true])test('3:58:28–4:29:45 | Peterhead defensive pa
   assert.deepEqual(limits.filter(n=>n!==6),abort?[22,21]:[22],'22 bombers remained for flak')
   const {axis,cw}=c.air
   assert.deepEqual([axis.sorties,cw.sorties],[45,24])
+  // Deployment, combat, flak, mission, return and refit are separate
+  // events even though some share a single player control.
+  const segments=['§37.13','§45.22',' AA vs ','bomb points, 2 pinned',' flown, ',' maintenance · ']
+  let last=-1
+  for(const marker of segments){
+    const index=c.logs.findIndex(x=>x.includes(marker))
+    assert.ok(index>last,'missing or early '+marker)
+    last=index
+  }
+  assert.deepEqual(c.logs.filter(x=>x.includes('§37.13')).map(x=>x.split(' · ')[1]),
+    ['Axis counters','Commonwealth counters'])
+  assert.equal(c.logs.filter(x=>x.includes(' flown, ')).length,7)
+  assert.deepEqual([axis.orders,cw.orders],[[],[]])
   assert.deepEqual([axis.losses,cw.losses],[6,3])
   const roster=q=>[q.qty,q.ready,q.fuelled,q.armed,q.flying]
   assert.deepEqual(axis.squadrons.slice(0,4).map(roster),[
