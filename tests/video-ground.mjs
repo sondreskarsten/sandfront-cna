@@ -224,12 +224,22 @@ test('5:35:50–5:59:13 | weapon factors, split rear fire and the M14/41 alterna
 // Each replay uses a private copy. Seed 9 at the original draw count is
 // the baseline. Chosen offsets reproduce specified d66 readings through
 // normal orders without changing production dice or editing any outcome.
-function salvo(t,base,aligned){
+function gunLoads(s){
+  const l=s.sandfront.logistics.axis
+  const own=[artillery,...gunHQs].map(id=>l.units[id].ammo)
+  const shared=l.trucks.find(t=>t.hex==='C3823'&&t.attached===hq&&t.type==='medium').cargo.ammo
+  return [...own,shared]
+}
+
+function salvo(t,base,aligned,shared=false){
   const s=structuredClone(base)
   assert.deepEqual(s.rng,{seed:9,draws:4})
   if(aligned)s.rng.draws=109696
-  // Give each regimental HQ one full barrage. This is controlled supply.
-  for(const id of gunHQs)s.sandfront.logistics.axis.units[id].ammo=4
+  // Compare full personal loads against the prior one-round HQ loads.
+  // In the second case only first-line divisional cargo can cover the gap.
+  const perHQ=shared?1:4
+  for(const id of gunHQs)s.sandfront.logistics.axis.units[id].ammo=perHQ
+  assert.deepEqual(gunLoads(s),[24,perHQ,perHQ,60])
   const g=reopen(t,JSON.stringify(s))
   const position=(side,forward)=>issue(g,side,{'gun-positions':{forward}})
   assert.deepEqual(position('axis',itGuns),[{sealed:{side:'axis',step:'gun-positions'}}])
@@ -257,6 +267,7 @@ function salvo(t,base,aligned){
   assert.match(supply[0],/AXIS .*32 ammunition for barrage/)
   assert.match(supply[1],/CW .*48 ammunition for barrage/)
   assert.equal(supply.filter(x=>/0 truck points lost/.test(x)).length,3)
+  assert.deepEqual(gunLoads(JSON.parse(g.save())),[0,0,0,shared?54:60])
   const {combat}=JSON.parse(g.save())
   assert.deepEqual(combat.pinned,[cw[0],ix])
   for(const id of all)assert.equal(combat.charged[id],cw.includes(id)?3:5)
@@ -268,10 +279,10 @@ function salvo(t,base,aligned){
   return JSON.parse(g.save())
 }
 
-function antiArmour(t,s){
+function antiArmour(t,s,shared=false){
   // New controlled window for 24 and 42. Place 16 reserve rounds for
   // the already-fired guns at the scene, separately from first-line cargo.
-  s.sandfront.logistics.axis.dumps.C3823=stock(16)
+  if(!shared)s.sandfront.logistics.axis.dumps.C3823=stock(16)
   s.rng.draws=496
   const g=reopen(t,JSON.stringify(s))
   const role=(piece,points,action='close_assault')=>({
@@ -288,6 +299,14 @@ function antiArmour(t,s){
     {side:'cw',target:'C3824',points:2,reading:42,shift:0,damage:3}
   ])
   const out=JSON.parse(g.save())
+  if(shared){
+    assert.ok(events.some(e=>e.campaign?.match(/AXIS .*63 ammunition for combat/)))
+    assert.deepEqual(gunLoads(out),[0,0,0,38])
+    const personal=out.sandfront.logistics.axis.units
+    assert.equal(personal[at].ammo,0)
+    assert.equal(personal[tank].ammo,2)
+    for(const id of foot)assert.equal(personal[id].ammo,id===ix?5:0)
+  }
   assert.equal(out.pieces[tank].toe,5)
   assert.equal(out.pieces[cw[5]].toe,7)
   assert.deepEqual(out.destroyed_tanks.C3823,[{side:'axis',nation:'it',weapon:'CV33',points:3}])
@@ -383,6 +402,7 @@ function resolveLosses(t,base,supplied){
 test('4:38:41–6:22:20 | combined orders, original seed control, then controlled barrage, AT and assault replays',t=>{
   const setup=JSON.parse(attack(t).save())
   salvo(t,setup,false)
+  antiArmour(t,salvo(t,setup,true,true),true)
   const close=antiArmour(t,salvo(t,setup,true))
   resolveLosses(t,close,true)
   resolveLosses(t,close,false)
