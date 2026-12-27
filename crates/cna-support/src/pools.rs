@@ -208,6 +208,12 @@ fn totals(mix: &StageMix) -> [f64; 3] {
     std::array::from_fn(|i| mix.values().map(|row| row[i]).sum())
 }
 
+// §62.47. November's opening points were booked before Crusader. There
+// is no turn 57 sailing to load, redirect or attack in the scenario.
+fn opening_draft(x: &Draft) -> bool {
+    x.due == 57. && x.stage.num() == 3. && x.hex.is("Tripoli") && x.lane.is_none()
+}
+
 fn batch_name(id: &str) -> String {
     product(id).map_or_else(|| format!("{id} trucks"), |r| r.name.clone())
 }
@@ -810,6 +816,14 @@ impl<'a> Run<'a> {
             }
             r.escapees(a);
             if r.side != Side::Cw {
+                if r.w.scenario == "operation-crusader" && r.w.turn == 57. && r.w.stage == 3. {
+                    let mut cargo = Dict::new();
+                    for x in a.incoming.iter().filter(|x| opening_draft(x)) {
+                        *cargo.entry(x.id.clone()).or_insert(0.) += x.n;
+                    }
+                    a.incoming.retain(|x| !opening_draft(x));
+                    r.land_drafts(p, "Tripoli", &cargo)?;
+                }
                 return Ok(());
             }
             let (turn, stage) = (r.w.turn, r.w.stage);
@@ -924,7 +938,8 @@ impl<'a> Run<'a> {
         let turn = self.w.turn;
         let due = turn + if axis { 2. } else { 4. };
         let sea = self.x.sea.as_deref();
-        let lanes = sea.filter(|_| axis).map_or(vec![], |s| self.landing_lanes(s));
+        let opening = axis && self.w.scenario == "operation-crusader" && turn == 55. && self.w.stage == 3.;
+        let lanes = sea.filter(|_| axis && !opening).map_or(vec![], |s| self.landing_lanes(s));
         let cairo = charts().place("Cairo");
         if !axis && let Some(roll) = a.roll.get() && !matches!(&a.menu, Some(Pick::Text(key)) if key == "destination") {
             a.batch_options(roll, out);
@@ -957,7 +972,7 @@ impl<'a> Run<'a> {
         }
         let scenario = &self.w.scenario;
         let rows = || catalogue().values().filter(|r| r.side == side && r.total != 0.);
-        if a.roll.get().is_some_and(|r| r.infantry != 0.) || rows().any(|r| !r.local && a.room_for(scenario, r, turn) > 0.) {
+        if !opening && (a.roll.get().is_some_and(|r| r.infantry != 0.) || rows().any(|r| !r.local && a.room_for(scenario, r, turn) > 0.)) {
             out.add(Order::new("destination", if axis { "Change landing port" } else { "Change training city" },
                 if axis { format!("Lane {} · stage {}", a.lane, num(a.stage)) } else { a.hex.clone() }, move |_, p| {
                     p.pool_mut(side).menu = Some(Pick::Text("destination".into()));
@@ -982,12 +997,14 @@ impl<'a> Run<'a> {
         });
         for r in rows() {
             let mut max = a.room_for(scenario, r, turn);
-            if max <= 0. {
+            if max <= 0. || opening && r.local {
                 continue;
             }
-            let mut staff = budget;
-            let to = if r.local { "Tunisia".into() } else if axis { format!("lane {} · stage {}", a.lane, num(a.stage)) } else { a.hex.clone() };
-            if axis && !r.local {
+            // Keep the additional pre-play opportunity optional for staff.
+            let mut staff = if opening { 0. } else { budget };
+            let to = if opening { "Tripoli · stage 3".into() } else if r.local { "Tunisia".into() }
+                else if axis { format!("lane {} · stage {}", a.lane, num(a.stage)) } else { a.hex.clone() };
+            if axis && !r.local && !opening {
                 let Some(port) = lanes.iter().find(|l| l.lane == a.lane).and_then(|l| sea?.port(&l.hex)) else { continue };
                 let capacity = (charts().ports[&port.name].inbound * port.level() / port.max).ceil() * 5.;
                 let there = |x: &&Draft| x.stage.num() == a.stage
@@ -1019,7 +1036,10 @@ impl<'a> Run<'a> {
                             run.intake(a, r, n, "Tunisia", run.step() + r.train, None);
                         } else {
                             let mut draft = Draft { id: r.id.clone(), n, due, ..Draft::default() };
-                            if axis {
+                            if opening {
+                                draft.hex.set("Tripoli".into());
+                                draft.stage.set(3.);
+                            } else if axis {
                                 draft.lane.set(a.lane);
                                 draft.stage.set(a.stage);
                             } else {
@@ -1809,10 +1829,15 @@ pub fn validate_pools(s: &Pools) -> Res<()> {
             }
         }
         let mut held: Dict<f64> = Dict::new();
+        let mut opening: Dict<f64> = Dict::new();
         for x in &a.incoming {
             check(!x.missing && quantity(x.due) && x.due > 0. && x.due <= 111. && quantity(x.n) && x.n > 0., "Invalid arrival.")?;
             let of = product(&x.id).map(|r| r.side);
-            check(if axis {
+            check(if axis && s.scenario == "operation-crusader" && x.lane.is_none() {
+                let n = opening.entry(x.id.clone()).or_default();
+                *n += x.n;
+                of == Some(side) && opening_draft(x) && a.orders.get(&x.id).and_then(|o| o.get(&55)).is_some_and(|paid| *n <= *paid)
+            } else if axis {
                 of == Some(side) && x.lane.get().is_some_and(|&n| lane(n)) && stage(x.stage.num())
             } else {
                 (of == Some(side) || TYPES.contains(&x.id.as_str())) && x.hex.get().is_some_and(|h| rear.contains(h)) && (x.stage.num() == 0. || stage(x.stage.num()))

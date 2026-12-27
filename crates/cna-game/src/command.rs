@@ -46,6 +46,10 @@ pub struct Command {
     /// 62.38, 63.38). Older saves of these scenarios have none.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     replacements: bool,
+    /// Only new Crusader deployments have the extra §62.47 opening order.
+    /// A saved setup without this flag must retain its original queue.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    crusader_opening: bool,
     /// Supply, air, convoys, production and training, each saved in the
     /// field of its name.
     #[serde(skip)]
@@ -84,6 +88,7 @@ impl Command {
             queue: vec![], actions: Arc::default(),
             extension: Arc::new(r#"{"pins":[],"ready":false}"#.into()),
             replacements: !campaign(slug) && slug != "the-last-chance",
+            crusader_opening: slug == "operation-crusader",
             support: Support::default(),
         })
     }
@@ -126,12 +131,13 @@ impl Command {
             if let Some(a) = before.filter(|a| a.game_turn != now.game_turn) {
                 self.push(Maintenance, a, both);
             }
-            // A scenario that starts in its third stage (61.2, 62.2) is past the
-            // stages before the first. Its next convoys and replacements are
-            // still planned before play (61.44, 62.47): the Axis points for the
-            // next two game-turns, and none for the Commonwealth (61.38).
+            // §§61.44, 62.47. Both stage-three openings plan two future
+            // Axis drafts. Crusader also plans November's current stage.
             if before.is_none() && now.stage > 1 {
                 if self.production() {
+                    if self.group == 3 && now.game_turn == 57 && now.stage == 3 && std::mem::take(&mut self.crusader_opening) {
+                        self.push(Production, Clock { game_turn: 55, ..now }, &[Axis]);
+                    }
                     self.push(Production, Clock { game_turn: now.game_turn - 1, ..now }, &[Axis]);
                     self.push(Production, now, &[Axis]);
                 }
@@ -204,7 +210,9 @@ impl Command {
     pub fn save(&self, extension: Option<&str>) -> Result<String> {
         let filled;
         let mut body = extension.unwrap_or(&self.extension);
-        if !self.support.is_empty() {
+        // During deployment the JS extension can still contain native
+        // replacement flags after loading. Never write those fields twice.
+        if self.replacements || !self.support.is_empty() {
             let records = PARTS.map(|part| self.support.json(part));
             filled = serde_json::from_str::<Extension>(body)?
                 .with(|key| records[PARTS.iter().position(|p| *p == key)?].as_deref());
@@ -261,6 +269,7 @@ impl GameState {
             && !self.modules.abstract_supply && !self.modules.pre_play_convoys, "Campaign rules mismatch");
         ensure!(cmd.rng != 0 && cmd.queue.len() <= 15, "Invalid campaign state");
         let deploying = matches!(self.pending, Some(Pending::SetUp { .. }));
+        ensure!(!cmd.crusader_opening || deploying && cmd.group == 3 && cmd.replacements, "Invalid opening replacement window");
         ensure!(!(deploying || self.is_over()) || cmd.queue.is_empty(), "Inactive campaign queue");
         for (i, w) in cmd.queue.iter().enumerate() {
             ensure!((1..=111).contains(&w.turn) && (1..=3).contains(&w.stage)
@@ -312,7 +321,7 @@ impl<'de> Deserialize<'de> for Extension<'de> {
                 let mut ready = None;
                 while let Some((key, value)) = map.next_entry::<String, &'de serde_json::value::RawValue>()? {
                     match key.as_str() {
-                        "version" | "scenario" | "group" | "rng" | "queue" | "actions" | "replacements" => continue,
+                        "version" | "scenario" | "group" | "rng" | "queue" | "actions" | "replacements" | "crusader_opening" => continue,
                         "ready" => ready = serde_json::from_str(value.get()).ok(),
                         _ => {}
                     }
@@ -370,7 +379,7 @@ mod tests {
             cmd.advance(None, Clock { stage, ..Clock::start(turn) }, None);
             cmd.queue.iter().filter(|w| w.phase == Mission::Production).map(|w| (w.turn, w.side)).collect::<Vec<_>>()
         };
-        assert_eq!(planned("operation-crusader", 57, 3), [(56, Side::Axis), (57, Side::Axis)]);
+        assert_eq!(planned("operation-crusader", 57, 3), [(55, Side::Axis), (56, Side::Axis), (57, Side::Axis)]);
         assert_eq!(planned("rommels-arrival", 26, 3), [(25, Side::Axis), (26, Side::Axis)]);
         assert_eq!(planned("the-long-retreat", 102, 1), [(101, Side::Cw), (102, Side::Axis), (102, Side::Cw)]);
         assert_eq!(planned("the-last-chance", 102, 1), []);
@@ -379,6 +388,12 @@ mod tests {
         let mut again: Command = serde_json::from_str(&saved).unwrap();
         again.extension = Arc::new(extension);
         assert_eq!(again.save(None).unwrap(), saved);
+        let echoed = r#"{"replacements":true,"crusader_opening":true,"pins":[],"ready":false}"#;
+        assert_eq!(again.save(Some(echoed)).unwrap(), saved);
+        let legacy = saved.replace(r#","crusader_opening":true"#, "");
+        let mut prior: Command = serde_json::from_str(&legacy).unwrap();
+        prior.advance(None, Clock { stage: 3, ..Clock::start(57) }, None);
+        assert_eq!(prior.queue[0].turn, 56);
         let mut old = Command::new("operation-crusader", 7).unwrap();
         old.replacements = false;
         assert!(!old.production(), "a save from before has no pools");
