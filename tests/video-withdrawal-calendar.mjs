@@ -146,6 +146,31 @@ test('F79 | GT72.2 retains 4 NZ in Alexandria while the rest of 2 NZ leaves',t=>
   for(const key of leaving)assert.equal(restored.pieces[key].location.hex,'E1730')
 })
 
+test('§20.85 | Essex and Durham share GT38.2 transport but each needs its own strength',t=>{
+  const s=setup(38,2)
+  const ids=['unit:cw:1-essex','unit:cw:1-dur-lt']
+  for(const key of ids){
+    assert.equal(s.pieces[key].toe,6)
+    s.pieces[key].location={hex:'E1730'}
+    s.pieces[key].attached_to=null
+  }
+  for(const amounts of [[3,6],[6,3],[6,6],[3,3]]){
+    for(const [i,key] of ids.entries())s.pieces[key].toe=amounts[i]
+    const leaving=ids.filter((_,i)=>amounts[i]===6)
+    const lost=ids.filter((_,i)=>amounts[i]===3)
+    const g=open(t,s),events=close(g)
+    assert.deepEqual(events.flatMap(e=>e.withdrawn?.pieces||[]).sort(),leaving.sort())
+    assert.deepEqual(events.flatMap(e=>e['withdrawal-failed']?.pieces||[]).sort(),lost.sort())
+    assert.equal(events.reduce((n,e)=>n+(e.withdrawn?.motorisation||0),0),leaving.length?15:0)
+    for(const e of events)if(e['withdrawal-failed'])
+      assert.equal(e['withdrawal-failed'].reason,'under 75 % of its TOE')
+    roundTrip(g)
+    const restored=returnStage(t,JSON.parse(g.save()),51,3)
+    for(const key of leaving)assert.equal(restored.pieces[key].location.hex,'E1730')
+    for(const key of lost)assert.equal(restored.pieces[key].location,'eliminated')
+  }
+})
+
 function ranked(t){
   const s=setup(97,2)
   const option=view(open(t,s)).withdrawal_pick_options[0]

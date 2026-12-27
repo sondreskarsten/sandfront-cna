@@ -46,6 +46,23 @@ with(r,{
   stopifnot(all(units$active),all(units$hex==ifelse(nz%in%brigade,"E3613","E1730")))
   message("R confirms partial attendance, the GT28.3 returns and the F79 exclusion through GT85.2.")
 
+  # Two separate named battalions on one dated line, one transport charge.
+  units <- c(134L,135L)
+  essex <- game_new(example_map(),turn=38,stage=2,strict=FALSE) |>
+    add_units(units,"E1730")
+  stopifnot(all(essex$units$max_toe==6),all(withdrawals_listed(essex)$motorization_points==15))
+  for(a in c(3,6))for(b in c(3,6)){
+    x <- essex
+    amounts <- c(a,b)
+    x$strength$toe[match(units,x$strength$unit_id)] <- amounts
+    y <- withdraw_formations(x)
+    stopifnot(all(get_mark(y,units,"sent away")==(amounts==6)))
+    y$clock[c("turn","stage")] <- list(51,3)
+    back <- return_formations(y)
+    stopifnot(all(back$units$active[match(units,back$units$unit_id)]==(amounts==6)))
+  }
+  message("R confirms separate strength checks for Essex and Durham at GT38.2 and their GT51.3 returns.")
+
   x <- game_new(example_map(),turn=97,stage=2,strict=FALSE)
   for(i in 1:4)x <- add_custom_unit(x,paste0("Bn",i),"Commonwealth","E1730",strength_of("m",6,"Commonwealth"),stacking=1)
   x$strength$toe <- 4:1
