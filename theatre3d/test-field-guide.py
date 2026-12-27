@@ -91,6 +91,7 @@ def inspect(browser, saves):
             calls=page.evaluate('window.terrainClears')
             dest.hover(force=True)
             expect(test('route-quote')).to_contain_text('5 CP')
+            expect(test('route-quote')).to_contain_text('11 fuel')
             expect(test('route-quote')).to_contain_text('Buq Buq')
             assert test('route-quote').bounding_box()['height'] >= 24
             snap('hover-quote')

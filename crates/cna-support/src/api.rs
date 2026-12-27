@@ -297,7 +297,7 @@ fn land<'a>(r: &mut Run<'a>, after: &'a View, name: &str, args: &Args) -> Res<St
     match name {
         "refusal" => Ok(json(&r.refusal(args.at(0)))),
         "settle" => r.charge_land(args.at(0), args.rows(1), &args.ids(2), after).map(|ids| json(&ids)),
-        "affordable" => r.affordable(&args.ids(0), args.rows(1)).map(|list| json(&list)),
+        "affordable" => r.affordable(&args.ids(0), args.rows(1), args.at(2) == &Value::Bool(true)).map(|list| json(&list)),
         "railStops" => Ok(json(&r.rail_stops(args.text(0), &args.ids(1)))),
         "arm" => Ok(json(&r.arm_options(args.at(0).clone(), &args.ids(1)))),
         "field" => Ok(json(&r.field_options(args.rows(0), &args.ids(1)))),

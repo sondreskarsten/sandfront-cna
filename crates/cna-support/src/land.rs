@@ -58,6 +58,8 @@ pub struct Risk {
     pub pinned: Vec<String>,
     immobile: Vec<String>,
     rationed: Vec<String>,
+    dry_vehicles: Vec<String>,
+    dry_infantry: Vec<String>,
     no_entry: Vec<String>,
     unarmed: Vec<String>,
     no_fuel: Vec<String>,
@@ -430,12 +432,38 @@ impl<'a> Run<'a> {
         Ok(committed)
     }
 
-    /// The fuel for each move the stack can pay for, by its place in `moves`.
-    pub fn affordable(&self, pieces: &[String], moves: &[Value]) -> Res<Vec<(usize, f64)>> {
+    /// The fuel for each move, by its place in `moves`. A forced retreat
+    /// spends what it can draw and cannot be vetoed by a fuel shortage.
+    pub fn affordable(&self, pieces: &[String], moves: &[Value], forced: bool) -> Res<Vec<(usize, f64)>> {
         let from = pieces.first().and_then(|id| self.v.piece(id)).map_or("", Piece::at);
+        // Reach includes breaking contact. pay_movement charges only
+        // hex steps (§49.13), leaving the remainder of total CP intact.
+        let break_off = if forced {
+            pieces.iter().filter_map(|id| self.v.piece(id))
+                .map(|p| cna_data::cp::Cp::break_off(p.engaged, p.contact))
+                .max().unwrap_or_default().floor() as f64
+        } else { 0. };
+        let mut quotes = std::collections::BTreeMap::<u64, f64>::new();
         let mut out = vec![];
         for (i, m) in moves.iter().enumerate() {
             let cp = amount(&m["cp"]);
+            if forced {
+                // Routes often share the same cost. Price each only once.
+                let key = cp.to_bits();
+                if let Some(&paid) = quotes.get(&key) {
+                    out.push((i, paid));
+                    continue;
+                }
+                let bills = self.fuel_bills(pieces, (cp - break_off).max(0.))?;
+                let paid = if self.unlimited(crate::map::norm(from), Kind::Fuel) {
+                    bills.iter().map(|(_, fuel)| fuel).sum()
+                } else {
+                    self.fuel_paid(from, &bills, pieces).iter().map(|(_, tank, stock)| tank + stock).sum()
+                };
+                quotes.insert(key, paid);
+                out.push((i, paid));
+                continue;
+            }
             let bills = self.fuel_bills(pieces, cp)?;
             let fuel = bills.iter().fold(0., |n, (_, bill)| n + bill);
             if self.fuelled(from, &bills, pieces) && self.escort_allowed(pieces, cp, &crate::api::path(&m["path"])) {
@@ -559,6 +587,15 @@ impl<'a> Run<'a> {
                 out.immobile.push(id());
             }
             let unit = self.ledger.army(p.side).units.get(&p.id);
+            // Immobile and rationed also include unrelated conditions
+            // (pinning, half rations). Only water has the §52.51/52 split.
+            if let Some(u) = unit.filter(|u| u.thirsty()) {
+                if p.vehicle() || u.carrier.is_some() {
+                    out.dry_vehicles.push(id());
+                } else {
+                    out.dry_infantry.push(id());
+                }
+            }
             if unit.is_some_and(|u| u.half) {
                 out.no_entry.push(id());
             }

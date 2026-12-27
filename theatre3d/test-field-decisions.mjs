@@ -101,7 +101,8 @@ try{
           assert.equal(steps.at(-1).moved.to,hex)
           assert.equal(steps.reduce((n,e)=>n+e.moved.cost,0),route.cp)
           assert.equal(route.cp,cp)
-          assert.deepEqual([route.fuel,route.dp,route.short],[0,0,0])
+          assert.deepEqual([route.fuel,route.dp,route.short],[11,0,0])
+          assert.ok(events.some(e=>e.campaign==='Forced retreat · 11 fuel at C3922'))
           assert.equal(read(trial).to_act,'axis')
         }finally{trial.free()}
       }
