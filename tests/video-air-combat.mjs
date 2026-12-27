@@ -131,7 +131,7 @@ function diceForRaid(abort){
   return dice
 }
 
-for(const abort of [false,true])test('3:58:28–4:29:45 | Peterhead defensive patrols, bombing and maintenance · '+(abort?'EK.3':'first account'),()=>{
+for(const divided of [false,true])for(const abort of [false,true])test('3:58:28–4:29:45 | Peterhead patrols, bombing and maintenance · '+(abort?'EK.3':'first account')+(divided?' · divided 5+1':' · full AA'),()=>{
   const c=position()
   const dice=diceForRaid(abort),limits=[]
   c.roll=max=>{
@@ -152,7 +152,17 @@ for(const abort of [false,true])test('3:58:28–4:29:45 | Peterhead defensive pa
   assert.deepEqual(c.air.cw.squadrons[0].pilots.slice(0,3),[2,2,2])
   assert.equal(c.air.cw.squadrons[1].pilots[0],4)
   assert.equal(c.air.axis.squadrons[0].pilots[7]??0,0)
+  if(divided){
+    // The correction calls for a split but gives no sizes. 5+1 is a
+    // controlled reading of the attack with the same die stream.
+    for(const choice of ['aa.plan','aa.site.C4029','aa.split.1'])air.act(c,choice)
+    const sealed=JSON.parse(JSON.stringify(c.air))
+    assert.ok(air.validate(sealed))
+    assert.deepEqual(sealed.cw.fighterReserve,{C4029:1})
+    c.air=sealed
+  }
   air.finish(c)
+  assert.equal(c.air.cw.fighterReserve,undefined)
   assert.equal(dice.length,0)
   assert.deepEqual(limits.filter(n=>n!==6),abort?[22,21]:[22],'22 bombers remained for flak')
   const {axis,cw}=c.air
@@ -164,8 +174,8 @@ for(const abort of [false,true])test('3:58:28–4:29:45 | Peterhead defensive pa
   ])
   assert.deepEqual(cw.squadrons.map(roster),[[10,10,10,10,0],[11,11,11,11,0]])
   assert.deepEqual(c.logs.filter(x=>x.includes('AA vs')),[
-    'C4029 · 6 AA vs Axis pin · 1 down, '+Number(abort)+' aborted (§46.3)',
-    'C4029 · 6 AA vs Axis fighter · 0 down, 0 aborted (§46.3)'
+    'C4029 · '+(divided?5:6)+' AA vs Axis pin · 1 down, '+(abort?1:0)+' aborted (§46.3)',
+    'C4029 · '+(divided?1:6)+' AA vs Axis fighter · 0 down, 0 aborted (§46.3)'
   ])
   assert.ok(c.logs.some(x=>x.includes((abort?660:693)+' bomb points, 2 pinned')))
   assert.deepEqual(c.effects,[
@@ -173,7 +183,7 @@ for(const abort of [false,true])test('3:58:28–4:29:45 | Peterhead defensive pa
     {kind:'pin',piece:'peterhead',amount:1},
     {kind:'pin',piece:'aa',amount:1}
   ])
-  assert.equal(c.logistics.cw.dumps.C4029.ammo,0,'F114 A spent 12 per target group')
+  assert.equal(c.logistics.cw.dumps.C4029.ammo,0,'Two engagements cost 12 each')
   assert.deepEqual(c.logistics.axis.dumps.C4414,{fuel:36,ammo:70,stores:92,water:96})
   const refit=table('aircraft-refit').by_squadron.find(r=>between(1+1,r.die))
   assert.equal(refit.percent_refitted,80)

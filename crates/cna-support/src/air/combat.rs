@@ -759,6 +759,12 @@ impl<'a> Run<'a> {
             } else if self.v.pieces.values().any(|p| p.kind == "blockship" && p.hex() == Some(h)) {
                 points += SAN_GIORGIO;
             }
+            // When all eligible weapons have been reserved, a raid has no
+            // guns assigned. Do not charge a salvo or draw its dice.
+            if index == 0 && fighters && split.is_some_and(|reserved|
+                points + units.iter().map(|p| anti_air(p, low)).sum::<f64>() <= reserved) {
+                continue;
+            }
             let mut heavy = 0.;
             for p in &units {
                 let n = anti_air(p, low);
