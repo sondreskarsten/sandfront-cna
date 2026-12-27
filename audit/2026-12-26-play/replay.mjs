@@ -7,11 +7,12 @@ import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {oldView,mounts} from './previous-view.mjs'
 const [mode,file,limit='48',option]=process.argv.slice(2)
-assert.ok(!option || mode==='check' && ['--mounted','--arrival-choice','--production','--headquarters'].includes(option))
+assert.ok(!option || mode==='check' && ['--mounted','--arrival-choice','--production','--headquarters','--order-of-play'].includes(option))
 const headquarters=option==='--headquarters'
-const demolition=headquarters?JSON.parse(readFileSync(new URL('./demolition-display.json',import.meta.url))):null
+const reordered=option==='--order-of-play'
+const demolition=reordered?JSON.parse(readFileSync(new URL('./demolition-display.json',import.meta.url))):null
 let demolitionViews=0,demolitionQuotes=0
-const actors=headquarters?JSON.parse(readFileSync(new URL('./acting-views.json',import.meta.url))):{}
+const actors=reordered?JSON.parse(readFileSync(new URL('./acting-views.json',import.meta.url))):{}
 let handovers=0,combinedQuotes=0
 // Pins from the paired comparison at 52069334042. Never replace a saved
 // state or an order. These hashes cover the entire changed display/event.
@@ -82,7 +83,7 @@ for(const scenario of readdirSync('vendor/cna/data/scenarios').filter(f=>f.endsW
    }
    if(demolition?.views[at]){
     // Only the demolition price and die modifier changed. Undo the exact
-    // checked labels and compare every other byte with the HQ archive.
+    // checked labels and compare every other byte with the reordered archive.
     const original=JSON.parse(view)
     let count=0
     for(const c of [...(original.raids??[]),...(original.support?.commands??[])]){
@@ -155,8 +156,8 @@ if(!old)writeFileSync(file,JSON.stringify(trace))
 else assert.deepEqual(Object.keys(old),Object.keys(trace))
 console.log({orders,changed,digest:sha(JSON.stringify(trace))})
 if(headquarters&&Number(limit)===48)assert.equal(checkedReplies,1,'sealed convoy reply checks')
-if(headquarters&&Number(limit)===48)assert.deepEqual([demolitionViews,demolitionQuotes],[81,684])
-if(headquarters&&Number(limit)===48)assert.deepEqual([Object.keys(actors).length,handovers,combinedQuotes],[157,157,13])
+if(reordered&&Number(limit)===48)assert.deepEqual([Object.keys(demolition.views).length,demolitionViews,demolitionQuotes],[80,80,672])
+if(reordered&&Number(limit)===48)assert.deepEqual([Object.keys(actors).length,handovers,combinedQuotes],[156,156,13])
 if(production&&Number(limit)===48){
  assert.equal(checkedReplies,1,'sealed convoy reply checks')
  assert.deepEqual([Object.keys(display).length,checkedViews,checkedMessages],[22,22,14])
