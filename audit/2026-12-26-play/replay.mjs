@@ -7,7 +7,8 @@ import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {oldView,mounts} from './previous-view.mjs'
 const [mode,file,limit='48',option]=process.argv.slice(2)
-assert.ok(!option || mode==='check' && ['--mounted','--arrival-choice','--production'].includes(option))
+assert.ok(!option || mode==='check' && ['--mounted','--arrival-choice','--production','--headquarters'].includes(option))
+const headquarters=option==='--headquarters'
 // Pins from the paired comparison at 52069334042. Never replace a saved
 // state or an order. These hashes cover the entire changed display/event.
 const production=option==='--production'
@@ -63,14 +64,16 @@ for(const scenario of readdirSync('vendor/cna/data/scenarios').filter(f=>f.endsW
    // Paired run 52076150830 found a single additional Axis command.
    // Verify the new bytes AND the entire old view without this one offer.
    let expectedView=delta?.view??before?.view
-   if(production&&at==='campaign-game 8'){
+   if((production||headquarters)&&at==='campaign-game 8'){
     assert.equal(v.to_act,'axis')
     const replies=v.support.commands.filter(c=>c.id.startsWith('reply-'))
     assert.deepEqual(replies.map(c=>c.id),['reply-2-2-large'])
     const item=JSON.stringify(replies[0])
     assert.ok(view.includes(item)&&view.indexOf(item)===view.lastIndexOf(item))
     assert.equal(sha(view.replace(item+',','').replace(','+item,'')),before.view,at+' previous menu')
-    expectedView='c0ffff1bc8142aec3aa47ef4f8114cace427ab3cd3bccc8cea6464ce34914b5a'
+    expectedView=headquarters
+      ? '7fadc31289b7c99439cd9c3c082396ffa8d6a932666eaadb38fcc614e641493d'
+      : 'c0ffff1bc8142aec3aa47ef4f8114cace427ab3cd3bccc8cea6464ce34914b5a'
     checkedReplies++
    }
    if(delta){
@@ -114,6 +117,7 @@ for(const path of [...readdirSync('theatre3d').filter(f=>/^service-.*\.json$/.te
 if(!old)writeFileSync(file,JSON.stringify(trace))
 else assert.deepEqual(Object.keys(old),Object.keys(trace))
 console.log({orders,changed,digest:sha(JSON.stringify(trace))})
+if(headquarters&&Number(limit)===48)assert.equal(checkedReplies,1,'sealed convoy reply checks')
 if(production&&Number(limit)===48){
  assert.equal(checkedReplies,1,'sealed convoy reply checks')
  assert.deepEqual([Object.keys(display).length,checkedViews,checkedMessages],[22,22,14])
