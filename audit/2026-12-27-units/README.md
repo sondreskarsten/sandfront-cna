@@ -8,7 +8,7 @@ node --test tests/unit-availability.mjs
 Rscript --vanilla audit/2026-12-27-units/check-return.R /path/to/sandfront-rules
 ```
 
-The TSV contains one row for each of 1,045 unique IDs in [the three supplied ground rosters](../../vendor/cna/data/oa) per scenario. Counts go to stderr. Each deployment uses the actual combined game and automatic placement. Seed 19 produced these 9,405 classifications.
+The TSV contains one row for each of 1,045 unique IDs in [the three supplied ground rosters](../../vendor/cna/data/oa) per scenario. Counts go to stderr. Each deployment uses the actual combined game and automatic placement. Seeds 19, 37 and 83 gave the same counts for these 9,405 classifications.
 
 | Scenario | Deployed | Later | Optional | Conditional | Eliminated | Absent |
 |---|---:|---:|---:|---:|---:|---:|
@@ -27,7 +27,17 @@ The TSV contains one row for each of 1,045 unique IDs in [the three supplied gro
 - **Optional** covers battle groups and raiders formed by player action (§§19.71, 27.13). The necessary units, phase, capacity and morale still matter. **Conditional** is II/155 replacing I/75 on reassignment to 21 Panzer. See [arrival.rs](../../crates/cna-game/src/arrival.rs).
 - **Absent** means no independent entry route found within the window. The TSV gives the sheet date when available. Dynamic guard and ground support counters, supplies, ships and aircraft are outside this roster.
 
-Three full campaign entries warrant separate readings. The schedule at 92/3 identifies 11 RHA as a refit of the existing regiment. The 200 Guards sheet calls it the second counter for the same formation. The 20/2 schedule uses Rommel as the DAK counter, while the commander sheet note describes him arriving with HQ. The supplied R roster lists Rommel at 20/2. These discrepancies do not establish three extra formations.
+### Three full campaign IDs without separate entries
+
+The IDs below are absent as independent reinforcements. Each has a representation in play. The R check reads the supplied `order_of_battle` directly at `15c342c`. The WebAssembly tests use clock-isolated saves.
+
+- **DAK HQ.** R unit 972 is Rommel, with the note “sheet name: Deutsches Afrika Korps HQ”. The [German roster](../../vendor/cna/data/oa/de.json) has two IDs and a commander note saying both arrive together. The schedule at 20/2 explicitly identifies the HQ counter as Rommel. The observed arrival is one commander in Tripoli. Adding a second HQ would contradict the schedule and R identity.
+- **200 Guards.** R unit 143 has both designations in its sheet title. The [Commonwealth roster](../../vendor/cna/data/oa/cw.json) describes the January 1942 change of name. The 20/3 arrival in Cairo and the 97/2 withdrawal use 22 Guards. [Motor brigade logic](../../crates/cna-game/src/sheet_notes.rs) accepts either ID. There is no scheduled change of ID or second brigade.
+- **11 RHA.** R unit 196 is the refitted form of unit 10. R `arrival_dates()` explicitly excludes 196. The towed regiment enters at 59/3. The schedule at 92/3 excludes an additional arrival. In a combined replacement window the existing regiment began its Cairo refit at 88/3. It could finish at 92/3 after twelve stages, but not at 92/2. All six guns changed to self-propelled under the existing ID. Both El Alamein scenarios start with the self-propelled ID alone.
+
+The campaign’s “SP 25-pounder Gun” and El Alamein’s “SP 25-pounder” both [resolve](../../crates/cna-data/src/weapons.rs) to [weapon:cw:sp-25-pounder-gun](../../vendor/cna/data/tables/weapon-systems.json).
+
+The confirmed availability error is the over-broad return below. Next priority is to compare all scheduled withdrawals and returns against R `formation_moves` at the individual counter level, including substitutes. A first-entry inventory cannot detect a wrong second appearance.
 
 ## Fifth Indian Division at turn 75, stage 3
 

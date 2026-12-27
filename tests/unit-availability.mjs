@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,LandOrders} from '../land-runtime.mjs'
-import {issue,reopen,roundTrip,view} from './video-tools.mjs'
+import {campaign,issue,reopen,roundTrip,view} from './video-tools.mjs'
 import {inventory,sheet} from '../audit/2026-12-27-units/inventory.mjs'
 
 // Replay the two organisation passes in a clock-isolated Land Game save.
@@ -56,4 +56,50 @@ test('Deployment, optional counters, E-035 and scenario overrides remain distinc
   const tobruk=index('rommels-arrival')
   assert.match(tobruk.get('unit:cw:2-9-aus').detail,/^27\/1 scenario/)
   assert.equal(tobruk.get('unit:it:i-85-infantry-bn').status,'eliminated')
+})
+
+test('Single commander and Guards counters represent both sheet names',t=>{
+  const axis=phaseD(t,19n,20,2).pieces
+  assert.equal(axis['unit:de:rommel'].kind,'commander')
+  assert.equal(axis['unit:de:dak-hq'],undefined)
+  const cw=phaseD(t,19n,20,3).pieces
+  assert.equal(cw['unit:cw:22-gds'].kind,'hq')
+  assert.equal(cw['unit:cw:200-gds'],undefined)
+})
+
+test('11 RHA can refit the six existing guns at 92/3 without a second arrival',t=>{
+  const id='unit:cw:11-rha-1-armd-div', sp='unit:cw:11-rha'
+  const landed=phaseD(t,19n,59,3).pieces[id]
+  assert.deepEqual(landed.weapons,[{points:6,weapon:'25-pounders'}])
+  assert.equal(phaseD(t,19n,92,3).pieces[sp],undefined)
+  // Isolate the landed artillery in Cairo without the rest of the support group.
+  let save=JSON.parse(campaign(t,'campaign-game',19n).save())
+  delete landed.attached_to
+  save.pieces[id]=landed
+  const pool=save.sandfront.production.cw
+  pool.serial=1
+  pool.stocks=[{uid:1,id:'cwInf',n:5,hex:'E1730',ready:1}]
+  function window(turn,stage){
+    Object.assign(save.clock,{phase:'organisation',game_turn:turn,stage})
+    save.sandfront.queue=[{phase:'replacement',side:'cw',turn,stage,started:true,lastSide:true}]
+    return reopen(t,JSON.stringify(save))
+  }
+  const start=window(88,3)
+  issue(start,'cw',{campaign:'refit-'+id})
+  save=JSON.parse(start.save())
+  const finish='refitted-'+id+'-6'
+  assert.ok(!view(window(92,2)).support.commands.some(c=>c.id===finish))
+  const ready=window(92,3)
+  issue(ready,'cw',{campaign:finish})
+  const after=view(ready).pieces
+  assert.deepEqual(after[id].weapons,[{points:6,weapon:'SP 25-pounder Gun'}])
+  assert.equal(after[sp],undefined)
+  roundTrip(ready)
+  for(const slug of ['the-last-chance','the-long-retreat']){
+    const g=Game.combinedGame(slug,37n)
+    t.after(()=>g.free())
+    const pieces=view(g).pieces
+    assert.equal(pieces[id],undefined)
+    assert.deepEqual(pieces[sp].weapons,[{points:6,weapon:'SP 25-pounder'}])
+  }
 })
