@@ -19,7 +19,7 @@
   const records=Object.keys(fields)
   const reads=new Set(['options','summary','validate','available','builders','worksBuilders','worksOptions','repairAllowed',
     'railAllowed','escortAllowed','reachDraft','restrictions','scoreReady','movementCost','fireCost','route','raidTargets','targets',
-    'ready','readiness','convoyPlanes','flak','ports','lanes','airDistance','forecast','distance','score','product','maltaAA',
+    'ready','readiness','convoyPlanes','flak','ports','lanes','airDistance','laneReach','forecast','distance','score','product','maltaAA',
     'busy','aims','markers','refusal','affordable','railStops','arm','field'])
   let native=null
   const boards=new WeakMap()

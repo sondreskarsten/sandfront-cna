@@ -8,7 +8,7 @@
 export let journeys={rev:0,side:null,list:[],pipe:[]}
 // Without a destination hex a journey is a line in the list and no plate.
 const kinds=new Set(['ship','convoy','trucks','arrival','prisoners','tow','unit'])
-const listed=new Set(['arrival','prisoners','tow','unit'])
+const listed=new Set(['convoy','arrival','prisoners','tow','unit'])
 const text=v=>typeof v==='string'&&v?v:null
 const count=v=>Number.isFinite(v)?v:null
 export function readJourneys(raw){

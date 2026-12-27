@@ -1814,21 +1814,7 @@
       "turn": 28,
       "stage": 2
      },
-     "stacking_points": 1,
-     "errata_1979": {
-      "toe": {
-       "weapons": [
-        {
-         "count": 4,
-         "weapon": "Matilda Mk.II"
-        }
-       ]
-      },
-      "arrives": {
-       "turn": 28,
-       "stage": 2
-      }
-     }
+     "stacking_points": 1
     },
     {
      "name": "44th Royal Tank Regt",
