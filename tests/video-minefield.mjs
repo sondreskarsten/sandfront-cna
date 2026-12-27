@@ -9,8 +9,10 @@ test('3:07:33 | one defensive shift when either or both stacks occupy a defendin
   const g=campaign(t,'grazianis-offensive',23n)
   const orders=JSON.parse(readFileSync(new URL('../theatre3d/test-field-battle.json',import.meta.url)))
   const apply=(game,i)=>issue(game,view(game).to_act,orders[i])
-  for(let i=0;i<41;i++)apply(g,i)
-  assert.deepEqual(orders[41],{assault:{target:'C3922'}})
+  const attack=orders.findIndex(o=>o.assault?.target==='C3922')
+  assert.ok(attack>0)
+  for(let i=0;i<attack;i++)apply(g,i)
+  assert.deepEqual(orders.slice(attack+1,attack+3),['pass','pass'])
   const before=g.save()
   const cw={side:'cw',real:true},axis={side:'axis',real:true}
   let first
@@ -25,7 +27,7 @@ test('3:07:33 | one defensive shift when either or both stacks occupy a defendin
     const save=JSON.parse(before)
     if(Object.keys(fields).length)save.minefields={...save.minefields,...fields}
     const trial=reopen(t,JSON.stringify(save))
-    const events=[41,42,43].flatMap(i=>apply(trial,i))
+    const events=[attack,attack+1,attack+2].flatMap(i=>apply(trial,i))
     const a=events.find(e=>e.assault)?.assault
     assert.ok(a)
     first??=a

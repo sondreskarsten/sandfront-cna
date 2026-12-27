@@ -105,10 +105,19 @@ def inspect(browser, saves):
         expect(lane).to_contain_text('Tripoli')
         expect(lane).to_contain_text('stage 2')
         if name=='manifest':
-            expect(test('support')).to_contain_text('11598.75 t left of 13000 t')
+            expect(test('support')).to_contain_text('13598.75 t left of 15000 t')
         before=saved()
-        for width,height in [(1280,720),(390,844)]:
+        for width,height in [(1280,720),(390,844),(320,680),(1024,768)]:
             page.set_viewport_size(dict(width=width,height=height))
+            strip = test('lane-strip')
+            root = 'main' if width==1280 else 'aside'
+            expect(page.locator(root).get_by_test_id('lane-strip')).to_be_visible()
+            expect(lane).to_contain_text('Tripoli')
+            assert strip.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+            way = test('sf3-way')
+            if way.is_visible():
+                a, b = strip.bounding_box(), way.bounding_box()
+                assert a['x']>=b['x']+b['width'] or a['y']>=b['y']+b['height'], (width,a,b)
             report.scroll_into_view_if_needed()
             expect(report).to_be_in_viewport()
             assert report.evaluate('el=>el.scrollWidth<=el.clientWidth+1')

@@ -169,7 +169,10 @@ test('1:43:37 | Tripoli manifest survives handover and sails at its exact gross 
   const weight=tons({ammo:100,fuel:10,stores:1000})
   assert.equal(weight,1401.25)
   assert.ok(booked.support.lines.includes(line))
-  assert.ok(booked.support.lines.some(s=>s.includes((13000-weight)+' t left of 13000 t')))
+  // The opening production draw follows the first convoy bookings.
+  const {turn,rate,die,tons:capacity}=g.state.convoys.scheduled[2]
+  assert.deepEqual([turn,rate,die,capacity],[2,'B',5,15000])
+  assert.ok(booked.support.lines.includes('Turn 2 · B · die 5 · '+(capacity-weight)+' t left of 15000 t'))
   snapshot('manifest')
   const sailing=seek(g,'axis','convoys',1,2)
   assert.ok(sailing.support.lines.includes('Sailing · Tripoli · '+weight+' t'))

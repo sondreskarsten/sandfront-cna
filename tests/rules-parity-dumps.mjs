@@ -8,7 +8,7 @@ import {Game,LandOrders} from '../land-runtime.mjs'
 const rules = process.env.SANDFRONT_RULES
 assert.ok(rules, 'Set SANDFRONT_RULES to the local sandfront-rules checkout')
 const git = (...args) => execFileSync('git', ['-C',rules,...args], {encoding:'utf8'}).trim()
-assert.equal(git('rev-parse','HEAD'), 'c62ff7e52f1923270bcadf5a9d7b40dfd5faf295')
+assert.equal(git('rev-parse','HEAD'), 'de6548af9c1bcf41949cb8fa3475272d0b9eb062')
 assert.equal(git('status','--porcelain','--','R','data','NAMESPACE','data-raw/json'), '', 'Use a clean oracle')
 
 const loader = fileURLToPath(new URL('../audit/2026-12-26-functions/load.R', import.meta.url))
@@ -203,7 +203,7 @@ test('§54.14 | GT1 Graziani, the B5925 order charges the 54th and persists acro
     }
     for (const campaign of ['end','assign.home','assign.C3','assign.C14','end',
       'dispatch-1-front','dispatch-2-front','end','recon-2-C3-8','recon-6-C3-3',
-      'strike-2-C17-1','end','auto-stores']) act({campaign})
+      'strike-2-C17-1','end','auto-stores','end']) act({campaign})
     act({'declare-initiative':{player_a:'axis'}})
     act({campaign:'study-all'})
     act({campaign:'end'})
