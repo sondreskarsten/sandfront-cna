@@ -36,6 +36,29 @@ test('Nofilia | wait for the right shipment, preserve earlier orders and allow a
   ]) assert.equal(advise(opts),'end',JSON.stringify(opts))
 })
 
+test('Nofilia | a rebuild at an empty site waits when the casualty was already dry',()=>{
+  const lost='unit:it:17th-engineer-bn',fresh='unit:it:201st-bersaglieri-mitrg-coy'
+  const offer=id=>({id:'rebuild-53-'+id,hex,priority:2,title:id})
+  const first=offer(lost),second=offer(fresh)
+  const advice=({commands=[first],water=0,stores=0,dry=2,carried=0,side='axis',
+    scenario='campaign-game',phase='replacement'}={})=>{
+    const view={to_act:side,scenario,clock:{game_turn:30,stage:3},
+      support:{phase,title:'Replacements',lines:[],commands},
+      field:{markers:[{hex,water,stores,fuel:228}],units:{
+        [lost]:{dry,water:carried},[fresh]:{dry:0,water:0}}}}
+    return LandOrders.candidates({},view).map(x=>x.order.campaign)
+  }
+  assert.deepEqual(advice(),['end',first.id])
+  assert.deepEqual(advice({commands:[first,second]}),[second.id,'end',first.id])
+  assert.equal(first.priority,2)
+  for(const change of [
+    {water:1},{stores:6},{carried:1},{dry:0},{dry:1},{side:'cw'},
+    {scenario:'operation-crusader'},{phase:'drafts'},{commands:[{...first,hex:'C4807'}]}
+  ])assert.equal(advice(change)[0],first.id,JSON.stringify(change))
+  const assign={...first,id:'assign-53'}
+  assert.equal(advice({commands:[first,assign]})[0],assign.id)
+})
+
 function opening(phase){
   const g=Game.combinedGame('campaign-game',7n)
   try{

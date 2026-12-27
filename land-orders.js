@@ -170,6 +170,17 @@
     const trips=game.journeys?.();
     if(trips?.side==='axis' && !trips.list.some(x=>x.kind==='trucks' && x.to==='A2703')) return job;
   }
+  // At Nofilia a former casualty can arrive with its dry count intact.
+  // Without either stored water or rations, keep the order manual until
+  // the depot recovers. A functioning well can still save a rebuild.
+  function exposedRebuild(v,x){
+    if(v.to_act!=='axis' || v.scenario!=='campaign-game' || x.hex!=='A2703') return false;
+    const id=/^rebuild-\d+-(.+)$/.exec(x.id)?.[1];
+    const u=id && v.field?.units[id];
+    if(!(u?.dry>=2) || u.water) return false;
+    const depot=v.field.markers.find(m=>m.hex===x.hex);
+    return depot && !depot.water && !depot.stores;
+  }
   function decision(game,v,reliefPlans=null) {
     const hit=cached.get(v);
     if (hit?.game===game) return hit;
@@ -180,7 +191,11 @@
     if(v.over || !side) return result;
     if(v.support){
       const {phase,title,rule,commands,lines}=v.support
-      const positive=commands.filter(x=>x.priority>0), other=commands.filter(x=>!(x.priority>0))
+      const positive=[], other=[]
+      for(const x of commands){
+        if(x.priority>0 && !(phase==='replacement' && exposedRebuild(v,x))) positive.push(x)
+        else other.push(x)
+      }
       if((phase==='convoy'||phase==='logistics') && v.field){
         const job=(phase==='convoy' && convoyChoice(v,commands,positive)) ||
           (!positive.length && nofiliaRelief(game,v,commands))
