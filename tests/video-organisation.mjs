@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Game,LandOrders} from '../land-runtime.mjs'
-import {campaign,issue,reopen,roundTrip,view} from './video-tools.mjs'
+import {campaign,issue,movement,reopen,roundTrip,view} from './video-tools.mjs'
 
 const read=f=>JSON.parse(readFileSync(new URL('../vendor/cna/data/'+f+'.json',import.meta.url)))
 const {formations}=read('oa/it')
@@ -140,23 +140,6 @@ test('2:52:41–2:53:03 | 129th Infantry maps from OA code x to the Italian full
 
 // Start an ordinary first movement segment. Place detached test infantry
 // beside the specified terrain, then use real movement and end orders.
-function movement(side){
-  const g=Game.newGame('campaign-game',5n)
-  try{
-    LandOrders.deploy(g)
-    issue(g,'axis',{'declare-initiative':{player_a:side}})
-    for(let i=0;i<10;i++){
-      const v=view(g)
-      if(v.clock.segment==='movement'){
-        assert.equal(v.to_act,side)
-        return JSON.parse(g.save())
-      }
-      issue(g,v.to_act,'pass')
-    }
-    assert.fail('The first movement segment never started')
-  }finally{g.free()}
-}
-
 function testStack(t,opening,side,ids,from,to,cost,ceiling,terrain){
   const s=structuredClone(opening)
   // Keep the starting stack legal. Only the last two battalions must walk in.

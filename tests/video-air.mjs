@@ -90,3 +90,88 @@ test('42:02, 2:15:23–2:16:35 | grounded tactical flights depend on affected sh
   assert.equal(rain.q.ready,rain.before)
   assert.equal(sand.q.ready,sand.before-Math.ceil(sand.before/5))
 })
+
+function airfield(h='A0119',side='axis',weather='normal'){
+  const c=position(1,weather)
+  c.side=side
+  c.phase='works'
+  c.worksAllowed=()=>true
+  c.logistics=globalThis.SandLogistics.create(c)
+  for(const team of ['cw','axis'])Object.assign(c.logistics[team],{dumps:{},trucks:[],dummies:[]})
+  const depot=c.logistics[side].dumps[h]={fuel:50,stores:100,water:0,ammo:0}
+  c.view.pieces.eng={id:'eng',name:'Engineers',engineer:true,side,kind:'combat',
+    unit_type:'Engineer battalion',equivalent:'battalion',location:{hex:h},toe:4}
+  return {c,depot}
+}
+
+test('3:02:52–3:03:42 | full airfield terrain, builder size, fuel and stores at the site',()=>{
+  const id='airworks.field.eng'
+  for(const [h,legal] of [['A0119',true],['A0128',true],['A0101',true],['E1430',true],['A0312',false],['A0623',false]]){
+    const {c,depot}=airfield(h)
+    // A fresh, controlled site. Remove any scenario facility from the test hex.
+    delete c.air.axis.bases[h]
+    assert.equal(choices(c).includes(id),legal,h)
+    if(!legal)continue
+    depot.fuel=49
+    assert.ok(!choices(c).includes(id))
+    depot.fuel++
+    depot.stores=99
+    assert.ok(!choices(c).includes(id))
+    depot.stores++
+    c.view.pieces.eng.equivalent='company'
+    assert.ok(!choices(c).includes(id))
+    assert.ok(choices(c).includes('airworks.strip.eng'))
+    c.view.pieces.eng.equivalent='battalion'
+    c.busy=['eng']
+    assert.ok(!choices(c).includes(id))
+    c.busy=[]
+    order(c,id)
+    assert.equal(depot.stores,0)
+    assert.equal(depot.fuel,0)
+  }
+})
+
+test('3:03:11–3:03:26 | a Commonwealth squadron ground crew can build an airfield, an Axis crew can build a strip',()=>{
+  for(const side of ['axis','cw']){
+    const h='A0119',{c}=airfield(h,side)
+    delete c.view.pieces.eng
+    // Position a single support crew from an existing squadron at the site.
+    const q=c.air[side].squadrons.find(s=>s.qty>0)
+    q.base=h
+    const field='airworks.field.'+q.id
+    const strip='airworks.strip.'+q.id
+    assert.ok(choices(c).includes(strip))
+    assert.equal(choices(c).includes(field),side==='cw')
+    order(c,side==='cw'?field:strip)
+    assert.equal(c.air[side].construction[0].crew,true)
+  }
+})
+
+test('3:04:12–3:04:48 | three working stages, interruption, heat and demolition',()=>{
+  for(const weather of ['normal','hot']){
+    const h='A0119',{c,depot}=airfield(h,'axis',weather)
+    const id='airworks.field.eng'
+    if(weather==='hot'){
+      depot.water=9
+      assert.ok(!choices(c).includes(id))
+      depot.water=10
+    }
+    order(c,id)
+    assert.deepEqual(depot,{water:0,stores:0,fuel:0,ammo:0})
+    assert.deepEqual(air.builders(c),['eng'])
+    assert.equal(c.air.axis.construction[0].left,3)
+    for(const [rest,left] of [[true,2],[false,2],[true,1],[true,0]]){
+      if(++c.stage>3){c.stage=1;c.turn++}
+      c.view.workers_rested=rest?['eng']:[]
+      air.completeWorks(c,c.view,[])
+      if(left){
+        assert.equal(c.air.axis.construction[0].left,left)
+        assert.equal(c.air.axis.bases[h],undefined)
+      }
+    }
+    assert.deepEqual(air.builders(c),[])
+    assert.equal(c.air.axis.bases[h].capacity,6)
+    order(c,'airworks.raze.'+h)
+    assert.equal(c.air.axis.bases[h].capacity,0)
+  }
+})
