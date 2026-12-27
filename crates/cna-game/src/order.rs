@@ -226,6 +226,9 @@ pub enum Order {
     /// Phase E: the Commonwealth places `ship` at sea in `hex` for this
     /// OpStage (30.1x).
     Station { ship: PieceId, hex: HexId },
+    /// Phase E: a commando unit in Alexandria goes aboard `ship`, placed off
+    /// a coastal hex this OpStage (27.72, 27.83, addendum to 30.36).
+    Embark { piece: PieceId, ship: PieceId },
     /// Phase E: `ship` spends this OpStage on the way to the other port,
     /// Alexandria or Valletta (30.18).
     Transfer { ship: PieceId, to: Port },

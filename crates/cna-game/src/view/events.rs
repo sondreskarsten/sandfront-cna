@@ -375,7 +375,7 @@ fn seen(state: &GameState, event: &Event) -> Seen {
         E::SupplyPlanned { side, .. } | E::MotorisationLost { side, .. } => Own(Some(*side)),
         // 32.63: the lanes are announced when the convoys sail.
         E::ConvoyLanesSet { .. } | E::ConvoyCancelled { .. } => Own(Some(Side::Axis)),
-        E::WithdrawalPicked { .. } | E::WithdrawalSubstituted { .. } => Own(Some(Side::Cw)),
+        E::WithdrawalPicked { .. } | E::WithdrawalSubstituted { .. } | E::Embarked { .. } => Own(Some(Side::Cw)),
         // 32.72: the number of strikes is rolled secretly.
         E::FleetStrikesRolled { .. } => Own(Some(Side::Axis)),
         // 30.41: the raid is noted secretly; made, it is public.

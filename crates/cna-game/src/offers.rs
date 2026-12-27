@@ -291,6 +291,11 @@ mod tests {
             tally.take(data, state, side, "transfer", &what, Order::Transfer { ship, to });
         }
 
+        for (piece, ship) in state.station_options(data, side).map(|o| o.boardings).unwrap_or_default() {
+            let what = format!("{piece} aboard {ship}");
+            tally.take(data, state, side, "embark", &what, Order::Embark { piece, ship });
+        }
+
         for (piece, to) in state.parent_shifts(data, side) {
             let what = format!("{piece} to {to:?}");
             let order = Order::ShiftParent { piece, to };
