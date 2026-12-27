@@ -37,5 +37,10 @@ jobs:
         run: npm --prefix land ci --ignore-scripts --no-audit --no-fund && npm --prefix land run test
       - name: Check air resources across flight commitment and handover
         run: node theatre3d/test-air-reader.mjs
+      - name: Reopen map decisions and check water, forced retreats and fuel charges
+        run: |
+          node theatre3d/test-field-decisions.mjs
+          node theatre3d/test-retreat-water.mjs
+          node theatre3d/test-unit-state.mjs
       - name: Replay 432 recorded orders and reopen existing saves
-        run: node audit/2026-12-26-play/replay.mjs check audit/2026-12-26-play/air-works-frozen.json 48
+        run: node audit/2026-12-26-play/replay.mjs check audit/2026-12-26-play/ammunition-frozen.json 48
