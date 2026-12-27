@@ -63,6 +63,35 @@ with(r,{
   }
   message("R confirms separate strength checks for Essex and Durham at GT38.2 and their GT51.3 returns.")
 
+  # Start with deployed 4 Indian. Its 1st Field Artillery and 7th Brigade
+  # enter separately. Advance the dated windows, keeping the same roster.
+  div <- 271:287
+  seventh <- 276:279
+  eleventh <- 280:283
+  x <- game_new(example_map(),turn=3,stage=3,strict=FALSE) |>
+    add_units(setdiff(div,c(285L,seventh)),"E1730")
+  phases <- sequence_of_play()
+  land <- function(s,turn,stage){
+    s$clock[c("turn","stage","step")] <- list(turn,stage,phases$step[phases$key=="arrival"&phases$stage==stage])
+    arrive(s,units=div)
+  }
+  x <- land(x,3,3)
+  stopifnot(285L%in%x$units$unit_id,!any(seventh%in%x$units$unit_id))
+  x <- land(x,5,1)
+  stopifnot(setequal(x$units$unit_id,div))
+  for(i in 1:3){
+    x$clock[c("turn","stage")] <- list(c(13L,14L,15L)[i],c(3L,3L,2L)[i])
+    x <- withdraw_formations(x)
+  }
+  stopifnot(all(get_mark(x,div,"sent away")==1))
+  x <- land(x,28,3)
+  stopifnot(setequal(x$units$unit_id[x$units$active],setdiff(div,c(seventh,eleventh))))
+  x <- land(x,30,1)
+  stopifnot(setequal(x$units$unit_id[x$units$active],setdiff(div,seventh)))
+  x <- land(x,30,2)
+  stopifnot(setequal(x$units$unit_id[x$units$active],div))
+  message("R confirms all 17 counters and the three return dates.")
+
   x <- game_new(example_map(),turn=97,stage=2,strict=FALSE)
   for(i in 1:4)x <- add_custom_unit(x,paste0("Bn",i),"Commonwealth","E1730",strength_of("m",6,"Commonwealth"),stacking=1)
   x$strength$toe <- 4:1

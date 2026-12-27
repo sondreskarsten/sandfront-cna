@@ -171,6 +171,57 @@ test('§20.85 | Essex and Durham share GT38.2 transport but each needs its own s
   }
 })
 
+test('§4.43 | 4 Indian leaves and returns in three parts, each with its battalions',()=>{
+  const ids=list=>list.split(' ').map(n=>'unit:cw:'+n)
+  const fifth=ids('5-in-hq 1-rfslr 3-1-pjb 4-6-rajrf')
+  const seventh=ids('7-in-hq 1-rssx 4-11-skh 4-16-pjb')
+  const eleventh=ids('11-in-hq 1-6-rajrf 2-cmrn 4-7-rajpt')
+  const staff=ids('4-in-hq 1-cih 1-fld 25-fld 31-fld')
+  const all=[...staff,...fifth,...seventh,...eleventh]
+  let s=setup(1,1)
+  assert.deepEqual(all.filter(key=>!s.pieces[key]),['unit:cw:1-fld',...seventh])
+
+  // Carry the same counters and withdrawal records across the date skips.
+  // The first two dates are fresh arrivals. Only then muster in Cairo.
+  function stage(turn,stage,due,charge){
+    Object.assign(s.clock,{game_turn:turn,stage})
+    const g=Game.load(JSON.stringify(s))
+    try{
+      issue(g,view(g).to_act,{'declare-initiative':{player_a:'cw'}})
+      if(charge){
+        assert.deepEqual(close(g),[{withdrawn:{pieces:[...due].sort(),motorisation:charge}}])
+      }else{
+        issue(g,'cw','pass')
+        const events=issue(g,'axis','pass')
+        const landed=events.flatMap(e=>e.arrived?.pieces||[]).filter(id=>all.includes(id))
+        assert.deepEqual(landed.sort(),[...due].sort(),'GT'+turn+'.'+stage)
+        if(turn!==30||stage!==2)close(g)
+      }
+      s=JSON.parse(g.save())
+    }finally{g.free()}
+  }
+
+  stage(3,3,ids('1-fld'))
+  stage(5,1,seventh)
+  for(const key of all){
+    s.pieces[key].location={hex:'E1730'}
+    s.pieces[key].attached_to=null
+  }
+  s.motorisation.cw.E1730=42
+  stage(13,3,fifth,10)
+  stage(14,3,seventh,20)
+  stage(15,2,[...staff,...eleventh],12)
+  const waiting=()=>all.filter(id=>s.withdrawn?.[id])
+  assert.deepEqual(waiting(),all)
+  stage(28,3,[...staff,...fifth])
+  assert.deepEqual(waiting(),[...seventh,...eleventh])
+  stage(30,1,eleventh)
+  assert.deepEqual(waiting(),seventh)
+  stage(30,2,seventh)
+  assert.deepEqual(waiting(),[])
+  for(const key of all)assert.equal(s.pieces[key].location.hex,'E1730')
+})
+
 function ranked(t){
   const s=setup(97,2)
   const option=view(open(t,s)).withdrawal_pick_options[0]

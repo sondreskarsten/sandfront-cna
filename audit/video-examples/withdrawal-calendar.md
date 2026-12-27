@@ -1,6 +1,6 @@
 # Commonwealth withdrawal deadlines
 
-[3:16:57–3:17:18](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11817s) describes the base, strength threshold, deadline and loss of the right to return. [The six native tests](../../tests/video-withdrawal-calendar.mjs) use the Campaign Game roster and printed withdrawal rows. The clock, strength, location and motorisation controls are explicit. The orders from initiative through the end of each tested stage are legal orders. No withdrawal outcome is inserted into a save.
+[3:16:57–3:17:18](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11817s) describes the base, strength threshold, deadline and loss of the right to return. [The seven native tests](../../tests/video-withdrawal-calendar.mjs) use the Campaign Game roster and printed withdrawal rows. The clock, strength, location and motorisation controls are explicit. The orders from initiative through the end of each tested stage are legal orders. No withdrawal outcome is inserted into a save.
 
 Run `node --test tests/video-withdrawal-calendar.mjs` and `Rscript audit/video-examples/withdrawal-calendar.R <path-to-sandfront-rules>`. The [reference script](withdrawal-calendar.R) checks the [rules revision after PR 85](https://github.com/sondreskarsten/sandfront-rules/tree/de6548af9c1bcf41949cb8fa3475272d0b9eb062).
 
@@ -35,7 +35,24 @@ GT38.2 names 1st Essex and 1st Durham Light Infantry separately on one [schedule
 
 Both battalions are in Cairo. At three and six points, their combined nine of twelve previously sent both away. Only the six-point battalion qualifies. The tests reverse the two strengths and also check both full and both weak. At GT51.3 the qualifying units return. The native test also checks that a successful withdrawal takes 15 motorisation points once, whether one or both units go. If neither leaves, the charge is zero.
 
-## Cases 5 and 6 · A request by type
+## Case 5 · The three returns of 4th Indian Division
+
+The [schedule](../../vendor/cna/data/tables/reinforcement-schedule.json) explicitly excludes 7th and 11th Brigades from the GT28.3 return. The engine previously restored both brigades and their battalions that day. It now checks exclusions against the order of battle before consuming a withdrawal record. A later row can therefore still restore each excluded counter.
+
+This test starts with the Campaign Game deployment and skips between dates. It uses the actual first arrivals of 1st Field Artillery at GT3.3 and 7th Brigade at GT5.1. It then places the 17 counters in Cairo, clears attachments and provides 42 motorisation points. The R85 case uses the same dated roster, with only these units in play.
+
+| Date | Movement | Counters | Motorisation charged |
+|---|---|---:|---:|
+| 13.3 | 5th Brigade leaves | 4 | 10 |
+| 14.3 | 7th Brigade leaves | 4 | 20 |
+| 15.2 | Division and 11th Brigade leave | 9 | 12 |
+| 28.3 | Division and 5th Brigade return | 9 | 0 |
+| 30.1 | 11th Brigade returns | 4 | 0 |
+| 30.2 | 7th Brigade returns | 4 | 0 |
+
+The native test checks every arriving identity, the remaining withdrawn counters and the final Cairo locations. The R case checks the active roster after each return. Neither case simulates the intervening turns.
+
+## Cases 6 and 7 · A request by type
 
 GT97.2 asks for three infantry battalions. The controlled roster sets all eligible units to one point except 1 A&S at four, 1 Wlch at three and 18 NZ at two. Each has a maximum of six. None reaches 75%. The [§20.82 exception](../../sandfront-rules/sandfront_rules_19-24.json) therefore chooses the strongest remaining battalion for each place. These tests extend the walkthrough to the exception in the supplied rules.
 
