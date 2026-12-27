@@ -616,9 +616,10 @@ impl<'a> Run<'a> {
                 for k in KINDS {
                     let Some(job) = self.road_quote(t, &data().places["Nofilia"], t.count, Some(k)) else { continue };
                     let id = t.id.clone();
+                    let hold = if job.keep { " · stays aboard unless a dump is ready" } else { "" };
                     list.push(Offer::new(format!("road-{}-{k}", t.id), format!("{from} → Nofilia · {} {k}", num(job.n)),
-                        format!("{} {} trucks · load now, travel {} stages · {} fuel", num(job.count), t.class, num(job.stages), num(job.cost)),
-                        from, -1., "Off-map road", move |r| r.dispatch(&id, &job).map(drop)));
+                        format!("{} {} trucks · load now, travel {} stages · {} fuel{hold}", num(job.count), t.class, num(job.stages), num(job.cost)),
+                        from, if job.keep { -2. } else { -1. }, "Off-map road", move |r| r.dispatch(&id, &job).map(drop)));
                 }
                 continue;
             }
