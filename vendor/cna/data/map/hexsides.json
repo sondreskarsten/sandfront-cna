@@ -1405,6 +1405,16 @@
    "up": null
   },
   {
+   "key": "A1233|E",
+   "a": "A1233",
+   "b": null,
+   "side": "E",
+   "features": [
+    "slope"
+   ],
+   "up": "A1233"
+  },
+  {
    "key": "A1301|A1302",
    "a": "A1301",
    "b": "A1302",
@@ -1874,6 +1884,16 @@
     "track"
    ],
    "up": null
+  },
+  {
+   "key": "A1433|E",
+   "a": "A1433",
+   "b": null,
+   "side": "E",
+   "features": [
+    "slope"
+   ],
+   "up": "A1433"
   },
   {
    "key": "A1433|NE",
@@ -2446,6 +2466,16 @@
     "track"
    ],
    "up": null
+  },
+  {
+   "key": "A1633|E",
+   "a": "A1633",
+   "b": null,
+   "side": "E",
+   "features": [
+    "slope"
+   ],
+   "up": "A1633"
   },
   {
    "key": "A1633|SE",
@@ -3711,6 +3741,16 @@
     "track"
    ],
    "up": null
+  },
+  {
+   "key": "A2233|E",
+   "a": "A2233",
+   "b": null,
+   "side": "E",
+   "features": [
+    "slope"
+   ],
+   "up": "A2233"
   },
   {
    "key": "A2233|SE",
@@ -12020,9 +12060,10 @@
    "b": "B3902",
    "side": null,
    "features": [
+    "slope",
     "track"
    ],
-   "up": null
+   "up": "B3902"
   },
   {
    "key": "B3901|NW",
@@ -25810,9 +25851,9 @@
    "b": "C4506",
    "side": null,
    "features": [
-    "slope"
+    "ridge"
    ],
-   "up": "C4406"
+   "up": null
   },
   {
    "key": "C4406|C4507",
@@ -26460,9 +26501,9 @@
    "b": "C4516",
    "side": null,
    "features": [
-    "slope"
+    "ridge"
    ],
-   "up": "C4515"
+   "up": null
   },
   {
    "key": "C4515|C4614",
@@ -26480,6 +26521,7 @@
    "b": "C4615",
    "side": null,
    "features": [
+    "ridge",
     "track"
    ],
    "up": null
@@ -26665,10 +26707,10 @@
    "b": "C4611",
    "side": null,
    "features": [
-    "slope",
+    "ridge",
     "road"
    ],
-   "up": "C4611"
+   "up": null
   },
   {
    "key": "C4610|C4710",
@@ -31783,9 +31825,9 @@
    "b": "D2928",
    "side": null,
    "features": [
-    "slope"
+    "ridge"
    ],
-   "up": "D2928"
+   "up": null
   },
   {
    "key": "D2831|D2931",
