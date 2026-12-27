@@ -403,14 +403,17 @@
   const wrecked: HexId[] = $derived(Object.keys(view?.broken_down ?? {}));
   let map: Map | undefined = $state();
   // A forced retreat is the ordered stack's, nobody else's: it stands
-  // ticked and the map comes to it.
+  // ticked and the map comes to it. The player may untick part of it, which
+  // then waits for a path of its own (9.35).
+  let ordered = "";
   $effect(() => {
-    if (!view?.pending || !("forced-retreat" in view.pending)) return;
+    if (!view?.pending || !("forced-retreat" in view.pending)) { ordered = ""; return; }
     const pieces = view.pending["forced-retreat"].pieces.filter((id) => {
       const l = view!.pieces[id]?.location;
       return typeof l === "object" && "hex" in l;
     });
-    if (pieces.join(",") !== ticked.join(",")) {
+    if (ordered !== pieces.join(",") || ticked.length === 0 || ticked.some((id) => !pieces.includes(id))) {
+      ordered = pieces.join(",");
       ticked = pieces;
       const l = pieces.length > 0 ? view.pieces[pieces[0]].location : null;
       if (l && typeof l === "object" && "hex" in l) map?.goTo(l.hex);
@@ -576,7 +579,7 @@
         : purpose === "retreat-before-assault"
           ? { "retreat-before-assault": { pieces: ticked, path } }
           : purpose === "forced-retreat"
-            ? { retreat: { path } }
+            ? { retreat: { path, ...(ticked.join(",") !== ordered ? { pieces: ticked } : {}) } }
             : purpose === "rail"
               ? { rail: { pieces: ticked, path, ...(stopsOn(railStops, path).length > 0 ? { stops: stopsOn(railStops, path) } : {}) } }
               : { move: { pieces: ticked, path, assault, ...(fuelFrom ? { fuel_from: fuelFrom } : {}) } };

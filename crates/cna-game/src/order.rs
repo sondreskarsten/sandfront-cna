@@ -94,7 +94,13 @@ pub enum Order {
     },
     /// A forced retreat (15.82, 10.36): the stack's path; `Pass` stands
     /// and pays per hex not retreated where the ruleset allows (R-012).
-    Retreat { path: Vec<HexId> },
+    /// `pieces` names the part of the stack that takes this path; the rest
+    /// is asked next (9.35). Empty, the whole stack goes.
+    Retreat {
+        path: Vec<HexId>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pieces: Vec<PieceId>,
+    },
     /// Phase F: these units go into Reserve I (18.1x).
     DesignateReserve { pieces: Vec<PieceId> },
     /// A reserve release segment: these units, all in the same reserve

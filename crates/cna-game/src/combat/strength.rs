@@ -268,7 +268,8 @@ impl GameState {
     pub(crate) fn plain_in_hex(&self, data: &Data, hex: &HexId, kind: Kind) -> bool {
         self.pieces
             .values()
-            .filter(|p| p.hex() == Some(hex) && p.kind == PieceKind::Combat)
+            .filter(|p| p.hex() == Some(hex))
+            .filter(|p| p.kind == PieceKind::Combat || p.kind == PieceKind::Hq && !self.leads_combat(p))
             .any(|p| self.parts(data, p).iter().any(|part| part.plain(kind)))
     }
 

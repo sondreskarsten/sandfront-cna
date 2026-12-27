@@ -26,7 +26,7 @@ pub enum Zoc {
 
 /// Engineer and construction counters are not combat units in any sense
 /// (23.11), known by the ID code of their chart row.
-fn is_engineer(p: &Piece) -> bool {
+pub(crate) fn is_engineer(p: &Piece) -> bool {
     use cna_data::oa::Nation;
     matches!((p.nation, p.id_code.as_deref()), (Some(Nation::De), Some("gg")) | (Some(Nation::It), Some("bbb")) | (Some(Nation::Cw), Some("uu")))
 }

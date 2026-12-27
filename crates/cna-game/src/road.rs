@@ -56,7 +56,23 @@ impl GameState {
         }
         let stack: Vec<&Piece> = pieces.iter().map(|id| &self.pieces[id]).collect();
         let entering = first.hex().map_or(0, |at| self.points_of(data, at, &stack));
-        standing + 2 * entering > 2 * ROAD_SP
+        // What went through as part of the same formation this stage (9.34).
+        let whole: Vec<&PieceId> = pieces.iter().map(|id| self.road_whole(id)).collect();
+        let parts: Vec<&Piece> = self
+            .road_parts
+            .get(to)
+            .into_iter()
+            .flatten()
+            .filter(|id| !pieces.contains(id) && whole.contains(&self.road_whole(id)))
+            .filter_map(|id| self.pieces.get(id))
+            .filter(|p| p.hex() != Some(to))
+            .collect();
+        standing + 2 * (entering + self.formation_points(data, &parts)) > 2 * ROAD_SP
+    }
+
+    /// The unit a piece was part of when the stage began (9.34).
+    fn road_whole<'a>(&'a self, id: &'a PieceId) -> &'a PieceId {
+        self.road_split.get(id).unwrap_or(id)
     }
 
     /// The hexside from `at` to `to` as a motorised piece of the stack
@@ -99,6 +115,9 @@ impl GameState {
                 foot
             };
             self.pieces.get_mut(id).expect("checked").off_road = !by_road;
+            if by_road && self.road_split.iter().any(|(part, whole)| part == id || whole == id) {
+                self.road_parts.entry(to.clone()).or_default().insert(id.clone());
+            }
         }
     }
 }

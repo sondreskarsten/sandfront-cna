@@ -31,7 +31,7 @@ const COHESION_BAR: i32 = -8;
 /// How far the owner may misstate a strength (16.51).
 const MISSTATED: u32 = 2;
 /// The light tanks whose points patrol (16.11, E-010), by chart row.
-const LIGHT_TANKS: &[&str] = &[
+pub(crate) const LIGHT_TANKS: &[&str] = &[
     "weapon:it:cv-33-l3-35",
     "weapon:it:l-6-40",
     "weapon:cw:mark-vi-light",

@@ -336,8 +336,8 @@ mod tests {
         let mut stranded = state.clone();
         let ship = stranded.commando_ship(&to).unwrap();
         stranded.pieces.get_mut(&ship).unwrap().location = Location::Port(Port::Alexandria);
-        assert!(stranded.apply(&data, Side::Cw, crate::order::Order::Retreat { path: vec![home()] }).is_err());
-        state.apply(&data, Side::Cw, crate::order::Order::Retreat { path: vec![home()] }).unwrap();
+        assert!(stranded.apply(&data, Side::Cw, crate::order::Order::Retreat { path: vec![home()], pieces: vec![] }).is_err());
+        state.apply(&data, Side::Cw, crate::order::Order::Retreat { path: vec![home()], pieces: vec![] }).unwrap();
         assert_eq!(state.pieces[&id].hex(), Some(&home()));
         assert_eq!(state.pieces[&id].toe, toe);
         assert!(state.pending.is_none());

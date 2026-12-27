@@ -110,11 +110,13 @@ impl GameState {
             for ((target, ..), pool) in pools {
                 if let Some((hex,kind))=self.site_target(side,&target) {
                     let points=actual(pool.raw)+pool.ship;
+                    // 12.54: a dump or an air facility is read on raw points, ten to a ship's actual one.
+                    let read=if matches!(kind.as_str(),"dump"|"base") {pool.raw+10*pool.ship} else {points};
                     let shift=terrain_shift(&self.ruleset,self.in_hex_shift(data,&hex,Kind::Barrage,false).unwrap_or(0),side==phasing);
                     *self.combat.barraged.entry(hex.clone()).or_default()+=points;
                     self.combat.barrage_involved.extend(pool.firers.iter().cloned());
                     self.combat.barrage_involved.extend(self.pieces.values().filter(|p|p.hex()==Some(&hex)).map(|p|p.id.clone()));
-                    events.push(Event::FacilityBarrage{side,hex:hex.clone(),kind,points,shift});
+                    events.push(Event::FacilityBarrage{side,hex:hex.clone(),kind,points:read,shift});
                     firing_hexes.extend(pool.hexes);
                     target_hexes.insert(hex);
                     continue;

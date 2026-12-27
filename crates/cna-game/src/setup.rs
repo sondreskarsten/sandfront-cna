@@ -150,6 +150,7 @@ pub fn expand(
         }
         let mut n = 0;
         let mut dummies = 0;
+        let mut shares: Vec<(&cna_data::scenario::Share, u32)> = Vec::new();
         for (bi, b) in set.supply.iter().enumerate() {
             let kind = match b.kind {
                 Some(SupplyKind::SupplyUnit) => PieceKind::SupplyUnit,
@@ -183,9 +184,19 @@ pub fn expand(
                         ammo: b.ammo.unwrap_or(0),
                         fuel: b.fuel.unwrap_or(0),
                     });
-                setup
-                    .pieces
-                    .push(supply_piece(side, kind, id, location.clone(), load));
+                let mut piece = supply_piece(side, kind, id, location.clone(), load);
+                if let Some(share) = &b.placement.share {
+                    let block = match shares.iter().find(|(s, _)| *s == share) {
+                        Some((_, block)) => *block,
+                        None => {
+                            shares.push((share, blocks));
+                            blocks += 1;
+                            blocks - 1
+                        }
+                    };
+                    piece.entry = Some(Entry { block, index: n + dummies });
+                }
+                setup.pieces.push(piece);
             }
             log_constraint(&mut setup, side, &b.placement, ids);
         }
@@ -565,13 +576,13 @@ fn piece(
                 mark: None,
                 raw: cpa.to_string(),
             }),
-            None => row.and_then(|r| r.cpa.clone()),
+            None => unit.cpa.as_deref().and_then(|c| Rating::parse(c).ok()).or_else(|| row.and_then(|r| r.cpa.clone())),
         },
         pace: None,
         morale: oa.morale(&unit.id),
         status: entry.status,
         equivalent,
-        garrison_of: oa.formation_of(&unit.id).garrison_hex(),
+        garrison_of: oa.garrison_hex(&unit.id),
         guard: None,
         group: None,
         entry: None,

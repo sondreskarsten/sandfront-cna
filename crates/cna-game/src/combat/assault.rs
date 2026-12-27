@@ -2822,6 +2822,7 @@ mod tests {
                 &data,
                 Side::Axis,
                 Order::Retreat {
+                    pieces: vec![],
                     path: vec![away.clone()],
                 },
             )
@@ -2920,6 +2921,7 @@ mod tests {
                 &data,
                 Side::Axis,
                 Order::Retreat {
+                    pieces: vec![],
                     path: vec![away.clone()],
                 },
             )
@@ -2954,7 +2956,7 @@ mod tests {
         let path = way_out(&data, &state, &before);
         let at = path.last().unwrap().clone();
         state
-            .apply(&data, Side::Cw, Order::Retreat { path })
+            .apply(&data, Side::Cw, Order::Retreat { path, pieces: vec![] })
             .unwrap();
         assert!(before.iter().all(|id| state.pieces[id].hex() == Some(&at)));
         assert_eq!(
@@ -3346,6 +3348,7 @@ mod tests {
                 &data,
                 Side::Axis,
                 Order::Retreat {
+                    pieces: vec![],
                     path: vec![hex("C3920"), hex("C3819")],
                 },
             )
@@ -3601,6 +3604,7 @@ mod tests {
                 &data,
                 Side::Cw,
                 Order::Retreat {
+                    pieces: vec![],
                     path: vec![hex("C3922")],
                 },
             )
@@ -3609,7 +3613,7 @@ mod tests {
         let path = way_out(&data, &state, &before);
         let at = path.last().unwrap().clone();
         let events = state
-            .apply(&data, Side::Cw, Order::Retreat { path: path.clone() })
+            .apply(&data, Side::Cw, Order::Retreat { path: path.clone(), pieces: vec![] })
             .unwrap();
         assert!(before.iter().all(|id| state.pieces[id].hex() == Some(&at)));
         // The retreat was paid from the CP left and cost less than that,
@@ -3661,7 +3665,7 @@ mod tests {
         back.insert(1, start.clone());
         back.insert(2, back[0].clone());
         let err = state
-            .apply(&data, Side::Cw, Order::Retreat { path: back })
+            .apply(&data, Side::Cw, Order::Retreat { path: back, pieces: vec![] })
             .unwrap_err();
         assert_eq!(err.case, "10.36");
         assert!(err.reason.contains("doubling back"), "{}", err.reason);
@@ -3705,7 +3709,7 @@ mod tests {
         assert_eq!(state.pieces[&krrc].cp_spent, cpa);
         let path = way_out(&data, &state, &before);
         let events = state
-            .apply(&data, Side::Cw, Order::Retreat { path })
+            .apply(&data, Side::Cw, Order::Retreat { path, pieces: vec![] })
             .unwrap();
         let cost: Cp = events
             .iter()

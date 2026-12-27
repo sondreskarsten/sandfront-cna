@@ -32,6 +32,8 @@ pub mod fleet;
 mod fuel;
 pub mod gun_points;
 mod fuzz;
+#[cfg(test)]
+mod handoff_rules;
 mod golden;
 mod ground_support;
 mod guards;
