@@ -296,3 +296,22 @@ test('4:39:48 | the 7th Medium regiment uses the Commonwealth artillery battalio
   assert.deepEqual([entry.unit_type,entry.equivalent,entry.max_toe],['Artillery Battalion-Eq','battalion',6])
   assert.deepEqual(unit.toe,[{weapon:'60-pounder',points:6}])
 })
+
+test('2:53:53 | terrain ceilings also bind at cities, desert, delta and the road into swamp',t=>{
+  // Controlled single-step approaches on the printed map. Each branch starts from
+  // the same seven (or nine for the city) detached infantry battalions.
+  const cw=movement('cw')
+  const ids=['1-krrc','2-rflbde','1-rfslr','2-qns','2-leicst','2-cmrn','1-a-s','1-buffs','1-essex'].map(x=>'unit:cw:'+x)
+  for(const [from,to,cost,ceiling,terrain] of [
+    ['A1327','A1326',2,6,'gravel'],
+    ['A0119','A0118',3,6,'salt-marsh'],
+    ['A0127','A0128',3,6,'desert'],
+    ['A0314','A0313',3,6,'rough'],
+    ['A5130','A5131',3,6,'heavy-vegetation'],
+    ['E0321','E0322',2,6,'delta'],
+    ['E1431','E1430',1,8,'major-city'],
+    ['E3212','E3312',1,6,'swamp']
+  ]){
+    testStack(t,cw,'cw',ids.slice(0,ceiling+1),from,to,cost,ceiling,terrain)
+  }
+})

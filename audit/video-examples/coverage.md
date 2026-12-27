@@ -7,9 +7,9 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
 | Native scenario | 29 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 350 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Controlled | 351 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
 | Table or calculation | 40 | Executable arithmetic or data checks. No full order sequence for this claim. |
-| Partial | 32 | Part of the example has executable evidence. The last column identifies outstanding scope. |
+| Partial | 31 | Part of the example has executable evidence. The last column identifies outstanding scope. |
 | Open | 2 | No linked executable check yet. |
 
 Follow the file link and count top-level tests in source order, starting at one. Air combat links use the test subject. Peterhead covers four runs combining each account with the full or divided flak rule. Run the linked JavaScript file with `node` from the repository root.
@@ -167,7 +167,7 @@ Air controls in `air/probes.rs`
 | [2:50:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10220s) | Controlled | [organisation 1](../../tests/video-organisation.mjs), [formations 4](../../tests/video-formations.mjs) | The original 1 CCNN roster keeps seven M11/39. A controlled breakdown leaves five operating and two wrecks. |
 | [2:51:49](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10309s) | Partial | [opening 3](../../tests/video-opening.mjs), [ground 6](../../tests/video-ground.mjs), [formations 4](../../tests/video-formations.mjs) | Weapons, supplies and current TOE verified independently. The original logistics sheet is not reconstructed. |
 | [2:52:13](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10333s) | Table or calculation | [organisation 5](../../tests/video-organisation.mjs) | 129th uses code x, 5 TOE, 10 CPA, attack and defence 1 each. |
-| [2:53:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10433s) | Partial | [organisation 6](../../tests/video-organisation.mjs), [organisation 7](../../tests/video-organisation.mjs) | Clear and mountain stacks. Other terrain remains. |
+| [2:53:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10433s) | Controlled | [organisation 6](../../tests/video-organisation.mjs), [organisation 7](../../tests/video-organisation.mjs), [organisation 12](../../tests/video-organisation.mjs) | Detached battalions stop at three in mountains, eight in a major city and six in the eight other land terrains. One more can enter but both closes fail under §9.14. Swamp approach uses a road. |
 | [2:55:48](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10548s) | Controlled | [organisation 6](../../tests/video-organisation.mjs), [organisation 7](../../tests/video-organisation.mjs) | Clear six and mountain three. Division takes five. |
 | [2:56:16](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10576s) | Controlled | [organisation 6](../../tests/video-organisation.mjs), [formations 1](../../tests/video-formations.mjs) | Seventh clear battalion may cross C2020. Both attempts to finish while overstacked fail. |
 | [2:56:24](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10584s) | Controlled | [organisation 6](../../tests/video-organisation.mjs) | Six separate British battalions occupy clear terrain. |
