@@ -16,11 +16,12 @@ pub fn exerts(sp: u32, raw_defence: u32) -> bool {
 }
 
 /// Whether a ZOC reaches across this hexside (10.21): not across a
-/// major river, lake or escarpment. A plain hexside is `None`.
+/// all-sea, major river, lake or escarpment hexside. A plain hexside is `None`.
 pub fn crosses(hexside: Option<&Hexside>) -> bool {
     !hexside.is_some_and(|hs| {
         hs.has(HexsideFeature::MajorRiver)
             || hs.has(HexsideFeature::Lake)
+            || hs.has(HexsideFeature::Sea)
             || hs.has(HexsideFeature::Escarpment)
     })
 }
@@ -49,5 +50,6 @@ mod tests {
         assert!(!crosses(Some(&hs(HexsideFeature::Escarpment))));
         assert!(!crosses(Some(&hs(HexsideFeature::MajorRiver))));
         assert!(!crosses(Some(&hs(HexsideFeature::Lake))));
+        assert!(!crosses(Some(&hs(HexsideFeature::Sea))));
     }
 }

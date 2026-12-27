@@ -77,9 +77,6 @@
    "Every unfinished road, except the Siwa Track, which is built only as far as D2001, twenty hexes out from Mersa Matruh."
   ],
   "road_hexsides_built": [
-   "B5130|B5229",
-   "B5404|B5504",
-   "B5513|B5514",
    "B5521|B5522",
    "B5521|B5620",
    "B5522|B5523",
@@ -89,11 +86,8 @@
    "B5526|B5527",
    "B5527|B5627",
    "B5627|B5628",
-   "B5628|B5728",
    "B5720|B5820",
    "B5820|B5920",
-   "B5917|B5918",
-   "B5920|B5921",
    "C3822|C3823",
    "C3822|C3922",
    "C3823|C3824",
@@ -137,10 +131,10 @@
    "D3311|D3411",
    "D3411|D3512",
    "D3512|D3612",
-   "E1929|E1930",
-   "E2927|E3027",
    "E0128|SW",
-   "E1833|E"
+   "E1833|E",
+   "B5620|B5720",
+   "C4130|C4131"
   ],
   "railroad_hexsides_built": [
    "D3515|D3615",

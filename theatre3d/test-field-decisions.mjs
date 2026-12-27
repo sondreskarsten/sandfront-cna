@@ -33,25 +33,25 @@ function inspect(g,kind,hexes,file=kind){
 const s=load('../land/fixtures/graziani-victory.json')
 const land=Game.newGame(s.scenario,BigInt(s.seed))
 try{
-  for(let i=0;i<=175;i++){
+  for(let i=0;i<=177;i++){
     const {player,order}=s.orders[i]
     if(i===0)inspect(land,'set-up',[])
     if(i===59)inspect(land,'fleet-strike',[])
     // The actual ships name a port, without a specific hex.
     if(i===60)inspect(land,'harbour-damage',[])
-    if(i===63)inspect(land,'reaction',['C3922'])
-    if(i===66)inspect(land,'sealed',[])
-    if(i===70)inspect(land,'retreat-before-assault',[])
-    if(i===73)inspect(land,'assault',['C3922'])
-    if(i===77||i===78){
-      const hex=i===77?'C4021':'C4120'
-      const state=inspect(land,null,[],i===77?'escort':'marched')
+    if(i===65)inspect(land,'reaction',['C3922'])
+    if(i===68)inspect(land,'sealed',[])
+    if(i===72)inspect(land,'retreat-before-assault',[])
+    if(i===75)inspect(land,'assault',['C3922'])
+    if(i===79||i===80){
+      const hex=i===79?'C4021':'C4120'
+      const state=inspect(land,null,[],i===79?'escort':'marched')
       assert.equal(state.hexes.get(hex).prisoners,12)
       assert.equal(state.hexes.get(hex).guards,3)
     }
-    if(i===99)inspect(land,'declare-zoc',['C3721'])
-    if(i===93||i===175){
-      const [piece,target,kind]=i===93?['unit:cw:11-hus','C3019','patrol-report']:['unit:it:aresca-1st-regt-hq','C3721','patrol-loss']
+    if(i===101)inspect(land,'declare-zoc',['C3721'])
+    if(i===95||i===177){
+      const [piece,target,kind]=i===95?['unit:cw:11-hus','C3019','patrol-report']:['unit:it:aresca-1st-regt-hq','C3721','patrol-loss']
       const options=inspect(land,'patrol',null,'sources-'+i)
       assert.ok(options.pending.some(m=>m.hex===read(land).pieces[piece].location.hex))
       const fork=land.fork()
@@ -74,8 +74,8 @@ try{
   LandOrders.deploy(battle)
   for(const [i,order] of load('./test-field-battle.json').entries()){
     const view=read(battle)
-    if(i===41)inspect(battle,'losses',['C3922'])
-    if(i===43){
+    if(i===42)inspect(battle,'losses',['C3922'])
+    if(i===44){
       const state=inspect(battle,'forced-retreat',['C3922'])
       assert.deepEqual([...new Set(view.pending['forced-retreat'].from)],['C3921','C4021'])
       assert.equal(state.pending[0].label,'Retreat 1')

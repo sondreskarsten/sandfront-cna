@@ -6,9 +6,9 @@ import {readFileSync,writeFileSync} from 'node:fs'
 const game=Game.combinedGame('grazianis-offensive',7n)
 try{
   LandOrders.deploy(game)
-  // Reproduce the original 69 accepted orders even when the bot changes.
+  // Reproduce the 71 accepted orders even when the bot changes.
   const orders=JSON.parse(readFileSync(new URL('./unit-example-orders.json',import.meta.url)))
-  assert.equal(orders.length,69)
+  assert.equal(orders.length,71)
   for(const [i,order] of orders.entries()){
     const view=JSON.parse(game.view())
     assert.ok(JSON.parse(game.apply(view.to_act,JSON.stringify(order))).ok,'Order '+(i+1))

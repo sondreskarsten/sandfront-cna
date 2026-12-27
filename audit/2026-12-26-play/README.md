@@ -63,3 +63,15 @@ node audit/2026-12-26-play/replay.mjs check audit/2026-12-26-play/round1-frozen.
 ~~~
 
 This mode checks the identity and mount on combat pieces. It compares all previous view bytes after removing only the mount field and restoring the earlier classification of the three battalions for this comparison. The SHA-256 expected for each result, save and view stays fixed. No order or save is rewritten. Separate mounted unit tests exercise the intentional difference in fuel payments using actual legal moves.
+
+## Baseline after the map was settled
+
+On 27 December the map data was corrected hex by hex on the printed sheets. Movement costs, the railway and pipeline line, supply distances and the zone of Halfaya Pass changed with it, so the frozen trace of 400a5429 no longer describes a legal game in six of the nine scenarios. Replaying its orders on the corrected map, every difference in the results came from the map. The old trace stays here as the record of that pass, and the 3D flight check still reads its orders.
+
+[map-settled-frozen.json](map-settled-frozen.json) is the baseline from then on, and the workflow checks it.
+
+~~~sh
+node audit/2026-12-26-play/replay.mjs check audit/2026-12-26-play/map-settled-frozen.json 48
+~~~
+
+A change to a rule or to the map can change the trace on purpose. Record a new one then, and say which rule moved it.

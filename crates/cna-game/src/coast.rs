@@ -11,7 +11,7 @@ use crate::fleet::ship_row;
 use crate::order::Fire;
 use crate::piece::{Location, Piece, PieceId, PieceKind};
 use crate::state::GameState;
-use cna_data::map::{HexId, Map};
+use cna_data::map::{HexId, Map, Terrain};
 use cna_data::scenario::Side;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -38,7 +38,7 @@ impl CoastFire {
 /// Whether the hexside between two adjacent hexes touches the sea: one of
 /// them is a sea hex, or a sea hex borders both.
 fn sea_between(map: &Map, a: &HexId, b: &HexId) -> bool {
-    let sea = |h: &HexId| map.hex(h).is_some_and(|x| x.sails());
+    let sea = |h: &HexId| map.hex(h).is_some_and(|x| x.terrain == Terrain::Sea);
     sea(a)
         || sea(b)
         || map

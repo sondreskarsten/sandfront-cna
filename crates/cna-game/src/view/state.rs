@@ -881,7 +881,7 @@ mod tests {
     #[test]
     fn only_the_axis_sees_its_hold_on_the_cities_64_71() {
         let data = data();
-        let mut s = golden(&data, 70);
+        let mut s = golden(&data, 72);
         s.axis_held_since = Some(cna_data::time::GameTime::new(20, 2));
         let cw = view_for(&s, &data, &a(), Some(Side::Cw), false).unwrap();
         assert!(cw.get("axis_held_since").is_none());
@@ -892,7 +892,7 @@ mod tests {
     #[test]
     fn a_wreck_s_owner_shows_to_its_side_and_the_enemy_sees_neither_61_38() {
         let data = data();
-        let mut s = golden(&data, 70);
+        let mut s = golden(&data, 72);
         let unit = cna_data::oa::UnitId::parse("unit:cw:7-hus").unwrap();
         let hex = cna_data::map::HexId::parse("C4021").unwrap();
         s.broken_down.insert(
@@ -921,7 +921,7 @@ mod tests {
     #[test]
     fn every_field_has_a_row() {
         let data = data();
-        let mut s = golden(&data, 70);
+        let mut s = golden(&data, 72);
         // Fill the optional fields so they serialise.
         s.rail_supply_way.get_or_insert(crate::rail::RailWay::East);
         s.rail_runs.insert(crate::rail::RailWay::East);
@@ -960,7 +960,7 @@ mod tests {
     #[test]
     fn own_pieces_keep_everything_and_enemy_ones_their_face() {
         let data = data();
-        let s = golden(&data, 70);
+        let s = golden(&data, 72);
         let full = view_for(&s, &data, &a(), Some(Side::Axis), true).unwrap();
         let v = view_for(&s, &data, &a(), Some(Side::Axis), false).unwrap();
         assert!(v.get("log").is_none() && v.get("rng").is_none());
@@ -986,7 +986,7 @@ mod tests {
     #[test]
     fn enemy_supply_is_aliased_and_dummies_look_real() {
         let data = data();
-        let s = golden(&data, 70);
+        let s = golden(&data, 72);
         let v = view_for(&s, &data, &a(), Some(Side::Cw), false).unwrap();
         let text = v.to_string();
         let dummies: Vec<&PieceId> = s
@@ -1074,7 +1074,7 @@ mod tests {
     #[test]
     fn open_information_shows_enemy_counters_whole_bar_owner_secrets() {
         let data = data();
-        let s = golden(&data, 70);
+        let s = golden(&data, 72);
         let v = view_for(&s, &data, &a(), Some(Side::Cw), true).unwrap();
         let p = s
             .pieces
@@ -1092,14 +1092,14 @@ mod tests {
     #[test]
     fn the_enemy_does_not_learn_which_units_fired_a_barrage() {
         let data = data();
-        let s = golden(&data, 68);
+        let s = golden(&data, 70);
         let fired: Vec<_> = s
             .combat
             .barrage_involved
             .iter()
             .filter(|id| s.pieces[*id].side == Side::Axis)
             .collect();
-        assert!(!fired.is_empty(), "an Axis unit barraged by order 68");
+        assert!(!fired.is_empty(), "an Axis unit barraged by order 70");
         let v = view_for(&s, &data, &a(), Some(Side::Cw), false).unwrap();
         for id in fired {
             assert!(
@@ -1123,7 +1123,7 @@ mod tests {
     #[test]
     fn pow_and_guard_numbers_are_their_owner_s() {
         let data = data();
-        let mut s = golden(&data, 70);
+        let mut s = golden(&data, 72);
         let h = cna_data::map::HexId::parse("C4807").unwrap();
         for side in [Side::Axis, Side::Cw] {
             s.prisoners.entry(side).or_default().insert(h.clone(), 3);
@@ -1146,7 +1146,7 @@ mod tests {
     #[test]
     fn a_hidden_raider_is_gone_from_the_enemy_s_view_27_31() {
         let data = data();
-        let mut s = golden(&data, 70);
+        let mut s = golden(&data, 72);
         let full = view_for(&s, &data, &a(), Some(Side::Axis), true).unwrap();
         // A Commonwealth piece the board names somewhere besides `pieces`.
         let id = s
@@ -1172,7 +1172,7 @@ mod tests {
     #[test]
     fn a_spectator_sees_both_sides_as_an_enemy() {
         let data = data();
-        let s = golden(&data, 70);
+        let s = golden(&data, 72);
         let v = view_for(&s, &data, &a(), None, false).unwrap();
         for p in s.pieces.values() {
             let id = a().alias(None, &p.id);

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {readdirSync} from 'node:fs'
+import {readFileSync,readdirSync} from 'node:fs'
 import {Game,LandOrders} from '../land-runtime.mjs'
 import {airReader} from './air-reader.js'
 
@@ -49,10 +49,13 @@ function replay(game,opening){
     ['unknown','empty','info','empty'])
   assert.ok(sample({label:'No report'}).metrics.every(m=>m.level==='unknown'))
 
-  // Follow the same orders offered to a player through flight sealing, handover
-  // and resolution. Flying aircraft are committed, even before combat rolls.
+  // Exercise the recorded flight, handover and resolution even if the current
+  // commander now ranks another mission first. Apply each original order live.
+  const trace=new URL('../audit/2026-12-26-play/round1-frozen.json',import.meta.url)
+  const rowsByPly=JSON.parse(readFileSync(trace,'utf8'))['grazianis-offensive']
+  assert.deepEqual(rowsByPly[26].order,{campaign:'A7.pin.day.D3701'})
   for(let i=1;i<=39;i++){
-    const v=JSON.parse(game.view()),action=LandOrders.candidates(game,v)[0]
+    const v=JSON.parse(game.view()),action=rowsByPly[i-1]
     assert.ok(JSON.parse(game.apply(v.to_act,JSON.stringify(action.order))).ok)
     if(i===27||i===39){
       const row=inspect(game).rows.find(r=>r.id==='A7')

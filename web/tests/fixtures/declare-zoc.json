@@ -961,7 +961,7 @@
       },
       "load": {
         "ammo": 10,
-        "fuel": 39
+        "fuel": 40
       },
       "cp_spent": 0.0,
       "cp_enemy_half": 0.0,
@@ -4393,17 +4393,16 @@
       "status": null,
       "equivalent": "company",
       "location": {
-        "hex": "C3920"
+        "hex": "C4020"
       },
-      "cp_spent": 1.0,
+      "cp_spent": 0.0,
       "cp_enemy_half": 0.0,
       "cohesion": {
         "level": 0,
         "dp_tally": 0
       },
       "contact": false,
-      "engaged": false,
-      "breakdown_halves": 4
+      "engaged": false
     },
     "unit:it:1st-libyan-artillery-regt": {
       "id": "unit:it:1st-libyan-artillery-regt",
@@ -4425,18 +4424,16 @@
       "status": null,
       "equivalent": "battalion",
       "location": {
-        "hex": "C3920"
+        "hex": "C4020"
       },
-      "cp_spent": 1.0,
+      "cp_spent": 0.0,
       "cp_enemy_half": 0.0,
       "cohesion": {
         "level": 0,
         "dp_tally": 0
       },
       "contact": false,
-      "engaged": false,
-      "fuelled": true,
-      "breakdown_halves": 4
+      "engaged": false
     },
     "unit:it:1st-libyan-infantry-hq": {
       "id": "unit:it:1st-libyan-infantry-hq",
@@ -4451,9 +4448,9 @@
       "status": null,
       "equivalent": "hq",
       "location": {
-        "hex": "C3920"
+        "hex": "C4020"
       },
-      "cp_spent": 1.0,
+      "cp_spent": 0.0,
       "cp_enemy_half": 0.0,
       "cohesion": {
         "level": 0,
@@ -4507,9 +4504,9 @@
       "status": null,
       "equivalent": "hq",
       "location": {
-        "hex": "C3920"
+        "hex": "C4020"
       },
-      "cp_spent": 1.0,
+      "cp_spent": 0.0,
       "cp_enemy_half": 0.0,
       "cohesion": {
         "level": 0,
@@ -5489,9 +5486,9 @@
       "status": null,
       "equivalent": "hq",
       "location": {
-        "hex": "C3920"
+        "hex": "C4020"
       },
-      "cp_spent": 1.0,
+      "cp_spent": 0.0,
       "cp_enemy_half": 0.0,
       "cohesion": {
         "level": 0,
@@ -7963,9 +7960,9 @@
       "status": null,
       "equivalent": "battalion",
       "location": {
-        "hex": "C3920"
+        "hex": "C4020"
       },
-      "cp_spent": 1.0,
+      "cp_spent": 0.0,
       "cp_enemy_half": 0.0,
       "cohesion": {
         "level": 0,
@@ -8767,9 +8764,9 @@
       "status": null,
       "equivalent": "battalion",
       "location": {
-        "hex": "C3920"
+        "hex": "C4020"
       },
-      "cp_spent": 1.0,
+      "cp_spent": 0.0,
       "cp_enemy_half": 0.0,
       "cohesion": {
         "level": 0,
@@ -8822,9 +8819,9 @@
       "status": null,
       "equivalent": "battalion",
       "location": {
-        "hex": "C3920"
+        "hex": "C4020"
       },
-      "cp_spent": 1.0,
+      "cp_spent": 0.0,
       "cp_enemy_half": 0.0,
       "cohesion": {
         "level": 0,
@@ -8847,9 +8844,9 @@
       "status": null,
       "equivalent": "battalion",
       "location": {
-        "hex": "C3920"
+        "hex": "C4020"
       },
-      "cp_spent": 1.0,
+      "cp_spent": 0.0,
       "cp_enemy_half": 0.0,
       "cohesion": {
         "level": 0,
@@ -8872,9 +8869,9 @@
       "status": null,
       "equivalent": "battalion",
       "location": {
-        "hex": "C3920"
+        "hex": "C4020"
       },
-      "cp_spent": 1.0,
+      "cp_spent": 0.0,
       "cp_enemy_half": 0.0,
       "cohesion": {
         "level": 0,
@@ -8897,9 +8894,9 @@
       "status": null,
       "equivalent": "battalion",
       "location": {
-        "hex": "C3920"
+        "hex": "C4020"
       },
-      "cp_spent": 1.0,
+      "cp_spent": 0.0,
       "cp_enemy_half": 0.0,
       "cohesion": {
         "level": 0,
@@ -9346,25 +9343,13 @@
     "declare-zoc": {
       "side": "cw",
       "hexes": [
-        "C3721"
+        "C3922"
       ],
       "at_start": false
     }
   },
   "cycle": 0,
-  "moved": [
-    "unit:it:1st-libyan-anti-tank-coy",
-    "unit:it:1st-libyan-artillery-regt",
-    "unit:it:1st-libyan-infantry-hq",
-    "unit:it:1st-libyan-regt-hq",
-    "unit:it:2nd-libyan-regt-hq",
-    "unit:it:ix-libyan-bn",
-    "unit:it:viii-libyan-bn",
-    "unit:it:x-libyan-bn",
-    "unit:it:xi-libyan-bn",
-    "unit:it:xii-libyan-bn",
-    "unit:it:xiii-libyan-bn"
-  ],
+  "moved": [],
   "zoc": {},
   "continuing": [],
   "shifted": [],
@@ -9917,8 +9902,7 @@
             "unit:it:xiii-libyan-bn"
           ],
           "path": [
-            "C3920",
-            "C3820"
+            "C4021"
           ],
           "assault": false
         }

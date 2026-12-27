@@ -22,6 +22,13 @@ export function grazianiOpening(seed) {
   assert.equal(planned.length, 3)
   let step = 0
   return (v, suggestion) => {
+    // Halfaya Pass must say whether its zone reaches Sollum (10.16). It
+    // declares none, and the march goes on from the hex it stopped in.
+    if (v.pending?.['declare-zoc']?.hexes.includes('C3922')) return {'declare-zoc': {exerting: []}}
+    const [last, route] = planned[step - 1] ?? []
+    const left = last ? route.slice(route.indexOf(v.pieces[last]?.location.hex) + 1) : []
+    if (left.length && step === 1 && v.to_act === 'axis' && !v.pending && v.clock.segment === 'movement')
+      return {move: {pieces: [last], path: left}}
     if (v.to_act !== 'axis' || v.pending || v.support || v.clock.segment !== 'movement'
         || (!suggestion.move && suggestion !== 'end-segment') || step > planned.length) return suggestion
     if (step++ === planned.length) return 'end-segment'

@@ -9,7 +9,7 @@ const {SandConvoys:sea, SandLogistics:supply, SimData} = globalThis
 const rules = process.env.SANDFRONT_RULES
 assert.ok(rules,'Set SANDFRONT_RULES to the local sandfront-rules checkout')
 const git = (...args) => execFileSync('git',args,{encoding:'utf8'}).trim()
-assert.equal(git('-C',rules,'rev-parse','HEAD'),'293eaaf86708ce81132a053bf2dec3045e32f530')
+assert.equal(git('-C',rules,'rev-parse','HEAD'),'fdd2e4fbde75d9c5b3808c881b9653e82d9ffd96')
 assert.equal(git('-C',rules,'status','--porcelain','--','R','data','NAMESPACE','tests'),'', 'Use a clean oracle')
 const oracle = JSON.parse(execFileSync(process.env.RSCRIPT || 'Rscript',
   ['--vanilla','tests/rules-parity.R',rules],{encoding:'utf8',maxBuffer:4*1024*1024}))
@@ -139,7 +139,10 @@ test('path_cost, step_cost, hex_distance | dummy forks, play Sollum then reject 
     assert.equal(dest.cp,step.cp)
     turn(62)
     assert.equal(JSON.parse(g.view()).to_act,'cw')
+    // Halfaya Pass declares no zone, and the march is ordered again (10.16).
     turn(63)
+    turn(64)
+    turn(65)
     const before=g.save()
     const refusal=JSON.parse(g.apply('axis',JSON.stringify({move:{pieces,path:[climb.to],assault:false}})))
     assert.equal(Boolean(refusal.ok),climb.allowed)

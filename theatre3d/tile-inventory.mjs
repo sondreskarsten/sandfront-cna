@@ -56,11 +56,11 @@ for(const id of ids){
 }
 assert.equal(totals.cells,7073)
 assert.equal(totals.directions,42438)
-assert.equal(totals.marked,8597)
+assert.equal(totals.marked,8749)
 assert.equal(totals.boundary,990)
 assert.equal(totals.joined,718)
-assert.equal(totals.oneSheet,16)
-assert.equal(totals.unknownSlope,4)
+assert.equal(totals.oneSheet,8)
+assert.equal(totals.unknownSlope,0)
 
 function isSlope(t){return t==='slope'||t==='escarpment'}
 function site(h){return [h.settlement,h.kind,h.port]}
