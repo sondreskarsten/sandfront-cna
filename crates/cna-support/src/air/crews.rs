@@ -36,6 +36,26 @@ impl Wing {
     fn stands(&self, h: &str) -> f64 {
         self.bases.get(h).map_or(f64::INFINITY, |b| b.sites().fold(0., |n, b| n + b.maximum))
     }
+    /// Planes change squadron on the ground, the ready ones first. Rated
+    /// pilots have orders of their own (§40.13).
+    fn join_planes(&mut self, from: usize, to: usize, n: f64) {
+        let q = &mut self.squadrons[from];
+        let (ready, fuelled, armed) = (q.ready.min(n), q.fuelled.min(n), q.armed.min(n));
+        q.qty -= n;
+        q.ready -= ready;
+        q.fuelled -= fuelled;
+        q.armed -= armed;
+        let debt = q.fuel_debt.split_off(q.fuel_debt.len().min((q.qty - q.fuelled) as usize));
+        let owed = (q.arm_debt - (q.qty - q.armed)).max(0.);
+        q.arm_debt -= owed;
+        let t = &mut self.squadrons[to];
+        t.qty += n;
+        t.ready += ready;
+        t.fuelled += fuelled;
+        t.armed += armed;
+        t.fuel_debt.extend(debt);
+        t.arm_debt += owed;
+    }
     /// §34.82. A nation's ground support units may number this many.
     pub fn crew_limit(&self, nation: &str) -> f64 {
         let planes = self.squadrons.iter().filter(|q| q.nation == nation && battlefield(&q.base)).fold(0., |n, q| n + q.qty);
@@ -68,6 +88,20 @@ impl<'a> Run<'a> {
         } else {
             (!air.counted() || !battlefield(&q.base)).then(|| q.base.clone())
         }
+    }
+    /// §§35.22, 35.23, 35.25. How many planes `from` may hand to `to` in the
+    /// same hex: all that fit when it has lost its ground support unit, else
+    /// as many as bring `to` back above half its ready planes.
+    pub fn planes_to_join(&self, air: &Air, from: &Squadron, to: &Squadron) -> f64 {
+        let housed = |q: &Squadron| self.crew_at(air, q).as_deref() == Some(&q.base);
+        let ours = |q: &Squadron| !q.captured() && q.flying == 0.;
+        if from.id == to.id || from.base != to.base || from.nation != to.nation || from.model != to.model
+            || !ours(from) || !ours(to) || !housed(to) {
+            return 0.;
+        }
+        let [ready, total] = limits(&to.nation, self.w.turn);
+        let wanted = if !housed(from) { total - to.qty } else if to.qty < ready / 2. { (ready / 2.).floor() + 1. - to.qty } else { 0. };
+        wanted.min(from.qty - from.away.num()).max(0.)
     }
     /// Whether a squadron's own ground support unit works on planes in `h`.
     pub fn crewed(&self, air: &Air, a: &Wing, q: &Squadron, h: &str) -> bool {
@@ -171,6 +205,32 @@ impl<'a> Run<'a> {
             }
         }
         out
+    }
+
+    /// §§35.22, 35.25. Planes that change squadron without a flight.
+    pub fn plane_moves(&self, list: &mut Vec<Offer>) {
+        let Some(air) = self.x.air.as_deref().filter(|a| a.counted()) else { return };
+        let side = self.side;
+        let a = air.wing(side);
+        for (i, from) in a.squadrons.iter().enumerate() {
+            for (j, to) in a.squadrons.iter().enumerate() {
+                let n = self.planes_to_join(air, from, to);
+                if n == 0. {
+                    continue;
+                }
+                let h = if battlefield(&from.base) { from.base.as_str() } else { "" };
+                list.push(Offer::new(format!("crew.planes.{}.{}", from.id, to.id), format!("{} · {} plane{} to {}", from.id, num(n), crate::run::plural(n), to.id),
+                    format!("{} at {} · {} has {} · §35.22", from.label(), from.base, to.id, num(to.qty)), h, -2., "Planes between squadrons", move |r| {
+                        r.with_air(|r, air| {
+                            let a = air.wing_mut(side);
+                            a.join_planes(i, j, n);
+                            let (q, t) = (&a.squadrons[i], &a.squadrons[j]);
+                            r.emit(format!("{} · {}× {} go from {} to {} (§35.22)", t.base, num(n), t.label(), q.id, t.id));
+                            Ok(())
+                        })
+                    }));
+            }
+        }
     }
 
     /// §35.12. Where the ground support units may go in the truck convoy
