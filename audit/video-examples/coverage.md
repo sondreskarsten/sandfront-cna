@@ -7,8 +7,8 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
 | Native scenario | 35 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 377 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
-| Table or calculation | 18 | Executable arithmetic or data checks. No full order sequence for this claim. |
+| Controlled | 378 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Table or calculation | 17 | Executable arithmetic or data checks. No full order sequence for this claim. |
 | Partial | 21 | Part of the example has executable evidence. The last column identifies outstanding scope. |
 | Open | 2 | No linked executable check yet. |
 
@@ -469,7 +469,7 @@ Air controls in `air/probes.rs`
 | [6:15:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22553s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Pay one CP and 31 fuel plus carriers, or decline after 34/42. The extra 10% costs floor(45 × 15%) − floor(45 × 5%) = 4 raw points, paid by two A9s. |
 | [6:16:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22580s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Pinned KRRC retreats with all six units. |
 | [6:17:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22620s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Commonwealth supplied and depleted controls. |
-| [6:17:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22628s) | Table or calculation | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Spoken 51 excludes AT and uses five surviving tanks. 64 less 16 leaves 48 only on the hypothetical cargo. |
+| [6:17:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22628s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs), [ground 31](../../tests/video-ground.mjs) | Sixty carried plus four at the hex leaves 48 after the guns fire. Combat costs 63 with both AT points and eight tanks, 57 without AT. The stated 51 requires declaring only five tanks without AT. |
 | [6:18:11](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22691s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Defender cohesion stays zero. Only participating attackers earn +3. |
 | [6:18:49](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22729s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Defender 45 rounds down to two. Attacker 38 rounds up to two. Counting pinned IX would give three. |
 | [6:19:41](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22781s) | Controlled | [ground 6](../../tests/video-ground.mjs) | F118 A and F119 A add vulnerability losses including AT. One gun point lost on each side. |

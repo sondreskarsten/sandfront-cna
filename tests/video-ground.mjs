@@ -1679,3 +1679,38 @@ test('5:56:10 | CV33s cannot fire anti-armour, each A9 contributes three raw poi
     if(points===1||points===7)roundTrip(g)
   }
 })
+
+test('6:17:08 | 64 reserve rounds become 48, yet the full attack costs 63',t=>{
+  const base=salvo(t,JSON.parse(attack(t).save()),true)
+  const target='C3824'
+  // The five-tank branch is a different declaration, not a refund on
+  // the three lost tanks. Align every British return shot to the same 42.
+  for(const [committed,fire,total] of [[8,true,63],[8,false,57],[5,false,51]]){
+    const s=structuredClone(base)
+    // Fifteen medium trucks carry 60. Stage the extra four at the hex.
+    s.sandfront.logistics.axis.dumps.C3823=stock(4)
+    s.rng.draws=fire?496:498
+    const g=reopen(t,JSON.stringify(s))
+    const role=(piece,points,action='close_assault')=>({piece,[action]:[{points,...(force.includes(piece)?{target}:{})}]})
+    const axis=[...foot.filter(id=>id!==ix).map(id=>role(id,5)),role(tank,committed),role(artillery,6),...gunHQs.map(id=>role(id,1))]
+    if(fire)axis.push(role(at,2,'anti_armour'))
+    const defence=[role(cw[1],6),role(cw[5],7),role(cw[4],6,'anti_armour')]
+    issue(g,'axis',{'assign-forces':{assignments:axis}})
+    const events=issue(g,'cw',{'assign-forces':{assignments:defence}})
+    const out=JSON.parse(g.save()),read=v=>{
+      const l=v.sandfront.logistics.axis
+      return [l.units[tank].ammo,l.units[at].ammo,l.dumps.C3823?.ammo,...l.trucks.filter(x=>x.hex==='C3823'&&x.type==='medium').map(x=>x.cargo.ammo)]
+    }
+    assert.deepEqual(read(s),[18,6,4,60])
+    assert.deepEqual(read(out),[18-2*committed,fire?0:6,0,48])
+    for(const id of foot){
+      assert.equal(s.sandfront.logistics.axis.units[id].ammo,5)
+      assert.equal(out.sandfront.logistics.axis.units[id].ammo,id===ix?5:0)
+    }
+    assert.equal(total,25+2*(committed+8)+(fire?6:0))
+    assert.ok(events.some(e=>e.campaign==='AXIS · '+total+' ammunition for combat (§50.2).'))
+    const shot=events.map(e=>e['anti-armour']).find(e=>e?.side==='cw')
+    assert.deepEqual([shot.reading,shot.damage,out.pieces[tank].toe],[42,3,5])
+    roundTrip(g)
+  }
+})
