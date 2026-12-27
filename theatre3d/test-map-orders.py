@@ -175,7 +175,8 @@ def support_sites(browser):
     test = page.get_by_test_id
     for save, choice, site, quoted in [
         ('service-assigned', 'sector.D3714', 'D3714', 'enemy units'),
-        ('service-cargo', 'sail-A-C4321', 'C4321', '113 CP'),
+        # The corrected coastal network allows the ship to use coast hexes.
+        ('service-cargo', 'sail-A-C4321', 'C4321', '110 CP · continue next stage'),
     ]:
         page.get_by_label('Load a save').set_input_files(ROOT/'theatre3d'/(save+'.json'))
         # The previous board stays mounted while the selected file loads.
