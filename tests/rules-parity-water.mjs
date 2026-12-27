@@ -197,7 +197,7 @@ pipe <- function(rail = FALSE) {
     stopifnot(identical(cost, "24.13"))
     s <- r$start_project(r$add_dump(s, target, side, stores = 1), "pipeline", "Crew")
     stopifnot(sum(s$supplies$stores) == 0)
-    built <- r$work_projects(at(s, "stage end", stage))
+    built <- r$enter_step(at(s, "stage end", stage), NULL)
     list(done = built, immediately = free(s))
   }
   if (!rail) {
@@ -512,6 +512,10 @@ test('2:30–2:31 | build, cut and restore the field and railway water connectio
       d.stores++
       choose(c,'pipe-'+h)
       assert.equal(d.stores, 0)
+      assert.equal(connected(), r.immediately)
+      L.finish(c)
+      c.view.workers_rested = ['i']
+      globalThis.SandWorks.complete(c)
     }
     function relocate(h) {
       L.finish(c)
@@ -532,8 +536,6 @@ test('2:30–2:31 | build, cut and restore the field and railway water connectio
     if (!rail) relocate(upstream)
     build(upstream)
     assert.equal(r.immediately, false)
-    assert.equal(connected(), true)
-    L.finish(c)
     assert.equal(connected(), r.restored)
   }
 })
