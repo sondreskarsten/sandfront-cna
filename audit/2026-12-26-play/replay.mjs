@@ -18,8 +18,10 @@ function priorOffers(raw,v,g){
  if(!command)return raw
  assert.equal(v.support.phase,'production')
  assert.equal(v.to_act,'cw')
- const {draws,infantry,due}=g.state.production.cw.roll
- const total=draws.reduce((n,x)=>n+x,infantry)
+ const {roll:{draws,infantry,due},incoming}=g.state.production.cw
+ // Combine the draw with equipment already booked for this delivery.
+ const booked=incoming.filter(x=>x.due===due&&!x.stage).reduce((n,x)=>n+x.n,0)
+ const total=draws.reduce((n,x)=>n+x,infantry+booked)
  const shares=[0,1,2].map(i=>Math.floor((total+2-i)/3))
  assert.deepEqual(command,{id:'stages',title:'Choose arrival stages',
    detail:'Turn '+due+' · '+shares.join('/')+' points in stages 1/2/3',priority:0,section:'Arrival stages'})
@@ -75,7 +77,10 @@ for(const path of [...readdirSync('theatre3d').filter(f=>/^service-.*\.json$/.te
 if(!old)writeFileSync(file,JSON.stringify(trace))
 else assert.deepEqual(Object.keys(old),Object.keys(trace))
 console.log({orders,changed,digest:sha(JSON.stringify(trace))})
-if(option==='--arrival-choice')console.log('Verified',editors,'arrival stage offers before comparison')
+if(option==='--arrival-choice'){
+ if(Number(limit)===48)assert.equal(editors,7)
+ console.log('Verified',editors,'arrival stage offers before comparison')
+}
 if(option==='--mounted'){
  if(Number(limit)===48)assert.equal(mounts.size,14,'unexpected mounted identities in the 48-order sample')
  console.log('Verified',mounts.size,'distinct mounted labels against the original views')
