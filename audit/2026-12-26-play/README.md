@@ -87,3 +87,17 @@ Recorded again on 27 December: at El Alamein the Hurricane IIE flies as the Mk. 
 Recorded again on 27 December into [headquarters-frozen.json](headquarters-frozen.json). The tanks of a headquarters fight only when no combat unit is attached to it (3.35), so the earlier orders are refused at order 42 of The Last Chance and at order 47 of three scenarios with the Ariete Division. The other five scenarios accept every earlier order. The openings changed only in the strength of 4/6 SA Armoured Car, the morale and allowance printed on single unit lines, the garrisons, the German and Italian trucks of 61.43 and the units placed as Italian infantry divisions.
 
 Recorded again on 27 December into [order-of-play-frozen.json](order-of-play-frozen.json), which the workflow checks. The points of 20.63 are planned after the arrivals, so the production windows of the first stage follow the organisation phase, and the owner may name the units that go on half rations (51.23). The game accepts every earlier order of all nine scenarios in its new place; three scenarios need one more order to close the rations window.
+
+## Two sets of group 1 opening checks
+
+The [Sidi Omar and Amiriya corrections](../video-examples/supply-chain.md) change the initial airfields and stores of three scenarios. The Commonwealth also starts with 14 ground crews on the mainland. These are changes to new deployments. Loading a saved order must never silently switch its aircraft.
+
+* `node audit/2026-12-26-play/replay.mjs check audit/2026-12-26-play/order-of-play-frozen.json 48 --order-of-play` checks the original 432 orders. The three compressed [opening saves](openings/) came from [the preceding build](https://github.com/sondreskarsten/sandfront-cna/commit/1ff3e3bbef74a81a22ba7ca2bd97473a4760daf6) immediately after automatic deployment with seed 7. Each uncompressed save must match its pre-existing digest before the first order. The other six scenarios still start from scratch.
+* `node --test tests/video-airfield-openings.mjs` starts three new games at seed 7 and checks 144 orders. It compares the acting side, complete save, menu, order and response at every step using a digest for each scenario. It also checks the ending save and reloads it. The engine must reject both unavailable assignments without changing the position or the menu. The test then issues a legal alternative with the same mission and target. The game never substitutes those orders itself.
+
+| Day mission | Archived start | New start |
+| --- | --- | --- |
+| D3701 | A7, nine C.R. 32 | A13, two Ba 65 |
+| C4120 | C5, twelve Blenheim Mk. I | C6, two Blenheim Mk. I |
+
+In Graziani’s Offensive and the Italian Campaign these are decisions 29 and 38, counting from one. In the full campaign they are decisions 30 and 39. The aircraft display test checks both versions of the flight. At B5925 the revised airfield share adds two ammunition and one fuel. The same demolition order spends eight CP for the 54th Territorial Infantry Regiment and clears all 304 points in a new game or 301 in the archived game. At Alexandria the local stock stays at two when a dummy tank draws on unlimited supply.

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {currentAirOrder} from '../audit/2026-12-26-play/air-orders.mjs'
 import {Game,LandOrders} from '../land-runtime.mjs'
 import {airReader} from './air-reader.js'
 
@@ -23,9 +25,9 @@ function inspect(game){
   return {view,report,rows}
 }
 
-function replay(game,opening){
+function replay(game,opening,archived){
   const {view,report,rows}=opening
-  const bomber=rows.find(r=>r.id==='A22')
+  const bomber=rows.find(r=>r.id===(archived?'A22':'A21'))
   assert.equal(bomber.hex,'B4933')
   assert.equal(bomber.variant,'triple')
   assert.deepEqual(bomber.metrics.map(m=>m.level),['full','full','info','empty'])
@@ -50,7 +52,8 @@ function replay(game,opening){
   assert.ok(sample({label:'No report'}).metrics.every(m=>m.level==='unknown'))
 
   // Exercise the recorded flight, handover and resolution even if the current
-  // commander now ranks another mission first. Apply each original order live.
+  // commander now ranks another mission first. The archived save retains
+  // the original planes. New games have two different flights.
   const trace=new URL('../audit/2026-12-26-play/round1-frozen.json',import.meta.url)
   const rowsByPly=JSON.parse(readFileSync(trace,'utf8'))['grazianis-offensive']
   assert.deepEqual(rowsByPly[26].order,{campaign:'A7.pin.day.D3701'})
@@ -62,9 +65,17 @@ function replay(game,opening){
       assert.ok(JSON.parse(game.apply(v.to_act,JSON.stringify({campaign:'end'}))).ok)
       v=JSON.parse(game.view())
     }
-    assert.ok(JSON.parse(game.apply(v.to_act,JSON.stringify(action.order))).ok)
+    const order=archived?action.order:currentAirOrder(action.order)
+    assert.ok(JSON.parse(game.apply(v.to_act,JSON.stringify(order))).ok,'air order '+i)
     if(i===27||i===39){
-      const row=inspect(game).rows.find(r=>r.id==='A7')
+      const row=inspect(game).rows.find(r=>r.id===(archived?'A7':'A13'))
+      if(!archived){
+        assert.equal(row.location,'Bir el Gubi · C4108')
+        assert.deepEqual(row.metrics.map(m=>m.ratio),[1,1,i===27?2/10:0,0])
+        assert.deepEqual(row.metrics.map(m=>m.level),['full','full','info','empty'])
+        assert.match(row.metrics[3].detail,i===27?/0 of 10/:/0 of 8/)
+        continue
+      }
       assert.equal(row.location,'Gambut · C4414')
       assert.deepEqual(row.metrics.map(m=>m.ratio),i===27?[1,1,9/12,0]:[3/10,3/10,0,3/10])
       assert.deepEqual(row.metrics.map(m=>m.level),i===27?
@@ -85,7 +96,9 @@ for(const file of files){
   try{
     LandOrders.deploy(game)
     const opening=inspect(game)
-    if(file==='grazianis-offensive.json')replay(game,opening)
+    if(file==='grazianis-offensive.json')replay(game,opening,false)
   }finally{game.free()}
 }
-console.log('PASS',files.length,'air rosters, 39 orders, assignment, handover, depletion, incomplete reports and save integrity')
+const archived=Game.load(gunzipSync(readFileSync(new URL('../audit/2026-12-26-play/openings/grazianis-offensive.json.gz',import.meta.url))).toString())
+try{replay(archived,inspect(archived),true)}finally{archived.free()}
+console.log('PASS',files.length,'air rosters, two 39-order flights, handover, depletion, incomplete reports and save integrity')

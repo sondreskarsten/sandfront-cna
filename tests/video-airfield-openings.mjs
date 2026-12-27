@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
+import {currentAirOrder} from '../audit/2026-12-26-play/air-orders.mjs'
 import {campaign,roundTrip} from './video-tools.mjs'
 
 const original=JSON.parse(readFileSync(new URL('../audit/2026-12-26-play/order-of-play-frozen.json',import.meta.url)))
@@ -46,7 +47,8 @@ for(const [slug,axis,opening,trace,ending] of starts){
         assert.equal(JSON.parse(g.apply(side,JSON.stringify(order))).illegal.case,'48.0')
         assert.ok(g.save()===save && g.view()===raw,'refusal changed position or menu')
         assert.equal(menu.find(c=>c.id===id)?.title,'Bomb troops · '+flight)
-        order={campaign:id}
+        order=currentAirOrder(order)
+        assert.deepEqual(order,{campaign:id})
       }
       const events=g.apply(side,JSON.stringify(order))
       assert.ok(JSON.parse(events).ok,slug+' decision '+i)

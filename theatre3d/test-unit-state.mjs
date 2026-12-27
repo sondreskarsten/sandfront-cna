@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Game,LandOrders} from '../land-runtime.mjs'
+import {currentAirOrder} from '../audit/2026-12-26-play/air-orders.mjs'
 import {unitStates} from './unit-state.js'
 
 const keys=['fuel','water','ammo','readiness']
@@ -87,7 +88,7 @@ try{
   let cursor=0
   function advance(){
     const v=JSON.parse(game.view())
-    const order=orders[cursor++]
+    const order=currentAirOrder(orders[cursor++])
     assert.ok(JSON.parse(game.apply(v.to_act,JSON.stringify(order))).ok,'Order '+cursor)
   }
   for(let i=0;i<3;i++)advance()
