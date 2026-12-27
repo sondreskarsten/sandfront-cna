@@ -7,8 +7,8 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
 | Native scenario | 35 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 372 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
-| Table or calculation | 23 | Executable arithmetic or data checks. No full order sequence for this claim. |
+| Controlled | 374 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Table or calculation | 21 | Executable arithmetic or data checks. No full order sequence for this claim. |
 | Partial | 21 | Part of the example has executable evidence. The last column identifies outstanding scope. |
 | Open | 2 | No linked executable check yet. |
 
@@ -77,8 +77,8 @@ Air controls in `air/probes.rs`
 | [1:13:35](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4415s) | Partial | [turn-sequence 1](../../tests/video-turn-sequence.mjs) | All 540 checkpoints match the four reference schedules. Only joint play and land play run as games. The two mixed air and logistics options are previews. |
 | [1:14:41](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4481s) | Partial | [supply-chain 2](../../tests/video-supply-chain.mjs) | Illustration only. Three whole fuel points unloaded at Soluch represent about 105 gallons. No exact 100-gallon requisition order shown. |
 | [1:15:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4521s) | Native scenario | [opening 1](../../tests/video-opening.mjs) | Campaign start at GT1 stage 1 grants Axis initiative. |
-| [1:17:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4620s) | Table or calculation | [initiative 2](../../tests/video-initiative.mjs) | Ratings by Commonwealth turn, German ground presence and Rommel. Ties reroll. |
-| [1:18:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4680s) | Table or calculation | [initiative 2](../../tests/video-initiative.mjs), [opening 1](../../tests/video-opening.mjs) | Hypothetical 5+1 beats 2+3. GT1 actually grants initiative. |
+| [1:17:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4620s) | Controlled | [initiative 1](../../tests/video-initiative.mjs), [initiative 2](../../tests/video-initiative.mjs), [initiative 5](../../tests/video-initiative.mjs) | The same 3 and 5 favor Axis with Rommel, Commonwealth without him. The controlled calendar copies confirm the two rating increases by resolving fresh ties on GT43 and GT91. |
+| [1:18:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4680s) | Controlled | [initiative 2](../../tests/video-initiative.mjs), [initiative 5](../../tests/video-initiative.mjs), [opening 1](../../tests/video-opening.mjs) | The GT1 grant consumes no initiative dice. With the clock at GT2 the displayed 5+1 beats 2+3, using the same starting forces. |
 | [1:18:25](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4705s) | Native scenario | [initiative 4](../../tests/video-initiative.mjs) | The same holder chooses first mover each stage. |
 | [1:18:33](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4713s) | Native scenario | [calendar-orders 2](../../tests/video-calendar-orders.mjs), [calendar-orders 3](../../tests/video-calendar-orders.mjs) | All six half-stages, including truck movement in both player halves of the combined game and phase skips. |
 | [1:21:11](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4871s) | Controlled | [calendar-orders 4](../../tests/video-calendar-orders.mjs), [opening 1](../../tests/video-opening.mjs) | Strategic assignment, Malta availability, the raid and eventual return to readiness use distinct windows. |

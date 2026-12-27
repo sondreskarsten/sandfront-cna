@@ -26,6 +26,22 @@ test('38:27–38:55 | one against six with German ground forces present, no Romm
   assert.ok(setup?.pending['set-up'])
   setup.clock.game_turn=32
   setup.clock.stage=1
+  // 1:17:00. A separate comparison with Rommel at A1816. At 3 vs 5
+  // his six makes 9 vs 8. The same German units alone yield 6 vs 8.
+  assert.equal(setup.pieces['unit:de:rommel'].location.hex,'A1816')
+  for(const withCommander of [true,false]){
+    const s=structuredClone(setup)
+    s.rng.seed=3
+    if(!withCommander){
+      delete s.pieces['unit:de:rommel']
+      s.rng.draws=2 // Skip the two recall dice to match the initiative pair.
+    }
+    const game=reopen(t,JSON.stringify(s))
+    const events=issue(game,'cw','pass')
+    assert.deepEqual(dice(events,"Rommel's recall"),withCommander?[2,5]:[])
+    assert.deepEqual(dice(events,'initiative'),[3,5])
+    assert.equal(view(game).initiative,withCommander?'axis':'cw')
+  }
   delete setup.pieces['unit:de:rommel']
   assert.ok(Object.values(setup.pieces).some(p=>p.nation==='de'&&p.kind==='combat'&&p.location?.hex))
   const g=reopen(t,JSON.stringify(setup))
@@ -149,4 +165,42 @@ test('2:07:39–2:16:16 | choose order each stage and read September weather 21 
   assert.deepEqual(calls,[1,2,3])
   assert.deepEqual(moves,[[1,'A','cw'],[1,'B','axis'],[2,'A','axis'],[2,'B','cw'],[3,'A','cw'],[3,'B','axis']])
   roundTrip(branch)
+})
+
+test('1:17:00–1:18:25 | five against two after the grant and both Commonwealth rating boundaries',t=>{
+  // Stop at the last opening placement. Advance the calendar alone in
+  // each copy to isolate the ratings without adding later reinforcements.
+  const g=Game.newGame('campaign-game',40n)
+  t.after(()=>g.free())
+  let s,last
+  LandOrders.deploy({
+    view:()=>g.view(),placements:id=>g.placements(id),
+    apply(side,order){
+      if(side==='cw'&&JSON.parse(order)?.place?.piece==='unit:cw:8-med'){
+        s=JSON.parse(g.save())
+        last=JSON.parse(order)
+      }
+      return g.apply(side,order)
+    }
+  })
+  assert.ok(s.pending['set-up'])
+  assert.deepEqual(last,{place:{piece:'unit:cw:8-med',hex:'D3701'}})
+  assert.equal(Object.values(s.pieces).some(p=>p.nation==='de'&&p.kind==='combat'&&p.location?.hex),false)
+  for(const [turn,seed,rolls,holder] of [
+    [1,40,[],'axis'],[2,40,[5,2],'axis'],
+    [42,40,[5,2],'axis'],[43,40,[5,2,2,6],'cw'],
+    [90,17,[6,2],'axis'],[91,17,[6,2,2,1],'cw'],[111,17,[6,2,2,1],'cw']
+  ]){
+    s.clock.game_turn=turn
+    s.rng.seed=seed
+    const copy=Game.load(JSON.stringify(s))
+    try{
+      const events=issue(copy,'cw',last)
+      assert.deepEqual(dice(events,'initiative'),rolls)
+      assert.deepEqual(events.find(e=>e['initiative-determined'])['initiative-determined'],{holder,rolled:turn!==1})
+      assert.equal(view(copy).initiative,holder)
+      if(turn===1)assert.ok(copy.save()===g.save())
+      if(turn===2||turn===43||turn===91)roundTrip(copy)
+    }finally{copy.free()}
+  }
 })
