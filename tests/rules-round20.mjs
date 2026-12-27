@@ -11,7 +11,7 @@ const oracle = {
   de1:{due:[50,51,53],booked:[2,2,2],weeks:[2,3,4,1]},
   de22:{due:[84,85,87],booked:[1,1,1],weeks:[4,1,2,3]},
   cw17:{due:[92,93,95],booked:[6,6,6],weeks:[2,3,4,1]},
-  gun:[1,1,0,1], raid:[false,false,true,false], load:[4,4,6]
+  gun:[1,1,0,1], raid:[false,false,true,false], load:[4,4,6], endpoint:[111,112]
 }
 const source = String.raw`
 args <- commandArgs(TRUE)
@@ -54,6 +54,17 @@ u <- r$add_custom_unit(g,"Guns","Italian","C3823",r$strength_of("65/17 Gun",1,"I
                        category="headquarters")
 out$load <- vapply(list(u,r$set_rulings(u,F154="A"),r$set_rulings(u,F154="B")),
                    function(s) unname(r$ammunition_load(s,"Guns")), numeric(1))
+# Keep the known endpoint difference separate from the two-week rule.
+end <- r$game_new(turn=107,logistics=TRUE)
+end$options$scenario <- "Full campaign"
+end$options$group <- 5
+end$options$setup_group <- r$scenario_group("Full campaign")$group
+steps <- r$sequence_of_play(logistics=TRUE)
+end$clock$step <- match("arrival",steps$key)
+end$clock$stage <- steps$stage[end$clock$step]
+end <- r$plan_replacements(end,"Commonwealth","25-pounder",1)
+end$clock$turn <- 108
+out$endpoint <- r$plan_replacements(end,"Commonwealth","25-pounder",1)$pool$arrives_turn
 cat(jsonlite::toJSON(out,auto_unbox=TRUE))
 `
 if (rules) test('Live R 15c342c reproduces the recorded results', () => {
@@ -102,16 +113,35 @@ for (const [id,side,t,n,delay] of [['de1','axis',48,2,2],['de22','axis',82,1,2],
       P.finish(c)
       c.production = JSON.parse(JSON.stringify(c.production))
       assert.equal(P.validate(c.production),true)
+      if (offset===2) {
+        // Still below the campaign cap, but this half is full.
+        const bad = structuredClone(c.production)
+        bad[side].orders[id][t+2] = 1
+        assert.throws(() => P.validate(bad),/Invalid production order/)
+      }
     }
     const a = c.production[side]
     assert.deepEqual(a.orders[id],{[t]:n,[t+1]:n,[t+3]:n})
     assert.deepEqual(o.due.map(due => a.incoming.filter(x => x.id===id && x.due===due)
       .reduce((sum,x) => sum+x.n,0)),o.booked)
-    const bad = structuredClone(c.production)
-    bad[side].orders[id][t+2] = 1
-    assert.throws(() => P.validate(bad),/Invalid production order/)
   })
 }
+
+test('§20.72 | GT111 is playable, the R GT112 delivery is beyond the native campaign', () => {
+  const c = pool('cw',107)
+  const id = 'buy-cw3-1'
+  P.act(c,id)
+  P.finish(c)
+  const first = c.production.cw.incoming.find(x => x.id==='cw3')
+  assert.equal(first.due,oracle.endpoint[0])
+  c.turn = 108
+  P.begin(c)
+  assert.equal(oracle.endpoint[1],112)
+  assert.ok(!P.options(c).some(x => x.id===id))
+  const before = JSON.stringify(c.production)
+  assert.throws(() => P.act(c,id))
+  assert.equal(JSON.stringify(c.production),before)
+})
 
 test('F155 | a gun uncrates in a school without an instructor, infantry waits', () => {
   const c = pool('cw',1)

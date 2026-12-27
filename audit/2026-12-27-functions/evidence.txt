@@ -1,0 +1,9 @@
+# Status concerns only the stated round 20 comparisons.
+sampled|rules-round20 #98 three rows across two boundaries, calendar weeks|turn_date
+partial|rules-round20 #98 half-months sample matches, GT108 endpoint differs|plan_replacements
+partial|rules-round20 F155 untaught CW 25-pounder at E1430 follows A only|train_replacements replacement_instructed
+partial|rules-round20 F147 missed GT45.1 plan at GT50.1 follows A only|plan_chariot_raid chariot_plan_open
+partial|rules-round20 F154 65/17 gun HQ at C3823 follows A only|ammunition_load ammunition_loads
+sampled|setup.mjs #95 independent CW trucks by type in two scenarios|setup_pool_table setup_pools
+sampled|setup.mjs #95 listed rough sites and complete Axis and CW field counts|place_setup_work
+partial|setup.mjs #95 four optional dummy fields left by the native commander|setup_orders$works
