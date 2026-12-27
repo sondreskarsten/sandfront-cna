@@ -1,4 +1,6 @@
 import {test} from 'node:test'
+import {writeFileSync} from 'node:fs'
+import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import {LandOrders} from '../land-runtime.mjs'
 import {campaign,reopen,roundTrip,view} from './video-tools.mjs'
@@ -43,10 +45,11 @@ test('1:58:15 | deployed dumps and air facility allowances precede the first sai
   }
 })
 
-function seek(g,side,phase,stage){
-  for(let i=0;i<90;i++){
+function seek(g,side,phase,stage,turn){
+  for(let i=0;i<(turn?720:90);i++){
     const v=view(g)
-    if(v.support?.phase===phase && v.clock.stage===stage && v.to_act===side)return v
+    if(v.support?.phase===phase && v.clock.stage===stage && v.to_act===side &&
+       (turn===undefined||v.clock.game_turn===turn))return v
     const order=v.support?{campaign:'end'}:v.clock.phase==='initiative-declaration'
       ?{'declare-initiative':{player_a:'axis'}}:'pass'
     const act=o=>JSON.parse(g.apply(v.to_act,JSON.stringify(o)))
@@ -149,4 +152,27 @@ test('1:14:41, 1:32:10, 1:42:15 | sea lift, port and truck to a named unit, then
   assert.deepEqual(g.state.convoys.lastUnloaded,[])
   assert.equal(aboard(g.state.logistics.axis),238)
   roundTrip(g)
+})
+
+test('1:43:37 | Tripoli manifest survives handover and sails at its exact gross weight',t=>{
+  const g=campaign(t)
+  const snapshot=(name)=>{
+    roundTrip(g)
+    if(process.env.SANDFRONT_FIELD_SAVES)
+      writeFileSync(join(process.env.SANDFRONT_FIELD_SAVES,name+'.json'),g.save())
+  }
+  seek(g,'axis','convoys',1)
+  dispatch(g,'custom-2','lane-2-2','stage-2-2-2','load-2-2-2-stores-1000',
+    'load-2-2-2-ammo-100','load-2-2-2-fuel-10','back')
+  const booked=view(g)
+  const line='L2 · Tripoli · stage 2 · 100 ammo, 10 fuel, 1000 stores'
+  const weight=tons({ammo:100,fuel:10,stores:1000})
+  assert.equal(weight,1401.25)
+  assert.ok(booked.support.lines.includes(line))
+  assert.ok(booked.support.lines.some(s=>s.includes((13000-weight)+' t left of 13000 t')))
+  snapshot('manifest')
+  const sailing=seek(g,'axis','convoys',1,2)
+  assert.ok(sailing.support.lines.includes('Sailing · Tripoli · '+weight+' t'))
+  assert.deepEqual(sailing.lanes.find(r=>r.lane===2).sailing,[2])
+  snapshot('sailing')
 })

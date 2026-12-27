@@ -96,6 +96,25 @@ def inspect(browser, saves):
         expect(test('combined')).to_have_attribute('aria-pressed','true')
         assert saved()==prior and seed==test('seed').input_value()
     page.set_viewport_size(dict(width=1280, height=720))
+    for name,line in [('manifest','L2 · Tripoli · stage 2 · 100 ammo, 10 fuel, 1000 stores'),
+                      ('sailing','Sailing · Tripoli · 1401.25 t')]:
+        page.locator('input[aria-label="Load a save"]').set_input_files(saves / (name+'.json'))
+        report = test('support').get_by_text(line, exact=True)
+        expect(report).to_be_visible(timeout=30000)
+        lane = test('lane-strip').locator('[data-lane="2"]')
+        expect(lane).to_contain_text('Tripoli')
+        expect(lane).to_contain_text('stage 2')
+        if name=='manifest':
+            expect(test('support')).to_contain_text('11598.75 t left of 13000 t')
+        before=saved()
+        for width,height in [(1280,720),(390,844)]:
+            page.set_viewport_size(dict(width=width,height=height))
+            report.scroll_into_view_if_needed()
+            expect(report).to_be_in_viewport()
+            assert report.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+            snap(name+'-'+str(width))
+            assert saved()==before
+    page.set_viewport_size(dict(width=1280, height=720))
     load('forced-retreat', 'C3922')
     for width, height in [(1280,720),(1680,970),(320,680),(390,844)]:
         page.set_viewport_size(dict(width=width,height=height))
@@ -298,6 +317,8 @@ def inspect(browser, saves):
 
 
 with tempfile.TemporaryDirectory() as temp:
+    subprocess.run(['node','--test','--test-name-pattern','1:43:37','tests/video-supply-chain.mjs'],cwd=ROOT,
+                   env=dict(os.environ,SANDFRONT_FIELD_SAVES=temp),check=True)
     subprocess.run(['node','--test','--test-name-pattern','5:07:45','tests/video-ground.mjs'],cwd=ROOT,
                    env=dict(os.environ,SANDFRONT_RETREAT_SAVE=str(Path(temp)/'withdrawal.json')),check=True)
     subprocess.run(['node','theatre3d/test-field-decisions.mjs'],cwd=ROOT,
