@@ -715,6 +715,18 @@ impl<'a> Run<'a> {
         out
     }
 
+    /// What the players settle before the first flight.
+    fn set_up_choices(&self, air: &Air, out: &mut Vec<Order>) {
+        let single = air.single.yes();
+        out.push(Order::new("refit.method", if single { "Refit by squadron" } else { "Refit plane by plane" },
+            if single { "One die for each squadron · §38.34" } else { "Optional method · two dice for each plane · for both sides · §38.39" }, move |r, air| {
+                if single { air.single.clear(); } else { air.single.set(true); }
+                r.emit(if single { "Planes are refitted by squadron (§38.34)" } else { "Planes are refitted one by one (§38.39)" }.into());
+                Ok(())
+            }).priority(-12.).section("Set-up"));
+        self.join_types(air, out);
+    }
+
     pub fn air_orders(&self, air: &Air) -> Res<Vec<Order>> {
         if self.w.phase == "works" {
             return self.project_orders(air);
@@ -738,6 +750,9 @@ impl<'a> Run<'a> {
         }
         if menus && self.crew_orders(a, &mut found.list)? {
             return Ok(found.list);
+        }
+        if menus && self.clock() == air.start {
+            self.set_up_choices(air, &mut found.list);
         }
         let island: Vec<&Base> = air.cw.island().collect();
         let committed = air.axis.commitment.as_ref().is_some_and(|c| c.row.is_some());

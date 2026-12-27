@@ -1074,7 +1074,7 @@ impl<'a> Run<'a> {
         }
     }
 
-    fn truck_jobs(&self, list: &mut List) {
+    fn truck_jobs(&self, bulk: bool, list: &mut List) {
         let s = self.me();
         for t in &s.trucks {
             if !t.parked() || t.moved.yes() {
@@ -1099,12 +1099,26 @@ impl<'a> Run<'a> {
                 continue;
             }
             let parent = t.attached.as_ref().and_then(|a| self.v.piece(a));
-            if let Some(p) = parent.filter(|p| p.cohesion.level > -5. && !s.did(&format!("attach-{}", t.id))) {
+            if let Some(p) = parent.filter(|p| p.cohesion.level > -5. && !s.did(&format!("attach-{}", t.id)) && !s.did(&format!("attach-{}-{}", t.id, p.id))) {
                 let (id, h) = me();
                 list.push(Offer::new(format!("detach-{id}"), format!("{label} trucks"), format!("Detach from {} · {id}", p.name), &t.hex, -2.,
                     "First line", move |r| {
                         r.truck_mut(&id)?.attached = None;
                         r.emit(format!("{h} · {id} released for convoy service."));
+                        Ok(())
+                    }));
+            }
+            // §35.15. Trucks of a ground support unit carry its supplies.
+            for p in self.v.pieces.values().filter(|p| bulk && p.kind == "ground-support" && p.side == self.side && p.hex() == Some(h)) {
+                if t.attached.is_some() || s.did(&format!("detach-{}", t.id)) {
+                    break;
+                }
+                let (id, h) = me();
+                let (unit, name) = (p.id.clone(), p.name.clone());
+                list.push(Offer::new(format!("attach-{id}-{unit}"), format!("{label} trucks"), format!("Assign to {} · {id} · §35.15", p.name), &t.hex, -12.,
+                    "First line", move |r| {
+                        r.truck_mut(&id)?.attached = Some(unit);
+                        r.emit(format!("{h} · {id} assigned to {name} (§35.15)."));
                         Ok(())
                     }));
             }
@@ -1222,7 +1236,7 @@ impl<'a> Run<'a> {
                     }
                     let _ = self.demolition(h, pieces, false, &mut list);
                 }
-                self.truck_jobs(&mut list);
+                self.truck_jobs(bulk, &mut list);
                 if bulk {
                     self.road_controls(&mut list);
                     self.protect_jobs(&mut list);

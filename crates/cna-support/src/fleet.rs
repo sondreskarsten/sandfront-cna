@@ -38,6 +38,7 @@ record!(Squadron {
     relocated as "relocated": f64, rebased as "rebased": f64, served as "served": f64, service as "service": f64,
     make as "make": String, prize as "prize": f64, assigned as "assigned": f64, flown as "flown": f64,
     guns as "guns": bool, away as "away": f64, crew as "crew": String, crew_lost as "crewLost": f64,
+    mate as "mate": String,
 });
 
 record!(Recall { condition as "condition": String, count as "count": f64, ; });
@@ -83,7 +84,7 @@ record!(Wing {
 });
 
 record!(WorksHit { stage as "stage": f64, hexes as "hexes": Vec<String>, ; });
-record!(Air { start as "start": f64, axis as "axis": Wing, cw as "cw": Wing, ; works_hit as "worksHit": WorksHit, placed as "placed": bool, crews as "crews": bool, });
+record!(Air { start as "start": f64, axis as "axis": Wing, cw as "cw": Wing, ; works_hit as "worksHit": WorksHit, placed as "placed": bool, crews as "crews": bool, single as "single": bool, });
 
 impl Air {
     /// Whether the counters are down and a scramble is still to be decided

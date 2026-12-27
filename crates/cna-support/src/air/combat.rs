@@ -1628,6 +1628,7 @@ impl<'a> Run<'a> {
             group.away.clear();
             group.crew.clear();
             group.crew_lost.clear();
+            group.mate.clear();
             let id = a.next_id();
             to = a.squadrons.len();
             a.squadrons.push(Squadron { id, ..group });
@@ -1723,7 +1724,10 @@ impl<'a> Run<'a> {
             let arm_debt = q.arm_debt.min(n);
             q.arm_debt -= arm_debt;
             let pilots = q.pilots.split_off(q.pilots.len().saturating_sub(n as usize));
-            let group = Squadron { id: new, base: dest, qty: n, ready: 0., fuelled: 0., armed: 0., pilots, fuel_debt, arm_debt, ..q.clone() };
+            let mut group = Squadron { id: new, base: dest, qty: n, ready: 0., fuelled: 0., armed: 0., pilots, fuel_debt, arm_debt, ..q.clone() };
+            group.crew.clear();
+            group.crew_lost.clear();
+            group.mate.clear();
             a.squadrons.push(group);
         }
         Ok(())

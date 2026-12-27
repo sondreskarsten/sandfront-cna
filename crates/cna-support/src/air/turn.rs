@@ -10,6 +10,7 @@ impl<'a> Run<'a> {
         if now == air.start {
             return Ok(());
         }
+        let single = air.single.yes();
         let (mut restored, mut pending) = (0., 0.);
         let mut used: Vec<((String, bool), f64)> = vec![];
         let (own, others): (Vec<usize>, Vec<usize>) = (0..air.wing(side).squadrons.len()).partition(|&i| {
@@ -28,7 +29,9 @@ impl<'a> Run<'a> {
             let key = (h.clone(), slot);
             let row = used.iter().position(|u| u.0 == key);
             let taken = row.map_or(0., |r| used[r].1);
-            if !b.open() || taken >= b.capacity {
+            // §60.42. The second type of a squadron takes no place of its own.
+            let first = a.mate(i).filter(|&j| a.squadrons[j].crew.get() == q.crew.get() && done.iter().any(|d| d.0 == j));
+            if !b.open() || taken >= b.capacity && first.is_none() {
                 continue;
             }
             let spent = |j: usize| done.iter().find(|d| d.0 == j).map_or([0.; 2], |d| d.1);
@@ -40,11 +43,11 @@ impl<'a> Run<'a> {
                     self.crewed(air, a, c, &h) && (air.counted() || c.qty != 0. && a.station_slot(c) == Some(slot)) && spent(j).iter().any(|&n| n < most(j))
                 })
             } else {
-                Some(i)
+                first.or(Some(i))
             };
             let Some(crew) = crew else { continue };
-            let [mends, fills] = if foreign { spent(crew).map(|n| (most(crew) - n).max(0.)) } else { [f64::INFINITY; 2] };
-            let share = taken + if maltese(&h) { q.qty / 18. } else { 1. };
+            let [mends, fills] = if foreign || first.is_some() { spent(crew).map(|n| (most(crew) - n).max(0.)) } else { [f64::INFINITY; 2] };
+            let share = taken + if maltese(&h) { q.qty / 18. } else if first.is_some() { 0. } else { 1. };
             match row {
                 Some(r) => used[r].1 = share,
                 None => used.push((key, share)),
@@ -74,13 +77,22 @@ impl<'a> Run<'a> {
                     pending += q.qty - q.ready;
                     continue;
                 }
-                let n = self.roll()? + match q.make.get().unwrap_or(&q.nation).as_str() {
+                let nation = match q.make.get().unwrap_or(&q.nation).as_str() {
                     "it" => 2.,
                     "de" => 1.,
                     _ => 0.,
-                } + f64::from(u8::from(foreign));
-                let pct = charts().refit.iter().find(|r| r.0.is_some_and(|(low, high)| n >= low && n <= high)).map_or(0., |r| r.1);
-                q.ready += (mended * pct / 100.).ceil();
+                };
+                if single {
+                    // §38.39. Two dice for each plane.
+                    for _ in 0..mended as usize {
+                        let n = self.roll()? + self.roll()? + if foreign { 2. } else { 0. };
+                        q.ready += f64::from(u8::from(n <= 8. - nation));
+                    }
+                } else {
+                    let n = self.roll()? + nation + f64::from(u8::from(foreign));
+                    let pct = charts().refit.iter().find(|r| r.0.is_some_and(|(low, high)| n >= low && n <= high)).map_or(0., |r| r.1);
+                    q.ready += (mended * pct / 100.).ceil();
+                }
             }
             let full = q.fuelled + filled;
             while q.fuelled < full {
