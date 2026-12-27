@@ -188,3 +188,91 @@ test('2:56:32–2:56:56 | Italian 1 CCNN plus one extra detached infantry battal
   assert.equal(axis.pieces['unit:it:201st-artillery-regt'].toe,9)
   testStack(t,axis,'axis',['unit:it:viii-libyan-bn','unit:it:ix-libyan-bn'],'C4219','C4218',1,6,'clear')
 })
+
+test('1:03:06 | six battalions can end movement together with 30 first-line trucks attached or detached',t=>{
+  const start=campaign(t)
+  for(let i=0;i<60;i++){
+    const v=view(start)
+    if(!v.support&&v.clock.segment==='movement')break
+    const order=!v.support&&v.clock.phase==='initiative-declaration'
+      ?{'declare-initiative':{player_a:'cw'}}:LandOrders.candidates(start,v)[0].order
+    issue(start,v.to_act,order)
+  }
+  assert.equal(view(start).clock.segment,'movement')
+  issue(start,'axis',{'declare-zoc':{exerting:[]}})
+  const ids=['1-krrc','2-rflbde','1-rfslr','2-qns','2-leicst','2-cmrn','1-a-s'].map(x=>'unit:cw:'+x)
+  for(const attached of [true,false]){
+    const s=JSON.parse(start.save())
+    for(const [n,id] of ids.entries()){
+      const p=s.pieces[id]
+      delete p.attached_to
+      p.location.hex=n<5?'C2020':'C2021'
+    }
+    const trucks=s.sandfront.logistics.cw.trucks.filter(t=>ids.includes(t.attached))
+    assert.deepEqual(trucks.map(t=>t.count).sort((a,b)=>a-b),[5,10,15])
+    for(const tr of trucks){
+      if(attached)tr.hex=s.pieces[tr.attached].location.hex
+      else tr.attached=null
+    }
+    const g=reopen(t,JSON.stringify(s))
+    const move=piece=>issue(g,'cw',{move:{pieces:[piece],path:['C2020']}})
+    move(ids[5])
+    const six=reopen(t,g.save())
+    issue(six,'cw','end-segment')
+    roundTrip(six)
+    move(ids[6])
+    const before=g.save()
+    const result=JSON.parse(g.apply('cw','"end-segment"'))
+    assert.equal(result.illegal?.case,'9.14')
+    assert.match(result.illegal.reason,/7 SP, over the clear ceiling of 6/)
+    assert.ok(g.save()===before)
+  }
+})
+
+test('1:41:59, 2:12:40, 3:09:23 | all three corrected Italian charts and the scheduled Sirte landing',t=>{
+  const g=Game.newGame('campaign-game',7n)
+  t.after(()=>g.free())
+  LandOrders.deploy(g)
+  const opening=JSON.parse(g.save())
+  const revised=formations.filter(f=>f.notes?.some(n=>n.includes('Omitted from the printed OA sheets')))
+  assert.deepEqual(revised.map(f=>[f.id,f.units.length]),[
+    ['61-sirte-div',14],['62-marmarica-div',13],['63-cirene-div',14]
+  ])
+  const [sirte,marmarica,cirene]=revised
+  for(const [f,hex] of [[marmarica,'C3918'],[cirene,'C4120']]){
+    for(const u of f.units){
+      assert.equal(u.arrives,'deployed')
+      assert.equal(opening.pieces[u.id].location.hex,hex)
+    }
+  }
+  const ids=sirte.units.map(u=>u.id).sort()
+  for(const u of sirte.units){
+    assert.deepEqual(u.arrives,{game_turn:10,opstage:3})
+    assert.ok(!opening.pieces[u.id])
+  }
+  // Controlled date. No intervening orders, losses or withdrawals.
+  Object.assign(opening.clock,{game_turn:10,stage:3})
+  const arrival=reopen(t,JSON.stringify(opening))
+  issue(arrival,'axis',{'declare-initiative':{player_a:'axis'}})
+  issue(arrival,'axis','pass')
+  const events=issue(arrival,'cw','pass')
+  const hq='unit:it:61st-sirte-div-hq'
+  const landed=events.map(e=>e.arrived).find(a=>a?.pieces.includes(hq))
+  assert.deepEqual(landed.at,{box:'tripoli'})
+  assert.deepEqual([...landed.pieces].sort(),ids)
+  const s=JSON.parse(arrival.save())
+  for(const id of ids){
+    assert.equal(s.pieces[id].landed,true)
+    assert.equal(s.pieces[id].cp_spent,0)
+    assert.deepEqual(s.pieces[id].location,{box:'tripoli'})
+  }
+  roundTrip(arrival)
+  for(const side of ['axis','cw','axis'])issue(arrival,side,'pass')
+  assert.equal(view(arrival).clock.segment,'movement')
+  const move=issue(arrival,'axis',{'move-off-map':{pieces:[hq],to:'tripolitania'}})
+  const travellers=move.map(e=>e['moved-off-map']).filter(Boolean)
+  assert.deepEqual(travellers.map(x=>x.piece).sort(),ids)
+  for(const p of travellers)assert.deepEqual(p.location.transit,{from:'tripoli',to:'tripolitania',done:1})
+  assert.equal(JSON.parse(arrival.save()).pieces[hq].cp_spent,8)
+  roundTrip(arrival)
+})
