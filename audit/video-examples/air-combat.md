@@ -26,11 +26,11 @@ The squadron identifiers, bases, turn 57 stage 3, crew ordering, unreported roll
 
 ## 4:16:16–4:23:27 · Ground fire and bombing
 
-The six Bofors TOE points give 6 × 1 AA. Only 22 bombers remain so there is no density shift. Under the corrected §46.3 note 24 would shift one column. At 46 the 5–8 AA column destroys one. A separately rolled abort is required. The video omits that roll and proceeds with 21 aircraft. A controlled 11 gives zero aborts.
+The six Bofors TOE points give 6 × 1 AA. Only 22 bombers remain so there is no density shift. Under the corrected §46.3 note 24 would shift one column. At 46 the 5–8 AA column destroys one. A separately rolled abort is required. The video omits that roll and proceeds with 21 aircraft. A controlled 11 gives zero aborts. Creator correction EK.3 calls for one abort. A second controlled 46 on the independent abort check achieves that result. Both paths are tested.
 
 The 4:18:23 correction divides the six points among groups. The speaker names no split. A 5/1 split fits the result, while 4/2 fails to down a bomber at 46. F114 A presently permits all eligible points at each group, with ammunition charged per attack. The full replay uses that default, spending 12 twice. Independent chart calls check the divided alternative and the 23/24 threshold. There is no reported fighter flak roll. The control leaves the escorts intact.
 
-The 21 survivors deliver 21 × 33 = 693 bomb **points**. The narration calls this tonnage. The table uses bombload and its highest column starts at 471. A 15 returns four battalion equivalents, with a maximum of seven at 66. Under §41.31 one infantry battalion and a gun unit costing two fit. The native effects mark both pinned, with no direct personnel loss. The §41.91 and §41.92 movement restrictions need separate land-order checks.
+The 21 survivors deliver 21 × 33 = 693 bomb **points**. The narration calls this tonnage. The author's notes at 4:20:25–27 distinguish the point value from tonnage and question the historical loadout. Use the supplied aircraft table's bombing capability here. With EK.3 the surviving formation still has 21 aircraft but only 20 bomb, giving 660 points. The table uses bombload and its highest column starts at 471. A 15 returns four battalion equivalents, with a maximum of seven at 66. Under §41.31 one infantry battalion and a gun unit costing two fit. The native effects mark both pinned, with no direct personnel loss. The §41.91 and §41.92 movement restrictions need separate land-order checks.
 
 ## 4:25:43–4:29:45 · Return and refit
 

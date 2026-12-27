@@ -112,7 +112,7 @@ function flight(c,index,size){
 
 // One possible completion of the unreported dice. It is not a transcript
 // of the off-camera combats. Preserve the reported tens, kills and survivors.
-function diceForRaid(){
+function diceForRaid(abort){
   const dice=[]
   for(let i=0;i<21;i++){
     if(i===12)dice.push(1,1) // Italian 11. The Hurricane cannot fire back.
@@ -122,15 +122,18 @@ function diceForRaid(){
   }
   dice.push(6,6,6,6,6,6) // extra Hurricanes, Germans have already fired
   dice.push(6,6,6,6,6,6,1,1,6,6,1,1) // bomber duels, last two down
-  dice.push(4,6,1,1,1,1,1,1,5) // flak 46, no abort, casualty 1, fighter miss, bombing 15
+  dice.push(4,6) // reported bomber flak
+  if(abort)dice.push(4,6,1,1) // EK.3, independent abort roll then two selections
+  else dice.push(1,1,1) // first account, no abort, one selection
+  dice.push(1,1,1,5) // fighter miss, bombing 15
   dice.push(6,6,6,6,6,6,6,6,2) // recovery, one CW pilot survives on 2
   dice.push(1,1,1,1,1,1) // German refit 1, five other controlled rolls
   return dice
 }
 
-test('3:58:28–4:29:45 | Peterhead, both defensive patrols, bombing and maintenance',()=>{
+for(const abort of [false,true])test('3:58:28–4:29:45 | Peterhead defensive patrols, bombing and maintenance · '+(abort?'EK.3':'first account'),()=>{
   const c=position()
-  const dice=diceForRaid(),limits=[]
+  const dice=diceForRaid(abort),limits=[]
   c.roll=max=>{
     limits.push(max)
     const d=dice.shift()
@@ -151,7 +154,7 @@ test('3:58:28–4:29:45 | Peterhead, both defensive patrols, bombing and mainten
   assert.equal(c.air.axis.squadrons[0].pilots[7]??0,0)
   air.finish(c)
   assert.equal(dice.length,0)
-  assert.deepEqual(limits.filter(n=>n!==6),[22],'22 bombers remained for flak')
+  assert.deepEqual(limits.filter(n=>n!==6),abort?[22,21]:[22],'22 bombers remained for flak')
   const {axis,cw}=c.air
   assert.deepEqual([axis.sorties,cw.sorties],[45,24])
   assert.deepEqual([axis.losses,cw.losses],[6,3])
@@ -161,10 +164,10 @@ test('3:58:28–4:29:45 | Peterhead, both defensive patrols, bombing and mainten
   ])
   assert.deepEqual(cw.squadrons.map(roster),[[10,10,10,10,0],[11,11,11,11,0]])
   assert.deepEqual(c.logs.filter(x=>x.includes('AA vs')),[
-    'C4029 · 6 AA vs Axis pin · 1 down, 0 aborted (§46.3)',
+    'C4029 · 6 AA vs Axis pin · 1 down, '+Number(abort)+' aborted (§46.3)',
     'C4029 · 6 AA vs Axis fighter · 0 down, 0 aborted (§46.3)'
   ])
-  assert.ok(c.logs.some(x=>x.includes('693 bomb points, 2 pinned')))
+  assert.ok(c.logs.some(x=>x.includes((abort?660:693)+' bomb points, 2 pinned')))
   assert.deepEqual(c.effects,[
     {kind:'bombed',amount:1,hex:'C4029'},
     {kind:'pin',piece:'peterhead',amount:1},
