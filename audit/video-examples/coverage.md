@@ -7,8 +7,8 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
 | Native scenario | 35 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 372 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
-| Table or calculation | 23 | Executable arithmetic or data checks. No full order sequence for this claim. |
+| Controlled | 378 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Table or calculation | 17 | Executable arithmetic or data checks. No full order sequence for this claim. |
 | Partial | 21 | Part of the example has executable evidence. The last column identifies outstanding scope. |
 | Open | 2 | No linked executable check yet. |
 
@@ -77,8 +77,8 @@ Air controls in `air/probes.rs`
 | [1:13:35](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4415s) | Partial | [turn-sequence 1](../../tests/video-turn-sequence.mjs) | All 540 checkpoints match the four reference schedules. Only joint play and land play run as games. The two mixed air and logistics options are previews. |
 | [1:14:41](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4481s) | Partial | [supply-chain 2](../../tests/video-supply-chain.mjs) | Illustration only. Three whole fuel points unloaded at Soluch represent about 105 gallons. No exact 100-gallon requisition order shown. |
 | [1:15:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4521s) | Native scenario | [opening 1](../../tests/video-opening.mjs) | Campaign start at GT1 stage 1 grants Axis initiative. |
-| [1:17:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4620s) | Table or calculation | [initiative 2](../../tests/video-initiative.mjs) | Ratings by Commonwealth turn, German ground presence and Rommel. Ties reroll. |
-| [1:18:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4680s) | Table or calculation | [initiative 2](../../tests/video-initiative.mjs), [opening 1](../../tests/video-opening.mjs) | Hypothetical 5+1 beats 2+3. GT1 actually grants initiative. |
+| [1:17:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4620s) | Controlled | [initiative 1](../../tests/video-initiative.mjs), [initiative 2](../../tests/video-initiative.mjs), [initiative 5](../../tests/video-initiative.mjs) | The same 3 and 5 favor Axis with Rommel, Commonwealth without him. The controlled calendar copies confirm the two rating increases by resolving fresh ties on GT43 and GT91. |
+| [1:18:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4680s) | Controlled | [initiative 2](../../tests/video-initiative.mjs), [initiative 5](../../tests/video-initiative.mjs), [opening 1](../../tests/video-opening.mjs) | The GT1 grant consumes no initiative dice. With the clock at GT2 the displayed 5+1 beats 2+3, using the same starting forces. |
 | [1:18:25](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4705s) | Native scenario | [initiative 4](../../tests/video-initiative.mjs) | The same holder chooses first mover each stage. |
 | [1:18:33](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4713s) | Native scenario | [calendar-orders 2](../../tests/video-calendar-orders.mjs), [calendar-orders 3](../../tests/video-calendar-orders.mjs) | All six half-stages, including truck movement in both player halves of the combined game and phase skips. |
 | [1:21:11](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4871s) | Controlled | [calendar-orders 4](../../tests/video-calendar-orders.mjs), [opening 1](../../tests/video-opening.mjs) | Strategic assignment, Malta availability, the raid and eventual return to readiness use distinct windows. |
@@ -381,7 +381,7 @@ Air controls in `air/probes.rs`
 | [5:16:06](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18966s) | Controlled | [ground 3](../../tests/video-ground.mjs), [terrain 6](../../tests/video-terrain.mjs) | No check at three BP. Four invokes BAR 2R and a 64 removes three CV33s. Eleven rolls again, this time 12 costs none. |
 | [5:16:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18996s) | Controlled | [breakdown 30](native-cases.md#case-30), [weather-movement 1](../../tests/video-weather-movement.mjs), [weather-movement 2](../../tests/video-weather-movement.mjs) | Weather on real scenario starts. Rain prices road as track. Hot 64 costs three M11/39s against two normally. Local sand at 32 costs one instead of zero. |
 | [5:16:55](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19015s) | Controlled | [ground 3](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Normal d66 33 at 10% leaves one of nine broken. |
-| [5:17:30](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19050s) | Table or calculation | [ground 3](../../tests/video-ground.mjs) | 25% would break three. |
+| [5:17:30](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19050s) | Controlled | [ground 3](../../tests/video-ground.mjs), [ground 29](../../tests/video-ground.mjs) | With the same nine CV33s at C3823, 33 or 55 breaks one. A controlled 62 breaks three at 25% and leaves six mobile. |
 | [5:17:39](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19059s) | Controlled | [ground 3](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | F152 unresolved. Four and six light-truck BP both avoid losses under 2L. |
 | [5:18:25](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19105s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Eight CV33 remain, one at C3823 for repair. |
 | [5:19:07](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19147s) | Controlled | [breakdown 31](native-cases.md#case-31), [repair 32](native-cases.md#case-32), [captured 82](native-cases.md#case-82), [captured 83](native-cases.md#case-83) | Captured wrecks require repair. Separate controls repair captured tanks and return two points as the recipient battalion’s own model and TOE. No further shot is shown. |
@@ -431,7 +431,7 @@ Air controls in `air/probes.rs`
 | [5:54:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21290s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Full assault chosen. |
 | [5:55:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21328s) | Controlled | [ground 6](../../tests/video-ground.mjs), [ground 19](../../tests/video-ground.mjs) | Against unarmoured 3 RHA alone an identical 65 does four nominal damage but no loss. Three of the six attacking gun points may rejoin close assault. |
 | [5:55:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21351s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Later forward gun losses. |
-| [5:56:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21370s) | Table or calculation | [ground 4](../../tests/video-ground.mjs) | Tank protection one each, A9 and CV33 fire factors. |
+| [5:56:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21370s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs), [ground 27](../../tests/video-ground.mjs), [ground 30](../../tests/video-ground.mjs) | Both tanks have protection one. CV33 anti-armour is refused. A9 fire converts one, two, four, five and seven TOE to zero, one, one, two and two actual points. |
 | [5:56:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21405s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Six 2-pounders at four give 24 or two. A 42 removes three of eight CV33s. |
 | [5:58:34](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21514s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 27](../../tests/video-ground.mjs) | The same reading of 42 destroys three CV33 or one M14/41. A separate shot inflicting three damage destroys three A9 or one Matilda with protection six. |
 | [5:58:56](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21536s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Return fire of two 47/32s at four gives eight or one. A 24 misses. |
@@ -441,7 +441,7 @@ Air controls in `air/probes.rs`
 
 | Cue | Evidence | Test | What the check covers or still needs |
 | --- | --- | --- | --- |
-| [6:00:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21614s) | Table or calculation | [ground 5](../../tests/video-ground.mjs) | Both sides use final attacker differential. |
+| [6:00:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21614s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs), [ground 25](../../tests/video-ground.mjs) | Both sides use the final attacker column. With assault dice 34 and 42 the results are 5% and 5% at +2 versus 10% and 5% at −1. |
 | [6:01:25](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21685s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Five Axis infantry, eight guns and five tank points against Guards and seven A9s. |
 | [6:02:34](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21754s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | 25+8+5 gives 38 against 12+21 for 33. |
 | [6:04:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21848s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 25](../../tests/video-ground.mjs) | With Axis barrage withheld, 1 KRRC adds twelve to the defence. Raw 45 rounds to five. The same 34 and 42 combat readings now use column −1 and cause no retreat. |
@@ -469,7 +469,7 @@ Air controls in `air/probes.rs`
 | [6:15:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22553s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Pay one CP and 31 fuel plus carriers, or decline after 34/42. The extra 10% costs floor(45 × 15%) − floor(45 × 5%) = 4 raw points, paid by two A9s. |
 | [6:16:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22580s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Pinned KRRC retreats with all six units. |
 | [6:17:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22620s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Commonwealth supplied and depleted controls. |
-| [6:17:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22628s) | Table or calculation | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Spoken 51 excludes AT and uses five surviving tanks. 64 less 16 leaves 48 only on the hypothetical cargo. |
+| [6:17:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22628s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs), [ground 31](../../tests/video-ground.mjs) | Sixty carried plus four at the hex leaves 48 after the guns fire. Combat costs 63 with both AT points and eight tanks, 57 without AT. The stated 51 requires declaring only five tanks without AT. |
 | [6:18:11](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22691s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Defender cohesion stays zero. Only participating attackers earn +3. |
 | [6:18:49](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22729s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Defender 45 rounds down to two. Attacker 38 rounds up to two. Counting pinned IX would give three. |
 | [6:19:41](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22781s) | Controlled | [ground 6](../../tests/video-ground.mjs) | F118 A and F119 A add vulnerability losses including AT. One gun point lost on each side. |
