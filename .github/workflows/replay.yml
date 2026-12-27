@@ -33,6 +33,7 @@ jobs:
       - name: Check logistics, aircraft, airborne eligibility, escorts and construction
         run: |
           node --test --test-concurrency=2 test-air-game.mjs test-airborne.mjs test-aircraft-proxies.mjs test-logistics-game.mjs tests/pipeline-timing.mjs
+          node --test --test-name-pattern "Controlled port engineering|can block a harbour|clear Tobruk" test-convoy-game.mjs
       - name: Check the page's own tables, texts and the walkthrough
         run: npm --prefix land ci --ignore-scripts --no-audit --no-fund && npm --prefix land run test
       - name: Check air resources across flight commitment and handover
