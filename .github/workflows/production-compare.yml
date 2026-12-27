@@ -1,0 +1,118 @@
+name: Compare all orders against archived headquarters positions
+on:
+  push:
+    branches: ['compare/headquarters-13c']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          ref: d2462912b5f17772127e8164aaaae154b133914c
+          path: previous
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Compare events, saves and views for all 432 recorded orders
+        run: |
+          cat > compare.mjs <<'TEST'
+          import {fork} from 'node:child_process'
+          import {fileURLToPath,pathToFileURL} from 'node:url'
+          import {resolve} from 'node:path'
+          import {readFileSync,writeFileSync} from 'node:fs'
+          import {createHash} from 'node:crypto'
+          import assert from 'node:assert/strict'
+          const [file,output,base]=process.argv.slice(2)
+          const frozen=JSON.parse(readFileSync(file))
+          const {Game,LandOrders}=await import(pathToFileURL(resolve('land-runtime.mjs')))
+          const digest=s=>createHash('sha256').update(s).digest('hex')
+          const trace=structuredClone(frozen)
+          const history={}, changes={}, log={}, details={}
+          const mode=process.send?'old':'new'
+          let where=''
+          function diff(a,b,path){
+           if(a===b) return
+           if(typeof a==='string' && typeof b==='string' && ['[','{'].includes(a[0]) && a[0]===b[0]){
+              let one,two;try{one=JSON.parse(a);two=JSON.parse(b)}catch{}
+              if(one&&two) return diff(one,two,path)
+           }
+           if(a && b && typeof a==='object' && typeof b==='object'){
+              if(Array.isArray(a)&&Array.isArray(b)&&a.every(o=>o?.id)&&b.every(o=>o?.id)&&new Set(a.map(o=>o.id)).size===a.length&&new Set(b.map(o=>o.id)).size===b.length){
+                const idMap=arr=>Object.fromEntries(arr.map(o=>[o.id,o]))
+                return diff(idMap(a),idMap(b),path)
+              }
+              for(const k of new Set([...Object.keys(a),...Object.keys(b)]))diff(a[k],b[k],path+'.'+k)
+           } else{
+              const key=path.replace(/\.\d+(?=\.|$)/g,'.*').replace(/(?:unit:|hq:|truck:)[^.]+/g,'<id>')
+              const q=changes[key]??={count:0,example:where+' '+path+' '+String(JSON.stringify(a)).slice(0,80)+' -> '+String(JSON.stringify(b)).slice(0,80)}
+              q.count++; if(path.includes('.blow-')) (details[where]??={})[path]=[a,b]
+              log[where]??=new Set()
+              log[where].add(key)
+           }
+          }
+          const child=process.send?null:fork(fileURLToPath(import.meta.url),[resolve(file),output],{cwd:base,serialization:'advanced'})
+          let pending
+          const queue=[]
+          if(child)child.on('message',msg=>{if(pending){const f=pending;pending=null;f(msg)}else queue.push(msg)})
+          const next=()=>queue.length?queue.shift():new Promise(r=>{pending=r})
+          async function visit(key,state,prior){
+           if(!child){
+             for(const k of Object.keys(state))assert.equal(digest(state[k]),prior[k],key+' pinned '+k)
+             const ack=new Promise(r=>process.once('message',r));await new Promise(r=>process.send({key,state},r));await ack
+             return
+           }
+           const other=await next()
+           if(trace[key]){assert.equal(digest(state.save),trace[key][0],key+' saved position');trace[key][1]=digest(state.view)}
+           else {const [slug,idx]=key.split(' '); const row=trace[slug][idx];for(const [k,v] of Object.entries(state))row[k]=digest(v)}
+           assert.equal(other.key,key)
+           history[key]=Object.keys(state).filter(k=>state[k]!==other.state[k])
+           where=key
+           for(const k of history[key])diff(JSON.parse(other.state[k]),JSON.parse(state[k]),k)
+           child.send(true)
+          }
+          try{
+           let accepted=0
+           for(const [slug,rows] of Object.entries(frozen)){
+            if(!Array.isArray(rows)||typeof rows[0]==='string'){
+              const g=Game.load(readFileSync(slug,'utf8'))
+              try{await visit(slug,{save:g.save(),view:g.view()},{save:rows[0],view:rows[1]})}finally{g.free()}
+              continue
+            }
+            let g=Game.combinedGame(slug,7n)
+            try{
+             LandOrders.deploy(g)
+             for(const [i,prev] of rows.entries()){
+              const save=g.save(),view=g.view(),result={save,view}
+              if(prev.order){
+                result.events=g.apply(JSON.parse(view).to_act,JSON.stringify(prev.order))
+                assert.ok(JSON.parse(result.events).ok,slug+' '+i+' '+result.events.slice(0,130))
+                accepted++
+              }
+              await visit(slug+' '+i,result,prev);if(i%12===11){const ng=Game.load(g.save());assert.ok(g.save()===ng.save()&&g.view()===ng.view(),slug+' reload '+i);g.free();g=ng}
+             }
+            }finally{g.free()}
+            if(child){console.log(slug,accepted,Object.keys(changes).length);writeFileSync(output,JSON.stringify({changes,history,details,log:Object.fromEntries(Object.entries(log).map(([k,s])=>[k,[...s]]))},null,1))}
+           }
+           assert.equal(accepted,432)
+           if(child){writeFileSync(output.replace('changes.json','trace.json'),JSON.stringify(trace));console.log('all positions verified',JSON.stringify(changes),Object.entries(history).filter(([k,v])=>v.includes("save")).length,"changed saves");writeFileSync(output,JSON.stringify({changes,history,details,log:Object.fromEntries(Object.entries(log).map(([k,s])=>[k,[...s]]))},null,1))}
+          }finally{if(child)child.kill();else process.disconnect()}
+          
+          
+          TEST
+          node compare.mjs audit/2026-12-26-play/headquarters-frozen.json changes.json previous
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: comparisons
+          retention-days: 2
+          path: |
+            changes.json
+            trace.json
