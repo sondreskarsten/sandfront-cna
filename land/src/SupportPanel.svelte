@@ -1,9 +1,10 @@
 <script lang="ts">
-  import type {TheatrePhase,FieldReport} from './types'
+  import type {TheatreOrder,TheatrePhase,FieldReport} from './types'
   import {isHex} from './map'
-  let {phase,hex,field,execute,locate,preview=false}:{
+  let {phase,hex,field,execute,locate,warning,preview=false}:{
     phase:TheatrePhase;hex:string|null;field:FieldReport|undefined;preview?:boolean
     execute:(id:string)=>Promise<boolean>;locate:(hex:string|null)=>void
+    warning:(order:TheatreOrder)=>string
   }=$props()
   let expanded=$state(false)
   let filter=$state(''),section=$state(''),limit=$state(10)
@@ -63,10 +64,19 @@
     </select>
   {/if}
   {#each options.slice(0,limit) as item (item.id)}
+    {@const risk=phase.phase==='replacement' ? warning(item) : ''}
     <div class="sf-command-row">
       <button class="sf-issue" data-campaign={item.id} onclick={()=>pick(item.id)}>
         <strong>{item.title}</strong>
         {#if item.detail}<span>{item.detail}</span>{/if}
+        {#if risk}
+          <span class="dry-warning" data-testid="dry-rebuild">
+            <svg aria-hidden="true" viewBox="0 0 20 22" width="18" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M10 2C8 6 3 10 3 14a7 7 0 0 0 14 0c0-4-5-8-7-12Z M1 3l18 17"/>
+            </svg>
+            {risk}
+          </span>
+        {/if}
       </button>
       {#if item.hex&&isHex(item.hex)}
         <button class="sf-locate" aria-label={'Locate '+item.hex} title="Show on map" onclick={()=>locate(item.hex!)}>
@@ -84,3 +94,11 @@
     <button class="sf-secondary" onclick={()=>limit+=15}>More orders · {options.length-limit} left ↓</button>
   {/if}
 </section>
+
+<style>
+  .sf-issue .dry-warning {
+    display:flex; align-items:center; gap:6px; margin-top:5px; padding:4px 6px;
+    background:#ffe7bd; color:#632e11; font-weight:600; font-size:15px; line-height:1.25;
+  }
+  .dry-warning svg { flex:none; }
+</style>

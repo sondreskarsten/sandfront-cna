@@ -68,23 +68,27 @@ test('Nofilia | a rebuild at an empty site waits when the casualty was already d
   const offer=id=>({id:'rebuild-53-'+id,hex,priority:2,title:id})
   const first=offer(lost),second=offer(fresh)
   const advice=({commands=[first],water=0,stores=0,dry=2,carried=0,side='axis',
-    scenario='campaign-game',phase='replacement',markers=[{hex,water,stores,fuel:228}]}={})=>{
+    scenario='campaign-game',phase='replacement',markers=[{hex,water,stores,fuel:228}]}={},warned=[first.id])=>{
     const view={to_act:side,scenario,clock:{game_turn:30,stage:3},
       support:{phase,title:'Replacements',lines:[],commands},
       field:{markers,units:{
         [lost]:{dry,water:carried},[fresh]:{dry:0,water:0}}}}
-    return LandOrders.candidates({},view).map(x=>x.order.campaign)
+    const result=LandOrders.candidates({},view)
+    assert.deepEqual(commands.filter(x=>LandOrders.rebuildWarning(view,x)).map(x=>x.id),warned)
+    assert.deepEqual(result.filter(x=>x.description.includes('Already dry · No water or stores here'))
+      .map(x=>x.order.campaign),warned)
+    return result.map(x=>x.order.campaign)
   }
   assert.deepEqual(advice(),['end',first.id])
   for(const markers of [[],[{hex:'C4807',water:8}],[{hex,air:1}],[{hex,truck:1}]])
     assert.deepEqual(advice({markers}),['end',first.id])
-  assert.equal(advice({markers:null})[0],first.id)
+  assert.equal(advice({markers:null},[])[0],first.id)
   assert.deepEqual(advice({commands:[first,second]}),[second.id,'end',first.id])
   assert.equal(first.priority,2)
   for(const change of [
     {water:1},{stores:6},{carried:1},{dry:0},{dry:1},{side:'cw'},
     {scenario:'operation-crusader'},{phase:'drafts'},{commands:[{...first,hex:'C4807'}]}
-  ])assert.equal(advice(change)[0],first.id,JSON.stringify(change))
+  ])assert.equal(advice(change,[])[0],first.id,JSON.stringify(change))
   const assign={...first,id:'assign-53'}
   assert.equal(advice({commands:[first,assign]})[0],assign.id)
 })

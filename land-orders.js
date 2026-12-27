@@ -174,15 +174,18 @@
   // Without either stored water or rations, keep the order manual until
   // the depot recovers. A functioning well can still save a rebuild.
   function exposedRebuild(v,x){
-    if(v.to_act!=='axis' || v.scenario!=='campaign-game' || x.hex!=='A2703') return false;
+    if(v.support?.phase!=='replacement' || v.to_act!=='axis' || v.scenario!=='campaign-game' || x.hex!=='A2703') return false;
     const id=/^rebuild-\d+-(.+)$/.exec(x.id)?.[1];
-    const u=id && v.field?.units[id];
+    const u=id && v.field?.units?.[id];
     if(!(u?.dry>=2) || u.water) return false;
     // Campaign marks only non-zero resources. An empty list is a full
     // report of no stock. Without the report leave the native order alone.
     if(!Array.isArray(v.field?.markers)) return false;
     const depot=v.field.markers.find(m=>m.hex===x.hex);
     return !depot?.water && !depot?.stores;
+  }
+  function rebuildWarning(v,x){
+    return exposedRebuild(v,x)?'Already dry · No water or stores here':''
   }
   function decision(game,v,reliefPlans=null) {
     const hit=cached.get(v);
@@ -196,7 +199,7 @@
       const {phase,title,rule,commands,lines}=v.support
       const positive=[], other=[]
       for(const x of commands){
-        if(x.priority>0 && !(phase==='replacement' && exposedRebuild(v,x))) positive.push(x)
+        if(x.priority>0 && !exposedRebuild(v,x)) positive.push(x)
         else other.push(x)
       }
       const optional=[]
@@ -226,7 +229,8 @@
         if(choices.length===12)break
       }
       if(commands.length>11)meta.sections=Object.fromEntries([...groups].slice(0,10).map(([key,xs])=>[key,xs.length]))
-      for(const x of choices)entries.push({id:'campaign-'+x.id,description:x.title+(x.detail?' · '+x.detail:''),order:{campaign:x.id}})
+      for(const x of choices)entries.push({id:'campaign-'+x.id,
+        description:[x.title,x.detail,rebuildWarning(v,x)].filter(Boolean).join(' · '),order:{campaign:x.id}})
       Object.assign(meta,{phase,turn:v.support.turn,stage:v.support.stage,segment:null,half:null,pending:null,rule,report:lines.slice(0,5),menuSize:commands.length})
       return result
     }
@@ -983,5 +987,5 @@
     }
     return {view,count};
   }
-  globalThis.LandOrders=Object.freeze({brief,candidates,choose,deploy});
+  globalThis.LandOrders=Object.freeze({brief,candidates,choose,deploy,rebuildWarning});
 })();

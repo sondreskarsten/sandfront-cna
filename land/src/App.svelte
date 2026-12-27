@@ -683,8 +683,11 @@
     const current = () => live && v === view && engine === e;
     const campaign = (id: string) => v.support?.commands.some(c => c.id === id);
     const route = (id: string) => move?.targets.find(r => r.hex === id);
+    const support = v.support?.phase === 'replacement'
+      ? {...v.support, commands:v.support.commands.map(c=>({...c, warning:window.LandOrders.rebuildWarning(v,c)}))}
+      : v.support;
     pickTarget = publish({
-      side: sideName(actor), hex, support: v.support, move, supply: supplyReport,
+      side: sideName(actor), hex, support, move, supply: supplyReport,
       locate(h, offset) {
         if (!current()) return;
         locating = true;
@@ -1184,6 +1187,7 @@
             <div inert={deploying||busy||(automatic&&!paused)}>
               {#key view.support.phase+view.to_act}
                 <SupportPanel phase={view.support} hex={panelHex} preview={!!pinned} field={view.field}
+                  warning={item=>view ? window.LandOrders.rebuildWarning(view,item) : ''}
                   execute={issueCampaign} locate={h=>{hex=h;if(h)map?.goTo(h)}}/>
               {/key}
             </div>

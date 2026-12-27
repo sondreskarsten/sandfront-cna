@@ -1,5 +1,5 @@
 import type { Game } from './pkg/cna_web.js'
-import type { Order, View, Piece, Phase, Segment } from './types'
+import type { Order, View, Piece, Phase, Segment, TheatreOrder } from './types'
 import { pendingGuide } from './pending'
 import { glyphFor } from './counters'
 import calendar from '../../vendor/cna/data/tables/calendar.json'
@@ -12,7 +12,8 @@ declare global {
     landWasm?:string
     FieldArt: {plate:(type:string, id?:string)=>string}
     SimLibrary: {open:(query?:string)=>void}
-    LandOrders: {candidates:(game:Game,v?:View)=>Candidate[],brief:(game:Game,v?:View)=>unknown}
+    LandOrders: {candidates:(game:Game,v?:View)=>Candidate[],brief:(game:Game,v?:View)=>unknown,
+      rebuildWarning:(v:View,order:TheatreOrder)=>string}
     LandBatch: {deploy:(game:Game)=>{save:string;count:number};validate:(game:Game,batch:unknown)=>Candidate[]}
   }
 }
