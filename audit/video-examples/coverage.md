@@ -6,9 +6,9 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
-| Native scenario | 34 | Native orders from a deployed start without editing the board or the dice position. |
+| Native scenario | 35 | Native orders from a deployed start without editing the board or the dice position. |
 | Controlled | 361 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
-| Table or calculation | 35 | Executable arithmetic or data checks. No full order sequence for this claim. |
+| Table or calculation | 34 | Executable arithmetic or data checks. No full order sequence for this claim. |
 | Partial | 21 | Part of the example has executable evidence. The last column identifies outstanding scope. |
 | Open | 2 | No linked executable check yet. |
 
@@ -108,7 +108,7 @@ Air controls in `air/probes.rs`
 | [1:56:42](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7002s) | Controlled | [supply 15](../../tests/video-supply.mjs), [ports 3](../../tests/rules-parity-ports.mjs) | Nofilia unloads 25 ammunition per stage twice. Remaining 200 cannot land after loose shore stock reaches 50. |
 | [1:57:23](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7043s) | Controlled | [supply 3](../../tests/video-supply.mjs) | Ammo at 4 tons per point and fuel at 1/8. Check selected shipment against 10,000. |
 | [1:57:59](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7079s) | Controlled | [supply 14](../../tests/video-supply.mjs) | Five replacement points use 150 tons. |
-| [1:58:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7095s) | Partial | [supply 3](../../tests/video-supply.mjs), [supply-chain 1](../../tests/video-supply-chain.mjs), [supply-chain 4](../../tests/video-supply-chain.mjs) | Opening dumps and dummies checked. The Sidi Omar strip is Commonwealth, with eight ammo, ten fuel and two stores. Amiriya uses E2212 under the active group 1 list, E3212 in the gazetteer. The first manifest is ordered after deployment. |
+| [1:58:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7095s) | Partial | [supply 3](../../tests/video-supply.mjs), [supply-chain 1](../../tests/video-supply-chain.mjs), [supply-chain 4](../../tests/video-supply-chain.mjs), [supply-chain 6](../../tests/video-supply-chain.mjs), [supply-chain 7](../../tests/video-supply-chain.mjs) | Starting stocks verified. Sidi Omar is Commonwealth. The Amiriya field at E3212 gets nine ammo, eleven fuel and two stores. The first manifest is ordered after deployment. |
 | [1:59:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7185s) | Controlled | [supply 4](../../tests/video-supply.mjs) | Four designated Sunderlands in range of lane 6. |
 
 ## 2:00 onward
@@ -327,7 +327,7 @@ Air controls in `air/probes.rs`
 | [4:49:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17387s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Actual unfinished road 1+1. |
 | [4:50:12](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17412s) | Controlled | [formations 6](../../tests/video-formations.mjs), [ground 6](../../tests/video-ground.mjs) | 1st Libyan C3922 through C3822 to C3823. Two of ten CP spent by the infantry, eight remain. |
 | [4:51:05](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17465s) | Controlled | [ground 6](../../tests/video-ground.mjs), [ground 7](../../tests/video-ground.mjs) | All 30 infantry mount. The declared assault values the whole formation at 5 SP and 15 CPA. |
-| [4:51:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17480s) | Table or calculation | [ground 2](../../tests/video-ground.mjs) | Ten light and 15 medium carry only 20. |
+| [4:51:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17480s) | Native scenario | [ground 2](../../tests/video-ground.mjs), [ground 26](../../tests/video-ground.mjs) | At C4020, unload the remaining water. Ten light trucks and fifteen medium trucks then carry four five-point battalions and refuse either of the remaining two. |
 | [4:51:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17507s) | Controlled | [ground 6](../../tests/video-ground.mjs) | CV33 moves under own power. |
 | [4:51:54](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17514s) | Controlled | [ground 6](../../tests/video-ground.mjs), [ground 17](../../tests/video-ground.mjs) | No gun or HQ has a detachable rider. Six 75/27s receive six water. Eight CP consume 12 fuel and accrue 16 BP with no breakdown roll. |
 | [4:52:19](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17539s) | Controlled | [ground 6](../../tests/video-ground.mjs) | F127 A allows AT company to move under own power. |

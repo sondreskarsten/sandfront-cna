@@ -1536,3 +1536,41 @@ test('6:04:08, 6:05:15 | the unpinned 1 KRRC adds twelve raw strength and suppor
   assert.deepEqual([a.defender.pct,a.defender.raw_lost,a.defender.retreat],[5,2,0])
   roundTrip(fight)
 })
+
+test('4:51:20 | the opening 1st Libyan trucks carry four battalions and refuse a fifth',t=>{
+  const g=reopen(t,JSON.stringify(opening()))
+  const start=view(g).pieces
+  assert.ok(foot.every(id=>start[id].location.hex==='C4020'))
+  const offers=()=>view(g).support.commands.map(c=>c.id)
+  const assigned=()=>g.state.logistics.axis.trucks.filter(x=>x.attached===hq||foot.includes(x.rider))
+  assert.deepEqual(assigned().map(x=>[x.id,x.type,x.count]),[['T6','light',10],['T7','medium',15]])
+  issue(g,'axis',{campaign:'source-C4020'})
+  const mount=(i,id)=>'mount-'+foot[i]+'-'+id
+  // T6 still carries the division's remaining water.
+  assert.equal(assigned()[0].cargo.water,92)
+  assert.equal(offers().includes(mount(0,'T6')),false)
+  issue(g,'axis',{campaign:'unload-T6'})
+  for(const [i,id] of ['T6','T7','T7','T7'].entries()){
+    const campaign=mount(i,id)
+    assert.ok(offers().includes(campaign))
+    issue(g,'axis',{campaign})
+  }
+  const vehicles=assigned()
+  assert.equal(vehicles.length,4)
+  assert.deepEqual(foot.slice(0,4).map(id=>{
+    const t=vehicles.find(x=>x.rider===id)
+    return [t.type,t.count]
+  }),[['light',10],['medium',5],['medium',5],['medium',5]])
+  const {pieces}=view(g)
+  assert.deepEqual(foot.map(id=>pieces[id].toe),[5,5,5,5,5,5])
+  assert.deepEqual(foot.map(id=>pieces[id].motorised??0),[5,5,5,5,0,0])
+  const save=g.save()
+  for(const i of [4,5])for(const id of ['T6','T7']){
+    const campaign=mount(i,id)
+    assert.equal(offers().includes(campaign),false)
+    const result=JSON.parse(g.apply('axis',JSON.stringify({campaign})))
+    assert.equal(result.illegal.case,'48.0')
+    assert.ok(g.save()===save,'refused mount changed the position')
+  }
+  roundTrip(g)
+})
