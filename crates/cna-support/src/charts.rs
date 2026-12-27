@@ -144,6 +144,7 @@ pub struct AirForce {
     pub pilots_italian: Option<Dict<f64>>,
     pub italian: Option<Box<AirForce>>,
     pub german: Option<Box<AirForce>>,
+    pub sgsu: Option<usize>,
     pub capacity_sgsu: Option<f64>,
     pub capacity_squadrons: Option<f64>,
     pub capacity: Value,
@@ -651,5 +652,8 @@ mod tests {
         assert_eq!((d.lanes.len(), d.rates.len(), d.groups.len()), (6, 28, 4));
         assert_eq!(d.convoy_loss.at(column(&d.bomb_columns, 25.), 55.), 5.);
         assert_eq!(d.targets.len(), 7);
+        let opening = &d.groups[0];
+        assert_eq!((opening.axis.air.sgsu, opening.commonwealth.air.sgsu), (Some(39), Some(14)));
+        assert!(d.groups[1..].iter().all(|g| g.axis.air.sgsu.is_none() && g.commonwealth.air.sgsu.is_none()));
     }
 }
