@@ -54,8 +54,13 @@ test('Scorpion regiments deploy as tanks and lead a real minefield move at El Al
     const opening=read(g)
     assert.equal(opening.to_act,'axis')
     assert.equal(readField(opening).hexes.get('E2904').pieces.find(r=>r.id===id).arm,'armor')
-    play(g,{'declare-initiative':{player_a:'cw'}})
-    for(let k=0;k<4;k++)play(g,'pass')
+    for(let n=0;n<50;n++){
+      const v=read(g)
+      if(v.to_act==='cw'&&!v.pending&&v.clock.segment==='movement')break
+      const choices=LandOrders.candidates(g,v)
+      const option=choices.find(x=>x.order?.['declare-initiative']?.player_a==='cw'||x.order==='pass')||choices[0]
+      play(g,option.order)
+    }
     assert.equal(read(g).clock.segment,'movement')
     play(g,{detach:{piece:id}})
     const v=read(g),before=g.save()
