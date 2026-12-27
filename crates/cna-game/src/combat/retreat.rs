@@ -31,7 +31,7 @@ impl GameState {
         pieces: &[PieceId],
         path: &[HexId],
     ) -> Result<Vec<Event>, Illegal> {
-        let pieces = &self.retreating_party(pieces)?;
+        let pieces = &self.carried(pieces)?;
         let from = self.retreating_stack(player, pieces)?;
         let plan = self.plan_with(data, pieces, &from, path, Purpose::RetreatBeforeAssault)?;
         if let Some((before, _)) = &plan.interrupt {
@@ -78,10 +78,6 @@ impl GameState {
         // A land move: it pays its fuel, or is not made (32.22, R-120).
         let payments = self.plan_fuel(data, pieces, total, None)?;
         let mut events = Vec::new();
-        // The pinned and the unpinned of one formation part (13.1, 19.43).
-        for (id, parent) in self.parted_by_retreat(pieces) {
-            self.part(data, &id, &parent, &mut events);
-        }
         self.spend_fuel(data, total, payments, &mut events);
         if plan.break_off {
             for id in pieces {
@@ -128,45 +124,6 @@ impl GameState {
             to: at,
         });
         Ok(events)
-    }
-
-    /// What retreats before assault with the listed units: what is attached
-    /// to them, without the pinned units among those and what hangs on
-    /// them. Any unpinned unit may go (13.1), so a unit leaves its parent
-    /// behind only when one of its formation is pinned.
-    pub(crate) fn retreating_party(&self, listed: &[PieceId]) -> Result<Vec<PieceId>, Illegal> {
-        let all = self.carried_along(listed)?;
-        let stay: Vec<PieceId> = all
-            .iter()
-            .filter(|id| self.combat.pinned.contains(*id) && !listed.contains(id))
-            .cloned()
-            .collect();
-        let stay = self.carried_along(&stay)?;
-        let party: Vec<PieceId> = all
-            .into_iter()
-            .filter(|id| listed.contains(id) || !stay.contains(id))
-            .collect();
-        for (id, parent) in self.parting_from(&party) {
-            let formation = self.carried_along(std::slice::from_ref(&parent))?;
-            if !formation.iter().any(|q| self.combat.pinned.contains(q)) {
-                return Err(Illegal::new(
-                    "19.4x",
-                    format!("{id} is attached to {parent}: detach it first"),
-                ));
-            }
-        }
-        Ok(party)
-    }
-
-    /// The units a retreat of `party` parts from their parents: those that
-    /// leave a parent behind, and those a parent leaves behind.
-    fn parted_by_retreat(&self, party: &[PieceId]) -> Vec<(PieceId, PieceId)> {
-        let mut parted = self.parting_from(party);
-        parted.extend(self.pieces.values().filter_map(|q| {
-            let parent = PieceId::from(q.attached_to.as_ref()?);
-            (party.contains(&parent) && !party.contains(&q.id)).then(|| (q.id.clone(), parent))
-        }));
-        parted
     }
 
     /// Whether `id` alone could still retreat before assault after
