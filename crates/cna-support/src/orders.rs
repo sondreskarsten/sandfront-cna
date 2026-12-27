@@ -2,7 +2,7 @@
 use crate::data::{data, unique};
 use crate::events::{contents, lift};
 use crate::ledger::{Army, KINDS, Kind, Lot, Plot, SiteProject, Stock, TYPES, Transfer, Transit, Truck};
-use crate::map::{distance, map, nearest, on_map};
+use crate::map::{distance, map, on_map};
 use crate::record::{Dict, num};
 use crate::routes::road_info;
 use crate::run::{Res, Run, parts, plural};
@@ -753,16 +753,30 @@ impl<'a> Run<'a> {
         if !self.has_dump(h) || s.blown.contains_key(h) || sum == 0. {
             return Ok(());
         }
-        let mut best: Option<&Piece> = None;
-        for p in pieces.iter().filter(|p| p.toe != 0.) {
+        // Each declared third is rounded up, with the final charge capped
+        // at the basic allowance. Keep the usual highest-CPA payer for each
+        // order it can afford, then fall back to another eligible unit.
+        let mut payers: [Option<(&Piece, f64)>; 3] = [None; 3];
+        for &p in pieces.iter().filter(|p| p.toe != 0. && p.face.cpa > 0.) {
             let kind = p.unit_type.to_lowercase();
-            if !(kind.contains("artillery") || anti(&kind, "tank") || anti(&kind, "air")) && best.is_none_or(|b| p.face.cpa > b.face.cpa)
-                && (!retreating || self.host.raid_allowed(&p.id, (p.face.cpa / 3.).ceil())?)
-            {
-                best = Some(p);
+            if kind.contains("artillery") || anti(&kind, "tank") || anti(&kind, "air") {
+                continue;
+            }
+            let third = (p.face.cpa / 3.).ceil();
+            let left = self.left(p);
+            for (i, payer) in payers.iter_mut().enumerate().take(if retreating { 1 } else { 3 }) {
+                let cp = (third * (i + 1) as f64).min(p.face.cpa);
+                if cp > left {
+                    break;
+                }
+                if payer.is_none_or(|(b, _)| p.face.cpa > b.face.cpa) && (!retreating || self.host.raid_allowed(&p.id, cp)?) {
+                    *payer = Some((p, cp));
+                }
             }
         }
-        let Some(p) = best.filter(|p| p.face.cpa != 0.) else { return Ok(()) };
+        if payers[0].is_none() {
+            return Ok(());
+        }
         let stacking = pieces.iter().fold(0., |n, p| n + match p.equivalent.as_str() {
             "division" => 5.,
             "brigade" => 2.,
@@ -771,16 +785,13 @@ impl<'a> Run<'a> {
         });
         let flag = |b: bool| f64::from(u8::from(b));
         let just = s.captured.get(h).is_some_and(|x| *x == self.status());
-        let far = nearest(h, self.enemy_hexes()).is_none_or(|e| distance(h, e) >= 40.);
+        let far = !just && self.routing().remote_dump(h, self.enemy_hexes());
         let size = if map().city(h) { -2. } else if sum <= 500. { 1. } else if sum >= 4000. { -1. } else { 0. };
-        let base = flag(pieces.iter().any(|p| p.equivalent == "division" && !p.shell)) - flag(stacking <= 1.) + size + flag(just) - flag(!just && far);
-        for thirds in 1..=if retreating { 1 } else { 3u8 } {
-            let thirds = f64::from(thirds);
-            let cp = (p.face.cpa * thirds / 3.).ceil();
-            if cp + self.cp_used(p) > p.face.cpa {
-                continue;
-            }
-            let shift = base + thirds - 1.;
+        let base = flag(pieces.iter().any(|p| p.equivalent == "division" && !p.shell)) - flag(stacking <= 1.) + size + flag(just) - flag(far);
+        for (i, payer) in payers.into_iter().enumerate() {
+            let Some((p, cp)) = payer else { continue };
+            let thirds = (i + 1) as f64;
+            let shift = base + i as f64;
             let (id, at) = (p.id.clone(), h.to_owned());
             list.push(Offer::new(format!("blow-{h}-{}", num(thirds)), format!("{h} · demolish dump"),
                 format!("{} · {} CP · d6 {}{}", p.name, num(cp), if shift >= 0. { "+" } else { "" }, num(shift)), h, -5., "Demolition",
@@ -793,7 +804,7 @@ impl<'a> Run<'a> {
                     let d = r.roll()? + shift;
                     let pct = if d < -1. { 0. } else if d > 7. { 100. } else { data().demolition[&(d as i64)] };
                     let side = r.side;
-                    let lost = r.damage(side, &at, pct, |n| (n + 0.5).floor())?;
+                    let lost = r.damage(side, &at, pct, f64::ceil)?;
                     r.emit(format!("{at} · demolition destroyed {}% ({} points).", num(pct), num(lost)));
                     Ok(())
                 }));
