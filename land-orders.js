@@ -178,8 +178,11 @@
     const id=/^rebuild-\d+-(.+)$/.exec(x.id)?.[1];
     const u=id && v.field?.units[id];
     if(!(u?.dry>=2) || u.water) return false;
+    // Campaign marks only non-zero resources. An empty list is a full
+    // report of no stock. Without the report leave the native order alone.
+    if(!Array.isArray(v.field?.markers)) return false;
     const depot=v.field.markers.find(m=>m.hex===x.hex);
-    return depot && !depot.water && !depot.stores;
+    return !depot?.water && !depot?.stores;
   }
   function decision(game,v,reliefPlans=null) {
     const hit=cached.get(v);

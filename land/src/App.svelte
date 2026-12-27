@@ -110,6 +110,18 @@
     }
     return ''
   }
+  // Use the same replacement recommendation as the computer commander.
+  // The full list stays available for manual orders, including a risky rebuild.
+  const staffOrder=$derived.by(()=>{
+    const phase=view?.support
+    if(!phase)return
+    if(phase.phase==='replacement' && engine instanceof LocalEngine && view){
+      const order=window.LandOrders.candidates(engine.game,view)[0]?.order
+      if(order && typeof order==='object' && 'campaign' in order)
+        return phase.commands.find(c=>c.id===order.campaign)
+    }
+    return phase.commands[0]
+  })
   let advice=$state.raw<Candidate[]|null>(null)
   function suggest(){
     if(advice){advice=null;return}
@@ -1124,7 +1136,7 @@
                 {#if (!automatic||paused)&&!deploying&&!view.support}
                   <button aria-expanded={advice!==null} disabled={busy} data-testid="suggest" onclick={suggest}>{advice?'Hide orders ↑':'Suggest orders ↓'}</button>
                 {/if}
-                {#if view.support&&(!automatic||paused)&&(hex||(view.support.commands[0]?.priority??0)>0)}
+                {#if view.support&&(!automatic||paused)&&(hex||(staffOrder?.priority??0)>0)}
                   <button disabled={busy||deploying} data-testid="support-end" onclick={()=>send({campaign:'end'})}>Finish phase →</button>
                 {/if}
                 {#if view.field&&(!automatic||paused)}
@@ -1147,7 +1159,7 @@
                 </div>
               {/if}
               {#if view.support&&(!automatic||paused)&&!hex}
-                {@const best=view.support.commands[0]}
+                {@const best=staffOrder}
                 {@const proceed=(best?.priority??0)>0}
                 <button class="sf-ochre" disabled={busy||deploying} data-testid="staff-pick"
                   onclick={()=>issueCampaign(proceed?best.id:'end')}>{proceed?best.title:'End '+view.support.title.toLowerCase()} →</button>
