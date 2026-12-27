@@ -7,10 +7,10 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
 | Native scenario | 26 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 265 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Controlled | 270 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
 | Table or calculation | 40 | Executable arithmetic or data checks. No full order sequence for this claim. |
-| Partial | 99 | Part of the example has executable evidence. The last column identifies outstanding scope. |
-| Open | 23 | No linked executable check yet. |
+| Partial | 97 | Part of the example has executable evidence. The last column identifies outstanding scope. |
+| Open | 20 | No linked executable check yet. |
 
 Follow the file link and count top-level tests in source order, starting at one. For air-combat, 6 designates the paired Peterhead runs declared in a loop. Run the linked JavaScript file with `node` from the repository root.
 
@@ -117,8 +117,8 @@ Air controls in `air/probes.rs`
 | --- | --- | --- | --- |
 | [2:00:26](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7226s) | Controlled | [supply 4](../../tests/video-supply.mjs), [sea 3](../../tests/rules-parity-sea.mjs) | All eight search aircraft survive. In the same operation one patrol and five strike aircraft are lost. |
 | [2:00:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7250s) | Controlled | [supply 4](../../tests/video-supply.mjs) | Four aircraft require 32 or below. 41 misses, 32 finds, 33 misses. |
-| [2:01:34](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7294s) | Partial | [supply 4](../../tests/video-supply.mjs) | Search reports size. Opposing-view disclosure needs proof. |
-| [2:01:54](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7314s) | Partial | [supply 4](../../tests/video-supply.mjs) | Strike requires contact and lane assignment. Complete escort and suppression order remains. |
+| [2:01:34](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7294s) | Partial | [supply 4](../../tests/video-supply.mjs), [sea 4](../../tests/rules-parity-sea.mjs) | Different cargoes in the same size band give identical CW views before sighting, afterwards and on reload. R permits another size report. |
+| [2:01:54](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7314s) | Controlled | [supply 4](../../tests/video-supply.mjs), [sea 5](../../tests/rules-parity-sea.mjs) | After sighting, suppressors silence one of two AA points and avoid flak. The same squad as escort faces both guns. |
 | [2:03:18](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7398s) | Controlled | [supply 1](../../tests/video-supply.mjs) | Four stores per TOE, half rations at two, missed weeks add attrition at 2%, 4% and 6%, followed by replenishment. |
 | [2:05:24](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7524s) | Controlled | [supply 2](../../tests/video-supply.mjs) | At 100 points, weekly then heat losses leave 87 or 90. Separate rounding differs from adding nominal percentages. |
 | [2:07:39](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7659s) | Native scenario | [initiative 4](../../tests/video-initiative.mjs) | Axis holds initiative and can choose the other side. |
@@ -363,7 +363,7 @@ Air controls in `air/probes.rs`
 | [5:07:02](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18422s) | Partial | [ground 6](../../tests/video-ground.mjs), [ground 8](../../tests/video-ground.mjs), [ground 9](../../tests/video-ground.mjs), [movement 47](native-cases.md#case-47) | After a holding barrage the repeat costs 2+1 in contact. An already engaged unit pays four to disengage. A failed assault followed immediately by disengagement remains. |
 | [5:07:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18441s) | Controlled | [ground 7](../../tests/video-ground.mjs) | All six react C3824 to C3825 for one CP. No contact fee. The three guns and 1 RTR consume 32 fuel, the carriers nine. |
 | [5:07:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18473s) | Controlled | [ground 8](../../tests/video-ground.mjs), [ground 9](../../tests/video-ground.mjs), [movement 47](native-cases.md#case-47) | A fresh movement declaration produces ordinary contact. On the same withdrawal path contact costs two extra and engagement costs four. |
-| [5:08:09](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18489s) | Partial | [ground 7](../../tests/video-ground.mjs), [ground 8](../../tests/video-ground.mjs) | Reaction costs one. Controlled contact and engagement raise retreat before assault to three and five. A fresh defender in the zone is refused under §10.2x, pending review. |
+| [5:08:09](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18489s) | Controlled | [ground 7](../../tests/video-ground.mjs), [ground 8](../../tests/video-ground.mjs), [ground 9](../../tests/video-ground.mjs) | C3824 to C3825 costs one CP in reaction, three before assault and five if already engaged. All three spend 32 fuel plus nine for carriers. Pins and C3924 stop the full withdrawal. |
 | [5:08:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18500s) | Controlled | [ground 7](../../tests/video-ground.mjs) | With no assault declared, XXI(L) follows and all six react again to C3826, spending two more CP. A9 breakdown on 33. |
 | [5:08:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18525s) | Controlled | [ground 7](../../tests/video-ground.mjs) | A declared detached assault at 25 CPA pins the three guns. Both mounted infantry units and 1 RTR still get away. Full stack withdrawal is refused. |
 | [5:09:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18540s) | Controlled | [ground 6](../../tests/video-ground.mjs) | CW explicitly declines reaction. |
@@ -415,7 +415,7 @@ Air controls in `air/probes.rs`
 | [5:38:22](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20302s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | 72 becomes seven and 48 becomes five, resolved separately. |
 | [5:39:11](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20351s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Controlled 62 pins KRRC, 46 pins IX and 32 leaves X unaffected. |
 | [5:40:46](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20446s) | Controlled | [ground 6](../../tests/video-ground.mjs) | KRRC cannot withdraw voluntarily. Five Axis and one CW infantry battalion fight. |
-| [5:41:38](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20498s) | Open | — | Barrage losses plus pin before assault. |
+| [5:41:38](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20498s) | Controlled | [barrage 63](native-cases.md#case-63) | A controlled 40-point 4 RHA barrage against VIII Libyan at 20 TOE pins on every loss result in the tested range. |
 | [5:42:02](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20522s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Three collateral rolls, no truck losses. |
 | [5:42:33](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20553s) | Open | — | Truck loss when infantry also take casualties. |
 | [5:42:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20570s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Four ammo per point gives 32 including HQs and 48 CW. No terrain adjustment. |
@@ -427,7 +427,7 @@ Air controls in `air/probes.rs`
 | [5:50:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21036s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Commit eight Axis artillery points, CW Guards and A9s. Both AT units fire first. |
 | [5:52:42](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21162s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | CV33 has no AT rating. Assign its eight points to assault. |
 | [5:53:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21233s) | Partial | [ground 6](../../tests/video-ground.mjs) | Sealed assignments tested. Other information boundaries remain. |
-| [5:54:13](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21253s) | Partial | [assault 48](native-cases.md#case-48) | Two 1 KRRC points probe Fort Capuzzo at basic −3. Probe break-off still to test. |
+| [5:54:13](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21253s) | Partial | [assault 48](native-cases.md#case-48), [assault 60](native-cases.md#case-60) | Two 1 KRRC points probe Fort Capuzzo at basic −3 for two CP with no engagement. Exact half and later contact exception remain. |
 | [5:54:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21290s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Full assault chosen. |
 | [5:55:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21328s) | Partial | [ground 6](../../tests/video-ground.mjs) | Both AT units target armour. Gun-only target denial remains. |
 | [5:55:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21351s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Later forward gun losses. |
@@ -452,13 +452,13 @@ Air controls in `air/probes.rs`
 | [6:06:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22007s) | Partial | [ground 6](../../tests/video-ground.mjs), [training 1](../../tests/video-training.mjs) | Training alters morale and victory changes cohesion. |
 | [6:07:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22067s) | Open | — | Modified morale clamped at ±3. |
 | [6:08:05](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22085s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Participants at +3 while other components remain at zero. |
-| [6:08:30](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22110s) | Open | — | Largest and average cohesion with mixed levels. |
+| [6:08:30](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22110s) | Controlled | [assault 62](native-cases.md#case-62) | Three equal battalions average cohesion −4, −1, +3 to −1. Morale 3, 1, 2 averages to 2 and can finish at 0, 1 or 2. |
 | [6:08:40](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22120s) | Open | — | Excess CP penalty before battle and inactivity gains. |
 | [6:09:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22160s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Zero cohesion. Controlled 32 and 25 give neither side a modifier. |
 | [6:10:06](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22206s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Basic +2 without terrain adjustment. |
 | [6:10:41](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22241s) | Controlled | [ground 6](../../tests/video-ground.mjs), [formations 7](../../tests/video-formations.mjs) | In a separate tank-only control an attached XXI(L) uses 1st Libyan morale −2. Detached it uses zero. The same rolls change the shift from −6 to −4 and cause one defender loss. |
 | [6:11:12](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22272s) | Partial | [ground 6](../../tests/video-ground.mjs) | Guards +1 and 1 RTR +2. Final shifts match −4 morale and +4 size, components not individually emitted. |
-| [6:12:16](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22336s) | Open | — | Shell formation size adjustment. |
+| [6:12:16](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22336s) | Controlled | [assault 61](native-cases.md#case-61) | 1 KRRC at two of six TOE counts as company size rather than battalion. |
 | [6:13:04](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22384s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Division versus battalion adds four. Net shift zero. |
 | [6:13:37](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22417s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Final +2 and rolls 34/42. Attacker loses 5%. |
 | [6:14:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22450s) | Table or calculation | [ground 5](../../tests/video-ground.mjs) | Sum seven misses the engagement threshold of nine. |

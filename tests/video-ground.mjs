@@ -642,16 +642,37 @@ test('5:07:45–5:08:20 | on the same road, retreat before assault includes cont
   exchange(g,0)
   assert.equal(view(g).clock.segment,'retreat-before-assault')
   const order={'retreat-before-assault':{pieces:cw,path:['C3825']}}
-  // Isolate the two existing states. The ordinary arrival over C3824 has
-  // set neither marker on the non-phasing units.
-  for(const [mode,extra] of [['contact',2],['engaged',4]]){
-    const s=JSON.parse(g.save())
+  // These stationary defenders did not themselves move into the zone.
+  // First use the actual unmarked save, then isolate older contact and
+  // engagement states on two explicitly controlled copies.
+  const original=g.save()
+  const stay=reopen(t,original)
+  issue(stay,'cw','pass')
+  assert.equal(view(stay).pending.sealed.step,'assign-forces')
+  for(const [mode,extra] of [[null,2],['contact',2],['engaged',4]]){
+    const s=JSON.parse(original)
     for(const id of cw){
       assert.ok(!s.pieces[id].contact&&!s.pieces[id].engaged)
-      s.pieces[id][mode]=true
+      if(mode)s.pieces[id][mode]=true
     }
-    const replay=reopen(t,JSON.stringify(s))
+    const replay=mode?reopen(t,JSON.stringify(s)):g
+    if(!mode){
+      const sideways={'retreat-before-assault':{pieces:cw,path:['C3924']}}
+      const reject=JSON.parse(g.apply('cw',JSON.stringify(sideways)))
+      assert.equal(reject.illegal.case,'10.2x')
+      assert.match(reject.illegal.reason,/both enemy-controlled/)
+      assert.equal(g.save(),original)
+    }
+    const before=replay.state.logistics.cw
+    assert.deepEqual(cw.slice(2).map(id=>before.units[id].fuel),[17,17,17,64])
+    const carriers=log=>log.trucks.filter(x=>x.rider&&cw.includes(x.rider)).map(x=>x.fuel)
+    assert.deepEqual(carriers(before),[36,18])
     const e=issue(replay,'cw',order)
+    // §49.13 bills the road step only. The contact charge adds no mileage.
+    assert.ok(e.some(x=>x.campaign?.includes('32 fuel for 1 movement CP')))
+    const after=replay.state.logistics.cw
+    assert.deepEqual(cw.slice(2).map(id=>after.units[id].fuel),[11,11,11,50])
+    assert.deepEqual(carriers(after),[30,15])
     assert.deepEqual(e.map(x=>x['contact-broken']).filter(Boolean),cw.map(piece=>({piece,cost:extra})))
     assert.equal(e.find(x=>x.moved).moved.cost,1)
     const v=view(replay)
@@ -672,6 +693,12 @@ test('5:06:31–5:07:13 and 6:26:56 | holding barrage threshold, forced retreat 
       const shot=b.find(x=>x.barrage).barrage
       assert.deepEqual([shot.points,shot.reading,shot.result],[points===4?2:3,65,'pinned'])
       assert.ok(b.some(x=>x.campaign?.includes(`${points*4} ammunition for barrage`)))
+      const before=g.save()
+      const withdrawal={'retreat-before-assault':{pieces:cw,path:['C3825']}}
+      const blocked=JSON.parse(g.apply('cw',JSON.stringify(withdrawal)))
+      assert.equal(blocked.illegal.case,'12.44')
+      assert.match(blocked.illegal.reason,/1-krrc.*pinned/)
+      assert.equal(g.save(),before)
     }
     issue(g,'cw','pass')
     const none={'assign-forces':{assignments:[]}}
