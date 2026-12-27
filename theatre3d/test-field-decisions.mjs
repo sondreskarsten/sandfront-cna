@@ -84,7 +84,12 @@ try{
       const original=battle.save()
       const order=view.pending['forced-retreat']
       const options=JSON.parse(battle.reachable(state.side,JSON.stringify(order.pieces),'forced-retreat')).ok
-      assert.equal(options.length,462)
+      // The corrected terrain and crossings in #55 open five more destinations.
+      const hexes=options.map(r=>r.hex).sort()
+      assert.equal(hexes.length,467)
+      assert.equal(new Set(hexes).size,hexes.length)
+      if(process.env.SANDFRONT_FIELD_SAVES)
+        writeFileSync(join(process.env.SANDFRONT_FIELD_SAVES,'retreat-hexes.json'),JSON.stringify(hexes))
       assert.equal(options.filter(r=>!r.dp&&!r.short&&!r.ends_in_zoc&&!r.may_be_interrupted).length,15)
       const stand=JSON.parse(battle.preview(state.side,'"pass"'))
       assert.equal(stand.ok.find(e=>e['losses-due'])['losses-due'].points,3)
