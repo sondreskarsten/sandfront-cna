@@ -7,10 +7,10 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
 | Native scenario | 26 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 270 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Controlled | 274 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
 | Table or calculation | 40 | Executable arithmetic or data checks. No full order sequence for this claim. |
 | Partial | 97 | Part of the example has executable evidence. The last column identifies outstanding scope. |
-| Open | 20 | No linked executable check yet. |
+| Open | 16 | No linked executable check yet. |
 
 Follow the file link and count top-level tests in source order, starting at one. For air-combat, 6 designates the paired Peterhead runs declared in a loop. Run the linked JavaScript file with `node` from the repository root.
 
@@ -394,9 +394,9 @@ Air controls in `air/probes.rs`
 | [5:21:31](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19291s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Defer repair until the later phase. |
 | [5:22:13](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19333s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Six ordered steps from gun positions through assault. |
 | [5:22:55](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19375s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Both sides place guns, pool forward fire and separate rear fire. No repeat. |
-| [5:24:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19476s) | Partial | [ground 6](../../tests/video-ground.mjs) | Italian same-hex pooling accepted. Adjacent-hex denial needed. |
+| [5:24:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19476s) | Controlled | [ground 6](../../tests/video-ground.mjs), [ground 11](../../tests/video-ground.mjs) | The two 65/17s at C3823 and the six 75/27s moved to C3924 produce separate 1 and 4 point barrages at one target. |
 | [5:25:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19500s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Forward units pay gun losses while supplied rear guns remain. |
-| [5:25:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19553s) | Open | — | Mid-segment repositioning denial. |
+| [5:25:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19553s) | Controlled | [ground 11](../../tests/video-ground.mjs) | Repositioning in the barrage step is refused in both directions. |
 | [5:26:01](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19561s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Four Italian gun records. |
 | [5:26:17](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19577s) | Partial | [ground 6](../../tests/video-ground.mjs) | Aresca HQ survives TOE loss. Regimental gun case remains. |
 | [5:26:35](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19595s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Six 75/27, two 47/32 and two single 65/17 guns. |
@@ -411,17 +411,17 @@ Air controls in `air/probes.rs`
 | [5:35:17](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20117s) | Open | — | Brigade attachment and the status of §15.55. |
 | [5:36:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20181s) | Table or calculation | [ground 4](../../tests/video-ground.mjs) | Round after division. |
 | [5:36:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20205s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Exclude AT. Six guns yield 36 raw or 4 actual. Both HQs bring it to 46 or 5. |
-| [5:37:57](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20277s) | Open | — | Alternative splitting fire by TOE. |
+| [5:37:57](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20277s) | Controlled | [ground 11](../../tests/video-ground.mjs) | 3×6 plus 5 yields 23 raw per infantry target. Two plus two actual rather than five pooled. Back guns may not split. |
 | [5:38:22](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20302s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | 72 becomes seven and 48 becomes five, resolved separately. |
 | [5:39:11](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20351s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Controlled 62 pins KRRC, 46 pins IX and 32 leaves X unaffected. |
 | [5:40:46](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20446s) | Controlled | [ground 6](../../tests/video-ground.mjs) | KRRC cannot withdraw voluntarily. Five Axis and one CW infantry battalion fight. |
-| [5:41:38](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20498s) | Controlled | [barrage 63](native-cases.md#case-63) | A controlled 40-point 4 RHA barrage against VIII Libyan at 20 TOE pins on every loss result in the tested range. |
+| [5:41:38](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20498s) | Controlled | [ground 10](../../tests/video-ground.mjs), [barrage 63](native-cases.md#case-63) | 7 Med hits IX Libyan with seven points on 65. IX drops from five TOE to four and is pinned. |
 | [5:42:02](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20522s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Three collateral rolls, no truck losses. |
-| [5:42:33](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20553s) | Open | — | Truck loss when infantry also take casualties. |
+| [5:42:33](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20553s) | Controlled | [ground 10](../../tests/video-ground.mjs) | The one-point infantry loss takes one heavy truck. The incidental d66 of 24 adds zero. At 46 the pin alone takes no trucks. |
 | [5:42:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20570s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Four ammo per point gives 32 including HQs and 48 CW. No terrain adjustment. |
 | [5:43:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20631s) | Partial | [ground 6](../../tests/video-ground.mjs) | Pin denial exercised. Cohesion limit remains. |
 | [5:44:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20655s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Commonwealth remains in place. |
-| [5:45:02](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20702s) | Open | — | Reversed pinned IX case and attached formation withdrawal under F113 and F151. |
+| [5:45:02](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20702s) | Partial | [ground 6](../../tests/video-ground.mjs), [ground 10](../../tests/video-ground.mjs) | Reversing the half, IX alone is pinned and its parent cannot carry it away. F113 A withdrawal by an attached unpinned sibling remains. |
 | [5:47:55](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20875s) | Controlled | [ground 6](../../tests/video-ground.mjs) | 25 infantry, eight CV33s after breakdown and forward guns before anti-armour. |
 | [5:49:09](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20949s) | Partial | [ground 4](../../tests/video-ground.mjs) | Weapon footnote verified. Test GT62 and GT63 separately. |
 | [5:50:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21036s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Commit eight Axis artillery points, CW Guards and A9s. Both AT units fire first. |

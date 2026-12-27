@@ -713,3 +713,109 @@ test('5:06:31–5:07:13 and 6:26:56 | holding barrage threshold, forced retreat 
     roundTrip(g)
   }
 })
+
+test('5:41:38–5:47:18 | reversed attack, a pinned IX Libyan, direct and incidental truck losses',t=>{
+  // Reverse the phasing player at gun positions on a copy of the same
+  // board. Reverse the sealed order and use the Axis zone at C3823.
+  const s=JSON.parse(attack(t).save())
+  s.clock.half='B'
+  s.pending.sealed.waiting.reverse()
+  s.zoc={C3823:true}
+  const retreat=piece=>({'retreat-before-assault':{pieces:[piece],path:['C3822']}})
+  for(const aligned of [false,true]){
+    // Original seed-9 die position, then the narrated 46 in isolation.
+    if(aligned)s.rng.draws=109698
+    const g=reopen(t,JSON.stringify(s))
+    for(const side of ['cw','axis'])issue(g,side,{'gun-positions':{forward:[]}})
+    // Blind slots change in the other half. Identify IX only in this
+    // test and address the public slot in the actual barrage order.
+    const target='blind:C3823:infantry:4'
+    assert.equal(g.raw.barrageUnit('cw',target),ix)
+    const carrier=()=>g.state.logistics.axis.trucks.find(x=>x.attached===ix)
+    assert.deepEqual([carrier().count,carrier().fuel,carrier().rider],[2,10,ix])
+    issue(g,'cw',{barrage:{fires:[{piece:cw[3],points:6,target}]}})
+    const events=issue(g,'axis',{barrage:{fires:[]}})
+    const shot=events.find(x=>x.barrage).barrage
+    assert.deepEqual([shot.points,shot.reading,shot.result],[7,aligned?46:65,aligned?'pinned':{lose:1}])
+    assert.deepEqual(JSON.parse(g.save()).combat.pinned,[ix])
+    assert.ok(events.some(e=>e.campaign?.includes('24 ammunition for barrage')))
+    const loss=events.find(e=>e.campaign?.includes('AXIS trucks')).campaign
+    assert.match(loss,/d66 24 .*0 truck points lost/)
+    assert.equal(loss.includes('plus 1 carrying infantry'),!aligned)
+    assert.equal(view(g).pieces[ix].toe,aligned?5:4)
+    assert.deepEqual([carrier().count,carrier().fuel],aligned?[2,10]:[1,5])
+    const before=g.save()
+    const blocked=JSON.parse(g.apply('axis',JSON.stringify(retreat(hq))))
+    assert.equal(blocked.illegal.case,'12.44')
+    assert.match(blocked.illegal.reason,/ix-libyan-bn is pinned/)
+    assert.equal(g.save(),before)
+    roundTrip(g)
+  }
+})
+
+test('5:22–5:39 | positions stay fixed, forward guns split before rounding and Italian batteries pool only within a hex',t=>{
+  const source=JSON.parse(attack(t).save())
+  // One controlled full salvo per regimental HQ as in the main replay.
+  for(const id of gunHQs)source.sandfront.logistics.axis.units[id].ammo=4
+  const targets=['blind:C3824:infantry:1','blind:C3824:infantry:2']
+  const split=targets.map(target=>({piece:artillery,points:3,target}))
+  const copy=()=>reopen(t,JSON.stringify(source))
+  const positions=(g,forward)=>{
+    issue(g,'axis',{'gun-positions':{forward}})
+    issue(g,'cw',{'gun-positions':{forward:[]}})
+  }
+  const deny=(g,o,rule)=>{
+    const s=g.save()
+    const r=JSON.parse(g.apply('axis',JSON.stringify(o)))
+    assert.equal(r.illegal?.case,rule)
+    assert.equal(g.save(),s)
+  }
+  const back=copy()
+  positions(back,[])
+  deny(back,{'gun-positions':{forward:itGuns}},'11.0')
+  deny(back,{barrage:{fires:split}},'12.1x')
+  const fire=(g,fires)=>{
+    positions(g,itGuns)
+    deny(g,{'gun-positions':{forward:[]}},'11.0')
+    issue(g,'axis',{barrage:{fires}})
+    const events=issue(g,'cw',{barrage:{fires:[]}})
+    assert.ok(events.some(x=>x.campaign?.includes('32 ammunition for barrage')))
+    roundTrip(g)
+    return events.map(x=>x.barrage).filter(Boolean)
+  }
+  // Two pools of 3×6 + 1×5 = 23 each yield two points. A single
+  // pooled 46 yields five, so splitting costs one actual point.
+  const shots=fire(copy(),[...split,...gunHQs.map((piece,i)=>({piece,points:1,target:targets[i]}))])
+  assert.deepEqual(shots.map(x=>x.target),targets)
+  assert.deepEqual(shots.map(x=>[x.points,x.reading,x.result]),[[2,65,'pinned'],[2,24,'no-effect']])
+  assert.equal(2*actual(3*6+5),4)
+  assert.equal(actual(6*6+2*5),5)
+  // Control a second firing hex adjacent to the same target.
+  source.pieces[artillery].location.hex='C3924'
+  delete source.pieces[artillery].attached_to
+  const target=targets[0]
+  const separate=fire(copy(),[{piece:artillery,points:6,target},...gunHQs.map(piece=>({piece,points:1,target}))])
+  assert.deepEqual(separate.map(x=>x.points).sort(),[1,4])
+  assert.ok(separate.every(x=>x.target===target))
+})
+
+test('5:08:09 | a withdrawal via C3925 pays four movement CP plus two contact CP',t=>{
+  const g=attack(t)
+  exchange(g,0)
+  const paths=JSON.parse(g.reachable('cw',JSON.stringify(cw),'retreat-before-assault')).ok
+  const direct=paths.find(x=>x.hex==='C3825')
+  assert.deepEqual([direct.cp,direct.fuel,direct.path,direct.ends_in_zoc],[3,32,['C3825'],false])
+  const route=paths.find(x=>x.hex==='C3924')
+  assert.deepEqual([route.cp,route.path,route.ends_in_zoc],[6,['C3925','C3924'],true])
+  const r=issue(g,'cw',{'retreat-before-assault':{pieces:cw,path:route.path}})
+  assert.deepEqual(r.map(x=>x.moved).filter(Boolean).map(x=>x.cost),[2,2])
+  assert.ok(r.some(x=>x.campaign?.includes('32 fuel for 4 movement CP')))
+  assert.deepEqual(r.find(x=>x['broke-down'])['broke-down'],
+    {percent:33,piece:cw[5],points:3,reading:65,weapon:'A9'})
+  const after=g.state.logistics.cw
+  assert.deepEqual(cw.slice(2).map(id=>after.units[id].fuel),[11,11,11,29])
+  assert.deepEqual(after.vehicleFuel,[{hex:'C3924',origin:'cw',points:3,weapon:'A9',fuel:21}])
+  const v=view(g)
+  assert.ok(cw.every(id=>v.pieces[id].location.hex==='C3924'&&v.pieces[id].cp_spent===6))
+  roundTrip(g)
+})
