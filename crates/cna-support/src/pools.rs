@@ -308,6 +308,35 @@ fn label(p: &Piece) -> &str {
     if p.abbreviation.is_empty() { &p.name } else { &p.abbreviation }
 }
 
+/// Whether a weapon of `class` belongs on a line of the unit chart (4.46).
+fn on_line(line: &str, class: &str, name: &str) -> bool {
+    let heavy = name.to_lowercase().contains("heavy");
+    match line {
+        "light anti-air" => class == "anti-air" && !heavy,
+        "heavy anti-air" => class == "anti-air" && heavy,
+        "reconnaissance" => class == "recce",
+        l if l.contains("anti-air") => class == "anti-air",
+        l => l == class,
+    }
+}
+
+/// The points of `r` that the unit chart leaves room for, where it lists
+/// the weapons of the unit's ID code (4.46).
+fn chart_room(p: &Piece, r: &Product) -> Option<f64> {
+    let lines = &charts().counters.get(&format!("{}/{}", crate::charts::nation(&p.nation), p.id_code))?.lines;
+    if lines.is_empty() || r.kind == "infantry" || airborne(p) {
+        return None;
+    }
+    let class = if r.kind == "recce" { "recce" } else { r.class() };
+    let name = r.stats.map_or("", |w| w.name.as_str());
+    let Some((line, most)) = lines.iter().find(|l| on_line(&l.0, class, name)) else { return Some(0.) };
+    let held = p.weapons.iter().filter(|w| {
+        same_model(p, r) == Some(w.weapon.as_str())
+            || crate::air::combat::arm(&p.nation, w.weapon.trim_end_matches('s')).is_some_and(|a| on_line(line, &a.class, &a.name))
+    });
+    Some((most - held.fold(0., |n, w| n + w.points)).max(0.))
+}
+
 fn compatible(p: &Piece, r: &Product) -> bool {
     if p.nation != r.nation || p.hex().is_none() {
         return false;
@@ -321,7 +350,7 @@ fn compatible(p: &Piece, r: &Product) -> bool {
     }
     match r.kind {
         "infantry" => return hq || ["infantry", "engineer", "motorcycle", "camel"].iter().any(|s| has(s)) || is_recce(p) && !armoured(p),
-        "recce" => return armoured(p),
+        "recce" if !hq => return armoured(p),
         "gun" if airborne(p) => {
             if hq {
                 return r.id == if p.nation == "de" { "de13" } else { "it5" };
@@ -335,6 +364,9 @@ fn compatible(p: &Piece, r: &Product) -> bool {
             }
         }
         _ => {}
+    }
+    if let Some(room) = chart_room(p, r) {
+        return room > 0.;
     }
     if hq {
         return false;
@@ -1034,7 +1066,7 @@ impl<'a> Run<'a> {
                 });
                 let guns = if extra { gun.map_or(0., |g| g.n) } else { f64::INFINITY };
                 let cost = if lost.most == 0. { 2. } else { self.conversion(&p, r) };
-                let n = lost.most.min((x.n / cost).floor()).min(guns);
+                let n = lost.most.min(chart_room(&p, r).unwrap_or(f64::INFINITY)).min((x.n / cost).floor()).min(guns);
                 if x.n < cost || lost.most > 0. && n <= 0. {
                     continue;
                 }
@@ -1123,7 +1155,7 @@ impl<'a> Run<'a> {
                         && product(&x.id).is_some_and(|g| g.kind == "gun" && g.nation == p.nation)
                 });
                 let guns = if extra { gun.map_or(0., |x| x.n) } else { f64::INFINITY };
-                let max = space.min((a.stock_at(id, p, now, false) / cost).floor()).min(guns);
+                let max = space.min(chart_room(p, r).unwrap_or(f64::INFINITY)).min((a.stock_at(id, p, now, false) / cost).floor()).min(guns);
                 for n in distinct([max, 1.]).into_iter().filter(|&n| n > 0. && n <= max) {
                     let (unit, effect, gun) = (p.clone(), arm("replacement", p, n), gun.map(|x| x.id.clone()));
                     let more = if gun.is_some() { format!(" + {} gun", num(n)) } else { String::new() };

@@ -35,6 +35,9 @@ pub struct Theatre {
     /// Stages in a row that Layforce opened in Alexandria (27.73).
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
     pub berthed: BTreeMap<PieceId,u8>,
+    /// Commandos aboard a warship until they land or the OpStage ends (30.36).
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    pub aboard: BTreeMap<PieceId,PieceId>,
     /// Warships that start at Valletta (note of chart 30.6).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub berths: BTreeSet<PieceId>,
@@ -383,7 +386,10 @@ impl GameState {
                 continue
             }
             if e.kind=="ship" {
-                self.damage_ship(data,&id,e.amount);
+                let lost=self.commandos_aboard(&id);
+                if self.damage_ship(data,&id,e.amount) {
+                    events.extend(lost.into_iter().map(|piece|Event::Eliminated{piece}));
+                }
                 continue
             }
             if e.kind=="divert" {

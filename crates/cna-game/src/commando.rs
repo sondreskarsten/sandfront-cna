@@ -4,11 +4,13 @@
 
 use crate::clock::{Phase, Segment};
 use crate::data::Data;
+use crate::event::{Event, Illegal};
 use crate::fleet::{ALEXANDRIA, sea_hexes_to};
 use crate::piece::{Location, Piece, PieceId, PieceKind, Port};
 use crate::state::GameState;
 use cna_data::cp::Cp;
 use cna_data::map::{HexId, Terrain as Fill};
+use cna_data::scenario::Side;
 use cna_rules::movement::{Mobility, Step, step_cost};
 
 const LAYFORCE: &str = "unit:cw:a";
@@ -35,6 +37,50 @@ impl GameState {
             && p.hex().is_some_and(|h| {
                 self.pieces_at(h).iter().any(|q| q.kind == PieceKind::Raider && q.side == p.side)
             })
+    }
+
+    /// The commandos that may go aboard now, each with a ship placed off a
+    /// coastal hex this OpStage. The ship left Alexandria this OpStage, where
+    /// alone they board (27.72, 27.83, 30.15).
+    pub(crate) fn boardings(&self, data: &Data) -> Vec<(PieceId, PieceId)> {
+        if !self.combined || self.clock.phase != Phase::CwFleet {
+            return Vec::new();
+        }
+        let ready = [LAYFORCE, SAS].into_iter().filter_map(|id| {
+            let p = self.pieces.get(&PieceId::from(id.to_string()))?;
+            (p.toe > 0
+                && p.motorised == 0
+                && p.attached_to.is_none()
+                && !self.theatre.aboard.contains_key(&p.id)
+                && p.hex().is_some_and(|h| ALEXANDRIA.contains(&h.as_str()))
+                && (id != LAYFORCE || self.theatre.berthed.get(&p.id).is_some_and(|&n| n >= BERTHED)))
+            .then(|| p.id.clone())
+        });
+        let ships: Vec<&PieceId> = self
+            .fleet
+            .iter()
+            .filter(|(id, r)| {
+                r.stationed
+                    && r.at_sea == 0
+                    && self.pieces[*id].hex().and_then(|h| data.map.hex(h)).is_some_and(|h| h.coastal && h.terrain != Fill::Sea)
+            })
+            .map(|(id, _)| id)
+            .collect();
+        ready.flat_map(|p| ships.iter().map(move |s| (p.clone(), (*s).clone()))).collect()
+    }
+
+    /// Phase E: a commando unit goes aboard a warship (30.36).
+    pub(crate) fn embark(&mut self, data: &Data, player: Side, piece: &PieceId, ship: &PieceId) -> Result<Vec<Event>, Illegal> {
+        if player != Side::Cw || !self.boardings(data).contains(&(piece.clone(), ship.clone())) {
+            return Err(Illegal::new("30.36", format!("{piece} cannot go aboard {ship}")));
+        }
+        self.theatre.aboard.insert(piece.clone(), ship.clone());
+        Ok(vec![Event::Embarked { piece: piece.clone(), ship: ship.clone() }])
+    }
+
+    /// The commandos aboard `ship`, who are lost if it sinks (30.36).
+    pub(crate) fn commandos_aboard(&self, ship: &PieceId) -> Vec<PieceId> {
+        self.theatre.aboard.iter().filter(|(_, s)| *s == ship).map(|(p, _)| p.clone()).collect()
     }
 
     fn commando_ship(&self, at: &HexId) -> Option<PieceId> {
@@ -69,7 +115,7 @@ impl GameState {
         let p = self.commando(id)?;
         let from = p.hex().filter(|h| ALEXANDRIA.contains(&h.as_str()))?;
         let hex = data.map.hex(to)?;
-        self.commando_ship(to)?;
+        self.theatre.aboard.get(id).filter(|s| self.pieces[*s].hex() == Some(to))?;
         let layforce = id.as_str() == LAYFORCE;
         if p.motorised > 0
             || !hex.coastal
@@ -100,6 +146,7 @@ impl GameState {
     pub(crate) fn land_commandos(&mut self, id: &PieceId, to: HexId) {
         self.theatre.landings.insert(id.clone(), (self.clock.game_turn, self.clock.stage));
         self.theatre.berthed.remove(id);
+        self.theatre.aboard.remove(id);
         let p = self.pieces.get_mut(id).expect("checked");
         p.location = Location::Hex(to);
         p.contact = false;
@@ -127,8 +174,10 @@ impl GameState {
         p.engaged = false;
     }
 
-    /// Counts the stages that Layforce opens in Alexandria (27.73).
+    /// Commandos who did not land are back in Alexandria, and counts the
+    /// stages that Layforce opens in Alexandria (27.73).
     pub(crate) fn berth_commandos(&mut self) {
+        self.theatre.aboard.clear();
         let id = PieceId::from(LAYFORCE.to_string());
         let there = self.combined
             && self.pieces.get(&id).and_then(Piece::hex).is_some_and(|h| ALEXANDRIA.contains(&h.as_str()));
@@ -144,7 +193,6 @@ impl GameState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cna_data::scenario::Side;
     use crate::state::test_support::auto_place;
 
     fn off_shore(turn: u8) -> (Data, GameState, PieceId, HexId) {
@@ -166,6 +214,7 @@ mod tests {
         state.fleet_phase_opens(&data, &mut Vec::new());
         let ship = state.fleet.keys().next().unwrap().clone();
         state.pieces.get_mut(&ship).unwrap().location = Location::Hex(to.clone());
+        state.theatre.aboard.insert(id.clone(), ship);
         state.clock.phase = Phase::MovementCombat;
         state.clock.segment = Some(Segment::Movement);
         state.player_a = Some(Side::Cw);
@@ -174,14 +223,20 @@ mod tests {
         (data, state, id, to)
     }
 
+    fn wait_a_game_turn(state: &mut GameState) {
+        let aboard = state.theatre.aboard.clone();
+        for _ in 0..3 {
+            state.berth_commandos();
+        }
+        state.theatre.aboard = aboard;
+    }
+
     #[test]
     fn layforce_lands_after_a_game_turn_in_alexandria_27_72_27_73() {
         let (data, mut state, id, to) = off_shore(19);
         assert_eq!(state.phasing(), Some(Side::Cw));
         assert_eq!(state.commando_landing(&data, &id, &to), None);
-        for _ in 0..3 {
-            state.berth_commandos();
-        }
+        wait_a_game_turn(&mut state);
         let far = sea_hexes_to(&data.map, &to).unwrap().div_ceil(50);
         assert_eq!(far, 2);
         let cost = state.commando_landing(&data, &id, &to).unwrap();
@@ -261,9 +316,7 @@ mod tests {
     #[test]
     fn going_aboard_meets_a_required_retreat_27_77() {
         let (data, mut state, id, to) = off_shore(19);
-        for _ in 0..3 {
-            state.berth_commandos();
-        }
+        wait_a_game_turn(&mut state);
         let order = format!(r#"[{{"kind":"land-commandos","piece":"{id}","hex":"{to}","amount":1}}]"#);
         state.resolve_support(&data, &order).unwrap();
         state.command.as_mut().unwrap().queue.clear();
@@ -294,13 +347,44 @@ mod tests {
     #[test]
     fn a_swamp_hex_or_one_without_a_ship_takes_no_landing_8_37_27_77() {
         let (data, mut state, id, to) = off_shore(19);
-        for _ in 0..3 {
-            state.berth_commandos();
-        }
+        wait_a_game_turn(&mut state);
         let ship = state.commando_ship(&to).unwrap();
         let swamp = data.map.hexes().find(|h| h.coastal && h.terrain == Fill::Swamp).unwrap().id.clone();
         state.pieces.get_mut(&ship).unwrap().location = Location::Hex(swamp.clone());
         assert_eq!(state.commando_landing(&data, &id, &swamp), None);
         assert_eq!(state.commando_landing(&data, &id, &to), None);
+    }
+
+    #[test]
+    fn commandos_go_aboard_in_phase_e_and_are_lost_with_their_ship_30_36() {
+        let (data, mut state, id, to) = off_shore(19);
+        wait_a_game_turn(&mut state);
+        let ship = state.theatre.aboard.remove(&id).unwrap();
+        assert_eq!(state.commando_landing(&data, &id, &to), None);
+        state.clock.phase = Phase::CwFleet;
+        state.clock.segment = None;
+        state.command.as_mut().unwrap().queue.clear();
+        assert!(state.boardings(&data).is_empty());
+        state.fleet.get_mut(&ship).unwrap().stationed = true;
+        assert_eq!(state.station_options(&data, Side::Cw).unwrap().boardings, vec![(id.clone(), ship.clone())]);
+        let order = crate::order::Order::Embark { piece: id.clone(), ship: ship.clone() };
+        assert!(state.clone().apply(&data, Side::Axis, order.clone()).is_err());
+        state.apply(&data, Side::Cw, order).unwrap();
+        assert!(state.boardings(&data).is_empty());
+        state.clock.phase = Phase::MovementCombat;
+        state.clock.segment = Some(Segment::Movement);
+        assert!(state.commando_landing(&data, &id, &to).is_some());
+        let near = data.map.neighbours(state.pieces[&id].hex().unwrap()).into_iter().find(|h| data.map.hex(h).is_some_and(|x| x.terrain != Fill::Sea)).unwrap();
+        let walk = crate::order::Order::Move { pieces: vec![id.clone()], path: vec![near], assault: false, fuel_from: None };
+        assert_eq!(state.clone().apply(&data, Side::Cw, walk).unwrap_err().case, "30.36");
+        let mut ashore = state.clone();
+        ashore.land_commandos(&id, to.clone());
+        assert!(ashore.damage_ship(&data, &ship, 99));
+        assert_eq!(ashore.pieces[&id].hex(), Some(&to));
+        assert!(!state.damage_ship(&data, &ship, 0));
+        assert!(state.pieces[&id].hex().is_some());
+        assert!(state.damage_ship(&data, &ship, 99));
+        assert_eq!(state.pieces[&id].location, Location::Eliminated);
+        assert!(state.theatre.aboard.is_empty());
     }
 }

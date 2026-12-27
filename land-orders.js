@@ -593,6 +593,9 @@
       if(phase==='cw-fleet')
         for(const [ship,to] of sample(v.station_options?.transfers||[]))
           add('transfer-'+ship,'Send '+name(ship)+' to '+(to==='valletta'?'Valletta':'Alexandria'),{transfer:{ship,to}},-1);
+      if(phase==='cw-fleet')
+        for(const [piece,ship] of sample(v.station_options?.boardings||[]))
+          add('embark-'+piece+'-'+ship,'Take '+name(piece)+' aboard '+name(ship),{embark:{piece,ship}},-1);
       if(phase==='reserve-designation' || seg==='reserve-release'){
         const releasing=seg==='reserve-release';
         const key=releasing?'release-reserve':'designate-reserve';

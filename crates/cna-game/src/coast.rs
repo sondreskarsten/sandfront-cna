@@ -274,6 +274,11 @@ impl GameState {
         }
         self.fleet.remove(id);
         self.pieces.get_mut(id).expect("a ship's piece").location = Location::Eliminated;
+        // Commandos aboard are lost with it (addendum to 30.36).
+        for unit in self.commandos_aboard(id) {
+            self.theatre.aboard.remove(&unit);
+            self.pieces.get_mut(&unit).expect("a commando unit").location = Location::Eliminated;
+        }
         true
     }
 }

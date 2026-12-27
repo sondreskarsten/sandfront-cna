@@ -201,8 +201,10 @@ impl GameState {
             }
         }
         for (id, n) in ship_losses {
+            let lost = self.commandos_aboard(&id);
             if self.damage_ship(data, &id, n) {
                 events.push(Event::Eliminated { piece: id });
+                events.extend(lost.into_iter().map(|piece| Event::Eliminated { piece }));
             }
         }
         for (id, n) in losses {

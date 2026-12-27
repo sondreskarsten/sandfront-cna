@@ -673,6 +673,9 @@ impl GameState {
         };
         if self.combined && mover.voluntary {
             for id in &mover.pieces {
+                if self.theatre.aboard.contains_key(id) {
+                    return Err(Illegal::new("30.36",format!("{id} is aboard a warship.")));
+                }
                 if self.support.immobile.contains(id) && self.pieces[id].kind == PieceKind::Raider {
                     return Err(Illegal::new("27.35",format!("{id} waits for one ammunition and two fuel points from a friendly dump.")));
                 }

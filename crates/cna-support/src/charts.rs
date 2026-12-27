@@ -288,6 +288,9 @@ pub struct Counter {
     pub anti_armor: bool,
     pub attack: f64,
     pub defence: f64,
+    /// The weapons the chart lets the unit hold, with the most points of
+    /// each (4.46).
+    pub lines: Vec<(String, f64)>,
 }
 
 /// One kind of desert raid (§§27.52–27.58).
@@ -609,6 +612,8 @@ impl Charts {
                     anti_armor: !u["anti_armor"].is_null() && u["anti_armor"] != 0,
                     attack: u["close_assault_attack"].as_f64().unwrap_or(0.),
                     defence: u["close_assault_defense"].as_f64().unwrap_or(0.),
+                    lines: u["assignable_toe"].as_array().into_iter().flatten()
+                        .map(|l| (l["class"].as_str().unwrap().into(), l["max"].as_f64().unwrap_or(0.))).collect(),
                 })
             }).rev().collect(),
             flak_ammo: number(&ammunition["logistics_played"]["anti-aircraft fire at one target group"]),
