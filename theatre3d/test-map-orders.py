@@ -308,11 +308,99 @@ def support_sites(browser):
     page.close()
 
 
+def convoy_distances(browser):
+    """Read the active commander's flight range without issuing an order."""
+    import subprocess
+    position=json.loads(subprocess.check_output(['node','--input-type=module','-e',"""
+import {Game,LandOrders} from './land-runtime.mjs'
+import assert from 'node:assert/strict'
+const g=Game.combinedGame('grazianis-offensive',7n)
+try{
+ let v=LandOrders.deploy(g).view, axis
+ for(let i=0;i<100;i++){
+   if(v.support?.key==='convoys' && v.to_act==='axis'){
+     axis=g.save()
+     assert.ok(JSON.parse(g.apply('axis',JSON.stringify({campaign:'end'}))).ok)
+     v=JSON.parse(g.view())
+     continue
+   }
+   if(v.support?.key==='convoys' && v.to_act==='cw'){
+     const row=g.reaches('cw').find(x=>x.lane===6)
+     assert.ok(row && row.guns===null)
+     process.stdout.write(JSON.stringify({axis,row}))
+     break
+   }
+   const {order}=LandOrders.candidates(g,v)[0]
+   assert.ok(JSON.parse(g.apply(v.to_act,JSON.stringify(order))).ok)
+   v=JSON.parse(g.view())
+ }
+}finally{g.free()}
+"""],cwd=ROOT))
+    page=browser.new_page(offline=True,viewport=dict(width=1440,height=900))
+    page.set_default_timeout(45000)
+    page.on('pageerror',lambda error: errors.append(str(error)))
+    page.goto((ROOT/'Sandfront-3D.html').as_uri())
+    def open_axis():
+        page.get_by_label('Load a save').set_input_files(
+            dict(name='convoy-range.json',mimeType='application/json',buffer=position['axis'].encode()))
+    test=page.get_by_test_id
+    panel=test('lane-reach')
+    pick=panel.locator('[data-lane="6"]')
+    open_axis()
+    expect(test('to-act')).to_contain_text('Axis')
+    pick.click()
+    expect(test('lane-marks')).to_have_count(1)
+    finish=test('support-end')
+    if not finish.count():
+        finish=test('staff-pick')
+        expect(finish).to_contain_text('End naval convoys')
+    finish.click()
+    expect(test('to-act')).to_contain_text('Commonwealth')
+    expect(test('lane-marks')).to_have_count(0)
+    expect(pick).to_have_attribute('aria-pressed','false')
+    saved=lambda: page.evaluate("localStorage.getItem('cna:autosave')")
+    before=saved()
+    assert before
+    pick.click()
+    expect(pick).to_have_attribute('aria-pressed','true')
+    expect(panel).not_to_contain_text('AA points')
+    for field,figure in position['row']['figures']:
+        expect(test('lane-marks').locator(f'[data-rally="{field}"] text')).to_have_text(f'+{figure}')
+    expect(pick).to_contain_text('1 base in range')
+    marked=test('lane-strip').locator('[aria-current="true"]')
+    expect(marked).to_have_attribute('data-lane','6')
+    best=panel.locator('[data-base]').first
+    expect(best).to_have_attribute('data-base','E3614')
+    expect(best.locator('summary')).to_contain_text('Search · Strike')
+    selected=panel.locator('[data-base="D3516"]')
+    expect(selected.locator('summary')).to_contain_text('Out of range')
+    selected.locator('summary').click()
+    expect(selected).to_contain_text('69 to Derna + 38 = 107 hexes')
+    expect(selected).to_contain_text('Search 75, out of range')
+    panel.evaluate("el=>el.scrollIntoView({block:'center'})")
+    if OUT:
+        page.wait_for_timeout(450)
+        page.screenshot(path=OUT/'convoy-range-1440.png')
+    pick.click()
+    expect(test('lane-marks')).to_have_count(0)
+    expect(marked).to_have_count(0)
+    assert saved()==before
+    pick.click()
+    expect(test('lane-marks')).to_have_count(1)
+    open_axis()
+    expect(test('to-act')).to_contain_text('Axis')
+    expect(test('lane-marks')).to_have_count(0)
+    expect(pick).to_have_attribute('aria-pressed','false')
+    page.close()
+    print('PASS convoy range from D3516, acting side and unchanged save',flush=True)
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel='chrome',headless=True,args=ARGS)
     for width,height in [(320,680),(390,844),(1340,800)]:
         for support in (False,True):
             exercise(browser,width,height,support)
     support_sites(browser)
+    convoy_distances(browser)
     browser.close()
 assert not errors, errors

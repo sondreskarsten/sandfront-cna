@@ -569,6 +569,8 @@
       return p ? label(p).long : unknownName(id);
     };
     if (engine !== e) return false;
+    // The inspected route belongs to one commander's convoy window.
+    if (next.to_act !== before.to_act || next.support?.key !== 'convoys') lane = null;
     view = next;
     // Online, the stream logs every order, this seat's own included.
     if (!(e instanceof NetworkEngine)) {
@@ -866,6 +868,7 @@
     version++;busy=false;problem='';message='';advice=null;
     engine = e;
     view = first;
+    lane = null;
     hex = null;
     picked = null;
     workItem = null;
@@ -1092,7 +1095,7 @@
           {/snippet}
         </Map>
         {#if visibleLanes && boardWidth>=820}
-          <LaneStrip lanes={visibleLanes}/>
+          <LaneStrip lanes={visibleLanes} inspected={laneShown?.lane}/>
         {/if}
       </main>
       <aside class="side" inert={planning} class:combined={!!view.combined}>
@@ -1175,7 +1178,7 @@
             </section>
           {/if}
           {#if visibleLanes && boardWidth<820}
-            <LaneStrip lanes={visibleLanes} docked/>
+            <LaneStrip lanes={visibleLanes} inspected={laneShown?.lane} docked/>
           {/if}
           {#if view.support}
             <div inert={deploying||busy||(automatic&&!paused)}>
@@ -1186,7 +1189,7 @@
             </div>
           {/if}
           {#if distances.length}
-            <LaneReach lanes={distances} {hex} bind:lane/>
+            <LaneReach lanes={distances} hex={panelHex} bind:lane/>
           {/if}
           {#if view.raids?.length&&(!automatic||paused)}
             <section class="sf-dispatch" data-testid="raids">

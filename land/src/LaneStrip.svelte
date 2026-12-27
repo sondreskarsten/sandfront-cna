@@ -2,7 +2,7 @@
   // The convoy lanes (56.1): a lane is a number and two ports, not a place on
   // the map, so it is a row docked on the board and never a mark at sea.
   import type { LaneRow } from "./types";
-  let { lanes, docked=false }: { lanes: LaneRow[]; docked?: boolean } = $props();
+  let { lanes, docked=false, inspected }: { lanes: LaneRow[]; docked?: boolean; inspected?: number } = $props();
   const words = (r: LaneRow) => [
     ...(r.sailing ?? []).map((s) => `sailing, stage ${s}`),
     ...(r.planned ?? []).map((p) => `planned for game-turn ${p.turn}, stage ${p.stage}`),
@@ -17,7 +17,7 @@
   <ul>
     {#each lanes as r (r.lane)}
       {@const state = words(r)}
-      <li data-lane={r.lane} class:quiet={!state.length}>
+      <li data-lane={r.lane} class:quiet={!state.length && r.lane!==inspected} aria-current={r.lane===inspected ? "true" : undefined}>
         <b>{r.lane}</b>
         <span class="ends">{r.origin} to {r.port}</span>
         <span class="state">{state.length ? state.join(" · ") : r.planned ? "no convoy" : "not searched"}</span>
@@ -43,4 +43,6 @@
   li { display: grid; grid-template-columns: 1.4em minmax(9em, auto) 1fr; gap: 6px; padding: 2px 0; border-top: 1px solid #c8b4ff33; }
   li.quiet { opacity: .6; }
   .state { color: #e4d9ff; }
+  li[aria-current] { background:#e4d9ff; color:#211b32; font-weight:bold; }
+  li[aria-current] .state { color:inherit; }
 </style>
