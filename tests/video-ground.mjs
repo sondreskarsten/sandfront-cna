@@ -390,6 +390,7 @@ function resolveLosses(t,base,supplied){
   assert.deepEqual(sort(retreat.pieces),sort(cw))
   assert.equal(retreat.hexes,1)
   roundTrip(g)
+  standAndPay(t,g.save())
   const moved=issue(g,'cw',{retreat:{path:['C3825']}})
   assert.equal(moved.find(e=>e.moved).moved.cost,1)
   assert.ok(moved.some(e=>e.campaign?.includes('31 fuel at C3824')))
@@ -870,6 +871,8 @@ test('5:08:09 | a withdrawal via C3925 pays four movement CP plus two contact CP
   const r=issue(g,'cw',{'retreat-before-assault':{pieces:cw,path:route.path}})
   assert.deepEqual(r.map(x=>x.moved).filter(Boolean).map(x=>x.cost),[2,2])
   assert.ok(r.some(x=>x.campaign?.includes('32 fuel for 4 movement CP')))
+  assert.deepEqual(JSON.parse(g.save()).rng,{seed:9,draws:6})
+  assert.ok(!r.some(x=>x['die-rolled']))
   assert.deepEqual(r.find(x=>x['broke-down'])['broke-down'],
     {percent:33,piece:cw[5],points:3,reading:65,weapon:'A9'})
   const after=g.state.logistics.cw
@@ -951,3 +954,60 @@ function pursue(t,original){
   assert.equal(g.state.logistics.axis.trucks.find(x=>x.id==='T7').cargo.ammo,47)
   roundTrip(g)
 }
+
+// 6:15:53. This alternative starts AFTER the original 34/42 rolls,
+// selected casualties and extra forward-gun losses, before the retreat.
+function standAndPay(t,save){
+  const g=reopen(t,save)
+  const {raw,read,hexes}=view(g).pending['forced-retreat']
+  assert.deepEqual([raw,read,hexes],[45,5,1])
+  const due=Math.floor(raw*(read+10*hexes)/100)-Math.floor(raw*read/100)
+  assert.equal(due,4)
+  const tankBefore=view(g).pieces[cw[5]].toe
+  assert.equal(tankBefore,7)
+  const fuel=g.state.logistics.cw.units[cw[5]].fuel
+  assert.deepEqual(issue(g,'cw','pass'),[{'losses-due':{points:due,side:'cw'}}])
+  const ask=view(g).pending.losses.ask
+  assert.equal(ask.needed,due)
+  assert.equal(ask.options.find(x=>x.piece===cw[5]).rate,3)
+  roundTrip(g)
+  const paid=issue(g,'cw','pass')
+  const buy=paid.find(x=>x['retreat-bought-out'])['retreat-bought-out']
+  assert.deepEqual([sort(buy.pieces),buy.short],[sort(cw),1])
+  assert.deepEqual(paid.find(x=>x['tanks-destroyed'])['tanks-destroyed'],
+    {hex:'C3824',piece:cw[5],points:2,weapon:'A9'})
+  const v=view(g)
+  assert.equal(v.pieces[cw[5]].toe,tankBefore-2)
+  assert.ok(cw.every(id=>v.pieces[id].location.hex==='C3824'&&v.pieces[id].cp_spent===3))
+  assert.equal(g.state.logistics.cw.units[cw[5]].fuel,fuel)
+  roundTrip(g)
+}
+
+test('6:15:45 | under §15.74 an engagement roll loses effect when the defender must retreat',t=>{
+  const setup=JSON.parse(attack(t).save())
+  const s=antiArmour(t,salvo(t,setup,true))
+  s.sandfront.logistics.cw.dumps.C3824=stock(48)
+  // Controlled counterfactual, not the continuous seed-9 sequence.
+  // Align to 46/33 for morale, 65/24 for combat. Default losses here.
+  s.rng.draws=0
+  const g=reopen(t,JSON.stringify(s))
+  let result=issue(g,'axis',{assault:{target:'C3824'}})
+  for(let i=0;i<5&&view(g).pending?.losses;i++)result=issue(g,view(g).to_act,'pass')
+  assert.deepEqual(result.filter(x=>x['die-rolled']).map(x=>x['die-rolled'].value),[46,33,65,24])
+  const a=result.find(x=>x.assault).assault
+  assert.deepEqual([a.attacker_raw,a.defender_raw,a.column,a.attacker.engaged,a.defender.retreat],
+    [38,33,'+2',true,1])
+  assert.ok(!result.some(x=>x.engaged))
+  const v=view(g)
+  assert.ok(all.every(id=>!v.pieces[id].engaged))
+  const r=v.pending['forced-retreat']
+  assert.deepEqual([sort(r.pieces),r.hexes,r.read],[sort(cw),1,10])
+  roundTrip(g)
+  const moved=issue(g,'cw',{retreat:{path:['C3825']}})
+  assert.equal(moved.find(x=>x.moved).moved.cost,1)
+  assert.ok(!moved.some(x=>x['contact-broken']))
+  assert.ok(moved.some(x=>x.campaign?.includes('27 fuel at C3824')))
+  const p=view(g).pieces
+  assert.ok(cw.every(id=>p[id].location.hex==='C3825'&&p[id].cp_spent===4&&!p[id].engaged))
+  roundTrip(g)
+})
