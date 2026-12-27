@@ -138,26 +138,38 @@ export function mapOrders(board,svg,refresh){
   // An alternative is a transient overlay, separate from the pinned
   // selection. No call to locate, preview or issue on hover or focus.
   const trace=document.createElementNS(ns,'g')
+  const traceHint=q('[data-trace-hint]')
+  let tracing=null
   trace.dataset.testid='sf3-route-trace'
   const line=document.createElementNS(ns,'polyline'),end=document.createElementNS(ns,'polygon')
   trace.append(line,end)
-  function traceRoute(option){
+  function clearTrace(){
     trace.remove()
+    if(tracing)delete tracing.dataset.tracing
+    tracing=null
+    traceHint.textContent='Hover or focus to trace'
+  }
+  function traceRoute(option,button){
+    if(tracing===button)return
+    clearTrace()
     if(!active||sending||routes.hidden||!comparison.includes(option)||draft?.row===option)return
+    tracing=button
+    button.dataset.tracing=''
+    traceHint.textContent='Tracing '+option.id
     trace.dataset.site=option.id
     line.setAttribute('points',[offer.move.from,...option.route.path].map(h=>centre(h).join(',')).join(' '))
     end.setAttribute('points',polygonPoints(option.id))
     marks.append(trace)
   }
   function expandRoutes(open){
-    trace.remove()
+    clearTrace()
     routes.hidden=!open
-    q('[data-trace-hint]').hidden=!open
+    traceHint.hidden=!open
     toggle.setAttribute('aria-expanded',String(open))
     toggle.textContent=open?'Hide routes':'Compare routes'
   }
   function showRoutes(row,previous){
-    trace.remove()
+    clearTrace()
     if(!row||rows.length<2){
       toggle.hidden=true
       expandRoutes(false)
@@ -185,8 +197,10 @@ export function mapOrders(board,svg,refresh){
           button.append(cell)
         }
         button.classList.toggle('warning',!!caution(r))
-        button.onpointerenter=button.onfocus=()=>traceRoute(option)
-        button.onpointerleave=button.onblur=()=>trace.remove()
+        // Opening the panel can put a row under a stationary pointer.
+        // Only trace after the user actually moves to it or tabs to it.
+        button.onpointermove=button.onfocus=()=>traceRoute(option,button)
+        button.onpointerleave=button.onblur=()=>{if(tracing===button)clearTrace()}
         button.onclick=()=>{
           if(!sending&&!routes.hidden&&comparison.includes(option)&&draft?.row!==option)choose(option,true)
         }
@@ -522,7 +536,7 @@ export function mapOrders(board,svg,refresh){
   }
   confirm.onclick=async()=>{
     if(!draft||sending||confirm.disabled)return
-    trace.remove()
+    clearTrace()
     const ticket=draft
     sending=siteSelect.disabled=confirm.disabled=cancel.disabled=select.disabled=all.disabled=true
     confirm.textContent='Sending…'

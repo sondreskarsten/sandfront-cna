@@ -246,7 +246,7 @@
   #app #sf3-routes>div{font-size:13px;color:#c6dfeb;padding-block:0}
   #app #sf3-routes span:first-child{text-align:left}
   #app #sf3-draft #sf3-routes button{margin-top:4px;background:#132f40;border-color:#496b7a}
-  #app #sf3-draft #sf3-routes button:is(:hover,:focus-visible){border-color:#a5f5ec}
+  #app #sf3-draft #sf3-routes button[data-tracing]{border:1px dashed #a5f5ec;color:#a5f5ec}
   #app #sf3-draft #sf3-routes button[aria-pressed=true]{background:#153f45;border-color:#78ddc9;color:#c5fff4}
   #app #sf3-routes button span:first-child::before{
     content:'';display:inline-block;border:1px solid #91afbc;width:9px;height:9px;border-radius:50%;margin-right:6px

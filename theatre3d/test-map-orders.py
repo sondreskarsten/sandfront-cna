@@ -161,11 +161,14 @@ def exercise(browser, width, height, support):
             ['C4121','3','1','2','clear · May stop early']
         ], data
         expect(routes.locator('[aria-pressed=true]')).to_have_attribute('data-route',target)
+        trace = test('sf3-route-trace')
+        expect(trace).to_have_count(0)
         snap('compare')
         pinned = test('hover-path').get_attribute('points')
-        trace = test('sf3-route-trace')
+        expect(trace).to_have_count(0)
         routes.locator('[data-route="C4121"]').hover()
         expect(trace).to_have_attribute('data-site','C4121')
+        expect(draft.locator('[data-trace-hint]')).to_have_text('Tracing C4121')
         via = trace.locator('polyline').get_attribute('points')
         assert len(via.split()) == 3 and via.startswith(pinned+' '), (via,pinned)
         expect(test('sf3-choice')).to_have_value(target)
@@ -177,6 +180,7 @@ def exercise(browser, width, height, support):
         expect(trace).to_have_count(0)
         routes.locator('[data-route="C3920"]').focus()
         expect(trace).to_have_attribute('data-site','C3920')
+        expect(draft.locator('[data-trace-hint]')).to_have_text('Tracing C3920')
         across = trace.locator('polyline').get_attribute('points')
         assert len(across.split()) == 2 and across != pinned
         expect(test('sf3-choice')).to_have_value(target)
