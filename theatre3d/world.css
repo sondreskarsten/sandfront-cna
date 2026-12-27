@@ -224,7 +224,8 @@
 /* Compare the routes in the current offer. Compact boards keep the
    single quick switch so the confirm button still fits on screen. */
 @media(max-width:800px),(max-height:550px){
-  #app .sf3-orders [data-testid=sf3-routes],#app #sf3-routes{display:none}
+  #app .sf3-orders [data-testid=sf3-routes],#app #sf3-routes,
+  #app .sf3-orders [data-trace-hint],.sf3-orders-marks [data-testid=sf3-route-trace]{display:none}
 }
 @media(min-width:801px) and (min-height:551px){
   #app #sf3-draft [data-actions]:has([data-testid=sf3-routes]:not([hidden])){
@@ -232,17 +233,21 @@
   }
   #app #sf3-draft [data-actions]:has([data-testid=sf3-routes]:not([hidden])) :is(button,footer){margin-top:0}
   #app #sf3-draft [data-testid=sf3-routes]{padding:4px 8px}
-  #app #sf3-draft [data-testid=sf3-compare][hidden]+button,
+  #app #sf3-draft [data-testid=sf3-compare]:has(~[aria-expanded=true]){display:none}
+  #app #sf3-draft [data-trace-hint]{align-self:center;color:#a5f5ec}
+  #app #sf3-draft [data-trace-hint]::before{content:'';display:inline-block;width:20px;border-top:2px dashed;margin:0 6px 4px 0}
+  #app #sf3-draft [data-testid=sf3-compare][hidden]~button[aria-expanded=false],
   #app #sf3-draft [data-actions] footer,#app #sf3-routes{grid-column:1/-1}
   #app #sf3-routes{font-variant-numeric:tabular-nums}
   #app #sf3-routes>div,#app #sf3-routes>button{
     display:grid;grid-template-columns:minmax(0,1fr) 38px 42px 46px;align-items:center;
-    width:100%;box-sizing:border-box;text-align:right;padding:4px 8px;border:1px solid transparent
+    width:100%;box-sizing:border-box;text-align:center;padding:4px 8px;border:1px solid transparent
   }
-  #app #sf3-routes>div{font-size:12px;color:#c6dfeb;padding-block:0}
+  #app #sf3-routes>div{font-size:13px;color:#c6dfeb;padding-block:0}
   #app #sf3-routes span:first-child{text-align:left}
-  #app #sf3-routes button{margin-top:3px;background:#132f40;border-color:#496b7a}
-  #app #sf3-routes button[aria-pressed=true]{background:#153f45;border-color:#78ddc9;color:#c5fff4}
+  #app #sf3-draft #sf3-routes button{margin-top:4px;background:#132f40;border-color:#496b7a}
+  #app #sf3-draft #sf3-routes button:is(:hover,:focus-visible){border-color:#a5f5ec}
+  #app #sf3-draft #sf3-routes button[aria-pressed=true]{background:#153f45;border-color:#78ddc9;color:#c5fff4}
   #app #sf3-routes button span:first-child::before{
     content:'';display:inline-block;border:1px solid #91afbc;width:9px;height:9px;border-radius:50%;margin-right:6px
   }
@@ -253,4 +258,8 @@
     grid-column:1/-1;text-align:left;padding-left:17px;color:#bbdedf;font-size:13px;font-weight:500
   }
   #app #sf3-routes button.warning span:last-child{color:#ffd082}
+  .sf3-orders-marks [data-testid=sf3-route-trace] :is(polyline,polygon){
+    stroke:#9dfff3;stroke-width:2.3;stroke-dasharray:4 2;stroke-linejoin:round;fill:none;
+    filter:drop-shadow(0 0 1px #082631) drop-shadow(0 0 .8px #082631)
+  }
 }

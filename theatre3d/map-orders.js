@@ -1,5 +1,5 @@
 import {delivery,supplySites,describeSite,fillSites,optionLabel,showEnds,reliefOrders} from './supply-orders.js'
-import {polygonPoints} from '../land/src/geom.ts'
+import {centre,polygonPoints} from '../land/src/geom.ts'
 import {facts} from './hex-facts.js'
 import {fuelCost,caution,compareRoutes,routeWarnings} from './route-comparison.js'
 import places from '../vendor/cna/data/map/places.json'
@@ -73,6 +73,7 @@ export function mapOrders(board,svg,refresh){
       <div data-ends hidden></div>
       <div data-actions>
         <button type="button" data-testid="sf3-compare" hidden></button>
+        <span data-trace-hint hidden>Hover or focus to trace</span>
         <button type="button" data-testid="sf3-routes" aria-expanded="false" aria-controls="sf3-routes" hidden>Compare routes</button>
         <div id="sf3-routes" role="group" aria-label="Preview a destination" hidden>
           <div aria-hidden="true"><span>Destination</span><span>CP</span><span>Fuel</span><span>Steps</span></div>
@@ -134,12 +135,29 @@ export function mapOrders(board,svg,refresh){
   let alternate=null,low=null
   let rows=[],bySite=new Map(),draft=null,active=false,sending=false
   let comparison=[]
+  // An alternative is a transient overlay, separate from the pinned
+  // selection. No call to locate, preview or issue on hover or focus.
+  const trace=document.createElementNS(ns,'g')
+  trace.dataset.testid='sf3-route-trace'
+  const line=document.createElementNS(ns,'polyline'),end=document.createElementNS(ns,'polygon')
+  trace.append(line,end)
+  function traceRoute(option){
+    trace.remove()
+    if(!active||sending||routes.hidden||!comparison.includes(option)||draft?.row===option)return
+    trace.dataset.site=option.id
+    line.setAttribute('points',[offer.move.from,...option.route.path].map(h=>centre(h).join(',')).join(' '))
+    end.setAttribute('points',polygonPoints(option.id))
+    marks.append(trace)
+  }
   function expandRoutes(open){
+    trace.remove()
     routes.hidden=!open
+    q('[data-trace-hint]').hidden=!open
     toggle.setAttribute('aria-expanded',String(open))
     toggle.textContent=open?'Hide routes':'Compare routes'
   }
   function showRoutes(row,previous){
+    trace.remove()
     if(!row||rows.length<2){
       toggle.hidden=true
       expandRoutes(false)
@@ -167,7 +185,11 @@ export function mapOrders(board,svg,refresh){
           button.append(cell)
         }
         button.classList.toggle('warning',!!caution(r))
-        button.onclick=()=>{if(!sending&&draft?.row!==option)choose(option,true)}
+        button.onpointerenter=button.onfocus=()=>traceRoute(option)
+        button.onpointerleave=button.onblur=()=>trace.remove()
+        button.onclick=()=>{
+          if(!sending&&!routes.hidden&&comparison.includes(option)&&draft?.row!==option)choose(option,true)
+        }
         routes.append(button)
       }
     }
@@ -500,6 +522,7 @@ export function mapOrders(board,svg,refresh){
   }
   confirm.onclick=async()=>{
     if(!draft||sending||confirm.disabled)return
+    trace.remove()
     const ticket=draft
     sending=siteSelect.disabled=confirm.disabled=cancel.disabled=select.disabled=all.disabled=true
     confirm.textContent='Sending…'
