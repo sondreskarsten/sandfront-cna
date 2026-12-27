@@ -208,6 +208,16 @@ test('SGSU servicing, aircraft fuel consumption and bomb ammunition are separate
   finish(c,'axis');finish(c,'cw')
   assert.deepEqual(bin,{fuel:89,ammo:91,stores:97,water:98})
 })
+test('§54.12 a dummy dump is a target like any other until it is bombed',()=>{
+  const c=game(1,undefined,6)
+  inventory(c)
+  c.logistics.cw.dummies=['C3920']
+  air.begin(c)
+  flight(c,'C3920','dump')
+  finish(c,'axis');finish(c,'cw')
+  assert.deepEqual(c.logistics.cw.dummies,[])
+  assert.ok(c.logs.some(x=>x.includes('dummy dump revealed')),c.logs.join('\n'))
+})
 test('Airdropped stores are immediately available. A fuel airlift waits for distribution.',()=>{
   for(const kind of ['drop-stores','carry-fuel']){
     const c=game()

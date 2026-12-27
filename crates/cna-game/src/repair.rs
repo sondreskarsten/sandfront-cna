@@ -18,28 +18,33 @@ use cna_data::oa::{Nation, ToeEntry, UnitId};
 use cna_data::scenario::Side;
 use cna_rules::movement::Weather;
 
-/// The vehicles one roll covers (22.14): all of the Commonwealth's, but
-/// the Axis repairs German and Italian ones separately.
+/// The vehicles one roll covers (22.14): the Axis repairs German and
+/// Italian ones separately, and both sides captured ones apart.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Lot {
     All,
+    Own,
     German,
     Italian,
+    Captured,
 }
 
 impl Lot {
     pub(crate) fn of(side: Side) -> &'static [Lot] {
         match side {
-            Side::Cw => &[Lot::All],
-            Side::Axis => &[Lot::German, Lot::Italian],
+            Side::Cw => &[Lot::Own, Lot::Captured],
+            Side::Axis => &[Lot::German, Lot::Italian, Lot::Captured],
         }
     }
 
     pub(crate) fn holds(self, wreck: &crate::breakdown::Wreck) -> bool {
+        let captured = wreck.nation.is_some_and(|n| crate::captured::side_of(n) != wreck.side);
         match self {
             Lot::All => true,
-            Lot::German => wreck.nation == Some(Nation::De),
-            Lot::Italian => wreck.nation != Some(Nation::De),
+            Lot::Own => !captured,
+            Lot::German => wreck.nation == Some(Nation::De) && !captured,
+            Lot::Italian => wreck.nation != Some(Nation::De) && !captured,
+            Lot::Captured => captured,
         }
     }
 }
@@ -611,6 +616,58 @@ mod tests {
             "the first unit untouched"
         );
         assert_eq!(held_for(&state, &hex, &first), 4);
+    }
+
+    #[test]
+    fn captured_trucks_are_repaired_on_a_roll_of_their_own_22_14() {
+        let data = Data::load("grazianis-offensive").unwrap();
+        let mut modules = Modules::ALL;
+        modules.abstract_supply = false;
+        let (state, hex) = at_repair(&data, modules);
+        let wreck = |side, nation, points| Wreck {
+            side,
+            nation: Some(nation),
+            weapon: "truck".into(),
+            points,
+            this_stage: 0,
+            towed: 0,
+            unit: None,
+        };
+        let mut axis = state.clone();
+        axis.broken_down.insert(
+            hex.clone(),
+            vec![
+                wreck(Side::Axis, Nation::It, 3),
+                wreck(Side::Axis, Nation::Cw, 4),
+            ],
+        );
+        let order = Order::Repair {
+            hex: hex.clone(),
+            weapon: "truck".into(),
+            fuel_from: None,
+            unit: None,
+        };
+        let events = axis.apply(&data, Side::Axis, order).unwrap();
+        let tried: Vec<u32> = events
+            .iter()
+            .filter_map(|e| match e {
+                Event::FieldRepaired { attempted, .. } => Some(*attempted),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(tried, [3, 4]);
+        let lots = |side, nation| {
+            Lot::of(side)
+                .iter()
+                .filter(|l| l.holds(&wreck(side, nation, 1)))
+                .copied()
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(lots(Side::Cw, Nation::Cw), [Lot::Own]);
+        assert_eq!(lots(Side::Cw, Nation::De), [Lot::Captured]);
+        assert_eq!(lots(Side::Cw, Nation::It), [Lot::Captured]);
+        assert_eq!(lots(Side::Axis, Nation::De), [Lot::German]);
+        assert_eq!(lots(Side::Axis, Nation::It), [Lot::Italian]);
     }
 
     #[test]

@@ -280,6 +280,34 @@ test('§§34.82, 35.12 ground support units are counters that follow their plane
   })
   restored(g)
 })
+test('§35.22 planes bring a squadron in their hex back above half its ready planes, or leave one without a ground support unit',t=>{
+  const g=setup(t),onMap=h=>/^[A-E]\d{4}$/.test(h)
+  const wing=structuredClone(g.state.air),q=wing.axis.squadrons.filter(q=>q.crew&&onMap(q.base)&&q.nation==='it')
+  const pair=q.flatMap(a=>q.filter(b=>b!==a&&b.base===a.base).map(b=>[a,b]))[0]
+  assert.ok(pair)
+  const [from,to]=pair,id='crew.planes.'+from.id+'.'+to.id
+  const held={ready:0,flying:0,fuelled:0,armed:0,fuelDebt:[],armDebt:0,pilots:[]}
+  Object.assign(from,held,{qty:9,ready:6,fuelled:6,armed:5})
+  Object.assign(to,held,{qty:4,model:from.model})
+  const ctx=()=>g.ctx({side:'axis',phase:'logistics',turn:3,stage:1,air:wing})
+  const offers=()=>SandLogistics.options(ctx()).filter(c=>c.id===id).map(c=>c.title)
+  assert.deepEqual(offers(),[from.id+' · 1 plane to '+to.id])
+  to.qty=5
+  assert.deepEqual(offers(),[])
+  to.qty=2
+  assert.deepEqual(offers(),[from.id+' · 3 planes to '+to.id])
+  const c=ctx()
+  SandLogistics.act(c,id)
+  const after=s=>c.air.axis.squadrons.find(q=>q.id===s.id)
+  assert.deepEqual([after(from),after(to)].map(q=>[q.qty,q.ready,q.fuelled,q.armed]),[[6,3,3,2],[5,3,3,3]])
+  Object.assign(to,{qty:8});Object.assign(from,{qty:9})
+  const crew=from.crew
+  delete from.crew
+  wing.axis.squadrons=wing.axis.squadrons.map(q=>q.id===from.id?from:q.id===to.id?to:q)
+  assert.deepEqual(offers(),[from.id+' · 4 planes to '+to.id])
+  from.crew=crew;to.qty=2;to.base='Tripoli'
+  assert.deepEqual(offers(),[])
+})
 test('§15.83 supplies and air support of an assault are settled once when its losses are held for their owner',t=>{
   for(const seed of [7n,8n]){
     const g=setup(t,'grazianis-offensive',seed)

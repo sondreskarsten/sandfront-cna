@@ -1177,6 +1177,10 @@ impl<'a> Run<'a> {
                     }
                     self.emit(format!("{task}{} TOE lost", num(losses)));
                 }
+                "dump" if self.has_logistics() && self.ledger.army(enemy).dummies.iter().any(|x| x == h) => {
+                    self.ledger.army_mut(enemy).dummies.retain(|x| x != h);
+                    self.emit(format!("{task}dummy dump revealed (§54.12)"));
+                }
                 "dump" if self.has_logistics() => {
                     let lost = self.damage(enemy, h, hits, f64::ceil)?;
                     if !strafe {

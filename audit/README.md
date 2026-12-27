@@ -94,7 +94,7 @@ Replacement points in a hex count against its stacking limit, five to a battalio
 
 The review did not name four more faults. They were found by reading the printed cases that no source file cites by number. A side whose roll on the morale table reads surrender now surrenders (§17.25, §17.26). Adjusted morale stays between -3 and +3 (§17.23). Defenders with parenthesized ratings alone are captured when three times their points attack and they lose 20% (§15.18). A probe by recce units alone loses 10 percentage points less (§15.95).
 
-[Dispositions](dispositions.csv) says for every Conflict and Missing row whether it is open, fixed, not a fault of the program, or outside the printed rules. An open row says why the printed page does not settle it. `check-dispositions.mjs` fails when a row has none, or an open row no such reason.
+[Dispositions](dispositions.csv) says for every row that is not a Match whether it is open, fixed, not a fault of the program, outside the printed rules, or not built. An open row says why the printed page does not settle it. `check-dispositions.mjs` fails when a row has none, or an open row no such reason.
 
 [Limits](limits.csv) lists every sentence of the guides that says something is left out or chosen by the program, with its kind: a choice the player would have, an optional case, or an open rule. [Computer orders](computer-orders.csv) lists the orders of the engine that the computer player never gives. `check-limits.mjs` fails when either list and the program differ.
 

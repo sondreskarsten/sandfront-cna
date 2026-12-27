@@ -75,3 +75,5 @@ node audit/2026-12-26-play/replay.mjs check audit/2026-12-26-play/map-settled-fr
 ~~~
 
 A change to a rule or to the map can change the trace on purpose. Record a new one then, and say which rule moved it.
+
+Recorded again the same day: planes may change squadron on the ground (35.22), so the list of choices in the supply distribution phase is longer. Every order, saved game and event in the trace stayed the same.
