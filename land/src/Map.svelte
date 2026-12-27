@@ -176,13 +176,13 @@
     vb = fit(THEATRE_BOUNDS, port);
   }
   /** Centre a hex and, if the view is far out, come in to where the labels show. */
-  export function goTo(hex: string): boolean {
+  export function goTo(hex: string, offset?: { x: number; y: number }): boolean {
     const id = hex.trim().toUpperCase();
     if (!isHex(id)) return false;
     mode="free";
     let next = centreOn(vb, centre(id));
     if (isFar(next, port)) next = zoomAt(next, port, 3 / scale(next, port), port.width / 2, port.height / 2);
-    vb = next;
+    vb = offset ? panBy(next, port, offset.x, offset.y) : next;
     ongoto?.(id);
     return true;
   }

@@ -212,6 +212,18 @@ def inspect(browser, saves):
         expect(draft).to_contain_text('2 CP to break contact · 4 CP moving.')
         expect(draft).to_contain_text('32 for units + 9 for carriers.')
         assert draft.evaluate('el=>el.scrollWidth<=el.clientWidth')
+        # The selected route must fit beside the desktop card or above
+        # the phone card. A visible price alone is insufficient.
+        page.wait_for_timeout(400)
+        occluded = draft.evaluate("""panel=>{
+          const card=panel.getBoundingClientRect()
+          return ['C3824','C3925','C3924'].filter(id=>{
+            const r=document.querySelector('.base .hexes [data-hex='+id+']').getBoundingClientRect()
+            return r.left<0||r.right>innerWidth||r.top<0||r.bottom>innerHeight||
+              (r.bottom>=card.top&&r.right>=card.left&&r.top<=card.bottom&&r.left<=card.right)
+          })
+        }""")
+        assert not occluded,(width,occluded)
         snap('withdrawal-'+str(width))
         test('sf3-cancel').click()
         assert saved() == before

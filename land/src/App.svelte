@@ -636,10 +636,10 @@
     const route = (id: string) => move?.targets.find(r => r.hex === id);
     pickTarget = publish({
       side: sideName(actor), hex, support: v.support, move, supply: supplyReport,
-      locate(h) {
+      locate(h, offset) {
         if (!current()) return;
         locating = true;
-        try { map?.goTo(h); } finally { locating = false; }
+        try { map?.goTo(h, offset); } finally { locating = false; }
       },
       pin(h) { if (current()) pinned = h; },
       async check(id) {
