@@ -341,3 +341,28 @@ test('2:51:49 | 1 CCNN equipment and cargo belong to separate units, trucks and 
   assert.deepEqual(goods(log.dumps.C4218),[1046,1532,1504,204])
   roundTrip(g)
 })
+
+test('0:38:55, 4:49:04 | foot and motorised costs for mountain, city and two clear steps',t=>{
+  // Controlled Land Game placements with the same full supply unit at origin.
+  const start=movement('cw'),depot='supply:cw:1'
+  for(const [from,path,foot,motor] of [
+    ['A0622',['A0623'],[4],[6]],
+    ['E1431',['E1430'],[1],[0.5]],
+    ['A0121',['A0120','A0119'],[2,2],[2,2]]
+  ]){
+    for(const [id,costs,fuel] of [['unit:cw:1-krrc',foot,60],['unit:cw:1-rtr',motor,58]]){
+      const s=structuredClone(start)
+      delete s.pieces[id].attached_to
+      for(const k of [id,depot])s.pieces[k].location={hex:from}
+      assert.deepEqual(s.pieces[depot].load,{ammo:40,fuel:60})
+      const g=reopen(t,JSON.stringify(s))
+      const events=issue(g,'cw',{move:{pieces:[id],path}})
+      assert.deepEqual(events.filter(e=>e.moved).map(e=>e.moved),path.map((to,i)=>({
+        from:i===0?from:path[i-1],to,cost:costs[i],pieces:[id]
+      })))
+      assert.equal(view(g).pieces[id].cp_spent,costs.reduce((a,b)=>a+b,0))
+      assert.deepEqual(JSON.parse(g.save()).pieces[depot].load,{ammo:40,fuel})
+      roundTrip(g)
+    }
+  }
+})
