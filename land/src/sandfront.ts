@@ -1,5 +1,6 @@
 import type { Game } from './pkg/cna_web.js'
-import type { Order, View, Piece } from './types'
+import type { Order, View, Piece, Phase, Segment } from './types'
+import { pendingGuide } from './pending'
 import { glyphFor } from './counters'
 import calendar from '../../vendor/cna/data/tables/calendar.json'
 
@@ -45,20 +46,22 @@ export function plate(p:Piece){
 }
 export function guide(v:View):[string,string,string]{
   if(v.support)return [v.support.title,v.support.hint,v.support.rule]
+  if(v.pending)return pendingGuide(v.pending,v.clock.segment)
   if(v.combined&&v.clock.phase==='truck-convoy')return ['Transport complete','Review deliveries in the log. Pass to continue to the next phase.','53.0']
-  if(v.pending){
-    const key=Object.keys(v.pending)[0]
-    if(key==='set-up')return ['Deploy forces','Choose a unit from the tray and a highlighted hex, or use Auto-deploy for both armies.','59.2']
-    if(key==='sealed')return ['Sealed orders','Submit your allocation. The engine resolves both sides together.','11.0']
-    if(key.includes('react'))return ['Reaction','Choose a responding formation or decline the opportunity.','8.5']
-    return [key.replaceAll('-',' '),'Resolve the pending decision before continuing.','5.2']
-  }
   const c=v.clock
-  const systems:Record<string,[string,string,string]>={
+  const systems:Record<Phase|Segment,[string,string,string]>={
     'initiative-declaration':['Choose the first side','Player A acts before Player B. Choose again at the next operations stage.','7.11'],
+    'weather':['Weather','Check the conditions before planning movement or using supplies.','29.0'],
+    'arrival':['Reinforcements','Review arriving units and replacements for this stage.','20.0'],
     'organisation':['Organise forces','Select a stack to reorganise it. Pass when preparations are complete.','19.0'],
     'reserve-designation':['Designate reserves','Select units to keep in reserve for later movement or pass to continue.','18.0'],
+    'movement-combat':['Movement and combat','Review your formations before moving or committing to combat.','8.0'],
     'movement':['Move formations','Choose a stack and tick its units. Click a highlighted destination or Shift-click a route and press Enter.','8.0'],
+    'breakdown':['Vehicle breakdowns','Check the log for vehicles that broke down during movement.','21.0'],
+    'position-determination':['Gun positions','Review which guns can take forward positions.','12.1'],
+    'retreat-before-assault':['Before the assault','Review the stacks that can pull back before combat.','13.2'],
+    'force-assignment':['Commit forces','Review the units available for anti-armour fire and close assault.','14.12'],
+    'anti-armour':['Anti-armour fire','Review fire against committed armour and check the log for losses.','14.0'],
     'reserve-release':['Release reserves','Release the units you need, then choose whether to continue movement and combat.','18.2'],
     'barrage':['Barrage','Assign artillery fire against enemy positions.','12.0'],
     'close-assault':['Close assault','Resolve assigned assaults and review the field log for losses.','15.0'],
@@ -69,5 +72,5 @@ export function guide(v:View):[string,string,string]{
     'rail':['Rail movement','Select a stack and its destination on the rail network.','8.7']
   }
   const key=c.segment||c.phase
-  return systems[key]||[key.replaceAll('-',' '),'Review the available actions, then pass to continue.','5.2']
+  return systems[key]
 }

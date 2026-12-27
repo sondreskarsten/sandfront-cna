@@ -5,8 +5,8 @@
   import { centre } from "./geom";
   import { mapDetail } from "./map-detail";
   import { baseSvg, hexInfo, isHex, START_BOUNDS, THEATRE_BOUNDS } from "./map";
-  import { centreOn, fit, isFar, panBy, scale, zoomAt, type Port, type ViewBox } from "./viewport";
-  import type { Snippet } from "svelte";
+  import { centreOn, fit, isFar, panBy, resizeAroundCentre, scale, zoomAt, type Port, type ViewBox } from "./viewport";
+  import { untrack, type Snippet } from "svelte";
 
   // `onhex` is a click on a hex (with whether shift was held), which
   // may be an order; `onhover` the hex under the pointer; `ongoto` is
@@ -49,13 +49,23 @@
 
   // A phone should show fewer, legible counters. Keep the whole-theatre
   // view available at a touch, including after a screen rotation.
+  let lastPort: Port | undefined;
   $effect(() => {
-    if (mode !== "free" && port.width > 1 && port.height > 1) {
-      if(mode === "theatre") vb=fit(THEATRE_BOUNDS,port);
-      else {
-        const z = Math.max(1.66,Math.min(3.3,scale(START_BOUNDS,port)));
-        vb=centreOn({x:0,y:0,width:port.width/z,height:port.height/z},centre(front));
+    const { width, height } = port;
+    if (width <= 1 || height <= 1) return;
+    const before = lastPort;
+    lastPort = { width, height };
+    if (mode === "free") {
+      // Closing an order preview can halve the board height. Keep the
+      // player's zoom instead of silently crossing into the regional view.
+      if (before && (before.width !== width || before.height !== height)) {
+        vb = resizeAroundCentre(untrack(() => vb), before, lastPort);
       }
+    } else if (mode === "theatre") {
+      vb = fit(THEATRE_BOUNDS, port);
+    } else {
+      const z = Math.max(1.66,Math.min(3.3,scale(START_BOUNDS,port)));
+      vb=centreOn({x:0,y:0,width:width/z,height:height/z},centre(front));
     }
   });
   $effect(() => {

@@ -1,10 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { LABEL_SCALE, MAX_SCALE, centreOn, fit, isFar, panBy, scale, toMap, zoomAt, type Port, type ViewBox } from "./viewport";
+import { LABEL_SCALE, MAX_SCALE, centreOn, fit, isFar, panBy, resizeAroundCentre, scale, toMap, zoomAt, type Port, type ViewBox } from "./viewport";
 
 const port: Port = { width: 1000, height: 500 };
 const box = { x: 100, y: 200, width: 400, height: 400 };
 
 describe("the viewport", () => {
+  it.each([1.66, 0.8, MAX_SCALE])("keeps the chosen %s scale through phone preview, rotation and return", (z) => {
+    const full = { width: 320, height: 590 };
+    const short = { width: 320, height: 328 };
+    const wide = { width: 844, height: 300 };
+    let vb = centreOn({ x: 0, y: 0, width: full.width / z, height: full.height / z }, [500, 250]);
+    if (z === 1.66) expect(isFar(vb, short)).toBe(true); // original regression
+    for (const [before, after] of [[full, short], [short, wide], [wide, full]] as const) {
+      vb = resizeAroundCentre(vb, before, after);
+      expect(scale(vb, after)).toBeCloseTo(z);
+      expect(isFar(vb, after)).toBe(z < LABEL_SCALE);
+      const [x, y] = toMap(vb, after, after.width / 2, after.height / 2);
+      expect(x).toBeCloseTo(500);
+      expect(y).toBeCloseTo(250);
+    }
+  });
+
   it("fits a box into the port at the port's aspect, centred", () => {
     const vb = fit(box, port);
     expect(vb.height).toBeCloseTo(400);

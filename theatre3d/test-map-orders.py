@@ -41,6 +41,16 @@ def exercise(browser, width, height, support):
         button = test('sf3-'+name)
         (button.tap if phone else button.click)()
 
+    def check_camera(scale):
+        # Wait for the compact preview to collapse and for the two
+        # ResizeObserver consumers (SVG map and 3D board) to settle.
+        if phone:
+            expect(page.locator('.body.sf3-expanded')).to_have_count(0)
+        page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))")
+        expect(test('map')).to_have_attribute('data-scale',scale)
+        expect(page.locator('.sf3-active.sf3-perspective canvas.sf3-surface')).to_be_visible()
+        expect(test('sf3-camera')).to_have_attribute('aria-pressed','true')
+
     test('seed').fill('7')
     if not support:
         test('land-only').click()
@@ -125,6 +135,7 @@ def exercise(browser, width, height, support):
         test('sf3-choice').select_option('C3921')
         expect(test('sf3-compare')).to_be_hidden()
         test('sf3-choice').select_option(target)
+        selected_scale = test('map').get_attribute('data-scale')
     expect(test('sf3-confirm')).to_be_enabled(timeout=20000)
     assert before == saved()
     press('confirm')
@@ -144,6 +155,13 @@ def exercise(browser, width, height, support):
         expect(plan).to_be_hidden()
         check = pending.locator('input[data-hex="C3922"]')
         expect(check).to_be_checked()
+        guide = page.locator('.sf-guide')
+        expect(guide.locator('h2')).to_have_text('Control at C3922')
+        expect(guide).to_contain_text('Clear the box to withhold control')
+        expect(guide.locator('.sf-guide-title button')).to_contain_text('10.16')
+        expect(test('review-decision')).to_have_count(0)
+        expect(test('sf3-answer')).to_be_visible()
+        check_camera(selected_scale)
         snap('zone')
         check.uncheck()
         pending.locator('[data-order="declare-zoc"]').click()
@@ -160,9 +178,22 @@ def exercise(browser, width, height, support):
         expect(test('pending')).to_have_attribute('data-kind','reaction', timeout=30000)
         after=json.loads(saved())
         assert 'reaction' in after['pending']
+        expect(guide.locator('h2')).to_have_text('React to movement')
+        expect(guide.locator('.sf-guide-title button')).to_contain_text('8.5')
+        check_camera(selected_scale)
         expect(test('log')).to_contain_text('fuel')
         expect(plan).to_be_hidden()
     snap('assigned' if support else 'reaction')
+    if width == 320 and not support:
+        # A deliberate change of presentation must survive a resize too.
+        test('terrain-3d').tap()
+        expect(test('terrain-3d')).to_have_attribute('aria-pressed','false')
+        page.set_viewport_size(dict(width=390,height=844))
+        expect(test('map')).to_have_attribute('data-scale',selected_scale)
+        expect(test('terrain-3d')).to_have_attribute('aria-pressed','false')
+        expect(page.locator('.sf3-surface')).to_be_hidden()
+        expect(guide.locator('h2')).to_have_text('React to movement')
+        assert json.loads(saved()) == after
     page.close()
     print('PASS',width,'support assignment' if support else 'move, zone question, fuel and reaction',flush=True)
 

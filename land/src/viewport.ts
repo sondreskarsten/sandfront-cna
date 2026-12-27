@@ -65,6 +65,13 @@ export function centreOn(vb: ViewBox, [x, y]: [number, number]): ViewBox {
   return { ...vb, x: x - vb.width / 2, y: y - vb.height / 2 };
 }
 
+/** Resize a freely positioned view without changing its centre or pixels per map unit. */
+export function resizeAroundCentre(vb: ViewBox, before: Port, after: Port): ViewBox {
+  const s = scale(vb, before);
+  return centreOn({ x: 0, y: 0, width: after.width / s, height: after.height / s },
+    [vb.x + vb.width / 2, vb.y + vb.height / 2]);
+}
+
 /** Too far out for labels and settlements to be readable. */
 export function isFar(vb: ViewBox, port: Port): boolean {
   return scale(vb, port) < LABEL_SCALE;
