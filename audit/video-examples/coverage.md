@@ -7,10 +7,10 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
 | Native scenario | 26 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 274 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Controlled | 278 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
 | Table or calculation | 40 | Executable arithmetic or data checks. No full order sequence for this claim. |
-| Partial | 97 | Part of the example has executable evidence. The last column identifies outstanding scope. |
-| Open | 16 | No linked executable check yet. |
+| Partial | 96 | Part of the example has executable evidence. The last column identifies outstanding scope. |
+| Open | 13 | No linked executable check yet. |
 
 Follow the file link and count top-level tests in source order, starting at one. For air-combat, 6 designates the paired Peterhead runs declared in a loop. Run the linked JavaScript file with `node` from the repository root.
 
@@ -117,7 +117,7 @@ Air controls in `air/probes.rs`
 | --- | --- | --- | --- |
 | [2:00:26](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7226s) | Controlled | [supply 4](../../tests/video-supply.mjs), [sea 3](../../tests/rules-parity-sea.mjs) | All eight search aircraft survive. In the same operation one patrol and five strike aircraft are lost. |
 | [2:00:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7250s) | Controlled | [supply 4](../../tests/video-supply.mjs) | Four aircraft require 32 or below. 41 misses, 32 finds, 33 misses. |
-| [2:01:34](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7294s) | Partial | [supply 4](../../tests/video-supply.mjs), [sea 4](../../tests/rules-parity-sea.mjs) | Different cargoes in the same size band give identical CW views before sighting, afterwards and on reload. R permits another size report. |
+| [2:01:34](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7294s) | Controlled | [supply 4](../../tests/video-supply.mjs), [sea 4](../../tests/rules-parity-sea.mjs) | At 4,000 tons the owner can use the default small report or choose medium. Hidden cargo remains private through reload. |
 | [2:01:54](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7314s) | Controlled | [supply 4](../../tests/video-supply.mjs), [sea 5](../../tests/rules-parity-sea.mjs) | After sighting, suppressors silence one of two AA points and avoid flak. The same squad as escort faces both guns. |
 | [2:03:18](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7398s) | Controlled | [supply 1](../../tests/video-supply.mjs) | Four stores per TOE, half rations at two, missed weeks add attrition at 2%, 4% and 6%, followed by replenishment. |
 | [2:05:24](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7524s) | Controlled | [supply 2](../../tests/video-supply.mjs) | At 100 points, weekly then heat losses leave 87 or 90. Separate rounding differs from adding nominal percentages. |
@@ -337,9 +337,9 @@ Air controls in `air/probes.rs`
 | [4:53:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17627s) | Controlled | [ground 2](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Corrected 15 medium hold 60, or 52 if towing. 64 fails. Twenty light carry the other resources. |
 | [4:54:23](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17663s) | Controlled | [ground 6](../../tests/video-ground.mjs) | British infantry mounted before combat. |
 | [4:54:30](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17670s) | Controlled | [ground 6](../../tests/video-ground.mjs), [ground 7](../../tests/video-ground.mjs), [ground 9](../../tests/video-ground.mjs) | Two movement CP leave 13 of 15. Five for combat leave eight. A separate holding barrage control repeats movement. |
-| [4:55:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17728s) | Open | — | Wadi cost versus salt marsh, edge and weather. |
+| [4:55:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17728s) | Controlled | [terrain 1](../../tests/video-terrain.mjs), [terrain 2](../../tests/video-terrain.mjs) | 10 is the weather footnote. C0822–C0821 costs infantry three CP, tanks six. Road, track, rainstorm and salt marsh tested separately. |
 | [4:56:02](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17762s) | Partial | [ground 1](../../tests/video-ground.mjs) | Slope and escarpment identified. High-ground combat effects remain. |
-| [4:56:38](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17798s) | Open | — | Two successive assaults without excess cost. |
+| [4:56:38](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17798s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Controlled pursuit C3823–C3824 after the first assault. All six infantry attack C3825. Two assaults spend 13 total CP against 15. |
 | [4:56:59](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17819s) | Partial | [ground 9](../../tests/video-ground.mjs) | Adjacent at the end of movement, the division may move again. The two versus three hex boundary remains. |
 | [4:57:12](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17832s) | Open | — | Voluntary excess movement and actual practical limits. |
 | [4:59:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17954s) | Partial | [ground 9](../../tests/video-ground.mjs) | Repeated from adjacent after a holding barrage. The exact distance limit remains. |
@@ -355,7 +355,7 @@ Air controls in `air/probes.rs`
 | [5:03:05](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18185s) | Controlled | [ground 2](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Use 15 heavy, corrected 15 medium and 20 light. |
 | [5:03:22](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18202s) | Controlled | [ground 6](../../tests/video-ground.mjs) | CV33 45 fuel falls to 36 after two steps. |
 | [5:04:19](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18259s) | Controlled | [ground 3](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Every truck burns one from 6 or 8 capacity. |
-| [5:04:49](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18289s) | Open | — | Refuel from cargo, siphoning and no foot fuel charge. |
+| [5:04:49](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18289s) | Partial | [ground 13](../../tests/video-ground.mjs) | Twenty light trucks spend 20 from 300 cargo fuel when tanks are empty. Artillery gives XXI(L) nine for three CP each. Infantry cannot request fuel. Truck unloading to refuel an empty tank unit remains. |
 | [5:05:32](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18332s) | Controlled | [ground 6](../../tests/video-ground.mjs), [air-pins 2](../../tests/video-air-pins.mjs) | C3823 entrant stops. An existing contact at C3921 costs two extra CP to break in a separate controlled copy. |
 | [5:06:05](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18365s) | Controlled | [zoc 44](native-cases.md#case-44) | §10.11 requires more than one combat SP and at least ten raw defence. A single 11 Hussars battalion with 24 defence is insufficient, C3922 with 30 defence qualifies. |
 | [5:06:31](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18391s) | Controlled | [ground 9](../../tests/video-ground.mjs), [assault 46](native-cases.md#case-46), [assault 48](native-cases.md#case-48) | Three non-gun equivalents require three barrage points. Two force a three-hex retreat and 3 DP. A probe with basic −3 also qualifies. |
@@ -363,7 +363,7 @@ Air controls in `air/probes.rs`
 | [5:07:02](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18422s) | Partial | [ground 6](../../tests/video-ground.mjs), [ground 8](../../tests/video-ground.mjs), [ground 9](../../tests/video-ground.mjs), [movement 47](native-cases.md#case-47) | After a holding barrage the repeat costs 2+1 in contact. An already engaged unit pays four to disengage. A failed assault followed immediately by disengagement remains. |
 | [5:07:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18441s) | Controlled | [ground 7](../../tests/video-ground.mjs) | All six react C3824 to C3825 for one CP. No contact fee. The three guns and 1 RTR consume 32 fuel, the carriers nine. |
 | [5:07:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18473s) | Controlled | [ground 8](../../tests/video-ground.mjs), [ground 9](../../tests/video-ground.mjs), [movement 47](native-cases.md#case-47) | A fresh movement declaration produces ordinary contact. On the same withdrawal path contact costs two extra and engagement costs four. |
-| [5:08:09](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18489s) | Controlled | [ground 7](../../tests/video-ground.mjs), [ground 8](../../tests/video-ground.mjs), [ground 9](../../tests/video-ground.mjs) | C3824 to C3825 costs one CP in reaction, three before assault and five if already engaged. All three spend 32 fuel plus nine for carriers. Pins and C3924 stop the full withdrawal. |
+| [5:08:09](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18489s) | Controlled | [ground 7](../../tests/video-ground.mjs), [ground 8](../../tests/video-ground.mjs), [ground 9](../../tests/video-ground.mjs), [ground 12](../../tests/video-ground.mjs) | C3825 costs one CP in reaction, three before assault, five engaged. C3924 requires the two-step detour for six. Fuel previews and charges agree at 32 plus nine on carriers. |
 | [5:08:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18500s) | Controlled | [ground 7](../../tests/video-ground.mjs) | With no assault declared, XXI(L) follows and all six react again to C3826, spending two more CP. A9 breakdown on 33. |
 | [5:08:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18525s) | Controlled | [ground 7](../../tests/video-ground.mjs) | A declared detached assault at 25 CPA pins the three guns. Both mounted infantry units and 1 RTR still get away. Full stack withdrawal is refused. |
 | [5:09:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18540s) | Controlled | [ground 6](../../tests/video-ground.mjs) | CW explicitly declines reaction. |
@@ -421,7 +421,7 @@ Air controls in `air/probes.rs`
 | [5:42:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20570s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Four ammo per point gives 32 including HQs and 48 CW. No terrain adjustment. |
 | [5:43:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20631s) | Partial | [ground 6](../../tests/video-ground.mjs) | Pin denial exercised. Cohesion limit remains. |
 | [5:44:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20655s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Commonwealth remains in place. |
-| [5:45:02](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20702s) | Partial | [ground 6](../../tests/video-ground.mjs), [ground 10](../../tests/video-ground.mjs) | Reversing the half, IX alone is pinned and its parent cannot carry it away. F113 A withdrawal by an attached unpinned sibling remains. |
+| [5:45:02](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20702s) | Controlled | [ground 6](../../tests/video-ground.mjs), [ground 10](../../tests/video-ground.mjs) | IX alone pinned. The parent cannot carry IX away. F113 A lets VIII return to C3822 with its trucks for one CP while retaining attachment. F151 A leaves siblings available to fight. |
 | [5:47:55](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20875s) | Controlled | [ground 6](../../tests/video-ground.mjs) | 25 infantry, eight CV33s after breakdown and forward guns before anti-armour. |
 | [5:49:09](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20949s) | Partial | [ground 4](../../tests/video-ground.mjs) | Weapon footnote verified. Test GT62 and GT63 separately. |
 | [5:50:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21036s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Commit eight Axis artillery points, CW Guards and A9s. Both AT units fire first. |
