@@ -99,3 +99,30 @@ Run `node tests/video-supply.mjs`. Controlled infantry positions exercise the na
 | 2:24:56–2:25:13 | A dry B3406 remains dry after rain on C. The opponent discovers the condition on drawing. Its 400 captured points remain stock and the dry draw adds nothing. Rain on B restores supply and a 2 then adds 100. |
 | 2:25:41–2:26:30 | A four-TOE Italian infantry battalion consumes 16 stores per turn. Missing cooking water bars excess CPA. At cohesion −9 it remains organized, at −10 and −11 it is disorganized. Providing one point with the next issue clears both penalties. This checks supply restrictions only. |
 | 2:27:51–2:28:59 | A 1 at C4020 spends 1 CP to deny the well. The other side cannot order sweetening before discovering the condition. Its roll of 4 fails, its 3 succeeds, and each costs 5 CP. A subsequent yield die of 1 gives 100 water. |
+| 2:29:17–2:30:15 | C4807 and the oasis at C0919 supply unlimited water, and neither presents a poisoning order. The oasis sustains the battalion and its cooking water for two weekly issues while leaving zero stores available for construction. |
+| 2:30:40–2:31:20 | Build out from Tobruk to C4707 then C4607. Nine stores are insufficient, ten buy each hex. A controlled cut at C4707 disables C4607 until C4707 is rebuilt. The engineer's location is set for each stage. The cut uses the support operation directly, without resolving a raid or sortie. |
+| 2:31:03–2:31:20 | Commonwealth rail water at D3714 is lost after a raid cut at D3133. The line remains open to traffic under the §27.52 addendum. A ten-store repair restores water. |
+| 2:31:36–2:31:53, 3:00:17 | Dry vehicles cannot move, dry infantry remain mobile. Both lose offensive assault and halve defense. Infantry lose one TOE on dry stages 2 and 3. In heat, one infantry battalion and four vehicle points require (1 + 4) × 2 = 10 water. Early issue restores readiness and prevents a second issue that stage. |
+
+## 2:37:17–2:47:45 · Organization and assignment
+
+Run `node tests/video-organisation.mjs`. The full campaign supplies the order of battle. The Land Game supplies the organization decisions. Under §32.8 the latter removes two Heavy AA points from the 201st Artillery Regiment, so comparing it directly to the combined game's 11 points would give a false mismatch.
+
+| Cue | Checked position |
+| --- | --- |
+| 2:37:17–2:40:38 | 1 CCNN at C4218 has morale 0. Its 219th Legion contains 129, 133 and 146. The 233rd has 114, 116 and 118. All 13 assigned entries start deployed. The extra I(M) tank battalion carries seven M11/39 points. Its assigned chain runs through Aresca to Libyan Tank Command. Its current host is 1 CCNN. Only one roster owns it. |
+| 2:41:20–2:41:52 | Detach 219th Legion for 1 CP each from the legion and division. The three battalions stay with the legion. Its assignment survives the order and reload. A control order reattaches it for another 1 CP each. No destination is given in the example. |
+| 2:43:47–2:44:18 | 4 RHA at C3922 is assigned to 7 Spt. 1 RTR at C3520 belongs to 7th Armoured Brigade. Both trace to 7th Armoured Division. The opening strengths are six 18/25-pounder points and seven A9 points respectively. |
+| 2:45:31–2:47:45 | The semi-motorised division chart allows an anti-tank slot that the deployed 1 CCNN list does not fill. The Bersaglieri entry is a motorcycle reconnaissance **company**. A division may take two extra units but only one of those may be infantry or tanks. Bringing 129 directly under the division leaves it within its own assigned structure. With an outside VIII Libyan Battalion placed in the hex as a control, attachment fails under §19.5 while I(M) is attached. Detaching I(M) makes the same order legal. Both units retain their assignments. |
+
+At 2:51:27–2:53:03 the full campaign group has 55 TOE across the 13 assigned records and the attached I(M) tank battalion. This is a sum of records including HQs. It is not a combat strength. The 129th Infantry Battalion has code x. The Italian row gives 5 TOE, CPA 10 and close assault factors 1 and 1. A dash supplies no barrage or anti-armour rating.
+
+At 2:55:48–2:56:56 the limit binds at movement segment end under §9.14. The tests set starting locations for detached infantry, issue actual moves, then fork the position. One branch ends the segment successfully at capacity. The other moves in an extra battalion and cannot close by either pass or end-segment. Failed closes preserve the save.
+
+| Destination | Base | Cost per final move | Result |
+| --- | --- | --- | --- |
+| C2020, clear | Four detached British battalions | 2 CP from C2021 | Six allowed, seven rejected |
+| A0623, mountain | One detached British battalion | 4 CP from A0624 | Three allowed, four rejected |
+| C4218, clear | Deployed 1 CCNN including I(M) and three dummy supply markers | 1 CP from C4219 | Formation counts five. VIII Libyan Battalion fits. Adding IX exceeds six. |
+
+All added units and the first two locations are controlled inputs. The recording specifies no British unit names in this stacking comparison. The arithmetic concerns occupied space. There is no automatic two-to-one combat modifier.

@@ -252,3 +252,102 @@ test('2:27:51–2:28:59 | hidden well denial, discovery on draw, 5 CP per sweete
   order(L,c,'draw-'+h)
   assert.equal(L.available(c,h,'water'),100)
 })
+
+test('2:29:17–2:30:15 | city and oasis wells are inexhaustible, oasis upkeep does not fund construction',()=>{
+  for(const h of ['C4807','C0919']){
+    const c=field(h)
+    assert.equal(L.available(c,h,'water'),Infinity)
+    assert.ok(!offers(c,'draw-'+h))
+    assert.ok(!offers(c,'poison-'+h))
+    order(L,c,'water-now')
+    assert.equal(c.logistics.axis.units.i.dry,0)
+    assert.equal(L.available(c,h,'water'),Infinity)
+  }
+  const oasis='C0919'
+  const c=context({i:foot(oasis)})
+  for(const turn of [1,2]){
+    c.turn=turn
+    budget(c)
+    assert.equal(c.logistics.axis.units.i.short,0)
+    assert.equal(c.logistics.axis.units.i.pasta,false)
+    assert.equal(L.available(c,oasis,'stores'),0)
+  }
+})
+
+test('2:30:40–2:31:20 | build for 10 stores per hex, cut and restore the upstream hex',()=>{
+  const upstream='C4707',end='C4607'
+  const c=field(upstream,[],{unit_type:'Engineer battalion'})
+  for(const h of [upstream,end]){
+    if(h===end){
+      L.finish(c)
+      c.stage++
+      c.view.pieces.i.location.hex=h // Controlled position at the next construction site.
+      L.begin(c)
+    }
+    const stock=L.deposit(c,h,{stores:9})
+    assert.ok(!offers(c,'pipe-'+h))
+    stock.stores++
+    order(L,c,'pipe-'+h)
+    assert.equal(stock.stores,0)
+    assert.equal(L.available(c,h,'water'),Infinity)
+    assert.ok(!offers(c,'poison-'+h))
+  }
+  assert.ok(L.breakPipe(c,'axis',upstream))
+  assert.equal(L.available(c,end,'water'),0)
+  assert.equal(c.logistics.axis.pipeline[end],true)
+  L.finish(c)
+  c.stage++
+  c.view.pieces.i.location.hex=upstream
+  L.begin(c)
+  L.deposit(c,upstream,{stores:10})
+  order(L,c,'pipe-'+upstream)
+  assert.equal(L.available(c,end,'water'),Infinity)
+  assert.equal(L.available(c,upstream,'stores'),0)
+})
+
+test('2:31:03–2:31:20 | Commonwealth railway water follows the connected line',()=>{
+  const cut='D3133',end='D3714'
+  const c=context({i:foot(cut,{nation:'cw',side:'cw',unit_type:'Engineer battalion'})},'cw')
+  c.phase='logistics'
+  L.begin(c)
+  assert.equal(L.available(c,end,'water'),Infinity)
+  assert.ok(!L.breakPipe(c,'cw',cut))
+  assert.ok(L.breakPipe({...c,side:'axis'},'cw',cut,true))
+  L.refresh(c)
+  assert.equal(L.available(c,end,'water'),0)
+  assert.ok(L.railAllowed(c,end,'E3613'))
+  L.deposit(c,cut,{stores:10})
+  order(L,c,'pipe-'+cut)
+  assert.equal(L.available(c,end,'water'),Infinity)
+})
+
+test('2:31:36–2:31:53 | first dry stage and each further loss, then double water demand in heat',()=>{
+  const i=foot(hex),tank=foot(hex,{id:'t',unit_type:'Tank Bn-Eq'})
+  const c=context({i,t:tank})
+  c.phase='logistics'
+  for(const stage of [1,2,3]){
+    c.stage=stage
+    c.changes.length=0
+    budget(c)
+    const losses=c.changes.filter(e=>e.kind==='loss')
+    assert.deepEqual(losses,stage===1?[]:[{piece:'i',kind:'loss',amount:1}])
+    i.toe-=losses.length
+    for(const id of ['i','t']){
+      const limits=L.restrictions(c,[id])
+      assert.equal(limits.noMove,id==='t')
+      assert.ok(limits.noAssault)
+      assert.equal(limits.defenceMultiplier,.5)
+    }
+  }
+  c.stage=1
+  c.turn++
+  c.view.weather='hot'
+  const stock=L.deposit(c,hex,{water:10})
+  L.begin(c)
+  order(L,c,'water-now')
+  assert.equal(stock.water,0,'(one infantry battalion + four vehicle points) × 2')
+  assert.ok(!offers(c,'water-now'))
+  assert.equal(L.restrictions(c,['t']).noMove,false)
+  assert.equal(L.restrictions(c,['i']).noAssault,false)
+  assert.equal(c.logistics.axis.units.i.dry,0)
+})
