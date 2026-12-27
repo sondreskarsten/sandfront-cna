@@ -154,11 +154,10 @@ impl GameState {
         if let Some(cpa) = self.riding_cpa(piece) {
             return Some(cpa);
         }
-        let own = match self.gun_cpa(piece) {
-            Some(cpa) => cpa,
-            None => piece.allowance()?.value?,
-        };
-        let mut cpa = own;
+        let mut cpa = self.gun_cpa(piece).or_else(|| piece.allowance().and_then(|r| r.value));
+        if cpa.is_none() && !Self::counterless_group(piece) {
+            return None;
+        }
         if piece.kind == PieceKind::Hq
             && let Some(unit) = piece.id.unit()
         {
@@ -174,7 +173,7 @@ impl GameState {
                         .or_else(|| q.allowance().and_then(|r| r.value))
                         && v > 0
                     {
-                        cpa = cpa.min(v);
+                        cpa = Some(cpa.map_or(v, |own| own.min(v)));
                     }
                     if let Some(u) = q.id.unit() {
                         heads.push(u);
@@ -182,6 +181,10 @@ impl GameState {
                 }
             }
         }
+        // A counterless group takes its components' minimum without imposing
+        // a ceiling. Before its first attachment is charged, an empty HQ
+        // has the rules engine's 30 CPA fallback (R/derived.R).
+        let cpa = cpa.unwrap_or(30);
         (cpa > 0).then_some(u32::try_from(cpa).unwrap_or(0))
     }
 
