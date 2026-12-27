@@ -47,6 +47,9 @@ pub struct Reach {
     pub hex: HexId,
     /// What the stack pays in all, breaking off included.
     pub cp: Cp,
+    /// Part of that total spent breaking contact, without driving (§49.13).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub break_off_cp: Option<Cp>,
     /// The hexes entered, cheapest first by CP then by length.
     pub path: Vec<HexId>,
     /// The most DP any piece in the stack earns on the way (6.21).
@@ -108,6 +111,7 @@ impl GameState {
         out.push(Reach {
             hex: crate::commando::home(),
             cp: Cp::ZERO,
+            break_off_cp: None,
             path: vec![crate::commando::home()],
             dp: 0,
             ends_in_zoc: false,
@@ -420,6 +424,7 @@ impl GameState {
                 Reach {
                     hex: hex.clone(),
                     cp,
+                    break_off_cp: (break_off > Cp::ZERO).then_some(break_off),
                     path: path_to(hex),
                     dp: pieces
                         .iter()
