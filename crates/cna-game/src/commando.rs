@@ -159,7 +159,7 @@ mod tests {
         let to = data
             .map
             .hexes()
-            .find(|h| h.coastal && h.terrain == Fill::Clear && state.pieces_at(&h.id).is_empty() && sea_hexes_to(&data.map, &h.id).is_some_and(|n| n > 50))
+            .find(|h| h.coastal && h.terrain == Fill::Clear && state.pieces_at(&h.id).is_empty() && sea_hexes_to(&data.map, &h.id).is_some_and(|n| n > 50 && n <= 100))
             .unwrap()
             .id
             .clone();

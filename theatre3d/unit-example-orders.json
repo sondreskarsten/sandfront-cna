@@ -44,6 +44,8 @@
   {"move-off-map":{"pieces":["unit:it:214th-artillery-regt","unit:it:xxii-corps-artillery-regt","unit:it:xxiii-corps-artillery-regt"],"to":"nofilia"}},
   {"move-off-map":{"pieces":["unit:it:4th-fanterie-mtr-regt"],"to":"nofilia"}},
   {"move":{"pieces":["unit:it:2nd-libyan-infantry-hq"],"path":["C4020","C4021"]}},
+  {"declare-zoc":{"exerting":[]}},
+  {"move":{"pieces":["unit:it:2nd-libyan-infantry-hq"],"path":["C4021"]}},
   "pass",
   {"move":{"pieces":["unit:it:63rd-cirene-div-hq"],"path":["C4220","C4121","C4122"]}},
   {"move":{"pieces":["unit:it:trivioli-2nd-regt-hq"],"path":["C4320","C4220","C4121"]}},

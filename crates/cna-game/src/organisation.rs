@@ -21,7 +21,8 @@ const DUMMY_POINTS: u32 = 6;
 /// foot infantry (printed CPA 1 to 10) or a gun printed 0+; none for a
 /// unit with its own transport.
 pub(crate) fn carriable(p: &Piece) -> Option<Carrying> {
-    if p.kind != PieceKind::Combat {
+    // A CPA of 10 does not make a Sahariano camel battalion leg infantry.
+    if p.kind != PieceKind::Combat || cna_data::oa::camel_recce(p.id.as_str()) {
         return None;
     }
     let cpa = p.allowance()?;

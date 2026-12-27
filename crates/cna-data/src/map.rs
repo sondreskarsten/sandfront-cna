@@ -111,24 +111,6 @@ impl Terrain {
     }
 }
 
-/// Coastal land that `hexes.json` lists as sea. The printed roads and tracks
-/// run through all but C4907, which is one of the four land hexes next to
-/// Tobruk (63.75). Terrain as read from the scanned sheets.
-pub const SHORE: [(&str, Terrain); 12] = [
-    ("A1913", Terrain::Clear),
-    ("A5230", Terrain::Clear),
-    ("B5601", Terrain::HeavyVegetation),
-    ("B5703", Terrain::Clear),
-    ("B5804", Terrain::Clear),
-    ("C4906", Terrain::Clear),
-    ("C4907", Terrain::Clear),
-    ("D3616", Terrain::Rough),
-    ("E3102", Terrain::SaltMarsh),
-    ("E3106", Terrain::Clear),
-    ("E3410", Terrain::Clear),
-    ("E3717", Terrain::Delta),
-];
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Settlement {
@@ -144,16 +126,14 @@ pub struct Hex {
     pub sheet: char,
     pub terrain: Terrain,
     pub settlement: Option<Settlement>,
+    /// Land with printed sea in the hex, or a port.
     pub coastal: bool,
-    /// One of `SHORE`: land, with sea enough in the hex for ships.
-    #[serde(default)]
-    pub shore: bool,
 }
 
 impl Hex {
-    /// Whether ships sail through the hex.
+    /// Whether ships sail through the hex: at sea or on the coast (30.14).
     pub fn sails(&self) -> bool {
-        self.terrain == Terrain::Sea || self.shore
+        self.terrain == Terrain::Sea || self.coastal
     }
 }
 
@@ -198,6 +178,8 @@ pub enum HexsideFeature {
     Track,
     Coast,
     Lake,
+    /// Wholly in the sea between two coastal hexes (10.21).
+    Sea,
 }
 
 /// One of the six sides of a pointy-top hex, for records on a sheet's edge.
@@ -415,10 +397,7 @@ impl Map {
     pub fn load_from(src: &dyn Source) -> Result<Map> {
         let sheets = read_json::<SheetsFile>(src, "sheets.json")?.sheets;
         let mut hexes = BTreeMap::new();
-        for mut h in read_json::<HexesFile>(src, "hexes.json")?.hexes {
-            if let Some((_, land)) = SHORE.iter().find(|(id, _)| *id == h.id.as_str()) {
-                (h.terrain, h.coastal, h.shore) = (*land, true, true);
-            }
+        for h in read_json::<HexesFile>(src, "hexes.json")?.hexes {
             if !sheets.contains_key(&h.sheet) {
                 bail!("{}: sheet {} is not in sheets.json", h.id, h.sheet);
             }
@@ -773,6 +752,49 @@ mod tests {
         assert_eq!(h.terrain, Terrain::Clear);
     }
 
+    /// tests/settled-map.csv holds every place where this map and the
+    /// sandfront R package once differed, as printed on the five sheets.
+    #[test]
+    fn every_place_settled_on_the_printed_sheets_stands_so() {
+        let m = map();
+        let file = crate::repo_root().join("tests/settled-map.csv");
+        let text = std::fs::read_to_string(file).unwrap();
+        let of_kind = |kind: &str, f: &str| match kind {
+            "river" => f.ends_with("-river"),
+            "railroad" => f.ends_with("railroad"),
+            "road" => f.ends_with("road") && !f.ends_with("railroad"),
+            "height" => matches!(f, "slope" | "ridge" | "escarpment"),
+            _ => f == kind,
+        };
+        let mut wrong = Vec::new();
+        for row in text.lines().skip(1) {
+            let cells: Vec<&str> = row.split(',').collect();
+            let [kind, from, to, printed] = cells[..] else {
+                panic!("{row}");
+            };
+            let a = HexId::parse(from).unwrap();
+            let found = match kind {
+                "terrain" => m.hex(&a).unwrap().terrain.name().to_string(),
+                "coastal" => m.hex(&a).unwrap().coastal.to_string().to_uppercase(),
+                _ => m
+                    .hexside(&a, &HexId::parse(to).unwrap())
+                    .into_iter()
+                    .flat_map(|hs| &hs.features)
+                    .map(|f| serde_json::to_value(f).unwrap().as_str().unwrap().to_string())
+                    .find(|f| of_kind(kind, f))
+                    .unwrap_or_else(|| "none".into()),
+            };
+            // A track beside a road is redundant (8.35) and stays drawn.
+            let beside = kind == "track" && found == "track" && m
+                .hexside(&a, &HexId::parse(to).unwrap())
+                .is_some_and(|hs| hs.has(HexsideFeature::Road));
+            if found != printed && !beside {
+                wrong.push(format!("{row}: {found}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
     #[test]
     fn hand_checked_neighbours() {
         let m = map();
@@ -883,7 +905,7 @@ mod tests {
         for (a, b, up) in [
             ("C0633", "D0701", "D0701"),
             ("A3933", "B3901", "B3901"),
-            ("A1233", "B1201", "A1233"),
+            ("A1433", "B1501", "A1433"),
             ("D2233", "E2301", "E2301"),
         ] {
             let (a, b, up) = (
@@ -906,7 +928,7 @@ mod tests {
                 assert!(up == a || up == b, "{a}|{b}: up {up} is neither hex");
             }
         }
-        assert_eq!(seam_graded, 25);
+        assert_eq!(seam_graded, 21);
         // Every edge record with a slope or escarpment carries up too.
         for (a, side, hs) in m.edges() {
             if graded(hs) {
@@ -956,13 +978,13 @@ mod tests {
     #[test]
     fn edge_records_are_kept_by_side() {
         let m = map();
-        let a1233 = HexId::parse("A1233").unwrap();
+        let a2133 = HexId::parse("A2133").unwrap();
         assert!(
-            m.edge(&a1233, Direction::E)
+            m.edge(&a2133, Direction::E)
                 .unwrap()
                 .has(HexsideFeature::Slope)
         );
-        assert!(m.edge(&a1233, Direction::W).is_none());
+        assert!(m.edge(&a2133, Direction::W).is_none());
     }
 
     #[test]
@@ -988,10 +1010,10 @@ mod tests {
                 .count()
                 + m.edges().filter(|(_, _, hs)| hs.has(f)).count()
         };
-        assert_eq!(count(HexsideFeature::Track), 1808);
-        // 356 with M-933's A2109|A2208 and the western exit A2703|A2802 (8.85).
-        assert_eq!(count(HexsideFeature::Road), 356);
-        assert_eq!(count(HexsideFeature::Escarpment), 216);
+        assert_eq!(count(HexsideFeature::Track), 1824);
+        // With M-933's A2109|A2208 and the western exit A2703|A2802 (8.85).
+        assert_eq!(count(HexsideFeature::Road), 383);
+        assert_eq!(count(HexsideFeature::Escarpment), 217);
     }
 
     #[test]

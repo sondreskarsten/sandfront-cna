@@ -72,7 +72,7 @@ try{
   for(const k of keys)assert.equal(unitStates(view,situation).get(enemy.id)[k].level,'unknown')
 
   // Use the accepted orders behind units-example.json. A change in the
-  // bot's preferences can leave the other commander acting at order 50.
+  // bot's preferences can leave the other commander acting at order 52.
   const orders=JSON.parse(readFileSync(new URL('./unit-example-orders.json',import.meta.url)))
   let cursor=0
   function advance(){
@@ -87,7 +87,7 @@ try{
   assert.ok([...next.units.values()].some(p=>p.side==='cw'&&p.ammo.level==='full'))
 
   // Reach a genuine depleted stack, then verify two different units in it.
-  while(cursor<49)advance()
+  while(cursor<51)advance()
   const hidden=inspect(game)
   assert.equal(hidden.view.to_act,'axis')
   advance()
@@ -116,4 +116,4 @@ try{
     }
   }
 }finally{land.free()}
-console.log('PASS opening issues, depleted units at D3701 after 50 orders, withheld information, handover, unchanged saves and abstract supply')
+console.log('PASS opening issues, depleted units at D3701 after 52 orders, withheld information, handover, unchanged saves and abstract supply')

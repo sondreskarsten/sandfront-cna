@@ -26,10 +26,10 @@ function symbol(c,tag,start,end,down){
       c.fillStyle='#263330'
       for(let x=start+2;x<end;x+=unfinished?10:6)c.fillRect(x,-3.6,1.5,7.2)
     }else line(tag==='track'?'#563015':'#a43b1c',tag==='track'?2.6:3.4,pattern)
-  }else if(tag.includes('river')||tag==='coast'||tag==='wadi'){
+  }else if(tag.includes('river')||tag==='lake'||tag==='sea'||tag==='wadi'){
     const width=tag==='major-river'?6:3.5,dash=tag==='wadi'?[4,3]:[]
     line('#fff3d5',width+2,dash)
-    line(tag==='coast'?'#00776b':'#00577a',width,dash)
+    line(tag==='lake'||tag==='sea'?'#00776b':'#00577a',width,dash)
     if(width===6)line('#80d9ea',2)
   }else{
     line('#ffe2ad',5);line('#64381e',2.8)

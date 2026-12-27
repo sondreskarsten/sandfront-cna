@@ -739,10 +739,12 @@ mod tests {
                 .reachable(&data, Side::Cw, &[med], Purpose::Move)
                 .unwrap(),
         );
-        // West along the coast road at ½ CP a hex, then off it.
-        assert_eq!(r["C4130"].cp, Cp::HALF);
-        assert_eq!(r["C4029"].cp, Cp::halves(3));
-        assert_eq!(r["C4029"].path, path(&["C4130", "C4029"]));
+        // East along the coast road at ½ CP a hex; the road west to
+        // Sollum is unfinished, a track.
+        assert_eq!(r["C4132"].cp, Cp::HALF);
+        assert_eq!(r["C4033"].cp, Cp::halves(3));
+        assert_eq!(r["C4033"].path, path(&["C4132", "C4032", "C4033"]));
+        assert_eq!(r["C4130"].cp, Cp::whole(1));
         // A motorised unit has no cap (8.1x): it may go into DP, up to
         // where it would collapse (6.26), which the query does not offer.
         assert!(r.values().any(|x| x.dp > 0));
@@ -866,7 +868,7 @@ mod tests {
     }
 
     #[test]
-    fn golden_order_61_is_among_the_results_at_its_cost() {
+    fn golden_order_63_is_among_the_results_at_its_cost() {
         let data = graziani();
         let log: crate::log::Log = serde_json::from_str(
             &std::fs::read_to_string(cna_data::repo_root().join("tests/games/graziani-short.json"))
@@ -874,10 +876,10 @@ mod tests {
         )
         .unwrap();
         let mut prefix = log.clone();
-        prefix.orders.truncate(61);
+        prefix.orders.truncate(63);
         let state = crate::log::replay(&data, &prefix).unwrap();
-        let Order::Move { pieces, path, .. } = &log.orders[61].order else {
-            panic!("order 61 is a move");
+        let Order::Move { pieces, path, .. } = &log.orders[63].order else {
+            panic!("order 63 is a move");
         };
         let r = by_hex(
             &state
@@ -888,10 +890,10 @@ mod tests {
         assert_eq!(&c4021.path, path);
         assert_eq!(c4021.cp, Cp::whole(1));
         assert_eq!(c4021.dp, 0);
-        assert!(!c4021.ends_in_zoc && !c4021.may_be_interrupted);
+        assert!(c4021.ends_in_zoc && !c4021.may_be_interrupted);
         let mut probe = state.clone();
         let events = probe
-            .apply(&data, Side::Axis, log.orders[61].order.clone())
+            .apply(&data, Side::Axis, log.orders[63].order.clone())
             .unwrap();
         assert_eq!(charged(&events), (Cp::whole(1), false));
     }
@@ -905,7 +907,7 @@ mod tests {
         )
         .unwrap();
         let mut prefix = log.clone();
-        prefix.orders.truncate(61);
+        prefix.orders.truncate(63);
         let state = crate::log::replay(&data, &prefix).unwrap();
         assert!(state.modules.abstract_supply);
         assert!(matches!(state.pending, Some(Pending::Reaction { .. })));
@@ -942,10 +944,10 @@ mod tests {
         )
         .unwrap();
         let mut prefix = log.clone();
-        prefix.orders.truncate(62);
+        prefix.orders.truncate(64);
         let state = crate::log::replay(&data, &prefix).unwrap();
         let Some(Pending::Reaction { side, eligible, .. }) = &state.pending else {
-            panic!("order 61 offers a reaction");
+            panic!("order 63 offers a reaction");
         };
         assert_eq!(*side, Side::Cw);
         let rha = ids(&["unit:cw:4-rha"]);
@@ -954,7 +956,7 @@ mod tests {
             .reachable(&data, Side::Cw, &rha, Purpose::React)
             .unwrap();
         let r = by_hex(&reaches);
-        // Golden order 62 takes 4 RHA to C3923.
+        // Golden order 64 takes 4 RHA to C3923.
         assert_eq!(r["C3923"].path, path(&["C3923"]));
         assert!(
             reaches
@@ -1286,7 +1288,7 @@ mod tests {
     }
 
     /// The same contract for `Purpose::React`, from the golden game's
-    /// pending reaction (order 61 offers it): every non-empty subset of
+    /// pending reaction (order 63 offers it): every non-empty subset of
     /// the eligible reactors, random walks of up to twelve hexes.
     #[test]
     fn every_returned_reaction_is_accepted_and_every_accepted_reaction_is_returned() {
@@ -1297,10 +1299,10 @@ mod tests {
         )
         .unwrap();
         let mut prefix = log.clone();
-        prefix.orders.truncate(62);
+        prefix.orders.truncate(64);
         let state = crate::log::replay(&data, &prefix).unwrap();
         let Some(Pending::Reaction { side, eligible, .. }) = &state.pending else {
-            panic!("order 61 offers a reaction");
+            panic!("order 63 offers a reaction");
         };
         let side = *side;
         let eligible = eligible.to_vec();

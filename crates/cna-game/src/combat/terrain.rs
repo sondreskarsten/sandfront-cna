@@ -516,14 +516,14 @@ mod tests {
         // seams.json says which hex is higher (cna #235), so a seam
         // hexside bans and shifts like any other: A3933|B3901 is an
         // escarpment with a track, B3901 above, banned up and L2 down;
-        // A1233|B1201 a bare slope, A1233 above, banned down and L1 up;
-        // D2833|E2901 a bare ridge, banned both ways.
+        // A1433|B1501 a bare slope, A1433 above, banned down and L1 up;
+        // D2833|E2701 a bare ridge, banned both ways.
         let data = Data::load("grazianis-offensive").unwrap();
         assert_eq!(aa(&data, "A3933", "B3901"), None);
         assert_eq!(aa(&data, "B3901", "A3933"), Some(-2));
-        assert_eq!(aa(&data, "A1233", "B1201"), None);
-        assert_eq!(aa(&data, "B1201", "A1233"), Some(-1));
-        assert_eq!(aa(&data, "D2833", "E2901"), None);
-        assert_eq!(aa(&data, "E2901", "D2833"), None);
+        assert_eq!(aa(&data, "A1433", "B1501"), None);
+        assert_eq!(aa(&data, "B1501", "A1433"), Some(-1));
+        assert_eq!(aa(&data, "D2833", "E2701"), None);
+        assert_eq!(aa(&data, "E2701", "D2833"), None);
     }
 }

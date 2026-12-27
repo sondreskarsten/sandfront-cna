@@ -245,7 +245,7 @@ fn water() -> &'static HashSet<(i32, i32)> {
         let mut top: HashMap<i32, i32> = HashMap::new();
         for h in map().ids.iter().filter(|h| battlefield(h)) {
             let (x, y) = cell(h);
-            if map().raw(h).is_some_and(|c| c.terrain == "sea" || c.shore) {
+            if map().raw(h).is_some_and(|c| c.terrain == "sea" || c.coastal) {
                 water.insert((x, y));
             } else {
                 let best = top.entry(x + (y + 1) / 2).or_default();

@@ -614,7 +614,7 @@ mod tests {
         state.apply(&data, Side::Axis, Order::Pass).unwrap();
         let krrc = &state.pieces[&pid("unit:cw:1-krrc")];
         assert_eq!(krrc.hex(), Some(&hex("C4021")));
-        assert_eq!(krrc.cp_spent, Cp::whole(4), "10.22: the zone adds nothing");
+        assert_eq!(krrc.cp_spent, Cp::whole(1), "10.22: the zone adds nothing");
         assert!(!krrc.contact, "not in contact until a segment starts");
         let err = state
             .apply(&data, Side::Cw, mv(&["unit:cw:1-krrc"], &["C4121"]))
@@ -664,7 +664,7 @@ mod tests {
             state.apply(&data, Side::Axis, Order::Pass).unwrap();
         }
         state.apply(&data, Side::Cw, Order::Pass).unwrap();
-        assert_eq!(state.pieces[&pid("unit:cw:1-krrc")].cp_spent, Cp::whole(6));
+        assert_eq!(state.pieces[&pid("unit:cw:1-krrc")].cp_spent, Cp::whole(3));
         state.apply(&data, Side::Cw, Order::EndSegment).unwrap();
         assert_eq!(state.clock.segment, Some(Segment::Movement));
         assert_eq!(
@@ -692,8 +692,8 @@ mod tests {
             .unwrap_err();
         assert_eq!(err.case, "10.2x");
         assert!(err.reason.contains("ZOC-to-ZOC"), "{}", err.reason);
-        // Back down to C3922: 2 to break contact, then (2 + 4) / 2 down
-        // the escarpment by the unfinished road.
+        // Back down to C3922: 2 to break contact, then 2 / 2 by the
+        // unfinished road.
         let events = state
             .apply(&data, Side::Cw, mv(&["unit:cw:1-krrc"], &["C3922"]))
             .unwrap();
@@ -705,7 +705,7 @@ mod tests {
             }
         );
         let krrc = &state.pieces[&pid("unit:cw:1-krrc")];
-        assert_eq!(krrc.cp_spent, Cp::whole(11));
+        assert_eq!(krrc.cp_spent, Cp::whole(6));
         assert!(!krrc.contact);
     }
 
@@ -741,8 +741,8 @@ mod tests {
             Some(Event::ReactionOffered { at, .. }) if at == &hex("C4021")
         ));
         state.apply(&data, Side::Axis, Order::Pass).unwrap();
-        // On to C4121, which no ZOC reaches: up the escarpment by the
-        // unfinished road, a track, (2 + 6) / 2, then 2. The 63rd
+        // On to C4121, which no ZOC reaches: by the unfinished
+        // road, a track, 2 / 2, then 2. The 63rd
         // Cirene's vehicles at C4120 are offered one there.
         let events = state
             .apply(&data, Side::Cw, mv(&["unit:cw:3-cldgds"], &["C4121"]))
@@ -754,7 +754,7 @@ mod tests {
         state.apply(&data, Side::Axis, Order::Pass).unwrap();
         let guards = &state.pieces[&pid("unit:cw:3-cldgds")];
         assert_eq!(guards.hex(), Some(&hex("C4121")));
-        assert_eq!(guards.cp_spent, Cp::whole(6));
+        assert_eq!(guards.cp_spent, Cp::whole(3));
     }
 
     #[test]

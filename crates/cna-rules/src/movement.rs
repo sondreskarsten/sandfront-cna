@@ -292,6 +292,9 @@ pub fn step_cost(chart: &Terrain, mobility: Mobility, step: &Step) -> Result<Cp,
                 HexsideFeature::Lake => {
                     return Err(no("8.37", "no unit crosses a lake hexside"));
                 }
+                HexsideFeature::Sea => {
+                    return Err(no("8.32", "no unit crosses a hexside that lies in the sea"));
+                }
                 HexsideFeature::Road
                 | HexsideFeature::UnfinishedRoad
                 | HexsideFeature::Railroad
@@ -439,13 +442,13 @@ mod tests {
         );
         // The road is still a road for the rain prohibitions: a wadi is
         // crossed by it at +2 on top of the track rate (A2307|A2406: 1 +
-        // 2), a river too (E1330|E1430, foot: ½ + 1½), and vehicles
-        // enter delta by it (E3614|E3615: 4 halved).
+        // 2), a river too (E3614|E3615, foot: 1 + 1½), and vehicles
+        // enter delta by it (E3127|E3128: 4 halved).
         assert_eq!(rain(Mobility::Vehicle, "A2307", "A2406"), Ok(Cp::whole(3)));
         assert_eq!(rain(Mobility::Foot, "A2307", "A2406"), Ok(Cp::whole(3)));
-        assert_eq!(rain(Mobility::Foot, "E1330", "E1430"), Ok(Cp::whole(2)));
-        assert!(rain(Mobility::Vehicle, "E1330", "E1430").is_ok());
-        assert_eq!(rain(Mobility::Vehicle, "E3614", "E3615"), Ok(Cp::whole(2)));
+        assert_eq!(rain(Mobility::Foot, "E3614", "E3615"), Ok(Cp::halves(5)));
+        assert!(rain(Mobility::Vehicle, "E3614", "E3615").is_ok());
+        assert_eq!(rain(Mobility::Vehicle, "E3127", "E3128"), Ok(Cp::whole(2)));
         // Off the road delta is closed to vehicles in rain, but not to
         // foot units.
         assert_eq!(
@@ -454,13 +457,13 @@ mod tests {
         );
         assert_eq!(rain(Mobility::Foot, "E3614", "E3514"), Ok(Cp::whole(2)));
         // A vehicle already in delta stays put unless it leaves by road
-        // or rail: E3514 to E3513 (clear) across a plain hexside is
+        // or rail: E0827 to E0828 (clear) across a plain hexside is
         // refused in rain; a foot unit goes.
         assert_eq!(
-            rain(Mobility::Vehicle, "E3514", "E3513").unwrap_err().case,
+            rain(Mobility::Vehicle, "E0827", "E0828").unwrap_err().case,
             "29.5x"
         );
-        assert_eq!(rain(Mobility::Foot, "E3514", "E3513"), Ok(Cp::whole(2)));
+        assert_eq!(rain(Mobility::Foot, "E0827", "E0828"), Ok(Cp::whole(2)));
     }
 
     #[test]
@@ -543,13 +546,13 @@ mod tests {
         // allows swamp by road or railroad, priced as the road (8.37).
         assert_eq!(foot("E3211", "E3312", Weather::Normal), Ok(Cp::whole(1)));
         assert_eq!(mot("E3211", "E3312", Weather::Normal), Ok(Cp::HALF));
-        // E2829|E2830: a major river with a railroad across it, delta on
+        // E2128|E2129: a major river with a railroad across it, delta on
         // both banks. A vehicle crosses free (footnote 11) and pays the
         // delta hex, and so does a foot unit (8.31).
-        assert_eq!(mot("E2829", "E2830", Weather::Normal), Ok(Cp::whole(4)));
-        assert_eq!(foot("E2829", "E2830", Weather::Normal), Ok(Cp::whole(2)));
+        assert_eq!(mot("E2128", "E2129", Weather::Normal), Ok(Cp::whole(4)));
+        assert_eq!(foot("E2128", "E2129", Weather::Normal), Ok(Cp::whole(2)));
         // In a rainstorm the railroad still opens the river and the delta
         // to vehicles (29.5x).
-        assert_eq!(mot("E2829", "E2830", Weather::Rainstorm), Ok(Cp::whole(4)));
+        assert_eq!(mot("E2128", "E2129", Weather::Rainstorm), Ok(Cp::whole(4)));
     }
 }

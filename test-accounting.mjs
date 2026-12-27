@@ -69,7 +69,11 @@ test('Combined Graziani quotes and charges fuel and ammunition consistently',asy
       if(!visited.has('move')&&!v.pending&&v.clock.segment==='movement'&&v.pieces[hq]?.location.hex==='C3920'){
         visited.add('move')
         await t.test('§49.13 one three-CP march and the same march in two clicks pay the same fuel',t=>{
-          const direct=own(t,g.fork()),split=own(t,g.fork())
+          // Halfaya Pass first declares no zone on C4021 (§10.16).
+          const base=own(t,g.fork())
+          play(base,'axis',{move:{pieces:['unit:it:1st-libyan-infantry-hq'],path:['C4021']}})
+          play(base,'cw',{'declare-zoc':{exerting:[]}})
+          const direct=own(t,base.fork()),split=own(t,base.fork())
           const one=reach(split,'C4020'),two=reach(direct,'C4021')
           assert.deepEqual(two.path,['C4020','C4021'])
           // The 1st Libyan Division fills the road in C4020 (§9.33).
@@ -90,7 +94,7 @@ test('Combined Graziani quotes and charges fuel and ammunition consistently',asy
             for(const [id,record] of Object.entries(direct.state.logistics.axis.units))
               assert.equal(half.state.logistics.axis.units[id].fuel,record.fuel,id)
           }
-          assert.ok(fuel(direct)<fuel(g))
+          assert.ok(fuel(direct)<fuel(base))
         })
       }
       if(key==='barrage'&&!visited.has(key)&&sealed(g,key).firers.some(f=>f.piece===battery)){

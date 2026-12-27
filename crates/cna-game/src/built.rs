@@ -224,6 +224,22 @@ mod tests {
     }
 
     #[test]
+    fn the_last_chance_finds_every_unfinished_road_and_railroad_built_63_71() {
+        let data = Data::load("the-last-chance").unwrap();
+        let listed = |set: &std::collections::BTreeSet<(HexId, HexId)>, a: &HexId, b: &HexId| {
+            set.contains(&(a.clone(), b.clone())) || set.contains(&(b.clone(), a.clone()))
+        };
+        for (a, b, hs) in data.map.hexsides() {
+            if hs.has(HexsideFeature::UnfinishedRoad) {
+                assert!(listed(&data.built.roads, a, b), "{a}|{b}");
+            }
+            if hs.has(HexsideFeature::UnfinishedRailroad) {
+                assert!(listed(&data.built.railroads, a, b), "{a}|{b}");
+            }
+        }
+    }
+
+    #[test]
     fn every_built_hexside_is_drawn_unfinished() {
         for slug in ["operation-crusader", "the-last-chance", "rommels-arrival"] {
             let data = Data::load(slug).unwrap();

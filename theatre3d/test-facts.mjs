@@ -12,7 +12,7 @@ async function source(key){
   return JSON.parse(await readFile(url,'utf8'))[key]
 }
 const [hexes,sides,places]=await Promise.all(['hexes','hexsides','places'].map(source))
-assert.deepEqual([hexes.length,sides.length,places.length],[7073,4366,152])
+assert.deepEqual([hexes.length,sides.length,places.length],[7073,4449,152])
 let incidence=0
 for(const {id,terrain,settlement,coastal} of hexes){
   const site=places.find(p=>p.hex===id)
@@ -22,7 +22,7 @@ for(const {id,terrain,settlement,coastal} of hexes){
   assert.deepEqual(facts(id),{id,terrain,settlement,coastal,kind:site?.kind??null,port:site?.port??false,
     sides:incident,features},id)
 }
-assert.equal(incidence,8593)
+assert.equal(incidence,8745)
 assert.equal(facts('E0000'),null)
 assert.equal(describe('E0000',4),'')
 assert.equal(describe('C0127',1),'')
@@ -35,7 +35,7 @@ assert.equal(describe('E1730',4),'Major city · Major river · 3 marked sides')
 assert.equal(describe('C4807',2),'Major city · Port · Coastal')
 assert.equal(facts('E1829').kind,null)
 assert.equal(facts('E1829').settlement,'major-city')
-assert.ok(facts('A1233').sides.some(s=>s.b===null&&s.side==='E'&&s.features.includes('slope')))
+assert.ok(facts('A2133').sides.some(s=>s.b===null&&s.side==='E'&&s.features.includes('slope')))
 assert.equal(facts('C4020').features.length,5)
 assert.equal(facts('C4020').sides.length,6)
 const single=hexes.find(h=>facts(h.id).sides.length===1)
@@ -94,7 +94,7 @@ for(const {id,sheet} of hexes){
   marked+=count
 }
 assert.deepEqual({marked,rim,joined,oneSided,unknown,malta},
-  {marked:8599,rim:990,joined:718,oneSided:16,unknown:0,malta:316})
+  {marked:8749,rim:990,joined:718,oneSided:8,unknown:0,malta:316})
 assert.deepEqual(directions('E0000'),[])
 for(const [u,v] of [[0,0],[1,1],[NaN,.5],[.25,Infinity],[-1,0],[.05,.155]])assert.equal(pickHex(u,v),null)
 assert.match(describe('A3233',4),/Track/)
