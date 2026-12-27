@@ -1,4 +1,12 @@
 # Status | review evidence | bindings
+sampled|rules-parity-calendar GT1 and GT32 ratings, GT32 two combat mixes|initiative_rating initiative
+sampled|rules-parity-calendar GT1 Axis grants and five ungranted GT32 outcomes|scenario_initiative apply_scenario_initiative start_initiative
+sampled|rules-parity-calendar GT32 both first-player declarations|choose_player_a
+sampled|rules-parity-calendar GT1 rain 63 location 6 and normal 21|weather_roll start_weather
+sampled|rules-parity-calendar nine Commonwealth four-turn draws and planning bands|replacement_lead production_turn infantry_and_trucks roll_production
+sampled|rules-parity-calendar aggregate scheduled points across three stages|split_by_stage
+sampled|rules-parity-calendar Crusader I availability and monthly cap|replacement_limits
+partial|rules-parity-calendar GT108 R planner accepts 25-pounder due GT112 beyond native offer window|plan_replacements
 unsupported|audit/limits.csv 40.18|ace_rating
 partial|audit/limits.csv 59.34 automatic allocation|assign_setup_pilots
 partial|audit/limits.csv 45.23 automatic pairing|air_battle match_up
