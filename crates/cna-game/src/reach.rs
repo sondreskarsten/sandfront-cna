@@ -212,7 +212,7 @@ impl GameState {
             data,
             &mover,
             &from,
-            matches!(purpose, Purpose::ForcedRetreat | Purpose::React),
+            purpose,
         )? {
             Start::In(in_zoc) => (in_zoc, false),
             Start::Undeclared(hexes) => match purpose {
@@ -258,13 +258,14 @@ impl GameState {
         // A move or a retreat pays break-off once (8.6x) and the first
         // hex of a reinforcement's move is free (20.1x); a reaction pays
         // neither.
+        let retreat_zoc = purpose == Purpose::RetreatBeforeAssault && start_in_zoc;
         let break_off = match purpose {
             Purpose::Move | Purpose::RetreatBeforeAssault | Purpose::ForcedRetreat
-                if mover.break_off =>
+                if mover.break_off || retreat_zoc =>
             {
                 pieces
                     .iter()
-                    .map(|id| Self::break_off_cost(&self.pieces[id]))
+                    .map(|id| Self::departure_cost(&self.pieces[id], retreat_zoc))
                     .max()
                     .unwrap_or(Cp::ZERO)
             }
@@ -1088,13 +1089,26 @@ mod tests {
             )
             .unwrap_err();
         assert_eq!(err.case, "13.1");
-        // The whole Fort Capuzzo stack is held: it is in the enemy ZOC
-        // and would leave nobody to cancel it (10.2x), as `apply` says.
+        // All leave, so the enemy zone is uncancelled. The attacker
+        // came to these defenders. They may leave by paying 2 CP (13.22).
         let capuzzo = stack_at(&state, "C4020", Side::Axis);
-        let err = state
+        let exits = state
             .reachable(&data, Side::Axis, &capuzzo, Purpose::RetreatBeforeAssault)
-            .unwrap_err();
-        assert_eq!(err.case, "10.2x");
+            .unwrap();
+        let first = exits.iter().find(|r| r.path.len() == 1).expect("one clear step");
+        let plan = state.plan_with(&data, &capuzzo, &crate::movement::test_support::hex("C4020"),
+            &first.path, Purpose::RetreatBeforeAssault).unwrap();
+        assert!(plan.retreat_zoc);
+        assert_eq!(first.cp, plan.steps[0].1 + Cp::whole(2));
+        let mut moved = state.clone();
+        let events = moved.apply(&data, Side::Axis, Order::RetreatBeforeAssault {
+            pieces: capuzzo.clone(), path: first.path.clone(),
+        }).unwrap();
+        for id in &capuzzo {
+            assert_eq!(events.iter().filter(|e| matches!(e,
+                crate::event::Event::ContactBroken { piece, cost } if piece == id && *cost == Cp::whole(2)
+            )).count(), 1);
+        }
         let mut walks = 0;
         for (stack, cap) in [
             (ids(&["unit:it:viii-libyan-bn"]), None),

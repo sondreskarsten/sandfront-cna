@@ -23,7 +23,7 @@ impl GameState {
     /// `Order::RetreatBeforeAssault` (13.2x): ordinary voluntary movement
     /// by an unpinned, uncollapsed non-phasing stack, paid in the enemy
     /// half; a stack not adjacent to an enemy combat unit may spend at
-    /// most 4 CP or move one hex (13.22). Any direction (R-010).
+    /// most 4 CP or move one hex (13.24). Any direction (R-010).
     pub(crate) fn retreat_before_assault(
         &mut self,
         data: &Data,
@@ -40,13 +40,12 @@ impl GameState {
                 format!("{before}: an undeclared enemy ZOC on a retreat path is not supported"),
             ));
         }
-        let break_off = Self::break_off_cost;
         let mut total: Cp = plan.steps.iter().map(|(_, c)| *c).sum();
         self.check_chosen_water(pieces, total)?;
         if plan.break_off {
             total += pieces
                 .iter()
-                .map(|id| break_off(&self.pieces[id]))
+                .map(|id| Self::departure_cost(&self.pieces[id], plan.retreat_zoc))
                 .max()
                 .unwrap_or(Cp::ZERO);
         }
@@ -67,7 +66,7 @@ impl GameState {
         self.spend_fuel(data, total, payments, &mut events);
         if plan.break_off {
             for id in pieces {
-                let cost = break_off(&self.pieces[id]);
+                let cost = Self::departure_cost(&self.pieces[id], plan.retreat_zoc);
                 if cost > Cp::ZERO {
                     events.push(Event::ContactBroken {
                         piece: id.clone(),
