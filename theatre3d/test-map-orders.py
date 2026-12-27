@@ -96,7 +96,10 @@ def exercise(browser, width, height, support):
         summary = draft.locator('[role=status] b')
         expect(summary).to_be_visible()
         expect(summary).to_contain_text('Fort Capuzzo → Sollum')
-        expect(test('sf3-compare')).to_be_hidden()
+        # Halfaya may exert control across the approach to Sollum. The
+        # other one-CP option has the same price but no listed warning.
+        expect(test('sf3-compare')).to_have_text('No listed warning · C3920 · 1 CP')
+        expect(draft).to_contain_text('may stop you early')
         expect(test('hover-path')).to_have_count(1)
         page.wait_for_function("window.townLabels?.some(t=>t.name==='Sollum')")
         expect(page.locator('.sf3-orders-marks .destination')).to_have_attribute('data-site','C4021')
@@ -119,6 +122,8 @@ def exercise(browser, width, height, support):
     assert before == saved()
     press('plan')
     if not support:
+        test('sf3-choice').select_option('C3921')
+        expect(test('sf3-compare')).to_be_hidden()
         test('sf3-choice').select_option(target)
     expect(test('sf3-confirm')).to_be_enabled(timeout=20000)
     assert before == saved()
@@ -130,6 +135,29 @@ def exercise(browser, width, height, support):
     if support:
         expect(test('log')).to_contain_text('A36')
     else:
+        # First order stops before entry. Commonwealth declines control.
+        # Moving again requires another explicit order by the Axis.
+        assert after['pending']['declare-zoc']['hexes'] == ['C3922']
+        pending = test('pending')
+        expect(pending).to_contain_text('stopped before entering')
+        expect(plan).to_be_hidden()
+        check = pending.locator('input[data-hex="C3922"]')
+        expect(check).to_be_checked()
+        snap('control')
+        check.uncheck()
+        pending.locator('[data-order="declare-zoc"]').click()
+        expect(pending).to_be_hidden()
+        expect(page.get_by_text('Select the stopped stack', exact=False)).to_be_visible()
+        page.evaluate('window.scrollTo(0,0)')
+        hit('C4020')
+        expect(plan).to_be_visible()
+        press('plan')
+        test('sf3-choice').select_option(target)
+        expect(test('sf3-compare')).to_be_hidden()
+        expect(test('sf3-confirm')).to_be_enabled(timeout=20000)
+        press('confirm')
+        expect(test('pending')).to_have_attribute('data-kind','reaction', timeout=30000)
+        after=json.loads(saved())
         assert 'reaction' in after['pending']
         expect(test('log')).to_contain_text('fuel')
         expect(plan).to_be_hidden()

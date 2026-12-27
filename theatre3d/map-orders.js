@@ -180,7 +180,8 @@ export function mapOrders(board,svg,refresh){
         compare.hidden=false
         const route=alternate.route
         const saving=row?row.route.cp-route.cp:0
-        compare.textContent=(alternate===low?'Low cost':'Back to')+' · '+alternate.id+' · '+route.cp+' CP'+
+        const reason=alternate!==low?'Back to':row&&caution(row.route)&&saving<=0?'No listed warning':'Low cost'
+        compare.textContent=reason+' · '+alternate.id+' · '+route.cp+' CP'+
           (saving>0?' · save '+saving+' CP':'')
         compare.title=alternate===low?'Lowest CP among routes without a listed warning':'Preview the previous destination again'
       }

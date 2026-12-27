@@ -110,6 +110,9 @@
     {#if "declare-zoc" in pending}
       {@const d = pending["declare-zoc"]}
       <p>{zocQuestion(d)}</p>
+      {#if !d.at_start}
+        <p>The enemy has stopped before entering the hex. Clear a box to withhold control there. The moving side can then choose a route again.</p>
+      {/if}
       <ul class="hexes">
         {#each d.hexes as h (h)}
           <li>

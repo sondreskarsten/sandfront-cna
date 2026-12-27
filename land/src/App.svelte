@@ -518,6 +518,10 @@
     flying = null;
     const before = view;
     const next = await e.view();
+    if (before.pending && "declare-zoc" in before.pending && !before.pending["declare-zoc"].at_start &&
+        next.to_act !== before.to_act && !next.pending && !next.support && next.clock.segment === "movement") {
+      message = "Control declared. Select the stopped stack to continue or change its route.";
+    }
     if(before.support||next.support){
       ticked=[];hex=null
       if(ordersPanel)ordersPanel.scrollTop=0
