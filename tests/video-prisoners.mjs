@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {view,issue,reopen,roundTrip,movement} from './video-tools.mjs'
 
 const donor='unit:cw:1-krrc'
@@ -78,4 +79,32 @@ test('6:24:43–6:25:07 | immediate return, movement and 10 percent dry attritio
   assert.equal(view(walk).clock.phase,'truck-convoy')
   assert.equal(JSON.parse(walk.save()).escaped.cw,11)
   roundTrip(walk)
+})
+
+test('6:23:42 | captives eat first each stage and two guards draw four stores per turn',()=>{
+  const mapPart=k=>JSON.parse(readFileSync(new URL('../vendor/cna/data/map/'+k+'.json',import.meta.url)))[k]
+  const map={hexes:mapPart('hexes'),edges:mapPart('hexsides'),places:mapPart('places')}
+  const L=globalThis.SandLogistics
+  for(const stock of [13,5]){
+    const events=[]
+    const view={pieces:{},weather:'normal',zoc:{},prisoners:{axis:{C3918:11}},guards:{axis:{C3918:2}}}
+    const c={scenario:'grazianis-offensive',turn:1,stage:1,group:1,phase:'stores',side:'axis',map,view,
+      emit:s=>events.push(s),effect:()=>{},roll:()=>2}
+    c.logistics=L.create(c)
+    for(const side of ['axis','cw'])Object.assign(c.logistics[side],{trucks:[],dumps:{}})
+    const d=L.deposit(c,'C3919',{stores:stock})
+    const settle=()=>{L.begin(c);L.finish(c)}
+    settle()
+    assert.equal(d.stores,Math.max(0,stock-7))
+    assert.deepEqual(events.filter(e=>e.includes('short by')),stock===5?['C3918 · guards short by 2 stores.']:[])
+    if(stock===5)continue
+    c.phase='logistics'
+    settle()
+    assert.equal(d.stores,6,'stage one already fed both groups')
+    for(const stage of [2,3]){
+      c.stage=stage
+      settle()
+      assert.equal(d.stores,3*(3-stage),'one store per started five, guards already fed')
+    }
+  }
 })

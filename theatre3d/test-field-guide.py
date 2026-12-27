@@ -176,7 +176,16 @@ def inspect(browser, saves):
     load('escort','prisoner','C4021')
     snap('escort')
     jump(test('march-panel'))
+    expect(test('march-panel')).to_contain_text('3 guards needed · 3 here')
     snap('guard-detail')
+    count = page.get_by_label('Points to march from C4021')
+    before = saved()
+    count.fill('11')
+    expect(test('march-panel')).to_contain_text('1 left unguarded at C4021')
+    snap('guard-split')
+    count.fill('10')
+    expect(test('march-panel')).to_contain_text('2 stay under guard')
+    assert saved() == before
 
     # G8. Compare two routes out of the same enemy zone. Neither
     # planning nor cancelling the withdrawal may spend any fuel.
