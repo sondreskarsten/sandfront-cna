@@ -106,6 +106,9 @@ test('5:10:15–5:10:41 | only the two NZ railway companies extend the alignment
     assert.deepEqual(W.busy(c),[id])
     c.view.workers_rested=[id]
     W.complete(c,c.view,[])
+    assert.equal(c.works[0].left,0)
+    assert.deepEqual(effects,[])
+    W.complete(c,c.view,[],true)
     assert.deepEqual(W.busy(c),[])
     assert.deepEqual(effects.map(e=>[e.kind,e.hex]),[[build?'rail-build':'rail-repair',build?next:head]])
   }
