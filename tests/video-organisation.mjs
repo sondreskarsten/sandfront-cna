@@ -315,3 +315,29 @@ test('2:53:53 | terrain ceilings also bind at cities, desert, delta and the road
     testStack(t,cw,'cw',ids.slice(0,ceiling+1),from,to,cost,ceiling,terrain)
   }
 })
+
+test('2:51:49 | 1 CCNN equipment and cargo belong to separate units, trucks and a dump',t=>{
+  // The narration identifies the columns but supplies no cargo totals.
+  // Reconcile the actual first-turn Graziani roster at the displayed formation.
+  const g=campaign(t,'grazianis-offensive',7n)
+  const {pieces}=view(g),log=g.state.logistics.axis
+  const ids=[...ccnn.units.map(u=>u.id),tank]
+  const goods=r=>[r.ammo,r.fuel,r.stores,r.water]
+  const totals=ids=>ids.reduce((a,id)=>{
+    assert.equal(pieces[id].location.hex,'C4218')
+    const row=[pieces[id].toe,...goods(log.units[id])]
+    return a.map((n,i)=>n+row[i])
+  },[0,0,0,0,0])
+  assert.deepEqual(totals(ids),[55,104,99,0,0])
+  assert.deepEqual(totals([tank]),[7,14,56,0,0])
+  assert.deepEqual(totals(['unit:it:201st-artillery-regt']),[11,44,33,0,0])
+  const trucks=log.trucks.filter(x=>ids.includes(x.attached))
+  assert.ok(trucks.every(x=>x.attached===division&&x.hex==='C4218'))
+  assert.deepEqual(trucks.map(x=>[x.id,x.type,x.count,x.fuel,...goods(x.cargo)]),[
+    ['T1','light',10,80,0,0,0,134],
+    ['T2','medium',25,150,0,0,0,56],
+    ['T3','heavy',10,60,0,0,0,0]
+  ])
+  assert.deepEqual(goods(log.dumps.C4218),[1046,1532,1504,204])
+  roundTrip(g)
+})
