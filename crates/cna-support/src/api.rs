@@ -130,7 +130,7 @@ fn supply<'a>(r: &mut Run<'a>, after: &'a View, name: &str, args: &Args) -> Res<
         "worksBuilders" => Ok(json(&r.works_builders(r.w.side))),
         "worksOptions" => Ok(json(&r.facility_orders()?)),
         "worksAct" => done(r.works_act(args.text(0))),
-        "completeWorks" => done(r.complete_works(r.w.side, &args.ids(0))),
+        "completeWorks" => done(r.complete_works(r.w.side, &args.ids(0), args.at(1) == &Value::Bool(true))),
         "facilityHit" => Ok(json(&r.facility_hit(args.get(0)?, args.text(1)))),
         "repairAllowed" => Ok(json(&r.repair_allowed(args.at(0)))),
         "chargeRepair" => done(r.charge_repair(args.at(0), args.at(1).as_array().map(Vec::as_slice))),
@@ -169,7 +169,7 @@ fn air<'a>(r: &mut Run<'a>, after: &'a View, name: &str, args: &Args) -> Res<Str
         "summary" => Ok(json(&r.air_summary(&*r.air()?))),
         "validate" => valid(&r.x.air, validate_air),
         "builders" => Ok(json(&r.air_builders(&*r.air()?))),
-        "completeWorks" => done(r.with_air(|r, air| r.complete_air_works(air, after, &args.ids(0)))),
+        "completeWorks" => done(r.with_air(|r, air| r.complete_air_works(air, after, &args.ids(0), args.at(1) == &Value::Bool(true)))),
         "emergency" => done(r.with_air(|r, air| r.emergency(air, after))),
         "ready" => {
             let air = r.air()?;
@@ -276,7 +276,7 @@ fn works(r: &mut Run, name: &str, args: &Args) -> Res<String> {
         "summary" => Ok(json(&r.engineering_summary())),
         "build" => done(r.start_field_work(args.at(0))),
         "validate" => valid(&r.x.works, validate_works),
-        "complete" => done(r.complete_engineering(&args.ids(0))),
+        "complete" => done(r.complete_engineering(&args.ids(0), args.at(1) == &Value::Bool(true))),
         "markers" => Ok(json(&r.field_markers())),
         "busy" => Ok(json(&r.engaged_builders())),
         "aims" => Ok(json(&r.barrage_aims(args.get(0)?))),

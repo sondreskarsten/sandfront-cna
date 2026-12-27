@@ -160,7 +160,7 @@
     worksBuilders:c=>call(c,'worksBuilders'),
     worksOptions:c=>call(c,'worksOptions'),
     worksAct:(c,id)=>{call(c,'worksAct',[id])},
-    completeWorks:(c,before,pins=[])=>{call(c,'completeWorks',[pins])},
+    completeWorks:(c,before,pins=[],finish=false)=>{call(c,'completeWorks',[pins,finish])},
     facilityHit:(c,side,hex)=>call(c,'facilityHit',[side,hex]),
     repairAllowed:(c,order)=>call(c,'repairAllowed',[order]),
     chargeRepair:(c,order,events)=>{call(c,'chargeRepair',[order,events])},

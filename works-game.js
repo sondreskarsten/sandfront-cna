@@ -10,7 +10,7 @@
     summary:c=>run(c,'summary'),
     build:(c,order)=>{run(c,'build',order)},
     validate:works=>check('works',works),
-    complete:(c,before,pins=[])=>{run(c,'complete',pins)},
+    complete:(c,before,pins=[],finish=false)=>{run(c,'complete',pins,finish)},
     markers:c=>run(c,'markers'),
     busy:c=>run(c,'busy'),
     aims:(c,side)=>run(c,'aims',side)
