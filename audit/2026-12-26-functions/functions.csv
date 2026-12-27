@@ -191,7 +191,7 @@ is_withheld,battle.R:194:16,internal,,unknown,,fight,g/combat/segment,SealedPane
 is_tank,battle.R:196:12,internal,,unknown,,fight,g/combat/segment,SealedPanel,,,,2,5,,FALSE,
 fort_level,battle.R:198:15,internal,,unknown,,fight,g/combat/segment,SealedPanel,,,test-e-sorties.R:491,,,,FALSE,pick_rows
 is_phasing,battle.R:206:15,internal,,unknown,,fight,g/combat/segment,SealedPanel,,,,62,44,,FALSE,phasing_side
-spend_ammunition,battle.R:211:21,internal,,unknown,,stores,s/ledger,SupportPanel,,15.4 50.15 50.2,test-v1-logistics.R:124,,,,FALSE,on_own_supplies spend_abstract_ammunition take_supplies
+spend_ammunition,battle.R:211:21,internal,,sampled,rules-parity-ammo R60 battery and two HQ guns sharing 60 first-line rounds with two preferences,stores,s/ledger,SupportPanel,,15.4 50.15 50.2,test-v1-logistics.R:124,,,,FALSE,on_own_supplies spend_abstract_ammunition take_supplies
 heavy_infantry,battle.R:220:19,internal,,unknown,,fight,g/combat/segment,SealedPanel,,,test-unused-checks.R:21,,18,,FALSE,find_unit unit_symbol
 unit_symbol,battle.R:227:16,internal,,unknown,,fight,g/combat/segment,SealedPanel,,32.21 50.15,,78,214,,FALSE,
 armed_defence,battle.R:231:18,internal,,unknown,,fight,g/combat/segment,SealedPanel,,,,,,,FALSE,ammunition_use draws_ammunition floor_safe heavy_infantry set_cells spend_ammunition usable_supplies
@@ -527,19 +527,19 @@ place_distance,hex.R:102:19,export,,unknown,,map,s/map,Map,,37.4 56.18 56.26,,,,
 off_map_stages,hex.R:132:19,export,,unknown,,off-map,g/off_map,OffMap,,,test-a-rail-boxes.R:102,,1,,FALSE,
 add_dump,logistics.R:95:13,export,,unknown,,stores,s/ledger,SupportPanel,,12.46 24.9 29.42 29.54 40.62 41.32 48.0 49.14 49.15 49.16 49.2 50.0 50.15 50.16 50.17 50.2 51.16 52.1 52.11 52.14 52.16 52.17 52.23 52.25 52.5 52.51 53.24 53.25 54.1 54.11 54.12 54.13 54.14 54.2 54.35,test-a-rail-boxes.R:192,7,29,,FALSE,hex_id local_rulings put_supplies set_mark
 put_supplies,logistics.R:101:17,internal,,unknown,,stores,s/ledger,SupportPanel,,,test-campaign-stops.R:266,7,152,,FALSE,add_rows set_cells
-usable_supplies,logistics.R:113:20,internal,,unknown,,stores,s/ledger,SupportPanel,,,,,187,,FALSE,own_loads
-usable_stock,logistics.R:120:17,internal,,unknown,,stores,s/ledger,SupportPanel,,50.0 50.17,,,73,,FALSE,usable_supplies
+usable_supplies,logistics.R:113:20,internal,,sampled,"rules-parity-ammo R60 first-line issue, shortages, detached and foreign controls",stores,s/ledger,SupportPanel,,,,,187,,FALSE,own_loads
+usable_stock,logistics.R:120:17,internal,,sampled,"rules-parity-ammo R60 first-line issue, shortages, detached and foreign controls",stores,s/ledger,SupportPanel,,50.0 50.17,,,73,,FALSE,usable_supplies
 own_loads,logistics.R:126:14,internal,,unknown,,stores,s/ledger,SupportPanel,,,,,250,,FALSE,
 loads_in,logistics.R:132:13,internal,,unknown,,stores,s/ledger,SupportPanel,,,,,35,,FALSE,own_loads
 stock,logistics.R:139:10,export,,unknown,,stores,s/ledger,SupportPanel,,,test-c-construction.R:36,,4,,FALSE,held_in local_rulings
 held_in,logistics.R:144:12,internal,,unknown,,stores,s/ledger,SupportPanel,,,,,35,,FALSE,hex_id loads_in usable_supplies
-take_supplies,logistics.R:149:18,internal,,unknown,,stores,s/ledger,SupportPanel,,49.15,,,33,,FALSE,get_mark require_rule set_cells usable_supplies
-draw_first,logistics.R:170:15,export,,unknown,,stores,s/ledger,SupportPanel,movement/phasing,49.12 49.16,test-d-logistics.R:508,,,,FALSE,local_rulings note set_mark unit_of
+take_supplies,logistics.R:149:18,internal,,sampled,rules-parity-ammo R60 battery and two HQ guns sharing 60 first-line rounds with two preferences,stores,s/ledger,SupportPanel,,49.15,,,33,,FALSE,get_mark require_rule set_cells usable_supplies
+draw_first,logistics.R:170:15,export,,sampled,rules-parity-ammo R60 battery and two HQ guns sharing 60 first-line rounds with two preferences,stores,s/ledger,SupportPanel,movement/phasing,49.12 49.16,test-d-logistics.R:508,,,,FALSE,local_rulings note set_mark unit_of
 fuelled_strength,logistics.R:179:21,internal,,unknown,,stores,s/ledger,SupportPanel,,,test-n-spending-limits.R:106,,56,,FALSE,strength_in unit_symbol
 burn_fuel,logistics.R:185:14,internal,,sampled,"rules-parity-water 16 stores C4020 to C4021, one convoy water and fuel charge",stores,s/ledger,SupportPanel,,49.16 52.51 52.52 52.6,test-n-spending-limits.R:89,6,4,,FALSE,abstract_move_fuel charge_vehicle_water fuel_use fuelled_strength require_rule supply_limits take_from_rows take_supplies unit_cpa unit_mover unit_of
-ammunition_load,logistics.R:219:20,export,,unknown,,stores,s/ledger,SupportPanel,,,test-l-supply-vectors.R:73,,,,TRUE,ammunition_loads local_rulings unit_of
-ammunition_loads,logistics.R:224:21,internal,,unknown,,stores,s/ledger,SupportPanel,,,test-l-supply-vectors.R:72,,18,,FALSE,ammunition_use heavy_infantry sum_by
-issue_ammunition,logistics.R:241:21,export,,unknown,,stores,s/ledger,SupportPanel,supply distribution/both,50.17,test-l-supply-vectors.R:84,1,3,,FALSE,ammunition_loads find_unit local_rulings note own_loads put_supplies require_step set_cells take_supplies usable_supplies
+ammunition_load,logistics.R:219:20,export,,sampled,"rules-parity-ammo R60 four Italian loads, armed HQ close assault and barrage",stores,s/ledger,SupportPanel,,,test-l-supply-vectors.R:73,,,,TRUE,ammunition_loads local_rulings unit_of
+ammunition_loads,logistics.R:224:21,internal,,sampled,"rules-parity-ammo R60 four Italian loads, armed HQ close assault and barrage",stores,s/ledger,SupportPanel,,,test-l-supply-vectors.R:72,,18,,FALSE,ammunition_use heavy_infantry sum_by
+issue_ammunition,logistics.R:241:21,export,,sampled,"rules-parity-ammo R60 first-line issue, shortages, detached and foreign controls",stores,s/ledger,SupportPanel,supply distribution/both,50.17,test-l-supply-vectors.R:84,1,3,,FALSE,ammunition_loads find_unit local_rulings note own_loads put_supplies require_step set_cells take_supplies usable_supplies
 fuel_load,logistics.R:270:14,export,,unknown,,stores,s/ledger,SupportPanel,,,test-a-capability.R:171,,32,,FALSE,fuel_capacity fuelled_strength local_rulings truck_load trucks_of unit_of
 fill_tanks,logistics.R:279:15,export,,unknown,,stores,s/ledger,SupportPanel,supply distribution/both / movement/phasing,49.16,test-d-logistics.R:502,,4,,FALSE,find_unit fuel_load local_rulings note own_loads put_supplies require_step take_supplies unit_of usable_supplies
 start_tanks,logistics.R:294:16,internal,,unknown,,stores,s/ledger,SupportPanel,,,,1,1,,FALSE,fuel_load on_map put_supplies ruling unit_of
@@ -1455,7 +1455,7 @@ stacking_total,strength.R:273:19,export,,unknown,,stack,g/cycle,StackPanel,,,,,,
 fuel_use,supply.R:26:13,export,,sampled,"rules-parity two tank models, three strengths and ten expenditures",stores,s/ledger,SupportPanel,,49.0 49.1 49.11 49.12 49.13 49.14 49.19 49.3 52.44,test-d-logistics.R:20,,24,,FALSE,ceiling_safe strength_of
 fuel_capacity,supply.R:33:18,export,,unknown,,stores,s/ledger,SupportPanel,,,test-a-capability.R:170,,32,,FALSE,ceiling_safe strength_of
 evaporate,supply.R:39:14,export,,sampled,rules-parity-water 100 water and fuel at GT1 Axis and GT46-47 CW plus heat,stores,s/ledger,SupportPanel,,50.0 50.1 50.11 50.13 50.14 50.15 50.17 50.2,test-d-logistics.R:31,,74,,FALSE,date_turn floor_safe
-ammunition_use,supply.R:65:19,export,,unknown,,stores,s/ledger,SupportPanel,,50.0 50.1 50.11 50.13 50.14 50.15 50.17 50.2 51.0 51.11 51.13 51.15 51.17 51.2 51.22 51.23,test-d-logistics.R:39,,72,,FALSE,
+ammunition_use,supply.R:65:19,export,,sampled,"rules-parity-ammo R60 four Italian loads, armed HQ close assault and barrage",stores,s/ledger,SupportPanel,,50.0 50.1 50.11 50.13 50.14 50.15 50.17 50.2 51.0 51.11 51.13 51.15 51.17 51.2 51.22 51.23,test-d-logistics.R:39,,72,,FALSE,
 stores_use,supply.R:96:15,export,,sampled,"rules-parity-water full and half costs, shortage permission and replenishment",stores,s/ledger,SupportPanel,,51.0 51.11 51.13 51.15 51.17 51.2 51.22 51.23,test-d-logistics.R:52,,13,,FALSE,
 starvation,supply.R:102:15,export,,sampled,rules-parity-water six hunger turns and two independent 24 or 25 TOE losses,stores,s/ledger,SupportPanel,,29.3 52.0 52.12 52.13 52.15 52.16 52.17 52.2 52.21 52.22 52.23 52.24 52.25 52.3 52.4 52.41 52.42 52.43 52.45 52.53 52.6 52.7 52.8 54.2 63.73,test-d-logistics.R:60,,1,,FALSE,round_half_up
 water_use,supply.R:144:14,export,,sampled,rules-parity-water two foot units in heat and three dry stages,water,s/land,SupportPanel,,29.3 52.0 52.12 52.13 52.15 52.16 52.17 52.2 52.21 52.22 52.23 52.24 52.25 52.3 52.4 52.41 52.42 52.43 52.45 52.53 52.6 52.7 52.8 54.2 63.73,test-d-logistics.R:79,,1,,FALSE,weather_effects
