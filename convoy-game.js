@@ -16,7 +16,7 @@
     damage:(c,hex,levels,kind)=>call(c,'damage',[hex,levels,kind]),
     lanes:(c,turn)=>call(c,'lanes',[turn]),
     airDistance:(base,lane)=>call({},'airDistance',[base,lane])??Infinity,
-    laneReach:c=>call(c,'laneReach'),
+    laneReach:(c,turn)=>call(c,'laneReach',[turn]),
     builders:c=>call(c,'builders'),
     forecast:(c,turn)=>call(c,'forecast',[turn]),
     distance:(a,b)=>call({},'distance',[a,b])
