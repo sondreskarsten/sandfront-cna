@@ -109,6 +109,12 @@ Run `node tests/video-supply.mjs`. Controlled infantry positions exercise the na
 | 2:31:03–2:31:20 | Commonwealth rail water at D3714 is lost after a raid cut at D3133. The line remains open to traffic under the §27.52 addendum. A ten-store repair restores water. |
 | 2:31:36–2:31:53, 3:00:17 | Dry vehicles cannot move, dry infantry remain mobile. Both lose offensive assault and halve defense. Infantry lose one TOE on dry stages 2 and 3. In heat, one infantry battalion and four vehicle points require (1 + 4) × 2 = 10 water. Early issue restores readiness and prevents a second issue that stage. |
 
+## 1:03:06, 1:41:59, 2:12:40 and 3:09:23 · Trucks and corrected Italian rosters
+
+Run `node tests/video-organisation.mjs`. A combined campaign control moves infantry onto C2020. With 15 medium and five heavy trucks attached to 1 KRRC, plus ten first-line trucks on 2 Rifle Brigade, the sixth battalion fits and the seventh exceeds the six-point limit. The exact same boundary holds when those 30 trucks stay behind detached.
+
+The notes on the supplied Italian roster identify the three omitted §4.44b charts. All 13 Marmarica entries start at C3918. All 14 Cirene entries start at C4120. Sirte has 14 scheduled for GT10/3. In a Land Game copy advanced to that date without intervening turns, ending organization brings the entire formation to Tripoli without a replacement order. All 14 can start for Tripolitania in the same stage. The HQ spends eight CP to advance one stage along that route.
+
 ## 2:37:17–2:47:45 · Organization and assignment
 
 Run `node tests/video-organisation.mjs`. The full campaign supplies the order of battle. The Land Game supplies the organization decisions. Under §32.8 the latter removes two Heavy AA points from the 201st Artillery Regiment, so comparing it directly to the combined game's 11 points would give a false mismatch.
