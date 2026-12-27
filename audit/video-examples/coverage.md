@@ -7,10 +7,10 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
 | Native scenario | 19 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 163 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Controlled | 164 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
 | Table or calculation | 39 | Executable arithmetic or data checks. No full order sequence for this claim. |
-| Partial | 121 | Part of the example has executable evidence. The last column identifies outstanding scope. |
-| Open | 111 | No linked executable check yet. |
+| Partial | 122 | Part of the example has executable evidence. The last column identifies outstanding scope. |
+| Open | 109 | No linked executable check yet. |
 
 Follow the file link and count top-level tests in source order, starting at one. For air-combat, 6 designates the paired Peterhead runs declared in a loop. Run the linked file with `node` from the repository root.
 
@@ -35,10 +35,10 @@ Follow the file link and count top-level tests in source order, starting at one.
 | [0:37:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2241s) | Controlled | [initiative 1](../../tests/video-initiative.mjs) | First player depends on the holder’s choice. |
 | [0:38:27](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2307s) | Controlled | [initiative 1](../../tests/video-initiative.mjs) | Visible 6 vs 1 gives CW initiative. Axis +1 and +3 compared in a different controlled setup. |
 | [0:38:55](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2335s) | Table or calculation | [ground 1](../../tests/video-ground.mjs) | Foot versus motorized terrain costs. |
-| [0:39:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2348s) | Open | — | 39:10 shows 22 Gds at C3821 and 2/3 LAA (9 Aus) at C3822. Underlying cavalry, route and cost unresolved. |
-| [0:39:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2376s) | Open | — | Four gun entries mentioned. Fire allocation and outcomes need a clearer log. |
+| [0:39:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2348s) | Controlled | [brevity 1](../../tests/video-brevity.mjs) | The 39:22 log shows three CW moves. Tracks, unfinished road and clear terrain each give two CP per moving unit. Intermediate steps and available strength are controlled. |
+| [0:39:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2376s) | Partial | [brevity 2](../../tests/video-brevity.mjs) | The four readings at 39:45 have multiple possible barrage results. Fire assignments and actual damage remain unidentified. |
 | [0:40:11](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2411s) | Open | — | Unspecified Brevity morale treatment. |
-| [0:40:26](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2426s) | Partial | [initiative 1](../../tests/video-initiative.mjs) | Save and resume work on controlled states. Original training save unavailable. |
+| [0:40:26](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2426s) | Partial | [initiative 1](../../tests/video-initiative.mjs), [brevity 1](../../tests/video-brevity.mjs) | Controlled initiative and movement reloads pass. Original training save unavailable. |
 | [0:41:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2511s) | Partial | [initiative 3](../../tests/video-initiative.mjs), [air 2](../../tests/video-air.mjs) | Rain on B–D affects tactical flights. Vehicle effects remain separate. |
 | [0:55:46](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=3346s) | Native scenario | [opening 3](../../tests/video-opening.mjs) | Deployed 1st Libyan Infantry Division. |
 | [0:57:04](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=3424s) | Native scenario | [opening 3](../../tests/video-opening.mjs) | Both Libyan HQs, 3 RHA, 11 Hussars and 1 KRRC opening locations and identities. |
