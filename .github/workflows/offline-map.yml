@@ -70,10 +70,9 @@ jobs:
           fi
           python -X utf8 -u theatre3d/test-delivery.py || failed=1
           mkdir -p proof/command
-          SANDFRONT_CAPTURE=1 python -X utf8 -u test-simulation.py || failed=1
-          for screen in Sandfront-*.png; do
-            if [[ -f "$screen" ]]; then cp "$screen" proof/command/; fi
-          done
+          export SANDFRONT_CAPTURE=1 SANDFRONT_PROOF="$PWD/proof/command"
+          python -X utf8 -u test-simulation.py || failed=1
+          python -X utf8 -u test-finish.py || failed=1
           exit "$failed"
       - name: Retain the exact tested clients and their checksums
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

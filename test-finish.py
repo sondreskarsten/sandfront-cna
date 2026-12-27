@@ -43,7 +43,7 @@ with sync_playwright() as p, TemporaryDirectory() as work:
         assert '\u00e2\u20ac' not in report.inner_text()
         page.evaluate("document.fonts.ready")
         if os.getenv('SANDFRONT_CAPTURE')=='1':
-            page.screenshot(path=root/f'Sandfront-finish-{width}.png')
+            page.screenshot(path=Path(os.getenv('SANDFRONT_PROOF',root))/f'Sandfront-finish-{width}.png')
         if report.locator('details').count():
             group=report.locator('details').first
             group.locator('summary').click()
