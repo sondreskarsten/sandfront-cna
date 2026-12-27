@@ -87,7 +87,7 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
     let mut reserved = HashSet::new();
     for j in a.building() {
         ensure(!j.missing && reserved.insert(&j.builder) && battlefield(&j.hex) && quantity(j.checked)
-            && (!j.crew || ids.contains(j.builder.as_str())) && quantity(j.left) && j.left != 0.
+            && (!j.crew || ids.contains(j.builder.as_str())) && quantity(j.left)
             && PROJECTS.iter().any(|p| p.kind == j.kind && j.left <= p.time), "Invalid air construction")?;
     }
     ensure(a.aa_month.get().copied().flatten().is_none_or(quantity), "Invalid AA assignment")?;

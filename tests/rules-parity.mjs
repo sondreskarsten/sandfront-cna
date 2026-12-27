@@ -9,7 +9,7 @@ const {SandConvoys:sea, SandLogistics:supply, SimData} = globalThis
 const rules = process.env.SANDFRONT_RULES
 assert.ok(rules,'Set SANDFRONT_RULES to the local sandfront-rules checkout')
 const git = (...args) => execFileSync('git',args,{encoding:'utf8'}).trim()
-assert.equal(git('-C',rules,'rev-parse','HEAD'),'5f70a85d4f605788c91874b817e77a3c58ee9962')
+assert.equal(git('-C',rules,'rev-parse','HEAD'),'55b3aee28af5a06aa90682e9f28a034c3d5df2e4')
 assert.equal(git('-C',rules,'status','--porcelain','--','R','data','NAMESPACE','tests'),'', 'Use a clean oracle')
 const oracle = JSON.parse(execFileSync(process.env.RSCRIPT || 'Rscript',
   ['--vanilla','tests/rules-parity.R',rules],{encoding:'utf8',maxBuffer:4*1024*1024}))
@@ -314,11 +314,7 @@ test('patrol_supplies | supply filter, refusal and price for one and two points'
   }
 })
 
-// Characterise two known proxy disagreements separately from parity. A fix
-// is welcome. Any new difference, including a different magnitude, fails.
-paired('plane_model | compare every model and report the known F201 differences',(x,c,same)=>{
-  const known={'Hurricane Mk. IIB':16,'Hurricane Mk. IID':-16,
-    'Wellington Mk. I':-16,'Wellington Mk. IV':16}
+paired('plane_model | compare every model including the F201 proxies',(x,c,same)=>{
   for(const side of ['axis','cw']){
     const roster=x.planes.filter(p=>p.side===(side==='cw'?'commonwealth':side)&&
       !(x.name==='The Last Chance'&&p.area==='Malta'))
@@ -327,11 +323,6 @@ paired('plane_model | compare every model and report the known F201 differences'
     for(const model of new Set([...roster,...force].map(p=>p.plane))) {
       const expected=[sum(roster,model,'count'),sum(roster,model,'refitted')]
       const observed=[sum(force,model,'qty'),sum(force,model,'ready')]
-      const shift=x.group===4 && side==='cw' && known[model]
-      if(shift && observed.every((v,i)=>v-expected[i]===shift)){
-        console.info('F201 difference',x.name,model,'R',expected,'game',observed)
-        if(!process.env.SANDFRONT_STRICT_AIR)continue
-      }
       same(side+' '+model,expected,observed)
     }
   }

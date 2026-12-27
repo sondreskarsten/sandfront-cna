@@ -13,7 +13,7 @@
     summary:c=>call(c,'summary'),
     validate:air=>globalThis.SandLogistics.check('air',air),
     builders:c=>call(c,'builders'),
-    completeWorks:(c,before,pins=[])=>{call(c,'completeWorks',[pins],before)},
+    completeWorks:(c,before,pins=[],finish=false)=>{call(c,'completeWorks',[pins,finish],before)},
     emergency:(c,before)=>{call(c,'emergency',[],before)},
     ready:(c,squadron)=>call(c,'ready',[squadron.id]),
     // The same for each squadron of the acting side, in order.

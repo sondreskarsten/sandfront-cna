@@ -63,7 +63,8 @@ test('§§24.1–5 road construction uses stores and hot-weather water now, comp
    assert.equal(cancel.state.works.length,0)
    assert.equal(SandLogistics.available(cancel.ctx(),h,'stores',[id]),s-2)
  }finally{cancel.free()}
- const next=steer(g,v=>v.clock.stage===2)
+ assert.ok(!(steer(g,v=>v.clock.stage===2).completed_roads||[]).includes(h))
+ const next=steer(g,v=>v.clock.phase==='organisation')
  assert.ok(next.completed_roads.includes(h))
  assert.deepEqual(next.built_hexsides.roads,[['C4707','C4807']])
  assert.ok(next.workers_rested.includes(id))

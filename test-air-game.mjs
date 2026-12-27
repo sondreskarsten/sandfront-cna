@@ -668,17 +668,23 @@ test('Engineers pay at construction start, spend three rested stages on an airfi
   assert.deepEqual(depot,{fuel:70,stores:120,water:40,ammo:0})
   assert.deepEqual(air.builders(c),['eng'])
   assert.ok(air.validate(structuredClone(c.air)))
-  const tick=(rests=true,pinned=false)=>{
+  const tick=(rests=true,pinned=false,done=true)=>{
     if(++c.stage>3){c.stage=1;c.turn++}
     c.view.workers_rested=rests?['eng']:[]
     air.completeWorks(c,c.view,pinned?['eng']:[])
+    if(!done)return
+    // The next construction segment opens (24.11).
+    air.completeWorks(c,c.view,[],true)
   }
   tick(false)
   tick(true,true)
   tick()
   tick()
   assert.equal(c.air.axis.bases[h],undefined)
-  tick()
+  tick(true,false,false)
+  assert.equal(c.air.axis.bases[h],undefined)
+  assert.ok(air.validate(structuredClone(c.air)))
+  air.completeWorks(c,c.view,[],true)
   const base=c.air.axis.bases[h]
   assert.equal(base.capacity,6)
   assert.deepEqual(air.builders(c),[])
