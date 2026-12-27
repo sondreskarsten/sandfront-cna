@@ -1,12 +1,12 @@
 # Field water and supply accounting
 
-Run [rules-parity-water.mjs](../../tests/rules-parity-water.mjs) with Node from the game root and a clean `SANDFRONT_RULES` checkout at `fdd2e4fbde75d9c5b3808c881b9653e82d9ffd96`. Set `RSCRIPT` if Rscript is outside PATH.
+Run [rules-parity-water.mjs](../../tests/rules-parity-water.mjs) with Node from the game root and a clean `SANDFRONT_RULES` checkout at `55b3aee28af5a06aa90682e9f28a034c3d5df2e4`. Set `RSCRIPT` if Rscript is outside PATH.
 
 ```
 node --test tests/rules-parity-water.mjs
 ```
 
-All 13 probes ran against integration `c18f3d22` with WASM blob `684d2df29c4aec556859ea1a074ea48290c6c960`. The sparse audit checkout streamed the test file as a Node module from the integration `tests` directory. R on Windows emitted startup locale warnings and returned the expected JSON.
+The original 13 probes ran against integration `c18f3d22` with WASM blob `684d2df29c4aec556859ea1a074ea48290c6c960`. The sparse audit checkout streamed the test file as a Node module from the integration `tests` directory. R on Windows emitted startup locale warnings and returned the expected JSON.
 
 ## What was compared
 
@@ -29,16 +29,38 @@ The road from C4020 to C4021 costs 0.5 CP. A two-medium-truck delivery moves 16 
 
 ## Sources, access and timing
 
-The [R correction](https://github.com/sondreskarsten/sandfront-rules/blob/fdd2e4fbde75d9c5b3808c881b9653e82d9ffd96/data-raw/json/errata_1979.json) for §52.13 is compared directly with the native reference entry. In addition to the depletion check, both systems give unlimited water in a major city (C4807) and an oasis (C0919). Neither place allows the well denial order. A unit with no stores misses its meal in the city and receives upkeep in the oasis. No transferable stores appear there.
+The [R correction](https://github.com/sondreskarsten/sandfront-rules/blob/55b3aee28af5a06aa90682e9f28a034c3d5df2e4/data-raw/json/errata_1979.json) for §52.13 is compared directly with the native reference entry. In addition to the depletion check, both systems give unlimited water in a major city (C4807) and an oasis (C0919). Neither place allows the well denial order. A unit with no stores misses its meal in the city and receives upkeep in the oasis. No transferable stores appear there.
 
 The field pipeline samples C4707 and C4607. A separate Commonwealth railway sample cuts D3133 and checks D3714. For both, nine stores are insufficient and ten suffice. Cutting the upstream connection shuts off the downstream water and restoring it returns service. Units are placed directly at each controlled work site. No movement, raid success or rail freight throughput is inferred.
 
 In heat, one foot unit and four tank points need ten water. R debits the two foot points and marks eight due on vehicle use. Native reserves the eight immediately. The test compares water net of the reservation, then checks that the native convoy phase refunds the eight for a stationary tank. R's vehicle debit is exercised separately with the explicit charging helper.
 
-## Three differences to preserve in review
+## Remaining differences in well use
 
-1. At B3406 the R [draw helper](https://github.com/sondreskarsten/sandfront-rules/blob/fdd2e4fbde75d9c5b3808c881b9653e82d9ffd96/R/logistics.R#L468-L485) accepts two first-die 1 draws in the same water step for 100 total. The [native order](../../crates/cna-support/src/run.rs) disappears after the first 50. This compares callable operations. It does not show that an R bot would actually choose two draws.
+1. At B3406 the R [draw helper](https://github.com/sondreskarsten/sandfront-rules/blob/55b3aee28af5a06aa90682e9f28a034c3d5df2e4/R/logistics.R#L468-L485) accepts two first-die 1 draws in the same water step for 100 total. The [native order](../../crates/cna-support/src/run.rs) disappears after the first 50. This compares callable operations. It does not show that an R bot would actually choose two draws.
 2. On an empty stock at that same bir, invoking only R `spend_water` leaves an infantry unit dry. Closing native logistics draws automatically and retains 49 after one point of drinking water. The ledger records the standalone behavior of each operation.
-3. At both cut sites R `start_project` consumes stores and `work_projects` restores supply at stage end. Native makes the water available on the pipe order. The sampled difference concerns when the resource becomes available. The endpoints agree.
 
-The ledger marks only the sampled arithmetic and operations. The tests pin these differences explicitly so a green suite is compatible with remaining partial rows.
+The ledger marks only the sampled arithmetic and operations. The tests pin both differences explicitly.
+
+## Construction timing
+
+[The Combined regression](../../tests/pipeline-timing.mjs) uses the standard campaign deployment at seed 5, GT1, stage 1, normal weather. The 64th Engineer Battalion already stands at C4707. The ledger starts with 764 stores, 188 dump water and 141 water on attached truck T17. The game's supply window precedes its field engineering window. Both the pipe order and immediate water issue are offered in the supply window.
+
+| Controlled branch | Before the fix | Required after a pipe order |
+| --- | --- | --- |
+| Issue water with no pipe | T17 retains 116 | T17 retains 116 |
+| Extend first, then issue | T17 retains 141 | T17 retains 116, stores fall to 754 |
+| Clear the local dump and truck water, then extend before issue | Zero dry units, 517 issued across the army | The same 13 units go dry as in the no-pipe control, 492 issued |
+| A crew spends one CP | Water already available | Work remains pending |
+
+The dump balance alone concealed the problem. The issue consumed attached cargo first. The dry control alters water only. The ordinary branch retains the actual deployment and stock. The test also loads a completed connection in the previous save format. It must still supply water and must never charge for construction twice.
+
+The supplied chart 24.17 and §52.24 set the crew, one-stage duration, one-hex limit and stores cost. §§24.11–16 and 24.21–23 control completion, payment, interruption and cancellation. §48.0 permits different orders within organization. A newly ordered pipe cannot supply the current issue. Both games count the completed stage first and release the connection in the next construction segment. Timing of the next issue still depends on segment order.
+
+R [spends water](https://github.com/sondreskarsten/sandfront-rules/blob/55b3aee28af5a06aa90682e9f28a034c3d5df2e4/R/sequence.R#L185) before construction. [The end of stage](https://github.com/sondreskarsten/sandfront-rules/blob/55b3aee28af5a06aa90682e9f28a034c3d5df2e4/R/sequence.R#L460-L467) calls [count_construction](https://github.com/sondreskarsten/sandfront-rules/blob/55b3aee28af5a06aa90682e9f28a034c3d5df2e4/R/construction.R#L503-L523). At [the next construction segment](https://github.com/sondreskarsten/sandfront-rules/blob/55b3aee28af5a06aa90682e9f28a034c3d5df2e4/R/sequence.R#L381) `finish_construction` releases completed jobs through `complete_construction` and `finish_project`. The test exercises `work_projects` and `progress_construction` on separate copies. Each standalone helper counts and releases together. It also exercises cancellation and a stage interrupted by CP expenditure. The two new functions for counting and release are absent from the earlier catalog.
+
+The native [campaign](../../campaign.js) marks the project ready at the next initiative declaration, then releases it on entering organization before the supply window. R's default sequence places the water step before construction, so a unit relying on this new pipe may have to find another source for the following issue in R. The paired probes compare the same construction boundaries. They do not claim identical timing relative to the default water issue.
+
+A separate branch cuts C4707 while the next section at C4607 is still under construction. The completed downstream section stays dry. Restoring C4707 supplies C4607 again without a second payment for that downstream section.
+
+Sandfront uses the existing [engineering projects](../../crates/cna-support/src/engineering.rs), [worker rest checks](../../crates/cna-game/src/construction.rs) and [network refresh](../../crates/cna-support/src/rail.rs). Completed legacy connections need no migration. The new job survives save, load and a missed stage. Stopping releases the crew and leaves the supplies spent. R's general construction counter allows certain adjacent positions. Existing native engineering requires remaining at the site, as does the standalone R helper. Coverage is limited to the named same-site builds and repairs.
