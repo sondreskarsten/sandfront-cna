@@ -88,7 +88,9 @@ function play(slug,stages,seed,dir,resume,staff=LandOrders){
   const counts=()=>({moves:0,steps:0,cp:0,fuel:0,crossings:0,assaults:0,batteries:0,
     supply:0,convoy:0,purchases:0,deliveries:0,returns:0,raiders:0,decoys:0,raids:0,
     roadStores:0,roadFuel:0,draftsToNofilia:0,draftsOnward:0,rebuilds:0,
+    unitsRaised:0,repeatRaises:0,
     noAssaultTargets:0,declinedAttacks:0,siteOnlyHolds:0,rearmed:0,resolvedAssaults:0})
+  const raised={axis:new Set(),cw:new Set()}
   const totals={axis:counts(),cw:counts()}, opening={}, seen=new Set()
   const readiness={},empty={axis:new Set(),cw:new Set()}
   let decisions=0, completed=0
@@ -179,7 +181,17 @@ function play(slug,stages,seed,dir,resume,staff=LandOrders){
         const offer=v.support.commands.find(c=>c.id===order.campaign)
         if(offer?.title.includes(' · A2703 → ')) stats.draftsOnward++
       }
-      if(v.support?.phase==='replacement' && order.campaign?.startsWith('attach-')) stats.rebuilds++
+      // Attaching trained strength and raising a lost unit are separate
+      // orders. A unit can be lost and raised again with a new stock ID.
+      if(v.support?.phase==='replacement'){
+        if(order.campaign?.startsWith('attach-')) stats.rebuilds++
+        const id=/^rebuild-\d+-(.+)$/.exec(order.campaign)?.[1]
+        if(id){
+          stats.unitsRaised++
+          if(raised[side].has(id)) stats.repeatRaises++
+          raised[side].add(id)
+        }
+      }
       if(order['form-raider']) stats.raiders++
       if(order['place-dummy-tank']) stats.decoys++
       if(order.raid) stats.raids++
