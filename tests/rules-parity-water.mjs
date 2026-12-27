@@ -10,7 +10,7 @@ import '../sim-library.js'
 const rules = process.env.SANDFRONT_RULES
 assert.ok(rules, 'Set SANDFRONT_RULES to the local sandfront-rules checkout')
 const git = (...args) => execFileSync('git', ['-C',rules,...args], {encoding:'utf8'}).trim()
-assert.equal(git('rev-parse','HEAD'), 'fdd2e4fbde75d9c5b3808c881b9653e82d9ffd96')
+assert.equal(git('rev-parse','HEAD'), '55b3aee28af5a06aa90682e9f28a034c3d5df2e4')
 assert.equal(git('status','--porcelain','--','R','data','NAMESPACE','data-raw/json'), '', 'Use a clean oracle')
 
 // Use the same isolated namespace as rules-parity.R. Minimal R states exercise the
@@ -188,7 +188,7 @@ pipe <- function(rail = FALSE) {
   end <- if (rail) "D3714" else "C4607"
   s <- r$add_custom_unit(new(), "Crew", nation, h, r$strength_of("m", 4, nation), category = "engineer")
   free <- function(s) r$water_source(s, end, side) %in% "unlimited"
-  build <- function(s, target, stage) {
+  build <- function(s, target, stage, interrupt = FALSE) {
     s <- r$clear_marks(s, "stage")
     s$units$hex <- target
     s <- at(s, "construction", stage)
@@ -197,16 +197,41 @@ pipe <- function(rail = FALSE) {
     stopifnot(identical(cost, "24.13"))
     s <- r$start_project(r$add_dump(s, target, side, stores = 1), "pipeline", "Crew")
     stopifnot(sum(s$supplies$stores) == 0)
-    built <- r$enter_step(at(s, "stage end", stage), NULL)
-    list(done = built, immediately = free(s))
+    if (interrupt) s <- r$cut_pipeline(s, h, side)
+    end_step <- at(s, "stage end", stage)
+    next_segment <- function(x) {
+      if (stage == 3) x$clock$turn <- x$clock$turn + 1L
+      r$enter_step(at(x, "construction", stage %% 3L + 1L), NULL)
+    }
+    counted <- r$enter_step(end_step, NULL)
+    stopifnot(nrow(counted$projects) == 1L, counted$projects$done == 1, !free(counted))
+    built <- next_segment(counted)
+    stopifnot(nrow(built$projects) == 0L)
+    # The two standalone helpers both combine counting and release. Run
+    # them on separate copies, never on the counted record.
+    stopifnot(free(r$work_projects(end_step)) == free(built),
+              free(r$progress_construction(end_step)) == free(built))
+    end_step$units$cp_spent <- 1
+    halted <- next_segment(r$enter_step(end_step, NULL))
+    stopped <- r$stop_construction(s, "Crew")
+    list(done = built, immediately = free(s),
+         halted = list(jobs = nrow(halted$projects), connected = free(halted)),
+         stopped = list(jobs = nrow(stopped$projects), stores = sum(stopped$supplies$stores)))
   }
+  steps <- r$sequence_of_play(logistics = TRUE)
+  stopifnot(identical(steps$key[steps$stage == 1 & steps$key %in% c("construction","water")],
+                      c("water","construction")))
+  isolation <- NULL
   if (!rail) {
     s <- build(s,h,1)$done
+    isolated <- build(s,end,2,TRUE)$done
+    isolation <- c(free(isolated), free(build(isolated,h,3)$done))
     s <- build(s,end,2)$done
   }
   cut <- r$cut_pipeline(s,h,side)
   restored <- build(cut,h,if (rail) 1 else 3)
-  list(before = free(s), cut = free(cut), immediately = restored$immediately, restored = free(restored$done))
+  list(before = free(s), cut = free(cut), immediately = restored$immediately, restored = free(restored$done),
+       halted = restored$halted, stopped = restored$stopped, isolation = isolation)
 }
 mixed <- function() {
   s <- foot()
@@ -218,6 +243,10 @@ mixed <- function() {
   list(pending = pending, stock = sum(s$supplies$water), paid = sum(paid$supplies$water))
 }
 out <- list(unlimited = lapply(c("C4807","C0919"), unlimited), pipe = pipe(), rail = pipe(TRUE),
+            heat = as.list(r$construction_plan("pipeline", "hot")),
+            crew = vapply(c("engineer company","engineer battalion","engineer hq"), function(kind)
+              r$construction_crew_ok("pipeline", data.frame(kind = kind, nation = "Commonwealth", toe = 1)),
+              FALSE, USE.NAMES = FALSE),
             mixed = mixed(), erratum = correction[[1]], rounding = lapply(c(24,25), rounding),
             evaporation = lapply(c(1,46,47), evaporation), drinking = lapply(c("normal", "hot"), drinking),
             bir = well("B3406"), village = well("C4020"), wells = wells(), denial = denial(),
@@ -506,19 +535,56 @@ test('2:30–2:31 | build, cut and restore the field and railway water connectio
     const crew = {...foot(upstream,4,'i',side),unit_type:'Engineer battalion'}
     const c = context([crew],'logistics',[],side)
     const connected = () => L.available(c,end,'water') === Infinity
-    function build(h) {
+    function build(h, restoration = false) {
       const d = L.deposit(c,h,{stores:9})
       assert.equal(offers(c,'pipe-'+h), false)
       d.stores++
       choose(c,'pipe-'+h)
       assert.equal(d.stores, 0)
       assert.equal(connected(), r.immediately)
+      const fork = () => ({...c, logistics:structuredClone(c.logistics), works:structuredClone(c.works),
+        view:{...c.view, workers_rested:[]}})
+      if (!rail && h === end) {
+        // A downstream segment can finish while the upstream feeder is cut.
+        const island = fork()
+        island.view.pieces = structuredClone(c.view.pieces)
+        assert.equal(L.breakPipe(island,side,upstream,false),true)
+        L.refresh(island)
+        L.finish(island)
+        island.view.workers_rested = ['i']
+        globalThis.SandWorks.complete(island)
+        assert.equal(island.works[0].left,0)
+        globalThis.SandWorks.complete(island,null,[],true)
+        assert.equal(island.works.length,0)
+        const beforeRepair = L.available(island,end,'water') === Infinity
+        island.stage++
+        island.view.pieces.i.location.hex = upstream
+        L.begin(island)
+        L.deposit(island,upstream,{stores:10})
+        choose(island,'pipe-'+upstream)
+        L.finish(island)
+        globalThis.SandWorks.complete(island)
+        assert.equal(L.available(island,end,'water') === Infinity,false)
+        globalThis.SandWorks.complete(island,null,[],true)
+        assert.deepEqual(r.isolation,[false,true])
+        assert.deepEqual([beforeRepair,L.available(island,end,'water') === Infinity], r.isolation)
+      }
+      if (restoration) {
+        const halted = fork(), stopped = fork()
+        globalThis.SandWorks.complete(halted)
+        globalThis.SandWorks.complete(halted,null,[],true)
+        assert.deepEqual({jobs:halted.works.length,connected:L.available(halted,end,'water') === Infinity}, r.halted)
+        globalThis.SandWorks.act(stopped,'stop.i')
+        assert.deepEqual({jobs:stopped.works.length,stores:L.available(stopped,h,'stores')}, r.stopped)
+      }
       L.finish(c)
       c.view.workers_rested = ['i']
       globalThis.SandWorks.complete(c)
+      assert.equal(c.works[0].left,0)
+      assert.equal(connected(),false)
+      globalThis.SandWorks.complete(c,null,[],true)
     }
     function relocate(h) {
-      L.finish(c)
       c.stage++
       crew.location.hex = h
       L.begin(c)
@@ -534,9 +600,33 @@ test('2:30–2:31 | build, cut and restore the field and railway water connectio
     L.refresh(c)
     assert.equal(connected(), r.cut)
     if (!rail) relocate(upstream)
-    build(upstream)
+    build(upstream,true)
     assert.equal(r.immediately, false)
     assert.equal(connected(), r.restored)
+  }
+})
+
+test('24.17, 24.21 and 52.24 | crew and extra heat costs before pipeline work', () => {
+  const {crew,heat} = oracle
+  const h = 'C4707'
+  const pieces = [
+    {unit_type:'Engineer company',equivalent:'company'},
+    {unit_type:'Engineer battalion'},
+    {kind:'hq',name:'Engineer ^E',unit_type:'Headquarters',equivalent:'headquarters'}
+  ]
+  assert.deepEqual(crew,[false,true,true])
+  for (const [i,props] of pieces.entries()) {
+    const c = context([{...foot(h,1,'i','cw'),...props}],'logistics',[],'cw')
+    c.view.weather = 'hot'
+    L.begin(c)
+    const d = L.deposit(c,h,{stores:heat.stores,water:heat.water-1})
+    assert.equal(offers(c,'pipe-'+h),false)
+    d.water++
+    assert.equal(offers(c,'pipe-'+h),crew[i])
+    if (!crew[i]) continue
+    choose(c,'pipe-'+h)
+    assert.deepEqual([d.stores,d.water],[0,0])
+    assert.equal(c.works[0].left,heat.stages)
   }
 })
 

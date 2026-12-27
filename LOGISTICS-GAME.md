@@ -52,7 +52,9 @@ The table 12.6 footnote is read as one additional truck point lost per mounted i
 
 Raider movement alone leaves depots, broken vehicles, railway control and water supplies intact. Raiders pay their own game-turn fuel issue under §27.35. A successful convoy raid removes one truck point from the selected group along with its share of fuel and cargo. Attached, abandoned and off-map vehicles are ineligible.
 
-The §27.52 addendum allows a raid to sever a railway’s water line while trains continue running. In **Supply distribution**, bring an eligible engineer to the cut and choose **Repair rail pipeline**. Repair costs 10 stores and uses the side’s one pipeline job that stage. A separate break in the track still blocks trains and water. Ordinary pipeline gaps use **Extend pipeline** at the same cost.
+The §27.52 addendum allows a raid to sever a railway’s water line while trains continue running. In **Supply distribution**, bring an engineer battalion or an engineer-capable Commonwealth HQ to the cut and choose **Repair rail pipeline**. Use **Extend pipeline** for a field connection. Either order spends 10 stores immediately, plus 10 water in heat. Each side may start one pipeline hex per stage.
+
+Keep the crew at the site for one full stage without spending CP. Pinning and storms delay work. Leaving the site abandons the project. Cancel through **Stop work** to release the crew without recovering spent supplies. Plan this stage’s water separately. After a qualifying stage, service begins at the next construction segment if a working connection reaches the source. A separate break in the track still blocks trains and water.
 
 In Operation Crusader, the Commonwealth pipeline follows the track from the railhead at C3430 through C3330, C3229 and C3130 to Bir Khamsa at C3029. In The Last Chance and The Long Retreat, the Axis draws rail water from Tobruk and the Commonwealth from Alexandria. The three damaged railway hexes west of El Alamein interrupt these lines at setup.
 
