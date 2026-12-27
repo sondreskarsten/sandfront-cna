@@ -12,7 +12,7 @@ The pre-fix engine interpreted the blank allowance on both Italian group headqua
 
 ## Independent check
 
-The [R control](italian-groups.R) uses [sandfront-rules at 55b3aee](https://github.com/sondreskarsten/sandfront-rules/tree/55b3aee). The reference implementation derives a minimum in `R/derived.R` and gives an empty headquarters 30 until it has a rated member. In the check a two-battalion Italian group has an allowance of 10, spends four points to form and two to move, and suffers no disruption. A single-member second group stays behind. A third is refused under §19.73.
+The [R control](italian-groups.R) uses [sandfront-rules at c62ff7e](https://github.com/sondreskarsten/sandfront-rules/tree/c62ff7e). The reference implementation derives a minimum in `R/derived.R` and gives an empty headquarters 30 until it has a rated member. In the check a two-battalion Italian group has an allowance of 10, spends four points to form and two to move, and suffers no disruption. A single-member second group stays behind. A third is refused under §19.73.
 
 Run both checks from the repository root.
 
