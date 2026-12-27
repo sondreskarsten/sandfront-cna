@@ -88,3 +88,14 @@ test('13:40, 55:59–57:26 | the 1 KRRC counter belongs to 7 Spt/7 and has a sep
   assert.deepEqual(firstLine.map(tr=>[tr.type,tr.count]).sort(),[['heavy',5],['medium',15]])
   roundTrip(g)
 })
+
+test('0:47–2:37 | the illustrative weekend schedule uses 250 six-hour sessions',()=>{
+  // A planning example only. No real-time restriction applies to play.
+  const first=Date.UTC(2026,0,3)
+  for(const days of [[3,3],[6,0]]){
+    const sessions=Math.ceil(1500/(days[0]+days[1]))
+    assert.equal(sessions,250)
+    const last=new Date(first+(sessions-1)*7*86400000)
+    assert.equal(last.toISOString().slice(0,10),'2030-10-12')
+  }
+})
