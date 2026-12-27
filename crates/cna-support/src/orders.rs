@@ -545,7 +545,7 @@ impl<'a> Run<'a> {
         let mut plans: HashMap<String, (Stock, Stock)> = stops.iter().map(|h| (h.clone(), self.demand(at(h), h))).collect();
         let mut jobs = vec![];
         for t in &s.trucks {
-            if t.attached.is_some() || !t.parked() || t.moved.yes() || t.cargo.total() != 0. || t.count == 0. {
+            if t.attached.is_some() || !t.parked() || t.moved.yes() || !self.can_load_convoy(t) || t.count == 0. {
                 continue;
             }
             let from = &t.hex;
@@ -567,7 +567,7 @@ impl<'a> Run<'a> {
                 plans.insert(from.clone(), plan);
             }
             let outgoing = &plans[from].1;
-            if outgoing.water == 0. {
+            if outgoing.water + t.cargo.water < self.v.daily() {
                 continue;
             }
             let reach = net.reach(from, t.class == "light");
@@ -610,8 +610,10 @@ impl<'a> Run<'a> {
             *n += 1;
             let id = t.id.clone();
             let to = job.to.clone();
+            let own = t.cargo.water.min(job.water);
+            let aboard = if own > 0. { format!(" ({} on board)", num(own)) } else { String::new() };
             list.push(Offer::new(format!("run-{}-{to}-{k}", t.id), format!("{} → {to} · {} {k}", job.from, num(job.n)),
-                format!("{} {} trucks · {} CP · {} fuel · {} water", num(job.count), t.class, num(job.cp), num(job.cost), num(job.water)),
+                format!("{} {} trucks · {} CP · {} fuel · {} water{aboard}", num(job.count), t.class, num(job.cp), num(job.cost), num(job.water)),
                 &to, priority, "Truck deliveries", move |r| r.dispatch(&id, &job).map(drop)));
         }
     }

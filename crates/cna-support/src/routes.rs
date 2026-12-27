@@ -632,15 +632,21 @@ impl<'a> Run<'a> {
         s.remember(h, &cargo);
         Ok(())
     }
+    // §§52.42, 52.45. A park can still take a load when the only
+    // cargo is its own driving water. Keep staged stock for local issue.
+    pub(crate) fn can_load_convoy(&self, t: &Truck) -> bool {
+        t.cargo.total() == 0. || (on_map(&t.hex) && !t.staged.yes() && t.rider.is_none()
+            && t.cargo.total() == t.cargo.water && t.cargo.water <= t.count * self.v.daily())
+    }
     pub fn shipment(&self, t: &Truck, to: &str, leg: &Leg, kind: Option<Kind>, mut n: f64, outgoing: &Stock) -> Option<Job> {
         let row = data().load(&t.class);
         let keep = matches!(kind, Some(Kind::Water | Kind::Fuel)) && !self.has_dump(to);
         let cp = leg.cp + if kind.is_none() { 0. } else if keep { 2. } else { 4. };
-        if t.cp + cp > row.cpa_convoy || t.cargo.total() != 0. || t.attached.is_some() || t.transit.is_some() || t.moved.yes() {
+        if t.cp + cp > row.cpa_convoy || !self.can_load_convoy(t) || t.attached.is_some() || !t.parked() || t.moved.yes() {
             return None;
         }
         let daily = self.v.daily();
-        let mut count = t.count.min((outgoing.water / daily).floor());
+        let mut count = t.count.min(((outgoing.water + t.cargo.water) / daily).floor());
         let per_truck = (leg.cp / 5.).ceil();
         let more = (per_truck - (t.fuel / t.count).floor()).max(0.);
         if more != 0. {
@@ -658,8 +664,11 @@ impl<'a> Run<'a> {
                 _ => 0.,
             };
             let lift = row.get(k);
-            count = count.min((n.min(room) / lift).ceil()).min((source / (lift + overhead)).ceil());
-            n = n.min(room).min(source - count * overhead).min(count * lift);
+            // Water already on the trucks offsets their issue only. A
+            // delivery must still come from the unreserved source stock.
+            let aboard = if k == Kind::Water { t.cargo.water } else { 0. };
+            count = count.min((n.min(room) / lift).ceil()).min(((source + aboard) / (lift + overhead)).ceil());
+            n = n.min(room).min(source - (count * overhead - aboard).max(0.)).min(count * lift);
             if n <= 0. || count == 0. {
                 return None;
             }
@@ -674,8 +683,11 @@ impl<'a> Run<'a> {
     pub fn dispatch(&mut self, id: &str, job: &Job) -> Res<Option<String>> {
         let now = self.status();
         let class = self.truck(id)?.class.clone();
+        // Pay before splitting. The moving trucks use their share first
+        // and the trucks left at the source retain all unused water.
+        let aboard = self.truck_mut(id)?.cargo.paid(Kind::Water, job.water);
         let dest = self.split(id, job.count)?;
-        self.draw_from(&job.from, Kind::Water, job.water)?;
+        self.draw_from(&job.from, Kind::Water, job.water - aboard)?;
         self.draw_from(&job.from, Kind::Fuel, job.extra)?;
         self.truck_mut(&dest)?.fuel += job.extra - job.cost;
         if let Some(k) = job.kind {
