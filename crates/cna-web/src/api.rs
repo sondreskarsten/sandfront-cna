@@ -34,6 +34,12 @@ struct Native<'a> {
 }
 
 impl cna_support::run::Host for Native<'_> {
+    fn instructor_ratings(&self, piece: &str) -> Option<(f64, f64)> {
+        let id = PieceId::from(piece.to_owned());
+        let unit = self.game.state.pieces.get(&id)?;
+        let morale = self.game.data.oa.morale(&id.unit()?)?;
+        Some((f64::from(morale), f64::from(self.game.state.training_toe(self.game.data, unit))))
+    }
     fn roll(&mut self) -> Result<f64, String> {
         self.pick(6.)
     }

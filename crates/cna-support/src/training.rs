@@ -33,11 +33,20 @@ fn tanks(p: &Piece) -> bool {
     })
 }
 
+/// §17.35. The same battalion strength and morale test applies to both
+/// whole units and replacement points. Only the former reserve the
+/// instructor for a zero-CP morale lesson.
+pub(crate) fn can_teach(u: &Piece, armour: bool, ratings: Option<(f64, f64)>) -> bool {
+    let basic = u.max_morale.or_else(|| ratings.map(|r| r.0));
+    let assigned = u.toe_max.or_else(|| ratings.map(|r| r.1));
+    u.kind == "combat" && u.equivalent == "battalion" && u.status != "in-training"
+        && u.morale.zip(basic).is_some_and(|(now, best)| now >= best)
+        && u.toe > 0. && 3. * u.toe >= assigned.filter(|&n| n != 0.).unwrap_or(u.toe)
+        && u.unit_type.to_lowercase().starts_with(if armour { "tank" } else { "infantry" })
+}
+
 fn instructor(u: &Piece, p: &Piece) -> bool {
-    u.id != p.id && u.hex() == p.hex() && u.kind == "combat" && u.equivalent == "battalion" && u.status != "in-training"
-        && u.morale.zip(u.max_morale).is_some_and(|(now, best)| now >= best)
-        && u.toe > 0. && 3. * u.toe >= u.toe_max.filter(|&n| n != 0.).unwrap_or(u.toe) && u.cp_spent == 0.
-        && u.unit_type.to_lowercase().starts_with(if tanks(p) { "tank" } else { "infantry" })
+    u.id != p.id && u.hex() == p.hex() && u.cp_spent == 0. && can_teach(u, tanks(p), None)
 }
 
 impl Study {
@@ -153,6 +162,7 @@ impl<'a> Run<'a> {
             s.closed.set(Some(now));
             if r.x.pools.is_some() {
                 r.with_pools(|r, p| {
+                    r.train_replacements(p);
                     r.drill_commandos(p);
                     Ok(())
                 })?;
