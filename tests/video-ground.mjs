@@ -283,13 +283,7 @@ function antiArmour(t,s){
   const role=(piece,points,action='close_assault')=>({
     piece,[action]:[{points,...(force.includes(piece)?{target:'C3824'}:{})}]
   })
-  const axis=[...foot.filter(id=>id!==ix).map(id=>role(id,5)),role(tank,8),role(artillery,6),
-    ...gunHQs.map(id=>role(id,1)),role(at,2,'anti_armour')]
-  const defence=[role(cw[1],6),role(cw[5],7),role(cw[4],6,'anti_armour')]
-  if(!s.combat.pinned.includes(cw[0]))defence.unshift(role(cw[0],6))
-  const commit=(side,assignments)=>issue(g,side,{'assign-forces':{assignments}})
-  assert.deepEqual(commit('axis',axis),[{sealed:{side:'axis',step:'assign-forces'}}])
-  const events=commit('cw',defence)
+  const events=assignArmour(g,s.combat.pinned,role)
   assert.deepEqual(events.map(e=>e['anti-armour']).filter(Boolean),[
     {side:'axis',target:'C3824',points:1,reading:24,shift:0,damage:0},
     {side:'cw',target:'C3824',points:2,reading:42,shift:0,damage:3}
@@ -1546,4 +1540,47 @@ test('4:51:20 | the opening 1st Libyan trucks carry four battalions and refuse a
     assert.ok(g.save()===save,'refused mount changed the position')
   }
   roundTrip(g)
+})
+
+function assignArmour(g,pinned,role){
+  const axis=[...foot.filter(id=>id!==ix).map(id=>role(id,5)),role(tank,8),role(artillery,6),
+    ...gunHQs.map(id=>role(id,1)),role(at,2,'anti_armour')]
+  const defence=[role(cw[1],6),role(cw[5],7),role(cw[4],6,'anti_armour')]
+  if(!pinned.includes(cw[0]))defence.unshift(role(cw[0],6))
+  const commit=(side,assignments)=>issue(g,side,{'assign-forces':{assignments}})
+  assert.deepEqual(commit('axis',axis),[{sealed:{side:'axis',step:'assign-forces'}}])
+  return commit('cw',defence)
+}
+
+test('5:58:34 | three damage remove three CV33s, one M14/41 or one Matilda',t=>{
+  const base=salvo(t,JSON.parse(attack(t).save()),true)
+  const protection=['CV 33(L3/35)','M14/41','A9 Cruiser','Matilda Mk.II'].map(x=>weapon(x).armour_protection)
+  assert.deepEqual(protection,[1,3,1,6])
+  // Controlled substitutions at the fire step only. For protection above
+  // three use the British target and another measured pair of dice.
+  for(const [draws,it,uk,readings,loss] of [
+    [496,'CV33','A9',[[24,0],[42,3]],[3,0]],
+    [496,'M14/41','A9',[[24,0],[42,3]],[1,0]],
+    [13,'CV33','A9',[[55,3],[64,6]],[6,3]],
+    [13,'CV33','Matilda',[[55,3],[64,6]],[6,1]]
+  ]){
+    const s=structuredClone(base)
+    s.pieces[tank].weapons=[{weapon:it,points:8}]
+    s.pieces[cw[5]].weapons=[{weapon:uk,points:7}]
+    s.sandfront.logistics.axis.dumps.C3823=stock(16)
+    s.rng.draws=draws
+    const g=reopen(t,JSON.stringify(s))
+    const role=(piece,points,action='close_assault')=>({
+      piece,[action]:[{points,...(force.includes(piece)?{target:'C3824'}:{})}]
+    })
+    const events=assignArmour(g,s.combat.pinned,role)
+    const fire=events.flatMap(e=>e['anti-armour']?[e['anti-armour']]:[])
+    assert.deepEqual(fire.map(e=>[e.side,e.points,e.shift]),[['axis',1,0],['cw',2,0]])
+    assert.deepEqual(fire.map(e=>[e.reading,e.damage]),readings)
+    const {pieces,destroyed_tanks}=JSON.parse(g.save())
+    assert.deepEqual([pieces[tank].toe,pieces[cw[5]].toe],[8-loss[0],7-loss[1]])
+    assert.deepEqual(destroyed_tanks.C3823,[{side:'axis',nation:'it',weapon:it,points:loss[0]}])
+    assert.deepEqual(destroyed_tanks.C3824,loss[1]?[{side:'cw',nation:'cw',weapon:uk,points:loss[1]}]:undefined)
+    roundTrip(g)
+  }
 })

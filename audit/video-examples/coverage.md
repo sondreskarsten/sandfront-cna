@@ -7,8 +7,8 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
 | Native scenario | 35 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 361 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
-| Table or calculation | 34 | Executable arithmetic or data checks. No full order sequence for this claim. |
+| Controlled | 362 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Table or calculation | 33 | Executable arithmetic or data checks. No full order sequence for this claim. |
 | Partial | 21 | Part of the example has executable evidence. The last column identifies outstanding scope. |
 | Open | 2 | No linked executable check yet. |
 
@@ -433,7 +433,7 @@ Air controls in `air/probes.rs`
 | [5:55:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21351s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Later forward gun losses. |
 | [5:56:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21370s) | Table or calculation | [ground 4](../../tests/video-ground.mjs) | Tank protection one each, A9 and CV33 fire factors. |
 | [5:56:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21405s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Six 2-pounders at four give 24 or two. A 42 removes three of eight CV33s. |
-| [5:58:34](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21514s) | Table or calculation | [ground 4](../../tests/video-ground.mjs) | M14/41 protection three would absorb the hit with one point. |
+| [5:58:34](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21514s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 27](../../tests/video-ground.mjs) | The same reading of 42 destroys three CV33 or one M14/41. A separate shot inflicting three damage destroys three A9 or one Matilda with protection six. |
 | [5:58:56](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21536s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Return fire of two 47/32s at four gives eight or one. A 24 misses. |
 | [5:59:13](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21553s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Three destroyed and one broken recorded at C3823. |
 
