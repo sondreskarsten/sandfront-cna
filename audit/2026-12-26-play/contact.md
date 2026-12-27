@@ -47,6 +47,25 @@ The [paired reserve search](https://github.com/sondreskarsten/sandfront-cna/acti
 
 The wider search increased resolved assaults and shortened the longest periods without new attacks on this seed. Both campaigns still ended with an Axis win. Both sides had more dry units in the revised run. The commander can spend more movement points without improving supply. These two trials cannot establish a win rate or isolate a cause of the score gap.
 
+## Full campaigns after the water dispatch change
+
+The [next two 333-stage games](https://github.com/sondreskarsten/sandfront-cna/actions/runs/52063237312) used seed 7. They compare builds `3fe9ee4` and `404f5d6`. Several things changed together, including reserve selection, dispatch priority and the browser engine. These numbers cannot isolate the effect of water priority. Direct deliveries count individual truck orders. A quartermaster order can handle several loads and is counted separately.
+
+| Measure | Axis earlier | Axis revised | Commonwealth earlier | Commonwealth revised |
+| --- | ---: | ---: | ---: | ---: |
+| Movement CP | 2,785 | 2,778 | 11,416 | 12,435.5 |
+| Direct deliveries | 36 | 74 | 226 | 248 |
+| Convoy quartermaster orders | 38 | 24 | 331 | 326 |
+| Empty truck returns | 0 | 0 | 5 | 4 |
+| Assaults ordered / resolved | 22 / 13 | 16 / 9 | 26 / 8 | 32 / 13 |
+| Longest span without a new assault or barrage plot | 182 | 180 | 155 | 92 |
+| Dry at final report | 136 / 184 | 139 / 186 | 14 / 152 | 32 / 143 |
+| Unused replacement points | 2,250 | 2,255 | 798 | 818 |
+| Supplied objectives | 75 | 95 | 0 | 0 |
+| Final points | 2,325 | 2,350 | 798 | 818 |
+
+The revised Axis made its last new attack or barrage plot in stage 153. It made 242 moves and won with 2,255 of its 2,350 points from unused replacements. Neither score awards unused movement CP. A higher count of individual truck orders alone does not establish how much water reached troops. Both Axis runs ended with almost three quarters of combat units dry.
+
 ## Why the points differ
 
 On a separate archived position, the last patrol order in [the victory replay](../../tests/video-victory.mjs) gives 2,247 unused replacement points and 75 for Benghazi to the Axis. The Commonwealth scores 870 entirely from unused replacements. Removing only the ammunition in the Benghazi dump leaves the same four defending units and loses 75 points. This is a controlled comparison against the archive, distinct from the two policy trials.

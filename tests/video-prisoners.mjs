@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {reviewCamps} from '../audit/video-examples/guard-review.mjs'
 import {view,issue,reopen,roundTrip,movement} from './video-tools.mjs'
 
 const donor='unit:cw:1-krrc'
@@ -107,4 +108,26 @@ test('6:23:42 | captives eat first each stage and two guards draw four stores pe
       assert.equal(d.stores,3*(3-stage),'one store per started five, guards already fed')
     }
   }
+})
+
+test('6:25:17 | flag an isolated dry camp after escape, without judging intent',t=>{
+  const s=camp(12)
+  s.prisoners.cw.E2024=12 // village
+  const g=reopen(t,JSON.stringify(s))
+  const events=issue(g,'cw','pass')
+  const escaped=events.map(e=>e['prisoners-escaped']).filter(Boolean)
+  assert.deepEqual(escaped.map(e=>[e.hex,e.escapees]),[['E2020',12],['E2024',12]])
+  const risk=[{hex:origin,captor:'cw',held:12,escaping:12}]
+  assert.deepEqual(reviewCamps(s,events),risk)
+  // A supply pipe must belong to the prisoners' side, not their captors.
+  const withPipe=side=>({...s,sandfront:{logistics:{[side]:{pipe:{[origin]:true}}}}})
+  assert.deepEqual(reviewCamps(withPipe('axis'),events),[])
+  assert.deepEqual(reviewCamps(withPipe('cw'),events),risk)
+  const guarded=reopen(t,JSON.stringify(s))
+  issue(guarded,'cw',guards(1))
+  assert.deepEqual(reviewCamps(JSON.parse(guarded.save()),issue(guarded,'cw','pass')),[])
+  const near=structuredClone(s)
+  near.pieces['unit:it:ix-libyan-bn'].location={hex:'E2021'}
+  const rescued=reopen(t,JSON.stringify(near))
+  assert.deepEqual(reviewCamps(near,issue(rescued,'cw','pass')),[])
 })
