@@ -8,7 +8,7 @@
 .sf3-wide .map .stack:not(.selected):not(:hover) .side-axis>rect.body{fill:#982e0e;rx:3px}
 .sf3-wide .map .stack:not(.selected):not(:hover) :is(.under,.badge){opacity:0}
 .sf3-tools [data-testid=sf3-atlas]{color:#ffda81}
-@media(max-width:540px){.sf3-tools [data-testid=sf3-atlas]{position:absolute;left:0;top:43px;background:#182b26f5;border:1px solid #a29268}.sf3-active .locator{top:92px!important}}
+@media(max-width:540px){.sf3-active .locator{top:113px!important}}
 .sf-atlas,.sf-atlas *{box-sizing:border-box}
 .sf-atlas{background:#122521;color:#f9eed3;max-width:none;max-height:none;margin:0;border:0;padding:0;width:100%;height:100dvh;font:400 16px/1.45 Plex,sans-serif;color-scheme:dark;text-align:left}
 main.sf-atlas,dialog.sf-atlas[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}

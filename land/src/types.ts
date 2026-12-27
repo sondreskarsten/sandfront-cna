@@ -128,6 +128,8 @@ export interface Piece {
   load?: { ammo: number; fuel: number };
   /** Added by `view()`: the characteristics chart's unit type, null off the chart. */
   unit_type: string | null;
+  /** Public counter symbol, present for mounted troops only (4.22). */
+  mount?: "camel" | "motorcycle-infantry" | "motorcycle-recce";
   /** Added by `view()`: the OA unit's name and abbreviation, null for supply units. */
   name: string | null;
   abbreviation: string | null;

@@ -1,0 +1,65 @@
+# Computer play and 3D orders
+
+The question for this pass was whether a side wins by doing nothing. A final score cannot answer that question. We measured movement, combat charges and refunds, resolved attacks, and what each seat was allowed to order. Two separate experiments use the Combined game.
+
+## Same orders
+
+We recorded seed 7 at 400a5429 before changing the computer player. [replay.mjs](replay.mjs) runs 48 decisions in each of the nine scenarios and opens seven 3D service saves and both campaign examples. It compares the serialized game, the acting view and each order result by SHA-256. It also tests reloads every twelve orders. A different suggested order is counted separately from a different outcome for the same order.
+
+With the map and commander changes through ccd0493 and 7130937, 23 recommendations changed. All 432 accepted orders had the same results, saves and views. The digest is 38376b21759da00cc6d87b26541a5bf80bde9594f826ecb4c2fcab3a3d3f17b1. These are openings, plus save compatibility checks. They do not cover every state in a long campaign.
+
+From the repository root, run
+
+~~~sh
+node audit/2026-12-26-play/replay.mjs check audit/2026-12-26-play/round1-frozen.json 48
+~~~
+
+To make an independent baseline, use record instead of check on an unmodified 400a5429 checkout and write to a new temporary file. Keep the original trace.
+
+## Same starting conditions, new decisions
+
+[match.mjs](match.mjs) takes the first computer suggestion at each decision. It verifies each application, charges each moving piece for its own step, logs combat charges before refunds, counts resolved attacks by side and checks a save round trip every 64 decisions. A formation moving together may involve many pieces. For group charges and the same number of complete stages see [the commander study](../../COMPUTER-PLAY.md).
+
+The Last Chance ended after 292 decisions before and 332 after, on seed 7. Commonwealth tactical victory in both games. Points went from 15 to 15 for Axis and 208 to 304 for Commonwealth. This scenario alone is a counterexample to an unconditional Axis victory.
+
+| Seat | Orders to move | Movement CP | Combat CP | Refunded CP | Barrages | Assaults |
+|---|---:|---:|---:|---:|---:|---:|
+| Axis | 6 → 11 | 651.5 → 1,022 | 1,230 → 2,064 | 12 → 34 | 42 → 65 | 7 → 10 |
+| Commonwealth | 11 → 11 | 1,092.5 → 1,188 | 1,935 → 2,394 | 38 → 64 | 54 → 47 | 8 → 9 |
+
+Two additional seeds from [the discovery draw](draw1.json) check early movement and contact. Each pair has the same decision limit. The games reach different segments, so these are observations of activity, not matched turns or evidence of balance.
+
+| Scenario and decision limit | Axis moves | Commonwealth moves | Axis assaults | Commonwealth assaults |
+|---|---:|---:|---:|---:|
+| Campaign, 160 | 3 → 6 | 3 → 5 | 4 → 5 | 2 → 1 |
+| Graziani, 144 | 3 → 6 | 3 → 5 | 3 → 3 | 1 → 1 |
+
+~~~sh
+node audit/2026-12-26-play/match.mjs the-last-chance 7 2500
+node audit/2026-12-26-play/match.mjs campaign-game 672128764 160
+node audit/2026-12-26-play/match.mjs grazianis-offensive 900383233 144
+~~~
+
+Supply a fourth argument to write the full JSON results. Run the same script with the game root as the working directory at each revision. The accompanying before and after files are the observations, including terminal status.
+
+## Follow-up checks
+
+The shipped full campaign has substantial points for unused production. Production balances are distinct from the CP used by a formation each stage. No scoring changes were made in this comparison. A full new campaign, replacement purchasing after eligibility, willingness to use specialists attached to an HQ and fuel scarcity in later turns remain separate questions.
+
+For the interface, build the client and both offline pages as in [BUILD.md](../../BUILD.md), then run the following. The checks use actual selection, route previews, cancellation, payment, a reaction handoff and strategic assignment on desktop and two phone widths. They cover local play. Sealed decisions and network seats must stay private.
+
+~~~sh
+python theatre3d/test-map-orders.py
+~~~
+
+See also [the source and decision review](../2026-12-26-council/README.md).
+
+## Comparing the mounted units release
+
+Keep strict replay for the original client. A newer counter face exposes the mount and removes the infantry truck option on the three Sahariano camel battalions. To test those two specified presentation changes alongside the original frozen orders, use
+
+~~~sh
+node audit/2026-12-26-play/replay.mjs check audit/2026-12-26-play/round1-frozen.json 48 --mounted
+~~~
+
+This mode checks the identity and mount on combat pieces. It compares all previous view bytes after removing only the mount field and restoring the earlier classification of the three battalions for this comparison. The SHA-256 expected for each result, save and view stays fixed. No order or save is rewritten. Separate mounted unit tests exercise the intentional difference in fuel payments using actual legal moves.

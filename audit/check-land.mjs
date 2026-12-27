@@ -85,6 +85,9 @@ test('R · designate, release, flip and reopen movement', t=>{
 
 test('C · live combined moves, breakdown, combat and prisoners', t=>{
   const g=open(t,23n), events=[],segments=[]
+  // The recorded battle of seed 23; the computer goes on from there.
+  const battle=JSON.parse(readFileSync(new URL('../theatre3d/test-field-battle.json',import.meta.url)))
+  const marched=[]
   let march=false, gunsForward=false, retreated=false
   for(let n=0;n<100;n++){
     const v=read(g), segment=v.pending?.sealed?.step||v.clock.segment
@@ -96,7 +99,7 @@ test('C · live combined moves, breakdown, combat and prisoners', t=>{
       finally { branch.free() }
       gunsForward=true
     }
-    if(['air-plan','strategic-air','air'].includes(v.support?.phase)){play(g,v,{campaign:'end'});continue}
+    if(!battle[n]&&['air-plan','strategic-air','air'].includes(v.support?.phase)){play(g,v,{campaign:'end'});continue}
     const forced=v.pending?.['forced-retreat']
     if(forced?.hexes===1&&forced?.pieces.includes('unit:cw:1-krrc')){
       // Standing in a fork costs 10% of the raw points for the one hex (§15.73, §15.82).
@@ -117,9 +120,7 @@ test('C · live combined moves, breakdown, combat and prisoners', t=>{
         assert.ok(toe(after)<toe(v))
       } finally { branch.free() }
     }
-    // Halfaya Pass declares no zone, so the 1st Libyan Division goes on to C4021.
-    const open=v.pending?.['declare-zoc']?.hexes.includes('C3922')
-    const es=play(g,v,...(open?[{'declare-zoc':{exerting:[]}}]:[]))
+    const es=play(g,v,...(battle[n]?[battle[n]]:[]))
     if(es.some(e=>e.assault?.target==='C3922')){
       const a=es.find(e=>e.assault).assault
       const id='unit:it:ix-libyan-bn'
@@ -136,16 +137,19 @@ test('C · live combined moves, breakdown, combat and prisoners', t=>{
       retreated=true
     }
     events.push(...es)
-    if(!march&&es.some(e=>e.moved?.from==='C3920'&&e.moved.to==='C4020')){
-      // The 1st Libyan Division fills the road in the first hex (§9.33).
-      assert.deepEqual(es.filter(e=>e.moved).map(e=>e.moved.cost),[2,1])
-      assert.ok(es.some(e=>e['reaction-offered']))
-      march=true
+    if(!march&&marched.length<2){
+      marched.push(...es.filter(e=>e.moved).map(e=>e.moved))
+      if(marched.length===2){
+        // The 1st Libyan Division fills the road in the first hex (§9.33).
+        assert.deepEqual(marched.map(m=>[m.from,m.to,m.cost]),[['C3920','C4020',2],['C4020','C4021',1]])
+        assert.ok(es.some(e=>e['reaction-offered']))
+        march=true
+      }
     }
   }
   assert.ok(march&&gunsForward&&retreated)
   // On other dice both sides hold their ground, and a zone is declared.
-  const other=open(t,22n)
+  const other=open(t,24n)
   for(let n=0;n<60;n++){
     const v=read(other)
     events.push(...(['air-plan','strategic-air','air'].includes(v.support?.phase)?play(other,v,{campaign:'end'}):play(other,v)).filter(e=>e.engaged||e['zoc-declared']))

@@ -2,6 +2,14 @@
 
 Open [Sandfront-3D.html](../Sandfront-3D.html) offline. **Combined operations** remains the main game. Pick **Full campaign** for the 111-turn game discussed in the [caption review](../audit.html), or leave Graziani’s Offensive selected for a shorter start. Use seed 7 and **Auto-deploy & play** to reproduce the opening used in the review.
 
+## Preview orders on the map
+
+Graziani’s Offensive with seed 7 opens Combined operations at **Strategic air assignment**. Choose **Order · B5331** to see squadron A36 and its base. Setting it aside for strategic missions costs its land support this game turn. **Confirm order** assigns it. To leave it available instead, choose **Cancel**, then finish the phase in the orders panel. Naval convoys come later.
+
+- During support, select a site and open **Orders** to see choices there. A gold outline marks a location referenced by an order. Some actions apply across the theatre. Choose **All orders** to see those and options elsewhere. Picking an order with one location centres the map there. Read the description before confirming.
+- During movement, select a friendly stack. Check the pieces and payer in the orders panel, then choose **Preview move**. Tap a shaded destination or use the list to pin a route. Check the movement cost in CP, fuel, cohesion risk and possible interruptions. **Confirm move** uses the same route and settings as the regular controls. Reaction, rail and retreat use the same preview when available.
+- **Cancel** or Escape discards a preview. The camera may stay at the place you examined. Outside the preview, clicking an empty reachable hex still moves immediately. Shift-click and Enter still plot and send a custom route. On a phone the map expands while you preview. Use Tab, the destination list and the confirmation button for keyboard control.
+
 ## Using the campaign map
 
 The opening view looks across a continuous landscape. Drag to pan and scroll to zoom. Use **go to hex** to visit Tobruk at C4807, Siwa at C0127, or the fields north of Cairo at E2132.
@@ -157,6 +165,7 @@ python theatre3d/test-service-controls.py
 node theatre3d/test-field-state.mjs
 node theatre3d/test-journeys.mjs
 python theatre3d/test-field-view.py
+python theatre3d/test-map-orders.py
 node theatre3d/test-unit-reader.mjs
 node theatre3d/test-unit-state.mjs
 node theatre3d/test-unit-gear.mjs

@@ -77,6 +77,7 @@ pub const ENEMY_PIECE_KEEPS: &[&str] = &[
     "engaged",
     "reserve",
     // Added by the view: the counter's face.
+    "mount",
     "unit_type",
     "name",
     "abbreviation",
@@ -819,6 +820,20 @@ fn label(state: &GameState, data: &Data, v: &mut Value) -> Result<()> {
             o.insert("name".into(), json!(format!("Ground support unit {}", number.unwrap_or_default())));
             o.insert("abbreviation".into(), json!("SGSU"));
             continue;
+        }
+        // 4.22 distinguishes these symbols even where 4.46 uses a shared
+        // infantry or recce caption. This belongs to the face, not the save.
+        if p.kind == PieceKind::Combat {
+            if cna_data::oa::camel_recce(p.id.as_str()) {
+                o.insert("mount".into(), json!("camel"));
+            } else if cna_data::oa::motorcycle(p.id.as_str()) {
+                let symbol = if state.is_recce(data, p) {
+                    "motorcycle-recce"
+                } else {
+                    "motorcycle-infantry"
+                };
+                o.insert("mount".into(), json!(symbol));
+            }
         }
         o.insert("unit_type".into(), json!(unit_type));
         o.insert("name".into(), json!(oa.map(|u| u.name.clone())));

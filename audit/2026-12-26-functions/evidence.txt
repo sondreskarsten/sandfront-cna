@@ -1,0 +1,23 @@
+# Status | review evidence | bindings
+unsupported|audit/limits.csv 40.18|ace_rating
+partial|audit/limits.csv 59.34 automatic allocation|assign_setup_pilots
+partial|audit/limits.csv 45.23 automatic pairing|air_battle match_up
+partial|audit/limits.csv 37.23 automatic destination or recovery|land_elsewhere emergency_flight_from recover_planes
+partial|audit/limits.csv 59.2 automatic division|place_setup_dump place_setup_trucks
+partial|audit/limits.csv 24.0 separate assignments|begin_construction
+sampled|rules-parity startup clock across eight distinct names|scenario_list scenario_group
+partial|rules-parity totals with 118 Malta aircraft absent in The Last Chance|scenario_planes
+sampled|rules-parity five ports per start|port_spec starting_port_level
+sampled|rules-parity 24 off-map combinations|lane_distance
+sampled|rules-parity 111 baseline forecasts with Bizerta unavailable|convoy_level convoy_tonnage convoy_lanes
+sampled|rules-parity one crossing and one climb, not exact refusal label|path_cost step_cost
+sampled|rules-parity one adjacent crossing|hex_distance
+sampled|rules-parity two tank models, three strengths and ten expenditures|strength_of fuel_use
+sampled|rules-parity 24 controlled instructor checks, full morale and one-third threshold|instructors
+sampled|rules-parity abstract dummy placement and Combined affordability|dummy_tanks_allowed
+partial|rules-parity 38 to 40, ff accepted from 39 and gg disputed|recce_upgrade_ok
+data|rules-parity all 111 corrected E-025 turn bands including winter extension|turn_season
+sampled|rules-parity purchases at five levels through the Combined field ledger|place_dummy_tanks dummy_tank_values
+sampled|rules-parity one and two points with ammo or fuel shortage|patrol_supplies
+partial|rules-parity eight F201 model-count differences in El Alamein|plane_model
+sampled|rules-parity ratings by theatre and nation, 11 eligible German vectors|pilots_listed

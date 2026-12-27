@@ -1,3 +1,4 @@
+import {grazianiOpening} from './tests/graziani-opening.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,LandOrders,LandBatch,brief} from './land-runtime.mjs'
@@ -58,17 +59,21 @@ function checkPartial(g,id,key,target,rounds){
 
 test('Combined Graziani quotes and charges fuel and ammunition consistently',async t=>{
   const g=own(t,Game.combinedGame('grazianis-offensive',18n))
+  const opening=grazianiOpening(18)
   LandOrders.deploy(g)
   const visited=new Set()
-  let declared=false
   for(let n=0;n<110&&visited.size<3;n++){
     const v=read(g),key=v.pending?.sealed?.step
     if(v.over)break
     if(v.to_act==='axis'&&!v.support){
-      if(!visited.has('move')&&declared&&!v.pending&&v.clock.segment==='movement'&&v.pieces[hq]?.location.hex==='C3920'){
+      if(!visited.has('move')&&!v.pending&&v.clock.segment==='movement'&&v.pieces[hq]?.location.hex==='C3920'){
         visited.add('move')
         await t.test('§49.13 one three-CP march and the same march in two clicks pay the same fuel',t=>{
-          const direct=own(t,g.fork()),split=own(t,g.fork())
+          // Halfaya Pass first declares no zone on C4021 (§10.16).
+          const base=own(t,g.fork())
+          play(base,'axis',{move:{pieces:['unit:it:1st-libyan-infantry-hq'],path:['C4021']}})
+          play(base,'cw',{'declare-zoc':{exerting:[]}})
+          const direct=own(t,base.fork()),split=own(t,base.fork())
           const one=reach(split,'C4020'),two=reach(direct,'C4021')
           assert.deepEqual(two.path,['C4020','C4021'])
           // The 1st Libyan Division fills the road in C4020 (§9.33).
@@ -89,7 +94,7 @@ test('Combined Graziani quotes and charges fuel and ammunition consistently',asy
             for(const [id,record] of Object.entries(direct.state.logistics.axis.units))
               assert.equal(half.state.logistics.axis.units[id].fuel,record.fuel,id)
           }
-          assert.ok(fuel(direct)<fuel(g))
+          assert.ok(fuel(direct)<fuel(base))
         })
       }
       if(key==='barrage'&&!visited.has(key)&&sealed(g,key).firers.some(f=>f.piece===battery)){
@@ -119,10 +124,7 @@ test('Combined Graziani quotes and charges fuel and ammunition consistently',asy
     if(visited.size===3)break
     // Keep both anti-tank points alive for the subsequent assault quote.
     const hold=v.to_act==='cw'&&key==='barrage'
-    // Halfaya Pass declares no zone, so the 1st Libyan Division goes on to C4021.
-    const open=v.pending?.['declare-zoc']?.hexes.includes('C3922')
-    declared||=!!open
-    play(g,v.to_act,hold?{barrage:{fires:[]}}:open?{'declare-zoc':{exerting:[]}}:LandOrders.candidates(g,v)[0].order)
+    play(g,v.to_act,hold?{barrage:{fires:[]}}:opening(v,LandOrders.candidates(g,v)[0].order))
   }
   assert.deepEqual([...visited].sort(),['assign-forces','barrage','move'])
 })

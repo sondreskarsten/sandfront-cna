@@ -1,3 +1,5 @@
+import {mapOrders} from './map-orders.js'
+import {viewControls} from './view-controls.js'
 import {serviceLayer} from './services.js'
 import {supplyDock} from './unit-supplies.js'
 import {boardFacts} from './board-facts.js'
@@ -28,7 +30,8 @@ const keyRows=[
   ['E C P R','Engaged, in contact, pinned, in reserve.'],
   ['coh · mor','Lowest cohesion and morale in the stack, when below zero.'],
   ['!','On the supply seal: a store has run out.'],
-  ['Gold plate','The hex waits for an answer: assault, retreat, zone or reaction.'],
+  ['Gold brackets','An order is due here. The gold label names it. Use the shortcut in orders to review the choices.'],
+  ['POW','Your prisoner and guard points in a hex. Select the stack for escort details.'],
   ['Dashed hex','Zone of control, in the colour of the army that exerts it (Front).'],
   ['Pale dashes','Where the two armies face each other (Front).'],
   ['Arrows','Orders of this operations stage, the newest strongest: move, rail (dotted), retreat (dashed), fire and assault (red). Sand dashes: prisoners marched or escapees walked, hex by hex. Brown dots: a tow. Pale blue dashes: an airlift.'],
@@ -59,6 +62,7 @@ function attach(svg){
     <button data-testid="sf3-atlas" title="Compare campaign and geographic maps">Atlas</button>
     <span role="status" hidden></span>`
   const [toggle,angle,style,camera,hexes,lines,routes,legend,study,full]=el.querySelectorAll('button'),info=el.querySelector('[role=status]')
+  const views=viewControls(el,[angle,style,camera,hexes,lines,routes,legend])
   const make=name=>{const e=document.createElement('canvas');e.setAttribute('aria-hidden','true');e.className='sf3-'+name;board.insertBefore(e,svg);return e}
   const canvas=make('surface'),tags=make('tags')
   board.append(el)
@@ -78,7 +82,7 @@ function attach(svg){
   const compact=matchMedia('(max-width:800px), (max-height:550px)')
   let autoExpanded=false
   function room(){
-    if(service.active&&compact.matches){
+    if((service.active||orders.active)&&compact.matches){
       if(!layout.classList.contains('sf3-expanded')){expand(true);autoExpanded=true}
     }else if(autoExpanded){
       autoExpanded=false;expand(false)
@@ -123,6 +127,7 @@ function attach(svg){
   let scene=null,selected,frame=0,unavailable=false
   const schedule=()=>{if(!frame)frame=requestAnimationFrame(draw)}
   const service=serviceLayer(board,schedule,inspect)
+  const orders=mapOrders(board,svg,schedule)
   const dock=supplyDock(board,schedule,inspect,service)
   function invalidate(){
     // A pending animation frame must never leave the previous side's
@@ -230,6 +235,7 @@ function attach(svg){
     if(!svg.isConnected)return
     room()
     const far=Number(svg.dataset.scale)<1.17
+    views.layout(on&&!far&&!unavailable,svg.clientWidth)
     if(!unavailable){
       info.hidden=true
 
@@ -255,7 +261,7 @@ function attach(svg){
   const size=new ResizeObserver(schedule);size.observe(svg)
   document.fonts.ready.then(schedule)
   schedule()
-  return {svg,close(){service.close();dock.close();document.removeEventListener('sf3-unit-report',invalidate);document.removeEventListener('sf3-trace',schedule);brief.remove();key.remove();way.remove();document.removeEventListener('keydown',restore);expand(false);focus.remove();cancelAnimationFrame(frame);ob.disconnect();size.disconnect();dialog?.close();removeInset();regional.dispose();detail.dispose();scene?.dispose();el.remove();tags.remove();canvas.remove()}}
+  return {svg,close(){views.close();orders.close();service.close();dock.close();document.removeEventListener('sf3-unit-report',invalidate);document.removeEventListener('sf3-trace',schedule);brief.remove();key.remove();way.remove();document.removeEventListener('keydown',restore);expand(false);focus.remove();cancelAnimationFrame(frame);ob.disconnect();size.disconnect();dialog?.close();removeInset();regional.dispose();detail.dispose();scene?.dispose();el.remove();tags.remove();canvas.remove()}}
 }
 function watch(){
   if(attached?.svg.isConnected)return
