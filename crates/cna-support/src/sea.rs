@@ -4,7 +4,7 @@
 use crate::air::{ConvoyPlane, battlefield, maltese};
 use crate::charts::{MONTHS, charts, column};
 use crate::choice::{Choice, distinct};
-use crate::fleet::{Cargo, Cover, Passage, Plan, Port, Sea, SeaMenu, Ship, TruckOrder};
+use crate::fleet::{Cargo, Cover, Lanes, Passage, Plan, Port, Sea, SeaMenu, Ship, TruckOrder};
 use crate::ledger::{Effect, Kind, TYPES};
 use crate::map::{distance, map};
 use crate::pools::product;
@@ -30,6 +30,7 @@ impl Orders {
         let section = match c.id.split('-').next().unwrap_or("") {
             "cap" => "Fighter cover",
             "strike" => "Convoy strikes",
+            "reply" => "Convoy reports",
             "recon" => "Naval reconnaissance",
             "support" | "escort" => "Fighter support",
             "suppress" => "Flak suppression",
@@ -348,6 +349,36 @@ impl Port {
     }
 }
 
+/// §42.53. One report covers all arrival stages of a lane. Compare the
+/// printed limits to exact weights, never to rounded display tonnage.
+fn size_bands(orders: &[Cargo], lane: u32) -> (&'static str, Option<&'static str>) {
+    let weight = orders.iter().filter(|o| o.lane == lane).fold(0., |n, o| n + mass(&o.cargo));
+    let mut fits = charts().convoy_sizes.iter()
+        .filter(|(_, low, high)| weight > 0. && weight >= 24. * *low && weight <= 24. * *high)
+        .map(|(name, _, _)| name.as_str());
+    (fits.next().unwrap_or(""), fits.next())
+}
+
+/// Only a non-default answer needs a save field. Recheck after loading more
+/// cargo or losing a destination.
+fn keep_replies(replies: &mut crate::record::Opt<Lanes<String>>, orders: &[Cargo]) {
+    if let Some(map) = replies.get_mut() {
+        map.retain(|&lane, reply| size_bands(orders, lane).1 == Some(reply.as_str()));
+        if map.is_empty() {
+            replies.clear();
+        }
+    }
+}
+
+fn take_reply(replies: &mut crate::record::Opt<Lanes<String>>, lane: u32) -> Option<String> {
+    let map = replies.get_mut()?;
+    let reply = map.remove(&lane);
+    if map.is_empty() {
+        replies.clear();
+    }
+    reply
+}
+
 impl Plan {
     fn lifted(&self) -> f64 {
         self.orders.iter().fold(0., |n, o| n + mass(&o.cargo))
@@ -363,6 +394,7 @@ impl Plan {
         for (k, &n) in cargo.iter().filter(|(_, n)| **n != 0.) {
             *self.orders[i].cargo.entry(k.clone()).or_default() += n;
         }
+        keep_replies(&mut self.replies, &self.orders);
     }
 }
 
@@ -633,6 +665,7 @@ impl<'a> Run<'a> {
 
     fn sail(&mut self, s: &mut Sea) {
         s.sailing.clear();
+        s.replies.clear();
         let Some(plan) = s.scheduled.remove(&(self.w.turn as u32)) else { return };
         for order in plan.orders {
             let p = s.dest(order.lane);
@@ -642,6 +675,8 @@ impl<'a> Run<'a> {
             }
             s.sailing.push(order);
         }
+        s.replies = plan.replies;
+        keep_replies(&mut s.replies, &s.sailing);
     }
 
     fn search(&mut self, s: &mut Sea, lane: u32, count: f64) -> Res<()> {
@@ -649,9 +684,10 @@ impl<'a> Run<'a> {
         let d = charts();
         let roll = self.d66()?;
         let limit = d.search[count.min(8.) as usize - 1];
-        let load = s.lane_mass(lane) / 24.;
-        let result = if roll > limit { "missed" } else if load == 0. { "empty" } else {
-            d.convoy_sizes.iter().find(|(_, low, high)| load >= *low && load <= *high).map_or("", |r| &r.0)
+        let (default, larger) = size_bands(&s.sailing, lane);
+        let selected = take_reply(&mut s.replies, lane);
+        let result = if roll > limit { "missed" } else if default.is_empty() { "empty" } else {
+            larger.filter(|&size| selected.as_deref() == Some(size)).unwrap_or(default)
         };
         s.reports.insert(lane, result.into());
         self.emit(format!("Lane {lane} · {} recon · {} vs {} · {result}.", num(count), num(roll), num(limit)));
@@ -1054,6 +1090,7 @@ impl<'a> Run<'a> {
             s.escorts.clear();
             s.raids.clear();
             s.sailing.clear();
+            s.replies.clear();
             if !s.bizerta && turn >= 35. {
                 s.bizerta_roll = self.roll()? + self.roll()?;
                 s.bizerta = s.bizerta_roll == 12.;
@@ -1101,6 +1138,8 @@ impl<'a> Run<'a> {
                 if s.scheduled.contains_key(&(self.w.turn as u32)) {
                     self.sail(s);
                 }
+            } else {
+                s.replies.clear();
             }
         }
         if self.w.phase == "lanes" && self.side == Side::Cw {
@@ -1234,6 +1273,27 @@ impl<'a> Run<'a> {
                         o.cargo.retain(|k, _| !SUPPLIES.contains(&k.as_str()));
                     }
                     plan.orders.retain(|o| mass(&o.cargo) != 0.);
+                    keep_replies(&mut plan.replies, &plan.orders);
+                    Ok(())
+                }));
+            }
+            // The search resolves immediately on the Commonwealth player's
+            // turn. Seal the Axis reply with the manifest. A special handoff
+            // just for overlaps would reveal more than the reported size.
+            for lane in 1..=6 {
+                let (first, Some(other)) = size_bands(&plan.orders, lane) else { continue };
+                let changed = plan.replies.get().is_some_and(|map| map.contains_key(&lane));
+                let (current, next) = if changed { (other, first) } else { (first, other) };
+                let id = format!("reply-{key}-{lane}-{next}");
+                let title = format!("Turn {key} · Lane {lane} · Report {next}");
+                let detail = format!("If found, this convoy will be reported as {current}. Select to change to {next} (§42.53).");
+                out.add(Order::new(id, title, detail, move |_, s| {
+                    let plan = s.scheduled.get_mut(&key).ok_or("No shipping plan.")?;
+                    if changed {
+                        take_reply(&mut plan.replies, lane);
+                    } else {
+                        plan.replies.or_set(Lanes::new).insert(lane, other.into());
+                    }
                     Ok(())
                 }));
             }
@@ -1838,6 +1898,12 @@ fn manifest(o: &Cargo) -> Res<()> {
         && mass(&o.cargo) <= 50000. * 24., "Invalid manifest.")
 }
 
+fn validate_replies(replies: Option<&Lanes<String>>, orders: &[Cargo]) -> Res<()> {
+    check(replies.is_none_or(|map| !map.is_empty() && map.iter().all(|(&lane, reply)| {
+        lane_key(lane) && size_bands(orders, lane).1 == Some(reply.as_str())
+    })), "Invalid convoy size reply.")
+}
+
 pub fn validate_sea(s: &Sea) -> Res<()> {
     let d = charts();
     check(!s.missing, "Malformed naval state.")?;
@@ -1881,9 +1947,12 @@ pub fn validate_sea(s: &Sea) -> Res<()> {
         check(!p.missing && key > 0 && p.turn == f64::from(key) && s.rate(p.turn) == Some(&p.rate) && quantity(p.die) && (1. ..=6.).contains(&p.die)
             && tonnage(&p.rate, p.die) == p.tons, "Invalid shipping allocation.")?;
         p.orders.iter().try_for_each(manifest)?;
+        validate_replies(p.replies.get(), &p.orders)?;
         check(p.lifted() <= p.tons * 24., "Shipping limit exceeded.")?;
     }
     s.sailing.iter().try_for_each(manifest)?;
+    validate_replies(s.replies.get(), &s.sailing)?;
+    check(s.replies.get().is_none_or(|map| map.keys().all(|lane| !s.reports.contains_key(lane))), "Lane already searched.")?;
     check(s.reports.iter().all(|(&k, v)| lane_key(k) && matches!(v.as_str(), "missed" | "empty" | "small" | "medium" | "large")), "Invalid search report.")?;
     check(s.raids.iter().all(|(&k, &v)| lane_key(k) && v && s.sighted(k).is_some()), "Invalid bombing report.")?;
     check(s.patrols.keys().all(|&k| lane_key(k)), "Invalid cover order.")?;
