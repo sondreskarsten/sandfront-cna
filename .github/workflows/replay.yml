@@ -44,4 +44,4 @@ jobs:
           node theatre3d/test-retreat-water.mjs
           node theatre3d/test-unit-state.mjs
       - name: Replay 432 recorded orders and reopen existing saves
-        run: node audit/2026-12-26-play/replay.mjs check audit/2026-12-26-play/ammunition-frozen.json 48
+        run: node audit/2026-12-26-play/replay.mjs check audit/2026-12-26-play/ammunition-frozen.json 48 --production

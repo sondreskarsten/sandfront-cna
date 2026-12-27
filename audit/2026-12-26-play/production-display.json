@@ -1,0 +1,82 @@
+{
+  "campaign-game 5": {
+    "view": "3954c077729213ea50c933afa6d5c9a2440d40de0b926cb382f6844f76d97689"
+  },
+  "operation-crusader 0": {
+    "view": "90da8080b970a03afa2176851deaa9d1aaa592c1efc9538420d09007cf5b1d89",
+    "events": "480fe51b2fb73074c6c991e3e0c474cad654856cb438ba77ee217b81a6e7a134"
+  },
+  "operation-crusader 1": {
+    "view": "95e96449686f00f61a2aa6e89e770506e23c660da7dfce5862188f8c3f1902d2",
+    "events": "efec962805b28c3175e5df4b38255fd74b8a128d7882890e079906058695a243"
+  },
+  "operation-crusader 2": {
+    "view": "ce55e03fb4bb4790ab408726785a5f047b1ce00225c50404d672f20cdf5a42bc"
+  },
+  "operation-crusader 3": {
+    "view": "06a794c1b91682d6a573f6d0bcd7d4749b2365e88bc90a342dfbf6e44ac66c5c",
+    "events": "950e9114104a3093dc6328276fdaf4227f486a273e67dc6f8c6ec7bd4c6e6e37"
+  },
+  "operation-crusader 4": {
+    "view": "79c9cd3b245f2c6ef5ff2f825d5bf807138b5a7727f583153fb7ab17961ba5d6",
+    "events": "34f002aec9ee5037327c041715ec3ba274d4a9b280321d5d8d7ac9e0291f1f55"
+  },
+  "operation-crusader 5": {
+    "view": "53ef83b4da94c76f251a4d3fe26eac8005170214223020b475bffb5b547bcf75",
+    "events": "568c7af3688cef533cb048d021b5b60e51a777166be7afd7193b22b89a24f7b7"
+  },
+  "operation-crusader 6": {
+    "view": "5415780cc2bdd0089b57e5b29d7210f2453cd388fe9d1b0e508b1f6811a7badd",
+    "events": "dbe9a38a6616911fb792035636927a1f745d99c9d5299b6a90668307f2846531"
+  },
+  "operation-crusader 7": {
+    "view": "ba0dcc865ac9e52c364bea825a64dc0f58c71390631d3cd006fdf1f01103685c",
+    "events": "b2d06e0d595e04c48b487c30a9424386e677004d130c0cd9859eb10f867be51f"
+  },
+  "operation-crusader 8": {
+    "view": "8a5523e81d13f6bdd25e062168238ed560287a4c5c868d2c0349aeefcb7d3dbc"
+  },
+  "rommels-arrival 0": {
+    "view": "03230bea1ead61818913b92236710630a24a80cb944d51ad9ead3a9dbb803396",
+    "events": "bee97b4bbd42621206936885b0503530e656bb432207d241f28167bc881b7eef"
+  },
+  "rommels-arrival 1": {
+    "view": "f2b084c3b66a9cba852e36009956b8271ce9f4a1dfb103073b65ac77b867d384"
+  },
+  "rommels-arrival 2": {
+    "view": "00013d50b3d09aa974f239bc43f5502f314c131d2f56b2303dc56fe357dc4370",
+    "events": "3c7be5aaf68717638e76d2973258a4e08c717dcee8d3d2e7750ef2b5e7bbbedf"
+  },
+  "rommels-arrival 3": {
+    "view": "19942ba7b9a41045ff616e148b8be025abb76a0142aac740c8abd7ae00b9cb67"
+  },
+  "the-long-retreat 0": {
+    "view": "388e9c03cfece479d5d8f13e2499799860c7867525238fe36353efade63060a2",
+    "events": "94e95aed73304c9d2c1ba166db014342b932605b54951be3086f8623e8192e46"
+  },
+  "the-long-retreat 1": {
+    "view": "aae58cdd39517531a0a0f3643430d1d7d7912f296d0525fa9246f5edfb9297ef",
+    "events": "6c6e6f70021b3b6082d9b8b5b4f3491f3d2e95c04e4233c831e1656187ae8680"
+  },
+  "the-long-retreat 2": {
+    "view": "322908e3fc19182634bde0b7704e55794aed899437ae1c5f2bb8fd710fe10c91"
+  },
+  "the-long-retreat 7": {
+    "view": "feef17042684e0807b342c877812076d47a6deb69531f00e35549a5c44456679",
+    "events": "73fdc74df4219bfe6cb002bebd5ba0ce9462492e7718ec6b918ecfab6502ab85"
+  },
+  "the-long-retreat 8": {
+    "view": "e6fb6ee410ed695e41311563c199c7d6e0030d8f2eabe80de70d9bbf31ceb7cc"
+  },
+  "the-long-retreat 9": {
+    "view": "d0f32d681ffbf536be6ac9606240dd382a8cee4800d932fc40dc5285fee760f2",
+    "events": "f6e339ddc553df1737f03df5b9f774fb2ab7f29776f3a24b957f4abeb0aa91ca"
+  },
+  "the-long-retreat 10": {
+    "view": "5f5c7a919d814e9dd90c5b82e5104e8b42f8814471892c0ed58866651fb14360",
+    "events": "7cce554f54a84153ee1b8d7b957c3fedd7bab3f1113b3ff10c285cbd4625d552"
+  },
+  "the-long-retreat 11": {
+    "view": "6713e326065ed20f09617f7d25ba0414f494db229b21ee2401321496e4633c7f"
+  }
+}
