@@ -1,0 +1,38 @@
+name: Mid-campaign contact and resupply
+on:
+  push:
+    branches: ['round8/checkpoints']
+    paths: ['.github/workflows/diagnose.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Generate stages 1–60, including the last Axis assault
+        run: node test-computer-play.mjs campaign-game 60 7 saves/early
+      - name: Inspect quiet fronts
+        run: node test-computer-play.mjs --inspect saves/early/*.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: turn-20
+          path: saves/early/*.json
+          retention-days: 1
+      - name: Reopen and advance another thirty stages
+        run: node test-computer-play.mjs --resume saves/early/rotation.json 30 saves/late
+      - name: Inspect each side again
+        run: node test-computer-play.mjs --inspect saves/late/*.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: turn-30
+          path: saves/late/*.json
+          retention-days: 1
