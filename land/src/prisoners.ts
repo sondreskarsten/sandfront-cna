@@ -22,6 +22,32 @@ export function guardsAt(view: View, hex: HexId): { side: Side; points: number }
   return at(view.guards, hex);
 }
 
+/** Show the risk before sending an order, without revealing hidden
+ * water stocks, the location of friendly rescuers or the escape result. */
+export function escortPlan(view: View, hex: HexId, points: number) {
+  if (!view.to_act || !Number.isInteger(points) || points < 1) return null;
+  const held = view.prisoners?.[view.to_act]?.[hex] ?? 0;
+  if (points > held) return null;
+  const available = view.guards?.[view.to_act]?.[hex] ?? 0;
+  const needed = Math.ceil(points / 5);
+  const remaining = held - points;
+  return {
+    available, needed, remaining,
+    exposed: available === needed ? remaining : 0,
+    campStores: Math.ceil(held / 5), guardStores: available * 2,
+  };
+}
+
+/** Prisoner points left uncovered if the player releases guards. */
+export function uncoveredAfterRelease(view: View, hex: HexId, release: number): number {
+  if (!view.to_act || !Number.isInteger(release) || release < 1) return 0;
+  const guards = (view.guards?.[view.to_act]?.[hex] ?? 0) - release;
+  if (guards < 0) return 0;
+  const held = view.prisoners?.[view.to_act]?.[hex] ?? 0;
+  if (view.marched?.includes(hex)) return Math.max(0, held - guards * 5);
+  return guards ? 0 : held;
+}
+
 /** Escapees in `hex` by their own side (28.25). */
 export function escapeesAt(view: View, hex: HexId): { side: Side; points: number }[] {
   return at(view.escapees, hex);

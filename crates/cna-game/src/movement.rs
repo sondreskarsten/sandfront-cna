@@ -29,6 +29,9 @@ const MARBLE_ARCH_COL: u8 = 9;
 pub(crate) struct Plan {
     pub(crate) steps: Vec<(HexId, Cp)>,
     pub(crate) break_off: bool,
+    /// §13.22 also charges a defender when the enemy brought a zone to it
+    /// after contact markers were set. This never changes movement markers.
+    pub(crate) retreat_zoc: bool,
     pub(crate) interrupt: Option<(HexId, Vec<HexId>)>,
     /// The last step enters an enemy ZOC (10.2x).
     pub(crate) ends_in_zoc: bool,
@@ -161,6 +164,9 @@ impl GameState {
             let mut heads = vec![unit];
             while let Some(head) = heads.pop() {
                 for q in self.attached_to(&head) {
+                    if q.location != piece.location {
+                        continue;
+                    }
                     if let Some(v) = self
                         .riding_cpa(q)
                         .map(|c| c as i32)
@@ -514,13 +520,12 @@ impl GameState {
         if path.is_empty() {
             return Err(Illegal::new("8.1x", "an empty path"));
         }
-        let may_leave = matches!(purpose, Purpose::ForcedRetreat | Purpose::React);
         let mover = self.mover(data, pieces, purpose);
         let mut plan = Plan {
             break_off: mover.break_off,
             ..Plan::default()
         };
-        let mut at_in_zoc = match self.start(data, &mover, from, may_leave)? {
+        let mut at_in_zoc = match self.start(data, &mover, from, purpose)? {
             Start::In(in_zoc) => in_zoc,
             Start::Undeclared(hexes) => {
                 // The first step is checked before the move is parked on
@@ -531,6 +536,8 @@ impl GameState {
                 return Ok(plan);
             }
         };
+        plan.retreat_zoc = purpose == Purpose::RetreatBeforeAssault && at_in_zoc;
+        plan.break_off |= plan.retreat_zoc;
         let mut at = from.clone();
         for to in path {
             let (cost, zoc) = self.step_into(data, &mover, &at, to, at_in_zoc)?;
@@ -605,14 +612,15 @@ impl GameState {
     /// is stopped (10.22), unless another friendly combat unit there
     /// cancels the ZOC (10.26), as it did when the stack entered; next
     /// to enemy units that have not said whether they exert one, the
-    /// move waits (10.16). `may_leave` lets a forced retreat or a
-    /// reaction go without breaking off.
+    /// move waits (10.16). A defender may leave before assault by
+    /// paying to break off (13.22). Reactions and forced retreats keep
+    /// their own rules. None of these waives the zone-to-zone check.
     pub(crate) fn start(
         &self,
         data: &Data,
         mover: &Mover,
         from: &HexId,
-        may_leave: bool,
+        purpose: Purpose,
     ) -> Result<Start, Illegal> {
         if mover.free_of_zoc {
             return Ok(Start::In(false));
@@ -620,7 +628,9 @@ impl GameState {
         Ok(match self.zoc_at(data, from, mover.side) {
             Zoc::Exerts => {
                 let cancelled = self.friendly_combat_in(from, mover.side, &mover.pieces);
-                if !mover.break_off && !cancelled && !may_leave {
+                if !mover.break_off && !cancelled && !matches!(
+                    purpose, Purpose::ForcedRetreat | Purpose::React | Purpose::RetreatBeforeAssault
+                ) {
                     return Err(Illegal::new(
                         "10.2x",
                         format!(
@@ -882,7 +892,13 @@ impl GameState {
 
     /// What breaking off costs a piece (8.6x).
     pub(crate) fn break_off_cost(p: &Piece) -> Cp {
-        Cp::break_off(p.engaged, p.contact)
+        Self::departure_cost(p, false)
+    }
+
+    /// An existing engagement costs four even when a new zone would
+    /// ordinarily cost two. The costs never stack (8.65–66, 13.22).
+    pub(crate) fn departure_cost(p: &Piece, retreat_zoc: bool) -> Cp {
+        Cp::break_off(p.engaged, p.contact || retreat_zoc)
     }
 
     /// Breaking off before a stack leaves an enemy ZOC (8.6x): each piece

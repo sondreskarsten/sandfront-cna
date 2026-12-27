@@ -133,7 +133,7 @@ record!(Ship {
 record!(Cargo { lane as "lane": u32, stage as "stage": f64, cargo as "cargo": Dict<f64>, ; });
 record!(Plan {
     turn as "turn": f64, rate as "rate": String, die as "die": f64, tons as "tons": f64, orders as "orders": Vec<Cargo>,
-    sealed as "sealed": bool, ;
+    sealed as "sealed": bool, ; replies as "replies": Lanes<String>,
 });
 record!(Cover { id as "id": String, count as "count": f64, ; mission as "mission": String, });
 record!(TruckOrder { kind as "kind": String, due as "due": f64, count as "count": f64, ; });
@@ -150,6 +150,7 @@ record!(Sea {
     escorts as "escorts": Lanes<Vec<Cover>>, raids as "raids": Lanes<bool>, production as "production": Vec<TruckOrder>,
     truck_total as "truckTotal": Dict<f64>, menu as "menu": Option<SeaMenu>, last_unloaded as "lastUnloaded": Vec<String>, ;
     passages as "passages": Vec<Passage>, rates as "rates": Vec<String>, current_rate as "currentRate": Option<String>, recovered as "recovered": f64,
+    replies as "replies": Lanes<String>,
 });
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

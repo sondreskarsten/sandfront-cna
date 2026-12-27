@@ -1,0 +1,152 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {LandOrders} from '../land-runtime.mjs'
+import {campaign,reopen,roundTrip,view} from './video-tools.mjs'
+
+const schedule=globalThis.SimData.scenarios.groups[0]
+const goods=['ammo','fuel','stores','water']
+const empty=()=>({ammo:0,fuel:0,stores:0,water:0})
+const sum=rows=>Object.fromEntries(goods.map(k=>[k,rows.reduce((n,x)=>n+(x[k]??0),0)]))
+const ports=g=>['Tobruk','Benghazi','Tripoli'].map(name=>g.state.convoys.ports.find(p=>p.name===name))
+const tons=({ammo,fuel,stores})=>4*ammo+fuel/8+stores
+const slug='grazianis-offensive'
+
+test('1:58:15 | deployed dumps and air facility allowances precede the first sailing',t=>{
+  const g=campaign(t,slug)
+  assert.equal(schedule.case,'60.0')
+  assert.deepEqual(g.state.convoys.sailing,[])
+  for(const [side,source,locations,dummies,count] of [
+    ['axis',schedule.axis.supply,['C4807','C4321','A4827','B5925','Tripoli','C4218','C4707','C0716'],['C4308','C4706'],27],
+    ['cw',schedule.commonwealth.supply,['D3714','C4131','C3922'],['D3701'],23]
+  ]){
+    const actual=g.state.logistics[side]
+    const fields=Object.values(g.state.air[side].bases).filter(b=>!b.offmap).map(b=>b.hex)
+    assert.equal(fields.length,count)
+    const air=source.airfields_total??source.air_facilities_total
+    const expected={}
+    assert.equal(source.dumps.length,locations.length)
+    source.dumps.forEach((d,i)=>{expected[locations[i]]=sum([d])})
+    // Air facilities share a separate allowance. Whole-point remainders go
+    // to the first bases. Some airfields sit on top of a named land dump.
+    fields.forEach((h,i)=>{
+      const d=expected[h]??=empty()
+      for(const k of goods){
+        const n=air[k]??0
+        d[k]+=Math.floor(n/count)+Number(i<n%count)
+      }
+    })
+    assert.deepEqual(sum(Object.values(actual.dumps)),sum([...source.dumps,air]))
+    for(const [h,d] of Object.entries(expected))assert.deepEqual(actual.dumps[h],d,side+' '+h)
+    for(const h of Object.keys(actual.dumps))if(!expected[h])assert.deepEqual(actual.dumps[h],empty())
+    assert.deepEqual(actual.dummies,dummies)
+    for(const h of dummies)assert.equal(actual.dumps[h],undefined)
+  }
+})
+
+function seek(g,side,phase,stage){
+  for(let i=0;i<90;i++){
+    const v=view(g)
+    if(v.support?.phase===phase && v.clock.stage===stage && v.to_act===side)return v
+    const order=v.support?{campaign:'end'}:v.clock.phase==='initiative-declaration'
+      ?{'declare-initiative':{player_a:'axis'}}:'pass'
+    const act=o=>JSON.parse(g.apply(v.to_act,JSON.stringify(o)))
+    const first=act(order)
+    if(first.ok)continue
+    const [choice]=LandOrders.candidates(g,v)
+    assert.ok(choice,JSON.stringify(first.illegal))
+    const result=act(choice.order)
+    assert.ok(result.ok,JSON.stringify(result.illegal))
+  }
+  assert.fail('missing '+side+' '+phase+' stage '+stage)
+}
+function dispatch(g,...ids){
+  for(const id of ids){
+    const v=view(g)
+    assert.equal(v.to_act,'axis')
+    assert.ok(v.support.commands.some(c=>c.id===id),id)
+    const result=JSON.parse(g.apply('axis',JSON.stringify({campaign:id})))
+    assert.ok(result.ok,JSON.stringify(result.illegal))
+  }
+}
+function requisition(t,g){
+  // A separate branch from the exact same convoy window. The walkthrough
+  // uses gallons illustratively. Its paperwork specifies no truck or port.
+  const small=reopen(t,g.save())
+  const rule=globalThis.SimData['sandfront_rules_48-58'].rules.find(r=>r.id==='49.11')
+  assert.match(rule.text,/35 gallons/)
+  assert.equal(Math.ceil(100/35),3)
+  const before=small.state.logistics.axis.dumps
+  dispatch(small,'plot-T32','set-count-1','cargo-fuel','set-amount-1','set-amount-2',
+    'set-amount-3','direct-route','send-A4130')
+  const after=small.state.logistics.axis.dumps
+  assert.equal(after.A4827.fuel,before.A4827.fuel-3)
+  assert.equal(after.A4130.fuel,before.A4130.fuel+3)
+}
+
+test('1:14:41, 1:32:10, 1:42:15 | sea lift, port and truck to a named unit, then fresh stage capacity',t=>{
+  const g=campaign(t,slug)
+  seek(g,'axis','convoys',1)
+  dispatch(g,'dispatch-1-front')
+  const plan=g.state.convoys.scheduled[1]
+  assert.deepEqual([plan.turn,plan.rate,plan.die,plan.tons],[1,'B',2,10000])
+  const manifest=plan.orders
+  assert.deepEqual(manifest.map(o=>[o.lane,o.stage,tons(o.cargo)]),[[6,1,680],[3,1,2500],[2,1,6820]])
+  assert.equal(manifest.reduce((n,o)=>n+tons(o.cargo),0),plan.tons)
+  seek(g,'axis','logistics',1)
+  assert.deepEqual(g.state.convoys.sailing,manifest)
+  const base=g.state.logistics.axis.dumps
+  assert.equal(base.A4827.fuel,224)
+  seek(g,'axis','convoy',1)
+  const l=g.state.logistics.axis
+  assert.deepEqual(g.state.convoys.sailing,[])
+  const receipts=g.state.convoys.lastUnloaded
+  assert.equal(receipts.length,3)
+  for(const [i,p] of ports(g).entries()){
+    const {lane,cargo}=manifest[i]
+    assert.ok(receipts[i].includes(p.name+' · lane '+lane+' · '+tons(cargo)+' t'))
+    assert.equal(p.used,24*tons(cargo))
+    assert.equal(p.supplied,p.used)
+    assert.ok(p.used<=24*p.tons*(p.max-p.blocked)/p.max)
+    if(i<2)assert.deepEqual(l.dumps[p.hex],sum([base[p.hex],cargo]))
+  }
+  const [tobruk,benghazi]=ports(g)
+  assert.deepEqual([tobruk.tons,tobruk.blocked,tobruk.max],[1700,3,5])
+  assert.equal(tobruk.used,24*1700*2/5)
+  assert.equal(benghazi.used,24*benghazi.tons)
+  requisition(t,g)
+  const from=l.trucks.find(t=>t.id==='T32')
+  assert.deepEqual([from.hex,from.type,from.count,from.fuel],['A4827','medium',34,192])
+  // The starting fuel alone cannot fill the two-truck cargo space.
+  assert.ok(base.A4827.fuel<240)
+  assert.equal(l.dumps.A4827.fuel,224+5016)
+  dispatch(g,'plot-T32','set-count-1','set-count-2','cargo-fuel','retain-load','direct-route','send-A4130')
+  const army=g.state.logistics.axis
+  const parked=army.trucks.find(t=>t.id==='T32')
+  const sent=army.trucks.find(t=>t.hex==='A4130' && t.staged && t.cargo.fuel)
+  assert.equal(army.dumps.A4827.fuel,l.dumps.A4827.fuel-240)
+  assert.deepEqual([parked.count,sent.count,sent.drive,sent.cp,sent.bp],[32,2,6.5,8.5,9.5])
+  assert.equal(from.fuel-parked.fuel-sent.fuel,2*Math.ceil(sent.drive/5))
+  assert.equal(sent.cargo.fuel,240)
+  assert.deepEqual(army.dumps.A4130,l.dumps.A4130)
+  seek(g,'axis','logistics',2)
+  const id='unit:it:soluch-garrison-arty-regt'
+  assert.equal(view(g).pieces[id].location.hex,'A4130')
+  const before=g.state.logistics.axis
+  const aboard=a=>a.trucks.find(t=>t.id===sent.id).cargo.fuel
+  assert.deepEqual([before.units[id].fuel,aboard(before),before.dumps.A4130.fuel],[34,240,30])
+  dispatch(g,'fill-fuel-A4130')
+  const after=g.state.logistics.axis
+  assert.deepEqual([after.units[id].fuel,aboard(after),after.dumps.A4130.fuel],[36,238,30])
+  assert.ok(!view(g).support.commands.some(c=>c.id==='fill-fuel-A4130'))
+  assert.deepEqual(ports(g).map(p=>p.used),[16320,60000,163680])
+  seek(g,'cw','harbour',2)
+  for(const p of ports(g)){
+    assert.equal(p.usageStage,benghazi.usageStage+1)
+    assert.equal(p.used,0)
+    assert.ok(!Object.hasOwn(p,'supplied'),'the previous stage supply receipt must clear')
+  }
+  seek(g,'axis','air',2)
+  assert.deepEqual(g.state.convoys.lastUnloaded,[])
+  assert.equal(aboard(g.state.logistics.axis),238)
+  roundTrip(g)
+})

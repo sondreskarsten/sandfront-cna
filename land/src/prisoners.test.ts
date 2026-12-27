@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { marchable, prisonersAt } from "./prisoners";
+import { escortPlan, marchable, prisonersAt, uncoveredAfterRelease } from "./prisoners";
 import type { View } from "./types";
 
 const view = {
@@ -29,6 +29,19 @@ describe("prisoners just taken", () => {
 });
 
 describe("prisoners that may march", () => {
+  it("prices started groups of five and warns about leaving the rest (28.17, 28.24)", () => {
+    const camp = { ...view, guards: { axis: { C4021: 2 }, cw: { C4021: 4 } } };
+    expect(escortPlan(camp, "C4021", 10)).toEqual({
+      available: 2, needed: 2, remaining: 2, exposed: 2, campStores: 3, guardStores: 4,
+    });
+    expect(escortPlan(camp, "C4021", 5)?.exposed).toBe(0);
+    expect(escortPlan(camp, "C4021", 11)?.needed).toBe(3);
+    for (const n of [0, -1, 2.5, 13, NaN]) expect(escortPlan(camp, "C4021", n)).toBeNull();
+    expect(uncoveredAfterRelease(camp, "C4021", 1)).toBe(0);
+    expect(uncoveredAfterRelease(camp, "C4021", 2)).toBe(12);
+    expect(uncoveredAfterRelease({ ...camp, marched: ["C4021"] }, "C4021", 1)).toBe(7);
+    expect(uncoveredAfterRelease({ ...camp, to_act: "cw" }, "C4021", 4)).toBe(3);
+  });
   it("are the side to act's, in its truck convoy phase, not yet marched in (28.13)", () => {
     expect(marchable(view)).toEqual([{ hex: "C4021", points: 12 }]);
   });

@@ -418,6 +418,7 @@ impl GameState {
                 out.push(crate::reach::Reach {
                     hex,
                     cp: Cp::ZERO,
+                    break_off_cp: None,
                     path,
                     dp: 0,
                     ends_in_zoc: false,

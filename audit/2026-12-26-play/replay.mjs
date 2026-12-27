@@ -7,12 +7,13 @@ import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {oldView,mounts} from './previous-view.mjs'
 const [mode,file,limit='48',option]=process.argv.slice(2)
-assert.ok(!option || mode==='check' && ['--mounted','--arrival-choice','--production'].includes(option))
+assert.ok(!option || mode==='check' && ['--mounted','--arrival-choice','--production','--headquarters'].includes(option))
+const headquarters=option==='--headquarters'
 // Pins from the paired comparison at 52069334042. Never replace a saved
 // state or an order. These hashes cover the entire changed display/event.
 const production=option==='--production'
 const display=production?JSON.parse(readFileSync(new URL('./production-display.json',import.meta.url))):{}
-let checkedViews=0,checkedMessages=0
+let checkedViews=0,checkedMessages=0,checkedReplies=0
 const viewBytes=raw=>option==='--mounted'?oldView(raw):raw
 // The optional stage editor adds exactly one command in Commonwealth
 // production. Check it before comparing every other byte with the archive.
@@ -60,12 +61,27 @@ for(const scenario of readdirSync('vendor/cna/data/scenarios').filter(f=>f.endsW
    const at=slug+' '+i
    const delta=display[at],prior=priorOffers(view,v,g)
    const row={save:sha(save),view:sha(viewBytes(production?view:prior))}
+   // Paired run 52076150830 found a single additional Axis command.
+   // Verify the new bytes AND the entire old view without this one offer.
+   let expectedView=delta?.view??before?.view
+   if((production||headquarters)&&at==='campaign-game 8'){
+    assert.equal(v.to_act,'axis')
+    const replies=v.support.commands.filter(c=>c.id.startsWith('reply-'))
+    assert.deepEqual(replies.map(c=>c.id),['reply-2-2-large'])
+    const item=JSON.stringify(replies[0])
+    assert.ok(view.includes(item)&&view.indexOf(item)===view.lastIndexOf(item))
+    assert.equal(sha(view.replace(item+',','').replace(','+item,'')),before.view,at+' previous menu')
+    expectedView=headquarters
+      ? '7fadc31289b7c99439cd9c3c082396ffa8d6a932666eaadb38fcc614e641493d'
+      : 'c0ffff1bc8142aec3aa47ef4f8114cace427ab3cd3bccc8cea6464ce34914b5a'
+    checkedReplies++
+   }
    if(delta){
     assert.equal(v.support?.phase,'production',at)
     assert.ok(['campaign-game','operation-crusader','rommels-arrival','the-long-retreat'].includes(slug))
     checkedViews++
    }
-   if(before){assert.equal(row.save,before.save,at+' save');assert.equal(row.view,delta?.view??before.view,at+' view')}
+   if(before){assert.equal(row.save,before.save,at+' save');assert.equal(row.view,expectedView,at+' view')}
    rows.push(row)
    if(v.over||i===Number(limit))break
    const pick=LandOrders.candidates(g,v)[0]?.order
@@ -101,7 +117,9 @@ for(const path of [...readdirSync('theatre3d').filter(f=>/^service-.*\.json$/.te
 if(!old)writeFileSync(file,JSON.stringify(trace))
 else assert.deepEqual(Object.keys(old),Object.keys(trace))
 console.log({orders,changed,digest:sha(JSON.stringify(trace))})
+if(headquarters&&Number(limit)===48)assert.equal(checkedReplies,1,'sealed convoy reply checks')
 if(production&&Number(limit)===48){
+ assert.equal(checkedReplies,1,'sealed convoy reply checks')
  assert.deepEqual([Object.keys(display).length,checkedViews,checkedMessages],[22,22,14])
  console.log('Verified 22 production views and 14 booking messages against the paired comparison')
 }

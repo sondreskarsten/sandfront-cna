@@ -2,8 +2,8 @@
 //! `parent`) and may be attached, merged into a parent's counter, which
 //! is `attached_to`. A unit set up or arriving with its parent starts
 //! attached. Stacking (9.1x) and an HQ's CPA (6.15) read attachment.
-//! A move, reaction or retreat of a parent carries what is attached to
-//! it; an attached unit never moves without its parent (19.4x).
+//! A parent carries its local attachments. A retreat before assault can
+//! leave an attachment in another hex without severing the link (F113 A).
 
 use crate::clock::{Phase, Segment};
 use crate::data::Data;
@@ -59,8 +59,19 @@ impl GameState {
     /// listed unit attached to a parent left behind is refused, and so is
     /// one that stopped where another was detached (19.4x).
     pub(crate) fn carried(&self, listed: &[PieceId]) -> Result<Vec<PieceId>, Illegal> {
+        self.carried_for(listed, false)
+    }
+
+    /// During a retreat before assault, an unpinned branch may leave a
+    /// formation held by a barrage pin (F113 A, V497). No detach order or
+    /// CP charge. The usual pin check still holds a moving parent if any
+    /// of the pieces it would carry is pinned.
+    pub(crate) fn carried_for(&self, listed: &[PieceId], retreat: bool) -> Result<Vec<PieceId>, Illegal> {
         let all = self.carried_along(listed)?;
-        if let Some((id, parent)) = self.parting_from(&all).first() {
+        for (id, parent) in self.parting_from(&all) {
+            if retreat && self.pinned_formation(&id) {
+                continue;
+            }
             return Err(Illegal::new(
                 "19.4x",
                 format!("{id} is attached to {parent}: detach it first"),
@@ -69,12 +80,27 @@ impl GameState {
         Ok(all)
     }
 
-    /// Which of `pieces` are attached to a parent that is not among them.
+    fn pinned_formation(&self, id: &PieceId) -> bool {
+        let p = &self.pieces[id];
+        let Some(h) = p.hex() else { return false };
+        let head = self.top_formation(p, h).unwrap_or(p);
+        self.combat.pinned.iter().any(|pin| {
+            self.pieces.get(pin).is_some_and(|q| {
+                q.hex() == Some(h) && self.top_formation(q, h).unwrap_or(q).id == head.id
+            })
+        })
+    }
+
+    /// Only a parent standing with the unit can be left behind (19.41).
     pub(crate) fn parting_from(&self, pieces: &[PieceId]) -> Vec<(PieceId, PieceId)> {
         pieces
             .iter()
             .filter_map(|id| {
-                let parent = PieceId::from(self.pieces.get(id)?.attached_to.as_ref()?);
+                let p = self.pieces.get(id)?;
+                let parent = PieceId::from(p.attached_to.as_ref()?);
+                if self.pieces.get(&parent).is_some_and(|q| q.location != p.location) {
+                    return None;
+                }
                 (!pieces.contains(&parent)).then(|| (id.clone(), parent))
             })
             .collect()
@@ -91,7 +117,10 @@ impl GameState {
                 continue;
             };
             for q in self.pieces.values() {
-                if q.attached_to.as_ref() == Some(&unit) && taken.insert(q.id.clone()) {
+                if q.attached_to.as_ref() == Some(&unit)
+                    && self.pieces.get(&head).is_some_and(|p| p.location == q.location)
+                    && taken.insert(q.id.clone())
+                {
                     added.insert(q.id.clone());
                     heads.push(q.id.clone());
                 }

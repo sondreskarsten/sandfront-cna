@@ -230,7 +230,8 @@ impl GameState {
             return Ok(());
         }
         let now = GameTime::new(self.clock.game_turn, self.clock.stage);
-        let moving: Vec<PieceId> = match self.carried(&listed) {
+        let retreat = matches!(order, Order::RetreatBeforeAssault { .. });
+        let moving: Vec<PieceId> = match self.carried_for(&listed, retreat) {
             Ok(c) => c,
             Err(_) => listed,
         };
@@ -276,7 +277,8 @@ impl GameState {
         // Everything attached to a moving piece goes with it, a free HQ's
         // held units included; a rail passenger set down inside the
         // cities does not leave.
-        let mut moving: BTreeSet<PieceId> = match self.carried(&listed) {
+        let retreat = matches!(order, Order::RetreatBeforeAssault { .. });
+        let mut moving: BTreeSet<PieceId> = match self.carried_for(&listed, retreat) {
             Ok(c) => c.into_iter().collect(),
             Err(_) => listed.iter().cloned().collect(),
         };

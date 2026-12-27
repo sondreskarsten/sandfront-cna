@@ -145,7 +145,7 @@ fn supply<'a>(r: &mut Run<'a>, after: &'a View, name: &str, args: &Args) -> Res<
             Ok(NOTHING.into())
         }
         "escort" => done(r.escort(&args.ids(0), args.num(1), &args.path(2), args.at(3) == &Value::Bool(true))),
-        "escortAllowed" => Ok(json(&r.escort_allowed(&args.ids(0), args.num(1), &args.path(2)))),
+        "escortAllowed" => Ok(json(&r.carrier_fuel(&args.ids(0), args.num(1), &args.path(2)).is_some())),
         "reachDraft" => Ok(json(&r.reach_draft(args.text(0), class(args, 1)).map_or(vec![], |p| p.legs().collect::<Vec<Leg>>()))),
         "truckHop" => r.truck_hop(args.text(0), args.text(1), args.num(2), args.at(3) == &Value::Bool(true)).map(|q| json(&q)),
         "restrictions" => Ok(json(&r.restrictions(&args.ids(0)))),

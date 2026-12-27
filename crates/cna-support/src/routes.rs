@@ -426,28 +426,31 @@ impl<'a> Run<'a> {
         }
         Some(leg)
     }
-    pub fn escort_allowed(&self, ids: &[String], cp: f64, path: &[String]) -> bool {
+    /// For an optional move the carriers must be able to follow. Quote
+    /// their incremental fuel separately from their riders' own tanks.
+    pub fn carrier_fuel(&self, ids: &[String], cp: f64, path: &[String]) -> Option<f64> {
         let s = self.me();
         if !ids.iter().any(|id| s.units.get(id).is_some_and(|u| u.carrier.is_some())) {
-            return true;
+            return Some(0.);
         }
         let now = self.status();
         let mut need = 0.;
+        let mut fuel = 0.;
         let mut origin = "";
         for id in crate::data::unique(ids.iter().cloned()) {
             let Some(t) = s.carrier(&id) else { continue };
-            let Some(from) = self.v.piece(&id).and_then(Piece::hex) else { return false };
+            let from = self.v.piece(&id).and_then(Piece::hex)?;
             if s.units[&id].thirsty() {
-                return false;
+                return None;
             }
             origin = from;
             let prior = if t.driving.is(&now) { t.drive.num() } else { 0. };
-            need += (self.drive_fee(t, prior, cp, t.count) - t.fuel).max(0.);
-            if self.plotted_leg(from, t.class == "light", path, true).is_none() {
-                return false;
-            }
+            let bill = self.drive_fee(t, prior, cp, t.count);
+            fuel += bill;
+            need += (bill - t.fuel - t.cargo.fuel).max(0.);
+            self.plotted_leg(from, t.class == "light", path, true)?;
         }
-        need == 0. || need <= self.stocked(origin, Kind::Fuel)
+        (need == 0. || need <= self.stocked(origin, Kind::Fuel)).then_some(fuel)
     }
     pub fn dismount(&mut self, id: &str, reason: &str) -> Res<()> {
         let Some(rider) = self.truck_mut(id)?.rider.clear() else { return Ok(()) };

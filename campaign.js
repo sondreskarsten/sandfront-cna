@@ -485,7 +485,8 @@ function bind(Native,map){
     if(!options.ok?.length||!forced&&!['move','react','retreat-before-assault'].includes(purpose))return json(options)
     // The retreat already specifies the entire ordered stack, in debit order.
     const pieces=forced?this.board.pending['forced-retreat'].pieces.filter(id=>at(this.board.pieces[id])):units(this.board,parse(ids))
-    options.ok=mod('logistics').call(this.ctx({side}),'land.affordable',[pieces,options.ok,forced]).map(([i,fuel])=>({...options.ok[i],fuel}))
+    options.ok=mod('logistics').call(this.ctx({side}),'land.affordable',[pieces,options.ok,forced])
+      .map(([i,fuel,carrier_fuel])=>({...options.ok[i],fuel,...(carrier_fuel?{carrier_fuel}:{})}))
     return json(options)
   }
   sealedOptions(side){
