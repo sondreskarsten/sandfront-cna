@@ -1,0 +1,183 @@
+# Native checks for video examples
+
+All except case 27 passed in the baseline Rust run. The revised §30.15 check in case 27 passed in [the subsequent workspace run](https://github.com/sondreskarsten/sandfront-cna/actions/runs/52066983801/job/160992774938). Each is a controlled comparison. The [example index](coverage.md) identifies the question and limits of that comparison. Run the test by name with `cargo test -p cna-game <function>`.
+
+## Case 1
+
+[withdraw.rs](../../crates/cna-game/src/withdraw.rs) · `a_ready_brigade_in_cairo_leaves_with_its_motorisation`
+
+## Case 2
+
+[withdraw.rs](../../crates/cna-game/src/withdraw.rs) · `under_strength_or_away_from_cairo_or_unmotorised_is_eliminated`
+
+## Case 3
+
+[withdraw.rs](../../crates/cna-game/src/withdraw.rs) · `a_similar_unit_at_75_goes_for_a_weak_one_and_comes_back_for_it_20_85`
+
+## Case 4
+
+[reserve.rs](../../crates/cna-game/src/reserve.rs) · `reserves_are_designated_in_phase_f_by_the_phasing_player`
+
+## Case 5
+
+[reserve.rs](../../crates/cna-game/src/reserve.rs) · `reserve_one_shifts_a_hex_free_then_is_released_or_flipped`
+
+## Case 6
+
+[reserve.rs](../../crates/cna-game/src/reserve.rs) · `leg_infantry_out_of_reserve_two_has_half_its_cpa`
+
+## Case 7
+
+[reserve.rs](../../crates/cna-game/src/reserve.rs) · `a_released_unit_counts_the_enemy_half_and_fights_within_its_cap`
+
+## Case 8
+
+[combat/segment.rs](../../crates/cna-game/src/combat/segment.rs) · `a_released_unit_assaults_once_and_reserve_ii_pays_a_dp`
+
+## Case 9
+
+[combat/segment.rs](../../crates/cna-game/src/combat/segment.rs) · `a_released_unit_that_has_assaulted_does_not_assault_again_this_stage_18_23`
+
+## Case 10
+
+[cycle.rs](../../crates/cna-game/src/cycle.rs) · `end_segment_walks_to_reserve_release_and_opens_the_next_cycle`
+
+## Case 11
+
+[rail.rs](../../crates/cna-game/src/rail.rs) · `the_axis_rides_the_line_it_holds_with_rolling_stock_54_4`
+
+## Case 12
+
+[rail.rs](../../crates/cna-game/src/rail.rs) · `a_combat_unit_rides_the_railway_free_8_7x`
+
+## Case 13
+
+[rail.rs](../../crates/cna-game/src/rail.rs) · `a_unit_that_spent_cp_or_a_stack_over_two_sp_does_not_ride_8_7x`
+
+## Case 14
+
+[rail.rs](../../crates/cna-game/src/rail.rs) · `the_limits_hold_at_every_stop_r_005`
+
+## Case 15
+
+[rail.rs](../../crates/cna-game/src/rail.rs) · `a_run_drops_a_battalion_and_takes_on_supply_en_route_r_005`
+
+## Case 16
+
+[rail.rs](../../crates/cna-game/src/rail.rs) · `one_stack_runs_each_way_a_stage_r005`
+
+## Case 17
+
+[rail.rs](../../crates/cna-game/src/rail.rs) · `a_rail_run_follows_the_line_one_way_32_3x`
+
+## Case 18
+
+[rail.rs](../../crates/cna-game/src/rail.rs) · `the_railway_runs_from_mersa_matruh_to_alexandria`
+
+## Case 19
+
+[cycle.rs](../../crates/cna-game/src/cycle.rs) · `a_full_g_cycle_with_a_fight`
+
+## Case 20
+
+[fleet.rs](../../crates/cna-game/src/fleet.rs) · `a_ship_fires_once_a_stage_30_25`
+
+## Case 21
+
+[fleet.rs](../../crates/cna-game/src/fleet.rs) · `a_ship_that_fired_spends_the_next_two_stages_in_alexandria_30_25`
+
+## Case 22
+
+[fleet.rs](../../crates/cna-game/src/fleet.rs) · `a_ship_one_stage_out_owes_two_in_port_30_1x`
+
+## Case 23
+
+[fleet.rs](../../crates/cna-game/src/fleet.rs) · `a_ship_back_from_three_stages_out_may_not_sail_for_six_30_1x`
+
+## Case 24
+
+[fleet.rs](../../crates/cna-game/src/fleet.rs) · `the_fourth_stage_at_sea_in_a_row_is_refused_30_1x`
+
+## Case 25
+
+[fleet.rs](../../crates/cna-game/src/fleet.rs) · `port_time_counts_in_valletta_but_not_for_a_ship_that_fired_30_18_30_25`
+
+## Case 26
+
+[fleet.rs](../../crates/cna-game/src/fleet.rs) · `a_station_west_of_b_xx29_or_off_the_sea_is_refused_r_019`
+
+## Case 27
+
+[fleet.rs](../../crates/cna-game/src/fleet.rs) · `stationing_limits_are_independent_30_15`
+
+## Case 28
+
+[breakdown.rs](../../crates/cna-game/src/breakdown.rs) · `armoured_cars_and_recce_check_by_their_vehicle_class_r_125`
+
+## Case 29
+
+[breakdown.rs](../../crates/cna-game/src/breakdown.rs) · `camels_and_motorcycles_never_break_down_r_125`
+
+## Case 30
+
+[breakdown.rs](../../crates/cna-game/src/breakdown.rs) · `half_the_phase_under_a_sandstorm_shifts_the_check_21_37`
+
+## Case 31
+
+[breakdown.rs](../../crates/cna-game/src/breakdown.rs) · `a_battalion_moving_next_to_enemy_wrecks_takes_them_21_5x`
+
+## Case 32
+
+[repair.rs](../../crates/cna-game/src/repair.rs) · `a_captured_wreck_repaired_is_a_captured_equipment_point_r_152`
+
+## Case 33
+
+[repair.rs](../../crates/cna-game/src/repair.rs) · `a_field_roll_returns_its_share_and_pays_a_fuel_a_point_22_2x`
+
+## Case 34
+
+[repair.rs](../../crates/cna-game/src/repair.rs) · `armoured_cars_and_recce_trucks_repair_by_points_not_percent_22_8_r_125`
+
+## Case 35
+
+[repair.rs](../../crates/cna-game/src/repair.rs) · `the_axis_repairs_german_and_italian_trucks_on_a_roll_each_22_14`
+
+## Case 36
+
+[workshop.rs](../../crates/cna-game/src/workshop.rs) · `the_german_squadron_works_on_german_tanks_only_22_7`
+
+## Case 37
+
+[workshop.rs](../../crates/cna-game/src/workshop.rs) · `destroyed_tanks_come_back_in_the_field_on_a_one_and_are_never_junked_22_62`
+
+## Case 38
+
+[workshop.rs](../../crates/cna-game/src/workshop.rs) · `the_squadrons_start_where_the_errata_put_them_22_61_22_7`
+
+## Case 39
+
+[facility.rs](../../crates/cna-game/src/facility.rs) · `graziani_s_facilities_are_its_own_list_r_099`
+
+## Case 40
+
+[facility.rs](../../crates/cna-game/src/facility.rs) · `a_side_listing_none_has_22_31_s_facilities_r_099`
+
+## Case 41
+
+[road.rs](../../crates/cna-game/src/road.rs) · `a_unit_that_went_round_is_not_on_the_road_9_33`
+
+## Case 42
+
+[road.rs](../../crates/cna-game/src/road.rs) · `a_vehicle_goes_round_a_full_road_9_33`
+
+## Case 43
+
+[road.rs](../../crates/cna-game/src/road.rs) · `trucks_in_convoy_take_room_on_the_road_9_29`
+
+## Case 44
+
+[zoc.rs](../../crates/cna-game/src/zoc.rs) · `eligibility_counts_combat_sp_and_defence_points`
+
+## Case 45
+
+[zoc.rs](../../crates/cna-game/src/zoc.rs) · `reach_stops_at_escarpments_and_where_no_unit_could_enter`

@@ -105,3 +105,26 @@ test('3:40:13–3:41:59 | six consecutive repair stages restore one gun point, a
   issue(free,'cw',station)
   assert.equal(view(free).pieces[valiant].location.hex,'C4807')
 })
+
+test('3:41:59 | the fleet menu, preview, order and reloaded station agree at the western limit',t=>{
+  const g=dated(t,organisation(),39,1)
+  enterFleet(g)
+  const v=view(g), options=v.station_options
+  const order=hex=>({station:{ship:valiant,hex}})
+  assert.ok(options.ships.includes(valiant))
+  assert.equal(new Set(options.hexes).size,295)
+  for(const hex of ['B5729','B5829','B5830','C4131']){
+    assert.ok(options.hexes.includes(hex),hex)
+    assert.ok(JSON.parse(g.preview('cw',JSON.stringify(order(hex)))).ok,hex)
+  }
+  for(const [hex,rule] of [['B5828','30.15'],['E1730','30.1x']]){
+    assert.ok(!options.hexes.includes(hex))
+    const save=g.save()
+    assert.equal(JSON.parse(g.preview('cw',JSON.stringify(order(hex)))).illegal.case,rule)
+    reject(g,'cw',order(hex),rule)
+    assert.ok(save===g.save())
+  }
+  issue(g,'cw',order('B5829'))
+  assert.equal(view(g).pieces[valiant].location.hex,'B5829')
+  roundTrip(g)
+})

@@ -4,7 +4,7 @@ use crate::ledger::{KINDS, Kind, Lot, Plot, Stock, Transit, Truck, Wreck};
 use crate::map::{Edge, feature::*, map, on_map};
 use crate::raids::Ambush;
 use crate::record::num;
-use crate::run::{Res, Run, ensure};
+use crate::run::{Res, Run, ensure, plural};
 use crate::view::{Piece, Weather};
 use indexmap::IndexMap;
 use serde::Serialize;
@@ -767,8 +767,9 @@ impl<'a> Run<'a> {
             }
         }
         let load = job.kind.map_or(String::new(), |k| format!(", {} {k}", num(delivered.unwrap())));
-        self.emit(format!("{from} → {to} · {} {class} trucks{load}, {} CP, {} fuel, {} water.",
-            num(job.count - lost), num(job.cp), num(job.cost), num(job.water)));
+        let arrived = job.count - lost;
+        self.emit(format!("{from} → {to} · {} {class} truck{}{load}, {} CP, {} fuel, {} water.",
+            num(arrived), plural(arrived), num(job.cp), num(job.cost), num(job.water)));
         if let Some(a) = &caught {
             self.ambushed(&dest, a)?;
         }

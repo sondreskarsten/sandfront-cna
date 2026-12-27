@@ -1,4 +1,4 @@
-import {delivery,supplySites,describeSite,fillSites,optionLabel,showEnds} from './supply-orders.js'
+import {delivery,supplySites,describeSite,fillSites,optionLabel,showEnds,reliefOrders} from './supply-orders.js'
 import {polygonPoints} from '../land/src/geom.ts'
 import {facts} from './hex-facts.js'
 import places from '../vendor/cna/data/map/places.json'
@@ -70,6 +70,7 @@ export function mapOrders(board,svg,refresh){
       <header><div><small></small><strong></strong></div><button type="button" data-testid="sf3-cancel">Cancel</button></header>
       <select data-testid="sf3-supply-site" aria-label="Supply site" hidden></select>
       <p data-hint></p>
+      <div role="group" aria-label="Filter deliveries by reported shortage" data-relief hidden></div>
       <select data-testid="sf3-choice"></select>
       <div role="status" aria-live="polite" aria-atomic="true">
         <b></b><p data-detail></p><p data-warning></p>
@@ -84,6 +85,16 @@ export function mapOrders(board,svg,refresh){
   const q=s=>root.querySelector(s)
   const [start,cancel,compare,all,confirm]=root.querySelectorAll('button')
   const siteSelect=q('[data-testid=sf3-supply-site]'),ends=q('[data-ends]')
+  const relief=q('[data-relief]')
+  let filter='',matching=[],canFilter=false
+  for(const [kind,label] of [['','All'],['water','Water for dry units'],['stores','Stores for short units']]){
+    const button=document.createElement('button')
+    button.type='button'
+    button.dataset.kind=kind
+    button.setAttribute('aria-label',label)
+    button.onclick=()=>{if(!sending)list(focusSite,kind)}
+    relief.append(button)
+  }
   let sites=null,focusSite=null
   const panel=q('section'),select=q('[data-testid=sf3-choice]'),hint=q('[data-hint]'),detail=q('[data-detail]'),warning=q('[data-warning]')
   const ns='http://www.w3.org/2000/svg',marks=document.createElementNS(ns,'g')
@@ -145,9 +156,13 @@ export function mapOrders(board,svg,refresh){
       for(const h of nearby)baseShapes.get(h)?.classList.remove('related')
       nearby.clear()
       const selected=sites.get(focusSite)
-      if(selected&&!row){
-        for(const r of selected.outgoing)nearby.add(r.trip.to)
-        for(const r of selected.incoming)nearby.add(r.trip.from)
+      if(!row&&(selected||filter)){
+        for(const r of matching){
+          if(!r.trip)continue
+          if(r.trip.from===focusSite)nearby.add(r.trip.to)
+          else if(r.trip.to===focusSite)nearby.add(r.trip.from)
+          else if(!focusSite)nearby.add(r.trip.to)
+        }
         for(const h of nearby)baseShapes.get(h)?.classList.add('related')
       }
       marks.classList.toggle('focused',!!row?.trip||nearby.size>0)
@@ -192,6 +207,7 @@ export function mapOrders(board,svg,refresh){
         row?'Preview order':focusSite?place(focusSite):'Select a supply site'
       showEnds(ends,row?.trip,sites,h=>{if(!sending)offer.locate(h)})
       siteSelect.hidden=!!row
+      relief.hidden=!!row||!canFilter
       hint.hidden=!!row
       select.hidden=!select.options.length||select.disabled||!!row?.trip
       all.hidden=!row
@@ -225,9 +241,22 @@ export function mapOrders(board,svg,refresh){
       if(draft===ticket){warning.textContent='Could not check this order. Choose again.';confirm.textContent='Unavailable'}
     }
   }
-  function list(site){
+  function list(site,kind=''){
     focusSite=site
-    const m=offer.move,items=site?bySite.get(site):rows
+    const m=offer.move,available=site?bySite.get(site):rows
+    const trips=sites&&offer.support.phase==='convoy'
+    const water=trips?reliefOrders(available,sites,'water'):[]
+    const stores=trips?reliefOrders(available,sites,'stores'):[]
+    const groups={'':available,water,stores}
+    filter=groups[kind].length?kind:''
+    const items=matching=groups[filter]
+    canFilter=[water,stores].some(group=>group.length>0&&group.length<available.length)
+    for(const btn of relief.children){
+      const key=btn.dataset.kind,n=groups[key].length
+      btn.hidden=!n||!!key&&n===available.length
+      btn.textContent=key?(key==='water'?'Dry':'Short of stores')+' · '+n:'All'
+      btn.setAttribute('aria-pressed',String(filter===key))
+    }
     all.hidden=!site||items.length===rows.length
     hint.hidden=false
     hint.textContent=m?(m.retreat?'Retreat '+m.retreat.distance+(m.retreat.distance===1?' hex. ':' hexes. '):'')+
@@ -240,13 +269,16 @@ export function mapOrders(board,svg,refresh){
       hint.textContent=site
         ?describeSite(sites.get(site),offer.support.phase)||'Orders at '+place(site)
         :'Select a depot or stack. Dashed red edges mark reported shortages.'
+      if(filter)hint.textContent=(filter==='water'?'Water for dry units':'Stores for units reporting shortages')+
+        ' · most affected units first. Issue supplies separately.'
     }
     const title=m?'Choose destination':'Choose order'
     select.setAttribute('aria-label',title)
     select.replaceChildren(new Option(title+' · '+items.length,''))
     const sections=new Map()
     for(const row of items){
-      const label=optionLabel(row,site)||((!m&&row.hex&&!row.title.includes(row.hex)?row.hex+' · ':'')+row.title)
+      const need=filter?sites.get(row.trip.to)[filter]+(filter==='water'?' dry':' short')+' · ':''
+      const label=need+(optionLabel(row,site)||((!m&&row.hex&&!row.title.includes(row.hex)?row.hex+' · ':'')+row.title))
       const section=row.trip&&site?row.trip.from===site?'Send from '+site:'Deliver to '+site:row.section
       const option=new Option(label,row.id)
       if(!section)select.add(option)
@@ -307,6 +339,9 @@ export function mapOrders(board,svg,refresh){
       offer?.pin(null)
       selection.replaceChildren()
       focusSite=null
+      filter=''
+      matching=[]
+      relief.hidden=true
       ends.hidden=siteSelect.hidden=true
       siteSelect.replaceChildren()
       ends.replaceChildren()
@@ -368,7 +403,7 @@ export function mapOrders(board,svg,refresh){
     list(hex||null)
   }
   all.onclick=()=>{
-    list(sites?focusSite:null)
+    list(sites?focusSite:null,filter)
     ;(sites?siteSelect:select).focus({preventScroll:true})
   }
   confirm.onclick=async()=>{

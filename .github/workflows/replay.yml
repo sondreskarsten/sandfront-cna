@@ -33,6 +33,7 @@ jobs:
       - name: Check logistics, aircraft, airborne eligibility, escorts and construction
         run: |
           node --test --test-concurrency=2 test-air-game.mjs test-airborne.mjs test-aircraft-proxies.mjs test-logistics-game.mjs tests/pipeline-timing.mjs
+          node --test --test-name-pattern "Controlled port engineering|can block a harbour|clear Tobruk" test-convoy-game.mjs
       - name: Check the page's own tables, texts and the walkthrough
         run: npm --prefix land ci --ignore-scripts --no-audit --no-fund && npm --prefix land run test
       - name: Check air resources across flight commitment and handover
@@ -43,4 +44,4 @@ jobs:
           node theatre3d/test-retreat-water.mjs
           node theatre3d/test-unit-state.mjs
       - name: Replay 432 recorded orders and reopen existing saves
-        run: node audit/2026-12-26-play/replay.mjs check audit/2026-12-26-play/ammunition-frozen.json 48
+        run: node audit/2026-12-26-play/replay.mjs check audit/2026-12-26-play/headquarters-frozen.json 48

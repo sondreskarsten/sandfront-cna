@@ -6,10 +6,8 @@
 //! placed is in port that OpStage. A ship may be out three OpStages in a
 //! row at most, then spends two in port for each it was out.
 //!
-//! Where a ship may be: a sea hex, or a coastal one, reached by sea from
-//! Alexandria and no farther west than hex row xx29 on sheet B (R-019:
-//! the row is the operative limit, and is where the 100-sea-hex count
-//! ends).
+//! A station must be reachable in at most 100 sea hexes from Alexandria
+//! and no farther west than Bxx29 (30.15).
 //!
 //! Off-shore bombardment (30.2x): a ship at sea fires once an OpStage,
 //! in a barrage step of the Commonwealth's choosing (`Order::Barrage`
@@ -66,6 +64,7 @@ pub(crate) const ALEXANDRIA: [&str; 2] = ["E3613", "E3714"];
 /// The farthest west a ship goes: hex row xx29 on sheet B (R-019).
 const WESTERN_SHEET: char = 'B';
 const WESTERN_ROW: u8 = 29;
+const SEA_RANGE: u32 = 100;
 
 /// Most OpStages a ship may spend at sea in a row (30.1x).
 pub const MAX_AT_SEA: u8 = 3;
@@ -218,60 +217,43 @@ pub(crate) fn sea_hexes_to(map: &Map, hex: &HexId) -> Option<u32> {
         .or_else(|| map.neighbours(hex).iter().filter_map(|n| dist.get(n)).min().map(|d| d + 1))
 }
 
-/// Why a ship may not be placed in `hex`, if it may not (30.1x, R-019).
+/// Both the order and its highlight use the two independent limits in 30.15.
+fn in_range(hex: &HexId, distance: u32) -> bool {
+    (hex.sheet() > WESTERN_SHEET || (hex.sheet() == WESTERN_SHEET && hex.col() >= WESTERN_ROW))
+        && distance <= SEA_RANGE
+}
+
 fn station_refusal(map: &Map, hex: &HexId) -> Option<Illegal> {
     let Some(h) = map.hex(hex) else {
         return Some(Illegal::new("30.1x", format!("{hex}: not on the map")));
     };
-    if !h.sails() && !h.coastal {
+    if !h.sails() {
         return Some(Illegal::new(
             "30.1x",
             format!("{hex}: a ship is placed in a sea or coastal hex"),
         ));
     }
-    if hex.sheet() < WESTERN_SHEET || (hex.sheet() == WESTERN_SHEET && hex.col() < WESTERN_ROW) {
-        return Some(Illegal::new(
-            "R-019",
-            format!(
-                "{hex}: west of hex row xx{WESTERN_ROW} on sheet {WESTERN_SHEET}, out of naval range"
-            ),
-        ));
-    }
     let dist = sea_distances(map);
-    let reached = if h.sails() {
-        dist.contains_key(hex)
-    } else {
-        map.neighbours(hex).iter().any(|n| dist.contains_key(n))
-    };
-    if !reached {
+    let Some(&distance) = dist.get(hex) else {
         return Some(Illegal::new(
-            "30.1x",
+            "30.15",
             format!("{hex}: not reached by sea from Alexandria"),
+        ));
+    };
+    if !in_range(hex, distance) {
+        return Some(Illegal::new(
+            "30.15",
+            format!("{hex}: {distance} sea hexes from Alexandria. Limit {SEA_RANGE}, no farther west than {WESTERN_SHEET}xx{WESTERN_ROW}."),
         ));
     }
     None
 }
 
-/// Every hex a ship may be placed in (30.1x, R-019): what
-/// `station_refusal` accepts, with the sea distances computed once.
+/// The sailing graph already contains only reachable sea and coastal hexes, sorted by id.
 fn station_hexes(map: &Map) -> Vec<HexId> {
-    let dist = sea_distances(map);
-    map.hexes()
-        .filter(|h| h.sails() || h.coastal)
-        .filter(|h| {
-            let id = &h.id;
-            !(id.sheet() < WESTERN_SHEET || (id.sheet() == WESTERN_SHEET && id.col() < WESTERN_ROW))
-        })
-        .filter(|h| {
-            if h.sails() {
-                dist.contains_key(&h.id)
-            } else {
-                map.neighbours(&h.id).iter().any(|n| dist.contains_key(n))
-            }
-        })
-        .map(|h| h.id.clone())
-        .collect::<std::collections::BTreeSet<_>>()
+    sea_distances(map)
         .into_iter()
+        .filter_map(|(id, d)| in_range(&id, d).then_some(id))
         .collect()
 }
 
@@ -1223,7 +1205,7 @@ mod tests {
         let err = state
             .apply(&data, Side::Cw, station(&valiant, west.as_str()))
             .unwrap_err();
-        assert_eq!(err.case, "R-019");
+        assert_eq!(err.case, "30.15");
         let derna_sea = data
             .map
             .neighbours(&hex("B5925"))
@@ -1297,7 +1279,7 @@ mod tests {
     }
 
     #[test]
-    fn row_xx29_lies_about_100_sea_hexes_out_r_019() {
+    fn stationing_limits_are_independent_30_15() {
         let data = graziani();
         let dist = sea_distances(&data.map);
         let nearest = |col: u8| {
@@ -1307,8 +1289,14 @@ mod tests {
                 .min()
                 .unwrap()
         };
-        // R-019's count: row xx30 at 100, xx29 at 101; the row is the limit.
-        assert!((98..=103).contains(&nearest(29)), "{}", nearest(29));
+        // Both limits coincide on the shipped map. Vary one at a time.
+        assert_eq!(nearest(29), 100);
+        assert_eq!(dist[&hex("B5829")], 100);
+        assert_eq!(station_hexes(&data.map).len(), 295);
+        assert!(in_range(&hex("B5829"), 100));
+        assert!(!in_range(&hex("B5829"), 101));
+        assert!(!in_range(&hex("B5828"), 100));
+        assert!(!in_range(&hex("C4131"), 101));
         assert!(nearest(25) > 100);
     }
 
