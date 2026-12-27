@@ -8,6 +8,8 @@ node --test tests/rules-parity-water.mjs
 
 The original 13 probes ran against integration `c18f3d22` with WASM blob `684d2df29c4aec556859ea1a074ea48290c6c960`. The sparse audit checkout streamed the test file as a Node module from the integration `tests` directory. R on Windows emitted startup locale warnings and returned the expected JSON.
 
+The 14 updated R comparisons and all three [pipeline timing checks](../../tests/pipeline-timing.mjs) passed with the current R pin, integration `b4806a1c8d544d7488f250bb10613145d396de26` and WASM blob `664043ccd59e47ab6f09cc3988aed57297793fab`. The game checks run without R using `node --test tests/pipeline-timing.mjs`. They cover save and load at declaration and before work begins, a saved pending job, a completed legacy pipeline, voluntary and automatic water issue, interrupted stages and both armies.
+
 ## What was compared
 
 The timestamp ranges identify topics in the replay. The places and unit strengths below are controlled inputs. The script reads the pinned R map, exercises the R state transitions and calls the shipped WASM support module on a matching isolated board. Each test starts with empty dumps and trucks except for the stocks it explicitly deposits. The R states select the relevant phase directly. These probes skip the intervening turn sequence and combat. They do not establish what forces were visible in the video.
