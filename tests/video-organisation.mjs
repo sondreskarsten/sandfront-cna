@@ -21,7 +21,7 @@ function opening(t){
   return g
 }
 
-test('2:37:17–2:40:38 | first CCNN, its two legions and the I(M) tank cross-reference',t=>{
+test('2:35:59–2:40:38 | first CCNN, its two legions and the I(M) tank cross-reference',t=>{
   const g=campaign(t)
   const {pieces}=view(g)
   assert.equal(ccnn.basic_morale,0)
@@ -39,6 +39,42 @@ test('2:37:17–2:40:38 | first CCNN, its two legions and the I(M) tank cross-re
   const children=id=>ccnn.units.filter(u=>u.parent===id)
   assert.deepEqual(children(legion).map(u=>u.abbreviation),['129','133','146'])
   assert.deepEqual(children('unit:it:233rd-legion-hq').map(u=>u.abbreviation),['114','116','118'])
+
+  // §4.22 has a separate regiment symbol. §9.22 uses the formation's
+  // stacking class even where the name on the counter says "Regt".
+  const rules=JSON.parse(readFileSync(new URL('../sandfront-rules/sandfront_rules_01-04.json',import.meta.url)))
+  const marks=rules.rules.find(r=>r.id==='4.22').params.organization_size
+  assert.deepEqual([marks.XX,marks.X,marks.III,marks.II],['division','brigade','regiment','battalion'])
+  const stacks=read('tables/stacking-point-values').rows
+  const points=level=>stacks.find(r=>r.equivalent===level)?.sp
+  assert.deepEqual([points(marks.XX),points(marks.X),points(marks.II)],[5,2,1])
+  assert.equal(points(marks.III),undefined)
+  const chart=read('tables/formation-organisation').rows.find(r=>r.nation==='it'&&r.parent==='infantry-regiment')
+  assert.equal(chart.sp,points(marks.X))
+  assert.deepEqual(chart.components.map(r=>[r.unit,r.count]),[['infantry-battalion',3]])
+  const it=formations.flatMap(f=>f.units)
+  for(const [id,parent,hex,code,name] of [
+    [legion,division,'C4218','g','219th Legion HQ'],
+    ['unit:it:1st-libyan-regt-hq','unit:it:1st-libyan-infantry-hq','C4020','h','1st Libyan Regt HQ']
+  ]){
+    const row=it.find(u=>u.id===id)
+    assert.equal(row.name,name)
+    assert.deepEqual([row.organisation,row.echelon,it.find(u=>u.id===parent).echelon],
+      [chart.parent,marks.X,marks.XX])
+    const h=pieces[id]
+    assert.deepEqual([h.kind,h.id_code,h.parent,h.attached_to,h.location.hex],['hq',code,parent,parent,hex])
+    const battalions=Object.values(pieces).filter(p=>p.parent===id)
+    assert.equal(battalions.length,chart.components[0].count)
+    assert.ok(battalions.every(p=>p.attached_to===id&&p.equivalent===marks.II&&p.location.hex===hex))
+  }
+  // Inspect the saved British roster separately from the Axis commander's view.
+  const british=read('oa/cw').formations.flatMap(f=>f.units).find(u=>u.id==='unit:cw:7-med')
+  const medium=JSON.parse(g.save()).pieces[british.id]
+  assert.equal(british.name,'7th Medium Artillery Regt')
+  assert.deepEqual([medium.kind,medium.id_code,medium.equivalent,medium.toe,medium.location.hex],
+    ['combat','x',marks.II,6,'C3922'])
+  assert.deepEqual(medium.weapons,british.toe)
+
   const all=[...ccnn.units.map(u=>u.id),tank].map(id=>pieces[id])
   assert.equal(all.reduce((n,p)=>n+p.toe,0),55)
   assert.equal(pieces['unit:it:129th-infantry-bn'].toe,5)

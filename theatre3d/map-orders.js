@@ -187,7 +187,7 @@ export function mapOrders(board,svg,refresh){
     q('b').textContent=detail.textContent=warning.textContent=''
   }
   // Put a requested destination in the unobstructed part of the map.
-  // Measure after filling the draft. Phone cards grow when text wraps.
+  // Measure after filling the draft because wrapping changes its height.
   let closeFrame
   function frame(hex){
     const map=board.getBoundingClientRect(), card=panel.getBoundingClientRect()
@@ -234,6 +234,7 @@ export function mapOrders(board,svg,refresh){
     if(!row)return
     select.value=row.id
     const ticket=draft={row}
+    let action
     if(row.route){
       const r=row.route
       q('b').textContent=(names.get(offer.move.from)||offer.move.from)+' → '+(names.get(r.hex)||r.hex)+
@@ -245,6 +246,18 @@ export function mapOrders(board,svg,refresh){
     }else{
       q('b').textContent=row.title+(row.hex&&!row.title.includes(row.hex)?' · '+place(row.hex):'')
       detail.textContent=row.detail||offer.support.hint
+      // Only describe the currently offered action. An ordinary rebuild adds
+      // combat strength, and completing a refit is a separate order.
+      if(row.id.startsWith('rebuild-')&&row.title.endsWith(' · cadre')){
+        detail.textContent+=' · The HQ returns without combat strength.'
+        action='Rebuild HQ'
+      }else if(row.id.startsWith('refit-')){
+        detail.textContent+=' · Guns change when you finish the refit.'
+        action='Start refit'
+      }else if(row.id.startsWith('stop.field.')){
+        detail.textContent+=' · No refund.'
+        action='Abandon project'
+      }
     }
     confirm.textContent='Checking…'
     if(locate&&row.trip)frame(row.trip.to)
@@ -255,7 +268,7 @@ export function mapOrders(board,svg,refresh){
       if(why){warning.textContent=why;confirm.textContent='Unavailable';return}
       if(row.warning)warning.textContent=row.warning
       confirm.textContent=row.trip?'Dispatch trucks':offer.move?'Confirm '+verb(offer.move).toLowerCase():
-        row.section==='First line'&&/^attach-T\d+/.test(row.id)?'Assign trucks':'Confirm order'
+        row.section==='First line'&&/^attach-T\d+/.test(row.id)?'Assign trucks':action||'Confirm order'
       confirm.disabled=false
     }catch{
       if(draft===ticket){warning.textContent='Could not check this order. Choose again.';confirm.textContent='Unavailable'}
@@ -282,7 +295,7 @@ export function mapOrders(board,svg,refresh){
     hint.textContent=m?(m.retreat?'Retreat '+m.retreat.distance+(m.retreat.distance===1?' hex. ':' hexes. '):'')+
       (low?'Teal has no listed warnings. Check amber or dashed edges before moving.':'Pick a destination to check the cost and risks.')
       :site?'Orders at or referring to '+place(site)+'.'
-        :bySite.size?'Tap a gold outline or choose an order from any site.':'These orders have no single map site.'
+        :bySite.size?'Click a gold outline or choose an order from any site.':'These orders have no single map site.'
     if(m?.retreat?.note)hint.textContent=m.retreat.note
     if(sites){
       siteSelect.value=site||''

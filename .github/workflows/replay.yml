@@ -29,7 +29,7 @@ jobs:
         shell: bash
         run: |
           shopt -s nullglob
-          node --test --test-concurrency=2 test-accounting.mjs test-computer-play.mjs test-computer-relief.mjs test-computer-reserve.mjs test-computer-nofilia.mjs test-orders.mjs test-library.mjs test-map-works.mjs tests/combined.mjs tests/video-*.mjs
+          node --test --test-concurrency=2 test-accounting.mjs test-computer-play.mjs test-computer-relief.mjs test-computer-reserve.mjs test-computer-nofilia.mjs test-orders.mjs test-library.mjs test-map-works.mjs tests/combined.mjs tests/hq-cadre-rebuild.mjs tests/campaign-*.mjs tests/video-*.mjs
       - name: Check logistics, aircraft, airborne eligibility, escorts and construction
         run: |
           node --test --test-concurrency=2 test-air-game.mjs test-airborne.mjs test-aircraft-proxies.mjs test-logistics-game.mjs tests/pipeline-timing.mjs

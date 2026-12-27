@@ -183,13 +183,14 @@ function play(slug,stages,seed,dir,resume,staff=LandOrders){
       }
       // Attaching trained strength and raising a lost unit are separate
       // orders. A unit can be lost and raised again with a new stock ID.
+      let raisedId
       if(v.support?.phase==='replacement'){
         if(order.campaign?.startsWith('attach-')) stats.rebuilds++
-        const id=/^rebuild-\d+-(.+)$/.exec(order.campaign)?.[1]
-        if(id){
+        raisedId=/^rebuild-\d+-(.+)$/.exec(order.campaign)?.[1]
+        if(raisedId){
           stats.unitsRaised++
-          if(raised[side].has(id)) stats.repeatRaises++
-          raised[side].add(id)
+          if(raised[side].has(raisedId)) stats.repeatRaises++
+          raised[side].add(raisedId)
         }
       }
       if(order['form-raider']) stats.raiders++
@@ -197,6 +198,12 @@ function play(slug,stages,seed,dir,resume,staff=LandOrders){
       if(order.raid) stats.raids++
       if(v.support?.phase==='production' && order.campaign?.startsWith('buy-')) stats.purchases++
       v=JSON.parse(game.view())
+      // The same unit can be lost again later. Check placement immediately,
+      // including zero-strength HQ cadres, before the next staff decision.
+      if(raisedId){
+        const unit=v.pieces[raisedId]??JSON.parse(game.save()).pieces[raisedId]
+        assert.ok(unit?.location?.hex,at+' accepted '+order.campaign+' without returning the unit to the map')
+      }
       if(stamp!==v.clock.game_turn+'.'+v.clock.stage || v.over){
         completed++
         if(dir && completed%3===0) writeFileSync(join(dir,'rotation.json'),game.save())

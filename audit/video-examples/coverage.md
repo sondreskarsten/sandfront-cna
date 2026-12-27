@@ -6,10 +6,10 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
-| Native scenario | 35 | Native orders from a deployed start without editing the board or the dice position. |
+| Native scenario | 36 | Native orders from a deployed start without editing the board or the dice position. |
 | Controlled | 379 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
 | Table or calculation | 16 | Executable arithmetic or data checks. No full order sequence for this claim. |
-| Partial | 21 | Part of the example has executable evidence. The last column identifies outstanding scope. |
+| Partial | 20 | Part of the example has executable evidence. The last column identifies outstanding scope. |
 | Open | 2 | No linked executable check yet. |
 
 Follow the file link and count top-level tests in source order, starting at one. Air combat links use the test subject. Peterhead covers four runs combining each account with the full or divided flak rule. Run the linked JavaScript file with `node` from the repository root.
@@ -153,7 +153,7 @@ Air controls in `air/probes.rs`
 | [2:33:49](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9229s) | Controlled | [ground 6](../../tests/video-ground.mjs) | A divisional HQ moves a formation with one order. |
 | [2:35:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9300s) | Controlled | [ground 6](../../tests/video-ground.mjs) | HQ distributes movement through the formation. |
 | [2:35:11](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9311s) | Controlled | [ground 6](../../tests/video-ground.mjs) | First-line carriers follow their passengers. |
-| [2:35:59](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9359s) | Partial | [organisation 1](../../tests/video-organisation.mjs) | Actual parentage and code checked for 1 CCNN. Regiment names alone do not imply size. |
+| [2:35:59](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9359s) | Native scenario | [organisation 1](../../tests/video-organisation.mjs), [organisation 2](../../tests/video-organisation.mjs), [organisation 11](../../tests/video-organisation.mjs) | The symbol key distinguishes regiments. For stacking, the 219th Legion and 1st Libyan Regiment each head three battalions as brigade equivalents. The British 7th Medium Regiment counts as a battalion. |
 | [2:37:17](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9437s) | Native scenario | [organisation 1](../../tests/video-organisation.mjs) | 1 CCNN roster, both three-battalion legions, 55 TOE and the I(M) tank attachment. |
 | [2:38:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9530s) | Native scenario | [organisation 2](../../tests/video-organisation.mjs) | Detachment and return by accepted orders. |
 | [2:40:04](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9604s) | Partial | [organisation 1](../../tests/video-organisation.mjs), [organisation 3](../../tests/video-organisation.mjs), [formations 3](../../tests/video-formations.mjs) | The host carries I(M) and the nested 219th Legion until detachment. Printed counter representation remains separate. |
