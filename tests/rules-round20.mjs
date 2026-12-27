@@ -1,17 +1,18 @@
-// Run from the game root with SANDFRONT_RULES set to the pinned source checkout.
+// Plain Node checks the shipped engine. Set SANDFRONT_RULES for a live R cross-check.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {test} from 'node:test'
 import {fileURLToPath} from 'node:url'
-import '../land-runtime.mjs'
+import {Game,LandOrders} from '../land-runtime.mjs'
+import {issue,reopen} from './video-tools.mjs'
 
 const rules = process.env.SANDFRONT_RULES
-assert.ok(rules, 'Set SANDFRONT_RULES to the local sandfront-rules checkout')
-const git = (...args) => execFileSync('git',['-C',rules,...args],{encoding:'utf8'}).trim()
-assert.equal(git('rev-parse','HEAD'),'15c342cad04e06f800bce5d1847d7692d3af5384')
-assert.equal(git('status','--porcelain','--','R','data','NAMESPACE','data-raw/json'),'','Use a clean oracle')
-
-const loader = fileURLToPath(new URL('../audit/2026-12-26-functions/load.R',import.meta.url))
+const oracle = {
+  de1:{due:[50,51,53],booked:[2,2,2],weeks:[2,3,4,1]},
+  de22:{due:[84,85,87],booked:[1,1,1],weeks:[4,1,2,3]},
+  cw17:{due:[92,93,95],booked:[6,6,6],weeks:[2,3,4,1]},
+  gun:[1,1,0,1], raid:[false,false,true,false], load:[4,4,6]
+}
 const source = String.raw`
 args <- commandArgs(TRUE)
 source(args[2])
@@ -35,10 +36,35 @@ half <- function(nation, item, turn, n) {
 out <- list(de1=half("German","Armored recce",48,2),
             de22=half("German","Pz IV F2 Special",82,1),
             cw17=half("Commonwealth","Crusader Mk III",88,6))
+open <- r$rule_points[r$rule_points$flag %in% c("F147","F154","F155"), ]
+stopifnot(nrow(open)==3, all(is.na(open$default)), all(open$played_as=="A"))
+g <- r$game_new(r$example_map(),strict=FALSE)
+gun <- r$add_replacements(g,"Commonwealth","25-pounder Gun",5,"E1430")
+taught <- r$add_custom_unit(r$set_rulings(gun,F155="B"),"Teachers","Commonwealth",
+  "E1430",r$strength_of("m",6,"Commonwealth"),stacking=1)
+out$gun <- vapply(list(gun,r$set_rulings(gun,F155="A"),r$set_rulings(gun,F155="B"),taught),
+                  function(s) r$train_replacements(s)$units$training[1], numeric(1))
+raid <- r$game_new(r$example_map(),strict=FALSE,turn=45,stage=1)
+raid <- r$plan_chariot_raid(r$add_ship(raid,"Queen Elizabeth","BB",6,12))
+may <- function(s) tryCatch({r$plan_chariot_raid(s); TRUE},rule_violation=function(e) FALSE)
+raid$clock$turn <- 50
+again <- r$set_rulings(raid,F147="B")
+out$raid <- c(may(raid),may(r$set_rulings(raid,F147="A")),may(again),may(r$plan_chariot_raid(again)))
+u <- r$add_custom_unit(g,"Guns","Italian","C3823",r$strength_of("65/17 Gun",1,"Italian"),
+                       category="headquarters")
+out$load <- vapply(list(u,r$set_rulings(u,F154="A"),r$set_rulings(u,F154="B")),
+                   function(s) unname(r$ammunition_load(s,"Guns")), numeric(1))
 cat(jsonlite::toJSON(out,auto_unbox=TRUE))
 `
-const oracle = JSON.parse(execFileSync(process.env.RSCRIPT || 'Rscript',
-  ['--vanilla','-',rules,loader], {input:source, encoding:'utf8'}))
+if (rules) test('Live R 15c342c reproduces the recorded results', () => {
+  const git = (...args) => execFileSync('git',['-C',rules,...args],{encoding:'utf8'}).trim()
+  assert.equal(git('rev-parse','HEAD'),'15c342cad04e06f800bce5d1847d7692d3af5384')
+  assert.equal(git('status','--porcelain','--','R','data','NAMESPACE','data-raw/json'),'','Use a clean oracle')
+  const loader = fileURLToPath(new URL('../audit/2026-12-26-functions/load.R',import.meta.url))
+  const live = JSON.parse(execFileSync(process.env.RSCRIPT || 'Rscript',
+    ['--vanilla','-',rules,loader], {input:source, encoding:'utf8'}))
+  assert.deepEqual(live,oracle)
+})
 const P = globalThis.SandProduction
 function pool(side,turn) {
   const c = {scenario:'campaign-game',group:1,side,turn,stage:1,phase:'production',
@@ -52,7 +78,7 @@ function pool(side,turn) {
 for (const [id,side,t,n,delay] of [['de1','axis',48,2,2],['de22','axis',82,1,2],['cw17','cw',88,6,4]]) {
   test('§20.66, §20.78C | '+id+' resets at both half-month boundaries', () => {
     const o = oracle[id]
-    assert.deepEqual(o.weeks,t===88 || t===48 ? [2,3,4,1] : [4,1,2,3])
+    assert.deepEqual(o.weeks,[0,1,2,3].map(i => (t+i+1)%4+1))
     assert.deepEqual(o.booked,[n,n,n])
     assert.deepEqual(o.due,[t+delay,t+1+delay,t+3+delay])
     const c = pool(side,t)
@@ -86,3 +112,56 @@ for (const [id,side,t,n,delay] of [['de1','axis',48,2,2],['de22','axis',82,1,2],
     assert.throws(() => P.validate(bad),/Invalid production order/)
   })
 }
+
+test('F155 | a gun uncrates in a school without an instructor, infantry waits', () => {
+  const c = pool('cw',1)
+  c.training = {}
+  c.phase = 'arrivals'
+  P.land(c,'E1430',{cw3:5,cwInf:1})
+  const ready = id => c.production.cw.stocks.find(x => x.id===id).ready
+  const before = [ready('cw3'),ready('cwInf')]
+  assert.deepEqual(before,[2,4])
+  c.phase = 'training'
+  P.closeStage(c)
+  assert.equal(1+before[0]-ready('cw3'),oracle.gun[0])
+  assert.equal(ready('cwInf'),before[1]+1)
+  const after = structuredClone(c.production)
+  P.closeStage(c)
+  assert.deepEqual(c.production,after)
+})
+
+test('F147 | a missed raid still bars a second plan under the native reading', t => {
+  const g = Game.newGame('campaign-game',5n)
+  t.after(()=>g.free())
+  LandOrders.deploy(g)
+  issue(g,'axis',{'declare-initiative':{player_a:'axis'}})
+  const dated = (game,game_turn) => {
+    const s = JSON.parse(game.save())
+    Object.assign(s.clock,{game_turn,stage:1})
+    return reopen(t,JSON.stringify(s))
+  }
+  // Skip the resolution step to isolate an outstanding, unattempted older plan.
+  const planned = dated(g,45)
+  issue(planned,'axis','plan-chariot-raid')
+  const late = dated(planned,50)
+  const before = late.save()
+  assert.deepEqual(JSON.parse(before).chariot_raid.axis,{game_turn:45,stage:1})
+  const result = JSON.parse(late.apply('axis',JSON.stringify('plan-chariot-raid')))
+  assert.equal(Boolean(result.ok),oracle.raid[0])
+  assert.equal(result.illegal.case,'30.41')
+  assert.ok(late.save()===before)
+})
+
+test('F154 | the regimental HQ carries the costliest fire of a 65/17 gun', () => {
+  const c = pool('axis',1)
+  const L = globalThis.SandLogistics
+  c.phase = 'logistics'
+  c.view.pieces.g = {id:'g',name:'Guns',kind:'hq',nation:'it',side:'axis',
+    unit_type:'Headquarters',location:{hex:'C3823'},toe:1,equivalent:'headquarters',
+    cp_spent:0,cpa:'10',weapons:[{weapon:'65/17 Gun',points:1}]}
+  c.logistics = L.create(c)
+  L.begin(c)
+  assert.equal(c.logistics.axis.units.g.ammo,oracle.load[0])
+  assert.equal(L.fireCost(c,['g'],'barrage'),4)
+  assert.equal(L.fireCost(c,['g'],'close_assault'),2)
+})
