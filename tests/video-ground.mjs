@@ -829,6 +829,28 @@ test('5:22–5:39 | positions stay fixed, forward guns split before rounding and
   }
   const back=copy()
   positions(back,[])
+  // Private replay inspection only. The plotted orders below use hidden
+  // numbers, except in the explicitly identified control.
+  const slots=JSON.parse(back.save()).combat.numbering
+  const classes=x=>Object.fromEntries(Object.entries(x).map(([k,v])=>[k,sort(v)]))
+  assert.deepEqual(classes(slots.cw.C3824),{
+    armor:[cw[5]],gun:sort(cw.slice(2,5)),infantry:sort(cw.slice(0,2))
+  })
+  assert.deepEqual(classes(slots.axis.C3823),{
+    armor:[tank],gun:sort(itGuns),infantry:sort(foot)
+  })
+  const roster=view(back).pieces
+  for(const id of gunHQs)assert.deepEqual([roster[id].id_code,roster[id].toe],['h',1])
+  assert.ok(!Object.values(slots.axis.C3823).flat().includes(hq))
+  const named={barrage:{fires:[{piece:artillery,points:6,target:cw[0]}]}}
+  const unnamed=copy()
+  positions(unnamed,itGuns)
+  deny(unnamed,named,'12.24')
+  const seen=reopen(t,JSON.stringify({...source,identified:{axis:[cw[0]]}}))
+  positions(seen,itGuns)
+  assert.deepEqual(JSON.parse(seen.save()).combat.numbering.cw.C3824.infantry,[cw[1]])
+  assert.deepEqual(issue(seen,'axis',named),[{sealed:{side:'axis',step:'barrage'}}])
+  roundTrip(seen)
   deny(back,{'gun-positions':{forward:itGuns}},'11.0')
   deny(back,{barrage:{fires:split}},'12.1x')
   const fire=(g,fires)=>{
@@ -1179,4 +1201,140 @@ test('4:51:54–4:53:38 and 5:04:49 | integral gun transport, ammunition and ref
   const p=view(solo).pieces[artillery]
   assert.deepEqual([p.cp_spent,p.breakdown_halves,p.breakdown_checked,p.toe],[8,32,2,6])
   roundTrip(solo)
+})
+
+test('5:26:17 and 5:43:51 | the first regiment loses its only gun, 1 KRRC can retreat until collapse',t=>{
+  const state=JSON.parse(attack(t).save())
+  const g=reopen(t,JSON.stringify(state))
+  issue(g,'axis',{'gun-positions':{forward:itGuns}})
+  issue(g,'cw',{'gun-positions':{forward:[cw[4]]}})
+  const target='blind:C3823:gun:1'
+  assert.equal(g.raw.barrageUnit('cw',target),gunHQs[0])
+  issue(g,'axis',{barrage:{fires:[]}})
+  const events=issue(g,'cw',{barrage:{fires:[{piece:cw[3],points:6,target}]}})
+  const shot=events.find(x=>x.barrage).barrage
+  assert.deepEqual([shot.points,shot.reading,shot.result],[7,65,{lose:1}])
+  assert.deepEqual(events.find(x=>x.losses).losses,{piece:gunHQs[0],points:1,toe:0})
+  const p=view(g).pieces[gunHQs[0]]
+  assert.deepEqual([p.kind,p.location.hex,p.attached_to,p.toe,p.weapons[0].points],['hq','C3823',hq,0,0])
+  roundTrip(g)
+
+  // Branch before the barrage again and keep the DP tally fixed.
+  const fresh=reopen(t,JSON.stringify(state))
+  exchange(fresh,0)
+  const s=JSON.parse(fresh.save())
+  assert.equal(s.ruleset['R-001'],1)
+  const order={'retreat-before-assault':{pieces:[cw[0]],path:['C3825']}}
+  for(const level of [-25,-26]){
+    s.pieces[cw[0]].cohesion={level,dp_tally:26}
+    const c=reopen(t,JSON.stringify(s))
+    if(level===-25){
+      issue(c,'cw',order)
+      assert.equal(view(c).pieces[cw[0]].location.hex,'C3825')
+    }else{
+      const save=c.save()
+      const {illegal}=JSON.parse(c.apply('cw',JSON.stringify(order)))
+      assert.equal(illegal.case,'6.26')
+      assert.match(illegal.reason,/cohesion -26/)
+      assert.ok(save===c.save())
+    }
+    roundTrip(c)
+  }
+})
+
+test('5:49:09–5:55:43 | GT63 activates the 75/27, the same shot cannot destroy unarmoured guns',t=>{
+  const setup=JSON.parse(attack(t).save())
+  const assign=assignments=>({'assign-forces':{assignments}})
+  const target='C3824'
+  const atFire=(piece,points)=>({piece,anti_armour:[{points,target}]})
+  const refuse=(g,order,rule)=>{
+    const before=g.save()
+    const {illegal}=JSON.parse(g.apply('axis',JSON.stringify(order)))
+    assert.equal(illegal.case,rule)
+    assert.ok(g.save()===before)
+    return illegal.reason
+  }
+  // Keep the example roster and stocks. Change the turn solely to test
+  // the weapon footnote. No GT62 or GT63 scenario placement is implied.
+  for(const [turn,gunsOnly] of [[62,false],[63,false],[63,true]]){
+    const s=structuredClone(setup)
+    s.clock.game_turn=turn
+    if(gunsOnly){
+      for(const id of cw)if(id!==cw[4])s.pieces[id].location.hex='C2020'
+      for(const x of s.sandfront.logistics.cw.trucks)
+        if(x.hex===target&&x.attached!==cw[4])x.hex='C2020'
+    }
+    const g=reopen(t,JSON.stringify(s))
+    issue(g,'axis',{'gun-positions':{forward:itGuns}})
+    issue(g,'cw',{'gun-positions':{forward:[cw[4]]}})
+    for(const side of ['axis','cw'])issue(g,side,{barrage:{fires:[]}})
+    issue(g,'cw','pass')
+    for(const id of gunHQs)assert.match(refuse(g,assign([atFire(id,1)]),'14.0'),/no anti-armour rating/)
+    const plan=assign([atFire(artillery,6),{piece:viii,close_assault:[{points:5,target}]}])
+    if(turn===62){
+      assert.match(refuse(g,plan,'14.0'),/no anti-armour rating/)
+      continue
+    }
+    issue(g,'axis',plan)
+    const piece=gunsOnly?cw[4]:cw[5]
+    const events=issue(g,'cw',assign([{piece,close_assault:[{points:gunsOnly?6:7}]}]))
+    assert.deepEqual(events.find(x=>x['anti-armour'])['anti-armour'],
+      {damage:4,points:1,reading:65,shift:0,side:'axis',target})
+    assert.equal(view(g).pieces[cw[4]].toe,6)
+    const losses=events.filter(x=>x.losses).map(x=>x.losses)
+    assert.deepEqual(losses,gunsOnly?[]:[{piece:cw[5],points:4,toe:3}])
+    const release=points=>({'release-anti-armour':{piece:artillery,target,points}})
+    refuse(g,release(4),'14.23')
+    if(gunsOnly){
+      assert.equal(JSON.parse(g.save()).combat.no_armour[target],3)
+      const freed=issue(g,'axis',release(3))
+      assert.equal(freed[0]['anti-armour-released'].points,3)
+    }else refuse(g,release(3),'14.23')
+    roundTrip(g)
+  }
+})
+
+test('5:54:13 | three of eight CV33 probe, exactly half engages and pays to break contact',t=>{
+  const setup=attack(t).save()
+  const assign=(piece,x)=>({'assign-forces':{assignments:[{piece,close_assault:[x]}]}})
+  const costs=[]
+  for(const points of [3,4]){
+    const probe=points===3
+    const g=reopen(t,setup)
+    assert.equal(view(g).pieces[tank].toe,8)
+    exchange(g,0)
+    issue(g,'cw','pass')
+    issue(g,'axis',assign(tank,{points,target:'C3824'}))
+    issue(g,'cw',assign(cw[0],{points:6}))
+    // Controlled stream position in both copies. The attacking result
+    // includes engagement, and neither side is forced out of its hex.
+    const s=JSON.parse(g.save())
+    s.rng.draws=9
+    const x=reopen(t,JSON.stringify(s))
+    let events=issue(x,'axis',{assault:{target:'C3824'}})
+    for(let i=0;i<8&&view(x).pending?.losses;i++)events=issue(x,view(x).to_act,'pass')
+    const a=events.find(e=>e.assault).assault
+    assert.deepEqual([a.attacker_raw,a.defender_raw,a.basic,a.shifts,a.column,a.probe],
+      [points,24,-2,-8,'-11',probe])
+    assert.deepEqual([a.attacker.reading,a.attacker.engaged,a.attacker.retreat,a.defender.reading,a.defender.retreat],
+      [55,true,0,64,0])
+    const p=view(x).pieces[tank]
+    assert.deepEqual([p.toe,p.cp_spent,p.contact,p.engaged],[7,probe?4:7,false,!probe])
+    issue(x,'axis','end-segment')
+    issue(x,'axis','end-segment')
+    const y=reopen(t,x.save())
+    issue(y,'cw',{'declare-zoc':{exerting:['C3824']}})
+    issue(y,'axis',{detach:{piece:tank}})
+    assert.equal(view(y).pieces[tank].cp_spent,probe?5:8)
+    const z=reopen(t,y.save())
+    const route=JSON.parse(z.reachable('axis',JSON.stringify([tank]),'move')).ok.find(r=>r.hex==='C3822')
+    assert.deepEqual(route.path,['C3822'])
+    const out=issue(z,'axis',{move:{pieces:[tank],path:route.path}})
+    assert.deepEqual(out.find(e=>e.moved).moved,{cost:1,from:'C3823',pieces:[tank],to:'C3822'})
+    const breaks=out.map(e=>e['contact-broken']).filter(Boolean)
+    costs.push([points,route.break_off_cp,route.cp,breaks,view(z).pieces[tank].cp_spent])
+    roundTrip(z)
+  }
+  // A probe waives breaking contact on the next move (§15.93).
+  assert.deepEqual(costs,[[3,0,1,[],6],[4,4,5,[{piece:tank,cost:4}],13]])
 })
