@@ -5,7 +5,7 @@ const symbols=[
   ['M-7 10L-3 6H6Q7 6 7 7V20H-7Z M-.6 8H4V10H-.6Z',
    'M-7 7L-5 5','M-4 12L4 18M-4 18L4 12','#ffca42'],
   ['M0 4C-1 7-6.7 12-6.7 14.8A6.7 6.7 0 0 0 6.7 14.8C6.7 12 1 7 0 4Z',
-   '', 'M-3.6 14Q-4.3 17-1.6 18.3','#56d8ff'],
+   '', 'M-3.4 14.8L-1 17.1L3.5 12.2','#56d8ff'],
   ['M-7.4 20V10Q-7.4 7-4.4 4Q-1.4 7-1.4 10V20Z M1.4 20V10Q1.4 7 4.4 4Q7.4 7 7.4 10V20Z',
    '', 'M-7.4 11H-1.4M1.4 11H7.4','#ff9352'],
   ['M0 4Q4 6.4 7.5 6.4V11Q7.5 17 0 21Q-7.5 17-7.5 11V6.4Q-4 6.4 0 4Z',
@@ -30,7 +30,11 @@ function stamp(c,i,level,compact){
   // drop and shield in the space the gauge would otherwise occupy.
   if(!measured)c.translate(0,1.5)
   c.fillStyle='#0a1b28';c.fill(body,'evenodd')
-  if(known&&(!empty||i===3)){
+  // The drop reports a shortage flag. A full blue reservoir next to two
+  // measured gauges suggests the unit is carrying a full load of water.
+  if(i===1&&clear){
+    c.strokeStyle=ink;c.lineWidth=2.3;c.stroke(detail)
+  }else if(known&&(!empty||i===3)){
     c.save()
     c.clip(body,'evenodd')
     c.fillStyle=ink
@@ -38,8 +42,8 @@ function stamp(c,i,level,compact){
     if(clear){c.strokeStyle='#102332';c.lineWidth=1.8;c.stroke(detail)}
     c.restore()
   }
-  c.strokeStyle=!known?'#8296a5':clear?(compact?'#d8d5bc':'#fff1d1'):warning
-  c.lineWidth=known&&!clear?1.9:1.4;c.stroke(body)
+  c.strokeStyle=!known?'#8296a5':i===1&&clear?tint:clear?(compact?'#d8d5bc':'#fff1d1'):warning
+  c.lineWidth=known&&(!clear||i===1)?1.9:1.4;c.stroke(body)
   c.lineWidth=2.2;c.stroke(trim)
   if(i===0&&known){c.fillStyle='#102332';c.fillRect(-.6,7.9,5,2.1)}
   if(!known){

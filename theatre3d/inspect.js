@@ -162,12 +162,12 @@ const keys=[...stores,'readiness']
 const captions=['Fuel','Water','Ammo','Readiness']
 const shortLabels={
   'None carried':'Empty','Below issue':'Below issue','Standard issue covered':'Covered',
-  'Coverage unknown':'Unknown','Not applicable':'N/A','Water shortage':'Shortage','No shortage':'Clear'
+  'Coverage unknown':'Unknown','Not applicable':'N/A','Water shortage':'Shortage'
 }
 function addKit(el,kit,fact){
   el.classList.add('d-field')
   el.querySelector('h3').textContent='Field condition'
-  el.querySelector('footer p').textContent='The drum shows water supply status. The shield reflects reported restrictions.'
+  el.querySelector('footer p').textContent='The drop shows water status. A check means no shortage is reported, even if the unit carries none.'
   const strip=document.createElement('div')
   strip.className='d-kit'
   const icons=document.createElement('canvas')

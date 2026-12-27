@@ -61,6 +61,15 @@ with sync_playwright() as pw:
                 if(changed<3)throw Error('Missing below-issue warning at '+w)
             }
             if(w===292){
+                // A clear water status is a tick inside an open drop. Sample
+                // the space above the tick and the body of the tick itself.
+                c.clearRect(0,0,360,130)
+                drawKit(c,10+w/2,8+h/2,w,[1,1,1,1])
+                function blue(x,y){
+                    return c.getImageData(10+Math.floor(x*w/96),8+Math.floor(y*h/28),1,1).data[2]
+                }
+                if(blue(36.5,11.5)>100||blue(35.5,18.4)<150)
+                    throw Error('Water status must not look like a full gauge')
                 const empty=sample(0)
                 for(const i of [0,1,2,3]){
                     const x=Math.floor((13.5+23*i)*w/96),y=Math.floor(24*h/28)

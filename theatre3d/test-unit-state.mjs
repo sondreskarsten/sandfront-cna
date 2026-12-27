@@ -41,6 +41,8 @@ try{
     const ledger=view.field.units[unit.id]
     assert.equal(ledger.water,0)
     assert.equal(unit.water.level,'full')
+    assert.equal(unit.water.label,'No shortage')
+    assert.match(unit.water.detail,/0 carried.*shared supplies/)
     assert.equal(unit.water.value,null)
     assert.equal(unit.ammo.target,ledger.ammo)
     if(ledger.fuel===0)assert.equal(unit.fuel.level,'na')
@@ -56,9 +58,17 @@ try{
   assert.equal(current().ammo.level,'empty')
   // A depleted carried load does not mean firing is prohibited.
   assert.equal(current().readiness.level,'full')
+  // A positive load or even a shared dump at this hex is not an issue.
+  ledger.water=3
+  view.field.markers.push({hex:view.pieces[id].location.hex,water:7,truck:3})
   ledger.dry=1
   assert.equal(current().water.level,'empty')
+  assert.match(current().water.detail,/3 carried.*Delivery and issue.*dump/)
+  assert.equal(current().water.ratio,null)
   assert.equal(current().readiness.level,'low')
+  delete ledger.dry
+  assert.equal(current().water.level,'unknown')
+  ledger.dry=1
   const row=situation.pages.ground.find(r=>r.id===id)
   Object.assign(row,{alert:true,label:'No ammo / No move'})
   assert.equal(current().readiness.level,'empty')
@@ -114,6 +124,7 @@ try{
       assert.equal(p.ammo.level,'unknown')
       assert.equal(p.water.level,'unknown')
     }
+    if(p.kind==='supply-unit'&&p.side===view.to_act)assert.equal(p.water.level,'na')
   }
 }finally{land.free()}
 console.log('PASS opening issues, depleted units at D3701 after 52 orders, withheld information, handover, unchanged saves and abstract supply')
