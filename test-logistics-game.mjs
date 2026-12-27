@@ -1033,13 +1033,15 @@ test('§24.8 temporary sites use actual rested builders, pay up front and return
   c.view.workers_rested=['e'];L.completeWorks(c,null,['e'])
   assert.equal(s.siteProjects[0].left,1)
   L.completeWorks(c,null,[])
+  assert.equal(s.siteProjects[0].left,0)
+  L.completeWorks(c,null,[],true)
   assert.deepEqual(s.temporarySites,['C4020'])
   assert.equal(L.facilityHit(c,'axis','C4020'),true)
   assert.deepEqual(s.closedSites,['C4020'])
   c.stage++;c.phase='logistics';L.begin(c)
   assert.deepEqual(s.closedSites,[])
   c.phase='works';L.worksAct(c,'facility.dismantle.C4020')
-  L.completeWorks(c,null,[])
+  L.completeWorks(c,null,[]);L.completeWorks(c,null,[],true)
   assert.equal(d.stores,120);assert.equal(d.fuel,25)
   assert.deepEqual(s.temporarySites,[])
   assert.deepEqual(s.removedSites,['C4020'])
@@ -1097,7 +1099,8 @@ test('A paid workshop project stays synchronized with the native board through t
     const ledger=g.state.logistics.axis
     if(ledger.siteProjects?.[0]?.left<remaining)remaining=ledger.siteProjects[0].left
     if(ledger.temporarySites?.includes(built)){
-      assert.equal(remaining,1)
+      assert.equal(remaining,0)
+      assert.equal(JSON.parse(g.view()).clock.phase,'organisation')
       assert.equal(JSON.parse(g.view()).repair_sites.axis[built],'temporary')
       const save=g.save(),copy=Game.load(save)
       try{assert.equal(copy.save()===save,true);assert.equal(copy.view()===g.view(),true)}

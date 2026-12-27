@@ -367,29 +367,35 @@ impl<'a> Run<'a> {
         out
     }
 
-    pub fn complete_engineering(&mut self, pins: &[String]) -> Res<()> {
+    /// §24.11: the end of a stage counts it (`finish` false), and the start
+    /// of the next construction segment finishes what is done.
+    pub fn complete_engineering(&mut self, pins: &[String], finish: bool) -> Res<()> {
         self.with_works(|r, projects| {
             for i in (0..projects.len()).rev() {
                 let p = &mut projects[i];
                 let side = p.side.unwrap_or(r.side);
-                let mut lost = p.builders.iter().any(|id| r.v.piece(id).and_then(Piece::hex) != Some(&p.hex));
+                if finish && p.left > 0. {
+                    continue;
+                }
+                let mut lost = !finish && p.builders.iter().any(|id| r.v.piece(id).and_then(Piece::hex) != Some(&p.hex));
                 for h in &p.sites {
                     // Isolated logistics boards can omit the land-site callback.
-                    lost = lost || !r.host.works_allowed(h, side)?.unwrap_or(pipeline(p));
+                    lost = lost || !finish && !r.host.works_allowed(h, side)?.unwrap_or(pipeline(p));
                 }
                 if lost {
                     r.emit(format!("{} · Work lost when the site or crew became unavailable.", p.hex));
-                } else if p.builders.iter().any(|id| !r.v.workers_rested.contains(id) || pins.contains(id))
-                    || p.sites.iter().any(|h| r.v.rain(h) || r.v.sand(h))
+                } else if !finish && (p.builders.iter().any(|id| !r.v.workers_rested.contains(id) || pins.contains(id))
+                    || p.sites.iter().any(|h| r.v.rain(h) || r.v.sand(h)))
                 {
                     r.emit(format!("{} · No progress this stage. Check weather, pinning and CP spent.", p.hex));
                     continue;
-                } else {
+                } else if !finish {
                     p.left -= 1.;
                     if p.left > 0. {
                         r.emit(format!("{} · One more stage to finish the extension.", p.hex));
-                        continue;
                     }
+                    continue;
+                } else {
                     let (kind, label) = task(&p.kind).ok_or("Invalid field project")?;
                     if pipeline(p) {
                         // The incoming stage can belong to the other side.
@@ -473,7 +479,7 @@ pub fn validate_works(projects: &Vec<Project>) -> Res<()> {
     ensure(projects.len() <= 1000, "Invalid engineering record")?;
     for p in projects {
         ensure(!p.missing && p.side.is_some() && battlefield(&p.hex) && task(&p.kind).is_some() && (1..=2).contains(&p.builders.len()) && (1..=3).contains(&p.sites.len())
-            && (p.left == 1. || p.left == 2. && p.kind == "rail-build"), "Invalid field project")?;
+            && (p.left == 0. || p.left == 1. || p.left == 2. && p.kind == "rail-build"), "Invalid field project")?;
         if pipeline(p) {
             ensure(p.builders.len() == 1 && p.sites.len() == 1 && p.sites[0] == p.hex && !pipes.contains(&p.side),
                 "Invalid pipeline project")?;

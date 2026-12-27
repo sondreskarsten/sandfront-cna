@@ -129,6 +129,7 @@ impl GameState {
                 return;
             }
             if clock.phase == Phase::Organisation {
+                self.finish_construction(data, events);
                 self.settle_substitutes(data, events);
                 self.disband_selby_force(events);
                 self.drop_refits(data);

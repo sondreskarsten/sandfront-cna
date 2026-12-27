@@ -191,14 +191,23 @@ function bind(Native,map){
       if(!first){
         for(const side of sides)mod('convoys').closeStage?.(this.ctx({side,turn:a.game_turn,stage:a.stage,phase:'close',view:before}))
         mod('production').closeStage?.(this.ctx({side:'cw',turn:a.game_turn,stage:a.stage,phase:'training',view:before}))
-        if(s.works.length)mod('works').complete(this.ctx(),before,s.pins)
-        for(const side of sides)mod('logistics').completeWorks?.(this.ctx({side}),before,s.pins)
-        for(const side of sides)mod('air').completeWorks?.(this.ctx({side}),before,s.pins)
+        this.construction(before,false)
         this.flush()
       }
       s.pins=[]
     }
+    // Work that is done serves from the next construction segment (24.11).
+    if(!first&&a.phase!==c.phase&&c.phase==='organisation'){
+      this.construction(before,true)
+      this.flush()
+    }
     this.advance()
+  }
+  construction(before,finish){
+    const s=this.state
+    if(s.works.length)mod('works').complete(this.ctx(),before,s.pins,finish)
+    for(const side of sides)mod('logistics').completeWorks?.(this.ctx({side}),before,s.pins,finish)
+    for(const side of sides)mod('air').completeWorks?.(this.ctx({side}),before,s.pins,finish)
   }
   note(events){
     const list=parse(events)
