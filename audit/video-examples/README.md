@@ -233,3 +233,11 @@ Run `node tests/video-rail.mjs`. The deployed network, works and supply services
 * Ten replacement points occupy two SP. Eleven are refused, and using one direction still permits the other. The next stage restores both. Combat-unit eligibility and unloading with an intermediate pickup have separate Rust checks.
 * The Axis requires five connected hexes. Each 250 stores plus 100 fuel at a working rail hex adds 300 tons. One set carries 75 ammunition points. Three sets meet the 900-ton threshold for one troop SP. Loss of the fifth hex destroys the stock.
 * The speaker describes importing rolling stock by sea at 5:12:36. F206 A concerns when trains run. The test uses the truck convoy window of the operations stage for freight. The rules represent the equipment by consuming stores and fuel at the controlled railhead.
+
+## 5:19:07–5:21:24 and 6:29:07 · The broken CV33
+
+The combined case in `tests/video-ground.mjs` keeps the actual breakdown at C3823. At the repair window, give a copy a temporary facility in C3822 with one fuel and one store. A normal tow order brings the CV33 there with its four retained fuel. The engine refuses a same-stage repair under §22.31. Both the refused order and a reload leave the save unchanged.
+
+To exercise the hypothetical later attempt, six separate copies clear the two arrival flags and use different positions in the seed-9 die sequence. This isolates the repair without simulating intervening turns. A die of 1, 2, 3 or 4 produces one CV33 replacement point and releases the four fuel to the dump. A 5 or 6 leaves the wreck and its fuel at the site. All six attempts cost one store and one fuel. Recovery of four fuel from the vehicle explains why a successful repair leaves more in the dump than it held before the order.
+
+The restriction on destroyed tanks at 5:19:35 has a mobile workshop exception in §22.62. Commonwealth recovery squadrons can attempt selected destroyed tanks in the field. The German squadron excludes Italian and captured tanks. Scenario repair lists can also override the general list of major sites under R-099.

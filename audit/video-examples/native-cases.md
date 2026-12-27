@@ -77,3 +77,99 @@ These existing engine tests passed in the baseline Rust run. Each is a controlle
 ## Case 19
 
 [cycle.rs](../../crates/cna-game/src/cycle.rs) · `a_full_g_cycle_with_a_fight`
+
+## Case 20
+
+[fleet.rs](../../crates/cna-game/src/fleet.rs) · `a_ship_fires_once_a_stage_30_25`
+
+## Case 21
+
+[fleet.rs](../../crates/cna-game/src/fleet.rs) · `a_ship_that_fired_spends_the_next_two_stages_in_alexandria_30_25`
+
+## Case 22
+
+[fleet.rs](../../crates/cna-game/src/fleet.rs) · `a_ship_one_stage_out_owes_two_in_port_30_1x`
+
+## Case 23
+
+[fleet.rs](../../crates/cna-game/src/fleet.rs) · `a_ship_back_from_three_stages_out_may_not_sail_for_six_30_1x`
+
+## Case 24
+
+[fleet.rs](../../crates/cna-game/src/fleet.rs) · `the_fourth_stage_at_sea_in_a_row_is_refused_30_1x`
+
+## Case 25
+
+[fleet.rs](../../crates/cna-game/src/fleet.rs) · `port_time_counts_in_valletta_but_not_for_a_ship_that_fired_30_18_30_25`
+
+## Case 26
+
+[fleet.rs](../../crates/cna-game/src/fleet.rs) · `a_station_west_of_b_xx29_or_off_the_sea_is_refused_r_019`
+
+## Case 27
+
+[fleet.rs](../../crates/cna-game/src/fleet.rs) · `row_xx29_lies_about_100_sea_hexes_out_r_019`
+
+## Case 28
+
+[breakdown.rs](../../crates/cna-game/src/breakdown.rs) · `armoured_cars_and_recce_check_by_their_vehicle_class_r_125`
+
+## Case 29
+
+[breakdown.rs](../../crates/cna-game/src/breakdown.rs) · `camels_and_motorcycles_never_break_down_r_125`
+
+## Case 30
+
+[breakdown.rs](../../crates/cna-game/src/breakdown.rs) · `half_the_phase_under_a_sandstorm_shifts_the_check_21_37`
+
+## Case 31
+
+[breakdown.rs](../../crates/cna-game/src/breakdown.rs) · `a_battalion_moving_next_to_enemy_wrecks_takes_them_21_5x`
+
+## Case 32
+
+[repair.rs](../../crates/cna-game/src/repair.rs) · `a_captured_wreck_repaired_is_a_captured_equipment_point_r_152`
+
+## Case 33
+
+[repair.rs](../../crates/cna-game/src/repair.rs) · `a_field_roll_returns_its_share_and_pays_a_fuel_a_point_22_2x`
+
+## Case 34
+
+[repair.rs](../../crates/cna-game/src/repair.rs) · `armoured_cars_and_recce_trucks_repair_by_points_not_percent_22_8_r_125`
+
+## Case 35
+
+[repair.rs](../../crates/cna-game/src/repair.rs) · `the_axis_repairs_german_and_italian_trucks_on_a_roll_each_22_14`
+
+## Case 36
+
+[workshop.rs](../../crates/cna-game/src/workshop.rs) · `the_german_squadron_works_on_german_tanks_only_22_7`
+
+## Case 37
+
+[workshop.rs](../../crates/cna-game/src/workshop.rs) · `destroyed_tanks_come_back_in_the_field_on_a_one_and_are_never_junked_22_62`
+
+## Case 38
+
+[workshop.rs](../../crates/cna-game/src/workshop.rs) · `the_squadrons_start_where_the_errata_put_them_22_61_22_7`
+
+## Case 39
+
+[facility.rs](../../crates/cna-game/src/facility.rs) · `graziani_s_facilities_are_its_own_list_r_099`
+
+## Case 40
+
+[facility.rs](../../crates/cna-game/src/facility.rs) · `a_side_listing_none_has_22_31_s_facilities_r_099`
+
+## Case 41
+
+[road.rs](../../crates/cna-game/src/road.rs) · `a_unit_that_went_round_is_not_on_the_road_9_33`
+
+## Case 42
+
+[road.rs](../../crates/cna-game/src/road.rs) · `a_vehicle_goes_round_a_full_road_9_33`
+
+## Case 43
+
+[road.rs](../../crates/cna-game/src/road.rs) · `trucks_in_convoy_take_room_on_the_road_9_29`
