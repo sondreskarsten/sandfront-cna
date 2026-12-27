@@ -315,7 +315,24 @@ impl<'a> Run<'a> {
                 list.push(Offer::new(format!("tow-{i}-{to}-part"), format!("{from} → {to} · tow {} of {} {}", num(half), num(count), w.class),
                     format!("{} CP toward {target} · the rest stay · no repairs this stage", num(stop.cp)), &to, -0.5, "Towing", move |r| {
                         let mut gone = r.mine().wrecks[i].clone();
-                        r.mine().wrecks[i].count -= half;
+                        // Move only the towed share, as when trucks return from repair.
+                        // Remainders stay with the stationary wreck (21.63).
+                        let share = |n: f64| (n * half / count).floor();
+                        let stay = &mut r.mine().wrecks[i];
+                        stay.count -= half;
+                        if let Some(fuel) = stay.fuel.get_mut() {
+                            let moved = share(*fuel);
+                            *fuel -= moved;
+                            gone.fuel.set(moved);
+                        }
+                        if let Some(stock) = stay.cargo.get_mut() {
+                            let mut cargo = Stock::default();
+                            for k in KINDS {
+                                let moved = share(stock.get(k));
+                                *cargo.slot(k) = stock.paid(k, moved);
+                            }
+                            gone.cargo.set(cargo);
+                        }
                         gone.count = half;
                         gone.hex.clone_from(&stop.hex);
                         gone.towed.set(stamp);
