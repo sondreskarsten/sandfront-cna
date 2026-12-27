@@ -7,9 +7,9 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
 | Native scenario | 27 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 325 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Controlled | 326 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
 | Table or calculation | 40 | Executable arithmetic or data checks. No full order sequence for this claim. |
-| Partial | 59 | Part of the example has executable evidence. The last column identifies outstanding scope. |
+| Partial | 58 | Part of the example has executable evidence. The last column identifies outstanding scope. |
 | Open | 2 | No linked executable check yet. |
 
 Follow the file link and count top-level tests in source order, starting at one. For air-combat, 6 designates the paired Peterhead runs declared in a loop. Run the linked JavaScript file with `node` from the repository root.
@@ -427,7 +427,7 @@ Air controls in `air/probes.rs`
 | [5:50:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21036s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Commit eight Axis artillery points, CW Guards and A9s. Both AT units fire first. |
 | [5:52:42](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21162s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | CV33 has no AT rating. Assign its eight points to assault. |
 | [5:53:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21233s) | Controlled | [ground 6](../../tests/video-ground.mjs), [ground 11](../../tests/video-ground.mjs), [state 74](native-cases.md#case-74), [state 75](native-cases.md#case-75), [state 76](native-cases.md#case-76), [events 77](native-cases.md#case-77) | Limited intelligence keeps counter faces, including names. It hides TOE, morale, cohesion, enemy firing lists, sealed plots and opposite assault totals. Named fire needs prior identification. |
-| [5:54:13](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21253s) | Partial | [assault 48](native-cases.md#case-48), [assault 60](native-cases.md#case-60), [ground 20](../../tests/video-ground.mjs) | Three of eight probe and ignore engagement. Four engage. After renewed ZOC the three-point probe owes one to leave but the tested build adds two for contact. The four-point force correctly pays five. |
+| [5:54:13](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21253s) | Controlled | [assault 48](native-cases.md#case-48), [assault 60](native-cases.md#case-60), [ground 20](../../tests/video-ground.mjs) | Three of eight ignore engagement, leave for one CP and lose the waiver. Four engage and pay five. VIII shares the hex and must pay three in either case. |
 | [5:54:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21290s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Full assault chosen. |
 | [5:55:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21328s) | Controlled | [ground 6](../../tests/video-ground.mjs), [ground 19](../../tests/video-ground.mjs) | Against unarmoured 3 RHA alone an identical 65 does four nominal damage but no loss. Three of the six attacking gun points may rejoin close assault. |
 | [5:55:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21351s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Later forward gun losses. |

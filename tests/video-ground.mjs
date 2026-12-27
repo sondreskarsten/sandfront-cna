@@ -1297,6 +1297,18 @@ test('5:54:13 | three of eight CV33 probe, exactly half engages and pays to brea
     issue(x,'axis','end-segment')
     const y=reopen(t,x.save())
     issue(y,'cw',{'declare-zoc':{exerting:['C3824']}})
+    const defenders={[cw[0]]:'C3824',[cw[1]]:'C3824'}
+    const marked=probe?{...defenders,[tank]:'C3823'}:{}
+    assert.deepEqual(JSON.parse(y.save()).probe_exit??{},marked)
+    assert.deepEqual([tank,viii].map(id=>view(y).pieces[id].contact),[!probe,true])
+    // VIII shared C3823 without joining. In its own copy it pays two
+    // to leave contact on either branch, with no effect on the tank.
+    const side=reopen(t,y.save())
+    issue(side,'axis',{detach:{piece:viii}})
+    const bystander=issue(side,'axis',{move:{pieces:[viii],path:['C3822']}})
+    assert.deepEqual(bystander.find(e=>e['contact-broken'])['contact-broken'],{piece:viii,cost:2})
+    assert.equal(view(side).pieces[viii].cp_spent,probe?8:11)
+    assert.deepEqual(JSON.parse(side.save()).probe_exit??{},marked)
     issue(y,'axis',{detach:{piece:tank}})
     assert.equal(view(y).pieces[tank].cp_spent,probe?5:8)
     const z=reopen(t,y.save())
@@ -1305,11 +1317,13 @@ test('5:54:13 | three of eight CV33 probe, exactly half engages and pays to brea
     const out=issue(z,'axis',{move:{pieces:[tank],path:route.path}})
     assert.deepEqual(out.find(e=>e.moved).moved,{cost:1,from:'C3823',pieces:[tank],to:'C3822'})
     const breaks=out.map(e=>e['contact-broken']).filter(Boolean)
+    assert.deepEqual(JSON.parse(z.save()).probe_exit??{},probe?defenders:{})
     costs.push([points,route.break_off_cp,route.cp,breaks,view(z).pieces[tank].cp_spent])
     roundTrip(z)
   }
   // A probe waives breaking contact on the next move (§15.93).
-  assert.deepEqual(costs,[[3,0,1,[],6],[4,4,5,[{piece:tank,cost:4}],13]])
+  // No break-off is serialized as an absent optional field in reach.rs.
+  assert.deepEqual(costs,[[3,undefined,1,[],6],[4,4,5,[{piece:tank,cost:4}],13]])
 })
 
 test('6:21:30 | 65/17 and 75/27 both absorb two when committed, either regimental HQ can lose its gun',t=>{
