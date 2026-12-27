@@ -244,17 +244,21 @@ impl Game {
         self.state.to_json()
     }
 
-    /// What the UI draws (`cna_game::view::view_for`), seen by the side
-    /// to act with open information: hot-seat players share a screen, so
-    /// only the sealed answers and the owner's secrets (3.61) of the side
-    /// not to act are hidden, and no ids are aliased.
+    /// The hot-seat view keeps sealed answers and owner secrets (§3.61)
+    /// private. A support decision can belong to the other player while
+    /// the underlying land turn stays put.
     pub fn view(&self) -> Result<Value> {
         let _indexed=self.state.index_hexes();
+        let support = if self.state.combined {
+            self.state.command()?.queue.first().map(|window| window.side)
+        } else {
+            None
+        };
         let mut result=view_for(
             &self.state,
             self.data,
             &Aliases::new([0; 32]),
-            self.state.to_act(),
+            support.or_else(|| self.state.to_act()),
             true,
         )?;
         if self.state.combined {
