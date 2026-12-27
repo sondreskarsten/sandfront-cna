@@ -523,3 +523,130 @@ test('3:35:25–3:37:21 | San Giorgio lowers Tobruk from five to two until three
     assert.equal(c.changes.filter(e=>e.kind==='wreck'&&e.piece===id).length,Number(stage===3))
   }
 })
+
+test('1:37:27–1:37:41 | the unlimited city source still needs an actual truck delivery',()=>{
+  const source='E1730',dest='E1729'
+  const c=context({i:foot(dest,{nation:'cw',side:'cw',toe:6})},'cw')
+  c.phase='convoy'
+  const cairo=map.places.find(p=>p.id==='cairo').hexes
+  const alex=map.places.filter(p=>p.id.startsWith('alexandria-')).map(p=>p.hex)
+  assert.deepEqual([cairo.length,alex.length],[5,2])
+  for(const h of [...cairo,...alex]){
+    for(const k of ['ammo','fuel','stores','water'])assert.equal(L.available(c,h,k),Infinity)
+  }
+  L.deposit(c,source,{trucks:{medium:2}})
+  L.begin(c)
+  const truck=c.logistics.cw.trucks[0]
+  assert.equal(L.available(c,dest,'stores'),0)
+  assert.deepEqual(L.route(c,source,dest).path,['E1830','E1829',dest])
+  order(L,c,'run-'+truck.id+'-'+dest+'-stores')
+  assert.deepEqual([truck.hex,truck.cp,truck.drive,truck.fuel],[dest,5.5,1.5,10])
+  assert.equal(L.available(c,dest,'stores'),24)
+  assert.equal(L.available(c,source,'stores'),Infinity)
+})
+
+const P=globalThis.SandProduction
+function pool(side,turn,die=2){
+  const c=context({},side,turn)
+  c.phase='production'
+  c.roll=()=>die
+  c.view.replacement_room={}
+  c.production=P.create(c)
+  c.production[side].stocks=[]
+  c.convoys=C.create(c)
+  return c
+}
+const offered=(c,id)=>P.options(c).some(o=>o.id===id)
+
+test('1:38:05, 1:41:08, 3:33:50 | CW equipment and automatic draws take four turns, with three arrival stages',()=>{
+  // Same planning turn as the Axis example. All five controlled dice read 2.
+  const c=pool('cw',5)
+  const a=c.production.cw
+  P.begin(c)
+  assert.deepEqual(a.roll,{draws:[2,12,0],infantry:15,due:9})
+  order(P,c,'trucks')
+  order(P,c,'buy-cw0-2')
+  P.finish(c)
+  assert.ok(a.incoming.every(r=>r.due===9&&!r.lane))
+  const total=rows=>rows.reduce((sum,r)=>sum+r.n,0)
+  assert.deepEqual([1,2,3].map(k=>total(a.incoming.filter(r=>r.stage===k))),[11,10,10])
+  assert.equal(total(a.incoming.filter(r=>r.hex==='E3613')),3)
+  assert.equal(total(a.incoming.filter(r=>r.hex==='E1730')),28)
+  c.phase='arrivals'
+  for(const [turn,stage,n] of [[8,3,0],[9,1,11],[9,2,21],[9,3,31]]){
+    Object.assign(c,{turn,stage})
+    P.arrivals(c)
+    P.arrivals(c)
+    const trucks=c.logistics.cw.trucks.reduce((sum,t)=>sum+t.count,0)
+    assert.equal(total(a.stocks)+trucks,n)
+    assert.equal(total(a.incoming),31-n)
+  }
+  assert.deepEqual(a.stocks.map(x=>[x.id,x.n,x.ready]),[
+    ['cw0',1,31],['cwInf',5,28],['cw0',1,32],['cwInf',5,29],['cwInf',5,30]
+  ])
+})
+
+test('3:10:21–3:11:15 | national equipment limits apply on the planning turn before the voyage',()=>{
+  const table=JSON.parse(readFileSync(new URL('../vendor/cna/data/tables/axis-replacement-pool.json',import.meta.url)))
+  const first=r=>r.periods[0].from_turn
+  assert.deepEqual(table.trucks.rows.map(x=>[x.item,x.total,x.tonnage,first(x),x.periods[0].max]),[
+    ['light',835,45,4,4],['medium',2890,80,6,20],['heavy',525,150,5,3]
+  ])
+  assert.equal(Math.min(...table.german.rows.map(first)),38)
+  assert.equal(Math.min(...table.italian.rows.map(first)),2)
+  const c=pool('axis',1)
+  for(const turn of [1,2,4,5,37,38]){
+    c.turn=turn
+    P.begin(c)
+    assert.equal(offered(c,'buy-it2-1'),turn>=2)
+    assert.equal(offered(c,'buy-it0-1'),turn>=5)
+    assert.equal(offered(c,'buy-de0-1'),turn>=38)
+    if(turn===38){
+      assert.throws(()=>P.act(c,'buy-de0-13'))
+      order(P,c,'buy-de0-12')
+      assert.ok(!offered(c,'buy-de0-1'))
+      assert.deepEqual(c.production.axis.incoming,[{id:'de0',n:12,due:40,lane:2,stage:1}])
+      assert.equal(P.product('de0').tons*12,360)
+    }
+    P.finish(c)
+  }
+})
+
+test('3:11:22–3:11:47 | CW monthly heavy AA quota, zero infantry and minimum truck draws',()=>{
+  const c=pool('cw',11,1)
+  P.begin(c)
+  assert.deepEqual(c.production.cw.roll,{draws:[0,10,0],infantry:0,due:15})
+  order(P,c,'buy-cw2-1')
+  P.finish(c)
+  for(const turn of [12,13,14,15]){
+    c.turn=turn
+    P.begin(c)
+    assert.equal(offered(c,'buy-cw2-1'),turn===15)
+    if(turn===15)order(P,c,'buy-cw2-1')
+    else assert.throws(()=>P.act(c,'buy-cw2-1'))
+    P.finish(c)
+  }
+  const due=c.production.cw.incoming.filter(o=>o.id==='cw2').map(o=>o.due)
+  assert.deepEqual(due,[15,19])
+})
+
+test('6:24:43–6:25:07 | eleven escaped CW points return once, four turns later and still needing training',()=>{
+  // Continue the 11 who rejoined at C3020 in video-prisoners with a
+  // controlled first arrival checkpoint at GT5 stage 2.
+  const c=pool('cw',5)
+  c.phase='arrivals'
+  c.view.escaped={cw:11}
+  const a=c.production.cw
+  for(const [turn,stage] of [[5,2],[5,3],[9,1]]){
+    Object.assign(c,{turn,stage})
+    P.arrivals(c)
+    assert.deepEqual(a.returning,[{id:'cwInf',n:11,due:9,stage:2}])
+    assert.deepEqual(a.stocks,[])
+  }
+  for(const stage of [2,3]){
+    c.stage=stage
+    P.arrivals(c)
+    assert.deepEqual(a.returning,[])
+    assert.deepEqual(a.stocks.map(r=>[r.id,r.n,r.hex,r.ready]),[['cwInf',11,'E1730',29]])
+  }
+})

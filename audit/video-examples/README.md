@@ -63,7 +63,10 @@ Run `node tests/video-supply.mjs`. These are isolated native support-module repl
 
 | Cue | Source interpretation and tested effect |
 | --- | --- |
-| 1:37:27–1:41:25 | The example books Axis pool points on turn 5 for turn 7, allocates shipping in turn 6 and intercepts that shipping in turn 7. §20.63 and §56 support those lead times. For the Commonwealth, September 1979 erratum §20.72 resolves the conflict with §20.21 in favor of **one month, four turns**, using the planning month's table. A first-of-month gate and the exact phase ordering are separate questions. |
+| 1:37:27–1:37:41 | The five Cairo and two Alexandria hexes all provide unlimited basic supplies. Outside the source at E1729 the isolated battalion starts with zero stores. Two medium trucks from E1730 deliver 24 at 5.5 CP each, including 1.5 for driving. Onboard fuel falls from 12 to 10. |
+| 1:38:05, 1:41:08, 3:33:50 | September 1979 erratum §20.72 and ruling F128 A give the Commonwealth **four turns**. On GT5, five dice set to two produce 15 infantry and 2 light, 12 medium and no heavy trucks. Order two armoured recce points and route three medium trucks to Alexandria. Nothing arrives at GT8/3. GT9 brings 11, 10 and 10 points over its stages. The Axis order on GT5 uses GT6 shipping for GT7 arrival. |
+| 1:41:08 | The production module assigns the CW points to stages automatically. F156 A allows the owner to choose types within the even totals. A manual split is unverified. F129 A places combined planning in the arrival phase. The campaign opening queues production before convoy orders. |
+| 3:10:21–3:11:47 | The Italian pool opens by item. Light AA starts GT2 and infantry GT5. German infantry first books at GT38. Twelve points cost 360 tons and are due GT40. Commonwealth heavy AA allows one during GT11–14 and another at GT15. The lowest GT11 dice give zero infantry and ten medium trucks. |
 | 1:41:59, 1:57:59 | §56.24 charges space for planned pool replacements. Listed reinforcements and scheduled replacements are exempt. The unqualified instruction to count every arrival would overcharge the convoy. |
 | 1:44:08–1:56:16 | Level B in September 1940. The chosen die of 2 gives 7,000 + 1,500 × 2 = **10,000 tons**. Applying the same die to both the opening plan and the following plan isolates the difference between this week's sailing and next week's sealed plan. |
 | 1:56:23–1:58:37 | Six printed lanes, only 2, 3 and 6 available to the opening force. Submit a forward shipment and a rear shipment. In the first arrival, check Tobruk capacity used against four tons per ammunition point, one eighth per fuel point and one ton per stores point. The ledger keeps twenty-fourths of a ton. The dispatch choices are controlled inputs. |
@@ -176,7 +179,7 @@ Run `node tests/video-prisoners.mjs`. The speaker gives rules and no named camp,
 
 * One guard costs one infantry TOE. It can hold 40 standing prisoners. The §28.17 correction E-029 permits five moving prisoners per guard. A march with six fails, five pass. A destination of 41 fails and exactly 40 succeeds.
 * Prisoner CPA is 8. The E2020–E2024 path costs 7. Adding E2025 gives 9 and fails. A remaining unguarded point escapes. In a separate position 40 unguarded prisoners rejoin an adjacent friendly unit immediately.
-* Declining reserve release opens the convoy phase. Two controlled groups of 40 and 19 in the desert lose four and two respectively. Another eleven reach C3020 without loss. The test stops at rejoining. Delayed replacement processing is separate.
+* Declining reserve release opens the convoy phase. Two controlled groups of 40 and 19 in the desert lose four and two respectively. Another eleven reach C3020 without loss. A separate production control in `tests/video-supply.mjs` registers the eleven at GT5/2. They enter training at E1730 exactly once at GT9/2 and are due ready at GT10/2.
 
 ## 6:26:56–6:34:56 · Patrol after the illustrated withdrawal
 

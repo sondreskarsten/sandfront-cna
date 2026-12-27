@@ -7,10 +7,10 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
 | Native scenario | 19 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 163 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Controlled | 170 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
 | Table or calculation | 39 | Executable arithmetic or data checks. No full order sequence for this claim. |
-| Partial | 121 | Part of the example has executable evidence. The last column identifies outstanding scope. |
-| Open | 111 | No linked executable check yet. |
+| Partial | 120 | Part of the example has executable evidence. The last column identifies outstanding scope. |
+| Open | 105 | No linked executable check yet. |
 
 Follow the file link and count top-level tests in source order, starting at one. For air-combat, 6 designates the paired Peterhead runs declared in a loop. Run the linked file with `node` from the repository root.
 
@@ -35,10 +35,10 @@ Follow the file link and count top-level tests in source order, starting at one.
 | [0:37:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2241s) | Controlled | [initiative 1](../../tests/video-initiative.mjs) | First player depends on the holder’s choice. |
 | [0:38:27](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2307s) | Controlled | [initiative 1](../../tests/video-initiative.mjs) | Visible 6 vs 1 gives CW initiative. Axis +1 and +3 compared in a different controlled setup. |
 | [0:38:55](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2335s) | Table or calculation | [ground 1](../../tests/video-ground.mjs) | Foot versus motorized terrain costs. |
-| [0:39:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2348s) | Open | — | 39:10 shows 22 Gds at C3821 and 2/3 LAA (9 Aus) at C3822. Underlying cavalry, route and cost unresolved. |
-| [0:39:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2376s) | Open | — | Four gun entries mentioned. Fire allocation and outcomes need a clearer log. |
+| [0:39:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2348s) | Controlled | [brevity 1](../../tests/video-brevity.mjs) | The 39:22 log shows three CW moves. Tracks, unfinished road and clear terrain each give two CP per moving unit. Intermediate steps and available strength are controlled. |
+| [0:39:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2376s) | Partial | [brevity 2](../../tests/video-brevity.mjs) | The four readings at 39:45 have multiple possible barrage results. Fire assignments and actual damage remain unidentified. |
 | [0:40:11](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2411s) | Open | — | Unspecified Brevity morale treatment. |
-| [0:40:26](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2426s) | Partial | [initiative 1](../../tests/video-initiative.mjs) | Save and resume work on controlled states. Original training save unavailable. |
+| [0:40:26](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2426s) | Partial | [initiative 1](../../tests/video-initiative.mjs), [brevity 1](../../tests/video-brevity.mjs) | Controlled initiative and movement reloads pass. Original training save unavailable. |
 | [0:41:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2511s) | Partial | [initiative 3](../../tests/video-initiative.mjs), [air 2](../../tests/video-air.mjs) | Rain on B–D affects tactical flights. Vehicle effects remain separate. |
 | [0:55:46](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=3346s) | Native scenario | [opening 3](../../tests/video-opening.mjs) | Deployed 1st Libyan Infantry Division. |
 | [0:57:04](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=3424s) | Native scenario | [opening 3](../../tests/video-opening.mjs) | Both Libyan HQs, 3 RHA, 11 Hussars and 1 KRRC opening locations and identities. |
@@ -75,11 +75,11 @@ Follow the file link and count top-level tests in source order, starting at one.
 | [1:30:25](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5425s) | Partial | [supply 4](../../tests/video-supply.mjs) | Convoy search follows route assignment. Exact strategic phase labels remain. |
 | [1:32:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5530s) | Partial | [supply 13](../../tests/video-supply.mjs) | Truck relay tested. End-to-end supply through a port, dump and unit remains. |
 | [1:36:03](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5763s) | Partial | [fleet 2](../../tests/video-fleet.mjs), [supply 3](../../tests/video-supply.mjs) | Physical CW vessel and Axis convoy controls. No direct fleet abstraction comparison. |
-| [1:37:27](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5847s) | Open | — | Cairo supply source, exceptions and onward haulage. |
-| [1:37:41](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5861s) | Partial | [supply 14](../../tests/video-supply.mjs) | Axis two-turn order horizon verified. Commonwealth two-month horizon remains. |
+| [1:37:27](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5847s) | Controlled | [supply 18](../../tests/video-supply.mjs) | All five Cairo and both Alexandria hexes have unlimited basic stocks. Two medium trucks carry 24 stores from Cairo to E1729. |
+| [1:37:41](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5861s) | Controlled | [supply 14](../../tests/video-supply.mjs), [supply 19](../../tests/video-supply.mjs) | An Axis booking on GT5 is due GT7. A CW booking is due GT9 under the one-month correction. |
 | [1:39:22](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5962s) | Partial | [supply 14](../../tests/video-supply.mjs) | Arrivals after scheduling. Full placement order across each stage remains. |
 | [1:39:54](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5994s) | Controlled | [supply 14](../../tests/video-supply.mjs) | Buy five on turn 5, reserve for turn 7 stage 1, ship on 6, then train. |
-| [1:41:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6068s) | Open | — | Monthly production split and lead time. §20.72 correction gives one month. |
+| [1:41:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6068s) | Partial | [supply 19](../../tests/video-supply.mjs), [opening 1](../../tests/video-opening.mjs) | CW 31 points split 11, 10 and 10 after four turns. The native opening schedules production before convoy orders. Owner choice of stage allocations is unverified. |
 | [1:41:59](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6119s) | Open | — | Calendar formation arrival independent of convoy lift. |
 | [1:42:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6135s) | Partial | [supply 15](../../tests/video-supply.mjs) | Two port limits charged. Stage resets need comparison. |
 | [1:43:37](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6217s) | Partial | [supply 3](../../tests/video-supply.mjs), [supply 14](../../tests/video-supply.mjs) | Shipment records include lane, stage, cargo and weight. Log display unverified. |
@@ -176,8 +176,8 @@ Follow the file link and count top-level tests in source order, starting at one.
 | [3:07:33](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11253s) | Open | — | One defensive column shift in applicable minefield combat. |
 | [3:07:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11270s) | Partial | [training 1](../../tests/video-training.mjs) | Training stages checked. Combined ordering remains. |
 | [3:08:30](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11310s) | Open | — | Reinforcement dates, exempt arrivals and movement restrictions. |
-| [3:10:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11421s) | Partial | [supply 14](../../tests/video-supply.mjs) | Italian shipping tested. National pool limits and German entry remain. |
-| [3:11:22](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11482s) | Open | — | Commonwealth monthly caps and production dice. |
+| [3:10:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11421s) | Controlled | [supply 14](../../tests/video-supply.mjs), [supply 20](../../tests/video-supply.mjs) | German infantry orders open on GT38 for GT40, Italian light AA on GT2 and infantry on GT5. Truck totals and tonnage checked. |
+| [3:11:22](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11482s) | Controlled | [supply 19](../../tests/video-supply.mjs), [supply 21](../../tests/video-supply.mjs) | CW heavy AA cap resets monthly. Minimum infantry can be zero while trucks still arrive. |
 | [3:12:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11540s) | Controlled | [supply 14](../../tests/video-supply.mjs), [training 1](../../tests/video-training.mjs) | Replacement training and morale development use separate clocks. |
 | [3:13:31](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11611s) | Controlled | [training 1](../../tests/video-training.mjs) | The 6th Australian Division begins at −3 and can reach +1. |
 | [3:14:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11685s) | Partial | [training 1](../../tests/video-training.mjs) | Instructor eligibility checked. Site and replacement rules separate. |
@@ -204,7 +204,7 @@ Follow the file link and count top-level tests in source order, starting at one.
 | [3:28:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12500s) | Partial | [supply 16](../../tests/video-supply.mjs) | Axis loading and movement. Attack immunity remains. |
 | [3:29:16](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12556s) | Controlled | [supply 16](../../tests/video-supply.mjs) | F110 A restricts coastal shipping to truck convoy phase. |
 | [3:33:32](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12812s) | Controlled | [supply 14](../../tests/video-supply.mjs) | Axis two-turn production lead and port unloading. |
-| [3:33:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12830s) | Open | — | §20.72 corrects the repeated two months to one month. |
+| [3:33:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12830s) | Controlled | [supply 19](../../tests/video-supply.mjs), [supply 21](../../tests/video-supply.mjs) | The four-turn lead follows §20.72. Weekly orders and monthly limits coexist. |
 | [3:34:02](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12842s) | Controlled | [fleet 2](../../tests/video-fleet.mjs) | Commonwealth fleet assignment and repair. |
 | [3:35:25](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12925s) | Partial | [supply 17](../../tests/video-supply.mjs) | San Giorgio at Tobruk as blockship. Movement denial remains. |
 | [3:36:56](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13016s) | Controlled | [supply 17](../../tests/video-supply.mjs) | Effective port capacity 5 to 2, restored across three paid stages. |
@@ -464,7 +464,7 @@ Follow the file link and count top-level tests in source order, starting at one.
 | [6:24:01](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23041s) | Partial | [prisoners 2](../../tests/video-prisoners.mjs) | Exactly 40 allowed and 41 rejected. Camp marker and departure remain. |
 | [6:24:17](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23057s) | Controlled | [prisoners 1](../../tests/video-prisoners.mjs) | One KRRC TOE creates a single guard with CPA 10. |
 | [6:24:26](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23066s) | Partial | [prisoners 1](../../tests/video-prisoners.mjs) | One guard holds 40 or marches five under E-029. Its combat ratings remain. |
-| [6:24:43](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23083s) | Partial | [prisoners 1](../../tests/video-prisoners.mjs), [prisoners 3](../../tests/video-prisoners.mjs) | Guard shortage and rejoining verified. Monthly replacement delay remains. |
+| [6:24:43](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23083s) | Controlled | [prisoners 1](../../tests/video-prisoners.mjs), [prisoners 3](../../tests/video-prisoners.mjs), [supply 22](../../tests/video-supply.mjs) | Eleven CW escapees rejoin, then a controlled intake returns all eleven to training in the same stage four turns later. |
 | [6:25:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23100s) | Controlled | [prisoners 3](../../tests/video-prisoners.mjs) | Dry 40 lose four, dry 19 lose two, eleven rejoin without losses. |
 | [6:25:17](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23117s) | Open | — | §28.24 conduct restriction. Intent cannot be inferred from ordinary guard orders. |
 | [6:26:56](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23216s) | Open | — | Repeat movement after qualifying reserve release. |
