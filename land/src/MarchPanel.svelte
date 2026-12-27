@@ -34,17 +34,23 @@
 {#snippet escort(hex: HexId, points: number)}
   {@const plan = fresh ? null : escortPlan(view, hex, points)}
   {#if plan}
-    <div class="escort" data-testid="escort-plan" aria-live="polite">
-      <strong>{plan.needed} guard{plan.needed === 1 ? "" : "s"} needed · {plan.available} here</strong>
-      {#if plan.available < plan.needed}
-        <p>Detail {plan.needed - plan.available} more at {hex} or send fewer prisoners.</p>
-      {:else if plan.exposed}
-        <p class="risk">{plan.exposed} left unguarded at {hex}. Leave a guard at camp. Never abandon prisoners without water (§28.24).</p>
-      {:else if plan.remaining}
-        <p>{plan.remaining} stay under guard at {hex}.</p>
+    <div class="escort" data-testid="escort-plan" aria-live="polite" aria-atomic="true">
+      {#if plan.atCamp === null}
+        <p class="risk">March needs {plan.needed} guard{plan.needed === 1 ? "" : "s"}. Only {plan.available} here.</p>
+        <p>Detail {plan.needed - plan.available} more at {hex}{#if plan.available} or send fewer prisoners{/if}. All {points + plan.remaining} remain until then.</p>
+      {:else}
+        <div class="division">
+          <strong data-testid="escort-march">{points} marching · {plan.needed} guard{plan.needed === 1 ? "" : "s"}</strong>
+          <strong data-testid="escort-camp">{plan.remaining} remaining · {plan.atCamp} guard{plan.atCamp === 1 ? "" : "s"}</strong>
+        </div>
+        {#if plan.exposed}
+          <p class="risk">{plan.exposed} left unguarded at {hex}. Detail 1 more guard{#if plan.available > 1} or march at most {(plan.available - 1) * 5}{/if}. Keep water available (§28.24).</p>
+        {:else if plan.remaining}
+          <p>{plan.remaining} stay under guard at {hex}.</p>
+        {/if}
       {/if}
       {#if view.combined}
-        <p>Stores here · {plan.campStores} per stage for prisoners, {plan.guardStores} per turn for guards.</p>
+        <p>Stores before the march · {plan.campStores} per stage for prisoners, {plan.guardStores} per turn for guards.</p>
       {/if}
     </div>
   {/if}
@@ -63,10 +69,18 @@
     {:else}
       <ul>
         {#each groups as g (g.hex)}
+          {@const points = counts[g.hex] ?? g.points}
+          {@const valid = Number.isInteger(points) && points >= 1 && points <= g.points}
           <li>
-            <label>{g.hex}: <input type="number" min="1" max={g.points} value={counts[g.hex] ?? g.points} oninput={(e) => (counts[g.hex] = Number((e.target as HTMLInputElement).value))} aria-label="Points to march from {g.hex}" /> of {g.points}</label>
-            <button type="button" data-testid="march-arm" onclick={() => onarm({ from: g.hex, points: counts[g.hex] ?? g.points, path: [] })}>{fresh ? "Place…" : "March…"}</button>
-            {@render escort(g.hex, counts[g.hex] ?? g.points)}
+            <div class="controls">
+              <label>{g.hex} <input type="number" min="1" max={g.points} value={points} oninput={(e) => (counts[g.hex] = Number((e.target as HTMLInputElement).value))} aria-label="Points to march from {g.hex}" /> of {g.points}</label>
+              <button type="button" data-testid="march-arm" disabled={!valid || (!fresh && escortPlan(view, g.hex, points)?.atCamp === null)} onclick={() => onarm({ from: g.hex, points, path: [] })}>{fresh ? "Place…" : "March…"}</button>
+            </div>
+            {#if valid}
+              {@render escort(g.hex, points)}
+            {:else}
+              <p class="risk" role="status">Choose a whole number from 1 to {g.points}.</p>
+            {/if}
           </li>
         {/each}
       </ul>
@@ -80,7 +94,21 @@
     margin: 0.4rem 0;
     padding-left: 0.5rem;
   }
-  .risk { font-weight: 600; }
+  .division {
+    display: grid;
+    gap: 2px;
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 4px;
+  }
+  .division strong:first-child { color: #493462; }
+  .risk { color: #832f16; font-weight: 600; }
+  .controls, label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .controls { justify-content: space-between; }
   .panel {
     font: 14px/1.35 system-ui, sans-serif;
     color: #1b1b1b;
@@ -99,6 +127,7 @@
   }
   button {
     font: inherit;
+    min-height: 44px;
     padding: 0.2rem 0.5rem;
     background: #1f2a33;
     color: #f2efe6;
@@ -117,5 +146,8 @@
   }
   input {
     width: 3.5rem;
+    min-height: 44px;
+    box-sizing: border-box;
+    font: inherit;
   }
 </style>

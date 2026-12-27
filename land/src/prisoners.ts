@@ -31,9 +31,13 @@ export function escortPlan(view: View, hex: HexId, points: number) {
   const available = view.guards?.[view.to_act]?.[hex] ?? 0;
   const needed = Math.ceil(points / 5);
   const remaining = held - points;
+  // Only the marching group costs a guard for every started five.
+  // Stationary prisoners at the origin need one guard (28.23).
+  // If the column cannot depart, there is no hypothetical camp balance.
+  const atCamp = needed > available ? null : available - needed;
   return {
-    available, needed, remaining,
-    exposed: available === needed ? remaining : 0,
+    available, needed, remaining, atCamp,
+    exposed: atCamp === 0 ? remaining : 0,
     campStores: Math.ceil(held / 5), guardStores: available * 2,
   };
 }

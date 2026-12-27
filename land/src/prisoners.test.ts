@@ -32,7 +32,7 @@ describe("prisoners that may march", () => {
   it("prices started groups of five and warns about leaving the rest (28.17, 28.24)", () => {
     const camp = { ...view, guards: { axis: { C4021: 2 }, cw: { C4021: 4 } } };
     expect(escortPlan(camp, "C4021", 10)).toEqual({
-      available: 2, needed: 2, remaining: 2, exposed: 2, campStores: 3, guardStores: 4,
+      available: 2, needed: 2, remaining: 2, atCamp: 0, exposed: 2, campStores: 3, guardStores: 4,
     });
     expect(escortPlan(camp, "C4021", 5)?.exposed).toBe(0);
     expect(escortPlan(camp, "C4021", 11)?.needed).toBe(3);
@@ -41,6 +41,20 @@ describe("prisoners that may march", () => {
     expect(uncoveredAfterRelease(camp, "C4021", 2)).toBe(12);
     expect(uncoveredAfterRelease({ ...camp, marched: ["C4021"] }, "C4021", 1)).toBe(7);
     expect(uncoveredAfterRelease({ ...camp, to_act: "cw" }, "C4021", 4)).toBe(3);
+  });
+  it("never counts the same guard at camp and on the march", () => {
+    const camp = { ...view, guards: { axis: { C4021: 3 }, cw: { C4021: 1 } } };
+    for (const [points, needed, atCamp, exposed] of [
+      [12, 3, 0, 0], [11, 3, 0, 1], [10, 2, 1, 0], [6, 2, 1, 0], [5, 1, 2, 0], [1, 1, 2, 0],
+    ]) {
+      const plan = escortPlan(camp, "C4021", points)!;
+      expect(plan).toMatchObject({ needed, atCamp, remaining: 12 - points, exposed });
+      expect(plan.needed + plan.atCamp!).toBe(plan.available);
+    }
+    const cw = { ...camp, to_act: "cw" as const };
+    expect(escortPlan(cw, "C4021", 2)).toMatchObject({ needed: 1, atCamp: 0, exposed: 1 });
+    expect(escortPlan(cw, "C4021", 4)).toBeNull();
+    expect(escortPlan(view, "C4021", 5)).toMatchObject({ needed: 1, atCamp: null, exposed: 0 });
   });
   it("are the side to act's, in its truck convoy phase, not yet marched in (28.13)", () => {
     expect(marchable(view)).toEqual([{ hex: "C4021", points: 12 }]);
