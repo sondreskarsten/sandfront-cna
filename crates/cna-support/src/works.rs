@@ -65,27 +65,32 @@ impl<'a> Run<'a> {
         }
         out
     }
-    pub fn complete_works(&mut self, side: Option<Side>, pins: &[String]) -> Res<()> {
+    /// §24.11: the end of a stage counts it (`finish` false), and the start
+    /// of the next construction segment finishes what is done.
+    pub fn complete_works(&mut self, side: Option<Side>, pins: &[String], finish: bool) -> Res<()> {
         let v = self.v;
         for side in side.map_or(vec![Side::Axis, Side::Cw], |s| vec![s]) {
             for p in self.ledger.army(side).site_projects.list().to_vec() {
                 let h = p.hex.as_str();
-                let lost = v.piece(&p.builder).and_then(Piece::hex) != Some(h)
-                    || p.kind == "build" && self.host.works_allowed(h, side)? == Some(false);
-                if !lost && (!v.workers_rested.contains(&p.builder) || pins.contains(&p.builder)) {
+                if finish && p.left != 0. {
+                    continue;
+                }
+                let lost = !finish && (v.piece(&p.builder).and_then(Piece::hex) != Some(h)
+                    || p.kind == "build" && self.host.works_allowed(h, side)? == Some(false));
+                if !finish && !lost && (!v.workers_rested.contains(&p.builder) || pins.contains(&p.builder)) {
                     self.emit(format!("{h} · workshop crew could not progress this stage."));
                     continue;
                 }
                 let s = self.ledger.army_mut(side);
                 let projects = s.site_projects.get_mut().unwrap();
-                if !lost {
+                if !finish && !lost {
                     let q = projects.iter_mut().find(|q| q.hex == h).unwrap();
                     q.left -= 1.;
                     let left = q.left;
                     if left != 0. {
                         self.emit(format!("{h} · workshop project · {} stage{} left.", num(left), crate::run::plural(left)));
-                        continue;
                     }
+                    continue;
                 }
                 projects.retain(|q| q.hex != h);
                 if !lost || p.kind == "dismantle" {

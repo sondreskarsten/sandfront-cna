@@ -339,8 +339,10 @@ impl<'a> Run<'a> {
         Ok(out)
     }
 
-    /// `before` is the board of the stage that has ended.
-    pub fn complete_air_works(&mut self, air: &mut Air, before: &'a View, pins: &[String]) -> Res<()> {
+    /// §24.11: the end of a stage counts it (`finish` false), and the start
+    /// of the next construction segment finishes what is done. `before` is
+    /// the board of the stage that has ended.
+    pub fn complete_air_works(&mut self, air: &mut Air, before: &'a View, pins: &[String], finish: bool) -> Res<()> {
         let (side, clock) = (self.side, self.clock());
         let counted = air.counted();
         let crews: Vec<(String, String)> = air.wing(side).squadrons.iter().filter(|q| q.qty != 0. || counted)
@@ -349,32 +351,32 @@ impl<'a> Run<'a> {
         let Some(Some(jobs)) = a.construction.get_mut().map(Option::take) else { return Ok(()) };
         let mut left = vec![];
         for mut job in jobs {
-            if job.checked >= clock {
+            if finish && job.left != 0. || !finish && job.checked >= clock {
                 left.push(job);
                 continue;
             }
-            job.checked = clock;
             let p = plan(&job.kind)?;
             let (h, id) = (job.hex.clone(), job.builder.clone());
-            let here = if job.crew {
+            let here = finish || if job.crew {
                 crews.iter().any(|c| c.0 == id && c.1 == h)
             } else {
                 self.v.piece(&id).and_then(Piece::hex) == Some(&h)
             };
-            if !here || self.host.works_allowed(&h, side)? == Some(false) {
+            if !here || !finish && self.host.works_allowed(&h, side)? == Some(false) {
                 if let Some(b) = a.facility_mut(&h, p.water) {
                     b.upgrading.clear();
                 }
                 self.emit(format!("{h} · {} abandoned, builder unavailable", p.name));
                 continue;
             }
-            if pins.contains(&id) || self.seen(before, |r| r.storm(&h)) || !job.crew && !self.v.workers_rested.contains(&id) {
+            if !finish && (pins.contains(&id) || self.seen(before, |r| r.storm(&h)) || !job.crew && !self.v.workers_rested.contains(&id)) {
                 self.emit(format!("{h} · {} delayed this stage", p.name));
                 left.push(job);
                 continue;
             }
-            job.left -= 1.;
-            if job.left != 0. {
+            if !finish {
+                job.checked = clock;
+                job.left -= 1.;
                 left.push(job);
                 continue;
             }

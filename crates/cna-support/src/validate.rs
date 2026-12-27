@@ -67,7 +67,7 @@ fn army(s: &Army) -> Res<()> {
     }
     let projects = s.site_projects.list();
     ensure(projects.iter().all(|p| !p.missing && on_map(&p.hex) && s.units.contains_key(&p.builder)
-        && ["build", "rebuild", "dismantle"].contains(&p.kind.as_str()) && quantity(p.left) && p.left > 0. && p.left <= 3.)
+        && ["build", "rebuild", "dismantle"].contains(&p.kind.as_str()) && quantity(p.left) && p.left <= 3.)
         && distinct(projects.iter().map(|p| &p.builder)) && distinct(projects.iter().map(|p| &p.hex)), "Invalid repair construction.")?;
     ensure(s.vehicle_fuel.list().iter().all(|x| valid(&x.hex) && x.origin.is_some() && quantity(x.fuel) && quantity(x.points)), "Invalid salvage fuel.")?;
     ensure(s.builders.list().iter().all(|id| s.units.contains_key(id)), "Invalid builder assignment.")?;

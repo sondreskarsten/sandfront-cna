@@ -443,7 +443,7 @@ impl GameState {
 
     /// The end of an OpStage (24.11, 24.2x): a project whose builders all
     /// stand in its hex and spent no CP, out of any storm, counts the
-    /// stage; with every stage counted the item is built. A project whose
+    /// stage. A project whose
     /// builders left or are gone is lost.
     pub(crate) fn count_construction(&mut self, data: &Data, events: &mut Vec<Event>) {
         if self.combined {
@@ -477,9 +477,21 @@ impl GameState {
             }
             let project = self.projects.get_mut(&hex).expect("listed");
             project.stages += 1;
-            if project.stages < project.item.stages() {
-                continue;
+            // An engineer clears a field by the end of the stage (23.22, 24.38).
+            if project.item == Item::ClearMinefield {
+                self.projects.remove(&hex);
+                if self.minefields.remove(&hex).is_some() {
+                    events.push(Event::MinefieldRemoved { hex });
+                }
             }
+        }
+    }
+
+    /// The start of the construction segment (24.11): what has all its
+    /// stages is built.
+    pub(crate) fn finish_construction(&mut self, data: &Data, events: &mut Vec<Event>) {
+        let ready: Vec<HexId> = self.projects.iter().filter(|(_, p)| p.stages >= p.item.stages()).map(|(h, _)| h.clone()).collect();
+        for hex in ready {
             let project = self.projects.remove(&hex).expect("listed");
             match project.item {
                 Item::Fortification => {
@@ -491,11 +503,7 @@ impl GameState {
                         level,
                     });
                 }
-                Item::ClearMinefield => {
-                    if self.minefields.remove(&hex).is_some() {
-                        events.push(Event::MinefieldRemoved { hex });
-                    }
-                }
+                Item::ClearMinefield => {}
                 Item::RealMinefield | Item::DummyMinefield => {
                     self.minefields.insert(
                         hex.clone(),
@@ -647,6 +655,14 @@ mod tests {
         (state, site, vec![engineer, infantry])
     }
 
+    /// From the declaration of initiative to the next construction segment.
+    fn morning(data: &Data, state: &mut GameState) -> Vec<Event> {
+        let player_a = state.to_act().unwrap();
+        let events = state.apply(data, player_a, Order::DeclareInitiative { player_a }).unwrap();
+        assert_eq!(state.clock.phase, Phase::Organisation);
+        events
+    }
+
     fn build(site: &HexId, builders: &[PieceId]) -> Order {
         Order::Build {
             item: Item::Fortification,
@@ -662,11 +678,11 @@ mod tests {
         state
             .apply(&data, Side::Axis, build(&site, &builders))
             .unwrap();
-        let mut built = Vec::new();
         for _ in 0..3 {
+            pass_stage(&data, &mut state);
             assert_eq!(state.fortification_level(&data, &site), 0);
-            built = pass_stage(&data, &mut state);
         }
+        let built = morning(&data, &mut state);
         assert!(
             built.contains(&Event::FortificationBuilt {
                 side: Side::Axis,
@@ -776,7 +792,9 @@ mod tests {
                 lay(Item::DummyMinefield, &site, &builders[0]),
             )
             .unwrap();
-        let events = pass_stage(&data, &mut state);
+        pass_stage(&data, &mut state);
+        assert!(!state.minefields.contains_key(&site));
+        let events = morning(&data, &mut state);
         assert!(events.contains(&Event::MinefieldLaid {
             side: Side::Axis,
             hex: site.clone(),
@@ -815,6 +833,7 @@ mod tests {
                 .any(|e| matches!(e, Event::AmmunitionSpent { .. }))
         );
         pass_stage(&data, &mut state);
+        morning(&data, &mut state);
         assert!(state.minefields[&site].real);
     }
 
