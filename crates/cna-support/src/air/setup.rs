@@ -11,9 +11,9 @@ const ALIASES: [(&str, usize); 65] = [
     ("Ju88", 77), ("Ju88D", 77), ("He111", 72), ("Bf109E", 65), ("Bf109F", 66), ("Bf109G", 67), ("Bf110C", 68), ("Lysander", 36),
     ("Bombay", 32), ("Sunderland", 39), ("Blenheim I", 30), ("Blenheim IV", 31), ("Blenheim IVF", 2), ("Gladiator", 4),
     ("Sea Gladiator", 13), ("Hurricane I", 5), ("Hurricane IIA", 6), ("Hurricane IIB", 7), ("Hurricane IIC", 8), ("Hurricane IID", 9),
-    ("Hurricane IIE", 7), ("Morane 406", 21), ("Potez 63/11", 38), ("Valentia", 42), ("Swordfish", 40), ("Beaufighter", 0),
+    ("Hurricane IIE", 9), ("Morane 406", 21), ("Potez 63/11", 38), ("Valentia", 42), ("Swordfish", 40), ("Beaufighter", 0),
     ("Beaufighter IC", 0), ("Beaufighter VIF", 1), ("Tomahawk", 17), ("Boston", 33), ("Boston III", 33), ("Maryland", 37),
-    ("Wellington I", 43), ("Wellington IC", 43), ("Wellington II", 44), ("Wellington V", 44), ("Wellington (model not printed)", 43),
+    ("Wellington I", 43), ("Wellington IC", 43), ("Wellington II", 43), ("Wellington V", 44), ("Wellington (model not printed)", 43),
     ("Spitfire VB", 15), ("Spitfire VC", 16), ("Kittyhawk I", 10), ("Kittyhawk II", 11), ("Kittyhawk III", 12),
     ("Mitchell II", 26), ("Baltimore", 28), ("Baltimore I", 28), ("Baltimore II", 28), ("Baltimore III", 28), ("Albacore", 22), ("Hudson", 35),
 ];
