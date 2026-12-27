@@ -186,15 +186,16 @@ export function mapOrders(board,svg,refresh){
   }
   // Put a requested destination in the unobstructed part of the map.
   // Measure after filling the draft. Phone cards grow when text wraps.
+  let closeFrame
   function frame(hex){
     const map=board.getBoundingClientRect(), card=panel.getBoundingClientRect()
     const left=card.left-map.left, top=card.top-map.top
-    if(!card.width || left>map.width/2+135 || top>map.height/2+135)return offer.locate(hex)
-    if(left>=Math.max(230,top-48)){
-      offer.locate(hex,{x:(left-map.width)/2,y:0})
-    }else if(top>132){
-      offer.locate(hex,{x:0,y:(top+48-map.height)/2})
-    }else offer.locate(hex)
+    let offset
+    if(card.width && left<=map.width/2+135 && top<=map.height/2+135){
+      if(left>=Math.max(230,top-48))offset={x:(left-map.width)/2,y:0}
+      else if(top>132)offset={x:0,y:(top+48-map.height)/2}
+    }
+    closeFrame=offer.locate(hex,offset)
   }
   async function choose(row,locate=false){
     const previous=draft?.row
@@ -351,6 +352,8 @@ export function mapOrders(board,svg,refresh){
       list(!m&&bySite.has(offer.hex)?offer.hex:null)
       ;(sites?siteSelect:select.disabled||select.hidden?cancel:select).focus({preventScroll:true})
     }else{
+      closeFrame?.()
+      closeFrame=undefined
       offer?.pin(null)
       selection.replaceChildren()
       focusSite=null

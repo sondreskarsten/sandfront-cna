@@ -640,6 +640,7 @@
         if (!current()) return;
         locating = true;
         try { map?.goTo(h, offset); } finally { locating = false; }
+        if (offset) return () => map?.closeFrame();
       },
       pin(h) { if (current()) pinned = h; },
       async check(id) {
