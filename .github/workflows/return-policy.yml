@@ -1,0 +1,53 @@
+name: Compare empty truck returns
+on:
+  push:
+    branches: ['policy/evaluation-12']
+permissions:
+  contents: read
+jobs:
+  campaign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 190
+    strategy:
+      fail-fast: false
+      matrix:
+        policy: [current,depot]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Trace offered routes and change only the second return policy
+        env:
+          POLICY: ${{ matrix.policy }}
+        run: |
+          node --input-type=module <<'TEST'
+          import {readFileSync,writeFileSync} from 'node:fs'
+          const test='test-computer-play.mjs', file='land-orders.js'
+          function replace(path,old,next){
+           const code=readFileSync(path,'utf8')
+           if(code.split(old).length!==2)throw new Error('Unexpected source '+path)
+           writeFileSync(path,code.replace(old,()=>next))
+          }
+          const point='      if(order[\'assign-forces\'] && !order[\'assign-forces\'].assignments.length){'
+          replace(test,point,"      if(v.support?.phase==='convoy'){\n        const all=v.support.commands\n        const ids=all.map(c=>c.id)\n        const count=p=>ids.filter(x=>x.startsWith(p)).length\n        const turn={stamp,side,chosen:order.campaign,runs:count(\"run-\"),empty:count(\"empty-\"),road:count(\"road-\"),west:count(\"west-\")}\n        if(order.campaign==='end'&&turn.empty&&!seen.has('empty_'+side)){\n          seen.add('empty_'+side)\n          writeFileSync('missed-'+side+'.json',game.save())\n          turn.first=all.filter(c=>c.id.startsWith('empty-')).slice(0,3).map(c=>c.id)\n        }\n        console.log('PARK',JSON.stringify(turn))\n      }\n"+point)
+          if(process.env.POLICY==='depot')replace(file,"    return commands.find(x=>{\n      if(!x.id.startsWith('empty-')) return false;\n      const from=stock.get(x.hex), to=stock.get(x.id.slice(-5));\n      return from?.truck && !from.ammo && !from.stores && !(from.fuel>from.truck) &&\n        to?.water>=from.truck && to.fuel>=from.truck && (to.ammo || to.stores) && !(to.truck>=from.truck);\n    });","    // Try to restore lift only after exhausting all positive offers.\n    // Quote from the acting side's reports. A dispersed truck can be\n    // useful even when another truck already occupies the destination.\n    const dry=Object.values(v.field.units).some(u=>u.dry)\n    const options=commands.filter(x=>x.id.startsWith('empty-')).flatMap(x=>{\n      const from=stock.get(x.hex), to=stock.get(x.id.slice(-5));\n      if(!from?.truck||!to?.dump||!to?.water||!to.fuel)return [];\n      const parked=to.truck||0;\n      const loads=s=>Math.min(s.water||0,s.fuel||0);\n      const margin=loads(to)-parked;\n      if(margin<from.truck||loads(to)<=loads(from)+parked)return [];\n      if(!dry&&!to.ammo&&!to.stores)return [];\n      return [{x,margin}]\n    })\n    return options.sort((a,b)=>b.margin-a.margin)[0]?.x;\n")
+          TEST
+          git diff --stat
+          node --check land-orders.js
+          node --check test-computer-play.mjs
+      - name: Play both sides through final accounting
+        run: |
+          node test-computer-play.mjs campaign-game 333 7 | tee progress.txt
+          test "$(grep -c '^{' progress.txt)" -eq 333
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: truck-${{ matrix.policy }}
+          retention-days: 2
+          path: |
+            missed-*.json
+            progress.txt
