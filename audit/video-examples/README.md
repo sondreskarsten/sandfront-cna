@@ -29,3 +29,28 @@ Run **node --test tests/video-calendar.mjs**. The catalog check covers the five 
 | 32:28–33:09 | Rommel and Italian scenarios | Rommel's arrival scenario has 37 stages. The games continuing from that opening to 111/3 have 256. |
 | 33:09–34:07 | Graziani's Offensive | §60.22 starts 1/1 and ends 6/3, 18 stages. Fifty hours over five weekends implies 10 hours each, above the opening illustration of 6. |
 | 34:07–35:00 | Unofficial Operation Brevity | **Missing** from the nine shipped scenarios. The narration specifies a restricted area, turn 32 stages 1 and 2, no air and supplies assumed sufficient. The ordinary Land Game does not by itself establish those conditions. |
+
+## 55:59–1:23:42 · Opening records
+
+The campaign checks use the same native setup orders that the command interface submits. The printed scenario and the named counters correspond as follows.
+
+| Counter | Opening hex | Cue |
+| --- | --- | --- |
+| 1st Libyan Infantry HQ | C4020 | 55:59, 57:04 |
+| 2nd Libyan Infantry HQ | C3920 | 56:18, 57:04 |
+| 3 RHA | C3721 | 57:10 |
+| 11 Hussars | C3020 | 57:18 |
+| 1 KRRC | C3922 | 57:18 |
+
+The physical map demonstration at 58:10–59:18 joins five mainland sheets. The calendar test checks all four joins for valid endpoint IDs and checks that map E does not duplicate map D's column 33 as column 00. Malta uses separate geography. Log sheets and the optional requisition form in the 1:14:07–1:15:21 segment are examples of record keeping. The 100-gallon request includes no recipient or location. It cannot identify a completed transfer.
+
+At 1:17:00–1:18:25 the two dice illustrate ordinary §7.2 arithmetic. A Commonwealth 2 plus 3 is 5. An Axis 5 plus 1 is 6. In the actual full campaign §64.4 adopts the fixed §60 initiative grant. The final deployment order reports an Axis holder with no initiative roll. Neither side has yet been named Player A. This resolves the opening outcome even for seeds that would give a different result under ordinary rolling.
+
+At 1:23:14–1:23:42 the two figures concern mainland aircraft. Creator correction EF.1 links Group 5 to the Group 1 setup. At seed 7 the supplies and air records before either side issues assignments give these counts.
+
+| Side | Squadrons | Mainland | Malta | On hand | Ready |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Axis | 36 | 394 | 0 | 394 | 127 |
+| Commonwealth | 19 | 143 | 31 | 174 | 130 |
+
+There are 45 Commonwealth aircraft entries in the supplied characteristics chart. The test also checks that both sides' strategic assignments precede strategic missions, convoy orders, lane assignments and weekly stores. It does not imply 45 flyable types at the opening.

@@ -1,10 +1,33 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {Game,LandOrders} from '../land-runtime.mjs'
 import {campaign, fixture, issue, reopen, roundTrip, view} from './video-tools.mjs'
 
-test('09:31–09:56 | campaign opens on turn 1 stage 1 and both air staff can act', t=>{
-  const g=campaign(t)
+test('09:31, 1:18:00, 1:23:27 | campaign grants initiative before air assignment and separates Malta aircraft', t=>{
+  const g=Game.combinedGame('campaign-game',7n)
+  t.after(()=>g.free())
+  const events=[]
+  LandOrders.deploy(g,undefined,(_side,_order,ev)=>events.push(...ev))
   const start=view(g)
+  assert.deepEqual(events.flatMap(e=>e['initiative-determined']?[e['initiative-determined']]:[]),
+    [{holder:'axis',rolled:false}], '§64.4 uses the opening grant')
+  assert.ok(!events.some(e=>e['die-rolled']?.purpose==='initiative'))
+  assert.equal(start.initiative,'axis')
+  assert.equal(start.player_a,null)
+  const expectedClock=['axis.air-plan','cw.air-plan','axis.strategic-air','cw.strategic-air',
+    'axis.production','cw.production','axis.convoys','cw.convoys','axis.lanes','cw.lanes','axis.stores','cw.stores']
+  assert.deepEqual(g.state.queue.map(x=>x.side+'.'+x.phase),expectedClock)
+  const inventory=(side)=>{
+    const units=g.state.air[side].squadrons
+    const malta=units.filter(x=>/^M\d/.test(x.base))
+    const sum=(rows,key)=>rows.reduce((total,x)=>total+x[key],0)
+    const onHand=sum(units,'qty'),island=sum(malta,'qty')
+    assert.ok(units.every(x=>x.ready>=0 && x.ready<=x.qty))
+    return {squadrons:units.length,onHand,mainland:onHand-island,island,ready:sum(units,'ready')}
+  }
+  assert.deepEqual(inventory('axis'),{squadrons:36,onHand:394,mainland:394,island:0,ready:127})
+  assert.deepEqual(inventory('cw'),{squadrons:19,onHand:174,mainland:143,island:31,ready:130})
+  assert.equal(globalThis.SimData.aircraft.aircraft.filter(x=>x.nation==='Commonwealth').length,45)
   assert.equal(start.scenario,'campaign-game')
   assert.equal(start.clock.game_turn,1)
   assert.equal(start.clock.stage,1)
@@ -31,11 +54,18 @@ test('09:40–09:56 | §64.2 campaign ends on the last decision of turn 111 stag
   roundTrip(g)
 })
 
-test('13:40–14:34 | the 1 KRRC counter belongs to 7 Spt/7 and has a separate logistics record', t=>{
+test('13:40, 55:59–57:26 | the 1 KRRC counter belongs to 7 Spt/7 and has a separate logistics record', t=>{
   const g=campaign(t)
   issue(g,'axis',{campaign:'end'})
   const v=view(g)
   assert.equal(v.to_act,'cw')
+  const locations=[
+    ['unit:it:1st-libyan-infantry-hq','C4020'],
+    ['unit:it:2nd-libyan-infantry-hq','C3920'],
+    ['unit:cw:3-rha','C3721'],['unit:cw:11-hus','C3020'],['unit:cw:1-krrc','C3922']
+  ]
+  for(const [id,at] of locations) assert.equal(v.pieces[id].location.hex,at,id)
+  assert.deepEqual(v.pieces['unit:cw:3-rha'].weapons,[{points:6,weapon:'2-pounders'}])
   const rifles=v.pieces['unit:cw:1-krrc']
   assert.equal(rifles.abbreviation,'1 KRRC')
   assert.equal(rifles.equivalent,'battalion')

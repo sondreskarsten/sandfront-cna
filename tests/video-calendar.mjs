@@ -23,6 +23,18 @@ test('13:40, 29:21–33:26 | five campaign groups share a map, with explicit sta
   const ids=source('vendor/cna/data/map/hexes').hexes.map(h=>h.id)
   assert.equal(new Set(ids).size,7073)
   assert.ok(ids.includes('C3922'))
+  const hexes=new Set(ids)
+  const seams=source('vendor/cna/data/map/seams').seams
+  assert.deepEqual(seams.map(x=>x.west+x.east),['AB','BC','CD','DE'])
+  for(const seam of seams) {
+    assert.ok(seam.pairs.length>0)
+    for(const {west,east} of seam.pairs) {
+      assert.ok(hexes.has(west)&&hexes.has(east),west+' / '+east)
+      assert.equal(west.slice(-2),'33')
+      assert.equal(east.slice(-2),'01')
+    }
+  }
+  assert.ok(!ids.some(id=>/^E\d\d00$/.test(id)), 'D33 is not duplicated on E')
   const options=new Set(JSON.parse(Game.scenarios()).map(x=>x.slug))
   for(const [group,slug,start,s1,end,s2,count] of windows) {
     assert.ok(options.has(slug),slug)
