@@ -50,6 +50,20 @@ impl GameState {
                 .max()
                 .unwrap_or(Cp::ZERO);
         }
+        // A voluntary move, under the caps of one (13.21, 52.52).
+        for id in pieces {
+            if let Some((cap, case, why)) = self.voluntary_cap(id)
+                && self.cap_spent(id) + total > cap
+            {
+                return Err(Illegal::new(
+                    case,
+                    format!(
+                        "{id} has spent {} and the path costs {total}, past {cap}: {why}",
+                        self.cap_spent(id)
+                    ),
+                ));
+            }
+        }
         let adjacent = self.next_to_enemy_combat_unit(data, &from, player);
         if !adjacent && plan.steps.len() > 1 && total > Cp::whole(4) {
             return Err(Illegal::new(
@@ -239,6 +253,70 @@ impl GameState {
             .unwrap_or(hexes)
     }
 
+    /// Whether the stack fits in `hex` when its forced retreat ends there
+    /// (9.35).
+    pub(crate) fn room_to_retreat(&self, data: &Data, pieces: &[PieceId], hex: &HexId) -> bool {
+        let mut probe = self.clone();
+        for id in pieces {
+            probe.pieces.get_mut(id).expect("checked").location = Location::Hex(hex.clone());
+        }
+        probe.over_ceiling_at(data, hex).is_none()
+            || probe.stacked(data, hex) == self.stacked(data, hex)
+                && probe.small_units(data, hex) == self.small_units(data, hex)
+    }
+
+    /// `Order::Retreat`: the whole stack takes `path`, or the part of it in
+    /// `part` does, with its share of the raw points, and the rest is asked
+    /// after it (9.35).
+    pub(crate) fn retreat_in_parts(
+        &mut self,
+        data: &Data,
+        player: Side,
+        path: &[HexId],
+        part: &[PieceId],
+    ) -> Result<Vec<Event>, Illegal> {
+        let whole = self.pending.clone();
+        let Some(Pending::ForcedRetreat { pieces, reason, raw, .. }) = &whole else {
+            return Err(Illegal::new("15.82", "no retreat is pending"));
+        };
+        let rest: Vec<PieceId> = pieces
+            .iter()
+            .filter(|id| self.pieces[*id].hex().is_some() && !part.contains(id))
+            .cloned()
+            .collect();
+        if part.is_empty() || rest.is_empty() {
+            return self.forced_retreat(data, player, Some(path));
+        }
+        if let Some(id) = part.iter().find(|id| !pieces.contains(id)) {
+            return Err(Illegal::new("15.82", format!("{id} is not in the stack ordered to retreat")));
+        }
+        if *reason == RetreatReason::RommelAlone {
+            return Err(Illegal::new("15.82", "he retreats alone"));
+        }
+        let defence = |ids: &[PieceId]| -> u32 {
+            ids.iter().map(|id| self.raw_of(data, &self.pieces[id], Kind::Defence)).sum()
+        };
+        let (own, others) = (defence(part), defence(&rest));
+        let share = (raw * own).checked_div(own + others).unwrap_or(0);
+        let victors = std::mem::take(&mut self.combat.victors);
+        let asked = |ids: Vec<PieceId>, points: u32| {
+            let mut asked = whole.clone();
+            if let Some(Pending::ForcedRetreat { pieces, raw, .. }) = &mut asked {
+                *pieces = ids;
+                *raw = points;
+            }
+            asked
+        };
+        let (gone, left) = (asked(part.to_vec(), share), asked(rest, raw - share));
+        self.pending = gone;
+        self.combat.retreating_in_parts = true;
+        let done = self.forced_retreat(data, player, Some(path));
+        self.combat.retreating_in_parts = false;
+        self.combat.victors = victors;
+        self.pending = if done.is_ok() { left } else { whole };
+        done
+    }
+
     /// `Order::Retreat` or `Pass` while a forced retreat is pending
     /// (15.82, 15.29, 10.36): the stack walks `path` as a move that may
     /// leave an enemy ZOC, ending at least the ordered hexes from every
@@ -373,6 +451,20 @@ impl GameState {
                             ),
                         ),
                     });
+                }
+                let end = plan.steps.last().map(|(h, _)| h).filter(|end| **end != start);
+                if let Some(end) = end
+                    && !self.room_to_retreat(data, &pieces, end)
+                    && (reason != RetreatReason::MustAttack
+                        || self
+                            .reachable(data, side, &pieces, Purpose::ForcedRetreat)?
+                            .iter()
+                            .any(|r| self.room_to_retreat(data, &pieces, &r.hex)))
+                {
+                    return Err(Illegal::new(
+                        "9.35",
+                        format!("the stack does not fit in {end}: part of it may retreat elsewhere"),
+                    ));
                 }
                 (
                     plan.steps
@@ -521,7 +613,10 @@ impl GameState {
         if reason == RetreatReason::RommelAlone {
             self.capture_lone_rommel(data, &[], &mut events);
         }
-        if reason == RetreatReason::MustAttack && !self.end_close_assault(data, &mut events) {
+        if reason == RetreatReason::MustAttack
+            && !self.combat.retreating_in_parts
+            && !self.end_close_assault(data, &mut events)
+        {
             self.open_step(data, Segment::ReserveRelease, &mut events);
         }
         Ok(events)
@@ -914,6 +1009,7 @@ mod tests {
 
     fn forced(path: &[&str]) -> Order {
         Order::Retreat {
+            pieces: vec![],
             path: path.iter().map(|h| hex(h)).collect(),
         }
     }

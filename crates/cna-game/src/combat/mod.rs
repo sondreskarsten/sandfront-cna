@@ -98,6 +98,9 @@ pub struct CombatSegment {
     /// they earn 6.24's points if it leaves its hex.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub victors: Vec<PieceId>,
+    /// While part of a stack retreats and the rest is still asked (9.35).
+    #[serde(skip)]
+    pub(crate) retreating_in_parts: bool,
     /// Units pinned by barrage for the rest of the segment (12.44).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub pinned: BTreeSet<PieceId>,

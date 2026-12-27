@@ -171,7 +171,10 @@ impl GameState {
                     .iter()
                     .filter(|id| self.pieces[*id].hex().is_some())
                     .collect();
-                if ordered != pieces.iter().collect() {
+                if pieces.is_empty()
+                    || !pieces.iter().all(|id| ordered.contains(id))
+                    || *reason == RetreatReason::RommelAlone && ordered.len() != pieces.len()
+                {
                     return Err(Illegal::new(
                         "15.82",
                         format!("the stack ordered to retreat is {ordered:?}, not {pieces:?}"),
@@ -274,17 +277,14 @@ impl GameState {
             shift || purpose == Purpose::Move && pieces.iter().all(|id| self.pieces[id].landed);
         // The most the stack may spend on the path (8.1x, 18.2x).
         let margin: Option<Cp> = match purpose {
-            Purpose::Move => pieces
+            Purpose::Move | Purpose::RetreatBeforeAssault => pieces
                 .iter()
                 .filter_map(|id| {
                     self.voluntary_cap(id)
                         .map(|(cap, _, _)| cap.saturating_sub(self.cap_spent(id)))
                 })
                 .min(),
-            Purpose::React
-            | Purpose::RetreatBeforeAssault
-            | Purpose::ForcedRetreat
-            | Purpose::Rail => None,
+            Purpose::React | Purpose::ForcedRetreat | Purpose::Rail => None,
         };
         if margin.is_some_and(|m| break_off > m) {
             return Ok(Vec::new());
@@ -433,7 +433,7 @@ impl GameState {
                 }
             })
             .collect();
-        if let Some((hexes, from_hexes, reason)) = forced {
+        if let Some((hexes, from_hexes, reason)) = forced.clone() {
             // How far short of the order each end is (15.82); a short
             // hex is kept only where `apply` lets the stack stand and
             // pay (R-012), never for a must-attack retreat (10.36), and
@@ -509,6 +509,15 @@ impl GameState {
             reaches.retain(|r| {
                 !r.ends_in_zoc || self.held_over_ceiling(data, &owned, &r.hex).is_none()
             });
+        }
+        if purpose == Purpose::ForcedRetreat {
+            // The ceiling binds where a retreat ends (9.35); a must-attack
+            // stack with no other way goes past it and is not lost for it.
+            let room: Vec<bool> = reaches.iter().map(|r| self.room_to_retreat(data, pieces, &r.hex)).collect();
+            if room.contains(&true) || !matches!(&forced, Some((_, _, RetreatReason::MustAttack))) {
+                let mut room = room.into_iter();
+                reaches.retain(|_| room.next() == Some(true));
+            }
         }
         if purpose == Purpose::React {
             // The ceiling binds where a reaction ends (9.14), never on
@@ -1192,9 +1201,10 @@ mod tests {
             let mut state = base.clone();
             state.ruleset.r012 = r012;
             state.pending = Some(order(reason));
-            // The whole ordered stack, or nothing.
+            // The whole ordered stack or a part of it (9.35), nobody else.
+            assert!(state.reachable(&data, Side::Axis, &stack[..1], Purpose::ForcedRetreat).is_ok());
             let err = state
-                .reachable(&data, Side::Axis, &stack[..1], Purpose::ForcedRetreat)
+                .reachable(&data, Side::Axis, &[pid("unit:it:lxl-tank-bn"), pid("unit:it:1st-ccnn-div-hq")], Purpose::ForcedRetreat)
                 .unwrap_err();
             assert_eq!(err.case, "15.82");
             let reaches = state
@@ -1376,7 +1386,7 @@ mod tests {
                 pieces: stack.to_vec(),
                 path,
             },
-            Purpose::ForcedRetreat => Order::Retreat { path },
+            Purpose::ForcedRetreat => Order::Retreat { path, pieces: Vec::new() },
             Purpose::Rail => Order::Rail {
                 pieces: stack.to_vec(),
                 path,

@@ -204,21 +204,34 @@ impl GameState {
                 == Some(cna_data::oa::Echelon::Division)
     }
 
-    /// The Commonwealth attacks the Axis convoy on `lane` carrying
-    /// `units` supply units (32.63–32.65): bomb points from the chart's
-    /// row for the westernmost Commonwealth division HQ on the map; none
-    /// reached, no attack (R-126). Two dice, read in order, come from a
-    /// stream of their own, seeded by the game and the turn, so bombing
-    /// never shifts the dice of play. Returns the units sunk.
-    fn bomb_convoy(&mut self, data: &Data, lane: u8, units: u32, events: &mut Vec<Event>) -> u32 {
-        let west = self
+    /// The sheet and column of the westernmost full division, no shell,
+    /// that is level with or east of another (32.64).
+    pub(crate) fn bombing_division(&self, data: &Data) -> Option<(char, u8)> {
+        let mut divisions: Vec<_> = self
             .pieces
             .values()
             .filter(|p| p.side == Side::Cw && self.is_division_hq(data, p))
-            .filter_map(|p| p.hex())
-            .map(|h| (h.sheet(), h.col()))
-            .min();
-        let Some((sheet, col)) = west else {
+            .filter_map(|p| p.hex().map(|h| ((h.sheet(), h.col()), self.is_shell(data, &p.id))))
+            .collect();
+        divisions.sort();
+        // In order from the west, every division after the first has another
+        // level with it or west of it, and the first only one level with it.
+        let level = divisions.len() > 1 && divisions[0].0 == divisions[1].0;
+        divisions
+            .iter()
+            .enumerate()
+            .find(|(i, (_, shell))| !shell && (*i > 0 || level))
+            .map(|(_, (at, _))| *at)
+    }
+
+    /// The Commonwealth attacks the Axis convoy on `lane` carrying
+    /// `units` supply units (32.63–32.65): bomb points from the chart's
+    /// row for the westernmost full Commonwealth division on the map, no
+    /// shell, level with or east of another division (32.64); none reached, no attack (R-126). Two dice, read in order, come from a
+    /// stream of their own, seeded by the game and the turn, so bombing
+    /// never shifts the dice of play. Returns the units sunk.
+    fn bomb_convoy(&mut self, data: &Data, lane: u8, units: u32, events: &mut Vec<Event>) -> u32 {
+        let Some((sheet, col)) = self.bombing_division(data) else {
             return 0;
         };
         let Some(band) = data.convoy_bombing.bomb_points(lane, sheet, col) else {
@@ -932,14 +945,17 @@ mod tests {
             let mut state = GameState::with_modules(&data, seed, Modules::ALL).unwrap();
             crate::state::test_support::auto_place(&data, &mut state);
             state.clock = Clock::start(5);
-            let hq = state
+            // Two divisions level with each other (32.64).
+            let hqs: Vec<_> = state
                 .pieces
                 .values()
-                .find(|p| p.side == Side::Cw && state.is_division_hq(&data, p))
-                .expect("a Commonwealth division HQ")
-                .id
-                .clone();
-            state.put(&hq, Location::Hex(HexId::parse("A2010").unwrap()));
+                .filter(|p| p.side == Side::Cw && state.is_division_hq(&data, p))
+                .map(|p| p.id.clone())
+                .collect();
+            for hq in &hqs {
+                state.pieces.get_mut(hq).unwrap().location =
+                    Location::Hex(HexId::parse("A2010").unwrap());
+            }
             axis_convoy_of(&mut state, 3);
             let count =
                 |s: &GameState, k: PieceKind| s.pieces.values().filter(|p| p.kind == k).count();

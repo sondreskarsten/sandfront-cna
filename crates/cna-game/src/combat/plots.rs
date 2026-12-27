@@ -561,6 +561,21 @@ impl GameState {
                 format!("{id} has no TOE points to commit"),
             ));
         }
+        if p.kind == PieceKind::Hq {
+            if self.leads_combat(p) {
+                if self.parts(data, p).iter().any(|part| part.tank) {
+                    return Err(Illegal::new(
+                        "3.35",
+                        format!("the tanks of {id} fight only when no combat unit is attached to it"),
+                    ));
+                }
+            } else if self.phasing() == Some(player) {
+                return Err(Illegal::new(
+                    "3.33",
+                    format!("{id} has no combat unit attached: it may not attack"),
+                ));
+            }
+        }
         if self.phasing() == Some(player) {
             Self::out_of_reserve(p)?;
         }
@@ -660,8 +675,8 @@ impl GameState {
     }
 
     /// 15.36: a motorised unit never assaults up an escarpment or into
-    /// salt marsh.
-    pub(super) fn check_assault_hexside(
+    /// salt marsh, nor out of it (8.37).
+    pub(crate) fn check_assault_hexside(
         &self,
         data: &Data,
         p: &Piece,
@@ -692,6 +707,16 @@ impl GameState {
                     "{}: a motorised unit never assaults into salt marsh at {to}",
                     p.id
                 ),
+            ));
+        }
+        if data
+            .map
+            .hex(from)
+            .is_some_and(|h| h.terrain == Terrain::SaltMarsh)
+        {
+            return Err(Illegal::new(
+                "8.37",
+                format!("{}: a motorised unit never assaults out of the salt marsh at {from}", p.id),
             ));
         }
         Ok(())

@@ -81,3 +81,7 @@ Recorded again the same day: planes may change squadron on the ground (35.22), s
 Recorded once more: a unit takes only the weapons on its line of the unit chart (4.46), so the list of guns the Commonwealth still needs changed in the saved games of two scenarios. Every order, view and event in the trace stayed the same.
 
 Recorded once more: the view names the damaged ports of the side to act, and the automatic deployment of The Last Chance and The Long Retreat lays the minefields of the owner's choice toward the enemy (63.76, 63.77). Outside those two no order, saved game or event changed.
+
+Recorded again on 27 December: at El Alamein the Hurricane IIE flies as the Mk. IID and the Wellington II as the Mk. I (63.33, R-169). Only the saves and views of The Last Chance and The Long Retreat changed. Every order and event stayed the same.
+
+Recorded again on 27 December into [headquarters-frozen.json](headquarters-frozen.json), which the workflow checks. The tanks of a headquarters fight only when no combat unit is attached to it (3.35), so the earlier orders are refused at order 42 of The Last Chance and at order 47 of three scenarios with the Ariete Division. The other five scenarios accept every earlier order. The openings changed only in the strength of 4/6 SA Armoured Car, the morale and allowance printed on single unit lines, the garrisons, the German and Italian trucks of 61.43 and the units placed as Italian infantry divisions.

@@ -107,8 +107,9 @@ try{
       const order=view.pending['forced-retreat']
       const options=JSON.parse(battle.reachable(state.side,JSON.stringify(order.pieces),'forced-retreat')).ok
       // The corrected terrain and crossings in #55 open five more destinations.
+      // Two more are full and take nobody (9.35).
       const hexes=options.map(r=>r.hex).sort()
-      assert.equal(hexes.length,467)
+      assert.equal(hexes.length,465)
       assert.equal(new Set(hexes).size,hexes.length)
       if(process.env.SANDFRONT_FIELD_SAVES)
         writeFileSync(join(process.env.SANDFRONT_FIELD_SAVES,'retreat-hexes.json'),JSON.stringify(hexes))

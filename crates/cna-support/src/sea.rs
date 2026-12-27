@@ -1332,7 +1332,14 @@ impl<'a> Run<'a> {
                     (true, false, true) => (100., 50.),
                     _ => (50., 25.),
                 };
-                if self.available(&p.hex, Kind::Ammo, &[]) < ammo || self.available(&p.hex, Kind::Stores, &[]) < stores {
+                // Chart 24.17: blocking a port takes water in hot weather, and no work goes on in an enemy zone of control (24.14).
+                let water = if !clear && self.v.hot() { 10. } else { 0. };
+                if !clear && self.zones().contains(&p.hex) && !map().city(&p.hex) {
+                    continue;
+                }
+                if self.available(&p.hex, Kind::Ammo, &[]) < ammo || self.available(&p.hex, Kind::Stores, &[]) < stores
+                    || self.available(&p.hex, Kind::Water, &[]) < water
+                {
                     continue;
                 }
                 let workers: Vec<String> = if clear { crews.iter().take(crew).map(|x| x.id.clone()).collect() } else {
@@ -1340,9 +1347,10 @@ impl<'a> Run<'a> {
                 };
                 let (hex, port) = (p.hex.clone(), port.clone());
                 out.at(Order::new(format!("{}-{}", if clear { "unblock" } else { "block" }, p.hex), format!("{}{}", if clear { "Reopen " } else { "Block " }, p.name),
-                    format!("{} ammo · {} stores · one level", num(ammo), num(stores)), move |r, s| {
+                    format!("{} ammo · {} stores{} · one level", num(ammo), num(stores), if water > 0. { " · 10 water" } else { "" }), move |r, s| {
                         r.consume(&hex, Kind::Ammo, ammo, &[])?;
                         r.consume(&hex, Kind::Stores, stores, &[])?;
+                        r.consume(&hex, Kind::Water, water, &[])?;
                         let p = s.port_mut(&port).ok_or("Unknown port.")?;
                         p.blocked += if clear { -1. } else { 1. };
                         let open = p.blocked == 0.;

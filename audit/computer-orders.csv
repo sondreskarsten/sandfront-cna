@@ -8,10 +8,8 @@ convoy-lanes,The convoy controller chooses the lanes in the combined game.
 destroy-supply,The logistics controller blows up dumps in the combined game.
 detach-motorisation,The computer keeps trucks with the units that have them.
 form-battle-group,The computer keeps the organisation of the set-up.
-form-raider,The computer forms no raiders.
 march-prisoners,The logistics controller moves prisoners in the combined game.
 move-workshop,The computer leaves workshops where they stand.
-place-dummy-tank,The computer places no dummies.
 raid-dump,The raids controller orders raids in the combined game.
 raid-rommel,The raid is a choice of the Commonwealth player.
 reassign,The computer keeps the organisation of the set-up.

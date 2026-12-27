@@ -711,6 +711,13 @@ pub struct GameState {
     /// 9.31).
     #[serde(default)]
     pub moved: BTreeSet<PieceId>,
+    /// This stage's units detached from another, by the unit they left, and
+    /// the pieces of such formations that took the road or track through a
+    /// hex: a formation does not pass a full one in parts (9.34).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub road_split: BTreeMap<PieceId, PieceId>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub road_parts: BTreeMap<HexId, BTreeSet<PieceId>>,
     /// This movement segment's escorts: the combat units each supply
     /// unit has moved with (32.31).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -860,6 +867,8 @@ impl GameState {
             pending: None,
             cycle: 0,
             moved: BTreeSet::new(),
+            road_split: BTreeMap::new(),
+            road_parts: BTreeMap::new(),
             escorts: BTreeMap::new(),
             zoc: BTreeMap::new(),
             continuing: BTreeSet::new(),
@@ -1235,8 +1244,8 @@ impl GameState {
             (None, Order::RetreatBeforeAssault { .. }) => {
                 Err(Illegal::new("13.1", "no retreat before assault is pending"))
             }
-            (Some(Pending::ForcedRetreat { .. }), Order::Retreat { path }) => {
-                self.forced_retreat(data, player, Some(path))
+            (Some(Pending::ForcedRetreat { .. }), Order::Retreat { path, pieces }) => {
+                self.retreat_in_parts(data, player, path, pieces)
             }
             (Some(Pending::ForcedRetreat { .. }), Order::Pass) => {
                 self.forced_retreat(data, player, None)
@@ -1450,6 +1459,7 @@ pub(crate) mod test_support {
         // scenarios set the Axis up in Egypt); the Commonwealth's on sheet
         // D goes next to Mersa Matruh (D3714).
         if piece.side == Side::Axis
+            && p.share.is_none()
             && v.iter()
                 .any(|h| map.country(h) == Some(cna_data::map::Country::Libya))
         {
