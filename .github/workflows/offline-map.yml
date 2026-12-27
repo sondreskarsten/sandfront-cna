@@ -52,10 +52,13 @@ jobs:
         shell: bash
         run: |
           mkdir -p proof
-          for test in map-orders field-guide mounted; do
+          for test in initiative map-orders field-guide mounted; do
             mkdir -p "proof/$test"
             python -X utf8 -u "theatre3d/test-$test.py" "proof/$test"
           done
+          mkdir -p proof/supply
+          node theatre3d/test-supply-orders.mjs "$RUNNER_TEMP/convoy.json"
+          python -X utf8 -u theatre3d/test-supply-orders.py "$RUNNER_TEMP/convoy.json" proof/supply
           python -X utf8 -u theatre3d/test-delivery.py
       - name: Retain the exact tested clients and their checksums
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
