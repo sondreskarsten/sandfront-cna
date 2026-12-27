@@ -1266,3 +1266,48 @@ test('5:49:09–5:55:43 | GT63 activates the 75/27, the same shot cannot destroy
     roundTrip(g)
   }
 })
+
+test('5:54:13 | three of eight CV33 probe, exactly half engages and pays to break contact',t=>{
+  const setup=attack(t).save()
+  const assign=(piece,x)=>({'assign-forces':{assignments:[{piece,close_assault:[x]}]}})
+  const costs=[]
+  for(const points of [3,4]){
+    const probe=points===3
+    const g=reopen(t,setup)
+    assert.equal(view(g).pieces[tank].toe,8)
+    exchange(g,0)
+    issue(g,'cw','pass')
+    issue(g,'axis',assign(tank,{points,target:'C3824'}))
+    issue(g,'cw',assign(cw[0],{points:6}))
+    // Controlled stream position in both copies. The attacking result
+    // includes engagement, and neither side is forced out of its hex.
+    const s=JSON.parse(g.save())
+    s.rng.draws=9
+    const x=reopen(t,JSON.stringify(s))
+    let events=issue(x,'axis',{assault:{target:'C3824'}})
+    for(let i=0;i<8&&view(x).pending?.losses;i++)events=issue(x,view(x).to_act,'pass')
+    const a=events.find(e=>e.assault).assault
+    assert.deepEqual([a.attacker_raw,a.defender_raw,a.basic,a.shifts,a.column,a.probe],
+      [points,24,-2,-8,'-11',probe])
+    assert.deepEqual([a.attacker.reading,a.attacker.engaged,a.attacker.retreat,a.defender.reading,a.defender.retreat],
+      [55,true,0,64,0])
+    const p=view(x).pieces[tank]
+    assert.deepEqual([p.toe,p.cp_spent,p.contact,p.engaged],[7,probe?4:7,false,!probe])
+    issue(x,'axis','end-segment')
+    issue(x,'axis','end-segment')
+    const y=reopen(t,x.save())
+    issue(y,'cw',{'declare-zoc':{exerting:['C3824']}})
+    issue(y,'axis',{detach:{piece:tank}})
+    assert.equal(view(y).pieces[tank].cp_spent,probe?5:8)
+    const z=reopen(t,y.save())
+    const route=JSON.parse(z.reachable('axis',JSON.stringify([tank]),'move')).ok.find(r=>r.hex==='C3822')
+    assert.deepEqual(route.path,['C3822'])
+    const out=issue(z,'axis',{move:{pieces:[tank],path:route.path}})
+    assert.deepEqual(out.find(e=>e.moved).moved,{cost:1,from:'C3823',pieces:[tank],to:'C3822'})
+    const breaks=out.map(e=>e['contact-broken']).filter(Boolean)
+    costs.push([points,route.break_off_cp,route.cp,breaks,view(z).pieces[tank].cp_spent])
+    roundTrip(z)
+  }
+  // A probe waives breaking contact on the next move (§15.93).
+  assert.deepEqual(costs,[[3,0,1,[],6],[4,4,5,[{piece:tank,cost:4}],13]])
+})
