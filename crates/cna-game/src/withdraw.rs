@@ -3,8 +3,8 @@
 //! that stage's last phase (R-155). A named row takes its counter and
 //! every unit under it on its OA sheet still in play, less the row's
 //! `less` units; an `hq_only` counter goes alone; a `pick` adds units of
-//! a slot kind the Commonwealth chooses (R-154). The named units need
-//! 75 % of their combined maximum TOE, a picked unit tested alone
+//! a slot kind the Commonwealth chooses (R-154). Each named formation needs
+//! 75 % of its combined maximum TOE, a picked unit tested alone
 //! (R-156). Under §32 the row's motorisation must also be available
 //! (R-157). Once those checks pass the units in Cairo or Alexandria
 //! leave together, while those elsewhere are eliminated (§20.83).
@@ -99,8 +99,12 @@ impl GameState {
 
     /// The pieces a row names, by its OA sheets (R-154): still in play.
     pub(crate) fn withdrawal_members(&self, data: &Data, row: &Row) -> Vec<PieceId> {
+        self.withdrawal_members_for(data, row, &row.units)
+    }
+
+    fn withdrawal_members_for(&self, data: &Data, row: &Row, heads: &[UnitId]) -> Vec<PieceId> {
         let mut units = BTreeSet::new();
-        for head in &row.units {
+        for head in heads {
             if row.hq_only.contains(head) {
                 units.insert(head.clone());
             } else {
@@ -400,22 +404,29 @@ impl GameState {
         events: &mut Vec<Event>,
     ) {
         let places = Self::withdrawal_hexes(data);
-        let mut named = self.withdrawal_members(data, row);
-        // 20.85: a similar unit goes for one that is still weak.
-        for id in &mut named {
-            let Some(by) = self.stand_ins.get(id).cloned() else {
-                continue;
-            };
-            if self.weak(data, id) && self.stand_in_candidates(data, id, &[]).contains(&by) {
-                *id = by;
-            } else {
-                self.stand_ins.remove(id);
-            }
-        }
-        // Check strength together for named units, individually for picks.
+        // A single date and transport charge can cover multiple names.
+        // Test each named formation's OA members together (R-154, R-156).
+        let mut named = Vec::new();
         let mut groups: Vec<(Vec<PieceId>, bool)> = Vec::new();
-        if !named.is_empty() {
-            groups.push((named.clone(), false));
+        for head in &row.units {
+            let mut members = self.withdrawal_members_for(data, row, std::slice::from_ref(head));
+            members.retain(|id| !named.contains(id));
+            if members.is_empty() {
+                continue;
+            }
+            // 20.85: a substitute counts toward the formation it serves.
+            for id in &mut members {
+                let Some(by) = self.stand_ins.get(id).cloned() else {
+                    continue;
+                };
+                if self.weak(data, id) && self.stand_in_candidates(data, id, &[]).contains(&by) {
+                    *id = by;
+                } else {
+                    self.stand_ins.remove(id);
+                }
+            }
+            named.extend(members.iter().cloned());
+            groups.push((members, false));
         }
         if let Some(pick) = &row.pick {
             let mut chosen = picked
@@ -703,6 +714,29 @@ mod tests {
                 assert_eq!(state.pieces[id].location, Location::Eliminated, "{case}");
             }
             assert!(state.withdrawn.is_empty());
+        }
+    }
+
+    #[test]
+    fn essex_and_durham_share_a_transport_charge_but_not_strength() {
+        let data = Data::load("campaign-game").unwrap();
+        let r = row(&data, 38, 2);
+        for (a, b) in [(3, 6), (6, 3), (6, 6), (3, 3)] {
+            let mut state = game(&data);
+            let essex = put(&mut state, &data, "unit:cw:1-essex", cairo(&data)).remove(0);
+            let durham = put(&mut state, &data, "unit:cw:1-dur-lt", cairo(&data)).remove(0);
+            state.pieces.get_mut(&essex).unwrap().toe = a;
+            state.pieces.get_mut(&durham).unwrap().toe = b;
+            motorise(&mut state, &data, 16);
+            let events = check(&mut state, &data, &r, None);
+            for (id, n) in [(essex, a), (durham, b)] {
+                assert_eq!(state.withdrawn.contains_key(&id), n == 6, "{events:?}");
+                if n == 3 {
+                    assert_eq!(state.pieces[&id].location, Location::Eliminated);
+                }
+            }
+            let key = cairo(&data).key().unwrap();
+            assert_eq!(state.motorisation[&Side::Cw][&key], if a == 6 || b == 6 { 1 } else { 16 });
         }
     }
 
