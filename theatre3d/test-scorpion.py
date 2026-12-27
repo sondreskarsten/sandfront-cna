@@ -1,5 +1,6 @@
 """Inspect a single active 42 RTR after a legal move in the offline 3D client."""
 from pathlib import Path
+import json
 import subprocess
 import sys
 from playwright.sync_api import sync_playwright, expect
@@ -31,14 +32,20 @@ try{
   assert.equal(v.to_act,'cw')
   assert.equal(v.pieces[id].location.hex,'E2803')
   assert.equal(Object.values(v.pieces).filter(p=>p.location?.hex==='E2803').length,1)
-  process.stdout.write(game.save())
+  const own=game.save()
+  play('end-segment')
+  if(read().to_act==='cw')play({'gun-positions':{forward:[]}})
+  assert.equal(read().to_act,'axis')
+  assert.equal(read().pieces[id].location.hex,'E2803')
+  process.stdout.write(JSON.stringify([own,game.save()]))
 }finally{game.free()}
 """
 
 
-def inspect(browser, state, width):
+def inspect(browser, state, width, own=True):
     mobile = width < 800
-    page = browser.new_page(viewport={'width':1440,'height':900}, has_touch=mobile)
+    label = f'scorpion-{width}' if own else f'scorpion-opponent-{width}'
+    page = browser.new_page(viewport={'width':width,'height':844 if mobile else 900}, has_touch=mobile)
     page.set_default_timeout(90000)
     page.context.set_offline(True)
     errors = []
@@ -48,31 +55,48 @@ def inspect(browser, state, width):
         page.get_by_label('Load a save').set_input_files({
             'name':'flails.json', 'mimeType':'application/json', 'buffer':state
         })
-        page.locator('.sf3-perspective').wait_for()
-        page.set_viewport_size({'width':width,'height':844 if mobile else 900})
+        page.get_by_test_id('terrain-3d').wait_for()
         search = page.locator('form.controls input')
         search.fill('E2803')
         search.press('Enter')
+        if mobile:
+            # A phone can start on the regional map, where the game
+            # deliberately hides miniatures. Return to terrain view.
+            for _ in range(6):
+                scale = float(page.locator('svg[data-scale]').get_attribute('data-scale'))
+                if scale >= 2:
+                    break
+                page.get_by_role('button',name='Zoom in').tap()
+                page.wait_for_function("old=>+document.querySelector('svg[data-scale]').dataset.scale>old",arg=scale)
+            page.locator('.sf3-perspective').wait_for()
         trigger = page.get_by_test_id('sf3-inspect')
+        expect(trigger).to_be_visible(timeout=90000)
+        expect(trigger).to_be_enabled(timeout=90000)
+        trigger.scroll_into_view_if_needed()
+        print('Inspect',label,page.locator('svg[data-scale]').get_attribute('data-scale'),trigger.bounding_box())
         if mobile:
             trigger.tap()
         else:
-            trigger.focus()
-            page.keyboard.press('Enter')
+            trigger.press('Enter')
         panel = page.locator('#sf3-dossier')
-        expect(page.get_by_test_id('model-canvas')).to_be_visible()
-        expect(panel.locator('.d-intro h3')).to_have_text('Scorpion flail tank')
-        expect(panel.locator('#sf3-intro')).to_contain_text('escort')
+        canvas = page.get_by_test_id('model-canvas')
+        expect(canvas).to_be_visible(timeout=90000)
+        if own:
+            expect(panel.locator('.d-intro h3')).to_have_text('Scorpion flail tank')
+            expect(panel.locator('#sf3-intro')).to_contain_text('escort')
+        else:
+            assert canvas.get_attribute('aria-label').startswith('Tank miniature')
+            assert 'Scorpion' not in panel.inner_text()
         if OUTPUT:
             page.wait_for_timeout(650)
-            page.screenshot(path=str(OUTPUT / f'scorpion-{width}.png'))
-        print(width,panel.locator('.d-intro').inner_text())
+            page.screenshot(path=str(OUTPUT / (label+'.png')))
+        print(label,panel.locator('.d-intro').inner_text())
         page.keyboard.press('Escape')
         assert page.evaluate("localStorage.getItem('cna:autosave')")==state.decode()
         assert not errors,errors
     except Exception:
         if OUTPUT:
-            page.screenshot(path=str(OUTPUT / f'failed-scorpion-{width}.png'))
+            page.screenshot(path=str(OUTPUT / ('failed-'+label+'.png')))
         raise
     finally:
         page.close()
@@ -80,11 +104,12 @@ def inspect(browser, state, width):
 
 if OUTPUT:
     OUTPUT.mkdir(parents=True, exist_ok=True)
-snapshot = subprocess.check_output(['node','--input-type=module','-e',PREPARE],cwd=ROOT)
+snapshot, opponent = json.loads(subprocess.check_output(['node','--input-type=module','-e',PREPARE],cwd=ROOT))
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel='chrome', headless=True, args=[
         '--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'
     ])
     for width in [1440,390]:
-        inspect(browser,snapshot,width)
+        inspect(browser,snapshot.encode(),width)
+    inspect(browser,opponent.encode(),1440,own=False)
     browser.close()
