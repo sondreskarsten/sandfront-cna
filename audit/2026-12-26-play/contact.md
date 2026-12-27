@@ -144,3 +144,22 @@ The [stage records](nofilia-rebuild.jsonl) follow the same position from 28.1. T
 The 17th Machine Gun Battalion lost strength at water issue. From 30.3 the staff then raised the 17th Engineer Battalion at one strength point seven times in a row. All seven times the next water issue eliminated it. The revised staff defers a previously dry casualty at this depot when the unit carries no water and the site has neither water nor stores. A human commander can still raise it. The direct check raised the 201st instead. It survived three stages and was dry and short of stores at the end.
 
 The extra 28 replacement points retained did not produce another attack. Eight lots at the depot needed rations, and the site had no stores at any observed draft window. The campaign recorder now counts `unitsRaised` and `repeatRaises` separately from `rebuilds`, which only counts strength attached to existing units. Older comparison runs lack the new fields.
+
+### Three full campaigns with each depot policy
+
+The [six runs](https://github.com/sondreskarsten/sandfront-cna/actions/runs/52136581975) paired each seed on one engine. Both commanders chose the first suggestion through all 333 stages. Only the order policy changed, from [earlier](https://github.com/sondreskarsten/sandfront-cna/commit/da74a9f) to [automatic depot routing](https://github.com/sondreskarsten/sandfront-cna/commit/2b03060). These runs predate the corrected airfield openings and the dry casualty check.
+
+| Seed | Policy | Orders | Axis movement CP | Axis moves | Assaults by Axis / CW | Last Axis assault stage | Dry Axis combat counters | Draft orders to / from Nofilia | Axis unused quota / score | CW score |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 7 | Earlier | 25518 | 2449 | 204 | 11 / 8 | 93 | 127 / 194 | 0 / 0 | 2249 / 2344 | 789 |
+| 7 | Depot | 24038 | 2366.5 | 219 | 9 / 12 | 19 | 135 / 192 | 6 / 0 | 2241 / 2336 | 822 |
+| 23 | Earlier | 24536 | 2255.5 | 204 | 10 / 14 | 17 | 136 / 180 | 7 / 0 | 2290 / 2385 | 792 |
+| 23 | Depot | 25841 | 2079 | 191 | 10 / 12 | 17 | 131 / 184 | 4 / 0 | 2289 / 2384 | 776 |
+| 41 | Earlier | 24373 | 2344.5 | 190 | 12 / 11 | 254 | 134 / 201 | 0 / 0 | 2210 / 2305 | 784 |
+| 41 | Depot | 21608 | 2031 | 175 | 6 / 10 | 252 | 149 / 198 | 21 / 0 | 2188 / 2263 | 794 |
+
+Automatic routing raised the number of draft orders to Nofilia from 7 to 31. No move order took a draft onward in either group. Across the three games Axis moves fell from 598 to 585, movement CP spent fell from 7,049 to 6,476.5, and resolved Axis assaults fell from 33 to 25. The last movement reports counted 397 dry counters of 575 before and 415 of 574 with the depot policy. A draft order may cover multiple points. The assault columns count resolutions, including probes.
+
+All six games awarded an Axis strategic win. Unused replacement purchase allowance accounted for 95.9–96.7% of the Axis score. Movement CP carry no such reward. Neither side made an empty phasing assignment while its native menu offered a close assault or anti-armour target. This check cannot establish that the commander manoeuvred into contact when it could have.
+
+Consequently, an eligible stores, construction or fuel order for Nofilia stays near the top of the manual shortlist after Finish. Automatic play no longer commits a column or builds the depot solely on this heuristic. Emergency water deliveries and beneficial empty truck returns retain priority.

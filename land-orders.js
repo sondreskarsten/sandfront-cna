@@ -199,10 +199,17 @@
         if(x.priority>0 && !(phase==='replacement' && exposedRebuild(v,x))) positive.push(x)
         else other.push(x)
       }
+      const optional=[]
       if((phase==='convoy'||phase==='logistics') && v.field){
-        const job=(phase==='convoy' && convoyChoice(v,commands,positive)) ||
-          (!positive.length && nofiliaRelief(game,v,commands))
+        const job=phase==='convoy' && convoyChoice(v,commands,positive)
         if(job) positive.unshift(job)
+        // Three paired campaigns left every arriving draft at Nofilia.
+        // Preserve a manual route in the shortlist without committing
+        // trucks, fuel or construction points on the commander's behalf.
+        if(!positive.length){
+          const relief=nofiliaRelief(game,v,commands)
+          if(relief) optional.push(relief)
+        }
       }
       const finish={id:'end',title:'Finish '+title.toLowerCase()}
       // Keep the recommended order first while reserving space for distinct
@@ -214,7 +221,7 @@
         groups.get(key).push(x)
       }
       const choices=[]
-      for(const x of [...positive.slice(0,5),finish,...Array.from(groups.values(),xs=>xs[0]),...positive,...other]){
+      for(const x of [...positive.slice(0,5),finish,...optional,...Array.from(groups.values(),xs=>xs[0]),...positive,...other]){
         if(!choices.includes(x))choices.push(x)
         if(choices.length===12)break
       }
