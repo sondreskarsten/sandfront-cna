@@ -7,8 +7,29 @@ import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {oldView,mounts} from './previous-view.mjs'
 const [mode,file,limit='48',option]=process.argv.slice(2)
-assert.ok(!option || mode==='check' && option==='--mounted')
+assert.ok(!option || mode==='check' && ['--mounted','--arrival-choice'].includes(option))
 const viewBytes=raw=>option==='--mounted'?oldView(raw):raw
+// The optional stage editor adds exactly one command in Commonwealth
+// production. Check it before comparing every other byte with the archive.
+let editors=0
+function priorOffers(raw,v,g){
+ if(option!=='--arrival-choice')return raw
+ const command=v.support?.commands?.find(c=>c.id==='stages')
+ if(!command)return raw
+ assert.equal(v.support.phase,'production')
+ assert.equal(v.to_act,'cw')
+ const {roll:{draws,infantry,due},incoming}=g.state.production.cw
+ // Combine the draw with equipment already booked for this delivery.
+ const booked=incoming.filter(x=>x.due===due&&!x.stage).reduce((n,x)=>n+x.n,0)
+ const total=draws.reduce((n,x)=>n+x,infantry+booked)
+ const shares=[0,1,2].map(i=>Math.floor((total+2-i)/3))
+ assert.deepEqual(command,{id:'stages',title:'Choose arrival stages',
+   detail:'Turn '+due+' · '+shares.join('/')+' points in stages 1/2/3',priority:0,section:'Arrival stages'})
+ const entry=JSON.stringify(command)
+ assert.ok(raw.includes(entry)&&raw.indexOf(entry)===raw.lastIndexOf(entry))
+ editors++
+ return raw.replace(entry+',','').replace(','+entry,'').replace('['+entry+']','[]')
+}
 assert.ok(['record','check'].includes(mode))
 const {Game,LandOrders}=await import(pathToFileURL(resolve('land-runtime.mjs')))
 const sha=x=>createHash('sha256').update(x).digest('hex')
@@ -24,7 +45,7 @@ for(const scenario of readdirSync('vendor/cna/data/scenarios').filter(f=>f.endsW
   for(let i=0;i<=Number(limit);i++){
    const save=g.save(),view=g.view(),v=JSON.parse(view),before=old?.[slug][i]
    const at=slug+' '+i
-   const row={save:sha(save),view:sha(viewBytes(view))}
+   const row={save:sha(save),view:sha(viewBytes(priorOffers(view,v,g)))}
    if(before){assert.equal(row.save,before.save,at+' save');assert.equal(row.view,before.view,at+' view')}
    rows.push(row)
    if(v.over||i===Number(limit))break
@@ -56,6 +77,10 @@ for(const path of [...readdirSync('theatre3d').filter(f=>/^service-.*\.json$/.te
 if(!old)writeFileSync(file,JSON.stringify(trace))
 else assert.deepEqual(Object.keys(old),Object.keys(trace))
 console.log({orders,changed,digest:sha(JSON.stringify(trace))})
+if(option==='--arrival-choice'){
+ if(Number(limit)===48)assert.equal(editors,7)
+ console.log('Verified',editors,'arrival stage offers before comparison')
+}
 if(option==='--mounted'){
  if(Number(limit)===48)assert.equal(mounts.size,14,'unexpected mounted identities in the 48-order sample')
  console.log('Verified',mounts.size,'distinct mounted labels against the original views')
