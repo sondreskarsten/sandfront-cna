@@ -93,7 +93,7 @@
     {#if initiative}
       <div class="initiative" data-testid="initiative-choice">
         <strong>{sideName(view.initiative ?? view.to_act)} holds initiative</strong>
-        <span>Choose who moves first this stage. Player A moves and fights before Player B.</span>
+        <span>You can move first or let the other side advance and then respond.</span>
       </div>
       {#each ["axis", "cw"] as const as side (side)}
         <button type="button" data-order="declare-initiative" data-side={side} onclick={() => onorder({ "declare-initiative": { player_a: side } })}>{sideName(side)} is Player A</button>

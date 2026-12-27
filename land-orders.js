@@ -247,6 +247,11 @@
       } else if(step==='barrage'){
         const fires=[], targeted=new Set();
         const most=(f,target)=>target.startsWith('ship:')?f.points:Math.min(f.points,f.land_points??f.points);
+        const aim=target=>{
+          if(!target.startsWith('blind:'))return name(target);
+          const [,hex,kind,index]=target.split(':');
+          return kind+' contact '+index+' at '+hex;
+        };
         let paid=0;
         for(const f of opt.firers){
           if(!f.points || f.ammo_short) continue;
@@ -260,8 +265,32 @@
         if(fires.length){
           const order=affordable(step,'fires',fires,paid);
           const used=order[step].fires;
-          add('fire','Fire '+used.length+' batteries at '+list(used.map(f=>name(f.target))),order,3);
-          if(used.length>1) add('first','Fire only '+name(fires[0].piece)+' at '+name(fires[0].target),{barrage:{fires:fires.slice(0,1)}},1);
+          add('fire','Fire '+used.length+(used.length===1?' battery':' batteries')+' at '+list(used.map(f=>aim(f.target))),order,3);
+          if(used.length>1) add('first','Fire only '+name(fires[0].piece)+' at '+aim(fires[0].target),{barrage:{fires:fires.slice(0,1)}},1);
+          // A new contact can sort ahead of the gun we meant to suppress.
+          // Offer single-battery alternatives without revealing a unit ID.
+          // Reserve space for holding fire and up to five site targets.
+          const offered=new Set(used.map(f=>f.target)), alternatives=new Map();
+          for(const f of opt.firers){
+            if(!f.points || f.ammo_short)continue;
+            for(const target of f.targets){
+              if(!target.startsWith('blind:') || offered.has(target))continue;
+              const points=most(f,target);
+              if(points>0 && !alternatives.has(target))alternatives.set(target,{piece:f.piece,target,points});
+            }
+          }
+          const contacts=new Set();
+          // Give each hex and contact type a place before a second of its kind.
+          for(const repeat of [false,true])for(const [target,row] of alternatives){
+            if(entries.length>=6)break;
+            const group=target.slice(0,target.lastIndexOf(':'));
+            if(offered.has(target)||(!repeat&&contacts.has(group)))continue;
+            offered.add(target);
+            contacts.add(group);
+            add('contact-'+contacts.size+'-'+offered.size,
+              'Fire '+name(row.piece)+' at '+aim(target)+' · '+row.points+(row.points===1?' point':' points'),
+              {barrage:{fires:[row]}},-1);
+          }
         }
         add('hold','Hold fire',{barrage:{fires:[]}});
         const locations=new Set()

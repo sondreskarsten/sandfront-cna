@@ -25,6 +25,6 @@ test("a scenario grant needs no roll and a partial event stream remains unassign
   const grant: Event = { "initiative-determined": { holder: "axis", rolled: false } };
   expect(formatEvent(grant)).toBe("The scenario grants initiative to Axis.");
   const weather: Event = { "die-rolled": { purpose: "weather", value: 3 } };
-  const partial = [roll(1), weather, roll(6), won];
+  const partial: Event[] = ["set-up-complete", roll(1), weather, roll(6), won, "rommel-recalled", "bizerta-opened"];
   expect(formatEvents(partial)).toEqual(partial.map(e => formatEvent(e)));
 });

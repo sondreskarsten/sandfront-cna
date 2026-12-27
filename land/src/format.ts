@@ -18,6 +18,10 @@ export function formatEvents(events: readonly Event[], name: Namer = plain): str
   const lines = events.map(event => formatEvent(event, name));
   let rolls: number[] = [];
   for (const [index, event] of events.entries()) {
+    if (typeof event === "string") {
+      rolls = [];
+      continue;
+    }
     if ("die-rolled" in event && event["die-rolled"].purpose === "initiative") {
       rolls.push(event["die-rolled"].value);
       continue;
