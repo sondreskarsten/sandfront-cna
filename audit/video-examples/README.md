@@ -224,3 +224,20 @@ Run `node tests/video-air-orders.mjs`. This uses the production air service with
 In the service tests in `tests/video-air-orders.mjs`, a borrowed crew gets nine of twelve captured Bf 109Es ready on a die of 1. Under F116 A, German manufacture and borrowing each add one. The 70% result rounds up and the next attempt recovers the remaining three. A crew already working on ten repairs and eight fuel fills has six refit and eight fuel slots left. The optional individual method is separate arithmetic. Of 36 equally likely dice pairs the national success counts are 26, 21 and 15, falling to 15, 10 and 6 with a borrowed crew.
 
 A sandstorm takes five of 24 ready aircraft out of service when they share a field. The effect rounds once per hex and exempts delta terrain. A Bf 109E at C4414 can fly defensive patrol to C0314 at distance 41. C0214 at 42 is beyond reach even though the CR32 can still take the order. Repairing a damaged six-slot land field restores a single capacity point in one stage. A coastal flying boat basin takes three stages for three slots. The deployment test also checks that the shared log first reports one fighter class and then both aircraft types, with no ace rating revealed.
+
+## 5:09:36–5:12:36 · Railway use
+
+Run `node tests/video-rail.mjs`. The deployed network, works and supply services run on controlled records. Existing Rust comparisons for movement and loading are [indexed by function](native-cases.md). The tests supply local stocks and control of a five-hex stretch. They do not take the railway by force or deliver stock from Europe.
+
+* The B-sheet railway cannot carry supplies. E3613 to D3714 is available. The unbuilt extension from D3615 to D3515 becomes usable when complete, then stops serving the damaged hex. Only the two New Zealand railway companies can build at the supplied railhead. General engineers of either side can repair broken line. The service issues completion after one rested stage and one store.
+* Ten replacement points occupy two SP. Eleven are refused, and using one direction still permits the other. The next stage restores both. Combat-unit eligibility and unloading with an intermediate pickup have separate Rust checks.
+* The Axis requires five connected hexes. Each 250 stores plus 100 fuel at a working rail hex adds 300 tons. One set carries 75 ammunition points. Three sets meet the 900-ton threshold for one troop SP. Loss of the fifth hex destroys the stock.
+* The speaker describes importing rolling stock by sea at 5:12:36. F206 A concerns when trains run. The test uses the truck convoy window of the operations stage for freight. The rules represent the equipment by consuming stores and fuel at the controlled railhead.
+
+## 5:19:07–5:21:24 and 6:29:07 · The broken CV33
+
+The combined case in `tests/video-ground.mjs` keeps the actual breakdown at C3823. At the repair window, give a copy a temporary facility in C3822 with one fuel and one store. A normal tow order brings the CV33 there with its four retained fuel. The engine refuses a same-stage repair under §22.31. Both the refused order and a reload leave the save unchanged.
+
+To exercise the hypothetical later attempt, six separate copies clear the two arrival flags and use different positions in the seed-9 die sequence. This isolates the repair without simulating intervening turns. A die of 1, 2, 3 or 4 produces one CV33 replacement point and releases the four fuel to the dump. A 5 or 6 leaves the wreck and its fuel at the site. All six attempts cost one store and one fuel. Recovery of four fuel from the vehicle explains why a successful repair leaves more in the dump than it held before the order.
+
+The restriction on destroyed tanks at 5:19:35 has a mobile workshop exception in §22.62. Commonwealth recovery squadrons can attempt selected destroyed tanks in the field. The German squadron excludes Italian and captured tanks. Scenario repair lists can also override the general list of major sites under R-099.

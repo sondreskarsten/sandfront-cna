@@ -409,6 +409,59 @@ test('4:38:41–6:22:20 | combined orders, original seed control, then controlle
   resolveLosses(t,close,false)
 })
 
+// 5:20:36 and 6:29:07. The original tank started this stage intact.
+// Give one copy a temporary workshop a single hex back and supply it.
+// The later repair cases separately assume a settled point at that site.
+function repairChecks(t,s){
+  const copy=structuredClone(s),h='C3822',a=copy.sandfront.logistics.axis
+  assert.deepEqual(copy.broken_down.C3823,[{side:'axis',nation:'it',weapon:'CV33',points:1,this_stage:1}])
+  a.temporarySites=[...(a.temporarySites||[]),h]
+  a.dumps[h]={fuel:1,stores:1,ammo:0,water:0}
+  const g=reopen(t,JSON.stringify(copy))
+  const tow={tow:{hex:'C3823',weapon:'CV33',points:1,path:[h]}}
+  const repair={'facility-repair':{hex:h,weapon:'CV33'}}
+  assert.deepEqual(issue(g,'axis',tow).find(e=>e.towed).towed,
+    {from:'C3823',points:1,side:'axis',to:h,weapon:'CV33'})
+  const written=g.save()
+  const result=JSON.parse(g.apply('axis',JSON.stringify(repair)))
+  assert.equal(result.illegal.case,'22.31')
+  assert.equal(g.save(),written)
+  roundTrip(g)
+
+  const settled=JSON.parse(written)
+  const wreck=settled.broken_down[h][0]
+  assert.deepEqual([wreck.towed,wreck.this_stage],[1,1])
+  delete wreck.towed
+  delete wreck.this_stage
+  const salvage={hex:h,origin:'axis',weapon:'CV33',points:1,fuel:4}
+  assert.deepEqual(settled.sandfront.logistics.axis.vehicleFuel,[salvage])
+  // Six independent save copies aligned to actual seed-9 d6 positions.
+  for(const [draws,die] of [[19,1],[6,2],[2,3],[0,4],[5,5],[1,6]]){
+    settled.rng.draws=draws
+    const state=Game.load(JSON.stringify(settled))
+    try{
+      const before=structuredClone(state.state.logistics.axis.dumps[h])
+      const events=issue(state,'axis',repair)
+      assert.ok(events.some(e=>e.campaign?.includes('used 1 fuel and 1 stores')))
+      const event=events.find(e=>e['facility-repaired'])['facility-repaired']
+      const fixed=Number(die<=4)
+      assert.deepEqual(event,{attempted:1,die,hex:h,kind:'temporary',repaired:fixed,weapon:'CV33'})
+      const after=JSON.parse(state.save())
+      assert.equal(after.repaired?.axis?.[h]?.CV33??0,fixed)
+      assert.equal(after.broken_down?.[h]?.[0].points??0,1-fixed)
+      const stock=state.state.logistics.axis.dumps[h]
+      // Fuel carried by the wreck follows the tow and is released
+      // to the dump on successful repair. Count both locations.
+      const left=state.state.logistics.axis.vehicleFuel??[]
+      assert.deepEqual(left,fixed?[]:[salvage])
+      assert.equal(stock.fuel,4*fixed)
+      assert.equal(before.stores-stock.stores,1)
+      assert.equal(before.fuel+salvage.fuel-stock.fuel-(left[0]?.fuel??0),1)
+      roundTrip(state)
+    }finally{state.free()}
+  }
+}
+
 function patrolChecks(t,g){
   // Continue the supplied branch without editing the clock or combat record.
   issue(g,'axis','end-segment')
@@ -422,6 +475,7 @@ function patrolChecks(t,g){
   assert.equal(view(g).clock.phase,'repair')
   const s=JSON.parse(g.save())
   assert.deepEqual(s.stage_record.fought,['axis'])
+  repairChecks(t,s)
   const end=issue(g,'axis','pass')
   assert.ok(end.some(e=>e['phase-skipped']?.clock.phase==='patrol'))
   assert.equal(view(g).clock.half,'B')

@@ -408,7 +408,11 @@ test('4:31:56 | repair an existing airfield and construct a separate flying boat
     for(let i=1;i<=stages;i++){
       Object.assign(c,{turn:58,stage:i})
       c.view.workers_rested=['eng']
+      // §24.11 counts the stage before opening the completed site.
       air.completeWorks(c,c.view,[])
+      assert.equal(a.construction[0].left,stages-i)
+      assert.equal(a.bases[h]?.capacity,kind==='repair'?5:undefined)
+      air.completeWorks(c,c.view,[],true)
       if(i<stages)assert.equal(a.bases[h],undefined)
     }
     const field=a.bases[h]
