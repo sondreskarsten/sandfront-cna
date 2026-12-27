@@ -119,6 +119,10 @@ function marksOf(events){
     }else if(type==='moved-off-map'){
       const hex=where(e.piece)
       if(hex&&!e.location?.hex)items.push({kind:'leave',hex})
+    }else if(type==='move-interrupted'){
+      if(e.at)items.push({kind:'halt',hex:e.at,ids:e.pieces||[]})
+    }else if(type==='transferred'){
+      items.push({kind:'sail',hex:'E3613',text:e.to==='valletta'?'sailed for Valletta':'due from Valletta'})
     }else if(type==='arrived'){
       if(e.at?.hex)items.push({kind:'arrive',hex:e.at.hex,ids:e.pieces||[]})
     }
@@ -349,6 +353,8 @@ export function fieldOverlay(c,cells,project,point,{showFront,showTransit,width,
     else if(item.kind==='fallback')chip(c,p.x,y+18,item.text,'#8a5a1c')
     else if(item.kind==='stall')chip(c,p.x-p.r*.3,y+18,'broke down','#5d554b')
     else if(item.kind==='leave')chip(c,p.x,y-18,'left the map','#3f5a6b')
+    else if(item.kind==='halt')chip(c,p.x,y-18,'halted','#8a5a1c')
+    else if(item.kind==='sail')chip(c,p.x,y-18,item.text,'#3f5a6b')
     else if(item.kind==='arrive')chip(c,p.x,y-18,'arrived','#2f6b4a')
     else if(item.kind==='gone'){
       // An open ring with a bar: the rail-cut disc on the board keeps its cross.

@@ -90,7 +90,7 @@
   {"id": "20.52", "page": 32, "text": "To upgrade, add one TOE point of an allowed tank to the unit. It may replace a lost point, or be added without raising strength if the unit is full.", "params": {}, "refs": ["20.53"]},
   {"id": "20.53", "page": 32, "text": "Allowed: Commonwealth Stuarts; German Pz II; Italian M11 or L6/40 tanks, or armored recce or armored car points.", "params": {"commonwealth": ["stuart"], "german": ["pz_ii"], "italian": ["m11", "l6_40", "armored_recce_points"]}, "refs": []},
   {"id": "20.54", "page": 32, "text": "An upgraded point has anti-armor 1 instead of 0 and offensive close assault 3 instead of 2.", "params": {"anti_armor": 1, "offensive_close_assault": 3}, "refs": []},
-  {"id": "20.55", "page": 32, "text": "The earliest upgrade date is misprinted.", "params": {"printed": "until1/39"}, "refs": [], "flags": ["F26"]},
+  {"id": "20.55", "page": 32, "text": "No unit may be upgraded before stage 1 of game-turn 39 (July 1941). The date is printed as stage/game-turn, with the space before it lost.", "params": {"earliest": {"stage": 1, "turn": 39}, "printed": "until1/39"}, "refs": [], "flags": ["F26"]},
   {"id": "20.6", "page": 32, "text": "Axis replacement points enter from the replacement pool as planned by the Axis player.", "params": {}, "refs": ["20.66"]},
   {"id": "20.61", "page": 32, "text": "The pool gives the maximum points of each type for the whole campaign, and scenarios have their own limits. There is also a limit per turn and type.", "params": {}, "refs": ["20.66", "20.67"]},
   {"id": "20.62", "page": 32, "text": "The Axis may bring in any number of points in a stage within those limits. Each uses shipping tonnage as listed in the pool.", "params": {}, "refs": ["20.23", "20.66", "56.0"], "flags": ["F27"], "erratum": "20.62"},
@@ -285,7 +285,7 @@
  "flags": {
   "F24": "19.65 cites 20.6 for using light tanks in recce units. That is 20.5, so ref is set to 20.5. Needs confirmation.",
   "F25": "Commonwealth production lead time: 20.21 says four game-turns, 20.72 says two months but its own example shows one. The errata settles on one month, which matches four game-turns. No decision needed unless you disagree.",
-  "F26": "20.55 is misprinted as 'until1/39', before the campaign starts. The errata does not mention it, so the earliest upgrade date is unknown. Needs a decision.",
+  "F26": "20.55 prints the earliest upgrade date as 'until1/39', without a space. 34.82 and 43.13 write dates in the same form, stage/game-turn, beside the month, so it is stage 1 of game-turn 39, July 1941.",
   "F27": "Settled: 20.62 cites 51.5, and 20.64 and 30.0 cite 51.0, for shipping. Section 51 is stores; section 56 is the Axis naval convoys, so ref is 56.0.",
   "F29": "20.82 lets the strongest unit go when none is at 75%, but 20.83 and 20.85 eliminate or bar units below 75%. Reading: 20.82 covers withdrawals by type, 20.85 named units. Needs confirmation.",
   "F31": "The introduction to 21.0 says to add the two dice. 21.31, the table and the example read them sequentially, which was used. Needs confirmation.",

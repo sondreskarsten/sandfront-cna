@@ -67,6 +67,37 @@ pub struct Route {
     pub hex: String,
 }
 
+/// The way from an aircraft's base to a convoy lane (§56.18): the hexes flown to the
+/// port the chart measures from, if it measures from one, and the printed figure.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+pub struct Leg {
+    pub rally: Option<&'static str>,
+    pub hexes: f64,
+    pub figure: f64,
+}
+
+/// A base with aircraft for the lanes, and how far they fly on each mission.
+/// The Axis only covers its convoys: it neither searches for them nor strikes them.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct LaneBase {
+    pub base: String,
+    #[serde(flatten)]
+    pub leg: Leg,
+    pub distance: f64,
+    pub search: f64,
+    pub strike: f64,
+    pub fighters: f64,
+}
+
+/// What a lane is to the side asking: its bases, and the guns of its own convoy.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct LaneReach {
+    pub lane: u32,
+    pub figures: Vec<(&'static str, Option<f64>)>,
+    pub guns: Option<f64>,
+    pub reach: Vec<LaneBase>,
+}
+
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Forecast {
@@ -208,25 +239,34 @@ fn hold(id: &str) -> f64 {
     HOLDS.iter().find(|h| h.0 == id).map_or(0., |h| h.1)
 }
 
+/// The ports the chart measures the lanes from (§56.18).
+const RALLIES: [&str; 3] = ["A4827", "B5925", "C4807"];
+
 /// The distance an aircraft flies from its base to a convoy lane (§56.18).
 pub fn air_distance(base: &str, lane: u32) -> f64 {
+    air_leg(base, lane).map_or(f64::INFINITY, |l| l.hexes + l.figure)
+}
+
+/// The shortest way from a base to a convoy lane. A dash on the chart is no way.
+pub fn air_leg(base: &str, lane: u32) -> Option<Leg> {
     let d = charts();
     let row = &d.lanes[lane as usize - 1].distances;
     let name = base.to_lowercase();
     if maltese(base) || name == "malta" {
-        return row[5].unwrap_or(0.);
+        return row[5].map(|figure| Leg { rally: None, hexes: 0., figure });
     }
     if let Some(i) = ["sicily", "italy", "crete"].iter().position(|s| *s == name) {
-        return row[i + 2].unwrap_or(f64::INFINITY);
+        return row[i + 2].map(|figure| Leg { rally: None, hexes: 0., figure });
     }
     let short = |s: &str| s.split(" (").next().unwrap_or("").to_owned();
     let off = d.off_map.iter().find(|r| short(&r.name.to_lowercase()) == short(&name));
     let h = off.map_or(base, |r| r.entry.as_str());
     if !battlefield(h) {
-        return f64::INFINITY;
+        return None;
     }
-    let near = ["A4827", "B5925", "C4807"].iter().enumerate().map(|(i, to)| distance(h, to) + row[6 + i].unwrap_or(0.));
-    off.map_or(0., |r| r.distance) + near.fold(f64::INFINITY, f64::min)
+    let start = off.map_or(0., |r| r.distance);
+    RALLIES.iter().enumerate().filter_map(|(i, &to)| row[6 + i].map(|figure| Leg { rally: Some(to), hexes: start + distance(h, to), figure }))
+        .min_by(|a, b| (a.hexes + a.figure).total_cmp(&(b.hexes + b.figure)))
 }
 
 const STEPS: [(i32, i32); 6] = [(1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1)];
@@ -557,6 +597,33 @@ impl<'a> Run<'a> {
             3 | 4 => turn >= 32.,
             _ => true,
         }).map(|(i, l)| Route { lane: i as u32 + 1, origin: &l.origin, port: &l.port, hex: s.dest(i as u32 + 1).hex.clone() }).collect()
+    }
+
+    /// The open lanes as the aircraft of this side reach them. Only the Axis
+    /// is told the guns of its convoys, one to 1,000 tons (§56.16).
+    pub fn lane_reach(&self, s: &Sea) -> Vec<LaneReach> {
+        let wing = self.wing();
+        let axis = self.side == Side::Axis;
+        let mut bases: Vec<&str> = wing.iter().map(|p| p.base.as_str()).collect();
+        bases.sort_unstable();
+        bases.dedup();
+        self.lanes(s, self.w.turn).into_iter().map(|Route { lane, .. }| {
+            let row = &charts().lanes[lane as usize - 1].distances;
+            let reach = bases.iter().filter_map(|&base| {
+                let leg = air_leg(base, lane)?;
+                let best = |f: fn(&ConvoyPlane) -> f64| wing.iter().filter(|p| p.base == base).map(f).fold(0., f64::max);
+                Some(LaneBase {
+                    base: base.to_owned(), leg, distance: leg.hexes + leg.figure,
+                    search: if axis { 0. } else { best(|p| if !p.recon { 0. } else if p.recon_range != 0. { p.recon_range } else { p.range }) },
+                    strike: if axis { 0. } else { best(|p| if p.bomb > 0. || p.torpedo > 0. { p.range } else { 0. }) },
+                    fighters: best(|p| if p.fighter { p.cap_range } else { 0. }),
+                })
+            }).collect();
+            LaneReach {
+                lane, reach, figures: RALLIES.iter().enumerate().map(|(i, &h)| (h, row[6 + i])).collect(),
+                guns: axis.then(|| (s.lane_mass(lane) / 24000.).floor()),
+            }
+        }).collect()
     }
 
     /// What replacement orders may count on. The convoy die is not rolled.
