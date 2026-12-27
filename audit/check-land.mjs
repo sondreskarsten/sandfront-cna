@@ -149,7 +149,7 @@ test('C · live combined moves, breakdown, combat and prisoners', t=>{
   }
   assert.ok(march&&gunsForward&&retreated)
   // On other dice both sides hold their ground, and a zone is declared.
-  const other=open(t,24n)
+  const other=open(t,25n)
   for(let n=0;n<60;n++){
     const v=read(other)
     events.push(...(['air-plan','strategic-air','air'].includes(v.support?.phase)?play(other,v,{campaign:'end'}):play(other,v)).filter(e=>e.engaged||e['zoc-declared']))

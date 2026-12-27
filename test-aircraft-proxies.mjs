@@ -8,7 +8,9 @@ import {airReader} from './theatre3d/air-reader.js'
 const fresh=[['C30',9,'Hurricane Mk. IID'],['C40',43,'Wellington Mk. I']]
 const legacy=[['C30',7,'Hurricane Mk. IIB'],['C40',44,'Wellington Mk. IV']]
 const read=g=>JSON.parse(g.view())
-const previous=JSON.parse(readFileSync(new URL('./audit/2026-12-26-play/map-settled-frozen.json',import.meta.url)))
+// 4/6 SA Armoured Car has eight cars in both openings and six units their
+// printed morale and allowance; the rest is the opening in audit/2026-12-26-play/map-settled-frozen.json.
+const opening={'the-last-chance':'74ba63ee84675118498bb29f2855672fdabbefe5c2a2203c7f88b4c642515655','the-long-retreat':'1faadb7149c722023583710a862c2de8ff76f34184e3671ec77ad4635aa9f571'}
 function checkRoster(g,expected){
   const v=read(g),rows=airReader(v,g.situation())
   assert.equal(v.to_act,'cw')
@@ -40,7 +42,7 @@ for(const slug of ['the-last-chance','the-long-retreat']){
       const air=structuredClone(g.state.air)
       for(const [id,model] of legacy)air.cw.squadrons.find(q=>q.id===id).model=model
       g.state.air=air
-      assert.equal(createHash('sha256').update(g.save()).digest('hex'),previous[slug][0].save)
+      assert.equal(createHash('sha256').update(g.save()).digest('hex'),opening[slug])
     }finally{g.free()}
   })
 }
