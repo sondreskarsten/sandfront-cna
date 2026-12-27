@@ -307,6 +307,22 @@ impl<'a> Run<'a> {
                 .filter(|x| x.cp != 0. && x.cp <= 10. && m.terrain(&x.hex) != Some("sea"))
                 .map(|x| (distance(&x.hex, target), x)).filter(|(d, _)| *d < start).collect();
             stops.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cp.total_cmp(&b.1.cp)));
+            // §21.63: part of the vehicles in the hex may go and the rest stay.
+            if let Some((_, stop)) = stops.first().filter(|_| count > 1.) {
+                let (at, stamp, stop) = (from.clone(), now.clone(), stop.clone());
+                let (to, half) = (stop.hex.clone(), (count / 2.).ceil());
+                list.push(Offer::new(format!("tow-{i}-{to}-part"), format!("{from} → {to} · tow {} of {} {}", num(half), num(count), w.class),
+                    format!("{} CP toward {target} · the rest stay · no repairs this stage", num(stop.cp)), &to, -0.5, "Towing", move |r| {
+                        let mut gone = r.mine().wrecks[i].clone();
+                        r.mine().wrecks[i].count -= half;
+                        gone.count = half;
+                        gone.hex.clone_from(&stop.hex);
+                        gone.towed.set(stamp);
+                        r.mine().wrecks.push(gone);
+                        r.emit(format!("{at} · towed {} of {} broken trucks to {} for {} CP.", num(half), num(count), stop.hex, num(stop.cp)));
+                        Ok(())
+                    }));
+            }
             for (_, stop) in stops.into_iter().take(5) {
                 let (at, stamp) = (from.clone(), now.clone());
                 let to = stop.hex.clone();

@@ -249,6 +249,8 @@ impl GameState {
         self.rail_runs.clear();
         self.rail_supply_way = None;
         self.blockship_fired = false;
+        self.road_split.clear();
+        self.road_parts.clear();
         self.coast_fire = Default::default();
         for p in self.pieces.values_mut() {
             if p.cp_spent == Cp::ZERO

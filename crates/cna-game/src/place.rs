@@ -4,11 +4,11 @@
 
 use crate::data::Data;
 use crate::event::{Event, Illegal};
-use crate::piece::{Location, PieceId, PieceKind};
+use crate::piece::{Location, Piece, PieceId, PieceKind};
 use crate::state::{GameState, Pending};
 use cna_data::map::HexId;
-use cna_data::oa::Nation;
-use cna_data::scenario::{Locator, Placement, Side, StackedWith};
+use cna_data::oa::{Nation, UnitId};
+use cna_data::scenario::{Locator, Placement, Share, Side, StackedWith};
 use std::collections::{BTreeMap, BTreeSet};
 
 impl GameState {
@@ -43,7 +43,15 @@ impl GameState {
         hex: &HexId,
     ) -> Result<Vec<Event>, Illegal> {
         self.check_place(data, player, piece, hex)?;
-        self.pieces.get_mut(piece).expect("checked").location = Location::Hex(hex.clone());
+        let division = matches!(&self.pieces[piece].location, Location::Pending(p)
+            if p.locators.contains(&Locator::StackedWith(StackedWith::ItalianInfantryDivision)))
+        .then(|| self.italian_division_at(data, player, hex))
+        .flatten();
+        let p = self.pieces.get_mut(piece).expect("checked");
+        p.location = Location::Hex(hex.clone());
+        if division.is_some() {
+            p.host = division;
+        }
         // Placed with its parent, or its own units with it, it starts
         // attached (4.25).
         self.attach_where_stacked(Some(std::slice::from_ref(piece)));
@@ -93,6 +101,7 @@ impl GameState {
         }
         let p = self.pieces.get_mut(piece).expect("checked");
         p.location = f.location.clone();
+        p.host = f.host.clone();
         p.attached_to = None;
         if let Some(&points) = fresh.pending_motorisation.get(piece) {
             if let Some(m) = self
@@ -107,6 +116,56 @@ impl GameState {
         Ok(vec![Event::Unplaced {
             piece: piece.clone(),
         }])
+    }
+
+    /// The HQ of an Italian infantry division on `hex` (62.41).
+    fn italian_division_at(&self, data: &Data, player: Side, hex: &HexId) -> Option<UnitId> {
+        self.pieces
+            .values()
+            .filter(|q| q.side == player && q.kind == PieceKind::Hq && q.hex() == Some(hex))
+            .filter_map(|q| q.id.unit())
+            .find(|u| {
+                u.nation() == Nation::It
+                    && data.oa.unit(u).is_some_and(|x| {
+                        x.echelon == Some(cna_data::oa::Echelon::Division)
+                            && x.attachment_parent.iter().any(|k| k == "infantry-division")
+                    })
+            })
+    }
+
+    /// What the group of `share` still allows `p` on `hex` (62.62, 63.82).
+    fn share_refusal(&self, p: &Piece, share: &Share, open: bool, hex: &HexId) -> Option<Illegal> {
+        let block = p.entry?.block;
+        let group: Vec<(&Piece, &HexId)> = self
+            .pieces
+            .values()
+            .filter(|q| q.id != p.id && q.side == p.side && q.entry.is_some_and(|e| e.block == block))
+            .filter_map(|q| Some((q, q.hex()?)))
+            .collect();
+        let refuse = |why: String| Some(Illegal::new("59.2", format!("{}: {why}", p.id)));
+        if share.one_regular
+            && p.kind == PieceKind::SupplyUnit
+            && group.iter().any(|(q, at)| *at == hex && q.kind == PieceKind::SupplyUnit)
+        {
+            return refuse(format!("{hex} holds one regular supply unit already"));
+        }
+        if let Some(most) = share.hexes.filter(|_| !open) {
+            let used: BTreeSet<&HexId> = group
+                .iter()
+                .map(|(_, at)| *at)
+                .filter(|at| share.also.contains(&at.sheet()))
+                .collect();
+            if !used.contains(hex) && used.len() >= most as usize {
+                return refuse(format!("the group stands in {most} free hexes already"));
+            }
+        }
+        if let Some(most) = &share.most
+            && most.sheets.contains(&hex.sheet())
+            && group.iter().filter(|(_, at)| most.sheets.contains(&at.sheet())).count() >= most.units as usize
+        {
+            return refuse(format!("{} units of the group stand on those sheets already", most.units));
+        }
+        None
     }
 
     /// Everything `place` checks, and nothing it changes: the one owner
@@ -161,6 +220,21 @@ impl GameState {
                 "R-135",
                 format!("{piece} starts with a German unit; {hex} holds none"),
             ));
+        }
+        if placement
+            .locators
+            .contains(&Locator::StackedWith(StackedWith::ItalianInfantryDivision))
+            && self.italian_division_at(data, player, hex).is_none()
+        {
+            return Err(Illegal::new(
+                "62.41",
+                format!("{piece} starts attached to an Italian infantry division; {hex} holds none"),
+            ));
+        }
+        if let Some(share) = &placement.share
+            && let Some(e) = self.share_refusal(p, share, listed(data, placement, hex, &mut Near::new()), hex)
+        {
+            return Err(e);
         }
         // `together`: the first of the block placed chooses the hex.
         if let Some(g) = p.group
@@ -326,6 +400,15 @@ pub(crate) fn allowed_near(
     hex: &HexId,
     near: &mut Near,
 ) -> bool {
+    listed(data, placement, hex, near)
+        || placement
+            .share
+            .as_ref()
+            .is_some_and(|s| s.also.contains(&hex.sheet()) && !s.except.contains(hex))
+}
+
+/// Whether the locators themselves hold the hex.
+fn listed(data: &Data, placement: &Placement, hex: &HexId, near: &mut Near) -> bool {
     placement
         .locators
         .iter()
@@ -372,6 +455,7 @@ pub(crate) fn area(data: &Data, placement: &Placement) -> Vec<HexId> {
         ),
         _ => None,
     });
+    let seed = seed.filter(|_| placement.share.as_ref().is_none_or(|s| s.also.is_empty()));
     if placement
         .locators
         .iter()

@@ -2691,6 +2691,7 @@
     {
      "id": "unit:it:i-65-bn",
      "name": "I/65 Bn",
+     "cpa": "10+",
      "abbreviation": "I/65",
      "id_code": "u",
      "parent": "unit:it:65th-regt-mtr-hq",
@@ -2711,6 +2712,7 @@
     {
      "id": "unit:it:ii-65",
      "name": "II/65",
+     "cpa": "10+",
      "abbreviation": "II/65",
      "id_code": "u",
      "parent": "unit:it:65th-regt-mtr-hq",
@@ -2777,6 +2779,7 @@
     {
      "id": "unit:it:i-66-bn",
      "name": "I/66 Bn",
+     "cpa": "10+",
      "abbreviation": "I/66",
      "id_code": "u",
      "parent": "unit:it:66th-regt-mtr-hq",
@@ -2797,6 +2800,7 @@
     {
      "id": "unit:it:ii-66-bn",
      "name": "II/66 Bn",
+     "cpa": "10+",
      "abbreviation": "II/66",
      "id_code": "u",
      "parent": "unit:it:66th-regt-mtr-hq",
@@ -2817,6 +2821,7 @@
     {
      "id": "unit:it:iii-66-bn",
      "name": "III/66 Bn",
+     "cpa": "10+",
      "abbreviation": "III/66",
      "id_code": "u",
      "parent": "unit:it:66th-regt-mtr-hq",
@@ -3909,6 +3914,7 @@
     {
      "id": "unit:it:i-61-bn",
      "name": "I/61 Bn",
+     "cpa": "10+",
      "abbreviation": "I/61",
      "id_code": "u",
      "parent": "unit:it:61st-regt-mtr-hq",
@@ -3929,6 +3935,7 @@
     {
      "id": "unit:it:ii-61-bn",
      "name": "II/61 Bn",
+     "cpa": "10+",
      "abbreviation": "II/61",
      "id_code": "u",
      "parent": "unit:it:61st-regt-mtr-hq",
@@ -3949,6 +3956,7 @@
     {
      "id": "unit:it:iii-61",
      "name": "III/61",
+     "cpa": "10+",
      "abbreviation": "III/61",
      "id_code": "u",
      "parent": "unit:it:61st-regt-mtr-hq",
@@ -3995,6 +4003,7 @@
     {
      "id": "unit:it:i-62-bn",
      "name": "I/62 Bn",
+     "cpa": "10+",
      "abbreviation": "I/62",
      "id_code": "u",
      "parent": "unit:it:62nd-regt-mtr-hq",
@@ -4015,6 +4024,7 @@
     {
      "id": "unit:it:ii-62-bn",
      "name": "II/62 Bn",
+     "cpa": "10+",
      "abbreviation": "II/62",
      "id_code": "u",
      "parent": "unit:it:62nd-regt-mtr-hq",
@@ -4035,6 +4045,7 @@
     {
      "id": "unit:it:iii-62-bn",
      "name": "III/62 Bn",
+     "cpa": "10+",
      "abbreviation": "III/62",
      "id_code": "u",
      "parent": "unit:it:62nd-regt-mtr-hq",
@@ -5723,6 +5734,7 @@
     {
      "id": "unit:it:sceferzen-oasis-garrison-bn",
      "name": "Sceferzen Oasis Garrison Bn",
+     "garrison": "C3419",
      "abbreviation": "Scfzrn",
      "id_code": "dd",
      "infantry_type": "heavy-weapons",
@@ -5735,6 +5747,7 @@
     {
      "id": "unit:it:fort-maddalenna-garrison-bn",
      "name": "Fort Maddalenna Garrison Bn",
+     "garrison": "C3019",
      "abbreviation": "FtMad",
      "id_code": "q",
      "infantry_type": "heavy-weapons",
@@ -5749,6 +5762,7 @@
     {
      "id": "unit:it:egug-garrison-bn",
      "name": "EGUG Garrison Bn",
+     "garrison": "C1715",
      "abbreviation": "EGUG",
      "id_code": "ee",
      "infantry_type": "heavy-weapons",
@@ -5761,6 +5775,7 @@
     {
      "id": "unit:it:benina-aa-battery",
      "name": "Benina AA Battery",
+     "garrison": "A4829",
      "abbreviation": "Benina",
      "id_code": "uu",
      "parent": null,
@@ -5778,6 +5793,7 @@
     {
      "id": "unit:it:mechili-garrison-bn",
      "name": "Mechili Garrison Bn",
+     "garrison": "B4921",
      "abbreviation": "Mechili",
      "id_code": "r",
      "infantry_type": "heavy-weapons",
@@ -5792,6 +5808,7 @@
     {
      "id": "unit:it:soluch-garrison-at-coy",
      "name": "Soluch Garrison AT Coy",
+     "garrison": "A4130",
      "abbreviation": "Soluch",
      "id_code": "rr",
      "parent": null,
@@ -5812,6 +5829,7 @@
     {
      "id": "unit:it:soluch-garrison-arty-regt",
      "name": "Soluch Garrison ARty Regt",
+     "garrison": "A4130",
      "abbreviation": "Soluch",
      "id_code": "jj",
      "parent": null,

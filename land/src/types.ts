@@ -217,7 +217,7 @@ export type Order =
   | { "retreat-before-assault": { pieces: PieceId[]; path: HexId[] } }
   | { "assign-forces": { assignments: Assignment[] } }
   | { assault: { target: HexId } }
-  | { retreat: { path: HexId[] } }
+  | { retreat: { path: HexId[]; pieces?: PieceId[] } }
   | { "designate-reserve": { pieces: PieceId[] } }
   | { "release-reserve": { pieces: PieceId[] } }
   | "end-segment"

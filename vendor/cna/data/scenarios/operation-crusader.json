@@ -751,6 +751,7 @@
     {
      "placement": {
       "region": "libya",
+      "stacked_with": "italian-infantry-division",
       "constraint": "each attached to any Italian infantry division, stacked with it"
      },
      "units": [
@@ -2731,6 +2732,7 @@
          "B4933",
          "B4432"
         ],
+        "share": {"also": ["B"]},
         "constraint": "Gazala, Rotunda Segnali or any location(s) on sheet B, spread as the player likes"
        },
        "kind": "supply-unit",
@@ -2744,6 +2746,7 @@
          "B4933",
          "B4432"
         ],
+        "share": {"also": ["B"]},
         "constraint": "Gazala, Rotunda Segnali or any location(s) on sheet B, spread as the player likes"
        },
        "kind": "dummy-supply-unit",
@@ -2810,6 +2813,7 @@
          "C3419",
          "C3721"
         ],
+        "share": {"also": ["D"], "except": ["D3714"], "hexes": 2, "one_regular": true},
         "constraint": "Oxford Circus, Bir Scheferzen, Sidi Suleiman or any two hexes of sheet D other than Mersa Matruh; at most one regular supply unit per hex"
        },
        "kind": "supply-unit",
@@ -2824,6 +2828,7 @@
          "C3419",
          "C3721"
         ],
+        "share": {"also": ["D"], "except": ["D3714"], "hexes": 2, "one_regular": true},
         "constraint": "Oxford Circus, Bir Scheferzen, Sidi Suleiman or any two hexes of sheet D other than Mersa Matruh; at most one regular supply unit per hex"
        },
        "kind": "dummy-supply-unit",
@@ -2939,6 +2944,7 @@
          "B4933",
          "B4432"
         ],
+        "share": {"also": ["B"]},
         "constraint": "Gazala, Rotunda Segnali or any location(s) on sheet B, spread as the player likes"
        },
        "kind": "supply-unit",
@@ -2952,6 +2958,7 @@
          "B4933",
          "B4432"
         ],
+        "share": {"also": ["B"]},
         "constraint": "Gazala, Rotunda Segnali or any location(s) on sheet B, spread as the player likes"
        },
        "kind": "dummy-supply-unit",
@@ -3018,6 +3025,7 @@
          "C3419",
          "C3721"
         ],
+        "share": {"also": ["D"], "except": ["D3714"], "hexes": 2, "one_regular": true},
         "constraint": "Oxford Circus, Bir Scheferzen, Sidi Suleiman or any two hexes of sheet D other than Mersa Matruh; at most one regular supply unit per hex"
        },
        "kind": "supply-unit",
@@ -3032,6 +3040,7 @@
          "C3419",
          "C3721"
         ],
+        "share": {"also": ["D"], "except": ["D3714"], "hexes": 2, "one_regular": true},
         "constraint": "Oxford Circus, Bir Scheferzen, Sidi Suleiman or any two hexes of sheet D other than Mersa Matruh; at most one regular supply unit per hex"
        },
        "kind": "dummy-supply-unit",
