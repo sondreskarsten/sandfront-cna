@@ -1,7 +1,7 @@
 name: Rust simulation
 on:
   push:
-    branches: ['round*/**']
+    branches: ['round*/**', 'native/**']
     paths:
       - '.github/workflows/native.yml'
       - 'Cargo.*'
@@ -28,3 +28,33 @@ jobs:
           persist-credentials: false
       - name: Check the Rust workspace with the checked-in rules
         run: cargo test --locked --workspace --no-fail-fast
+  browser-engine:
+    if: startsWith(github.ref, 'refs/heads/native/') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_RELEASE_DEBUG: 'false'
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: s
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build the simulation for the browser
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown
+          export CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS="--remap-path-prefix=$HOME/.cargo=cargo --remap-path-prefix=$PWD=engine"
+          cargo +1.100.1 build --locked --release --target wasm32-unknown-unknown -p cna-web
+      - name: Generate browser bindings with the matching CLI
+        run: |
+          cargo +1.100.1 install --locked --version '=0.2.130' wasm-bindgen-cli --debug --bin wasm-bindgen
+          wasm-bindgen --target web --out-dir browser-engine target/wasm32-unknown-unknown/release/cna_web.wasm
+          sha256sum browser-engine/*
+      - name: Save candidate engine for paired play tests
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: browser-engine
+          path: browser-engine/
+          retention-days: 2
+          if-no-files-found: error

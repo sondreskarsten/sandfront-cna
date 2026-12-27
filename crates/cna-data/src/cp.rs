@@ -29,6 +29,11 @@ impl Cp {
         Cp(n)
     }
 
+    /// §8.6x. Count this against the allowance but not the travel bill.
+    pub const fn break_off(engaged: bool, contact: bool) -> Cp {
+        Cp::whole(if engaged { 4 } else if contact { 2 } else { 0 })
+    }
+
     pub fn in_halves(self) -> u32 {
         self.0
     }

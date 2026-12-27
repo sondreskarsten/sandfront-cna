@@ -211,6 +211,7 @@ impl GameState {
         // A reaction is a land move: it pays its fuel, or is not made
         // (32.22, R-120). Chosen from where the stack stands now.
         let total: Cp = plan.steps.iter().map(|(_, c)| *c).sum();
+        self.check_chosen_water(pieces, total)?;
         let payments = self.plan_fuel(data, pieces, total, None)?;
         // The ceiling binds where the reaction ends (9.14): the only
         // moment the engine can refuse it, so it is settled before any

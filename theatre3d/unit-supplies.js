@@ -6,7 +6,7 @@ import {serviceStrip} from './service-icons.js'
 const titles=['Fuel','Water','Ammo','Readiness']
 const shortLabels={
   'None carried':'Empty','Standard issue covered':'Covered','Not applicable':'N/A',
-  'Coverage unknown':'Unknown','Water shortage':'Shortage','No shortage':'Clear'
+  'Coverage unknown':'Unknown','Water shortage':'Shortage'
 }
 function renderIcon(canvas,row,width){
   if(row.metrics)return serviceStrip(canvas,row,width)

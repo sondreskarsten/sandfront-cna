@@ -50,6 +50,12 @@ def exercise(browser, width, height, support):
         expect(test('map')).to_have_attribute('data-scale',scale)
         expect(page.locator('.sf3-active.sf3-perspective canvas.sf3-surface')).to_be_visible()
         expect(test('sf3-camera')).to_have_attribute('aria-pressed','true')
+        # No Axis destinations should survive either handover. The public
+        # movement trace remains, but a new reaction has no selection yet.
+        expect(page.locator('polygon.reach, .sf3-orders-marks polygon')).to_have_count(0)
+        expect(test('hover-path')).to_have_count(0)
+        expect(test('route-quote')).to_have_count(0)
+        expect(test('field-stocks')).to_have_count(0)  # standalone Land Game
 
     test('seed').fill('7')
     if not support:

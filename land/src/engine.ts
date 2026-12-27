@@ -25,7 +25,7 @@ export interface MapOrders {
     needs: { hex: HexId; name: string; water: boolean; stores: boolean }[];
   };
   move: {purpose: Purpose; from: HexId; pieces: string[]; assault: boolean; fuel: string;
-    retreat?: { distance: number; stand?: number };
+    retreat?: { distance: number; stand?: number; note?: string };
     stops: number; targets: import("./types").Reach[]; refusal?: string} | null;
   locate: (hex: HexId) => void;
   pin: (hex: HexId | null) => void;

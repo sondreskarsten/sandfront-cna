@@ -76,6 +76,7 @@ with sync_playwright() as pw:
         chooser.click()
         p.keyboard.press('Home');p.keyboard.press('Enter')
         expect(chooser).to_contain_text('15th Light')
+        expect(panel.locator('span[data-status] b').nth(1)).to_have_text('Shortage')
         if w==390:snap('depleted-phone')
         chooser.click()
         p.keyboard.press('Escape')
@@ -85,6 +86,7 @@ with sync_playwright() as pw:
         print('PASS first and last row, keyboard, bounds and reopen',w,h)
     panel.locator('button[data-status]').click()
     expect(p.locator('#sf3-dossier')).to_be_visible()
+    expect(p.locator('#sf3-dossier .d-captions b').nth(1)).to_have_text('Shortage')
     # A refresh can arrive while the modal prevents manual orders. Exercise
     # the presentation receiver directly, without altering any game data.
     assert p.evaluate("""()=>{

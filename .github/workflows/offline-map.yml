@@ -9,6 +9,7 @@ on:
       - 'theatre3d/*.js'
       - 'theatre3d/*.css'
       - 'theatre3d/test-*.py'
+      - 'theatre3d/test-*.mjs'
       - 'land-orders.js'
       - 'campaign.js'
       - 'test-simulation.py'
@@ -54,6 +55,7 @@ jobs:
         run: |
           mkdir -p proof
           failed=0
+          node --test theatre3d/test-scorpion.mjs || failed=1
           for test in initiative map-orders field-guide mounted scorpion; do
             mkdir -p "proof/$test"
             python -X utf8 -u "theatre3d/test-$test.py" "proof/$test" || failed=1

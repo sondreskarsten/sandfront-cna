@@ -25,6 +25,20 @@ export function pendingKind(p: Pending): PendingKind {
 const STEP: Record<SealedStep, string> = { "gun-positions": "gun positions", barrage: "barrage", "assign-forces": "force assignment" };
 
 type Guide = [title: string, hint: string, rule: string];
+type Forced = Extract<Pending, { "forced-retreat": unknown }>["forced-retreat"];
+
+/** These orders cannot be priced as the ordinary 10% per missing hex. */
+export function retreatException({ reason, hexes }: Pick<Forced, "reason" | "hexes">) {
+  if (reason === "rommel-alone") {
+    return { rule: "31.0", note: "Rommel risks capture if he stops alone in an enemy zone of control." };
+  }
+  if (reason === "must-attack") {
+    return hexes === 1
+      ? { rule: "15.34", note: "Terrain prevents the assault. Retreat one hex if a route is open." }
+      : { rule: "10.36", note: "Retreat the full distance. Lose remaining CP and take 3 DP in addition to the route cost." };
+  }
+}
+
 const sealedGuides: Record<SealedStep, Guide> = {
   "gun-positions": ["Position guns", "Tick the guns to send forward. Unticked guns stay back. Seal your choice.", "12.1"],
   barrage: ["Plan the barrage", "Add fire for each target. Seal an empty plan to hold fire.", "12.2"],
@@ -49,8 +63,10 @@ export function pendingGuide(p: Pending, segment: Segment | null): Guide {
   if ("sealed" in p) return sealedGuides[p.sealed.step];
   if ("retreat-before-assault" in p) return ["Before the assault", "Select a stack and a shaded hex to pull back. Pass to finish retreats.", "13.2"];
   if ("forced-retreat" in p) {
-    const n = p["forced-retreat"].hexes;
-    return [`Retreat ${n} ${n === 1 ? "hex" : "hexes"}`, "Choose a shaded destination. Check the cost of stopping short or standing before you decide.", "15.82"];
+    const n = p["forced-retreat"].hexes, special = retreatException(p["forced-retreat"]);
+    const title = `Retreat ${n} ${n === 1 ? "hex" : "hexes"}`;
+    if (special) return [title, special.note, special.rule];
+    return [title, "Choose a shaded destination. Check the cost of stopping short or standing before you decide.", "15.82"];
   }
   if ("fleet-strike" in p) return ["Strike the fleet", "Attack ships in Alexandria harbour now or save the strike for later.", "32.73"];
   if ("harbour-damage" in p) {
