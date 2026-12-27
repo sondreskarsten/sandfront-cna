@@ -144,14 +144,18 @@ function bind(Native,map){
       emit(text){self.report.push({campaign:String(text)})},
       effect(effect){
         const {piece,kind,amount=1}=effect
-        const terrain=['fortification','bombed','dummy','road','railroad','road-repair','rail-repair','road-build','rail-build'].includes(kind)
+        const terrain=['fortification','bombed','dummy','road','railroad','road-repair','rail-repair','road-build','rail-build','stop-work'].includes(kind)
         const unseen=['ground-support','dismiss-ground-support','drive-ground-support','lose-raider','intercept','raider-back'].includes(kind)
         check((terrain?!!effect.hex:unseen||view.pieces[piece]||ctx.view.pieces[piece]) && Number.isInteger(amount)&&amount>=0,'Invalid campaign effect')
         if(kind==='pin'){if(!s.pins.includes(piece))s.pins.push(piece)}
         else if(kind==='ammo'||kind==='fuel'){
           const p=view.pieces[piece]
           mod('logistics').deposit({...ctx,side:p.side},at(p),{[kind]:amount})
-        }else if(amount||kind==='motorise')self.effects.push({piece,kind,amount,weapon:effect.weapon,hex:effect.hex,side:effect.side,cpa:effect.cpa})
+        }else if(amount||['motorise','rebuild','refit','marsh'].includes(kind)){
+          // Zero dismounts riders, places an HQ cadre, starts a refit or
+          // asks the engine to check for capture in a marsh.
+          self.effects.push({piece,kind,amount,weapon:effect.weapon,hex:effect.hex,side:effect.side,cpa:effect.cpa})
+        }
       }
     }
     return ctx
