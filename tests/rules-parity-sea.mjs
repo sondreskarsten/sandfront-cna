@@ -47,6 +47,10 @@ out <- list(rates=unname(rates),tons=tons,lanes=lanes,bizerta=bizerta,immunity=i
 out$suppression <- list(ruling=r$ruling("F52"),
                         noFlak=is.na(r$flak_group("flak suppression","Hurricane Mk. I")))
 out$sizes <- lapply(c(4000,5000),r$convoy_size_answers)
+# One fuel point is one eighth ton. Exercise just inside and outside each limit.
+out$bounds <- lapply(c(3000,5000,7000,10000), function(t) {
+  lapply(t+c(-1/8,0,1/8), function(w) list(tons=w,answers=I(r$convoy_size_answers(w))))
+})
 cat(jsonlite::toJSON(out,auto_unbox=TRUE,na="null"))
 `
 const oracle = JSON.parse(execFileSync(process.env.RSCRIPT || 'Rscript',
@@ -179,8 +183,8 @@ function openSea() {
   } finally { g.free() }
 }
 
-function voyage(save,kind,count) {
-  const g = Game.load(save)
+function voyage(save,kind,count,reply) {
+  let g = Game.load(save)
   try {
     const order = (side,campaign) => {
       assert.equal(g.current?.side,side)
@@ -190,6 +194,26 @@ function voyage(save,kind,count) {
     for (const id of ['custom-1','lane-1-2','stage-1-2-1']) order('axis',id)
     for (let i=0;i<count;i++) order('axis','load-1-2-1-'+kind+'-1000')
     order('axis','back')
+    if (reply) {
+      const view = JSON.parse(g.view())
+      const staff = LandOrders.choose(g,view)
+      const id = 'reply-1-2-'+reply
+      assert.ok(LandOrders.candidates(g,view).some(x=>x.order?.campaign===id))
+      const before = JSON.parse(g.save()).sandfront
+      order('axis',id)
+      const after = g.save()
+      assert.ok(JSON.parse(g.apply('cw',JSON.stringify({campaign:'reply-1-2-small'}))).illegal)
+      assert.ok(g.save()===after)
+      assert.equal(LandOrders.choose(g,JSON.parse(g.view())),staff)
+      const picked = JSON.parse(after).sandfront
+      assert.deepEqual(picked.rng,before.rng)
+      assert.deepEqual(picked.convoys.scheduled[1].orders,before.convoys.scheduled[1].orders)
+      const sealed = Game.load(after)
+      g.free()
+      g = sealed
+      assert.ok(g.save()===after)
+      assert.ok(g.choices().some(x=>x.id==='reply-1-2-small'))
+    }
     order('axis','end')
     assert.equal(g.current?.phase,'convoys')
     const sailing = g.state.convoys.sailing.find(o => o.lane===2)
@@ -221,7 +245,12 @@ test('2:01:34 | §42.53 differing private cargo yields the same public view with
     assert.equal(v.support.lines.some(line=>line.includes('Lane 2') && line.includes('small')),key==='located')
     for (const name of ['sailing','planned','cargo','tons']) assert.ok(!(name in lane))
   }
-  // Native chooses the first permitted answer automatically.
+  const selected = voyage(save,'stores',4,'medium')
+  assert.ok(selected.unknown===first.unknown,'a sealed reply must not change the view before contact')
+  const medium = JSON.parse(selected.located)
+  assert.equal(medium.lanes.find(x=>x.lane===2).searched,'medium')
+  assert.ok(medium.support.lines.some(line=>line.includes('Lane 2') && line.includes('medium')))
+  // The smallest permitted report remains the default.
   assert.deepEqual(oracle.sizes,[['small','medium'],['small','medium']])
 })
 
@@ -249,4 +278,142 @@ test('2:01:54 | §46.24 suppressors silence one gun and remain outside the flak 
     assert.equal(squad('C18').fuelled,0)
     assert.ok(A.validate(c.air))
   }
+})
+
+function scheduled() {
+  const c = game(1,()=>6)
+  C.begin(c)
+  return c
+}
+function startSearch(c) {
+  C.finish(c)
+  c.side = 'cw'
+  c.air = A.create(c)
+  for (const q of c.air.cw.squadrons) q.assigned=1
+  C.begin(c)
+}
+function replies(c) { return C.options(c).filter(x=>x.id.startsWith('reply-')) }
+
+test('§42.53 | use exact lane weights and offer only printed alternatives at the four boundaries', () => {
+  assert.equal(oracle.bounds.flat().length,12)
+  for (const {tons,answers} of oracle.bounds.flat()) {
+    // Isolate the weight calculation. Split one controlled cargo across two
+    // stages. Each individual stage is below 5,001 t and the sum governs.
+    const c = scheduled()
+    const fuel = tons*8
+    const part = Math.floor(fuel/2)
+    c.convoys.scheduled[1].orders = [
+      {lane:2,stage:1,cargo:{fuel:part}},
+      {lane:2,stage:2,cargo:{fuel:fuel-part}}
+    ]
+    const base = JSON.stringify(c.convoys)
+    assert.equal(C.validate(c.convoys),true)
+    const list = replies(c)
+    assert.deepEqual(list.map(x=>x.id),answers.slice(1).map(x=>'reply-1-2-'+x),tons+' t')
+    assert.equal(JSON.stringify(c.convoys),base)
+    const [first,other] = answers
+    assert.throws(()=>C.act(c,'reply-1-2-'+first))
+    if (other) {
+      const id = list[0].id
+      assert.equal(list[0].section,'Convoy reports')
+      assert.ok(list[0].detail.includes('reported as '+first))
+      assert.ok(!(list[0].priority>0))
+      C.act(c,id)
+      assert.throws(()=>C.act(c,id),'stale command')
+      assert.equal(C.validate(c.convoys),true)
+      assert.deepEqual(c.convoys.scheduled[1].replies,{2:other})
+      assert.ok(replies(c)[0].detail.includes('reported as '+other))
+      C.act(c,'reply-1-2-'+first)
+      assert.equal(JSON.stringify(c.convoys),base,'undo must restore legacy bytes')
+      C.act(c,id)
+    }
+    startSearch(c)
+    assert.equal(C.validate(c.convoys),true)
+    if (other) {
+      const bad = structuredClone(c.convoys)
+      bad.replies[2] = first
+      assert.throws(()=>C.validate(bad))
+      bad.replies[2] = other
+      bad.reports[2] = 'missed'
+      assert.throws(()=>C.validate(bad))
+    }
+    assert.deepEqual(replies(c),[])
+    C.act(c,'recon-2-C3-8')
+    assert.equal(c.convoys.reports[2],other??first,tons+' t')
+    assert.equal(c.convoys.replies,undefined)
+  }
+})
+
+test('§42.53 | a missed search discloses no selection and consumes the reply', () => {
+  const choices = []
+  for (const alternate of [false,true]) {
+    const c = scheduled()
+    c.convoys.scheduled[1].orders = [{lane:2,stage:1,cargo:{stores:4000}}]
+    if (alternate) C.act(c,'reply-1-2-medium')
+    startSearch(c)
+    assert.throws(()=>C.act(c,'reply-1-2-small'))
+    choices.push({commands:C.options(c),summary:C.summary(c)})
+    C.act(c,'recon-2-C3-1')
+    assert.equal(c.convoys.reports[2],'missed')
+    assert.equal(c.convoys.replies,undefined)
+    assert.throws(()=>C.act(c,'recon-2-C3-8'))
+    choices.at(-1).after = C.summary(c)
+  }
+  assert.deepEqual(choices[0],choices[1])
+})
+
+test('§42.53 | edits remove obsolete replies, preserve other lanes and reject forged saves', () => {
+  const c = scheduled()
+  const p = c.convoys.scheduled[1]
+  p.orders = [{lane:2,stage:1,cargo:{stores:5000}},{lane:3,stage:1,cargo:{stores:1500}},
+              {lane:3,stage:2,cargo:{stores:1500}}]
+  for (const id of ['reply-1-2-medium','reply-1-3-medium']) C.act(c,id)
+  for (const fake of [{},{2:'small'},{2:'large'},{4:'medium'},{7:'medium'}]) {
+    const bad = structuredClone(c.convoys)
+    bad.scheduled[1].replies = fake
+    assert.throws(()=>C.validate(bad))
+  }
+  for (const id of ['custom-1','lane-1-2','stage-1-2-1','load-1-2-1-fuel-1','back']) C.act(c,id)
+  assert.deepEqual(c.convoys.scheduled[1].replies,{3:'medium'})
+  assert.deepEqual(replies(c).map(x=>x.id),['reply-1-3-small'])
+  assert.throws(()=>C.act(c,'reply-1-2-small'))
+  C.act(c,'clear-1')
+  assert.equal(c.convoys.scheduled[1].replies,undefined)
+  assert.deepEqual(replies(c),[])
+  assert.equal(C.validate(c.convoys),true)
+})
+
+test('§42.53 | future sealed plans remain private and expire after the search phase', () => {
+  const c = scheduled()
+  c.convoys.scheduled[2].orders = [{lane:2,stage:1,cargo:{stores:4000}}]
+  C.act(c,'reply-2-2-medium')
+  C.finish(c)
+  assert.equal(c.convoys.scheduled[2].sealed,true)
+  assert.equal(c.convoys.replies,undefined)
+  assert.deepEqual(replies(c),[])
+  c.turn = 2
+  C.begin(c)
+  assert.deepEqual(c.convoys.replies,{2:'medium'})
+  assert.equal(c.convoys.scheduled[2],undefined)
+  assert.equal(C.validate(c.convoys),true)
+  c.side = 'cw'
+  C.begin(c)
+  C.finish(c)
+  assert.equal(c.convoys.replies,undefined)
+  assert.deepEqual(c.convoys.reports,{})
+})
+
+test('§56.15 | losing the destination also cancels its sealed answer', () => {
+  const c = scheduled()
+  c.convoys.scheduled[2].orders = [1,2,3].map(stage=>({lane:3,stage,cargo:{stores:1000}}))
+  C.act(c,'reply-2-3-medium')
+  C.finish(c)
+  c.turn = 2
+  const hex = C.lanes(c,2).find(x=>x.lane===3).hex
+  c.view.pieces.enemy = {id:'enemy',side:'cw',kind:'combat',toe:1,location:{hex}}
+  C.begin(c)
+  assert.ok(c.messages.some(m=>m.includes('Lane 3 cancelled')))
+  assert.deepEqual(c.convoys.sailing,[])
+  assert.equal(c.convoys.replies,undefined)
+  assert.equal(C.validate(c.convoys),true)
 })
