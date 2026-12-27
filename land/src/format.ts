@@ -11,6 +11,30 @@ export type Namer = (id: PieceId) => string;
 
 const plain: Namer = (id) => id;
 
+// The engine emits Axis then Commonwealth for each initiative attempt.
+// Only label complete pairs immediately followed by a public result.
+// A partial network update must never guess the side or a hidden modifier.
+export function formatEvents(events: readonly Event[], name: Namer = plain): string[] {
+  const lines = events.map(event => formatEvent(event, name));
+  let rolls: number[] = [];
+  for (const [index, event] of events.entries()) {
+    if ("die-rolled" in event && event["die-rolled"].purpose === "initiative") {
+      rolls.push(event["die-rolled"].value);
+      continue;
+    }
+    if ("initiative-determined" in event && event["initiative-determined"].rolled && rolls.length % 2 === 0) {
+      const offset = index - rolls.length;
+      for (let i = 0; i < rolls.length; i += 2) {
+        const prefix = i ? "Tie after modifiers. Axis rerolls" : "Axis rolls";
+        lines[offset + i] = `${prefix} ${rolls[i]} for initiative.`;
+        lines[offset + i + 1] = `Commonwealth rolls ${rolls[i + 1]} for initiative.`;
+      }
+    }
+    rolls = [];
+  }
+  return lines;
+}
+
 function list(ids: PieceId[], name: Namer): string {
   return ids.length === 0 ? "nothing" : ids.map(name).join(", ");
 }
@@ -119,9 +143,11 @@ export function formatEvent(e: Event, name: Namer = plain): string {
   if ("die-rolled" in e) return `Die for ${e["die-rolled"].purpose}: ${e["die-rolled"].value}.`;
   if ("initiative-determined" in e) {
     const d = e["initiative-determined"];
-    return `${sideName(d.holder)} holds the initiative${d.rolled ? " (by die roll)" : ""}.`;
+    return d.rolled
+      ? `${sideName(d.holder)} wins initiative after modifiers.`
+      : `The scenario grants initiative to ${sideName(d.holder)}.`;
   }
-  if ("initiative-declared" in e) return `${sideName(e["initiative-declared"].player_a)} declares itself Player A.`;
+  if ("initiative-declared" in e) return `${sideName(e["initiative-declared"].player_a)} moves first as Player A.`;
   if ("weather-set" in e) return `Weather: ${weather(e["weather-set"].weather)}.`;
   if ("placed" in e) return `${name(e.placed.piece)} placed at ${e.placed.hex}.`;
   if ("unplaced" in e) return `${name(e.unplaced.piece)} taken back, to be placed again.`;

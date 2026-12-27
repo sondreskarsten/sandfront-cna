@@ -7,7 +7,7 @@
   import { curtainAfter } from "./curtain";
   import EndDialog from "./EndDialog.svelte";
   import { type Engine, LocalEngine, initEngine } from "./engine";
-  import { formatEvent } from "./format";
+  import { formatEvents } from "./format";
   import GamePanel from "./GamePanel.svelte";
   import { withEvents, withIllegal, type LogEntry } from "./log";
   import LogPanel from "./LogPanel.svelte";
@@ -77,8 +77,8 @@
         const {player,order}=sample.orders[j]
         const result=JSON.parse(e.game.apply(player,JSON.stringify(order)))
         if(!result.ok)throw Error('Walkthrough order '+(j+1)+' was refused.')
-        if(j>=end-5)for(const ev of result.ok){
-          events.push({kind:'event',text:formatEvent(ev,(id:string)=>id.split(':').at(-1)!.replaceAll('-',' '))})
+        if(j>=end-5)for(const text of formatEvents(result.ok,id=>id.split(':').at(-1)!.replaceAll('-',' '))){
+          events.push({kind:'event',text})
         }
       }
       chapter=i
@@ -534,7 +534,7 @@
       log = withEvents(
         log,
         clockLine(before),
-        r.ok.map((e) => formatEvent(e, name)),
+        formatEvents(r.ok, name),
       );
       curtain = curtainAfter(before.to_act, view.to_act);
     }
@@ -909,7 +909,7 @@
           const p = before.pieces[id] ?? next.pieces[id];
           return p ? label(p).long : unknownName(id);
         };
-        log = withEvents(log, clockLine(before), fresh.map((ev) => formatEvent(ev, name)));
+        log = withEvents(log, clockLine(before), formatEvents(fresh, name));
       }
       view = next;
       turnText = e.turnText;
