@@ -142,8 +142,11 @@
         <label>Points
           <input type="number" min="1" value={pick.points} aria-label="Guard points" oninput={(e) => (guarding = { ...pick, points: Number((e.target as HTMLInputElement).value) })} />
         </label>
+        {#if valid && exposed}
+          <p class="guard-alert" id="guard-risk" data-testid="guard-release-risk" role="status">Releasing {pick.points} leaves {exposed} prisoner point{exposed === 1 ? "" : "s"} uncovered. Keep an escort and access to water (§28.24).</p>
+        {/if}
         <button type="button" data-order="detail-guards" disabled={detailRefusal !== null} title="Take infantry strength from this unit to post guards here (§28.21)" onclick={() => onorder({ "detail-guards": pick })}>Detail guards</button>
-        <button type="button" data-order="release-guards" disabled={releaseRefusal !== null} title="Guards can rejoin only the unit that supplied them (§28.22)" onclick={() => onorder({ "release-guards": pick })}>Release guards</button>
+        <button type="button" data-order="release-guards" aria-describedby={valid && exposed ? "guard-risk" : undefined} disabled={releaseRefusal !== null} title="Guards can rejoin only the unit that supplied them (§28.22)" onclick={() => onorder({ "release-guards": pick })}>Release guards</button>
       </div>
       {#if !valid}
         <p class="guard-alert" role="status">Choose at least one whole guard point.</p>
@@ -155,9 +158,6 @@
           <p class="guard-alert" data-testid="guard-release-refused" role="status">Cannot release guards. {releaseRefusal}</p>
         {:else if available && pick.points > available}
           <p class="guard-alert" role="status">Only {available} guard{available === 1 ? "" : "s"} here.</p>
-        {/if}
-        {#if exposed}
-          <p class="guard-alert" data-testid="guard-release-risk" role="status">Releasing {pick.points} leaves {exposed} prisoner point{exposed === 1 ? "" : "s"} uncovered. Keep an escort and access to water (§28.24).</p>
         {/if}
       {/if}
     {/if}
@@ -339,6 +339,10 @@
     border: 1px solid #756189;
     border-radius: 4px;
     padding: 4px 6px;
+  }
+  .guard-orders .guard-alert {
+    grid-column: 1 / -1;
+    margin: 0;
   }
   .guard-orders button {
     color: #fff9ed;

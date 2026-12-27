@@ -116,6 +116,10 @@ def inspect(browser, snapshot, width, height):
     expect(detail).to_be_disabled()
     assert page.evaluate("localStorage.getItem('cna:autosave')") == saved
     controls.scroll_into_view_if_needed()
+    risk=test('guard-release-risk')
+    expect(risk).to_be_in_viewport(ratio=1)
+    expect(release).to_be_in_viewport(ratio=1)
+    assert risk.bounding_box()['y'] < release.bounding_box()['y']
     for target in [count, arm, unit, amount, detail, release]:
         box = target.bounding_box()
         assert box and min(box['width'], box['height']) >= 44, (str(target), box)

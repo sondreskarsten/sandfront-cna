@@ -210,6 +210,8 @@ def exercise(browser, width, height, support):
     snap('assigned' if support else 'reaction')
     if support and not phone:
         expect(test('support')).to_contain_text('Back to land support')
+        expect(test('support')).to_contain_text('1 squadron set aside')
+        expect(test('support')).to_contain_text('Ready at top 6 fields')
         test('commanders').click()
         page.get_by_label('Hide the board for hot-seat handover').check()
         test('run').click()

@@ -15,6 +15,14 @@
     const text=[o.hex,o.title,o.detail,o.section].join(' ').toLowerCase()
     return filter.toLowerCase().trim().split(/\s+/).every(part=>text.includes(part))
   }))
+  // The air report lists at most six stations. Its headline covers the
+  // whole air force, including fields outside this short list.
+  function reportLine(line:string){
+    if(phase.key!=='air')return line
+    if(line.startsWith('Ready by field · ') && line.split(' · ').length===7)
+      return line.replace('Ready by field','Ready at top 6 fields')
+    return line.replace(/^1 squadrons set aside/,'1 squadron set aside')
+  }
   function clear(){section='';filter='';limit=10;locate(null)}
   async function pick(id:string){if(await execute(id))clear()}
 </script>
@@ -23,7 +31,7 @@
     <div class="sf-status-title"><small>{phase.key==='air'?'Air command':phase.key==='convoys'?'Naval command':phase.key==='production'?'Replacements':phase.key==='training'?'Training command':phase.key==='works'?'Engineer command':'Quartermaster'}</small>
       <span>{phase.commands.length} {phase.commands.length===1?'option':'options'}</span></div>
     {#each phase.lines.slice(0,expanded?undefined:4) as line}
-      <p>{line}</p>
+      <p>{reportLine(line)}</p>
     {/each}
     {#if phase.lines.length>4}
       <button class="sf-deselect" aria-expanded={expanded} onclick={()=>expanded=!expanded}>
