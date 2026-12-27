@@ -1,0 +1,14 @@
+# Fleet and shipping decisions
+
+Run `node --test tests/rules-parity-fleet.mjs` with `SANDFRONT_RULES` pointing to a clean checkout of [sandfront-rules c62ff7e](https://github.com/sondreskarsten/sandfront-rules/tree/c62ff7e52f1923270bcadf5a9d7b40dfd5faf295) and a matching native web build. The three tests passed on the integrated 2da26db build with WASM SHA-256 `268979e05fc6be8956dc9d563777f7a9198b97523779edad6918f55ca1b8e42a`. R emitted Windows locale warnings. No tests were skipped.
+
+The times identify the walkthrough claims. The scenario, seed, hexes, ships, strengths and dice below are controlled inputs. The R comparison uses a strict board at the named clock steps. The combined engine uses Graziani’s Offensive, seed 7, deployed by the existing deployment helper. The fleet comparison advances only the date of a saved first-turn organisation position to GT2 so the §60.45 opening restriction has expired. It does not represent a played turn of intervening history.
+
+| Walkthrough | Observed result | Scope |
+| --- | --- | --- |
+| 3:28:20 | A controlled Commonwealth bombing mission against an Axis coaster returned §41.34 in R. Native coastal ships including A were absent from the land and fleet rosters, while Valiant was present. | Native roster separation only. Direct attacks by player commands and indirect cargo losses are untested. |
+| 3:35:25 | Both engines refused to move San Giorgio from Tobruk under §30.17. | R requested a port transfer to Alexandria. The native Axis command attempted a move from C4807 to C4707. Its rejected command left the complete save unchanged. |
+| 3:40:38 | R placed Valiant at C4807 and shelled an Italian unit with no supply rows. Native stationing left dump balances unchanged. The Commonwealth barrage quote and San Giorgio’s actual cost were zero. | Only San Giorgio fired in the combined replay. No full native sea-to-land barrage is claimed. |
+| 3:41:08 | A legal two-point attack on Valiant at C4807 resolved. Its actual damage matched R's fleet bombardment table at the native roll. The save recorded the blockship as fired. R rolls 11 and 62 left 6 guns and 12 AA, while 66 left 5 guns and 10 AA. R refused each repeat attempt under §30.39. | This compares the blockship at its own hex. The native repeat check observes the spent flag. It does not submit a second plot. Ordinary §30.35 batteries require separate checks. |
+
+The adjacent-hex case needs a separate ruling. [R fire_at_ships](https://github.com/sondreskarsten/sandfront-rules/blob/c62ff7e52f1923270bcadf5a9d7b40dfd5faf295/R/e-extra.R) compares hex distance. [Native blockship_sea_points](../../crates/cna-game/src/coast.rs) also checks for a sea hexside. Confirm whether both destinations can legally hold a ship before treating this source difference as a gameplay discrepancy. No gameplay code changed.
