@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import {writeFileSync} from 'node:fs'
 import {test} from 'node:test'
+import {optionLabel} from '../theatre3d/supply-orders.js'
 import {campaign,issue,reopen,roundTrip,view} from './video-tools.mjs'
 
 const first='unit:it:141st-infantry-regt-hq'
@@ -43,10 +45,15 @@ test('2:58:00 | choose the 142nd instead and retain that assignment after loadin
   assert.equal(candidates.length,13)
   const offers=menu(g).filter(x=>x.id==='attach-T30'||x.id.startsWith('attach-T30-'))
   assert.equal(offers[0].id,'attach-T30')
+  if(process.env.SANDFRONT_TRUCK_SAVE)writeFileSync(process.env.SANDFRONT_TRUCK_SAVE,g.save())
+  assert.equal(optionLabel(offers[0],'C4707'),'T30 → 141st Infantry Regt HQ')
+  assert.equal(new Set(offers.map(x=>optionLabel(x,'C4707'))).size,13)
+  assert.equal(optionLabel({...offers[0],id:'attach-T31'},'C4707'),null)
   assert.deepEqual(offers.map(x=>x.id).sort(),
     candidates.map(p=>p.id===first?'attach-T30':'attach-T30-'+p.id).sort())
   const id='attach-T30-'+second
   const alternative=offers.find(x=>x.id===id)
+  assert.equal(optionLabel(alternative,null),'C4707 · T30 → 142nd Infantry Regt HQ')
   assert.deepEqual([alternative.hex,alternative.detail],['C4707','Assign to 142nd Infantry Regt HQ · T30'])
   denied(g,'attach-T30-unit:it:ii-libyan-coastal-defense-bn')
   denied(g,'attach-T30-unit:cw:1-rtr')

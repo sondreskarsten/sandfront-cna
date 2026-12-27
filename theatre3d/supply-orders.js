@@ -68,6 +68,14 @@ export function describeSite(site,phase){
 // Group the complete offer list by direction relative to the selected
 // site. Repeated captions can refer to different parks, even at one depot.
 export function optionLabel(row,site){
+  // Many first-line offers share a truck count and class. Identify both
+  // the park and the recipient before the player commits to a preview.
+  const park=/^attach-(T\d+)(?:-unit:.+)?$/.exec(row.id)?.[1]
+  if(park&&row.section==='First line'){
+    const name=/^Assign to (.+) · (T\d+)$/.exec(row.detail)
+    if(name&&name[2]===park)
+      return [site===row.hex?'':row.hex,park+' → '+name[1]].filter(Boolean).join(' · ')
+  }
   const t=row.trip
   if(!t)return null
   const price=row.detail?.match(/[\d.]+ CP\b/)?.[0]

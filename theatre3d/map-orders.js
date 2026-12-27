@@ -251,7 +251,8 @@ export function mapOrders(board,svg,refresh){
       const why=await offer.check(row.id)
       if(draft!==ticket)return
       if(why){warning.textContent=why;confirm.textContent='Unavailable';return}
-      confirm.textContent=row.trip?'Dispatch trucks':offer.move?'Confirm '+verb(offer.move).toLowerCase():'Confirm order'
+      confirm.textContent=row.trip?'Dispatch trucks':offer.move?'Confirm '+verb(offer.move).toLowerCase():
+        row.section==='First line'&&/^attach-T\d+/.test(row.id)?'Assign trucks':'Confirm order'
       confirm.disabled=false
     }catch{
       if(draft===ticket){warning.textContent='Could not check this order. Choose again.';confirm.textContent='Unavailable'}
