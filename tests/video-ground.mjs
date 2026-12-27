@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readFileSync,writeFileSync} from 'node:fs'
 import {Game,LandOrders} from '../land-runtime.mjs'
 import {view,issue,reopen,roundTrip} from './video-tools.mjs'
 
@@ -646,6 +646,7 @@ test('5:07:45–5:08:20 | on the same road, retreat before assault includes cont
   // First use the actual unmarked save, then isolate older contact and
   // engagement states on two explicitly controlled copies.
   const original=g.save()
+  if(process.env.SANDFRONT_RETREAT_SAVE)writeFileSync(process.env.SANDFRONT_RETREAT_SAVE,original)
   const stay=reopen(t,original)
   issue(stay,'cw','pass')
   assert.equal(view(stay).pending.sealed.step,'assign-forces')
@@ -656,7 +657,13 @@ test('5:07:45–5:08:20 | on the same road, retreat before assault includes cont
       if(mode)s.pieces[id][mode]=true
     }
     const replay=mode?reopen(t,JSON.stringify(s)):g
+    const start=replay.save()
+    const options=JSON.parse(replay.reachable('cw',JSON.stringify(cw),'retreat-before-assault')).ok
+    const short=options.find(r=>r.hex==='C3825')
+    assert.deepEqual([short.cp,short.break_off_cp,short.fuel,short.carrier_fuel],[1+extra,extra,32,9])
+    assert.equal(replay.save(),start)
     if(!mode){
+      // G12 also checks the longer route into the same hex.
       const sideways={'retreat-before-assault':{pieces:cw,path:['C3924']}}
       const reject=JSON.parse(g.apply('cw',JSON.stringify(sideways)))
       assert.equal(reject.illegal.case,'10.2x')

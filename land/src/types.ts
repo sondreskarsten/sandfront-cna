@@ -559,6 +559,10 @@ export type Purpose = "move" | "react" | "retreat-before-assault" | "forced-retr
 
 /** A hex a stack can end in (`cna_game::reach::Reach`). */
 export interface Reach {
+  /** Included in CP, excluded from the driven distance. */
+  break_off_cp?: number;
+  /** Additional fuel for the trucks carrying these units. */
+  carrier_fuel?: number;
   /** The fuel the move owes under abstract supply, the whole stack's (32.22); 0 with the module off. */
   fuel: number;
   hex: HexId;
