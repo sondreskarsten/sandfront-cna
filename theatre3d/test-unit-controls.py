@@ -101,6 +101,10 @@ with sync_playwright() as pw:
     expect(p.locator('#sf3-dossier .d-captions b').nth(1)).to_have_text('Shortage')
     p.set_viewport_size({'width':390,'height':844})
     snap('depleted-inspect')
+    assert T('inspect-return').evaluate("""el=>{
+        const box=el.getBoundingClientRect(),modal=el.closest('dialog').getBoundingClientRect()
+        return box.bottom<=modal.bottom && box.top>=modal.top && box.height>=40
+    }"""),'Return button is clipped'
     # A refresh can arrive while the modal prevents manual orders. Exercise
     # the presentation receiver directly, without altering any game data.
     assert p.evaluate("""()=>{

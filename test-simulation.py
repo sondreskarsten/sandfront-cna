@@ -46,7 +46,7 @@ def check(browser,base):
         if os.environ.get('SANDFRONT_CAPTURE')=='1':
             pg.evaluate('document.fonts.ready')
             pg.wait_for_timeout(400)
-            pg.screenshot(path=str(root/('Sandfront-'+name+'.png')))
+            pg.screenshot(path=str(Path(os.getenv('SANDFRONT_PROOF',root))/('Sandfront-'+name+'.png')))
     assert pg.get_by_test_id('scenario').locator('option').count()==9
     pg.get_by_test_id('seed').fill('7')
     capture('start')

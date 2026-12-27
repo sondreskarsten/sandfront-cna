@@ -6,13 +6,23 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
-| Native scenario | 19 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 170 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
-| Table or calculation | 39 | Executable arithmetic or data checks. No full order sequence for this claim. |
-| Partial | 120 | Part of the example has executable evidence. The last column identifies outstanding scope. |
-| Open | 105 | No linked executable check yet. |
+| Native scenario | 25 | Native orders from a deployed start without editing the board or the dice position. |
+| Controlled | 196 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Table or calculation | 41 | Executable arithmetic or data checks. No full order sequence for this claim. |
+| Partial | 111 | Part of the example has executable evidence. The last column identifies outstanding scope. |
+| Open | 80 | No linked executable check yet. |
 
-Follow the file link and count top-level tests in source order, starting at one. For air-combat, 6 designates the paired Peterhead runs declared in a loop. Run the linked file with `node` from the repository root.
+Follow the file link and count top-level tests in source order, starting at one. For air-combat, 6 designates the paired Peterhead runs declared in a loop. Run the linked JavaScript file with `node` from the repository root.
+
+Rust controls use the named functions in the linked modules. Voluntary 1, 2 and 3 are `points_accrue_by_whole_game_turn_and_cap_at_three`, `a_return_costs_two_points_and_lands_in_cairo_as_it_left` and `not_again_within_24_game_turns_and_the_cap_spans_the_game`. Victory 4 denotes `the_campaign_games_rank_a_points_win_by_ratio_64_76_r_109`.
+
+Campaign controls in `campaign.rs`
+
+5. `video_64_71_combined_automatic_victory_precedes_unused_production`
+6. `video_64_71_72_combined_supply_counts_the_last_half_point`
+7. `a_full_game_turn_in_alexandria_and_cairo_wins_for_the_axis_64_71`
+8. `a_break_in_the_hold_or_its_supply_starts_the_count_again_64_71`
+9. `the_commonwealth_wins_when_no_axis_unit_traces_but_not_before_game_turn_35_64_72`
 
 ## 0:00 onward
 
@@ -49,12 +59,12 @@ Follow the file link and count top-level tests in source order, starting at one.
 
 | Cue | Evidence | Test | What the check covers or still needs |
 | --- | --- | --- | --- |
-| [1:02:22](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=3742s) | Partial | [initiative 1](../../tests/video-initiative.mjs) | Land-only mode is exercised, scope of abstract rules needs direct comparison. |
-| [1:03:06](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=3786s) | Open | — | Count organization size with and without first-line trucks. |
+| [1:02:22](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=3742s) | Native scenario | [calendar-orders 3](../../tests/video-calendar-orders.mjs) | Land Game uses abstract supply and skips all air windows for the entire opening week. |
+| [1:03:06](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=3786s) | Controlled | [organisation 8](../../tests/video-organisation.mjs) | Six battalions can finish movement together with 30 first-line trucks attached or detached. Seven fail in both cases. |
 | [1:03:38](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=3818s) | Partial | [opening 3](../../tests/video-opening.mjs) | Direct backing for infantry, trucks and dumps. Other sheet types lack one combined check. |
 | [1:05:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=3914s) | Partial | [opening 1](../../tests/video-opening.mjs) | Two acting sides. Ten people are a staffing suggestion. |
 | [1:08:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4127s) | Partial | [air-combat 4](../../tests/video-air-combat.mjs) | Individual air combat cases. No fixed campaign-wide aircraft count here. |
-| [1:10:13](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4213s) | Partial | [calendar 1](../../tests/video-calendar.mjs), [initiative 4](../../tests/video-initiative.mjs) | Three stages and repeated movement. Tactical and strategic sequence exceptions remain. |
+| [1:10:13](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4213s) | Native scenario | [calendar-orders 2](../../tests/video-calendar-orders.mjs) | Three stages each contain both halves of movement and combat. Compare the single strategic assignment with three tactical windows per side. |
 | [1:13:09](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4389s) | Partial | [opening 1](../../tests/video-opening.mjs), [calendar 1](../../tests/video-calendar.mjs) | Full campaign opens with the shared five-sheet map. Individual setup counts remain. |
 | [1:13:35](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4415s) | Open | — | Verify separate air-only and logistics-only omissions. |
 | [1:14:41](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4481s) | Open | — | A 100-gallon requisition identifies the unit and location. No transfer was shown. |
@@ -62,25 +72,25 @@ Follow the file link and count top-level tests in source order, starting at one.
 | [1:17:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4620s) | Table or calculation | [initiative 2](../../tests/video-initiative.mjs) | Ratings by Commonwealth turn, German ground presence and Rommel. Ties reroll. |
 | [1:18:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4680s) | Table or calculation | [initiative 2](../../tests/video-initiative.mjs), [opening 1](../../tests/video-opening.mjs) | Hypothetical 5+1 beats 2+3. GT1 actually grants initiative. |
 | [1:18:25](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4705s) | Native scenario | [initiative 4](../../tests/video-initiative.mjs) | The same holder chooses first mover each stage. |
-| [1:18:33](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4713s) | Partial | [initiative 4](../../tests/video-initiative.mjs) | Six half-stages verified in land mode. Entire combined F–M order remains to compare. |
-| [1:21:11](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4871s) | Partial | [air 1](../../tests/video-air.mjs), [opening 1](../../tests/video-opening.mjs) | Planning and strategic execution separate. Four-way phase breakdown remains incomplete. |
+| [1:18:33](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4713s) | Native scenario | [calendar-orders 2](../../tests/video-calendar-orders.mjs), [calendar-orders 3](../../tests/video-calendar-orders.mjs) | All six half-stages, including truck movement in both player halves of the combined game and phase skips. |
+| [1:21:11](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4871s) | Controlled | [calendar-orders 4](../../tests/video-calendar-orders.mjs), [opening 1](../../tests/video-opening.mjs) | Strategic assignment, Malta availability, the raid and eventual return to readiness use distinct windows. |
 | [1:23:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4994s) | Native scenario | [opening 1](../../tests/video-opening.mjs) | EF.1 counts 394 Axis, 143 CW mainland and 31 Malta. |
 | [1:23:27](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5007s) | Table or calculation | [opening 1](../../tests/video-opening.mjs) | 45 Commonwealth aircraft types in the table. |
-| [1:24:07](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5047s) | Partial | [air 1](../../tests/video-air.mjs) | Strategic and tactical uses tested separately. Per-turn frequency untested. |
-| [1:25:07](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5107s) | Open | — | Enumerate strategic mission totals, including four CW and one Axis convoy mission. |
-| [1:26:59](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5219s) | Partial | [air 1](../../tests/video-air.mjs) | Malta target choices tested. Enumerating stages and all remaining missions is open. |
+| [1:24:07](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5047s) | Native scenario | [calendar-orders 2](../../tests/video-calendar-orders.mjs) | One strategic pair, three tactical pairs for the week. |
+| [1:25:07](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5107s) | Table or calculation | [air-orders 1](../../tests/video-air-orders.mjs) | CW has five mission types including four convoy missions. Axis has four including one convoy mission. |
+| [1:26:59](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5219s) | Partial | [air-orders 1](../../tests/video-air-orders.mjs), [air 1](../../tests/video-air.mjs), [calendar-orders 4](../../tests/video-calendar-orders.mjs) | Malta missions and raids checked. The description of four more phases remains ambiguous. |
 | [1:27:32](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5252s) | Controlled | [air 1](../../tests/video-air.mjs) | Separate Italy and Sicily aircraft assignment from later sortie. |
 | [1:28:42](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5322s) | Controlled | [air 1](../../tests/video-air.mjs) | Level 3 abstract call and subsequent strategic base target. |
 | [1:29:39](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5379s) | Controlled | [air 1](../../tests/video-air.mjs) | Malta land-support strike can target a ship. The same order fails in strategic air. |
-| [1:30:25](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5425s) | Partial | [supply 4](../../tests/video-supply.mjs) | Convoy search follows route assignment. Exact strategic phase labels remain. |
+| [1:30:25](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5425s) | Partial | [calendar-orders 4](../../tests/video-calendar-orders.mjs), [supply 4](../../tests/video-supply.mjs) | Strategic raid and later convoy search checked. Exact strategic phase labels remain. |
 | [1:32:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5530s) | Partial | [supply 13](../../tests/video-supply.mjs) | Truck relay tested. End-to-end supply through a port, dump and unit remains. |
 | [1:36:03](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5763s) | Partial | [fleet 2](../../tests/video-fleet.mjs), [supply 3](../../tests/video-supply.mjs) | Physical CW vessel and Axis convoy controls. No direct fleet abstraction comparison. |
 | [1:37:27](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5847s) | Controlled | [supply 18](../../tests/video-supply.mjs) | All five Cairo and both Alexandria hexes have unlimited basic stocks. Two medium trucks carry 24 stores from Cairo to E1729. |
 | [1:37:41](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5861s) | Controlled | [supply 14](../../tests/video-supply.mjs), [supply 19](../../tests/video-supply.mjs) | An Axis booking on GT5 is due GT7. A CW booking is due GT9 under the one-month correction. |
-| [1:39:22](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5962s) | Partial | [supply 14](../../tests/video-supply.mjs) | Arrivals after scheduling. Full placement order across each stage remains. |
+| [1:39:22](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5962s) | Partial | [calendar-orders 2](../../tests/video-calendar-orders.mjs), [supply 14](../../tests/video-supply.mjs) | Both sides have arrivals each stage. Future replacement planning still differs in phase order. |
 | [1:39:54](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=5994s) | Controlled | [supply 14](../../tests/video-supply.mjs) | Buy five on turn 5, reserve for turn 7 stage 1, ship on 6, then train. |
 | [1:41:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6068s) | Partial | [supply 19](../../tests/video-supply.mjs), [opening 1](../../tests/video-opening.mjs) | CW 31 points split 11, 10 and 10 after four turns. The native opening schedules production before convoy orders. Owner choice of stage allocations is unverified. |
-| [1:41:59](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6119s) | Open | — | Calendar formation arrival independent of convoy lift. |
+| [1:41:59](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6119s) | Controlled | [organisation 9](../../tests/video-organisation.mjs) | The 61st Sirte formation enters Tripoli as a scheduled arrival with no replacement order. |
 | [1:42:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6135s) | Partial | [supply 15](../../tests/video-supply.mjs) | Two port limits charged. Stage resets need comparison. |
 | [1:43:37](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6217s) | Partial | [supply 3](../../tests/video-supply.mjs), [supply 14](../../tests/video-supply.mjs) | Shipment records include lane, stage, cargo and weight. Log display unverified. |
 | [1:43:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6233s) | Partial | [supply 3](../../tests/video-supply.mjs) | September B used. Full monthly range and A–G endpoints untested. |
@@ -104,13 +114,13 @@ Follow the file link and count top-level tests in source order, starting at one.
 | [2:03:18](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7398s) | Controlled | [supply 1](../../tests/video-supply.mjs) | Four stores per TOE, half rations at two, missed weeks add attrition at 2%, 4% and 6%, followed by replenishment. |
 | [2:05:24](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7524s) | Controlled | [supply 2](../../tests/video-supply.mjs) | At 100 points, weekly then heat losses leave 87 or 90. Separate rounding differs from adding nominal percentages. |
 | [2:07:39](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7659s) | Native scenario | [initiative 4](../../tests/video-initiative.mjs) | Axis holds initiative and can choose the other side. |
-| [2:08:05](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7685s) | Partial | [initiative 4](../../tests/video-initiative.mjs) | Axis selected first in one stage. Three identical choices remain. |
+| [2:08:05](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7685s) | Native scenario | [calendar-orders 2](../../tests/video-calendar-orders.mjs), [calendar-orders 3](../../tests/video-calendar-orders.mjs) | Axis chooses to move first three times in the combined and Land Game opening weeks. |
 | [2:08:42](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7722s) | Native scenario | [initiative 4](../../tests/video-initiative.mjs) | CW–Axis, Axis–CW, CW–Axis gives consecutive movement opportunities. |
 | [2:09:22](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7762s) | Native scenario | [initiative 4](../../tests/video-initiative.mjs) | Axis moves first. September 2 then 1 reads 21. |
-| [2:10:22](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7822s) | Partial | [initiative 4](../../tests/video-initiative.mjs) | September outcome verified. Inspect the printed season erratum separately. |
-| [2:12:40](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7960s) | Open | — | Identify and check the three omitted Italian formations. |
-| [2:12:46](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7966s) | Open | — | Season boundaries from §29.1 need a calendar test. |
-| [2:13:48](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8028s) | Native scenario | [initiative 4](../../tests/video-initiative.mjs) | Weather 21 gives normal. |
+| [2:10:22](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7822s) | Controlled | [calendar-orders 1](../../tests/video-calendar-orders.mjs) | E-025 corrects the spring label for the first twelve turns. |
+| [2:12:40](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7960s) | Controlled | [organisation 9](../../tests/video-organisation.mjs) | The three §4.44b rosters are Sirte, Marmarica and Cirene. Verify 41 entries, including the delayed GT10/3 landing. |
+| [2:12:46](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7966s) | Controlled | [calendar-orders 1](../../tests/video-calendar-orders.mjs) | Calendar boundaries across all 111 turns and 42 native weather rolls. |
+| [2:13:48](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8028s) | Native scenario | [calendar-orders 2](../../tests/video-calendar-orders.mjs), [initiative 4](../../tests/video-initiative.mjs) | Weather 21 gives normal. |
 | [2:14:03](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8043s) | Partial | [air 5](../../tests/video-air.mjs), [supply 2](../../tests/video-supply.mjs), [supply 12](../../tests/video-supply.mjs) | Hot construction, evaporation and water checks. Breakdown modifier remains. |
 | [2:14:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8068s) | Controlled | [initiative 3](../../tests/video-initiative.mjs), [air 2](../../tests/video-air.mjs) | Sheet-specific rain and unaffected flying areas. |
 | [2:15:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8115s) | Partial | [air 2](../../tests/video-air.mjs) | Tactical sandstorm effects only. Nile exception, movement and breakdown remain. |
@@ -174,8 +184,8 @@ Follow the file link and count top-level tests in source order, starting at one.
 | [3:07:03](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11223s) | Controlled | [mines 4](../../tests/video-mines.mjs) | F125 B removes revealed dummy at movement and combat phase end. |
 | [3:07:29](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11249s) | Controlled | [mines 4](../../tests/video-mines.mjs) | Later entrants still pay until phase end. |
 | [3:07:33](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11253s) | Open | — | One defensive column shift in applicable minefield combat. |
-| [3:07:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11270s) | Partial | [training 1](../../tests/video-training.mjs) | Training stages checked. Combined ordering remains. |
-| [3:08:30](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11310s) | Open | — | Reinforcement dates, exempt arrivals and movement restrictions. |
+| [3:07:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11270s) | Partial | [training 1](../../tests/video-training.mjs), [calendar-orders 2](../../tests/video-calendar-orders.mjs) | Three study orders for 2/3 Australian and three duplicate refusals in Combined GT1. A second control completes morale training. Exact order of completions and new starts remains. |
+| [3:08:30](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11310s) | Partial | [organisation 9](../../tests/video-organisation.mjs) | The 14 Sirte counters can begin the march to Tripolitania at once. CW schedules and restrictions on withdrawals remain. |
 | [3:10:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11421s) | Controlled | [supply 14](../../tests/video-supply.mjs), [supply 20](../../tests/video-supply.mjs) | German infantry orders open on GT38 for GT40, Italian light AA on GT2 and infantry on GT5. Truck totals and tonnage checked. |
 | [3:11:22](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11482s) | Controlled | [supply 19](../../tests/video-supply.mjs), [supply 21](../../tests/video-supply.mjs) | CW heavy AA cap resets monthly. Minimum infantry can be zero while trucks still arrive. |
 | [3:12:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11540s) | Controlled | [supply 14](../../tests/video-supply.mjs), [training 1](../../tests/video-training.mjs) | Replacement training and morale development use separate clocks. |
@@ -184,14 +194,14 @@ Follow the file link and count top-level tests in source order, starting at one.
 | [3:15:31](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11731s) | Controlled | [training 1](../../tests/video-training.mjs) | Six stages per morale gain for 24 stages total. |
 | [3:15:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11747s) | Partial | [supply 14](../../tests/video-supply.mjs) | Three-stage infantry delay verified. Guns and tanks remain. |
 | [3:16:57](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11817s) | Open | — | Mandatory withdrawal destinations, 75% threshold and strongest-unit exceptions. |
-| [3:18:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11888s) | Open | — | Voluntary withdrawal scoring. |
-| [3:18:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11931s) | Open | — | Automatic victory precedes ordinary scoring. |
-| [3:19:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11954s) | Open | — | §64.71 requires both cities, a full turn and supply within 90 truck CP inclusive. |
-| [3:19:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11985s) | Open | — | §64.72 starts on GT35 stage 1 at 60 CP inclusive. |
-| [3:20:06](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12006s) | Open | — | Town ownership, supply and scoring thresholds. |
-| [3:20:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12028s) | Open | — | Unused replacement exemptions by side. |
-| [3:20:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12045s) | Open | — | Withdrawal half-points, cap and cost of recall. |
-| [3:21:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12110s) | Open | — | Victory ratio boundaries at equality, 1.5 and 2.5. |
+| [3:18:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11888s) | Controlled | [voluntary 1](../../crates/cna-game/src/voluntary.rs) | Voluntary withdrawals accrue half a point per whole game turn up to three. |
+| [3:18:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11931s) | Controlled | [campaign 5](../../crates/cna-game/src/campaign.rs) | Winning both capitals overrides the normal score even with 958 unused CW points. |
+| [3:19:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11954s) | Controlled | [campaign 6](../../crates/cna-game/src/campaign.rs), [campaign 7](../../crates/cna-game/src/campaign.rs), [campaign 8](../../crates/cna-game/src/campaign.rs) | §64.71 requires both cities, an uninterrupted full turn and supply. Exactly 90 truck CP qualifies, 90.5 fails. |
+| [3:19:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11985s) | Controlled | [campaign 6](../../crates/cna-game/src/campaign.rs), [campaign 9](../../crates/cna-game/src/campaign.rs) | §64.72 starts on GT35 stage 1. One Axis trace at 60 CP prevents CW victory, 60.5 fails to supply. |
+| [3:20:06](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12006s) | Partial | [victory 1](../../tests/video-victory.mjs) | The supplied seed 7 ending and a controlled ammo change remove 75 Benghazi points. Unsupplied Tobruk scores zero. Other resource minima remain. |
+| [3:20:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12028s) | Controlled | [victory 2](../../tests/video-victory.mjs) | Unused points are 2,493 to 958 for the full campaign and 2,401 to 878 for the short one. Trucks, aircraft and CW infantry are exempt. |
+| [3:20:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12045s) | Controlled | [voluntary 1](../../crates/cna-game/src/voluntary.rs), [voluntary 2](../../crates/cna-game/src/voluntary.rs), [voluntary 3](../../crates/cna-game/src/voluntary.rs) | Half-points, cap of three, recall costing two and a 24-week repeat restriction. |
+| [3:21:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12110s) | Controlled | [victory 3](../../tests/video-victory.mjs), [victory 4](../../crates/cna-game/src/victory.rs) | The fixture scores 2,322 to 870. Exact equality draws, 1.5 is tactical, 2.5 decisive and over 2.5 strategic. |
 | [3:23:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12231s) | Controlled | [ground 6](../../tests/video-ground.mjs) | First-line carriers move infantry and stocks. |
 | [3:24:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12248s) | Partial | [ground 6](../../tests/video-ground.mjs) | Movement with formation checked. Independent reporting after detachment remains. |
 | [3:24:31](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12271s) | Controlled | [supply 13](../../tests/video-supply.mjs) | Convoy movement window and relay restriction. |
@@ -217,33 +227,33 @@ Follow the file link and count top-level tests in source order, starting at one.
 | [3:41:59](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13319s) | Open | — | Stationing within 100 sea hexes of Alexandria plus western bound. |
 | [3:48:58](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13738s) | Controlled | [fleet 1](../../tests/video-fleet.mjs) | July 1941 execution, seven stages after planning. A 1 gives three dice totaling 12, allocated once. |
 | [3:50:01](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13801s) | Partial | [air-combat 6](../../tests/video-air-combat.mjs) | Squadron and crew assignments in the worked duel. Seven-segment order incomplete. |
-| [3:51:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13875s) | Open | — | Enumerate all land-support missions and categories. |
-| [3:51:32](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13892s) | Open | — | Air transport eligibility for infantry, motorcycle recce and camel units. |
-| [3:52:03](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13923s) | Open | — | Ready aircraft transfer. |
-| [3:52:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13940s) | Open | — | Air reconnaissance, one roll per four survivors and misinformation. |
-| [3:53:25](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14005s) | Open | — | Airborne target away from a field and supply drop. |
-| [3:53:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14031s) | Open | — | Scramble triggered by approach. Equal or lower succeeds. |
-| [3:55:32](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14132s) | Open | — | Offensive pass-through interception versus defensive option to decline. |
-| [3:56:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14210s) | Open | — | Hurricane IID tank-strafing exception. |
+| [3:51:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13875s) | Table or calculation | [air-orders 1](../../tests/video-air-orders.mjs) | 23 land-support types split four non-combat, ten fighter and nine bombing. |
+| [3:51:32](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13892s) | Controlled | [air-orders 7](../../tests/video-air-orders.mjs) | With clearance stipulated, infantry, motorcycle recce and airborne troops accepted. Motorised and camel recce refused. |
+| [3:52:03](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13923s) | Controlled | [air-orders 8](../../tests/video-air-orders.mjs) | Twelve ready fighters transfer from C4414 to C4108. |
+| [3:52:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13940s) | Controlled | [air-orders 3](../../tests/video-air-orders.mjs) | One die plus one per full four survivors. Three TOE can be stated as five. |
+| [3:53:25](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14005s) | Controlled | [air-orders 9](../../tests/video-air-orders.mjs) | Six airborne TOE or 30 stores dropped at C4415 without an airfield. Ground clearance stipulated. |
+| [3:53:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14031s) | Controlled | [air-orders 4](../../tests/video-air-orders.mjs) | Scramble at four hexes. Five succeeds, six fails, decline allowed. |
+| [3:55:32](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14132s) | Controlled | [air-orders 5](../../tests/video-air-orders.mjs) | Offensive patrol intercepts at a waypoint. Defensive patrol does not. Mutual recall avoids combat. |
+| [3:56:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14210s) | Controlled | [air-orders 6](../../tests/video-air-orders.mjs) | Hurricane IID accepted, Hurricane I refused. |
 | [3:57:40](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14260s) | Partial | [air-combat 6](../../tests/video-air-combat.mjs) | Missions use destination hexes. Counter display remains separate. |
 | [3:58:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14290s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs) | Fictional forces at C4028 and C4029. B-CU strike and defensive interception. |
 | [3:59:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14368s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs) | Controlled squadron, crew and stocks. |
-| [3:59:56](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14396s) | Open | — | §35.23 national squadron size changes by date. |
+| [3:59:56](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14396s) | Controlled | [air-orders 2](../../tests/video-air-orders.mjs) | Italy 9+3, Germany 12+4, CW 12+4 through GT62 and 18+6 from GT63. |
 
 ## 4:00 onward
 
 | Cue | Evidence | Test | What the check covers or still needs |
 | --- | --- | --- | --- |
-| [4:00:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14447s) | Partial | [air-combat 6](../../tests/video-air-combat.mjs) | Ready states supplied. Readiness limits across all types need tests. |
+| [4:00:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14447s) | Controlled | [air-orders 2](../../tests/video-air-orders.mjs), [air-combat 6](../../tests/video-air-combat.mjs) | Ready and reserve totals tested separately from pilots and available fuel. |
 | [4:01:02](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14462s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs) | Two Ju 88D squadrons, 12 Bf 109E and nine CR32 escorts face 24 Hurricanes. |
-| [4:02:44](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14564s) | Partial | [air-combat 6](../../tests/video-air-combat.mjs) | Larger side attacks. Initiative tie-break remains. |
+| [4:02:44](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14564s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs), [air-orders 12](../../tests/video-air-orders.mjs) | Larger side attacks. A single identical fighter on each side isolates the initiative tie-break. |
 | [4:03:09](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14589s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs) | 21 pairs and three surplus attackers. |
 | [4:03:48](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14628s) | Open | — | Model disclosure and concealed pilot skill before pairing. |
 | [4:04:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14648s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs) | Rated pilots include one German +6 ace. |
-| [4:04:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14668s) | Open | — | Hurricane to Beaufighter retraining delay. |
-| [4:05:01](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14701s) | Partial | [air-combat 6](../../tests/video-air-combat.mjs) | A 2 saves the pilot and returns him three stages later. Separate 1 aircraft salvage case remains. |
+| [4:04:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14668s) | Controlled | [air-orders 10](../../tests/video-air-orders.mjs) | The grade-four pilot leaves the Hurricane and joins a Beaufighter squadron three stages later. |
+| [4:05:01](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14701s) | Controlled | [air-orders 11](../../tests/video-air-orders.mjs), [air-combat 6](../../tests/video-air-combat.mjs) | A 1 saves both aircraft and pilot, 2 just the pilot, 3 neither. Survivors return in three stages. |
 | [4:05:44](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14744s) | Controlled | [air-combat 5](../../tests/video-air-combat.mjs) | Group 3 CW excluding Malta has 628 aircraft and 41 rated pilots. |
-| [4:06:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14781s) | Partial | [air-combat 6](../../tests/video-air-combat.mjs) | Rated and unrated assignments. Unlimited ordinary pilot supply untested. |
+| [4:06:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14781s) | Partial | [air-combat 6](../../tests/video-air-combat.mjs), [air-orders 12](../../tests/video-air-orders.mjs) | Unrated pilots can fly. Unbounded availability remains untested. |
 | [4:07:01](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14821s) | Partial | [air-combat 6](../../tests/video-air-combat.mjs) | Illustration uses controlled pilot roster. Visible skill of every pilot not established. |
 | [4:07:31](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14851s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs) | Three extra fighters double up and opponents fire once. |
 | [4:07:56](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14876s) | Table or calculation | [air-combat 1](../../tests/video-air-combat.mjs) | Hurricane 4+4 vs Bf 109E 6+0. Maneuver 32 vs 34 reduces +2 to +1. |
@@ -483,9 +493,9 @@ Follow the file link and count top-level tests in source order, starting at one.
 | [6:34:12](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23652s) | Open | — | Dummy construction at ten stores and limit of three. |
 | [6:34:24](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23664s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Preplaced dummy reports 4 RTR with 1,300,000 TOE, using hypothetical later unit elsewhere. |
 | [6:34:56](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23696s) | Open | — | Dummy removal in combat. |
-| [6:35:44](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23744s) | Native scenario | [initiative 4](../../tests/video-initiative.mjs) | Stage two and three alternate sides. |
-| [6:35:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23751s) | Open | — | Strategic recovery and preparation following three complete stages. |
-| [6:36:31](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23791s) | Partial | [opening 2](../../tests/video-opening.mjs) | Final campaign decision closes play. Earlier end-turn sequences remain. |
+| [6:35:44](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23744s) | Native scenario | [calendar-orders 2](../../tests/video-calendar-orders.mjs), [calendar-orders 3](../../tests/video-calendar-orders.mjs) | The second and third stages repeat both halves. |
+| [6:35:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23751s) | Controlled | [calendar-orders 2](../../tests/video-calendar-orders.mjs), [calendar-orders 4](../../tests/video-calendar-orders.mjs) | A20 stays away for three stages, returns and restores eight of twelve aircraft. |
+| [6:36:31](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23791s) | Native scenario | [calendar-orders 2](../../tests/video-calendar-orders.mjs), [calendar-orders 3](../../tests/video-calendar-orders.mjs), [opening 2](../../tests/video-opening.mjs) | Both systems cross from turn one to two. The separate final campaign decision ends play. |
 | [6:43:09](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=24189s) | Native scenario | [raiders 1](../../tests/video-raiders.mjs) | Both DSA and LRDG use the raider class and have CPA 50. |
 | [6:43:25](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=24205s) | Partial | [raiders 1](../../tests/video-raiders.mjs), [raiders 6](../../tests/video-raiders.mjs) | Recruitment is visible until movement starts. Airfield, truck, aircraft and dump strikes still need trials. |
 | [6:44:05](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=24245s) | Native scenario | [raiders 1](../../tests/video-raiders.mjs) | Two CW units consume two TOE, Italy is refused and a single DSA is allowed. |
