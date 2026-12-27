@@ -640,8 +640,8 @@ pub enum Event {
         pieces: Vec<PieceId>,
         motorisation: u32,
     },
-    /// A withdrawal not ready at its check: every unit in it is
-    /// eliminated, and none returns (20.83, R-156).
+    /// Only the listed units fail and cannot return (20.83, R-156).
+    /// Others in the same withdrawal can leave from Cairo or Alexandria.
     WithdrawalFailed {
         pieces: Vec<PieceId>,
         reason: String,

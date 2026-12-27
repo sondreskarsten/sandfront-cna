@@ -3,12 +3,12 @@
 //! that stage's last phase (R-155). A named row takes its counter and
 //! every unit under it on its OA sheet still in play, less the row's
 //! `less` units; an `hq_only` counter goes alone; a `pick` adds units of
-//! a slot kind the Commonwealth chooses (R-154). A withdrawal leaves when
-//! every unit in it stands in Cairo or Alexandria and together they hold
+//! a slot kind the Commonwealth chooses (R-154). The named units need
 //! 75 % of their combined maximum TOE, a picked unit tested alone
-//! (R-156), and, under §32, the row's motorisation points in Cairo or
-//! Alexandria go with it (R-157). Otherwise every unit in it is
-//! eliminated. A schedule row that brings a withdrawn unit back brings
+//! (R-156). Under §32 the row's motorisation must also be available
+//! (R-157). Once those checks pass the units in Cairo or Alexandria
+//! leave together, while those elsewhere are eliminated (§20.83).
+//! A schedule row that brings a withdrawn unit back brings
 //! it as it left (`arrival.rs`), and with `returning_transport` on, a
 //! return printed "Tpt: See ..." brings back the motorisation points
 //! that left on the withdrawals it names (R-157).
@@ -412,7 +412,7 @@ impl GameState {
                 self.stand_ins.remove(id);
             }
         }
-        // The named units go as one; each picked unit alone (R-156).
+        // Check strength together for named units, individually for picks.
         let mut groups: Vec<(Vec<PieceId>, bool)> = Vec::new();
         if !named.is_empty() {
             groups.push((named.clone(), false));
@@ -458,10 +458,10 @@ impl GameState {
         let transported = held >= needed;
         let mut taken = false;
         for (ids, alone) in groups {
-            let reason = if !ids
-                .iter()
-                .all(|id| places.contains(&self.pieces[id].location))
-            {
+            // §20.83. Test the full group's strength before separating
+            // the absentees. Missing a base costs that counter its return.
+            let at_base = |id: &PieceId| places.contains(&self.pieces[id].location);
+            let reason = if !ids.iter().any(at_base) {
                 Some("not in Cairo or Alexandria".to_owned())
             } else if !self.strong_enough(data, &ids, alone, row, &named) {
                 Some("under 75 % of its TOE".to_owned())
@@ -470,41 +470,42 @@ impl GameState {
             } else {
                 None
             };
-            for id in &ids {
+            let (leaving, lost): (Vec<_>, Vec<_>) = ids
+                .into_iter()
+                .partition(|id| reason.is_none() && at_base(id));
+            for id in leaving.iter().chain(&lost) {
                 self.release_attached(id);
             }
-            match reason {
-                Some(reason) => {
-                    for id in &ids {
-                        self.pieces.get_mut(id).expect("a piece").location = Location::Eliminated;
+            if !leaving.is_empty() {
+                let motorisation = if taken { 0 } else { needed };
+                if !taken {
+                    self.take_motorisation(&keys, needed);
+                    taken = true;
+                    if self.modules.returning_transport && needed > 0 {
+                        self.transport_out.push(TransportOut {
+                            at: row.at,
+                            points: needed,
+                        });
                     }
-                    self.stand_ins.retain(|_, by| !ids.contains(by));
-                    events.push(Event::WithdrawalFailed {
-                        pieces: ids,
-                        reason,
-                    });
                 }
-                None => {
-                    let motorisation = if taken { 0 } else { needed };
-                    if !taken {
-                        self.take_motorisation(&keys, needed);
-                        taken = true;
-                        if self.modules.returning_transport && needed > 0 {
-                            self.transport_out.push(TransportOut {
-                                at: row.at,
-                                points: needed,
-                            });
-                        }
-                    }
-                    for id in &ids {
-                        let p = self.pieces.remove(id).expect("a piece");
-                        self.withdrawn.insert(id.clone(), p);
-                    }
-                    events.push(Event::Withdrawn {
-                        pieces: ids,
-                        motorisation,
-                    });
+                for id in &leaving {
+                    let p = self.pieces.remove(id).expect("a piece");
+                    self.withdrawn.insert(id.clone(), p);
                 }
+                events.push(Event::Withdrawn {
+                    pieces: leaving,
+                    motorisation,
+                });
+            }
+            if !lost.is_empty() {
+                for id in &lost {
+                    self.pieces.get_mut(id).expect("a piece").location = Location::Eliminated;
+                }
+                self.stand_ins.retain(|_, by| !lost.contains(by));
+                events.push(Event::WithdrawalFailed {
+                    pieces: lost,
+                    reason: reason.unwrap_or_else(|| "not in Cairo or Alexandria".to_owned()),
+                });
             }
         }
     }
@@ -651,22 +652,41 @@ mod tests {
     }
 
     #[test]
-    fn under_strength_or_away_from_cairo_or_unmotorised_is_eliminated() {
+    fn only_the_absentee_fails_when_the_brigade_is_ready() {
+        let data = italian();
+        let mut state = game(&data);
+        let r = row(&data, 13, 3);
+        let base = Location::Hex(data.map.place("alexandria-east").unwrap().hex.clone());
+        let mut leaving = put(&mut state, &data, "unit:cw:5-in-hq", base);
+        let absent = leaving.remove(1);
+        state.pieces.get_mut(&absent).unwrap().location =
+            Location::Box(cna_data::scenario::OffMapBox::Tripoli);
+        motorise(&mut state, &data, 10);
+        let events = check(&mut state, &data, &r, None);
+        leaving.sort();
+        assert_eq!(events.len(), 2);
+        assert!(matches!(&events[0], Event::Withdrawn { pieces, motorisation: 10 }
+            if pieces == &leaving));
+        assert!(matches!(&events[1], Event::WithdrawalFailed { pieces, .. }
+            if pieces.as_slice() == std::slice::from_ref(&absent)));
+        assert_eq!(state.pieces[&absent].location, Location::Eliminated);
+        assert!(!state.withdrawn.contains_key(&absent));
+        assert!(leaving.iter().all(|id| state.withdrawn.contains_key(id)));
+        assert!(state.motorisation[&Side::Cw].is_empty());
+    }
+
+    #[test]
+    fn under_strength_or_away_from_base_or_unmotorised_is_eliminated() {
         let data = italian();
         for case in ["weak", "away", "trucks"] {
             let mut state = game(&data);
             let r = row(&data, 13, 3);
             let at = if case == "away" {
-                Location::Hex(data.map.place("alexandria-east").unwrap().hex.clone())
+                Location::Box(cna_data::scenario::OffMapBox::Tripoli)
             } else {
                 cairo(&data)
             };
             let ids = put(&mut state, &data, "unit:cw:5-in-hq", at);
-            if case == "away" {
-                // One unit elsewhere fails the whole brigade.
-                state.pieces.get_mut(&ids[1]).unwrap().location =
-                    Location::Box(cna_data::scenario::OffMapBox::Tripoli);
-            }
             if case == "weak" {
                 for id in &ids {
                     let p = state.pieces.get_mut(id).unwrap();
