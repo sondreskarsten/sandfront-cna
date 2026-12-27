@@ -77,6 +77,7 @@ record!(Wing {
     pilot_menu as "pilotMenu": Option<PilotPick>, abort_menu as "abortMenu": Option<f64>,
     training as "training": Option<Vec<Posting>>, construction as "construction": Option<Vec<AirProject>>,
     suez as "suez": Suez, last_drop as "lastDrop": Dict<f64>, hold_fire as "holdFire": bool,
+    flak_menu as "flakMenu": String, fighter_reserve as "fighterReserve": Dict<f64>, concentrate as "concentrate": bool,
     scouted as "scouted": Vec<String>, stated as "stated": Dict<f64>,
 });
 

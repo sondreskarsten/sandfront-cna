@@ -26,6 +26,13 @@ pub fn validate_air(x: &Air) -> Res<()> {
 fn wing(a: &Wing, side: Side) -> Res<()> {
     let cw = side == Side::Cw;
     ensure(!a.missing && a.side == Some(side), "Invalid air record")?;
+    if let Some(h) = a.flak_menu.get() {
+        ensure(h.is_empty() || map().raw(h).is_some(), "Invalid gun position")?;
+    }
+    if let Some(splits) = a.fighter_reserve.get() {
+        ensure(splits.iter().all(|(h, &n)| map().raw(h).is_some() && quantity(n) && n.fract() == 0.),
+            "Invalid anti-aircraft allocation")?;
+    }
     ensure([a.sorties, a.losses, a.serial, a.last_arrival].into_iter().all(quantity)
         && a.levels.len() == 4 && a.levels.iter().copied().all(quantity), "Invalid air accounting")?;
     for (h, root) in &a.bases {

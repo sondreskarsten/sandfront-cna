@@ -616,6 +616,59 @@ impl<'a> Run<'a> {
         Ok(by_priority(out))
     }
 
+    // Pick a position using only the commander's own guns. No information about
+    // enemy missions, their number or their targets enters either planning menu.
+    fn flak_orders(&self, a: &Wing, selected: &str) -> Vec<Order> {
+        let side = self.side;
+        let mut out = vec![Order::new("aa.back", "Return to air orders", "Keep existing fire orders", move |_, air| {
+            air.wing_mut(side).flak_menu.clear();
+            Ok(())
+        })];
+        let mut sites = std::collections::BTreeMap::<String, f64>::new();
+        for p in self.v.pieces.values().filter(|p| p.side == side && p.land().is_some()) {
+            let guns = anti_air(p, false);
+            if guns > 0. {
+                *sites.entry(p.at().into()).or_default() += guns;
+            }
+        }
+        for (h, strength) in sites {
+            let reserved = a.fighter_reserve.at(&h).copied();
+            let saved = reserved.map_or_else(|| "Full fire at each group".to_owned(),
+                |n| format!("Divided fire · {} reserved for fighters", num(n)));
+            let site = h.clone();
+            if selected.is_empty() {
+                out.push(Order::new(format!("aa.site.{h}"), format!("{h} · {} ground AA", num(strength)), saved, move |_, air| {
+                    air.wing_mut(side).flak_menu.set(site);
+                    Ok(())
+                }).hex(&h).section("Anti-aircraft"));
+                continue;
+            }
+            if selected != h { continue; }
+            if reserved.is_some() {
+                out.push(Order::new("aa.full", "Full fire at each group", format!("{h} · each engagement costs ammunition"), move |_, air| {
+                    let a = air.wing_mut(side);
+                    let limits = a.fighter_reserve.or_set(Dict::new);
+                    limits.shift_remove(&site);
+                    if limits.is_empty() { a.fighter_reserve.clear(); }
+                    a.flak_menu.clear();
+                    Ok(())
+                }).hex(&h).section("Anti-aircraft"));
+            }
+            for n in 0..=strength.floor() as usize {
+                if reserved == Some(n as f64) { continue; }
+                let site = h.clone();
+                out.push(Order::new(format!("aa.split.{n}"), format!("{} against the first raid · {n} against fighters", num(strength - n as f64)),
+                    format!("{h} · divide once if several groups arrive. A lone group faces all guns."), move |_, air| {
+                        let a = air.wing_mut(side);
+                        a.fighter_reserve.or_set(Dict::new).insert(site, n as f64);
+                        a.flak_menu.clear();
+                        Ok(())
+                    }).hex(&h).section("Anti-aircraft"));
+            }
+        }
+        out
+    }
+
     pub fn air_orders(&self, air: &Air) -> Res<Vec<Order>> {
         if self.w.phase == "works" {
             return self.project_orders(air);
@@ -634,6 +687,9 @@ impl<'a> Run<'a> {
         let a = air.wing(side);
         let mut found = Found::default();
         let menus = a.target.is_none() && a.grid().is_none();
+        if menus && !strategic && let Some(site) = a.flak_menu.get() {
+            return Ok(self.flak_orders(a, site));
+        }
         if menus && self.crew_orders(a, &mut found.list)? {
             return Ok(found.list);
         }
@@ -723,9 +779,28 @@ impl<'a> Run<'a> {
         let a = air.wing(side);
         let key = a.grid().unwrap_or("");
         if key.is_empty() {
+            let focus = a.concentrate.yes();
+            if focus || a.orders.iter().any(|o| matches!(o.mission.as_str(), "escort" | "cap" | "scramble") && o.count >= 2.) {
+                let (id, text, detail) = if focus {
+                    ("fighters.spread", "Spread spare fighters across the raid", "Engage separate targets after the fighter battle")
+                } else {
+                    ("fighters.focus", "Concentrate spare fighters on one bomber", "A bomber can return fire at each attacker. A dive bomber fires back just once.")
+                };
+                out.push(Order::new(id, text, detail, move |_, air| {
+                    let plan = &mut air.wing_mut(side).concentrate;
+                    if focus { plan.clear(); } else { plan.set(true); }
+                    Ok(())
+                }).section("Fighter tactics"));
+            }
             let hold = !a.hold_fire.yes();
             let (id, label) = if hold { ("aa.hold", "Anti-aircraft guns hold their fire") } else { ("aa.fire", "Anti-aircraft guns fire") };
             if self.v.pieces.values().any(|p| p.side == side && p.land().is_some() && anti_air(p, false) > 0.) {
+                if hold {
+                    out.push(Order::new("aa.plan", "Divide fire at a gun position", "Reserve guns for fighters when they accompany a raid", move |_, air| {
+                        air.wing_mut(side).flak_menu.set(String::new());
+                        Ok(())
+                    }).section("Anti-aircraft"));
+                }
                 out.push(Order::new(id, label, "Fire costs ammunition; this holds for the stage (§46.27)", move |_, air| {
                     let a = air.wing_mut(side);
                     if hold {

@@ -315,7 +315,7 @@ impl<'a> Run<'a> {
         }
     }
 
-    fn intercept_routes(&mut self, flights: &mut [Sortie], list: &[usize]) -> Res<()> {
+    fn intercept_routes(&mut self, flights: &mut [Sortie], list: &[usize], focus: [bool; 2]) -> Res<()> {
         let mut groups: Vec<(Side, String, Vec<usize>)> = vec![];
         for &i in list {
             let f = &flights[i];
@@ -352,7 +352,7 @@ impl<'a> Run<'a> {
             let all: Vec<usize> = g.iter().copied().chain(passing).collect();
             let lost = |flights: &[Sortie]| all.iter().map(|&i| flights[i].lost.len()).sum::<usize>();
             let before = lost(flights);
-            self.wave(flights, &all)?;
+            self.fighter_wave(flights, &all, focus)?;
             self.emit(format!("{h} · {} CAP intercepted flights to {target} · {} down en route (§40.27)",
                 side_name(side), lost(flights) - before));
         }
@@ -481,6 +481,10 @@ impl<'a> Run<'a> {
 
     /// Air combat among the listed flights (§§45.1–45.5).
     pub fn wave(&mut self, flights: &mut [Sortie], list: &[usize]) -> Res<()> {
+        self.fighter_wave(flights, list, [false; 2])
+    }
+
+    fn fighter_wave(&mut self, flights: &mut [Sortie], list: &[usize], focus: [bool; 2]) -> Res<()> {
         self.withdraw(flights, list);
         self.jettison(flights, list);
         let mut aces: Vec<Ace> = vec![];
@@ -541,10 +545,24 @@ impl<'a> Run<'a> {
             if targets.is_empty() {
                 continue;
             }
-            for i in 0..own.len().saturating_sub(foes) {
-                let to = targets[i % targets.len()];
-                self.shoot(&mut aces, own[i], to, Duel::Bombers, i < targets.len())?;
-                down(&aces, [own[i], to], flights);
+            let surplus = own.len().saturating_sub(foes);
+            // §45.33–34. Match before rolling. Later attackers cannot switch
+            // to another target if a previous fighter brings that plane down.
+            let lead = if focus[s] && surplus > 1 {
+                targets.iter().copied().find(|&i| {
+                    let f = &flights[aces[i].flight];
+                    f.fit.bombload > 0. && !f.plane().fighter
+                })
+            } else { None };
+            if let Some(i) = lead {
+                let f = &flights[aces[i].flight];
+                self.emit(format!("{} · {} sends {surplus} spare fighters against one {} (§45.33)", f.h, side_name(SIDES[s]), f.plane().name));
+            }
+            for (i, &attacker) in own.iter().take(surplus).enumerate() {
+                let to = lead.unwrap_or(targets[i % targets.len()]);
+                let first = if lead.is_some() { i == 0 } else { i < targets.len() };
+                self.shoot(&mut aces, attacker, to, Duel::Bombers, first)?;
+                down(&aces, [attacker, to], flights);
             }
         }
         for (&i, before) in list.iter().zip(before) {
@@ -714,7 +732,21 @@ impl<'a> Run<'a> {
                 None => groups.push((key.to_owned(), vec![i])),
             }
         }
-        for (key, group) in groups {
+        // F114 A remains the ordinary fire order. Under B the owner has
+        // reserved points at this position. Resolve the leading raid first
+        // and never give a point used against it to another group.
+        let split = def.fighter_reserve.at(h).copied().filter(|_| groups.len() > 1);
+        let fighters = groups.iter().any(|(key, _)| key == "fighter");
+        if split.is_some() {
+            groups.sort_by_key(|(key, _)| key == "fighter");
+        }
+        let mut assigned: f64 = 0.;
+        for (index, (key, group)) in groups.into_iter().enumerate() {
+            if let Some(reserve) = split {
+                if (key == "fighter" && reserve == 0.) || (index > 0 && key != "fighter") {
+                    continue;
+                }
+            }
             let low = key == "low";
             let base = def.bases.get(h);
             let mut points = if maltese(h) {
@@ -749,7 +781,14 @@ impl<'a> Run<'a> {
                 heavy += top;
                 points += n - top;
             }
-            let aa = heavy + (points - suppress).max(0.);
+            let mut aa = heavy + (points - suppress).max(0.);
+            if let Some(reserve) = split {
+                let available = (heavy + points - assigned).max(0.);
+                let take = if key == "fighter" { available.min(reserve) }
+                    else if fighters { (available - reserve).max(0.) } else { available };
+                assigned += take;
+                aa = heavy.min(take).max((take - suppress).max(0.));
+            }
             if aa == 0. {
                 continue;
             }
@@ -1266,11 +1305,12 @@ impl<'a> Run<'a> {
         }
         let mut works = HashSet::new();
         let mut grounded = HashSet::new();
+        let focus = SIDES.map(|side| air.wing(side).concentrate.yes());
         for night in [false, true] {
             let list: Vec<usize> = (0..flights.len()).filter(|&i| flights[i].night == night).collect();
             self.choose_scrambles(&mut flights, &list);
             if !night {
-                self.intercept_routes(&mut flights, &list)?;
+                self.intercept_routes(&mut flights, &list, focus)?;
             }
             for h in crate::data::unique(list.iter().map(|&i| flights[i].h.clone())) {
                 let mut active = vec![];
@@ -1323,7 +1363,7 @@ impl<'a> Run<'a> {
                 if !axis.is_empty() && !cw.is_empty() && active.iter().any(|&i| flights[i].patrol()) {
                     self.emit(format!("{h} · {axis} meet {cw} (§45.22)"));
                 }
-                self.wave(&mut flights, &active)?;
+                self.fighter_wave(&mut flights, &active, focus)?;
                 for side in SIDES {
                     self.reaction_flak(air, &mut flights, &active, &h, side, night)?;
                 }
@@ -1348,6 +1388,9 @@ impl<'a> Run<'a> {
             let a = air.wing_mut(side);
             a.orders.clear();
             a.hold_fire.clear();
+            a.fighter_reserve.clear();
+            a.flak_menu.clear();
+            a.concentrate.clear();
             a.target = None;
             a.visited.set(vec![]);
         }
