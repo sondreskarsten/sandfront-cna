@@ -476,6 +476,9 @@ with sync_playwright() as pw:
     for width,height in [(320,680),(390,844),(1340,800)]:
         for support in (False,True):
             exercise(browser,width,height,support)
+    # At this width the draft blocks the lateral Sollum plaque while the
+    # town immediately above blocks its original top position.
+    exercise(browser,1280,720,False)
     support_sites(browser)
     convoy_distances(browser)
     browser.close()
