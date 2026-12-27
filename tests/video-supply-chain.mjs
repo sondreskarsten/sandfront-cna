@@ -18,8 +18,8 @@ test('1:58:15 | deployed dumps and air facility allowances precede the first sai
   assert.equal(schedule.case,'60.0')
   assert.deepEqual(g.state.convoys.sailing,[])
   for(const [side,source,locations,dummies,count] of [
-    ['axis',schedule.axis.supply,['C4807','C4321','A4827','B5925','Tripoli','C4218','C4707','C0716'],['C4308','C4706'],27],
-    ['cw',schedule.commonwealth.supply,['D3714','C4131','C3922'],['D3701'],23]
+    ['axis',schedule.axis.supply,['C4807','C4321','A4827','B5925','Tripoli','C4218','C4707','C0716'],['C4308','C4706'],26],
+    ['cw',schedule.commonwealth.supply,['D3714','C4131','C3922'],['D3701'],24]
   ]){
     const actual=g.state.logistics[side]
     const fields=Object.values(g.state.air[side].bases).filter(b=>!b.offmap).map(b=>b.hex)
@@ -136,10 +136,10 @@ test('1:14:41, 1:32:10, 1:42:15 | sea lift, port and truck to a named unit, then
   assert.equal(view(g).pieces[id].location.hex,'A4130')
   const before=g.state.logistics.axis
   const aboard=a=>a.trucks.find(t=>t.id===sent.id).cargo.fuel
-  assert.deepEqual([before.units[id].fuel,aboard(before),before.dumps.A4130.fuel],[34,240,30])
+  assert.deepEqual([before.units[id].fuel,aboard(before),before.dumps.A4130.fuel],[34,240,31])
   dispatch(g,'fill-fuel-A4130')
   const after=g.state.logistics.axis
-  assert.deepEqual([after.units[id].fuel,aboard(after),after.dumps.A4130.fuel],[36,238,30])
+  assert.deepEqual([after.units[id].fuel,aboard(after),after.dumps.A4130.fuel],[36,238,31])
   assert.ok(!view(g).support.commands.some(c=>c.id==='fill-fuel-A4130'))
   assert.deepEqual(ports(g).map(p=>p.used),[16320,60000,163680])
   seek(g,'cw','harbour',2)
@@ -178,4 +178,19 @@ test('1:43:37 | Tripoli manifest survives handover and sails at its exact gross 
   assert.ok(sailing.support.lines.includes('Sailing · Tripoli · '+weight+' t'))
   assert.deepEqual(sailing.lanes.find(r=>r.lane===2).sailing,[2])
   snapshot('sailing')
+})
+
+test('1:58:15 | Sidi Omar belongs to the Commonwealth in all three group 1 openings',t=>{
+  for(const name of [slug,'italian-campaign','campaign-game']){
+    const g=campaign(t,name)
+    const {air,logistics,group}=g.state
+    assert.equal(group,1)
+    assert.equal(air.axis.bases.C3618,undefined)
+    assert.equal(air.axis.squadrons.some(q=>q.base==='C3618'),false)
+    assert.equal(logistics.axis.dumps.C3618,undefined)
+    assert.deepEqual(air.cw.bases.C3618,{hex:'C3618',capacity:1,maximum:1,offmap:false,water:false})
+    assert.deepEqual(logistics.cw.dumps.C3618,{ammo:8,fuel:10,stores:2,water:0})
+    assert.deepEqual(logistics.axis.dumps.C4807,{ammo:246,fuel:2032,stores:504,water:4})
+    roundTrip(g)
+  }
 })
