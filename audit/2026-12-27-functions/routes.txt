@@ -1,0 +1,19 @@
+# Newly bound names since 293eaaf. Existing names retain their prior review targets.
+transport|truck_owners
+barrage|require_facility shell_facility
+fight|able_strength leads_combat_units require_led_attack
+retreat|retreat_in_parts retreat_parts
+works|count_construction finish_construction
+cp|goes_on_foot
+field|keeps_emplaced
+fleet|chariot_plan_open
+sheets|air_sheets box_table combat_points convoy_sheets counter_rows counter_table dated dump_sheets field_facts field_sheets fill_log_sheets flatten_sheets held_by_units lifted_troops load_table naval_sheets printed_form prisoner_sheets seat_pilots sums_by supply_sheets vehicle_sheets
+sheets|sheet_makers$air_sheets sheet_makers$convoy_sheets sheet_makers$dump_sheets sheet_makers$field_sheets sheet_makers$naval_sheets sheet_makers$prisoner_sheets sheet_makers$supply_sheets sheet_makers$vehicle_sheets
+tow|off_map_tow
+breakdown|roll_breakdowns
+travel|split_from
+simulation|aim_of area_hexes bomb_aims first_pool minefield_ground plans_now strafe_aims
+drafts|chart_lines chart_room on_chart_line planning_step takes_points
+reference|default_rulings label_rulings played_reading played_readings resolved_rulings rules_hash version_rulings versions
+setup|german_start_trucks stock_facility ten_dumps
+air|aborted_arms board_commandos bombed_as commandos_aboard drop_empty_supply dump_rows go_ashore meet_mission paid_guns patrol_zones require_ashore reveal_dummies

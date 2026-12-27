@@ -1,8 +1,8 @@
 # Real R execution evidence only. A caller hit can still be a rejected action.
 args <- commandArgs(TRUE)
-stopifnot(length(args) %in% 1:2)
-d <- "audit/2026-12-26-functions"
-source(file.path(d, "load.R"))
+stopifnot(length(args) %in% 1:3)
+d <- if (length(args) == 3L) args[[3]] else "audit/2026-12-26-functions"
+source("audit/2026-12-26-functions/load.R")
 root <- args[[1]]
 r <- load_rules(root)
 hit <- new.env(parent=emptyenv())
@@ -22,11 +22,11 @@ named <- ls(r, all.names=TRUE)
 for (id in setdiff(named,".audit_hit")) {
   if (is.function(r[[id]])) r[[id]] <- track(r[[id]], id)
 }
-for (list_name in c("random_orders","setup_orders")) {
+for (list_name in c("random_orders","setup_orders","sheet_makers")) {
   for (id in names(r[[list_name]]))
     r[[list_name]][[id]] <- track(r[[list_name]][[id]], paste0(list_name,"$",id))
 }
-mode <- if (length(args)==2) args[[2]] else "land"
+mode <- if (length(args)>=2) args[[2]] else "land"
 stopifnot(mode %in% c("land","combined"))
 combined <- mode=="combined"
 play <- function(ns) ns$simulate_game(

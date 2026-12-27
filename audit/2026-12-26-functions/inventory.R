@@ -1,9 +1,9 @@
 # Run from the game root. All inputs are local. No package installation.
 args <- commandArgs(TRUE)
-stopifnot(length(args) == 1L)
+stopifnot(length(args) %in% 1:2)
 root <- normalizePath(args[[1]])
-out <- "audit/2026-12-26-functions"
-source(file.path(out, "load.R"))
+out <- if (length(args) == 2L) args[[2]] else "audit/2026-12-26-functions"
+source("audit/2026-12-26-functions/load.R")
 e <- load_rules(root)
 invisible(Sys.setlocale("LC_COLLATE", "C"))
 ns <- parse(file.path(root, "NAMESPACE"))
@@ -13,6 +13,8 @@ bindings <- mget(all_names, e)
 top <- Filter(is.function, bindings)
 builders <- c(setNames(e$setup_orders, paste0("setup_orders$", names(e$setup_orders))),
               setNames(e$random_orders, paste0("random_orders$", names(e$random_orders))))
+if (!is.null(e$sheet_makers))
+  builders <- c(builders, setNames(e$sheet_makers, paste0("sheet_makers$",names(e$sheet_makers))))
 stopifnot(setequal(e$step_plan$action, names(e$random_orders)))
 # Independently discover list-bound functions, including aliases.
 scan_list <- function(x, path) {
@@ -100,8 +102,9 @@ refs_by_name <- split(rep(refs$id,lengths(refs$functions)),unlist(refs$functions
 calls <- lapply(fns, function(f) intersect(codetools::findGlobals(f), names(top)))
 join <- function(x) paste(x,collapse=" ")
 tab <- data.frame(name=names(fns),site=unname(keys),
-  role=ifelse(names(fns) %in% names(builders),"builder",
-       ifelse(names(fns) %in% exports,"export","internal")),
+  role=ifelse(startsWith(names(fns), "sheet_makers$"),"sheet",
+       ifelse(names(fns) %in% names(builders),"builder",
+       ifelse(names(fns) %in% exports,"export","internal"))),
   alias=ifelse(duplicated(keys),names(keys)[match(keys,keys)],""),
   cases=vapply(names(fns),function(n) join(refs_by_name[[n]]),""),
   dependencies=vapply(calls,join,""),
