@@ -408,7 +408,17 @@ export function mapOrders(board,svg,refresh){
     dismiss()
   }
   document.addEventListener('keydown',escape,true)
-  start.onclick=()=>setOpen(true)
+  // A tap selects a stack on pointerup. On a compact board this can
+  // place the new preview button directly under the same finger before
+  // the compatibility click arrives. Only open on a separate gesture.
+  let pressed=false
+  start.onpointerdown=()=>{pressed=true}
+  start.onpointercancel=()=>{pressed=false}
+  start.onclick=event=>{
+    const deliberate=pressed||event.detail===0
+    pressed=false
+    if(deliberate)setOpen(true)
+  }
   cancel.onclick=dismiss
   compare.onclick=()=>{
     if(alternate&&!sending)choose(alternate,true)
