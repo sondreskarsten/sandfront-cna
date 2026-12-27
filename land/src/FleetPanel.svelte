@@ -10,12 +10,15 @@
     view,
     picked = $bindable(null),
     transfer,
+    embark,
   }: {
     view: View;
     /** The ship picked to station; the app sends the order on a hex click. */
     picked?: PieceId | null;
     /** Sends a ship to the other port (30.18). */
     transfer?: (ship: PieceId, to: "alexandria" | "valletta") => void;
+    /** Puts commandos aboard a ship placed off the coast (30.36). */
+    embark?: (piece: PieceId, ship: PieceId) => void;
   } = $props();
 
   const offered = $derived(new Set(view.station_options?.ships ?? []));
@@ -26,6 +29,7 @@
     })),
   );
   const crossing = $derived(new Map(view.station_options?.transfers ?? []));
+  const boarding = $derived(view.station_options?.boardings ?? []);
   const atSea = $derived([...shipsAtSea(view)].flatMap(([hex, ps]) => ps.map((p) => ({ p, hex }))));
   const record = (id: PieceId) => view.fleet?.[id] ?? {};
   function why(id: PieceId): string {
@@ -51,6 +55,11 @@
               <input type="radio" name="ship" checked={picked === p.id} disabled={!offered.has(p.id)} onchange={() => (picked = p.id)} aria-label="Station {shipName(p.id)}" />
               {shipName(p.id)} at {hex}{record(p.id).stationed ? " (placed this phase)" : ""}{why(p.id) ? ` · ${why(p.id)}` : ""}
             </label>
+            {#if embark}
+              {#each boarding.filter(([, ship]) => ship === p.id) as [unit] (unit)}
+                <button type="button" onclick={() => embark(unit, p.id)}>Take {view.pieces[unit]?.name ?? unit} aboard (30.36)</button>
+              {/each}
+            {/if}
           </li>
         {/each}
       </ul>

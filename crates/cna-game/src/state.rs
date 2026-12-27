@@ -1361,6 +1361,7 @@ impl GameState {
                 },
             ) => self.move_workshop(data, player, piece, path, tow, reserve),
             (None, Order::Station { ship, hex }) => self.station(data, player, ship, hex),
+            (None, Order::Embark { piece, ship }) => self.embark(data, player, piece, ship),
             (None, Order::Transfer { ship, to }) => self.transfer_ship(data, player, ship, *to),
             (None, Order::PlanChariotRaid) => self.plan_chariot_raid(data, player),
             (None, Order::PlaceDummyTank { hex }) => self.place_dummy_tank(data, player, hex),

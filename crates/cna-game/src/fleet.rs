@@ -285,6 +285,10 @@ pub struct StationOptions {
     /// `Order::Transfer` accepts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub transfers: Vec<(PieceId, Port)>,
+    /// The commandos that may go aboard a ship placed off a coastal hex
+    /// (30.36): what `Order::Embark` accepts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub boardings: Vec<(PieceId, PieceId)>,
     /// The guns left on each of `ships`.
     #[serde(default)]
     pub guns: BTreeMap<PieceId, u32>,
@@ -318,6 +322,7 @@ impl GameState {
             ships,
             hexes: station_hexes(&data.map),
             transfers,
+            boardings: self.boardings(data),
         })
     }
 }

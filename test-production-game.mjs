@@ -640,3 +640,22 @@ test('anti-tank guns are offered to an infantry headquarters and to no more than
   c.view.gun_room={}
   assert.deepEqual(guns(),[])
 })
+test('4.46: a unit takes the weapons of its line on the unit chart, and no more points of each',()=>{
+  const offers=(unit,item,n=4)=>{
+    const c=ctx({side:'cw',turn:98,phase:'replacement'})
+    c.view.pieces.unit={kind:'combat',id:'unit',side:'cw',nation:'cw',location:{hex:'E3613'},toe:1,...unit}
+    c.view.replacement_room.unit=12
+    c.production.cw.stocks=[{uid:1,id:item,n,hex:'E3613',ready:0,recipient:'unit'}]
+    return p.options(c).map(x=>x.id).filter(x=>x.startsWith('attach-'+item)).map(x=>+x.split('-').at(-1)).sort()
+  }
+  const item=name=>[...Array(24).keys()].map(i=>'cw'+i).find(id=>p.product(id)?.stats?.name.startsWith(name))
+  const mixed=(guns,field)=>({id_code:'z',unit_type:'Anti-tank Bn-Eq',weapons:[{weapon:'2-pounder',points:guns},{weapon:'18-pounder',points:field}]})
+  assert.deepEqual(offers(mixed(8,1),item('25-pounder')),[1,2],'three artillery points at most')
+  assert.deepEqual(offers(mixed(8,3),item('25-pounder')),[])
+  assert.deepEqual(offers(mixed(6,3),item('6-pounder')),[1,2],'eight anti-tank points at most')
+  const hq=(id_code,weapons)=>({kind:'hq',id_code,unit_type:'Headquarters',weapons})
+  assert.deepEqual(offers(hq('b',[]),item('Crusader')),[1],'one tank point')
+  assert.deepEqual(offers(hq('b',[{weapon:'Stuart',points:1}]),item('Crusader')),[])
+  assert.deepEqual(offers(hq('c',[{weapon:'4.5" Howitzer',points:1}]),item('25-pounder')),[1,2])
+  assert.deepEqual(offers(hq('a',[]),item('25-pounder')),[])
+})

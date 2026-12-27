@@ -262,6 +262,7 @@ export type Order =
   | { patrol: { sources: [PieceId, number][]; target: HexId; exclude?: PieceId[] } }
   | { station: { ship: PieceId; hex: HexId } }
   | { transfer: { ship: PieceId; to: "alexandria" | "valletta" } }
+  | { embark: { piece: PieceId; ship: PieceId } }
   /** Answers `fleet-strike`: a strike falls this OpStage (32.73). */
   | "strike-fleet"
   /** Answers `harbour-damage`: the points on each ship in harbour (30.46, 32.74). */
@@ -397,6 +398,7 @@ export type Event =
   /** A patrol's three dice (16.x): public, its descriptions (each unit's stated TOE) included. */
   | { patrolled: PatrolReport }
   | { stationed: { ship: PieceId; hex: HexId } }
+  | { embarked: { piece: PieceId; ship: PieceId } }
   | { transferred: { ship: PieceId; to: string } }
   | { "in-port": { ships: PieceId[] } }
   /** The Axis's roll for its strikes on the fleet (32.72): its secret, sent to the Axis alone. */
@@ -747,7 +749,7 @@ export interface View {
   /** Phase L: the viewer's units that may patrol now, the points each may send and the hexes it may send them against (16.x). */
   patrol_options?: PatrolSource[];
   /** Phase E: the Commonwealth's ships that may be placed at sea and the hexes open to them (30.1x, `cna_game::fleet::StationOptions`). */
-  station_options?: { ships: PieceId[]; hexes: HexId[]; transfers?: [PieceId, "alexandria" | "valletta"][]; guns?: Record<PieceId, number> };
+  station_options?: { ships: PieceId[]; hexes: HexId[]; transfers?: [PieceId, "alexandria" | "valletta"][]; boardings?: [PieceId, PieceId][]; guns?: Record<PieceId, number> };
   /** Set-up: the hexes open to each of the viewer's set-up works, how many required ones are left, and whether a pass ends its set-up (59.12). */
   work_options?: WorkOptions;
   start_upgrades?: { piece: PieceId; text: string }[];

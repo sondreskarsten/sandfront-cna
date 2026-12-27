@@ -430,6 +430,11 @@ pub enum Event {
         ship: PieceId,
         hex: HexId,
     },
+    /// A commando unit aboard a warship for this OpStage (30.36).
+    Embarked {
+        piece: PieceId,
+        ship: PieceId,
+    },
     /// A warship on its way to the other port (30.18).
     Transferred {
         ship: PieceId,
