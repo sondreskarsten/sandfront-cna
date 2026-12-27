@@ -35,3 +35,20 @@ export function roundTrip(g) {
     copy.free()
   }
 }
+
+export function movement(side){
+  const g=Game.newGame('campaign-game',5n)
+  try{
+    LandOrders.deploy(g)
+    issue(g,'axis',{'declare-initiative':{player_a:side}})
+    for(let i=0;i<10;i++){
+      const v=view(g)
+      if(v.clock.segment==='movement'){
+        assert.equal(v.to_act,side)
+        return JSON.parse(g.save())
+      }
+      issue(g,v.to_act,'pass')
+    }
+    assert.fail('The first movement segment never started')
+  }finally{g.free()}
+}
