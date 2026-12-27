@@ -269,3 +269,19 @@ All except case 27 passed in the baseline Rust run. The revised §30.15 check in
 ## Case 67
 
 [combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `a_steady_side_reads_a_surrender_as_minus_four_17_26`
+
+## Case 68
+
+[combat/terrain.rs](../../crates/cna-game/src/combat/terrain.rs) · `a_ridge_bans_anti_armour_fire_unless_a_road_or_track_crosses_it`
+
+## Case 69
+
+[combat/terrain.rs](../../crates/cna-game/src/combat/terrain.rs) · `a_slope_bans_anti_armour_fire_downward_unless_a_road_or_track_crosses_it`
+
+## Case 70
+
+[combat/terrain.rs](../../crates/cna-game/src/combat/terrain.rs) · `an_escarpment_bans_anti_armour_fire_downward_unless_a_track_crosses_it`
+
+## Case 71
+
+[combat/terrain.rs](../../crates/cna-game/src/combat/terrain.rs) · `assaulting_down_a_slope_favours_the_attacker`
