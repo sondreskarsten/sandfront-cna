@@ -735,10 +735,10 @@ mod tests {
     }
 
     #[test]
-    fn reachable_names_golden_order_61_s_hex_with_its_path_and_cost() {
-        let (game, log) = golden_before(60);
-        let Order::Move { pieces, .. } = &log.orders[60].order else {
-            panic!("order 61 is a move");
+    fn reachable_names_golden_order_63_s_hex_with_its_path_and_cost() {
+        let (game, log) = golden_before(62);
+        let Order::Move { pieces, .. } = &log.orders[62].order else {
+            panic!("order 63 is a move");
         };
         let r = game
             .reachable("axis", &serde_json::to_string(pieces).unwrap(), "move")
@@ -755,7 +755,7 @@ mod tests {
                 "cp": 1.0,
                 "path": ["C4021"],
                 "dp": 0,
-                "ends_in_zoc": false,
+                "ends_in_zoc": true,
                 "may_be_interrupted": false,
                 "short": 0,
                 "fuel": 1
@@ -763,7 +763,7 @@ mod tests {
         );
         // The fuel quoted is the fuel the order burns.
         let mut played = Game::load(&game.save().unwrap()).unwrap();
-        let order = serde_json::to_string(&log.orders[60].order).unwrap();
+        let order = serde_json::to_string(&log.orders[62].order).unwrap();
         let events = played.apply("axis", &order).unwrap();
         let burnt: u64 = events["ok"]
             .as_array()
@@ -808,8 +808,8 @@ mod tests {
     }
 
     #[test]
-    fn reachable_for_a_reaction_names_golden_order_62_s_hex() {
-        let (game, _) = golden_before(61);
+    fn reachable_for_a_reaction_names_golden_order_64_s_hex() {
+        let (game, _) = golden_before(63);
         assert_eq!(game.view().unwrap()["to_act"], "cw");
         let r = game
             .reachable("cw", r#"["unit:cw:4-rha"]"#, "react")
@@ -826,14 +826,14 @@ mod tests {
         assert_eq!(r["illegal"]["case"], "8.5x", "{r}");
     }
 
-    /// Golden orders 65–71 are the sealed steps: after the Axis has
-    /// answered (66, 68, 71 are the Commonwealth's turns) its answer is
+    /// Golden orders 67–73 are the sealed steps: after the Axis has
+    /// answered (68, 70, 73 are the Commonwealth's turns) its answer is
     /// not in the Commonwealth's view; once both are in, both are.
     #[test]
     fn a_sealed_answer_is_redacted_from_the_other_side_s_view_until_revealed() {
         let axis_gun = json!("unit:it:1st-libyan-artillery-regt");
-        // 66: the Axis gun stands forward; the Commonwealth sees no forward gun.
-        let (game, _) = golden_before(65);
+        // 68: the Axis gun stands forward; the Commonwealth sees no forward gun.
+        let (game, _) = golden_before(67);
         let view = game.view().unwrap();
         assert_eq!(view["to_act"], "cw");
         assert_eq!(view["pending"]["sealed"]["step"], "gun-positions");
@@ -846,8 +846,8 @@ mod tests {
         );
         // The save keeps everything.
         assert!(game.save().unwrap().contains("1st-libyan-artillery-regt\""));
-        // 67: revealed, both sides' positions are in the view.
-        let (game, _) = golden_before(66);
+        // 69: revealed, both sides' positions are in the view.
+        let (game, _) = golden_before(68);
         let view = game.view().unwrap();
         assert!(
             view["combat"]["forward"]
@@ -857,8 +857,8 @@ mod tests {
             "{}",
             view["combat"]
         );
-        // 68: the Axis barrage is plotted; the Commonwealth sees no plot.
-        let (game, _) = golden_before(67);
+        // 70: the Axis barrage is plotted; the Commonwealth sees no plot.
+        let (game, _) = golden_before(69);
         let view = game.view().unwrap();
         assert_eq!(view["pending"]["sealed"]["step"], "barrage");
         assert!(
@@ -875,16 +875,16 @@ mod tests {
                 .contains(&axis_gun),
             "step 1 is revealed"
         );
-        // 69: revealed.
-        let (game, _) = golden_before(68);
+        // 71: revealed.
+        let (game, _) = golden_before(70);
         let view = game.view().unwrap();
         assert_eq!(
             view["combat"]["plots"]["axis"][0]["target"], "blind:C3922:infantry:2",
             "1 KRRC, unidentified, by its number (R-182)"
         );
         assert!(view["combat"]["plots"]["cw"].as_array().unwrap().is_empty());
-        // 71: the Axis assignments are in; the Commonwealth sees none.
-        let (game, _) = golden_before(70);
+        // 73: the Axis assignments are in; the Commonwealth sees none.
+        let (game, _) = golden_before(72);
         let view = game.view().unwrap();
         assert_eq!(view["pending"]["sealed"]["step"], "assign-forces");
         assert!(
@@ -899,9 +899,9 @@ mod tests {
             "step 2 is revealed"
         );
         assert_eq!(view["assaults_to_resolve"], json!([]));
-        // 72: revealed, and the close assault step waits on the Axis
+        // 74: revealed, and the close assault step waits on the Axis
         // with C3922 to assault.
-        let (game, _) = golden_before(71);
+        let (game, _) = golden_before(73);
         let view = game.view().unwrap();
         assert!(view["pending"].is_null());
         assert_eq!(view["clock"]["segment"], "close-assault");
@@ -920,13 +920,13 @@ mod tests {
             2
         );
         assert_eq!(view["assaults_to_resolve"], json!(["C3922"]));
-        let (game, _) = golden_before(72);
+        let (game, _) = golden_before(74);
         assert_eq!(game.view().unwrap()["assaults_to_resolve"], json!([]));
     }
 
     #[test]
     fn sealed_options_name_the_golden_barrage_and_nothing_at_other_moments() {
-        let (game, _) = golden_before(66);
+        let (game, _) = golden_before(68);
         let r = game.sealed_options("axis").unwrap();
         let firers = r["ok"]["barrage"]["firers"]
             .as_array()
@@ -941,7 +941,7 @@ mod tests {
         assert!(!targets.contains(&json!("unit:cw:1-krrc")));
         assert_eq!(gun["forward"], true);
         assert_eq!(game.sealed_options("cw").unwrap()["illegal"]["case"], "5.2");
-        let (game, _) = golden_before(68);
+        let (game, _) = golden_before(70);
         assert_eq!(
             game.sealed_options("cw").unwrap()["illegal"]["case"],
             "11.0"
@@ -949,12 +949,12 @@ mod tests {
         assert!(game.sealed_options("allies").is_err());
     }
 
-    /// Golden order 69 is the Commonwealth's pass in retreat before
+    /// Golden order 71 is the Commonwealth's pass in retreat before
     /// assault: the query names where 4 RHA at C3923 could have gone
     /// instead, with `short` 0 throughout.
     #[test]
-    fn reachable_for_a_retreat_before_assault_at_golden_order_70() {
-        let (game, _) = golden_before(68);
+    fn reachable_for_a_retreat_before_assault_at_golden_order_72() {
+        let (game, _) = golden_before(70);
         assert_eq!(
             game.view().unwrap()["pending"],
             json!({ "retreat-before-assault": { "side": "cw" } })
@@ -1093,7 +1093,7 @@ mod tests {
     /// - `retreat-before-assault`: orders 0–69, the Commonwealth asked to
     ///   retreat before assault; 4 RHA at C3923 may.
     /// - `forced-retreat`: orders 0–71, the Commonwealth withholding
-    ///   its Halfaya infantry in place of order 72, the assault (order
+    ///   its Halfaya infantry in place of order 74, the assault (order
     ///   73) applied: the defenders must retreat three hexes or pay.
     /// - `game-over`: the whole golden game, the report in.
     /// - `raid-rommel`: Operation Crusader at the Commonwealth's movement
@@ -1121,9 +1121,9 @@ mod tests {
         assert_eq!(reserve.to_act(), Some(Side::Axis));
         let Order::Move {
             pieces: libyans, ..
-        } = &golden_log().orders[60].order
+        } = &golden_log().orders[62].order
         else {
-            panic!("order 61 is a move");
+            panic!("order 63 is a move");
         };
         let mut reserve_release = reserve.clone();
         reserve_release
@@ -1194,8 +1194,8 @@ mod tests {
             )
             .expect("a Tripoli stack may leave for Tripolitania");
 
-        let Order::Move { pieces, .. } = &golden_log().orders[60].order else {
-            panic!("order 61 is a move");
+        let Order::Move { pieces, .. } = &golden_log().orders[62].order else {
+            panic!("order 63 is a move");
         };
         let mut reaches = off_map
             .reachable(graziani(), Side::Axis, pieces, Purpose::Move)
@@ -1223,11 +1223,11 @@ mod tests {
             .expect("a flagged move of the Libyans is stopped for a declaration");
         assert_eq!(declare_zoc.to_act(), Some(Side::Cw));
 
-        let combat_start = golden_prefix(64);
+        let combat_start = golden_prefix(66);
         assert_eq!(combat_start.to_act(), Some(Side::Axis));
         assert!(matches!(combat_start.pending, Some(Pending::Sealed { .. })));
 
-        let retreat_before_assault = golden_prefix(68);
+        let retreat_before_assault = golden_prefix(70);
         assert_eq!(
             retreat_before_assault.pending,
             Some(Pending::RetreatBeforeAssault { side: Side::Cw })
@@ -1244,10 +1244,10 @@ mod tests {
 
         // Orders 0–71, the Commonwealth then listing its infantry at
         // Halfaya with no points (unlisted infantry would defend the hex
-        // by default), so the assault (order 73) orders a three-hex
+        // by default), so the assault (order 75) orders a three-hex
         // retreat without a die (15.29): the stack has not left its hex, so
         // Pass is three short and pays (15.82).
-        let mut forced_retreat = golden_prefix(70);
+        let mut forced_retreat = golden_prefix(72);
         let withheld = ["unit:cw:1-krrc", "unit:cw:3-cldgds"]
             .into_iter()
             .map(|id| cna_game::order::Assignment {
@@ -1269,7 +1269,7 @@ mod tests {
             .apply(
                 graziani(),
                 Side::Axis,
-                golden_log().orders[71].order.clone(),
+                golden_log().orders[73].order.clone(),
             )
             .unwrap();
         let Some(Pending::ForcedRetreat {
@@ -1305,8 +1305,8 @@ mod tests {
         );
 
         // Phase J of GT1 OpStage 1: the Commonwealth's supply at Mersa
-        // Matruh may ride the railway east (golden order 88 passes).
-        let rail = golden_prefix(88);
+        // Matruh may ride the railway east (golden order 90 passes).
+        let rail = golden_prefix(90);
         assert_eq!(rail.clock.phase, cna_game::clock::Phase::Rail);
         assert_eq!(rail.to_act(), Some(Side::Cw));
 
@@ -1875,9 +1875,9 @@ mod tests {
     /// whole game (slice 6), which `cna_game::golden` pins too.
     const HASHED: [(&str, usize); 4] = [
         ("set-up-done", 56),
-        ("movement-done", 64),
-        ("combat-done", 78),
-        ("golden-done", 576),
+        ("movement-done", 66),
+        ("combat-done", 80),
+        ("golden-done", 578),
     ];
 
     /// The Playwright specs start from `web/tests/fixtures/<name>.json`
@@ -1953,7 +1953,7 @@ mod tests {
         assert_eq!(view["to_act"], "axis");
     }
 
-    /// Golden order 68 is the second side's sealed barrage plot, which
+    /// Golden order 70 is the second side's sealed barrage plot, which
     /// resolves the barrages with dice: its preview must not show them,
     /// though `apply` still rolls them.
     #[test]
@@ -1990,10 +1990,10 @@ mod tests {
 
     #[test]
     fn preview_during_a_sealed_step_reveals_no_answer() {
-        // Order 68: the Commonwealth's barrage plot, which completes the
+        // Order 70: the Commonwealth's barrage plot, which completes the
         // step and would show the Axis plot's results.
-        let (game, log) = golden_before(67);
-        let o = &log.orders[67];
+        let (game, log) = golden_before(69);
+        let o = &log.orders[69];
         assert!(matches!(game.state.pending, Some(Pending::Sealed { .. })));
         let side = serde_json::to_value(o.player).unwrap();
         let order = serde_json::to_string(&o.order).unwrap();

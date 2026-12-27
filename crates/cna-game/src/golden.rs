@@ -189,7 +189,14 @@ mod tests {
         play(
             data,
             &mut state,
-            vec![(Axis, Order::Pass), (Axis, none(div1, &["C4021"], true))],
+            vec![
+                (Axis, Order::Pass),
+                (Axis, none(div1.clone(), &["C4021"], true)),
+                // Halfaya Pass exerts its zone on Sollum (10.16): no
+                // escarpment is printed between C3922 and C4021.
+                (Cw, Order::DeclareZoc { exerting: vec![hex("C3922")] }),
+                (Axis, none(div1, &["C4021"], true)),
+            ],
         );
         play(data, &mut state, reaction);
         play(
@@ -302,8 +309,8 @@ mod tests {
         };
         let mut back = vec![(Cw, Order::Pass)];
         if !modules.abstract_supply {
+            back.push((Axis, Order::DeclareZoc { exerting: vec![hex("C4021")] }));
             back.push((Cw, none(vec![pid("unit:cw:4-rha")], &["C3922"], false)));
-            back.push((Axis, Order::Pass));
         }
         play(
             data,
@@ -348,8 +355,19 @@ mod tests {
         play(
             data,
             &mut state,
+            vec![(Axis, Order::Pass)],
+        );
+        if !modules.abstract_supply {
+            play(
+                data,
+                &mut state,
+                vec![(Cw, Order::DeclareZoc { exerting: vec![hex("C3922")] })],
+            );
+        }
+        play(
+            data,
+            &mut state,
             vec![
-                (Axis, Order::Pass),
                 (Axis, none(marmarica, &["C3919", "C3920"], false)),
                 (Axis, Order::EndSegment),
             ],
@@ -495,7 +513,8 @@ mod tests {
             .iter()
             .filter(|o| matches!(o.order, Order::Move { .. } | Order::React { .. }))
             .count();
-        assert_eq!(moves, 5);
+        // The Libyans' first order stops at Halfaya's undeclared zone.
+        assert_eq!(moves, 6);
         assert!(
             log.orders
                 .iter()

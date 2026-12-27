@@ -117,7 +117,9 @@ test('C · live combined moves, breakdown, combat and prisoners', t=>{
         assert.ok(toe(after)<toe(v))
       } finally { branch.free() }
     }
-    const es=play(g,v)
+    // Halfaya Pass declares no zone, so the 1st Libyan Division goes on to C4021.
+    const open=v.pending?.['declare-zoc']?.hexes.includes('C3922')
+    const es=play(g,v,...(open?[{'declare-zoc':{exerting:[]}}]:[]))
     if(es.some(e=>e.assault?.target==='C3922')){
       const a=es.find(e=>e.assault).assault
       const id='unit:it:ix-libyan-bn'

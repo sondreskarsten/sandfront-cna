@@ -78,7 +78,7 @@ test('P11 LRDG raid on guarded Rommel in his hex, all two-dice totals and short-
   assert.ok(s.pieces[piece].hidden)
   s.pieces[piece].location.hex='A1818'
   run(s,(_,apply)=>assert.equal(apply(order).illegal.case,'27.61'))
-  s.pieces[piece].location.hex='A1817'
+  s.pieces[piece].location.hex='A1717'
   run(s,(g,apply)=>{
     const events=apply(order).ok,after=JSON.parse(g.save()).pieces[piece]
     assert.ok(events.some(e=>e['raider-spotted']))

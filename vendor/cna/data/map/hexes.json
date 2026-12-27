@@ -1000,7 +1000,7 @@
   {
    "id": "A0511",
    "sheet": "A",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -1315,14 +1315,14 @@
   {
    "id": "A0623",
    "sheet": "A",
-   "terrain": "clear",
+   "terrain": "mountain",
    "settlement": null,
    "coastal": false
   },
   {
    "id": "A0624",
    "sheet": "A",
-   "terrain": "rough",
+   "terrain": "mountain",
    "settlement": null,
    "coastal": false
   },
@@ -1469,7 +1469,7 @@
   {
    "id": "A0712",
    "sheet": "A",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -1560,7 +1560,7 @@
   {
    "id": "A0725",
    "sheet": "A",
-   "terrain": "rough",
+   "terrain": "mountain",
    "settlement": null,
    "coastal": false
   },
@@ -1749,7 +1749,7 @@
   {
    "id": "A0819",
    "sheet": "A",
-   "terrain": "rough",
+   "terrain": "mountain",
    "settlement": null,
    "coastal": false
   },
@@ -2148,7 +2148,7 @@
   {
    "id": "A1010",
    "sheet": "A",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -2442,7 +2442,7 @@
   {
    "id": "A1119",
    "sheet": "A",
-   "terrain": "rough",
+   "terrain": "mountain",
    "settlement": null,
    "coastal": false
   },
@@ -2610,7 +2610,7 @@
   {
    "id": "A1210",
    "sheet": "A",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -2848,7 +2848,7 @@
   {
    "id": "A1311",
    "sheet": "A",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -2862,7 +2862,7 @@
   {
    "id": "A1313",
    "sheet": "A",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -3802,28 +3802,28 @@
    "sheet": "A",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A1716",
    "sheet": "A",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A1717",
    "sheet": "A",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A1718",
    "sheet": "A",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A1719",
@@ -3835,7 +3835,7 @@
   {
    "id": "A1720",
    "sheet": "A",
-   "terrain": "gravel",
+   "terrain": "clear",
    "settlement": null,
    "coastal": false
   },
@@ -4012,7 +4012,7 @@
    "sheet": "A",
    "terrain": "salt-marsh",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A1813",
@@ -4031,9 +4031,9 @@
   {
    "id": "A1815",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A1816",
@@ -4045,9 +4045,9 @@
   {
    "id": "A1817",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A1818",
@@ -4236,7 +4236,7 @@
    "sheet": "A",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A1912",
@@ -4248,9 +4248,9 @@
   {
    "id": "A1913",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A1914",
@@ -4465,9 +4465,9 @@
   {
    "id": "A2011",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A2012",
@@ -4649,7 +4649,7 @@
    "sheet": "A",
    "terrain": "clear",
    "settlement": "village",
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A2110",
@@ -4698,7 +4698,7 @@
    "sheet": "A",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A2125",
@@ -4822,9 +4822,9 @@
   {
    "id": "A2209",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A2210",
@@ -4843,9 +4843,9 @@
   {
    "id": "A2223",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A2224",
@@ -4964,7 +4964,7 @@
    "sheet": "A",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A2308",
@@ -5102,9 +5102,9 @@
   {
    "id": "A2407",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A2408",
@@ -5132,7 +5132,7 @@
    "sheet": "A",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A2427",
@@ -5249,16 +5249,16 @@
   {
    "id": "A2526",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A2527",
    "sheet": "A",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A2528",
@@ -5328,7 +5328,7 @@
    "sheet": "A",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A2605",
@@ -5354,16 +5354,16 @@
   {
    "id": "A2626",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A2627",
    "sheet": "A",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A2628",
@@ -5438,9 +5438,9 @@
   {
    "id": "A2705",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "salt-marsh",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A2706",
@@ -5459,16 +5459,16 @@
   {
    "id": "A2727",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "salt-marsh",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A2728",
    "sheet": "A",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A2729",
@@ -5510,7 +5510,7 @@
    "sheet": "A",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A2802",
@@ -5550,16 +5550,16 @@
   {
    "id": "A2827",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A2828",
    "sheet": "A",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A2829",
@@ -5615,7 +5615,7 @@
    "sheet": "A",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A2930",
@@ -5655,16 +5655,16 @@
   {
    "id": "A3028",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A3029",
    "sheet": "A",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A3030",
@@ -5746,16 +5746,16 @@
   {
    "id": "A3228",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A3229",
    "sheet": "A",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A3230",
@@ -5935,7 +5935,7 @@
   {
    "id": "A3627",
    "sheet": "A",
-   "terrain": "clear",
+   "terrain": "salt-marsh",
    "settlement": null,
    "coastal": true
   },
@@ -6047,16 +6047,16 @@
   {
    "id": "A3826",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A3827",
    "sheet": "A",
    "terrain": "salt-marsh",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A3828",
@@ -6229,16 +6229,16 @@
   {
    "id": "A4126",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "salt-marsh",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A4127",
    "sheet": "A",
    "terrain": "clear",
    "settlement": "village",
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A4128",
@@ -6294,7 +6294,7 @@
    "sheet": "A",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A4227",
@@ -6334,7 +6334,7 @@
   {
    "id": "A4232",
    "sheet": "A",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": "village",
    "coastal": false
   },
@@ -6397,7 +6397,7 @@
   {
    "id": "A4332",
    "sheet": "A",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -6481,16 +6481,16 @@
   {
    "id": "A4526",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "salt-marsh",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A4527",
    "sheet": "A",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A4528",
@@ -6509,7 +6509,7 @@
   {
    "id": "A4530",
    "sheet": "A",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -6530,7 +6530,7 @@
   {
    "id": "A4533",
    "sheet": "A",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -6544,16 +6544,16 @@
   {
    "id": "A4626",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "salt-marsh",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A4627",
    "sheet": "A",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A4628",
@@ -6572,7 +6572,7 @@
   {
    "id": "A4630",
    "sheet": "A",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -6593,7 +6593,7 @@
   {
    "id": "A4633",
    "sheet": "A",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -6607,16 +6607,16 @@
   {
    "id": "A4727",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A4728",
    "sheet": "A",
    "terrain": "clear",
    "settlement": "village",
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A4729",
@@ -6635,7 +6635,7 @@
   {
    "id": "A4731",
    "sheet": "A",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -6672,7 +6672,7 @@
    "sheet": "A",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A4829",
@@ -6719,9 +6719,9 @@
   {
    "id": "A4928",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A4929",
@@ -6740,7 +6740,7 @@
   {
    "id": "A4931",
    "sheet": "A",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -6768,9 +6768,9 @@
   {
    "id": "A5028",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A5029",
@@ -6789,7 +6789,7 @@
   {
    "id": "A5031",
    "sheet": "A",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -6833,7 +6833,7 @@
    "sheet": "A",
    "terrain": "heavy-vegetation",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A5132",
@@ -6845,7 +6845,7 @@
   {
    "id": "A5133",
    "sheet": "A",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -6859,16 +6859,16 @@
   {
    "id": "A5230",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A5231",
    "sheet": "A",
    "terrain": "heavy-vegetation",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "A5232",
@@ -6880,7 +6880,7 @@
   {
    "id": "A5233",
    "sheet": "A",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -6894,9 +6894,9 @@
   {
    "id": "A5331",
    "sheet": "A",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "A5332",
@@ -7692,14 +7692,14 @@
   {
    "id": "B0406",
    "sheet": "B",
-   "terrain": "clear",
+   "terrain": "desert",
    "settlement": null,
    "coastal": false
   },
   {
    "id": "B0407",
    "sheet": "B",
-   "terrain": "clear",
+   "terrain": "desert",
    "settlement": null,
    "coastal": false
   },
@@ -8630,7 +8630,7 @@
   {
    "id": "B0808",
    "sheet": "B",
-   "terrain": "clear",
+   "terrain": "desert",
    "settlement": null,
    "coastal": false
   },
@@ -8651,14 +8651,14 @@
   {
    "id": "B0811",
    "sheet": "B",
-   "terrain": "clear",
+   "terrain": "desert",
    "settlement": null,
    "coastal": false
   },
   {
    "id": "B0812",
    "sheet": "B",
-   "terrain": "clear",
+   "terrain": "desert",
    "settlement": null,
    "coastal": false
   },
@@ -8945,7 +8945,7 @@
   {
    "id": "B0920",
    "sheet": "B",
-   "terrain": "clear",
+   "terrain": "desert",
    "settlement": null,
    "coastal": false
   },
@@ -8987,7 +8987,7 @@
   {
    "id": "B0926",
    "sheet": "B",
-   "terrain": "clear",
+   "terrain": "desert",
    "settlement": null,
    "coastal": false
   },
@@ -9981,14 +9981,14 @@
   {
    "id": "B1403",
    "sheet": "B",
-   "terrain": "clear",
+   "terrain": "salt-marsh",
    "settlement": null,
    "coastal": false
   },
   {
    "id": "B1404",
    "sheet": "B",
-   "terrain": "clear",
+   "terrain": "salt-marsh",
    "settlement": null,
    "coastal": false
   },
@@ -10695,7 +10695,7 @@
   {
    "id": "B1706",
    "sheet": "B",
-   "terrain": "clear",
+   "terrain": "salt-marsh",
    "settlement": null,
    "coastal": false
   },
@@ -11381,7 +11381,7 @@
   {
    "id": "B2005",
    "sheet": "B",
-   "terrain": "clear",
+   "terrain": "salt-marsh",
    "settlement": null,
    "coastal": false
   },
@@ -14699,7 +14699,7 @@
   {
    "id": "B3417",
    "sheet": "B",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -15532,7 +15532,7 @@
   {
    "id": "B3804",
    "sheet": "B",
-   "terrain": "clear",
+   "terrain": "salt-marsh",
    "settlement": null,
    "coastal": false
   },
@@ -17821,7 +17821,7 @@
   {
    "id": "B4801",
    "sheet": "B",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -18271,7 +18271,7 @@
    "sheet": "B",
    "terrain": "gravel",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "B4933",
@@ -18304,7 +18304,7 @@
   {
    "id": "B5004",
    "sheet": "B",
-   "terrain": "rough",
+   "terrain": "mountain",
    "settlement": null,
    "coastal": false
   },
@@ -18495,21 +18495,21 @@
    "sheet": "B",
    "terrain": "gravel",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "B5032",
    "sheet": "B",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "B5033",
    "sheet": "B",
-   "terrain": "sea",
+   "terrain": "salt-marsh",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "B5101",
@@ -18719,7 +18719,7 @@
    "sheet": "B",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "B5131",
@@ -18731,9 +18731,9 @@
   {
    "id": "B5132",
    "sheet": "B",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "B5133",
@@ -18943,14 +18943,14 @@
    "sheet": "B",
    "terrain": "clear",
    "settlement": "village",
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "B5230",
    "sheet": "B",
-   "terrain": "sea",
+   "terrain": "swamp",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "B5231",
@@ -19193,7 +19193,7 @@
   {
    "id": "B5401",
    "sheet": "B",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -19270,7 +19270,7 @@
   {
    "id": "B5412",
    "sheet": "B",
-   "terrain": "rough",
+   "terrain": "mountain",
    "settlement": null,
    "coastal": false
   },
@@ -19419,12 +19419,12 @@
    "sheet": "B",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "B5503",
    "sheet": "B",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -19452,7 +19452,7 @@
   {
    "id": "B5507",
    "sheet": "B",
-   "terrain": "rough",
+   "terrain": "mountain",
    "settlement": null,
    "coastal": false
   },
@@ -19473,7 +19473,7 @@
   {
    "id": "B5510",
    "sheet": "B",
-   "terrain": "rough",
+   "terrain": "mountain",
    "settlement": null,
    "coastal": false
   },
@@ -19627,9 +19627,9 @@
   {
    "id": "B5601",
    "sheet": "B",
-   "terrain": "sea",
+   "terrain": "heavy-vegetation",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "B5602",
@@ -19643,12 +19643,12 @@
    "sheet": "B",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "B5604",
    "sheet": "B",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -19825,7 +19825,7 @@
    "sheet": "B",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "B5630",
@@ -19858,9 +19858,9 @@
   {
    "id": "B5703",
    "sheet": "B",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "B5704",
@@ -19872,9 +19872,9 @@
   {
    "id": "B5705",
    "sheet": "B",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "B5706",
@@ -19921,7 +19921,7 @@
   {
    "id": "B5712",
    "sheet": "B",
-   "terrain": "rough",
+   "terrain": "mountain",
    "settlement": null,
    "coastal": false
   },
@@ -20028,7 +20028,7 @@
    "sheet": "B",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "B5728",
@@ -20047,9 +20047,9 @@
   {
    "id": "B5730",
    "sheet": "B",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "B5731",
@@ -20075,9 +20075,9 @@
   {
    "id": "B5804",
    "sheet": "B",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "B5805",
@@ -20091,35 +20091,35 @@
    "sheet": "B",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "B5807",
    "sheet": "B",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "B5808",
    "sheet": "B",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "B5809",
    "sheet": "B",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "B5810",
    "sheet": "B",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "B5811",
@@ -20208,14 +20208,14 @@
   {
    "id": "B5823",
    "sheet": "B",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
   {
    "id": "B5824",
    "sheet": "B",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -20236,9 +20236,9 @@
   {
    "id": "B5827",
    "sheet": "B",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "B5828",
@@ -20278,37 +20278,37 @@
   {
    "id": "B5906",
    "sheet": "B",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "B5907",
    "sheet": "B",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "B5908",
    "sheet": "B",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "B5909",
    "sheet": "B",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "B5910",
    "sheet": "B",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "B5911",
@@ -20322,7 +20322,7 @@
    "sheet": "B",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "B5913",
@@ -20481,16 +20481,16 @@
   {
    "id": "B6011",
    "sheet": "B",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "B6012",
    "sheet": "B",
    "terrain": "rough",
    "settlement": "village",
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "B6013",
@@ -20511,35 +20511,35 @@
    "sheet": "B",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "B6016",
    "sheet": "B",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "B6017",
    "sheet": "B",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "B6018",
    "sheet": "B",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "B6019",
    "sheet": "B",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "B6020",
@@ -20593,9 +20593,9 @@
   {
    "id": "B6112",
    "sheet": "B",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "B6113",
@@ -20609,7 +20609,7 @@
    "sheet": "B",
    "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "B6115",
@@ -20621,9 +20621,9 @@
   {
    "id": "B6116",
    "sheet": "B",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "B6117",
@@ -20635,9 +20635,9 @@
   {
    "id": "B6118",
    "sheet": "B",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "B6119",
@@ -20649,9 +20649,9 @@
   {
    "id": "B6120",
    "sheet": "B",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "B6121",
@@ -21580,7 +21580,7 @@
   {
    "id": "C0431",
    "sheet": "C",
-   "terrain": "gravel",
+   "terrain": "clear",
    "settlement": null,
    "coastal": false
   },
@@ -21818,7 +21818,7 @@
   {
    "id": "C0532",
    "sheet": "C",
-   "terrain": "gravel",
+   "terrain": "clear",
    "settlement": null,
    "coastal": false
   },
@@ -21902,7 +21902,7 @@
   {
    "id": "C0611",
    "sheet": "C",
-   "terrain": "clear",
+   "terrain": "desert",
    "settlement": null,
    "coastal": false
   },
@@ -22413,7 +22413,7 @@
   {
    "id": "C0818",
    "sheet": "C",
-   "terrain": "clear",
+   "terrain": "salt-marsh",
    "settlement": null,
    "coastal": false
   },
@@ -22616,7 +22616,7 @@
   {
    "id": "C0914",
    "sheet": "C",
-   "terrain": "gravel",
+   "terrain": "clear",
    "settlement": null,
    "coastal": false
   },
@@ -29884,7 +29884,7 @@
    "sheet": "C",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "C4030",
@@ -30099,9 +30099,9 @@
   {
    "id": "C4129",
    "sheet": "C",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "C4130",
@@ -30407,7 +30407,7 @@
   {
    "id": "C4312",
    "sheet": "C",
-   "terrain": "gravel",
+   "terrain": "clear",
    "settlement": null,
    "coastal": false
   },
@@ -30561,7 +30561,7 @@
   {
    "id": "C4412",
    "sheet": "C",
-   "terrain": "gravel",
+   "terrain": "clear",
    "settlement": null,
    "coastal": false
   },
@@ -30575,7 +30575,7 @@
   {
    "id": "C4414",
    "sheet": "C",
-   "terrain": "gravel",
+   "terrain": "clear",
    "settlement": "village",
    "coastal": false
   },
@@ -30659,7 +30659,7 @@
   {
    "id": "C4505",
    "sheet": "C",
-   "terrain": "gravel",
+   "terrain": "clear",
    "settlement": null,
    "coastal": false
   },
@@ -30673,7 +30673,7 @@
   {
    "id": "C4507",
    "sheet": "C",
-   "terrain": "gravel",
+   "terrain": "clear",
    "settlement": "village",
    "coastal": false
   },
@@ -30708,21 +30708,21 @@
   {
    "id": "C4512",
    "sheet": "C",
-   "terrain": "gravel",
+   "terrain": "clear",
    "settlement": null,
    "coastal": false
   },
   {
    "id": "C4513",
    "sheet": "C",
-   "terrain": "gravel",
+   "terrain": "clear",
    "settlement": null,
    "coastal": false
   },
   {
    "id": "C4514",
    "sheet": "C",
-   "terrain": "gravel",
+   "terrain": "clear",
    "settlement": null,
    "coastal": false
   },
@@ -30836,42 +30836,42 @@
    "sheet": "C",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "C4610",
    "sheet": "C",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "C4611",
    "sheet": "C",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "C4612",
    "sheet": "C",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "C4613",
    "sheet": "C",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "C4614",
    "sheet": "C",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "C4615",
@@ -30892,14 +30892,14 @@
    "sheet": "C",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "C4618",
    "sheet": "C",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "C4619",
@@ -30988,37 +30988,37 @@
   {
    "id": "C4710",
    "sheet": "C",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "C4711",
    "sheet": "C",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "C4712",
    "sheet": "C",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "C4713",
    "sheet": "C",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "C4714",
    "sheet": "C",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "C4715",
@@ -31051,9 +31051,9 @@
   {
    "id": "C4719",
    "sheet": "C",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "C4720",
@@ -31102,14 +31102,14 @@
    "sheet": "C",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "C4806",
    "sheet": "C",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "C4807",
@@ -31240,16 +31240,16 @@
   {
    "id": "C4906",
    "sheet": "C",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "C4907",
    "sheet": "C",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "C4908",
@@ -31660,7 +31660,7 @@
   {
    "id": "D0217",
    "sheet": "D",
-   "terrain": "clear",
+   "terrain": "desert",
    "settlement": null,
    "coastal": false
   },
@@ -31898,7 +31898,7 @@
   {
    "id": "D0318",
    "sheet": "D",
-   "terrain": "clear",
+   "terrain": "desert",
    "settlement": null,
    "coastal": false
   },
@@ -32381,7 +32381,7 @@
   {
    "id": "D0521",
    "sheet": "D",
-   "terrain": "clear",
+   "terrain": "desert",
    "settlement": null,
    "coastal": false
   },
@@ -32430,14 +32430,14 @@
   {
    "id": "D0528",
    "sheet": "D",
-   "terrain": "clear",
+   "terrain": "desert",
    "settlement": null,
    "coastal": false
   },
   {
    "id": "D0529",
    "sheet": "D",
-   "terrain": "clear",
+   "terrain": "desert",
    "settlement": null,
    "coastal": false
   },
@@ -33949,7 +33949,7 @@
   {
    "id": "D1214",
    "sheet": "D",
-   "terrain": "clear",
+   "terrain": "salt-marsh",
    "settlement": null,
    "coastal": false
   },
@@ -34516,7 +34516,7 @@
   {
    "id": "D1429",
    "sheet": "D",
-   "terrain": "clear",
+   "terrain": "desert",
    "settlement": null,
    "coastal": false
   },
@@ -34859,7 +34859,7 @@
   {
    "id": "D1612",
    "sheet": "D",
-   "terrain": "clear",
+   "terrain": "salt-marsh",
    "settlement": null,
    "coastal": false
   },
@@ -34915,7 +34915,7 @@
   {
    "id": "D1620",
    "sheet": "D",
-   "terrain": "clear",
+   "terrain": "salt-marsh",
    "settlement": null,
    "coastal": false
   },
@@ -35195,7 +35195,7 @@
   {
    "id": "D1727",
    "sheet": "D",
-   "terrain": "clear",
+   "terrain": "desert",
    "settlement": null,
    "coastal": false
   },
@@ -35580,7 +35580,7 @@
   {
    "id": "D1916",
    "sheet": "D",
-   "terrain": "clear",
+   "terrain": "salt-marsh",
    "settlement": null,
    "coastal": false
   },
@@ -35755,7 +35755,7 @@
   {
    "id": "D2008",
    "sheet": "D",
-   "terrain": "gravel",
+   "terrain": "clear",
    "settlement": null,
    "coastal": false
   },
@@ -35909,7 +35909,7 @@
   {
    "id": "D2030",
    "sheet": "D",
-   "terrain": "clear",
+   "terrain": "desert",
    "settlement": null,
    "coastal": false
   },
@@ -37064,7 +37064,7 @@
   {
    "id": "D2530",
    "sheet": "D",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -37407,7 +37407,7 @@
   {
    "id": "D2713",
    "sheet": "D",
-   "terrain": "gravel",
+   "terrain": "clear",
    "settlement": null,
    "coastal": false
   },
@@ -37778,7 +37778,7 @@
   {
    "id": "D2833",
    "sheet": "D",
-   "terrain": "gravel",
+   "terrain": "clear",
    "settlement": null,
    "coastal": false
   },
@@ -37904,7 +37904,7 @@
   {
    "id": "D2918",
    "sheet": "D",
-   "terrain": "gravel",
+   "terrain": "clear",
    "settlement": null,
    "coastal": false
   },
@@ -38352,7 +38352,7 @@
   {
    "id": "D3116",
    "sheet": "D",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -38690,7 +38690,7 @@
    "sheet": "D",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "D3232",
@@ -38856,7 +38856,7 @@
   {
    "id": "D3322",
    "sheet": "D",
-   "terrain": "gravel",
+   "terrain": "clear",
    "settlement": null,
    "coastal": false
   },
@@ -38926,9 +38926,9 @@
   {
    "id": "D3332",
    "sheet": "D",
-   "terrain": "sea",
+   "terrain": "salt-marsh",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "D3333",
@@ -39094,51 +39094,51 @@
   {
    "id": "D3423",
    "sheet": "D",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "D3424",
    "sheet": "D",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "D3425",
    "sheet": "D",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "D3426",
    "sheet": "D",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "D3427",
    "sheet": "D",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "D3428",
    "sheet": "D",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "D3429",
    "sheet": "D",
-   "terrain": "sea",
+   "terrain": "gravel",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "D3430",
@@ -39271,7 +39271,7 @@
    "sheet": "D",
    "terrain": "rough",
    "settlement": "village",
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "D3517",
@@ -39444,7 +39444,7 @@
   {
    "id": "D3611",
    "sheet": "D",
-   "terrain": "gravel",
+   "terrain": "clear",
    "settlement": null,
    "coastal": false
   },
@@ -39474,14 +39474,14 @@
    "sheet": "D",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "D3616",
    "sheet": "D",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "D3617",
@@ -39514,9 +39514,9 @@
   {
    "id": "D3621",
    "sheet": "D",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "D3622",
@@ -39607,14 +39607,14 @@
    "sheet": "D",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "D3713",
    "sheet": "D",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "D3714",
@@ -39633,9 +39633,9 @@
   {
    "id": "D3716",
    "sheet": "D",
-   "terrain": "sea",
+   "terrain": "salt-marsh",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "D3717",
@@ -39712,7 +39712,7 @@
    "sheet": "D",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "D3809",
@@ -39726,7 +39726,7 @@
    "sheet": "D",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "D3811",
@@ -39738,30 +39738,30 @@
   {
    "id": "D3812",
    "sheet": "D",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "D3813",
    "sheet": "D",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "D3814",
    "sheet": "D",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "D3815",
    "sheet": "D",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "D3816",
@@ -39789,7 +39789,7 @@
    "sheet": "D",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "D3904",
@@ -39829,23 +39829,23 @@
   {
    "id": "D3909",
    "sheet": "D",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "D3910",
    "sheet": "D",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "D3911",
    "sheet": "D",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "D3912",
@@ -39899,16 +39899,16 @@
   {
    "id": "D4003",
    "sheet": "D",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "D4004",
    "sheet": "D",
-   "terrain": "sea",
+   "terrain": "rough",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "D4005",
@@ -39962,9 +39962,9 @@
   {
    "id": "D4101",
    "sheet": "D",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "D4102",
@@ -41546,21 +41546,21 @@
    "sheet": "E",
    "terrain": "delta",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E0722",
    "sheet": "E",
    "terrain": "delta",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E0723",
    "sheet": "E",
    "terrain": "delta",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E0724",
@@ -41770,14 +41770,14 @@
    "sheet": "E",
    "terrain": "delta",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E0820",
    "sheet": "E",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E0821",
@@ -41789,7 +41789,7 @@
   {
    "id": "E0822",
    "sheet": "E",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
    "coastal": false
   },
@@ -41798,14 +41798,14 @@
    "sheet": "E",
    "terrain": "delta",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E0824",
    "sheet": "E",
    "terrain": "delta",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E0825",
@@ -42015,26 +42015,26 @@
    "sheet": "E",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E0922",
    "sheet": "E",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E0923",
    "sheet": "E",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E0924",
    "sheet": "E",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
    "coastal": false
   },
@@ -42043,7 +42043,7 @@
    "sheet": "E",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E0926",
@@ -42267,14 +42267,14 @@
    "sheet": "E",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E1024",
    "sheet": "E",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E1025",
@@ -42713,7 +42713,7 @@
   {
    "id": "E1220",
    "sheet": "E",
-   "terrain": "clear",
+   "terrain": "rough",
    "settlement": null,
    "coastal": false
   },
@@ -44267,7 +44267,7 @@
   {
    "id": "E1908",
    "sheet": "E",
-   "terrain": "gravel",
+   "terrain": "clear",
    "settlement": null,
    "coastal": false
   },
@@ -44687,7 +44687,7 @@
   {
    "id": "E2101",
    "sheet": "E",
-   "terrain": "clear",
+   "terrain": "desert",
    "settlement": null,
    "coastal": false
   },
@@ -45324,7 +45324,7 @@
   {
    "id": "E2325",
    "sheet": "E",
-   "terrain": "clear",
+   "terrain": "delta",
    "settlement": null,
    "coastal": false
   },
@@ -45555,7 +45555,7 @@
   {
    "id": "E2424",
    "sheet": "E",
-   "terrain": "clear",
+   "terrain": "delta",
    "settlement": null,
    "coastal": false
   },
@@ -46803,7 +46803,7 @@
    "sheet": "E",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E3002",
@@ -46831,14 +46831,14 @@
    "sheet": "E",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E3006",
    "sheet": "E",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E3007",
@@ -47039,9 +47039,9 @@
   {
    "id": "E3102",
    "sheet": "E",
-   "terrain": "sea",
+   "terrain": "salt-marsh",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "E3103",
@@ -47067,9 +47067,9 @@
   {
    "id": "E3106",
    "sheet": "E",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "E3107",
@@ -47083,7 +47083,7 @@
    "sheet": "E",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E3109",
@@ -47291,9 +47291,9 @@
   {
    "id": "E3207",
    "sheet": "E",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "E3208",
@@ -47307,7 +47307,7 @@
    "sheet": "E",
    "terrain": "rough",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E3210",
@@ -47501,9 +47501,9 @@
   {
    "id": "E3309",
    "sheet": "E",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "E3310",
@@ -47517,7 +47517,7 @@
    "sheet": "E",
    "terrain": "swamp",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E3312",
@@ -47697,9 +47697,9 @@
   {
    "id": "E3410",
    "sheet": "E",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "E3411",
@@ -47720,7 +47720,7 @@
    "sheet": "E",
    "terrain": "swamp",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E3414",
@@ -47888,14 +47888,14 @@
    "sheet": "E",
    "terrain": "clear",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E3514",
    "sheet": "E",
    "terrain": "delta",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E3515",
@@ -48063,7 +48063,7 @@
    "sheet": "E",
    "terrain": "delta",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E3615",
@@ -48077,14 +48077,14 @@
    "sheet": "E",
    "terrain": "delta",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E3617",
    "sheet": "E",
    "terrain": "delta",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E3618",
@@ -48217,19 +48217,19 @@
    "sheet": "E",
    "terrain": "delta",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E3716",
    "sheet": "E",
    "terrain": "delta",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E3717",
    "sheet": "E",
-   "terrain": "sea",
+   "terrain": "delta",
    "settlement": null,
    "coastal": false
   },
@@ -48238,7 +48238,7 @@
    "sheet": "E",
    "terrain": "delta",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E3719",
@@ -48362,9 +48362,9 @@
   {
    "id": "E3814",
    "sheet": "E",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "E3815",
@@ -48530,9 +48530,9 @@
   {
    "id": "E3918",
    "sheet": "E",
-   "terrain": "sea",
+   "terrain": "desert",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "E3919",
@@ -48581,14 +48581,14 @@
    "sheet": "E",
    "terrain": "swamp",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E3926",
    "sheet": "E",
    "terrain": "swamp",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E3927",
@@ -48656,9 +48656,9 @@
   {
    "id": "E4018",
    "sheet": "E",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "E4019",
@@ -48691,9 +48691,9 @@
   {
    "id": "E4023",
    "sheet": "E",
-   "terrain": "sea",
+   "terrain": "salt-marsh",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "E4024",
@@ -48728,7 +48728,7 @@
    "sheet": "E",
    "terrain": "delta",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E4029",
@@ -48782,9 +48782,9 @@
   {
    "id": "E4120",
    "sheet": "E",
-   "terrain": "sea",
+   "terrain": "swamp",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "E4121",
@@ -48796,9 +48796,9 @@
   {
    "id": "E4122",
    "sheet": "E",
-   "terrain": "sea",
+   "terrain": "swamp",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "E4123",
@@ -48847,7 +48847,7 @@
    "sheet": "E",
    "terrain": "delta",
    "settlement": null,
-   "coastal": true
+   "coastal": false
   },
   {
    "id": "E4130",
@@ -48943,9 +48943,9 @@
   {
    "id": "E4226",
    "sheet": "E",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "E4227",
@@ -49013,23 +49013,23 @@
   {
    "id": "E4327",
    "sheet": "E",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "E4328",
    "sheet": "E",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "E4329",
    "sheet": "E",
-   "terrain": "sea",
+   "terrain": "clear",
    "settlement": null,
-   "coastal": false
+   "coastal": true
   },
   {
    "id": "E4330",

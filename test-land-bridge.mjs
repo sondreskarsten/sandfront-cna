@@ -316,7 +316,8 @@ test('CLI saves, stops at human seats, runs model orders, previews and executes 
   const original = await saved()
   const game = Game.load(original)
   t.after(() => game.free())
-  const { order } = LandOrders.candidates(game).find(c => c.order.move)
+  const moves = c => c.order.move && JSON.parse(game.preview(movement.side, JSON.stringify(c.order))).ok?.some(e => e.moved)
+  const { order } = LandOrders.candidates(game).find(moves)
   const { pieces, path } = order.move
   const view = await cli('inspect')
   assert.equal(view.to_act, movement.side)

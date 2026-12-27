@@ -595,12 +595,12 @@ test('§54.41 five connected rail hexes must remain in one contiguous line for r
   c.phase='convoy'
   const d=L.deposit(c,'D3714',{fuel:100,stores:250})
   L.begin(c)
-  const line=['D3714','D3715','D3615','D3616','D3517']
+  const line=['D3714','D3715','D3615','D3516','D3517']
   for(const to of line)L.landEvents(c,[{moved:{pieces:[],to}}])
   choose(c,'rolling-stock-D3714')
   assert.equal(d.fuel+d.stores,0)
   assert.equal(c.logistics.axis.rolling.D3714,300)
-  c.view.destroyed_railroads=['D3616']
+  c.view.destroyed_railroads=['D3516']
   L.refresh(c)
   assert.equal(c.logistics.axis.rolling.D3714,undefined)
 })
@@ -1329,7 +1329,7 @@ test('§27.58 a successful raid takes one point and its load from only the chose
 test('§§62.5 and 63.73 historical water lines are active raid targets in the combined game',t=>{
   for(const [slug,owner,cut,downstream] of [
     ['operation-crusader','cw','C3330','C3029'],
-    ['the-last-chance','axis','C4707','D3616']
+    ['the-last-chance','axis','C4707','D3516']
   ]){
     const g=Game.combinedGame(slug,7n)
     t.after(()=>g.free())

@@ -54,7 +54,9 @@
      "west_side": "E",
      "east": "B0401",
      "east_side": "W",
-     "features": []
+     "features": [
+      "track"
+     ]
     },
     {
      "west": "A0433",
@@ -166,10 +168,7 @@
      "west_side": "E",
      "east": "B1201",
      "east_side": "W",
-     "features": [
-      "slope"
-     ],
-     "up": "A1233"
+     "features": []
     },
     {
      "west": "A1233",
@@ -197,10 +196,7 @@
      "west_side": "E",
      "east": "B1401",
      "east_side": "W",
-     "features": [
-      "slope"
-     ],
-     "up": "A1433"
+     "features": []
     },
     {
      "west": "A1433",
@@ -234,10 +230,7 @@
      "west_side": "E",
      "east": "B1601",
      "east_side": "W",
-     "features": [
-      "slope"
-     ],
-     "up": "A1633"
+     "features": []
     },
     {
      "west": "A1633",
@@ -320,7 +313,8 @@
      "east": "B2101",
      "east_side": "W",
      "features": [
-      "slope"
+      "slope",
+      "track"
      ],
      "up": "A2133"
     },
@@ -329,10 +323,7 @@
      "west_side": "E",
      "east": "B2201",
      "east_side": "W",
-     "features": [
-      "slope"
-     ],
-     "up": "A2233"
+     "features": []
     },
     {
      "west": "A2233",
@@ -528,14 +519,18 @@
      "west_side": "NE",
      "east": "B3501",
      "east_side": "SW",
-     "features": []
+     "features": [
+      "track"
+     ]
     },
     {
      "west": "A3433",
      "west_side": "SE",
      "east": "B3301",
      "east_side": "NW",
-     "features": []
+     "features": [
+      "track"
+     ]
     },
     {
      "west": "A3533",
@@ -559,14 +554,18 @@
      "west_side": "NE",
      "east": "B3701",
      "east_side": "SW",
-     "features": []
+     "features": [
+      "track"
+     ]
     },
     {
      "west": "A3633",
      "west_side": "SE",
      "east": "B3501",
      "east_side": "NW",
-     "features": []
+     "features": [
+      "track"
+     ]
     },
     {
      "west": "A3733",
@@ -591,16 +590,17 @@
      "east": "B3901",
      "east_side": "SW",
      "features": [
-      "slope"
-     ],
-     "up": "B3901"
+      "track"
+     ]
     },
     {
      "west": "A3833",
      "west_side": "SE",
      "east": "B3701",
      "east_side": "NW",
-     "features": []
+     "features": [
+      "track"
+     ]
     },
     {
      "west": "A3933",
@@ -696,7 +696,9 @@
      "west_side": "SE",
      "east": "B4301",
      "east_side": "NW",
-     "features": []
+     "features": [
+      "track"
+     ]
     },
     {
      "west": "A4533",
@@ -762,7 +764,8 @@
      "east": "B4901",
      "east_side": "W",
      "features": [
-      "railroad"
+      "railroad",
+      "track"
      ]
     },
     {
@@ -770,7 +773,9 @@
      "west_side": "E",
      "east": "B5001",
      "east_side": "W",
-     "features": []
+     "features": [
+      "track"
+     ]
     },
     {
      "west": "A5033",
@@ -839,11 +844,7 @@
      "east": "B5501",
      "east_side": "SW",
      "features": [
-      "escarpment",
-      "track"
-     ],
-     "one_side_only": [
-      "track"
+      "escarpment"
      ],
      "up": "A5433"
     },
@@ -1021,12 +1022,7 @@
      "west_side": "NE",
      "east": "C1101",
      "east_side": "SW",
-     "features": [
-      "track"
-     ],
-     "one_side_only": [
-      "track"
-     ]
+     "features": []
     },
     {
      "west": "B1033",
@@ -1323,12 +1319,7 @@
      "west_side": "SE",
      "east": "C2901",
      "east_side": "NW",
-     "features": [
-      "track"
-     ],
-     "one_side_only": [
-      "track"
-     ]
+     "features": []
     },
     {
      "west": "B3133",
@@ -1592,11 +1583,7 @@
      "east": "C4701",
      "east_side": "NW",
      "features": [
-      "escarpment",
-      "track"
-     ],
-     "one_side_only": [
-      "track"
+      "escarpment"
      ],
      "up": "C4701"
     },
@@ -2142,7 +2129,8 @@
      "east": "D3601",
      "east_side": "W",
      "features": [
-      "unfinished-railroad"
+      "unfinished-railroad",
+      "track"
      ]
     },
     {
@@ -2233,7 +2221,9 @@
      "west_side": "E",
      "east": "D4101",
      "east_side": "W",
-     "features": []
+     "features": [
+      "sea"
+     ]
     },
     {
      "west": "C4233",
@@ -2392,7 +2382,9 @@
      "west_side": "NE",
      "east": "E1101",
      "east_side": "SW",
-     "features": []
+     "features": [
+      "track"
+     ]
     },
     {
      "west": "D1033",
@@ -2529,14 +2521,19 @@
      "west_side": "E",
      "east": "E2001",
      "east_side": "W",
-     "features": []
+     "features": [
+      "track"
+     ]
     },
     {
      "west": "D2033",
      "west_side": "NE",
      "east": "E2101",
      "east_side": "SW",
-     "features": []
+     "features": [
+      "escarpment"
+     ],
+     "up": "D2033"
     },
     {
      "west": "D2033",
@@ -2657,7 +2654,7 @@
      "east": "E2901",
      "east_side": "SW",
      "features": [
-      "ridge"
+      "track"
      ]
     },
     {

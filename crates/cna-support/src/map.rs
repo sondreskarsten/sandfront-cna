@@ -38,8 +38,6 @@ pub struct Raw {
     pub terrain: String,
     pub settlement: Option<String>,
     pub coastal: bool,
-    /// Land that ships sail past, as `cna_data::map::SHORE` lists it.
-    pub shore: bool,
 }
 
 pub struct Map {
@@ -98,7 +96,7 @@ fn bits(features: &[String]) -> u16 {
             "ridge" => RIDGE,
             "minor-river" => MINOR_RIVER,
             "major-river" => MAJOR_RIVER,
-            "coast" => COAST,
+            "coast" | "lake" | "sea" => COAST,
             _ => 0,
         }
     })
@@ -186,12 +184,7 @@ impl Map {
     }
 
     fn read() -> Map {
-        let mut hexes: Hexes = serde_json::from_str(include_str!("../../../vendor/cna/data/map/hexes.json")).unwrap();
-        for h in &mut hexes.hexes {
-            if let Some((_, land)) = cna_data::map::SHORE.iter().find(|(id, _)| *id == h.id) {
-                (h.terrain, h.coastal) = (land.name().into(), true);
-            }
-        }
+        let hexes: Hexes = serde_json::from_str(include_str!("../../../vendor/cna/data/map/hexes.json")).unwrap();
         let sides: Hexsides = serde_json::from_str(include_str!("../../../vendor/cna/data/map/hexsides.json")).unwrap();
         let mut bridges: HashMap<&str, u32> = HashMap::new();
         for e in &sides.hexsides {
@@ -284,7 +277,6 @@ impl Map {
             terrain: h.terrain.clone(),
             settlement: h.settlement.clone(),
             coastal: h.coastal,
-            shore: cna_data::map::SHORE.iter().any(|(id, _)| *id == h.id),
         }).collect();
         let (mut roads, mut railroads) = (HashSet::new(), HashSet::new());
         let mut features: HashSet<String> = hexes.hexes.iter()
