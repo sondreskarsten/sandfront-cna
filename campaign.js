@@ -399,7 +399,7 @@ function bind(Native,map){
     const c=this.ctx({side}),turn=v.clock.game_turn,sea=s.convoys,axis=side==='axis'
     const sum=list=>(list||[]).reduce((n,f)=>n+(f.count||0),0)
     const sized=r=>['small','medium','large'].includes(r)
-    const reaches=new Map(mod('convoys').laneReach(c).map(r=>[r.lane,r]))
+    const reaches=new Map(mod('convoys').laneReach(c,turn).map(r=>[r.lane,r]))
     return mod('convoys').lanes(c,turn).map(l=>{
       const row={lane:l.lane,origin:l.origin,port:l.port,hex:l.hex||null}
       const report=sea.reports?.[l.lane]

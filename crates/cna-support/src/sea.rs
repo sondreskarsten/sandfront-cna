@@ -601,13 +601,13 @@ impl<'a> Run<'a> {
 
     /// The open lanes as the aircraft of this side reach them. Only the Axis
     /// is told the guns of its convoys, one to 1,000 tons (§56.16).
-    pub fn lane_reach(&self, s: &Sea) -> Vec<LaneReach> {
+    pub fn lane_reach(&self, s: &Sea, turn: f64) -> Vec<LaneReach> {
         let wing = self.wing();
         let axis = self.side == Side::Axis;
         let mut bases: Vec<&str> = wing.iter().map(|p| p.base.as_str()).collect();
         bases.sort_unstable();
         bases.dedup();
-        self.lanes(s, self.w.turn).into_iter().map(|Route { lane, .. }| {
+        self.lanes(s, turn).into_iter().map(|Route { lane, .. }| {
             let row = &charts().lanes[lane as usize - 1].distances;
             let reach = bases.iter().filter_map(|&base| {
                 let leg = air_leg(base, lane)?;
