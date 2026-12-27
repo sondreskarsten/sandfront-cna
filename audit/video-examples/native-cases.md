@@ -237,3 +237,19 @@ All except case 27 passed in the baseline Rust run. The revised §30.15 check in
 ## Case 59
 
 [combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `return_fire_that_leaves_real_armour_spares_the_dummy_16_45`
+
+## Case 60
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `a_probe_is_half_or_less_and_costs_two`
+
+## Case 61
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `a_shell_battalion_counts_as_a_company_for_size_9_28`
+
+## Case 62
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `units_of_the_same_size_share_their_morale_and_cohesion_15_64_6_27`
+
+## Case 63
+
+[combat/barrage.rs](../../crates/cna-game/src/combat/barrage.rs) · `a_barrage_that_takes_points_pins_too_12_6`
