@@ -83,6 +83,7 @@ def check(browser,base):
             click('suggest')
             pg.locator('[data-suggestion]').first.click()
     pg.locator('[data-campaign^="sector."]').first.click()
+    assert 'F · Land support air' in pg.get_by_test_id('clock').inner_text()
     assert saved()['sandfront']['air']['axis']['target']
     capture('target')
     click('staff-pick')
@@ -99,7 +100,11 @@ def check(browser,base):
     click('run')
     pg.get_by_test_id('support').wait_for(state='detached')
     assert saved()['clock']['phase']=='reserve-designation'
+    assert 'G · reserve designation' in pg.get_by_test_id('clock').inner_text()
     assert not pg.get_by_test_id('pause-auto').count()
+    order('pass')
+    assert 'H · movement and combat' in pg.get_by_test_id('clock').inner_text()
+    capture('combined-movement')
     print('PASS main campaign, air routes, restore, staff delegation and return of ground command',flush=True)
     pg.close()
     pg=page()
@@ -114,7 +119,7 @@ def check(browser,base):
     click('suggest')
     pg.locator('[data-suggestion="first-axis"]').click()
     for _ in range(4):order('pass')
-    assert 'movement' in pg.get_by_test_id('clock').inner_text()
+    assert 'G · movement and combat' in pg.get_by_test_id('clock').inner_text()
     for target in ('C4020','C4021'):
         # Click through the actual overlay by pointer at a hex's centre.
         rect=pg.locator('[data-hex='+target+']').first.bounding_box()
