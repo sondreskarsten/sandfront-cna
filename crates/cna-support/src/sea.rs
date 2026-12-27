@@ -5,7 +5,7 @@ use crate::air::{ConvoyPlane, battlefield, maltese};
 use crate::charts::{MONTHS, charts, column};
 use crate::choice::{Choice, distinct};
 use crate::fleet::{Cargo, Cover, Lanes, Passage, Plan, Port, Sea, SeaMenu, Ship, TruckOrder};
-use crate::ledger::{Effect, Kind, TYPES};
+use crate::ledger::{Effect, Kind, Stock, TYPES};
 use crate::map::{distance, map};
 use crate::pools::product;
 use crate::record::{Dict, num};
@@ -1422,6 +1422,18 @@ impl<'a> Run<'a> {
         }
     }
 
+    // §54.13. A tactical transfer or coastal discharge uses whatever
+    // storage is already present. Putting loose supplies ashore does not
+    // build a dump. Strategic convoy arrival (§56.28) is a separate path.
+    fn shore_room(&self, hex: &str, kind: Kind) -> f64 {
+        (self.yard(hex, kind) - self.held(hex, kind)).max(0.)
+    }
+
+    fn put_ashore(&mut self, hex: &str, kind: Kind, amount: f64) {
+        self.mark_loose(hex);
+        self.mine().stock(hex, &Stock::of(kind, amount));
+    }
+
     fn ship_cargo(&self, s: &Sea, out: &mut Orders, i: usize, p: &Port, k: &'static str, unload: bool) {
         let ship = &s.ships[i];
         let Some(m) = &s.menu else { return };
@@ -1431,7 +1443,7 @@ impl<'a> Run<'a> {
         }
         let kind = Kind::parse(k).unwrap_or(Kind::Stores);
         let limit = (p.space() / weight(k)).floor();
-        let n = if unload { ship.amount.min(limit) } else {
+        let n = if unload { ship.amount.min(limit).min(self.shore_room(&p.hex, kind)) } else {
             self.available(&p.hex, kind, &[]).floor().min(limit).min((hold(&ship.id) * 24. / weight(k)).floor() - ship.amount)
         };
         if n <= 0. {
@@ -1440,7 +1452,7 @@ impl<'a> Run<'a> {
         let (hex, port) = (p.hex.clone(), p.name.clone());
         let apply = move |r: &mut Run, s: &mut Sea, amount: f64| -> Res<()> {
             if unload {
-                r.deposit(&hex, &[(k.to_owned(), amount)].into_iter().collect(), &Dict::new())?;
+                r.put_ashore(&hex, kind, amount);
             } else {
                 r.consume(&hex, kind, amount, &[])?;
             }
@@ -1652,14 +1664,14 @@ impl<'a> Run<'a> {
         for q in s.ports.iter().filter(own).filter(|q| q.name != p.name) {
             for k in LOADS {
                 let kind = Kind::parse(k).unwrap_or(Kind::Stores);
-                let room = (self.yard(&q.hex, kind) - self.held(&q.hex, kind)).max(0.);
+                let room = self.shore_room(&q.hex, kind);
                 let n = stock(p, k).min((p.space().min(q.space()) / weight(k)).floor()).min(room);
                 for amount in distinct([n, (n / 2.).ceil(), 1.]).into_iter().filter(|&x| x > 0. && x <= n) {
                     let (start, end, hex, to) = (p.name.clone(), q.name.clone(), p.hex.clone(), q.hex.clone());
                     out.at(Order::new(format!("cargo-{hex}-{to}-{k}-{}", num(amount)), format!("{} {k} to {end}", num(amount)),
                         format!("{} · from {start}", tons(weight(k) * amount)), move |r, s| {
                             r.consume(&hex, kind, amount, &[])?;
-                            r.deposit(&to, &[(k.to_owned(), amount)].into_iter().collect(), &Dict::new())?;
+                            r.put_ashore(&to, kind, amount);
                             s.port_mut(&start).ok_or("Unknown port.")?.used += amount * weight(k);
                             s.port_mut(&end).ok_or("Unknown port.")?.receive(amount * weight(k));
                             r.emit(format!("{} {k} went by sea from {start} to {end}.", num(amount)));
