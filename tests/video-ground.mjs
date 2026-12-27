@@ -802,6 +802,28 @@ test('5:22–5:39 | positions stay fixed, forward guns split before rounding and
   }
   const back=copy()
   positions(back,[])
+  // Private replay inspection only. The plotted orders below use hidden
+  // numbers, except in the explicitly identified control.
+  const slots=JSON.parse(back.save()).combat.numbering
+  const classes=x=>Object.fromEntries(Object.entries(x).map(([k,v])=>[k,sort(v)]))
+  assert.deepEqual(classes(slots.cw.C3824),{
+    armor:[cw[5]],gun:sort(cw.slice(2,5)),infantry:sort(cw.slice(0,2))
+  })
+  assert.deepEqual(classes(slots.axis.C3823),{
+    armor:[tank],gun:sort(itGuns),infantry:sort(foot)
+  })
+  const roster=view(back).pieces
+  for(const id of gunHQs)assert.deepEqual([roster[id].id_code,roster[id].toe],['h',1])
+  assert.ok(!Object.values(slots.axis.C3823).flat().includes(hq))
+  const named={barrage:{fires:[{piece:artillery,points:6,target:cw[0]}]}}
+  const unnamed=copy()
+  positions(unnamed,itGuns)
+  deny(unnamed,named,'12.24')
+  const seen=reopen(t,JSON.stringify({...source,identified:{axis:[cw[0]]}}))
+  positions(seen,itGuns)
+  assert.deepEqual(JSON.parse(seen.save()).combat.numbering.cw.C3824.infantry,[cw[1]])
+  assert.deepEqual(issue(seen,'axis',named),[{sealed:{side:'axis',step:'barrage'}}])
+  roundTrip(seen)
   deny(back,{'gun-positions':{forward:itGuns}},'11.0')
   deny(back,{barrage:{fires:split}},'12.1x')
   const fire=(g,fires)=>{

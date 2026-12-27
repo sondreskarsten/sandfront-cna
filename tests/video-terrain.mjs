@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {Game,LandOrders} from '../land-runtime.mjs'
 import {movement,issue,reopen,roundTrip,view} from './video-tools.mjs'
 
 const foot='unit:it:ix-libyan-bn',tank='unit:it:xxil-tank-bn'
@@ -137,4 +138,71 @@ test('4:57:21 and 6:09:12 | IX on foot hits its voluntary cap, XXI(L) continues 
     {piece:tank,reading:64,percent:75,points:7,weapon:'CV33'})
   assert.equal(q.toe,2)
   roundTrip(motor)
+})
+
+test('5:10:08 | unbuilt railway gives no movement discount, unfinished road gives the track rate',t=>{
+  const s=movement('axis')
+  for(const [from,to,kind,cp,bp] of [
+    ['D3606','D3607','unfinished-railroad',2,4],
+    ['C0527','C0627','unfinished-road',1,2]
+  ]){
+    assert.deepEqual([ground(from).terrain,ground(to).terrain],['clear','clear'])
+    assert.deepEqual(crossing(from,to),[kind])
+    check(t,s,from,to,foot,false,cp)
+    check(t,s,from,to,tank,false,cp,bp)
+  }
+})
+
+test('5:14:00–5:16:45 | CV33 cumulative breakdown checks at 3, 4, 10 and 11 BP',t=>{
+  const s=movement('axis')
+  delete s.pieces[tank].attached_to
+  for(const id of [tank,'supply:axis:1'])s.pieces[id].location={hex:'C4516'}
+  const g=reopen(t,JSON.stringify(s))
+  // One controlled road shuttle, no editing the running total or dice.
+  // Price each step at half a BP. Only a new eligible band costs a roll.
+  const leg=(n,bp,checked,toe,draws,expected)=>{
+    const path=Array.from({length:n},(_,i)=>i%2?'C4516':'C4517')
+    const events=issue(g,'axis',{move:{pieces:[tank],path}})
+    const moved=events.filter(x=>x.moved).map(x=>x.moved.cost)
+    assert.deepEqual(moved,Array(n).fill(0.5))
+    assert.deepEqual(events.flatMap(x=>x['broke-down']?[x['broke-down']]:[]),expected)
+    const p=view(g).pieces[tank]
+    assert.deepEqual([p.breakdown_halves,p.breakdown_checked,p.toe],[2*bp,checked,toe])
+    assert.deepEqual(JSON.parse(g.save()).rng,{seed:5,draws})
+  }
+  leg(6,3,undefined,9,2,[])
+  leg(2,4,1,6,4,[{piece:tank,reading:64,weapon:'CV33',percent:33,points:3}])
+  leg(12,10,1,6,4,[])
+  leg(2,11,2,6,6,[{piece:tank,reading:12,weapon:'CV33',percent:0,points:0}])
+  roundTrip(g)
+})
+
+test('5:13:53 | a motorcycle company and a self-propelled gun battalion travel the same 16 BP',t=>{
+  const bikes='unit:it:201st-bersaglieri-mitrg-coy',guns='unit:it:v-articelere-bn'
+  const sheet=data('oa/it').formations.flatMap(f=>f.units).find(x=>x.id===bikes)
+  assert.ok(sheet.fills.includes('bersaglieri-motorcycle-recce-company'))
+  for(const [scenario,id] of [['campaign-game',bikes],['the-last-chance',guns]]){
+    const g=Game.newGame(scenario,5n)
+    t.after(()=>g.free())
+    LandOrders.deploy(g)
+    issue(g,'axis',{'declare-initiative':{player_a:'axis'}})
+    for(let i=0;i<12&&view(g).clock.segment!=='movement';i++)issue(g,view(g).to_act,'pass')
+    if(view(g).pending?.['declare-zoc'])issue(g,'cw',{'declare-zoc':{exerting:[]}})
+    assert.equal(view(g).clock.segment,'movement')
+    // Separate deployments provide the real active pieces. Control their
+    // starting locations, attachment status, supply and weather.
+    const s=JSON.parse(g.save())
+    delete s.pieces[id].attached_to
+    s.weather='normal'
+    for(const k of [id,'supply:axis:1'])s.pieces[k].location={hex:'C2020'}
+    const x=reopen(t,JSON.stringify(s))
+    const path=['C2021','C2020','C2021','C2020']
+    const events=issue(x,'axis',{move:{pieces:[id],path}})
+    const p=view(x).pieces[id]
+    assert.deepEqual([p.cp_spent,p.breakdown_halves,p.toe],[8,32,id===bikes?1:4])
+    const rolls=events.flatMap(e=>e['broke-down']?[e['broke-down']]:[])
+    assert.deepEqual(rolls,id===bikes?[]:[{piece:guns,weapon:'Semovente 75/18 SP Gun',percent:0,reading:21,points:0}])
+    assert.equal(JSON.parse(x.save()).rng.draws-s.rng.draws,id===bikes?0:2)
+    roundTrip(x)
+  }
 })
