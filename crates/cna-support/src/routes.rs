@@ -664,11 +664,36 @@ impl<'a> Run<'a> {
                 _ => 0.,
             };
             let lift = row.get(k);
-            // Water already on the trucks offsets their issue only. A
-            // delivery must still come from the unreserved source stock.
-            let aboard = if k == Kind::Water { t.cargo.water } else { 0. };
-            count = count.min((n.min(room) / lift).ceil()).min(((source + aboard) / (lift + overhead)).ceil());
-            n = n.min(room).min(source - (count * overhead - aboard).max(0.)).min(count * lift);
+            if t.cargo.water > 0. {
+                // §54.2 checks room at loading. Water already aboard
+                // occupies space until the trucks spend CP. For a water
+                // delivery the issue is taken from the combined load.
+                let limits = |c: f64| {
+                    let aboard = t.cargo.water.min(c * daily);
+                    let capacity = if k == Kind::Water { c * (lift - daily) }
+                        else { ((c - aboard / row.water) * lift + 1e-8).floor() };
+                    let cost = c * overhead - if k == Kind::Water { aboard } else { 0. };
+                    (capacity, n.min(room).min(source - cost))
+                };
+                // Lift increases with group size, available stock can
+                // fall. Test both truck counts around their crossing.
+                let (mut lo, mut hi) = (1., count);
+                while lo < hi {
+                    let mid = ((lo + hi) / 2.).floor();
+                    let (deck, need) = limits(mid);
+                    if deck < need { lo = mid + 1.; } else { hi = mid; }
+                }
+                let (deck, need) = limits(lo);
+                let (prev, want) = limits(lo - 1.);
+                (count, n) = if lo > 1. && prev.min(want) >= deck.min(need) {
+                    (lo - 1., prev.min(want))
+                } else {
+                    (lo, deck.min(need))
+                };
+            } else {
+                count = count.min((n.min(room) / lift).ceil()).min((source / (lift + overhead)).ceil());
+                n = n.min(room).min(source - count * overhead).min(count * lift);
+            }
             if n <= 0. || count == 0. {
                 return None;
             }
