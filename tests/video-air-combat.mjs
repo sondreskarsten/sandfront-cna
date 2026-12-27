@@ -110,6 +110,77 @@ function flight(c,index,size){
   return f.count
 }
 
+// Fix the number sent by varying the second squadron's readiness. Keep
+// both flights on the same target and mission so they form a single group.
+function twoBomberFlights(c,size,dice){
+  const q=c.air.axis.squadrons[3]
+  Object.assign(q,{ready:size-12,armed:size-12,fuelled:size-12})
+  assert.ok(air.validate(c.air))
+  c.roll=max=>{
+    const n=dice.shift()??max
+    assert.ok(n>=1&&n<=max)
+    return n
+  }
+  air.begin(c)
+  assert.deepEqual([flight(c,2),flight(c,3)],[12,size-12])
+  air.finish(c)
+  c.side='cw'
+  c.lastSide=true
+  air.begin(c)
+}
+
+test('4:14:54 | a Hurricane pilot rated two against a formation of Ju 88Ds',()=>{
+  for(const [size,first,reply,losses] of [
+    [24,13,66,[0,1]],[24,14,15,[1,0]],[24,14,16,[0,0]],
+    [17,13,66,[0,0]],[18,13,66,[0,1]]
+  ]){
+    const c=position()
+    delete c.view.pieces.aa
+    assert.equal(c.air.cw.squadrons[0].pilots[0],2)
+    const pair=n=>[Math.floor(n/10),n%10]
+    twoBomberFlights(c,size,[...pair(first),...pair(reply)])
+    assert.equal(flight(c,0,1),1)
+    air.finish(c)
+    assert.deepEqual([c.air.axis.losses,c.air.cw.losses],losses)
+  }
+})
+
+test('4:18:48 | four guns need the second complete dozen to destroy a bomber on 46',()=>{
+  for(const [n,lost] of [[22,0],[23,0],[24,1]]){
+    const c=position(),h='C4029'
+    const guns=c.view.pieces.aa
+    guns.toe=guns.weapons[0].points=4
+    // Same 46 and abort check at 11. Only a kill needs a target roll.
+    twoBomberFlights(c,n,[4,6,1,1,...(lost?[1]:[]),1,5])
+    air.finish(c)
+    assert.equal(c.air.axis.losses,lost)
+    assert.equal(c.logistics.cw.dumps[h].ammo,16)
+    assert.ok(c.logs.includes(h+' · 4 AA vs Axis pin · '+lost+' down, 0 aborted (§46.3)'))
+    assert.ok(c.logs.some(x=>x.includes((n-lost)*33+' bomb points')))
+  }
+})
+
+test('4:20:13, 4:22:30 | twenty-one bombers can pin four to seven infantry targets',()=>{
+  for(const [roll,hits] of [[11,4],[15,4],[66,7]]){
+    const c=position(),p=c.view.pieces
+    delete p.aa
+    // The two filmed targets cannot distinguish four from seven hits.
+    // Use eight small infantry targets in this separate module control.
+    p.peterhead.toe=1
+    for(let i=1;i<8;i++){
+      const id='foot'+i
+      p[id]={...p.peterhead,id}
+    }
+    twoBomberFlights(c,21,[Math.floor(roll/10),roll%10])
+    air.finish(c)
+    const pins=c.effects.filter(e=>e.kind==='pin')
+    assert.equal(pins.length,hits)
+    assert.equal(new Set(pins.map(e=>e.piece)).size,hits)
+    assert.ok(pins.every(e=>p[e.piece].side==='cw'&&e.amount===1))
+    assert.ok(c.logs.some(x=>x.includes('693 bomb points, '+hits+' pinned')))
+  }
+})
+
 // One possible completion of the unreported dice. It is not a transcript
 // of the off-camera combats. Preserve the reported tens, kills and survivors.
 function diceForRaid(abort){
@@ -211,11 +282,11 @@ for(const abort of [false,true])test('3:58:28–4:29:45 | Peterhead defensive pa
 })
 
 test('4:08:04–4:10:11 | Bf 109E and Hurricane I direct fire cutoffs in native orders',()=>{
-  function duel(...dice){
+  function duel(grade,...dice){
     const c=position()
     delete c.view.pieces.aa
     // Exactly one against one. Commonwealth initiative breaks the tie.
-    for(const [side,crew] of [['axis',[]],['cw',[4]]]){
+    for(const [side,crew] of [['axis',[]],['cw',grade?[grade]:[]]]){
       const q=c.air[side].squadrons[0]
       c.air[side].squadrons=[Object.assign(q,{qty:1,ready:1,armed:1,fuelled:1,pilots:crew})]
     }
@@ -230,10 +301,14 @@ test('4:08:04–4:10:11 | Bf 109E and Hurricane I direct fire cutoffs in native 
     }
     return [c.air.axis.losses,c.air.cw.losses]
   }
-  assert.deepEqual(duel(1,3,6),[0,1],'German first shot at 13')
-  assert.deepEqual(duel(1,4,1,5,6),[1,0],'German 14 misses, British 15 hits')
-  assert.deepEqual(duel(1,4,1,6),[0,0],'British 16 misses')
-  assert.deepEqual(duel(6,6,4,6),[0,0],'reported tens with controlled ones')
+  assert.deepEqual(duel(4,1,3,6),[0,1],'German first shot at 13')
+  assert.deepEqual(duel(4,1,4,1,5,6),[1,0],'German 14 misses, British 15 hits')
+  assert.deepEqual(duel(4,1,4,1,6),[0,0],'British 16 misses')
+  assert.deepEqual(duel(4,6,6,4,6),[0,0],'reported tens with controlled ones')
+  // With two unrated pilots, the Hurricane now fires first at -3.
+  assert.deepEqual(duel(0,1,2),[1,0],'British 12 hits')
+  assert.deepEqual(duel(0,1,3,2,2),[0,1],'British 13 misses, German 22 hits')
+  assert.deepEqual(duel(0,1,3,2,3),[0,0],'German 23 misses')
 })
 
 test('4:03:48–4:08:04 | 24 Hurricanes pair once with 21 opponents before assigning three more attacks',()=>{
