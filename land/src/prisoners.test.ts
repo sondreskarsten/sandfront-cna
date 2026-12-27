@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { escortPlan, marchable, prisonersAt, uncoveredAfterRelease } from "./prisoners";
-import type { View } from "./types";
+import { checkPrisonerOrder, escortPlan, marchable, prisonersAt, uncoveredAfterRelease, type PrisonerPreview } from "./prisoners";
+import type { PreviewResult, View } from "./types";
 
 const view = {
   to_act: "axis",
@@ -25,6 +25,34 @@ describe("prisoners just taken", () => {
     const taken = { ...view, clock: { ...view.clock, phase: "movement-combat" }, fresh_prisoners: { axis: { C4120: 3 } } } as View;
     expect(marchable(taken)).toEqual([{ hex: "C4120", points: 3 }]);
     expect(marchable({ ...taken, to_act: "cw" })).toEqual([]);
+  });
+});
+
+describe("guard and march previews", () => {
+  const order = { "release-guards": { piece: "unit:it:viii-libyan-bn", points: 3 } };
+  function answer(preview: PrisonerPreview) {
+    return new Promise<string | null>(resolve => checkPrisonerOrder(preview, "axis", order, resolve));
+  }
+
+  it("keeps validation separate from projected events and protected results", async () => {
+    expect(await answer(async () => ({ ok: [] }))).toBeNull();
+    expect(await answer(async () => ({ hidden: "dice" }))).toBeNull();
+    expect(await answer(async () => ({ hidden: "sealed" }))).toMatch(/sealed/);
+    expect(await answer(async () => { throw new Error("offline"); })).toMatch(/check the order/);
+    expect(await answer(async () => ({
+      illegal: { case: "28.22", reason: "0 guard points of unit:it:viii-libyan-bn stand in C4021, not 3" },
+    }))).toBe("Choose the unit that posted these guards or return fewer (§28.22)");
+  });
+
+  it("drops approval from an earlier unit or route after the view changes", async () => {
+    let complete!: (result: PreviewResult) => void;
+    const pending = new Promise<PreviewResult>(resolve => { complete = resolve; });
+    const updates: Array<string | null> = [];
+    const cancel = checkPrisonerOrder(() => pending, "axis", order, result => updates.push(result));
+    cancel();
+    complete({ ok: [] });
+    await pending;
+    expect(updates).toEqual([]);
   });
 });
 

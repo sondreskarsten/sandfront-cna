@@ -3,7 +3,7 @@
   // hexes free of cost (28.12), and in phase H by marching (28.13). Arm a
   // hex's march, click the path hex by hex on the map, then send; the
   // engine judges the path.
-  import { escortPlan, marchable, placeable } from "./prisoners";
+  import { checkPrisonerOrder, escortPlan, marchable, placeable, type PrisonerPreview } from "./prisoners";
   import type { HexId, View } from "./types";
 
   export interface March {
@@ -15,12 +15,14 @@
   let {
     view,
     march = null,
+    preview,
     onarm,
     onsend,
     oncancel,
   }: {
     view: View;
     march?: March | null;
+    preview?: PrisonerPreview;
     onarm: (m: March) => void;
     onsend: () => void;
     oncancel: () => void;
@@ -29,6 +31,14 @@
   const groups = $derived(marchable(view));
   const fresh = $derived(placeable(view).length > 0);
   let counts: Record<HexId, number> = $state({});
+  // The path can stay armed while a guard order changes the position.
+  // Recheck it against each new view before allowing it to be sent.
+  let refusal = $state<string | null>();
+  $effect(() => {
+    refusal = undefined;
+    if (!preview || !view.to_act || !march?.path.length) return;
+    return checkPrisonerOrder(preview, view.to_act, { "march-prisoners": march }, r => refusal = r);
+  });
 </script>
 
 {#snippet escort(hex: HexId, points: number)}
@@ -64,7 +74,11 @@
         Marching {march.points} from {march.from}{#if march.path.length > 0}: {march.path.join(" → ")}{:else}: click the hexes of the path, {fresh ? "three at most, free of cost" : "8 CP as foot infantry"}{/if}.
       </p>
       {@render escort(march.from, march.points)}
-      <button type="button" data-testid="march-send" disabled={march.path.length === 0} onclick={onsend}>{fresh ? "Place" : "March"}</button>
+      {@const short = !fresh && escortPlan(view, march.from, march.points)?.atCamp === null}
+      {#if refusal && !short}
+        <p class="risk" data-testid="march-refused" role="status">{refusal}</p>
+      {/if}
+      <button type="button" data-testid="march-send" disabled={short || refusal !== null} onclick={onsend}>{fresh ? "Place" : "March"}</button>
       <button type="button" onclick={oncancel}>Cancel</button>
     {:else}
       <ul>
