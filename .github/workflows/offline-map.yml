@@ -11,6 +11,7 @@ on:
       - 'theatre3d/test-*.py'
       - 'land-orders.js'
       - 'campaign.js'
+      - 'test-simulation.py'
   workflow_dispatch:
 
 permissions:
@@ -53,7 +54,7 @@ jobs:
         run: |
           mkdir -p proof
           failed=0
-          for test in initiative map-orders field-guide mounted; do
+          for test in initiative map-orders field-guide mounted scorpion; do
             mkdir -p "proof/$test"
             python -X utf8 -u "theatre3d/test-$test.py" "proof/$test" || failed=1
           done
@@ -64,6 +65,11 @@ jobs:
             failed=1
           fi
           python -X utf8 -u theatre3d/test-delivery.py || failed=1
+          mkdir -p proof/command
+          SANDFRONT_CAPTURE=1 python -X utf8 -u test-simulation.py || failed=1
+          for screen in Sandfront-*.png; do
+            if [[ -f "$screen" ]]; then cp "$screen" proof/command/; fi
+          done
           exit "$failed"
       - name: Retain the exact tested clients and their checksums
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

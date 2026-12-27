@@ -29,7 +29,10 @@ jobs:
         shell: bash
         run: |
           shopt -s nullglob
-          node --test --test-concurrency=2 test-accounting.mjs test-computer-play.mjs test-orders.mjs test-library.mjs test-map-works.mjs tests/combined.mjs tests/video-*.mjs
+          node --test --test-concurrency=2 test-accounting.mjs test-computer-play.mjs test-computer-relief.mjs test-orders.mjs test-library.mjs test-map-works.mjs tests/combined.mjs tests/video-*.mjs
+      - name: Check logistics, aircraft, airborne eligibility, escorts and construction
+        run: |
+          node --test --test-concurrency=2 test-air-game.mjs test-airborne.mjs test-aircraft-proxies.mjs test-logistics-game.mjs tests/pipeline-timing.mjs theatre3d/test-scorpion.mjs
       - name: Check the page's own tables, texts and the walkthrough
         run: npm --prefix land ci --ignore-scripts --no-audit --no-fund && npm --prefix land run test
       - name: Check air resources across flight commitment and handover
