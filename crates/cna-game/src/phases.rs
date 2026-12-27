@@ -64,15 +64,17 @@ impl GameState {
                 return Ok(events);
             }
             Phase::Organisation => {
-                // Player A hands phase C to Player B; B's pass ends it.
+                // Player B closes land reorganisation. Segments postponed
+                // until then still belong to C and precede every arrival.
                 if !self.organised {
                     self.organised = true;
                     return Ok(Vec::new());
                 }
-                self.organised = false;
+                if self.command.as_mut().is_some_and(|cmd| cmd.reopen_organisation()) {
+                    return Ok(Vec::new());
+                }
                 let mut events = Vec::new();
-                self.clock = self.clock.next();
-                self.advance(data, &mut events);
+                self.leave_organisation(data, &mut events);
                 return Ok(events);
             }
             Phase::InitiativeDeclaration => {
@@ -110,6 +112,32 @@ impl GameState {
         self.clock = self.clock.end_phase();
         self.advance(data, &mut events);
         Ok(events)
+    }
+
+    fn leave_organisation(&mut self, data: &Data, events: &mut Vec<Event>) {
+        self.organised = false;
+        self.clock = self.clock.next();
+        self.advance(data, events);
+    }
+
+    /// Called when a support window closes, including a window with no
+    /// legal orders. Only the last deferred segment completes Player B's
+    /// pass. The existing organised flag and queue survive a save together.
+    pub fn finish_deferred_organisation(&mut self, data: &Data, events: &mut Vec<Event>) {
+        if !self.organised || self.clock.phase != Phase::Organisation
+            || self.command.as_ref().is_none_or(|cmd| !cmd.queue.is_empty())
+        {
+            return;
+        }
+        let before = self.clock;
+        self.leave_organisation(data, events);
+        // Arrival and counter substitution now run outside GameState::play.
+        self.part_from_rommel(events);
+        self.unassign_orphans(events);
+        self.drop_orphan_dummy_tanks(events);
+        self.pace_all(data);
+        let actor = self.to_act();
+        self.command.as_mut().expect("combined game").advance(Some(before), self.clock, actor);
     }
 
     /// Runs the clock on until a phase that waits for a player (A, F or

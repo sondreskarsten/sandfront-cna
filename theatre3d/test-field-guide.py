@@ -124,6 +124,39 @@ def inspect(browser, saves):
             snap(name+'-'+str(width))
             assert saved()==before
     page.set_viewport_size(dict(width=1280, height=720))
+    page.get_by_label('Load a save').set_input_files(saves / 'trucks.json')
+    expect(test('sf3-plan')).to_contain_text('Supply')
+    before=saved()
+    truck='attach-T30-unit:it:142nd-infantry-regt-hq'
+    for width,height in [(1280,720),(320,680),(390,844)]:
+        page.set_viewport_size(dict(width=width,height=height))
+        page.evaluate('scrollTo(0,0)')
+        test('sf3-plan').click()
+        test('sf3-supply-site').select_option('C4707')
+        options=test('sf3-choice')
+        recipients=options.locator('option').evaluate_all(
+            "xs=>xs.filter(x=>x.value==='attach-T30'||x.value.startsWith('attach-T30-')).map(x=>x.text)")
+        assert len(recipients)==len(set(recipients))==13,recipients
+        options.select_option(truck)
+        expect(options.locator('option:checked')).to_have_text('T30 → 142nd Infantry Regt HQ')
+        expect(page.locator('#sf3-draft [data-detail]')).to_contain_text('142nd Infantry Regt HQ')
+        confirm=test('sf3-confirm')
+        expect(confirm).to_have_text('Assign trucks')
+        expect(confirm).to_be_enabled()
+        expect(confirm).to_be_in_viewport()
+        assert saved()==before
+        page.wait_for_timeout(450)
+        snap('trucks-'+str(width))
+        if width!=390:
+            test('sf3-cancel').click()
+            assert saved()==before
+    confirm.click()
+    expect(page.locator('#sf3-draft')).to_be_hidden()
+    expect(test('log')).to_contain_text('142nd Infantry Regt HQ')
+    trucks=json.loads(saved())['sandfront']['logistics']['axis']['trucks']
+    park=next(t for t in trucks if t['id']=='T30')
+    assert park['attached']=='unit:it:142nd-infantry-regt-hq'
+    page.set_viewport_size(dict(width=1280, height=720))
     load('forced-retreat', 'C3922')
     for width, height in [(1280,720),(1680,970),(320,680),(390,844)]:
         page.set_viewport_size(dict(width=width,height=height))
@@ -337,6 +370,8 @@ def inspect(browser, saves):
 
 
 with tempfile.TemporaryDirectory() as temp:
+    subprocess.run(['node','--test','tests/video-truck-assignment.mjs'],cwd=ROOT,
+                   env=dict(os.environ,SANDFRONT_TRUCK_SAVE=str(Path(temp)/'trucks.json')),check=True)
     subprocess.run(['node','--test','--test-name-pattern','1:43:37','tests/video-supply-chain.mjs'],cwd=ROOT,
                    env=dict(os.environ,SANDFRONT_FIELD_SAVES=temp),check=True)
     subprocess.run(['node','--test','--test-name-pattern','5:07:45','tests/video-ground.mjs'],cwd=ROOT,

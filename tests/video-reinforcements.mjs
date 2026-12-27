@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {test} from 'node:test'
+import {campaign,issue,reopen,roundTrip,view} from './video-tools.mjs'
+
+const table=name=>JSON.parse(readFileSync(new URL('../vendor/cna/data/tables/'+name+'.json',import.meta.url)))
+
+function advance(g,stop){
+  for(let i=0;i<40;i++){
+    const v=view(g)
+    if(!v.support&&stop(v))return v
+    const order=v.support?{campaign:'end'}:v.clock.phase==='initiative-declaration'
+      ?{'declare-initiative':{player_a:'cw'}}:'pass'
+    issue(g,v.to_act,order)
+  }
+  assert.fail('Arrival window missing')
+}
+
+// Change only the date at organisation. Let the original Combined game
+// perform arrivals on that date without fabricating earlier land events.
+function calendar(t){
+  const opening=campaign(t)
+  advance(opening,v=>v.clock.phase==='organisation')
+  const saved=JSON.parse(opening.save())
+  return (game_turn,stage)=>{
+    const s=structuredClone(saved)
+    Object.assign(s.clock,{game_turn,stage})
+    const g=reopen(t,JSON.stringify(s))
+    // GT1 skips station orders. The first movement still shows the fleet.
+    const v=advance(g,v=>v.clock.phase==='cw-fleet'||v.clock.segment==='movement')
+    assert.deepEqual([v.clock.game_turn,v.clock.stage],[game_turn,stage])
+    return [g,v]
+  }
+}
+
+test('3:08:30 | separate Axis and Commonwealth schedules for arrivals and withdrawals',t=>{
+  const {rows,unplaced,through}=table('reinforcement-schedule')
+  assert.equal(through,111)
+  const totals=(list,side)=>['arrives','withdraws'].map(kind=>list.filter(x=>x.side===side&&x.kind===kind).length)
+  assert.deepEqual(totals(rows,'cw'),[133,33])
+  assert.deepEqual(totals(rows,'axis'),[113,0])
+  assert.deepEqual(totals(unplaced,'cw'),[1,0])
+  assert.deepEqual(totals(unplaced,'axis'),[6,0])
+  const window=calendar(t)
+  for(const [turn,stage,id,location] of [
+    [1,3,'unit:cw:polish-hq',{hex:'E1730'}],
+    [9,2,'unit:it:xxv-corps-artillery-regt',{box:'tripoli'}]
+  ]){
+    const first=rows.find(x=>x.side===(turn===1?'cw':'axis')&&x.kind==='arrives')
+    assert.deepEqual([first.game_turn,first.opstage,first.units],[turn,stage,[id]])
+    const [early]=window(turn,stage-1)
+    assert.equal(JSON.parse(early.save()).pieces[id],undefined)
+    const [due]=window(turn,stage)
+    assert.deepEqual(JSON.parse(due.save()).pieces[id].location,location)
+    roundTrip(due)
+  }
+})
+
+test('3:40:05 | all nineteen warships enter at their printed gun and AA strengths',t=>{
+  const {rows,default_port}=table('cw-fleet-schedule')
+  assert.equal(default_port,'alexandria')
+  const window=calendar(t)
+  for(const [turn,stage,count] of [[1,1,11],[8,2,11],[8,3,16],[32,3,16],[33,1,19]]){
+    const [g,v]=window(turn,stage)
+    const present=rows.filter(({arrival:a})=>a.turn<turn||a.turn===turn&&a.stage<=stage)
+    assert.equal(present.length,count)
+    const observed=Object.fromEntries(present.map(r=>['ship:cw:'+r.ship,{guns:r.gun_rating,aa:r.aa_rating}]))
+    assert.deepEqual(v.fleet,observed)
+    for(const [id,{guns}] of Object.entries(observed)){
+      assert.deepEqual(v.pieces[id].location,{port:default_port})
+      if(turn>1)assert.equal(v.station_options.guns[id],guns)
+    }
+    if(count===19){
+      assert.deepEqual(Object.values(v.fleet).reduce(([g,a],s)=>[g+s.guns,a+s.aa],[0,0]),[47,101])
+      roundTrip(g)
+    }
+  }
+})
