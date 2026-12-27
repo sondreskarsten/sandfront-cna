@@ -289,6 +289,10 @@ test('2:30:40–2:31:20 | build for 10 stores per hex, cut and restore the upstr
     stock.stores++
     order(L,c,'pipe-'+h)
     assert.equal(stock.stores,0)
+    assert.equal(L.available(c,h,'water'),0)
+    L.finish(c)
+    c.view.workers_rested=['i']
+    SandWorks.complete(c)
     assert.equal(L.available(c,h,'water'),Infinity)
     assert.ok(!offers(c,'poison-'+h))
   }
@@ -301,6 +305,9 @@ test('2:30:40–2:31:20 | build for 10 stores per hex, cut and restore the upstr
   L.begin(c)
   L.deposit(c,upstream,{stores:10})
   order(L,c,'pipe-'+upstream)
+  assert.equal(L.available(c,end,'water'),0)
+  L.finish(c)
+  SandWorks.complete(c)
   assert.equal(L.available(c,end,'water'),Infinity)
   assert.equal(L.available(c,upstream,'stores'),0)
 })
@@ -318,6 +325,10 @@ test('2:31:03–2:31:20 | Commonwealth railway water follows the connected line'
   assert.ok(L.railAllowed(c,end,'E3613'))
   L.deposit(c,cut,{stores:10})
   order(L,c,'pipe-'+cut)
+  assert.equal(L.available(c,end,'water'),0)
+  L.finish(c)
+  c.view.workers_rested=['i']
+  SandWorks.complete(c)
   assert.equal(L.available(c,end,'water'),Infinity)
 })
 

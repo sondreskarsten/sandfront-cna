@@ -322,13 +322,19 @@ test('§§52.24–25 and 40.67 losing a pipe disconnects a downstream extension 
   c.phase='logistics'
   L.deposit(c,'C4707',{stores:10});L.begin(c)
   choose(c,'pipe-C4707')
-  assert.equal(L.available(c,'C4707','water'),Infinity)
+  assert.equal(L.available(c,'C4707','water'),0)
   assert.equal(L.available(c,'C4707','stores'),0)
   L.finish(c)
+  c.view.workers_rested=['e']
+  SandWorks.complete(c)
+  assert.equal(L.available(c,'C4707','water'),Infinity)
   c.stage++
   c.view.pieces.e.location.hex='C4607'
   L.deposit(c,'C4607',{stores:10});L.begin(c)
   choose(c,'pipe-C4607')
+  assert.equal(L.available(c,'C4607','water'),0)
+  L.finish(c)
+  SandWorks.complete(c)
   assert.equal(L.available(c,'C4607','water'),Infinity)
   assert.equal(L.breakPipe(c,'axis','C4707'),true)
   assert.equal(L.available(c,'C4607','water'),0)
@@ -1300,10 +1306,14 @@ test('§27.52 addendum a raid severs water but leaves rail traffic open until a 
   assert.match(L.options(c).find(x=>x.id==='pipe-'+h).title,/repair/)
   choose(c,'pipe-'+h)
   assert.equal(d.stores,0)
+  assert.deepEqual(L.builders(c),['engineer'])
+  assert.equal(L.available(c,'D3714','water'),0)
+  c.view.workers_rested=['engineer']
+  SandWorks.complete(c)
   assert.equal(L.available(c,'D3714','water'),Infinity)
   assert.equal(c.logistics.cw.pipeline[h],undefined)
   assert.equal(c.logistics.cw.railPipeCuts[h],undefined)
-  assert.deepEqual(L.builders(c),['engineer'])
+  assert.deepEqual(L.builders(c),[])
   assert.equal(L.railAllowed(c,'D3714','E3613'),true)
   assert.equal(L.breakPipe(c,'cw',h,true),true)
   assert.ok(!L.options(c).some(x=>x.id==='pipe-'+h))

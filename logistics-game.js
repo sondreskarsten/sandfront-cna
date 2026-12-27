@@ -140,7 +140,15 @@
     create:c=>detached(c,'create',[],undefined,{...plain(c),logistics:{}}).changed.logistics[1],
     begin:c=>{call(c,'begin')},
     options:c=>call(c,'options'),
-    act:(c,id)=>{call(c,'act',[id])},
+    act(c,id){
+      // A detached supply board may be starting its first engineering job.
+      // Only publish the new project list if the order succeeds.
+      if(!c.works && typeof id==='string' && id.startsWith('pipe-')){
+        const ctx={...c,works:[]}
+        call(ctx,'act',[id])
+        c.works=ctx.works
+      }else call(c,'act',[id])
+    },
     finish:c=>{call(c,'finish')},
     summary:c=>call(c,'summary'),
     validate:logistics=>check('logistics',logistics),

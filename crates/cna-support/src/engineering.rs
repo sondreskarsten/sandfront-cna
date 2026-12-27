@@ -16,8 +16,12 @@ use std::sync::Arc;
 
 type Order = Choice<Vec<Project>>;
 
-const TASKS: [(&str, &str); 5] = [("road-repair", "Restore road"), ("road-build", "Finish road"), ("rail-repair", "Restore rail"),
-    ("rail-build", "Extend rail"), ("railroad", "Demolish rail")];
+const TASKS: [(&str, &str); 7] = [("road-repair", "Restore road"), ("road-build", "Finish road"), ("rail-repair", "Restore rail"),
+    ("rail-build", "Extend rail"), ("railroad", "Demolish rail"), ("pipeline", "Extend pipeline"), ("rail-pipeline", "Repair rail pipeline")];
+
+pub(crate) fn pipeline(p: &Project) -> bool {
+    matches!(p.kind.as_str(), "pipeline" | "rail-pipeline")
+}
 
 fn task(kind: &str) -> Option<(&'static str, &'static str)> {
     TASKS.into_iter().find(|t| t.0 == kind)
@@ -153,8 +157,29 @@ pub struct Marker {
 }
 
 impl<'a> Run<'a> {
-    fn projects(&self) -> &[Project] {
+    pub(crate) fn projects(&self) -> &[Project] {
         self.x.works.as_deref().map_or(&[], Vec::as_slice)
+    }
+
+    // §§24.11–15, 52.24. Keep the network dry until an uninterrupted
+    // stage counts. Cancellation uses the same stop order as other works.
+    pub(crate) fn pipe_site_free(&self, h: &str) -> bool {
+        !self.projects().iter().any(|p| p.sites.iter().any(|s| s == h) || (pipeline(p) && p.side == Some(self.side)))
+            && !self.me().site_projects.list().iter().any(|p| p.hex == h)
+    }
+
+    pub(crate) fn start_pipe(&mut self, h: &str, builder: &str, repair: bool) -> Res<()> {
+        let now = self.status();
+        self.mine().pipe_built.set(now);
+        self.with_works(|r, projects| {
+            projects.push(Project {
+                side: Some(r.side), hex: h.to_owned(), sites: vec![h.to_owned()],
+                kind: String::from(if repair { "rail-pipeline" } else { "pipeline" }),
+                builders: vec![builder.to_owned()], left: 1., missing: false,
+            });
+            r.emit(format!("{h} · Pipeline work started. Keep the crew in place without spending CP for one stage."));
+            Ok(())
+        })
     }
     /// Every unit of the side that a project keeps in place.
     pub fn engaged_builders(&self) -> Vec<String> {
@@ -346,9 +371,11 @@ impl<'a> Run<'a> {
         self.with_works(|r, projects| {
             for i in (0..projects.len()).rev() {
                 let p = &mut projects[i];
+                let side = p.side.unwrap_or(r.side);
                 let mut lost = p.builders.iter().any(|id| r.v.piece(id).and_then(Piece::hex) != Some(&p.hex));
                 for h in &p.sites {
-                    lost = lost || r.host.works_allowed(h, p.side.unwrap_or(r.side))? != Some(true);
+                    // Isolated logistics boards can omit the land-site callback.
+                    lost = lost || !r.host.works_allowed(h, side)?.unwrap_or(pipeline(p));
                 }
                 if lost {
                     r.emit(format!("{} · Work lost when the site or crew became unavailable.", p.hex));
@@ -364,8 +391,13 @@ impl<'a> Run<'a> {
                         continue;
                     }
                     let (kind, label) = task(&p.kind).ok_or("Invalid field project")?;
-                    for h in &p.sites {
-                        r.host.effect(Effect::hex(kind, h));
+                    if pipeline(p) {
+                        // The incoming stage can belong to the other side.
+                        r.on(side, |run| run.lay_pipe(&p.hex, kind == "rail-pipeline"));
+                    } else {
+                        for h in &p.sites {
+                            r.host.effect(Effect::hex(kind, h));
+                        }
                     }
                     r.emit(format!("{label} · {} complete.", p.sites.join(", ")));
                 }
@@ -437,10 +469,16 @@ impl<'a> Run<'a> {
 
 pub fn validate_works(projects: &Vec<Project>) -> Res<()> {
     let (mut ids, mut taken) = (HashSet::new(), HashSet::new());
+    let mut pipes = Vec::new();
     ensure(projects.len() <= 1000, "Invalid engineering record")?;
     for p in projects {
         ensure(!p.missing && p.side.is_some() && battlefield(&p.hex) && task(&p.kind).is_some() && (1..=2).contains(&p.builders.len()) && (1..=3).contains(&p.sites.len())
             && (p.left == 1. || p.left == 2. && p.kind == "rail-build"), "Invalid field project")?;
+        if pipeline(p) {
+            ensure(p.builders.len() == 1 && p.sites.len() == 1 && p.sites[0] == p.hex && !pipes.contains(&p.side),
+                "Invalid pipeline project")?;
+            pipes.push(p.side);
+        }
         for id in &p.builders {
             ensure(id.len() <= 150 && ids.insert(id), "Conflicting construction crews")?;
         }
