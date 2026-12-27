@@ -327,7 +327,7 @@ test('§§52.24–25 and 40.67 losing a pipe disconnects a downstream extension 
   L.finish(c)
   c.view.workers_rested=['e']
   SandWorks.complete(c)
-$20)
+  assert.equal(L.available(c,'C4707','water'),0)
   SandWorks.complete(c,null,[],true)
   assert.equal(L.available(c,'C4707','water'),Infinity)
   c.stage++
@@ -337,7 +337,7 @@ $20)
   assert.equal(L.available(c,'C4607','water'),0)
   L.finish(c)
   SandWorks.complete(c)
-$20)
+  assert.equal(L.available(c,'C4607','water'),0)
   SandWorks.complete(c,null,[],true)
   assert.equal(L.available(c,'C4607','water'),Infinity)
   assert.equal(L.breakPipe(c,'axis','C4707'),true)
@@ -1317,7 +1317,7 @@ test('§27.52 addendum a raid severs water but leaves rail traffic open until a 
   assert.equal(L.available(c,'D3714','water'),0)
   c.view.workers_rested=['engineer']
   SandWorks.complete(c)
-$20)
+  assert.equal(L.available(c,'D3714','water'),0)
   SandWorks.complete(c,null,[],true)
   assert.equal(L.available(c,'D3714','water'),Infinity)
   assert.equal(c.logistics.cw.pipeline[h],undefined)
