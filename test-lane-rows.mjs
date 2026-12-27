@@ -28,10 +28,12 @@ test('lane rows keep each side to its own knowledge',async()=>{
     assert.equal(row(cw,3).cover,6)
     assert.ok(cw.every(r=>!('planned' in r)&&!('sailing' in r)))
     // One gun to 1,000 tons (56.16), told only to the side whose convoy it is.
-    assert.deepEqual([row(axis,2).guns,row(axis,3).guns],[0,2])
-    assert.ok(cw.every(r=>!('guns' in r)))
+    const own=game.reaches('axis'),theirs=game.reaches('cw')
+    assert.deepEqual([row(own,2).guns,row(own,3).guns],[0,2])
+    assert.ok(theirs.every(r=>r.guns===null))
+    assert.ok(cw.every(r=>!('reach' in r)))
     // The printed figures of lane 4 from Benghazi, Derna and Tobruk (56.18).
-    assert.deepEqual(row(cw,4).figures,[['A4827',27],['B5925',22],['C4807',42]])
+    assert.deepEqual(row(theirs,4).figures,[['A4827',27],['B5925',22],['C4807',42]])
   }finally{game.free()}
 })
 
@@ -46,7 +48,7 @@ test('the way to a lane adds up to the distance that the orders use',()=>{
     }
     const {airDistance,distance}=globalThis.SandConvoys
     let hexes=0,named=0
-    for(const side of ['axis','cw'])for(const r of game.lanes(side))for(const b of r.reach){
+    for(const side of ['axis','cw'])for(const r of game.reaches(side))for(const b of r.reach){
       assert.equal(b.distance,airDistance(b.base,r.lane))
       assert.equal(b.hexes+b.figure,b.distance)
       if(!b.rally){named++;assert.equal(b.hexes,0);continue}

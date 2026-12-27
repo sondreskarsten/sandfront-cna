@@ -399,7 +399,6 @@ function bind(Native,map){
     const c=this.ctx({side}),turn=v.clock.game_turn,sea=s.convoys,axis=side==='axis'
     const sum=list=>(list||[]).reduce((n,f)=>n+(f.count||0),0)
     const sized=r=>['small','medium','large'].includes(r)
-    const reaches=new Map(mod('convoys').laneReach(c,turn).map(r=>[r.lane,r]))
     return mod('convoys').lanes(c,turn).map(l=>{
       const row={lane:l.lane,origin:l.origin,port:l.port,hex:l.hex||null}
       const report=sea.reports?.[l.lane]
@@ -414,11 +413,17 @@ function bind(Native,map){
         row.cover=sum(sea.escorts?.[l.lane])
       }
       row.attacked=!!sea.raids?.[l.lane]
-      const {guns,figures,reach}=reaches.get(l.lane)
-      if(axis)row.guns=guns
-      Object.assign(row,{figures,reach})
       return row
     })
+  }
+  // How far this side's aircraft fly to each lane, by the chart of 56.18, and
+  // for the Axis the guns of its own convoys (56.16). Asked for by the order
+  // panel and not part of the view.
+  reaches(side){
+    const lanes=this.lanes(side)
+    if(!lanes.length)return []
+    const found=new Map(mod('convoys').laneReach(this.ctx({side}),this.board.clock.game_turn).map(r=>[r.lane,r]))
+    return lanes.map(({lane,origin,port})=>({origin,port,...found.get(lane)}))
   }
   situation(){
     const v=this.board,side=this.current?.side||v.to_act,s=this.state

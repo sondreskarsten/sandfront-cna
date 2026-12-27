@@ -652,8 +652,12 @@ export interface LaneBase {
 export interface LaneRow {
   lane:number;origin:string;port:string;hex:string|null;
   planned?:{turn:number;stage:number}[];sailing?:number[];
-  searched:string|null;cover:number;attacked:boolean;
-  guns?:number;figures:[HexId,number|null][];reach:LaneBase[]
+  searched:string|null;cover:number;attacked:boolean
+}
+/** The air distances to a lane, and for the Axis the AA points of its own convoy there (56.16). */
+export interface LaneDistances {
+  lane:number;origin:string;port:string;
+  guns:number|null;figures:[HexId,number|null][];reach:LaneBase[]
 }
 /** A port of the side to act below its printed efficiency (55.1). */
 export interface Harbour {name:string;hex:string;level:number;max:number;mined:boolean;blocked:boolean}

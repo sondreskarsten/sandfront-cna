@@ -8,7 +8,6 @@
     ...(r.planned ?? []).map((p) => `planned for game-turn ${p.turn}, stage ${p.stage}`),
     r.searched === "located" ? "located by the enemy" : r.searched === "searched" ? "searched by the enemy" : r.searched === "missed" ? "searched, nothing found" : r.searched === "empty" ? "searched, no convoy" : r.searched ? `convoy located, ${r.searched}` : "",
     r.cover ? `${r.cover} aircraft assigned` : "",
-    r.guns ? `${r.guns} AA` : "",
     r.attacked ? "attacked" : "",
   ].filter(Boolean);
 </script>
