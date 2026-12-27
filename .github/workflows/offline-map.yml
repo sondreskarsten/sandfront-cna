@@ -1,0 +1,66 @@
+name: Offline map verification
+
+on:
+  push:
+    branches: ['round*/**']
+    paths:
+      - '.github/workflows/offline-map.yml'
+      - 'land/src/**'
+      - 'theatre3d/*.js'
+      - 'theatre3d/*.css'
+      - 'theatre3d/test-*.py'
+      - 'land-orders.js'
+      - 'campaign.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: offline-map-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install client and test dependencies
+        run: |
+          npm --prefix land ci --ignore-scripts --no-audit --no-fund
+          npm --prefix theatre3d ci --ignore-scripts --no-audit --no-fund
+          python -m pip install playwright
+          command -v google-chrome || python -m playwright install --with-deps chrome
+      - name: Check client and build both offline games
+        run: |
+          npm --prefix land run check
+          npm --prefix land test -- --maxWorkers=2 --testTimeout=30000
+          npm --prefix land run build
+          node bundle.mjs
+          node theatre3d/build.mjs
+      - name: Play offline and capture the actual screens
+        shell: bash
+        run: |
+          mkdir -p proof
+          for test in map-orders field-guide mounted; do
+            mkdir -p "proof/$test"
+            python -X utf8 -u "theatre3d/test-$test.py" "proof/$test"
+          done
+      - name: Save screenshots for visual review
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: offline-map
+          path: proof/**/*.png
+          if-no-files-found: warn
+          retention-days: 2
