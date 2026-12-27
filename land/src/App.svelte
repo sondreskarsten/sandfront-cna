@@ -602,6 +602,9 @@
   // whenever the view, checked units, payer or other path settings change.
   let pickTarget: ((hex: HexId) => boolean) | undefined;
   let pinned: HexId | null = $state(null);
+  // Inspect a base while drafting a support order. Keep the selection
+  // that opened the map intact so cancellation restores both panels.
+  const panelHex = $derived(view?.support && pinned ? pinned : hex);
   let locating = false;
   // Index only the current commander's own on-map shortages. A zero load
   // alone does not imply a shortage. Reuse this projection across clicks.
@@ -1139,7 +1142,7 @@
           {#if view.support}
             <div inert={deploying||busy||(automatic&&!paused)}>
               {#key view.support.phase+view.to_act}
-                <SupportPanel phase={view.support} {hex} field={view.field}
+                <SupportPanel phase={view.support} hex={panelHex} preview={!!pinned} field={view.field}
                   execute={issueCampaign} locate={h=>{hex=h;if(h)map?.goTo(h)}}/>
               {/key}
             </div>
@@ -1288,7 +1291,7 @@
           {/if}
           {/if}
           <div inert={chapter>=0||busy||(automatic&&!paused)||!!view.support}>
-          <StackPanel {view} {hex} {ticked} {ontoggle} takeBack={placedNow} onorder={async (o) => {
+          <StackPanel {view} hex={panelHex} {ticked} {ontoggle} takeBack={placedNow} onorder={async (o) => {
             if ((await send(o)) && typeof o === "object" && "unplace" in o) {
               placedNow = placedNow.filter((id) => id !== o.unplace.piece);
               picked = o.unplace.piece;

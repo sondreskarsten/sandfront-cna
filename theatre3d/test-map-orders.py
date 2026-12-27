@@ -87,6 +87,9 @@ def exercise(browser, width, height, support):
         expect(draft).to_contain_text('B5331')
         expect(draft).not_to_contain_text('C4020')
         expect(draft).to_contain_text('strategic missions')
+        expect(test('support-preview')).to_contain_text('Preview · B5331 · 9 ready')
+        expect(test('support')).not_to_contain_text('No local orders')
+        expect(test('stack-panel').locator('.hex').first).to_have_text('B5331')
     else:
         expect(draft).to_contain_text('C4020')
         # Sample the real town labels in CSS pixels. The old lateral
@@ -114,7 +117,7 @@ def exercise(browser, width, height, support):
         expect(summary).to_contain_text('Fort Capuzzo → Sollum')
         # Halfaya may exert control across the approach to Sollum. The
         # other one-CP option has the same price but no listed warning.
-        expect(test('sf3-compare')).to_have_text('No listed warning · C3920 · 1 CP')
+        expect(test('sf3-compare')).to_have_text('Compare C3920 · 1 CP · no listed warning')
         expect(draft).to_contain_text('may stop you early')
         expect(test('hover-path')).to_have_count(1)
         page.wait_for_function("window.townLabels?.some(t=>t.name==='Sollum')")
@@ -135,6 +138,10 @@ def exercise(browser, width, height, support):
         page.keyboard.press('Escape')
     expect(draft).to_be_hidden()
     expect(page.locator('.sf3-orders-marks polygon')).to_have_count(0)
+    if support:
+        expect(test('support-preview')).to_have_count(0)
+        expect(test('support')).to_contain_text('C4020 · 9 ready')
+        expect(test('stack-panel').locator('.hex').first).to_have_text('C4020')
     assert before == saved()
     press('plan')
     if not support:

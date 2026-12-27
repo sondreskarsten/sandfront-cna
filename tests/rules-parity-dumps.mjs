@@ -1,6 +1,8 @@
 // Run from the repository root with SANDFRONT_RULES pointing at the clean R checkout.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
+import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
 import {fileURLToPath} from 'node:url'
 import {Game,LandOrders} from '../land-runtime.mjs'
@@ -191,10 +193,12 @@ test('§54.14 | a retreating unit needs room to leave, spends only one third and
 })
 
 // Freeze the setup choices rather than relying on a particular commander's preferences.
-test('§54.14 | GT1 Graziani, the B5925 order charges the 54th and persists across reload',()=>{
-  const g = Game.combinedGame('grazianis-offensive',7n)
+for (const archived of [false,true]) test('§54.14 | GT1 Graziani, B5925 charges the 54th and persists across reload ('+(archived?'existing save':'new game')+')',()=>{
+  const g = archived
+    ? Game.load(gunzipSync(readFileSync(new URL('../audit/2026-12-26-play/openings/grazianis-offensive.json.gz',import.meta.url))).toString())
+    : Game.combinedGame('grazianis-offensive',7n)
   try {
-    LandOrders.deploy(g)
+    if(!archived) LandOrders.deploy(g)
     const act = order => {
       const side = JSON.parse(g.view()).to_act
       const result = JSON.parse(g.apply(side,JSON.stringify(order)))
@@ -211,9 +215,12 @@ test('§54.14 | GT1 Graziani, the B5925 order charges the 54th and persists acro
     const target = 'unit:it:54th-territorial-inf-regt'
     const before = g.choices().find(o=>o.id===order)
     assert.match(before.detail,/54th Territorial Inf\. Regt · 8 CP/)
-    assert.deepEqual(g.state.logistics.axis.dumps.B5925,{ammo:44,fuel:252,stores:3,water:2})
+    // Sharing the Axis air allowance across 26 fields instead of 27
+    // brings two more ammo and one more fuel to this port.
+    const opening=archived?{ammo:44,fuel:252,stores:3,water:2}:{ammo:46,fuel:253,stores:3,water:2}
+    assert.deepEqual(g.state.logistics.axis.dumps.B5925,opening)
     const events = act({campaign:order})
-    assert.ok(events.some(e=>e.campaign?.includes('100% (301 points)')))
+    assert.ok(events.some(e=>e.campaign?.includes(archived?'100% (301 points)':'100% (304 points)')))
     assert.deepEqual(g.state.logistics.axis.dumps.B5925,{ammo:0,fuel:0,stores:0,water:0})
     assert.equal(g.board.pieces[target].cp_spent,oracle.chart[1][0].cp)
     assert.equal(g.state.logistics.axis.units[target].cp,8)

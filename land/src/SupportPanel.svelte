@@ -1,8 +1,8 @@
 <script lang="ts">
   import type {TheatrePhase,FieldReport} from './types'
   import {isHex} from './map'
-  let {phase,hex,field,execute,locate}:{
-    phase:TheatrePhase;hex:string|null;field:FieldReport|undefined
+  let {phase,hex,field,execute,locate,preview=false}:{
+    phase:TheatrePhase;hex:string|null;field:FieldReport|undefined;preview?:boolean
     execute:(id:string)=>Promise<boolean>;locate:(hex:string|null)=>void
   }=$props()
   let expanded=$state(false)
@@ -31,7 +31,14 @@
       </button>
     {/if}
     {#if hex}
-      <button class="sf-deselect" onclick={clear}>{hex} {#if marker?.air} · {marker.air} ready{/if}{#if marker?.dump} · {marker.dump} stock{/if}{#if marker?.truck} · {marker.truck} trucks{/if} ×</button>
+      {#snippet site()}
+        {hex}{#if marker?.air} · {marker.air} ready{/if}{#if marker?.dump} · {marker.dump} stock{/if}{#if marker?.truck} · {marker.truck} trucks{/if}
+      {/snippet}
+      {#if preview}
+        <p class="sf-deselect" data-testid="support-preview">Preview · {@render site()}</p>
+      {:else}
+        <button class="sf-deselect" onclick={clear}>{@render site()} ×</button>
+      {/if}
       {#if marker?.dump}
         <p class="sf-stock">{marker.stores||0} stores · {marker.ammo||0} ammo · {marker.fuel||0} fuel · {marker.water||0} water</p>
       {/if}
