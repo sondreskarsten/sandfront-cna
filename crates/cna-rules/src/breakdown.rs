@@ -140,7 +140,6 @@ mod tests {
             terrain: fill,
             settlement: None,
             coastal: false,
-            shore: false,
         };
         let (clear, rough) = (hex(Fill::Clear), hex(Fill::Rough));
         let road = Hexside {

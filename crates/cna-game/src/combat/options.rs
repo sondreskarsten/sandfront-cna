@@ -532,13 +532,13 @@ mod tests {
                 .unwrap(),
         )
         .unwrap();
-        for n in 66..=72 {
+        for n in 68..=74 {
             let mut prefix = log.clone();
             prefix.orders.truncate(n);
             let state = replay(&data, &prefix).unwrap();
             let o = &log.orders[n];
             if o.order == Order::Pass {
-                // Order 70: retreat before assault is no sealed step.
+                // Order 72: retreat before assault is no sealed step.
                 assert_eq!(
                     state.sealed_options(&data, o.player).unwrap_err().case,
                     "11.0"

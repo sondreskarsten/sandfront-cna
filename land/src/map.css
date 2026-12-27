@@ -30,7 +30,7 @@
 .map .hexside.wadi {stroke:#4e7162;stroke-width:.96;stroke-dasharray:1.7 1.6}
 .map .hexside.major-river {stroke:#447789;stroke-width:2.35}
 .map .hexside.minor-river {stroke:#477783;stroke-width:1.35}
-.map .hexside.coast {stroke:#31545a;stroke-width:.84}
+.map .hexside.sea {stroke:#31545a;stroke-width:.84}
 .map .hexside.lake {stroke:#3b78a8;stroke-width:1;stroke-dasharray:1 2}
 .map .way {stroke:#91532e;stroke-width:2.18}
 .map .way-mark {stroke:#f6d8a7;stroke-width:.92}
