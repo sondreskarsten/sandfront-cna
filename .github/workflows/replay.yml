@@ -33,4 +33,4 @@ jobs:
       - name: Check air resources across flight commitment and handover
         run: node theatre3d/test-air-reader.mjs
       - name: Replay 432 recorded orders and reopen existing saves
-        run: node audit/2026-12-26-play/replay.mjs check audit/2026-12-26-play/round1-frozen.json 48 --mounted
+        run: node audit/2026-12-26-play/replay.mjs check audit/2026-12-26-play/map-settled-frozen.json 48

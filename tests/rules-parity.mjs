@@ -139,7 +139,10 @@ test('path_cost, step_cost, hex_distance | dummy forks, play Sollum then reject 
     assert.equal(dest.cp,step.cp)
     turn(62)
     assert.equal(JSON.parse(g.view()).to_act,'cw')
+    // Halfaya Pass declares no zone, and the march is ordered again (10.16).
     turn(63)
+    turn(64)
+    turn(65)
     const before=g.save()
     const refusal=JSON.parse(g.apply('axis',JSON.stringify({move:{pieces,path:[climb.to],assault:false}})))
     assert.equal(Boolean(refusal.ok),climb.allowed)
