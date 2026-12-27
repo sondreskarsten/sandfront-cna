@@ -7,8 +7,8 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
 | Native scenario | 35 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 378 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
-| Table or calculation | 17 | Executable arithmetic or data checks. No full order sequence for this claim. |
+| Controlled | 379 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Table or calculation | 16 | Executable arithmetic or data checks. No full order sequence for this claim. |
 | Partial | 21 | Part of the example has executable evidence. The last column identifies outstanding scope. |
 | Open | 2 | No linked executable check yet. |
 
@@ -296,7 +296,7 @@ Air controls in `air/probes.rs`
 | [4:28:06](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16086s) | Controlled | [air-orders 13](../../tests/video-air-orders.mjs) | A crew with 16 slots services ten refits and eight fills at home. That leaves six repair attempts and eight fills. One occupied facility slot blocks the borrowed crew. |
 | [4:28:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16094s) | Controlled | [air-orders 13](../../tests/video-air-orders.mjs), [air probes 3](../../crates/cna-support/src/air/probes.rs) | A captured Bf 109E in CW hands retains the German +1 and incurs another +1 with borrowed support, giving 70% on a die of 1. |
 | [4:28:31](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16111s) | Controlled | [air-orders 14](../../tests/video-air-orders.mjs), [air 2](../../tests/video-air.mjs) | Twenty-four ready aircraft in one hex lose readiness on five. Unaffected sheets and delta terrain are exempt. |
-| [4:29:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16148s) | Table or calculation | [air-orders 15](../../tests/video-air-orders.mjs) | Optional §38.39 individual refits yield 26, 21 or 15 successes in 36 dice pairs, reduced to 15, 10 or 6 with another crew. No alternate order tested. |
+| [4:29:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16148s) | Controlled | [air-orders 15](../../tests/video-air-orders.mjs) | Select §38.39 individual refits, save and reload. For Commonwealth, German and Italian aircraft, 26, 21 and 15 of the 36 dice pairs succeed. With borrowed crews on captured aircraft the counts fall to 15, 10 and 6. |
 | [4:29:33](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16173s) | Controlled | [air combat · Peterhead](../../tests/video-air-combat.mjs) | Ammunition charged on both original and EK.3 abort branches. |
 | [4:31:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16305s) | Controlled | [air-orders 16](../../tests/video-air-orders.mjs), [supply 4](../../tests/video-supply.mjs) | Bf 109E patrol from C4414 accepted at 41 hexes, denied at 42. The CR32 still reaches 42. |
 | [4:31:56](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16316s) | Controlled | [air-orders 17](../../tests/video-air-orders.mjs), [air 5](../../tests/video-air.mjs) | Restore an existing airfield from five to six, build a six-slot field and build a three-slot flying boat basin. |

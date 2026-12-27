@@ -152,6 +152,7 @@ test('4:14:54 | a Hurricane pilot rated two against a formation of Ju 88Ds',()=>
     twoBomberFlights(c,size,[...pair(first),...pair(reply)])
     assert.equal(flight(c,0,1),1)
     air.finish(c)
+    settle(c)
     assert.deepEqual([c.air.axis.losses,c.air.cw.losses],losses)
   }
 })
