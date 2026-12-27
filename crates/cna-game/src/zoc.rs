@@ -623,8 +623,8 @@ mod tests {
         // Under a declared ZOC, 1 KRRC must attack C4020 or retreat
         // (10.3x): it probes with two points (basic −3, enough to hold
         // the hex off) for 2 CP. The next segment then opens with the
-        // Axis asked again (the declarations are per segment), 1 KRRC is
-        // in contact and pays 2 CP to leave, on top of the terrain.
+        // Axis asked again. The ZOC still applies, but the probe waives
+        // the two points of contact once (15.93).
         state.apply(&data, Side::Cw, Order::EndSegment).unwrap();
         for (side, order) in [
             (Side::Cw, Order::GunPositions { forward: vec![] }),
@@ -675,16 +675,17 @@ mod tests {
                 at_start: true,
             })
         );
-        state
-            .apply(
-                &data,
-                Side::Axis,
-                Order::DeclareZoc {
-                    exerting: vec![hex("C4020")],
-                },
-            )
-            .unwrap();
-        assert!(state.pieces[&pid("unit:cw:1-krrc")].contact);
+        let id = pid("unit:cw:1-krrc");
+        assert_eq!(state.probe_exit.get(&id), Some(&hex("C4021")));
+        let mut ordinary = state.clone();
+        ordinary.probe_exit.remove(&id);
+        for branch in [&mut state, &mut ordinary] {
+            branch.apply(&data, Side::Axis, Order::DeclareZoc {
+                exerting: vec![hex("C4020")],
+            }).unwrap();
+        }
+        assert!(ordinary.pieces[&id].contact);
+        assert!(!state.pieces[&id].contact);
         // ZOC to ZOC: C3921 is next to C4020 too (and to C3920, which need
         // not be asked: C4020 settles it).
         let err = state
@@ -692,9 +693,14 @@ mod tests {
             .unwrap_err();
         assert_eq!(err.case, "10.2x");
         assert!(err.reason.contains("ZOC-to-ZOC"), "{}", err.reason);
-        // Back down to C3922: 2 to break contact, then 2 / 2 by the
-        // unfinished road.
-        let events = state
+        // The rejected move leaves the waiver intact. Both branches use
+        // the same unfinished road at one point for the hex.
+        assert!(state.probe_exit.contains_key(&id));
+        let exit = state.apply(&data, Side::Cw, mv(&["unit:cw:1-krrc"], &["C3922"])).unwrap();
+        assert!(!exit.iter().any(|e| matches!(e, Event::ContactBroken { .. })));
+        assert_eq!(state.pieces[&id].cp_spent, Cp::whole(4));
+        assert!(!state.probe_exit.contains_key(&id));
+        let events = ordinary
             .apply(&data, Side::Cw, mv(&["unit:cw:1-krrc"], &["C3922"]))
             .unwrap();
         assert_eq!(
@@ -704,7 +710,7 @@ mod tests {
                 cost: Cp::whole(2)
             }
         );
-        let krrc = &state.pieces[&pid("unit:cw:1-krrc")];
+        let krrc = &ordinary.pieces[&id];
         assert_eq!(krrc.cp_spent, Cp::whole(6));
         assert!(!krrc.contact);
     }

@@ -1,5 +1,6 @@
 """Rebuild Sandfront-3D.html first. Optional first argument captures the renders."""
 import json
+import re
 import os
 from pathlib import Path
 import subprocess
@@ -54,6 +55,46 @@ def inspect(browser, saves):
         expect(panel).to_be_focused()
         assert saved() == before
 
+    # Comparing even the two non-playable combinations never starts or
+    # changes a campaign. Test both keyboard and touch-sized layouts.
+    plan = test('sequence')
+    for width, height in [(1280,720),(390,844),(320,680)]:
+        page.set_viewport_size(dict(width=width, height=height))
+        prior = saved()
+        seed = test('seed').input_value()
+        test('sequence-open').click()
+        expect(plan).to_be_visible()
+        expect(plan).to_contain_text('146 steps')
+        expect(test('sequence-step')).to_have_count(6)
+        def choose(name):
+            plan.get_by_role('button', name=re.compile(name + "$")).click()
+        choose('Stage 1')
+        expect(test('sequence-step')).to_have_count(46)
+        snap('sequence-' + str(width))
+        choose('Air')
+        expect(plan).to_contain_text('128 steps')
+        expect(plan).to_contain_text('Reference only')
+        expect(test('sequence-step')).to_have_count(41)
+        choose('Logistics')
+        expect(plan).to_contain_text('124 steps')
+        expect(test('sequence-step')).to_have_count(40)
+        choose('Air')
+        expect(plan).to_contain_text('142 steps')
+        expect(test('sequence-step')).to_have_count(45)
+        choose('Stage 3')
+        expect(test('sequence-step').last).to_contain_text('140')
+        choose('End')
+        expect(test('sequence-step').last).to_contain_text('142')
+        assert plan.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+        if width==1280:
+            page.keyboard.press('Escape')
+        else:
+            choose('Close')
+        expect(plan).to_be_hidden()
+        expect(test('sequence-open')).to_be_focused()
+        expect(test('combined')).to_have_attribute('aria-pressed','true')
+        assert saved()==prior and seed==test('seed').input_value()
+    page.set_viewport_size(dict(width=1280, height=720))
     load('forced-retreat', 'C3922')
     for width, height in [(1280,720),(1680,970),(320,680),(390,844)]:
         page.set_viewport_size(dict(width=width,height=height))

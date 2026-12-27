@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto'
 import test from 'node:test'
 import {Game} from '../land-runtime.mjs'
 
-// All rows from sequence_of_play in the independent 55b3aee checkout.
+// All rows from sequence_of_play at 55b3aee, rechecked at c62ff7e.
 // Reproduce the four digests with audit/video-examples/sequence.R.
 const reference=[
   [false,false,124,'cbfddedab381f3b557da9866fc9e74c7863afe54ffcbb44f6478ed2af1f23cf1'],
