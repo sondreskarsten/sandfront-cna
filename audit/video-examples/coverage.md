@@ -7,9 +7,9 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
 | Native scenario | 31 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 351 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Controlled | 352 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
 | Table or calculation | 40 | Executable arithmetic or data checks. No full order sequence for this claim. |
-| Partial | 29 | Part of the example has executable evidence. The last column identifies outstanding scope. |
+| Partial | 28 | Part of the example has executable evidence. The last column identifies outstanding scope. |
 | Open | 2 | No linked executable check yet. |
 
 Follow the file link and count top-level tests in source order, starting at one. Air combat links use the test subject. Peterhead covers four runs combining each account with the full or divided flak rule. Run the linked JavaScript file with `node` from the repository root.
@@ -181,7 +181,7 @@ Air controls in `air/probes.rs`
 | --- | --- | --- | --- |
 | [3:00:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10810s) | Controlled | [supply 1](../../tests/video-supply.mjs), [supply 2](../../tests/video-supply.mjs), [supply 12](../../tests/video-supply.mjs) | Water and ration attrition checked separately. The first dry stage does not remove infantry. Each further dry stage costs one. The aside about disease does not specify an attrition order. |
 | [3:01:12](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10872s) | Native scenario | [segments 2](../../tests/video-segments.mjs), [air 5](../../tests/video-air.mjs), [training 1](../../tests/video-training.mjs), [construction 1](../../tests/rules-parity-construction.mjs) | Training opens first by default. Deferring it and then harbour lets engineering precede training. Cairo has a temporary workshop and 2/3 Australian has a lesson credit before the next orders. Dismantling returns 120 stores and 25 fuel by stage three. |
-| [3:01:44](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10904s) | Partial | [air 3](../../tests/video-air.mjs), [air 4](../../tests/video-air.mjs) | Project prerequisites for selected engineer and air support units only. |
+| [3:01:44](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10904s) | Controlled | [air 3](../../tests/video-air.mjs), [air 4](../../tests/video-air.mjs), [segments 2](../../tests/video-segments.mjs), [segments 3](../../tests/video-segments.mjs) | The 201st Engineer Battalion or an engineer company or HQ paired with infantry can finish three road hexes. The company, HQ and infantry alone each get one. Each site uses two stores and ten water in heat. Air projects have distinct crew restrictions. |
 | [3:03:11](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10991s) | Controlled | [air 3](../../tests/video-air.mjs), [air 4](../../tests/video-air.mjs) | Airfield terrain and builder eligibility, 50 fuel and 100 stores on site. |
 | [3:04:12](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11052s) | Controlled | [air 5](../../tests/video-air.mjs) | Three work stages before opening the field. |
 | [3:04:35](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11075s) | Controlled | [air 5](../../tests/video-air.mjs), [dumps 2](../../tests/rules-parity-dumps.mjs), [dumps 3](../../tests/rules-parity-dumps.mjs), [dumps 4](../../tests/rules-parity-dumps.mjs), [dumps 5](../../tests/rules-parity-dumps.mjs), [dumps 6](../../tests/rules-parity-dumps.mjs) | Airfield and dump demolition. E-032 thirds, 18 readings, 19–21 CP boundary, retreat and a real Graziani order. |

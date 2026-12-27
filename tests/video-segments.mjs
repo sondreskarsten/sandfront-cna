@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {LandOrders} from '../land-runtime.mjs'
+import {Game,LandOrders} from '../land-runtime.mjs'
 import {campaign,issue,reopen,roundTrip,view} from './video-tools.mjs'
 
 const end={campaign:'end'}
@@ -109,5 +109,53 @@ test('3:01:12, 5:19:41 | a Cairo workshop and a lesson complete before the next 
     assert.deepEqual(school(),{completed:stage-1,stage,teacher:'unit:cw:1-ches',hex})
     step(g)
     nextStage(g)
+  }
+})
+
+test('3:01:44 | one or three unfinished road hexes per stage according to the crew',t=>{
+  // Controlled comparison. Move three Italian units to an unbuilt road on the
+  // opening map and bring the 288 Pioneer Company forward from The Last Chance.
+  const company='unit:de:288-pi-coy',hq='unit:it:1st-libyan-infantry-hq'
+  const battalion='unit:it:201st-engineer-bn',foot='unit:it:viii-libyan-bn'
+  const hex='B5524',three=[hex,'B5523','B5525']
+  const opening=campaign(t)
+  until(opening,'works')
+  assert.deepEqual(seen(opening),['works','axis',1,1])
+  const s=JSON.parse(opening.save())
+  const late=Game.newGame('the-last-chance',7n)
+  try{
+    LandOrders.deploy(late)
+    s.pieces[company]=JSON.parse(late.save()).pieces[company]
+  }finally{late.free()}
+  for(const id of [company,hq,battalion,foot]){
+    s.pieces[id].location={hex}
+    delete s.pieces[id].attached_to
+  }
+  const budget={stores:6,water:30,ammo:0,fuel:0}
+  s.sandfront.logistics.axis.dumps[hex]=budget
+  const saved=JSON.stringify(s),order=(crew,sites)=>['road-build',...crew,...sites].join('.')
+  for(const crew of [[company],[hq],[foot],[company,foot],[hq,foot],[battalion]]){
+    const g=reopen(t,saved),v=view(g)
+    assert.equal(v.weather,'hot')
+    assert.equal(v.pieces[company].equivalent,'company')
+    assert.equal(v.pieces[battalion].equivalent,'battalion')
+    assert.equal(v.pieces[hq].engineer,true)
+    assert.ok(!v.pieces[foot].engineer)
+    const quick=crew.length===2||crew[0]===battalion
+    if(!quick)refused(g,'axis',order(crew,three))
+    const sites=quick?three:[hex]
+    issue(g,'axis',{campaign:order(crew,sites)})
+    assert.deepEqual(g.state.works,[{side:'axis',hex,kind:'road-build',sites,builders:crew,left:1}])
+    assert.deepEqual(g.state.logistics.axis.dumps[hex],{
+      ...budget,stores:6-2*sites.length,water:30-10*sites.length
+    })
+    if(crew[0]!==battalion)continue
+    const next=reopen(t,g.save())
+    nextStage(next)
+    assert.deepEqual(seen(next),['training','cw',1,2])
+    assert.deepEqual(next.state.works,[])
+    const roads=view(next).built_hexsides.roads
+    assert.deepEqual(roads.filter(edge=>edge.includes(hex)),[['B5523',hex],[hex,'B5525']])
+    roundTrip(next)
   }
 })
