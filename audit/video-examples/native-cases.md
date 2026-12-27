@@ -293,3 +293,27 @@ All except case 27 passed in the baseline Rust run. The revised §30.15 check in
 ## Case 73
 
 [blind.rs](../../crates/cna-game/src/blind.rs) · `a_unit_is_named_only_once_identified`
+
+## Case 74
+
+[view/state.rs](../../crates/cna-game/src/view/state.rs) · `own_pieces_keep_everything_and_enemy_ones_their_face`
+
+## Case 75
+
+[view/state.rs](../../crates/cna-game/src/view/state.rs) · `a_sealed_answer_is_hidden_from_the_other_viewer_even_with_open_information`
+
+## Case 76
+
+[view/state.rs](../../crates/cna-game/src/view/state.rs) · `the_enemy_does_not_learn_which_units_fired_a_barrage`
+
+## Case 77
+
+[view/events.rs](../../crates/cna-game/src/view/events.rs) · `an_assault_hides_each_side_s_raw_points_and_losses_from_the_other`
+
+## Case 78
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `artillery_vulnerability_halves_in_an_assault_and_is_two_after_anti_armour_fire_14_14`
+
+## Case 79
+
+[guards.rs](../../crates/cna-game/src/guards.rs) · `a_guard_is_an_infantry_unit_of_one_point_that_fights_and_blocks_28_22`

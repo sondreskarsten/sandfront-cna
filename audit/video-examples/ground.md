@@ -70,6 +70,10 @@ Take the barrage position, give C3823 a controlled reserve of 16 ammunition for 
 
 This controlled copy starts at draw 77. The morale readings of 32 and 25 give zero adjustment at cohesion zero as assumed at [6:11:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22310s). The next two readings are the specified 34 and 42.
 
+At [6:11:12](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22272s) the two close-assault defenders have ratings +1 and +2. Their mean of 1.5 rounds to +2. Under §§6.27 and 15.63, the engine includes all six battalions in the defending hex, including pinned 1 KRRC and rear artillery. Their ratings total ten, so the result is also +2. The reference in `R/battle.R` uses the wider defending group for morale even though the active group providing strength is smaller.
+
+[Ground case 23](../../tests/video-ground.mjs) holds all four readings fixed. Neutral morale on both sides leaves the four size shifts. With Italian morale −2, assigning +3 to just one of the six defenders and zero to the other five makes the average +0.5. Every choice of that single battalion produces a shift of +1 overall. With +1 on each of two defenders and zero elsewhere, +2/6 rounds down and the overall shift is +2. This distinguishes which counters participate even when the original die results agree.
+
 | Step | Calculation |
 | --- | --- |
 | Italian attack | 25 infantry + 8 guns + 5 CV33 = 38, rounded to 4. |

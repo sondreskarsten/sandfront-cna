@@ -1311,3 +1311,120 @@ test('5:54:13 | three of eight CV33 probe, exactly half engages and pays to brea
   // A probe waives breaking contact on the next move (§15.93).
   assert.deepEqual(costs,[[3,0,1,[],6],[4,4,5,[{piece:tank,cost:4}],13]])
 })
+
+test('6:21:30 | 65/17 and 75/27 both absorb two when committed, either regimental HQ can lose its gun',t=>{
+  const setup=JSON.parse(attack(t).save())
+  const s=antiArmour(t,salvo(t,setup,true))
+  // Same controlled assault as above. Here each regimental gun takes
+  // the additional point in turn, leaving the six 75/27s intact.
+  s.sandfront.logistics.cw.dumps.C3824=stock(48)
+  s.rng.draws=77
+  const g=reopen(t,JSON.stringify(s))
+  issue(g,'axis',{assault:{target:'C3824'}})
+  const take=(game,side,id,points)=>{
+    const option=view(game).pending.losses.ask.options.find(o=>o.piece===id)
+    return issue(game,side,{'take-losses':{losses:[{...option,points}]}})
+  }
+  take(g,'axis',viii,2)
+  take(g,'cw',cw[1],1)
+  const {needed,options}=view(g).pending.losses.ask
+  assert.equal(needed,1)
+  const guns=[...gunHQs,artillery].map(id=>options.find(o=>o.piece===id))
+  assert.deepEqual(guns.map(o=>weapon(o.weapon).vulnerability),[3,3,4])
+  assert.deepEqual(guns.map(o=>o.rate),[2,2,2])
+  for(const id of gunHQs){
+    const x=reopen(t,g.save())
+    const out=take(x,'axis',id,1)
+    assert.deepEqual(out.find(e=>e.losses?.piece===id).losses,{piece:id,points:1,toe:0})
+    const a=out.find(e=>e.assault).assault
+    assert.deepEqual([a.attacker.reading,a.defender.reading,a.attacker.raw_lost,a.attacker.toe_lost],[34,42,2,3])
+    const p=view(x).pieces
+    assert.deepEqual([p[id].location.hex,p[id].weapons[0].points,p[artillery].toe],['C3823',0,6])
+    assert.equal(p[gunHQs.find(x=>x!==id)].toe,1)
+    roundTrip(x)
+  }
+})
+
+test('6:23:08 | a collapsed VIII yields one prisoner per infantry point, tanks and artillery yield equipment',t=>{
+  const start=Game.newGame('grazianis-offensive',3n)
+  t.after(()=>start.free())
+  LandOrders.deploy(start)
+  issue(start,'axis',{'declare-initiative':{player_a:'cw'}})
+  for(let i=0;i<10&&view(start).clock.segment!=='movement';i++)issue(start,view(start).to_act,'pass')
+  assert.equal(view(start).clock.segment,'movement')
+  const base=JSON.parse(start.save())
+  // Move one counter into the path of 1 KRRC in each controlled copy.
+  // Strength and cohesion are set before play. Every capture follows an order.
+  for(const [id,toe,level,equipment] of [
+    [viii,5,-25],[viii,5,-26],[viii,1,-26],
+    [artillery,6,-26,'captured artillery'],[tank,9,-26,'captured tank']
+  ]){
+    const s=structuredClone(base)
+    const p=s.pieces[id]
+    p.location.hex='C3925'
+    p.toe=toe
+    p.cohesion={level,dp_tally:26}
+    const g=reopen(t,JSON.stringify(s))
+    const out=issue(g,'cw',{move:{pieces:[cw[0]],path:['C3923','C3924']}})
+    const v=view(g)
+    assert.deepEqual([v.pieces[cw[0]].location.hex,v.pieces[cw[0]].cp_spent],['C3924',4])
+    const held=level===-26&&!equipment?toe:0
+    assert.equal(v.prisoners?.cw?.C3924??0,held)
+    assert.deepEqual(out.flatMap(e=>e.surrendered?.pieces||[]),level===-26?[id]:[])
+    assert.deepEqual(out.find(e=>e['prisoners-taken'])?.['prisoners-taken'],
+      held?{side:'cw',hex:'C3924',points:held}:undefined)
+    assert.deepEqual(out.find(e=>e['equipment-captured'])?.['equipment-captured'],
+      equipment?{side:'cw',hex:'C3924',points:toe,weapon:equipment}:undefined)
+    if(level===-26)assert.equal(v.pieces[id].location,'eliminated')
+    else assert.equal(v.pieces[id].location.hex,'C3925')
+    roundTrip(g)
+  }
+})
+
+test('6:06:47–6:12:01 | the two named battalions and the six actual defenders both average to +2',t=>{
+  const base=antiArmour(t,salvo(t,JSON.parse(attack(t).save()),true))
+  base.sandfront.logistics.cw.dumps.C3824=stock(48)
+  base.rng.draws=77
+  const morale=s=>cw.map(id=>s.pieces[id].morale)
+  const actual=morale(base)
+  assert.deepEqual(actual,[2,1,2,1,2,2])
+  assert.equal(base.pieces[hq].morale,-2)
+  assert.deepEqual(cw.map(id=>base.pieces[id].equivalent),Array(6).fill('battalion'))
+  assert.deepEqual(cw.map(id=>base.pieces[id].cohesion.level),Array(6).fill(0))
+  assert.equal((actual[1]+actual[5])/2,1.5)
+  assert.equal(actual.reduce((a,b)=>a+b)/6,10/6)
+  // Isolate the size shift, then vary the ratings at half a point.
+  // A single +3 among six equals +0.5. Each of the six changes the
+  // outcome, including pinned 1 KRRC and the artillery in the rear.
+  const trials=[
+    [-2,actual,0,'+2'],[0,Array(6).fill(0),4,'+7'],
+    [-2,[0,1,0,0,0,2],1,'+3'],[-2,[0,1,0,0,0,1],2,'+4'],
+    ...cw.map(id=>[-2,cw.map(x=>x===id?3:0),1,'+3'])
+  ]
+  for(const [axis,ratings,shifts,column] of trials){
+    const s=structuredClone(base)
+    s.pieces[hq].morale=axis
+    cw.forEach((id,i)=>s.pieces[id].morale=ratings[i])
+    const g=Game.load(JSON.stringify(s))
+    try{
+      let out=issue(g,'axis',{assault:{target:'C3824'}})
+      for(let i=0;i<6&&view(g).pending?.losses;i++)out=issue(g,view(g).to_act,'pass')
+      const rolls=out.map(e=>e['die-rolled']).filter(Boolean)
+      assert.deepEqual(rolls.map(r=>r.value),[32,25,34,42])
+      assert.deepEqual(rolls.slice(0,2).map(r=>r.purpose),[hq,cw[0]].map(id=>'morale of '+id))
+      const a=out.find(e=>e.assault).assault
+      assert.deepEqual([a.attacker_raw,a.defender_raw,a.basic,a.shifts,a.column],[38,33,2,shifts,column])
+      if(ratings===actual){
+        issue(g,'cw',{retreat:{path:['C3825']}})
+        const v=view(g)
+        assert.deepEqual(morale(v),actual)
+        assert.equal(v.pieces[hq].morale,-2)
+        for(const id of a.attackers){
+          assert.equal(v.pieces[id].cohesion.level,3)
+          assert.equal(v.pieces[id].morale,base.pieces[id].morale)
+        }
+        roundTrip(g)
+      }
+    }finally{g.free()}
+  }
+})
