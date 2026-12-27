@@ -1,0 +1,235 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {readFileSync} from 'node:fs'
+import '../sim-data.js'
+import '../land-runtime.mjs'
+
+const air=globalThis.SandAir
+const table=name=>JSON.parse(readFileSync(new URL('../vendor/cna/data/tables/'+name+'.json',import.meta.url)))
+const plane=id=>SimData.aircraft.aircraft[id].configurations[0]
+const between=(x,band)=>band!=null&&x>=(band.from??-Infinity)&&x<=(band.to??Infinity)
+const at=(name,x)=>table(name).rows.find(r=>between(x,r.differential))
+const shot=(model,crew,enemy,opposingCrew)=>{
+  const own=plane(model),foe=plane(enemy)
+  const raw=own.tacair+crew-foe.tacair-opposingCrew
+  const delta=own.maneuver-foe.maneuver
+  const shift=Math.sign(delta)*at('maneuver-adjustment',Math.abs(delta)).adjustment
+  const limit=d=>at('tacair-kill',d).kill_max
+  return [raw,delta,shift,raw+shift,limit(raw+shift),limit(-raw-shift)]
+}
+
+test('4:07:31–4:15:51 | the two close duels use opposite maneuver shifts',()=>{
+  assert.deepEqual(shot(5,4,65,0),[2,-2,-1,1,15,13])
+  assert.deepEqual(shot(5,0,65,0).slice(0,4),[-2,-2,-1,-3])
+  // The observed tens dice alone guarantee misses in both directions.
+  assert.ok(61>13&&41>15)
+  assert.deepEqual([plane(45).tacair,plane(45).maneuver,plane(46).maneuver],[3,25,28])
+  assert.ok(shot(45,2,5,1)[4]>=11)
+  // §45.36 gives the 24 Ju 88Ds two points each. Their pilots add none.
+  assert.deepEqual(shot(5,2,77,2),[-1,7,2,1,15,13])
+})
+
+test('4:18:23–4:19:26 | the split correction permits a five and one allocation at 46',()=>{
+  // Controlled low abort roll. These are independent calls to the native
+  // chart, not a player selection of split fire in the campaign.
+  const flak=(strength,planes,roll,fighters=false)=>{
+    const dice=[Math.floor(roll/10),roll%10,1,1]
+    const c={group:3,scenario:'operation-crusader',phase:'air',turn:57,stage:3,side:'axis',
+      view:{weather:'normal',pieces:{},initiative:'cw'},roll:()=>dice.shift()}
+    c.air=air.create(c)
+    return air.flak(c,strength,planes,fighters)
+  }
+  for(const n of [5,6])assert.deepEqual(flak(n,22,46),{destroyed:1,aborted:0})
+  assert.deepEqual(flak(1,18,11,true),{destroyed:0,aborted:0})
+  assert.equal(flak(4,22,46).destroyed,0)
+  assert.equal(flak(4,23,46).destroyed,0)
+  assert.equal(flak(4,24,46).destroyed,1)
+})
+
+test('4:20:13–4:23:27 | table 41.5 resolves 21 Ju 88Ds with a 15',()=>{
+  const strength=plane(77).bombload*21
+  assert.equal(strength,693)
+  const t=table('air-bombardment')
+  const col=t.columns.findIndex(c=>between(strength,c.bomb))
+  assert.equal(col,t.columns.length-1)
+  const rows=t.groups.find(g=>g.targets.includes('combat-units')).rows
+  const hits=roll=>rows.find(r=>between(roll,r.dice[col])).result
+  assert.deepEqual([hits(11),hits(15),hits(66)],[4,4,7])
+  assert.ok(1+2<=hits(15),'infantry plus guns fit under §41.31')
+})
+
+function position(){
+  const c={group:3,scenario:'operation-crusader',phase:'air',stage:3,turn:57,side:'axis',
+    logs:[],effects:[],view:{weather:'normal',pieces:{},initiative:'cw'},
+    roll:()=>3,emit:x=>c.logs.push(x),effect:x=>c.effects.push(x)}
+  c.air=air.create(c)
+  // A controlled mid-campaign state. A scenario's very first stage has
+  // no maintenance. Use the same date and make the start one stage prior.
+  c.air.start--
+  const h='C4029'
+  const pieces=c.view.pieces
+  pieces.clowns={id:'clowns',side:'axis',nation:'de',kind:'combat',toe:6,location:{hex:'C4028'},unit_type:'Infantry Bn-Eq'}
+  pieces.peterhead={id:'peterhead',side:'cw',nation:'cw',kind:'combat',toe:6,location:{hex:h},unit_type:'Infantry Bn-Eq'}
+  pieces.aa={id:'aa',side:'cw',nation:'cw',kind:'combat',toe:6,location:{hex:h},unit_type:'Anti-Aircraft',weapons:[{weapon:'Light AA (Bofors 40mm)',points:6}]}
+  function squad(side,i,nation,model,base,qty,pilots=[]){
+    const q=c.air[side].squadrons[i]
+    return Object.assign(q,{nation,model,base,qty,ready:qty,fuelled:qty,armed:qty,pilots})
+  }
+  c.air.axis.squadrons=[
+    squad('axis',0,'de',65,'C4414',12,[6,4,3,2,1,1]),
+    squad('axis',1,'it',45,'C4414',9,[2,2,1,1]),
+    squad('axis',2,'de',77,'C4414',12),
+    squad('axis',3,'de',77,'C4414',12),
+    // §§43.11–13. Of 96 level bombers keep 72 off-map, 48 in Crete.
+    ...Array.from({length:6},(_,i)=>squad('axis',i+4,'de',77,i<4?'Crete':'Sicily',12))
+  ]
+  c.air.cw.squadrons=[
+    squad('cw',0,'cw',5,'C4807',12,[2,2,2,3,3,1]),
+    squad('cw',1,'cw',5,'C4807',12,[4,3,2,2,2,1])
+  ]
+
+  const stock=()=>({fuel:100,ammo:100,stores:100,water:100})
+  const state=base=>({dumps:{[base]:stock()},units:{},pipe:{},trucks:[],dummies:[]})
+  c.logistics={axis:state('C4414'),cw:state('C4807')}
+  c.logistics.cw.dumps[h]={fuel:0,ammo:24,stores:0,water:0}
+  assert.ok(air.validate(c.air))
+  return c
+}
+
+function flight(c,index,size){
+  const wing=c.air[c.side]
+  const q=wing.squadrons[index]
+  air.act(c,'sector.C4029')
+  if(size)air.act(c,'size.'+size)
+  const role=q.model===77?'pin':'escort'
+  const cmd=q.id+'.'+role+'.day.C4029'+(size?'.'+size:'')
+  assert.ok(air.options(c).some(x=>x.id===cmd),cmd)
+  air.act(c,cmd)
+  const f=wing.orders.at(-1)
+  assert.deepEqual([f.id,f.h,f.mission],[q.id,'C4029',role])
+  return f.count
+}
+
+// One possible completion of the unreported dice. It is not a transcript
+// of the off-camera combats. Preserve the reported tens, kills and survivors.
+function diceForRaid(){
+  const dice=[]
+  for(let i=0;i<21;i++){
+    if(i===12)dice.push(1,1) // Italian 11. The Hurricane cannot fire back.
+    else if(i===7)dice.push(6,6,4,6) // 6x and 4x. The second dice are controls.
+    else if([4,5,13,14,15].includes(i))dice.push(6,6,1,1) // 2 German, 3 CW kills
+    else dice.push(6,6,6,6)
+  }
+  dice.push(6,6,6,6,6,6) // extra Hurricanes, Germans have already fired
+  dice.push(6,6,6,6,6,6,1,1,6,6,1,1) // bomber duels, last two down
+  dice.push(4,6,1,1,1,1,1,1,5) // flak 46, no abort, casualty 1, fighter miss, bombing 15
+  dice.push(6,6,6,6,6,6,6,6,2) // recovery, one CW pilot survives on 2
+  dice.push(1,1,1,1,1,1) // German refit 1, five other controlled rolls
+  return dice
+}
+
+test('3:58:28–4:29:45 | Peterhead, both defensive patrols, bombing and maintenance',()=>{
+  const c=position()
+  const dice=diceForRaid(),limits=[]
+  c.roll=max=>{
+    limits.push(max)
+    const d=dice.shift()
+    assert.ok(d>=1&&d<=max,'unexpected roll '+limits.length)
+    return d
+  }
+  air.begin(c)
+  assert.deepEqual([2,3,0,1].map(i=>flight(c,i)),[12,12,12,9])
+  air.finish(c)
+  c.side='cw'
+  c.lastSide=true
+  air.begin(c)
+  // §39.16 permits a split. This order pairs a grade 4 Hurricane with
+  // an unrated Bf 109E and keeps the first three attacking pilots at +2.
+  assert.deepEqual([flight(c,0,7),flight(c,1),flight(c,0)],[7,12,5])
+  assert.deepEqual(c.air.cw.squadrons[0].pilots.slice(0,3),[2,2,2])
+  assert.equal(c.air.cw.squadrons[1].pilots[0],4)
+  assert.equal(c.air.axis.squadrons[0].pilots[7]??0,0)
+  air.finish(c)
+  assert.equal(dice.length,0)
+  assert.deepEqual(limits.filter(n=>n!==6),[22],'22 bombers remained for flak')
+  const {axis,cw}=c.air
+  assert.deepEqual([axis.sorties,cw.sorties],[45,24])
+  assert.deepEqual([axis.losses,cw.losses],[6,3])
+  const roster=q=>[q.qty,q.ready,q.fuelled,q.armed,q.flying]
+  assert.deepEqual(axis.squadrons.slice(0,4).map(roster),[
+    [12,10,12,12,0],[6,5,6,6,0],[9,8,9,9,0],[12,10,12,12,0]
+  ])
+  assert.deepEqual(cw.squadrons.map(roster),[[10,10,10,10,0],[11,11,11,11,0]])
+  assert.deepEqual(c.logs.filter(x=>x.includes('AA vs')),[
+    'C4029 · 6 AA vs Axis pin · 1 down, 0 aborted (§46.3)',
+    'C4029 · 6 AA vs Axis fighter · 0 down, 0 aborted (§46.3)'
+  ])
+  assert.ok(c.logs.some(x=>x.includes('693 bomb points, 2 pinned')))
+  assert.deepEqual(c.effects,[
+    {kind:'bombed',amount:1,hex:'C4029'},
+    {kind:'pin',piece:'peterhead',amount:1},
+    {kind:'pin',piece:'aa',amount:1}
+  ])
+  assert.equal(c.logistics.cw.dumps.C4029.ammo,0,'F114 A spent 12 per target group')
+  assert.deepEqual(c.logistics.axis.dumps.C4414,{fuel:36,ammo:70,stores:92,water:96})
+  const refit=table('aircraft-refit').by_squadron.find(r=>between(1+1,r.die))
+  assert.equal(refit.percent_refitted,80)
+  assert.equal(axis.squadrons[0].ready,Math.ceil(12*refit.percent_refitted/100))
+  assert.deepEqual(axis.queue,[])
+  assert.deepEqual(cw.queue,[{id:'C2',plane:false,pilot:1,due:174}])
+  // Reopen the support record. Check the third stage after the raid
+  // directly, without simulating intervening land operations.
+  c.air=JSON.parse(JSON.stringify(c.air))
+  assert.ok(air.validate(c.air))
+  c.turn=58
+  c.stage=2
+  air.begin(c)
+  assert.equal(c.air.cw.queue.length,1)
+  c.stage=3
+  air.begin(c)
+  assert.deepEqual(c.air.cw.queue,[])
+  assert.deepEqual(c.air.cw.squadrons[1].pilots,[4,3,2,2,2,1])
+})
+
+test('4:08:04–4:10:11 | Bf 109E and Hurricane I direct fire cutoffs in native orders',()=>{
+  function duel(...dice){
+    const c=position()
+    delete c.view.pieces.aa
+    // Exactly one against one. Commonwealth initiative breaks the tie.
+    for(const [side,crew] of [['axis',[]],['cw',[4]]]){
+      const q=c.air[side].squadrons[0]
+      c.air[side].squadrons=[Object.assign(q,{qty:1,ready:1,armed:1,fuelled:1,pilots:crew})]
+    }
+    assert.ok(air.validate(c.air))
+    c.roll=()=>dice.shift()??6
+    for(const side of ['axis','cw']){
+      c.side=side
+      c.lastSide=side==='cw'
+      air.begin(c)
+      assert.equal(flight(c,0),1)
+      air.finish(c)
+    }
+    return [c.air.axis.losses,c.air.cw.losses]
+  }
+  assert.deepEqual(duel(1,3,6),[0,1],'German first shot at 13')
+  assert.deepEqual(duel(1,4,1,5,6),[1,0],'German 14 misses, British 15 hits')
+  assert.deepEqual(duel(1,4,1,6),[0,0],'British 16 misses')
+  assert.deepEqual(duel(6,6,4,6),[0,0],'reported tens with controlled ones')
+})
+
+test('4:05:44–4:07:31, 4:12:16 | the group 3 Commonwealth comparison excludes Malta',()=>{
+  const c={group:3,scenario:'operation-crusader',turn:57,stage:3,phase:'air',side:'axis',
+    roll:()=>3,view:{weather:'normal',pieces:{},initiative:'cw'}}
+  const {cw,axis}=air.create(c)
+  function totals(squadrons){
+    return squadrons.reduce(([planes,ready,pilots],q)=>[
+      planes+q.qty,ready+q.ready,pilots+q.pilots.length
+    ],[0,0,0])
+  }
+  const onMalta=q=>q.base.startsWith('M')
+  assert.deepEqual(totals(cw.squadrons.filter(q=>!onMalta(q))),[628,464,41])
+  assert.deepEqual(totals(cw.squadrons.filter(onMalta)),[74,66,10])
+  assert.deepEqual(totals(cw.squadrons),[702,530,51])
+  assert.equal(axis.squadrons.filter(q=>q.nation==='de').flatMap(q=>q.pilots).filter(p=>p===6).length,1)
+  assert.deepEqual([5,6,7,8,9].map(id=>plane(id).tacair),[4,4,6,8,8])
+})
