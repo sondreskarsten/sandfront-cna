@@ -518,7 +518,7 @@
         const reserve=fresh.find(q=>q.p.kind==='hq') || fresh[0];
         if(reserve) available.splice(4,0,...available.splice(available.indexOf(reserve),1));
       }
-      let asked=0, offered=0, checks=0;
+      let asked=0, offered=0, checks=0, checkedExtra=false;
       const origins=new Set();
       let alternative;
       // Only extend a failed march search. A stalled lead column can use
@@ -597,8 +597,8 @@
           if(!reserve && ranked.length && !alternative) alternative={p,h,ids,ranked,asked};
           continue;
         }
-        if(march && v.combined && markers.length && v.field.units && !due && !rearm && !relief.length) reinforce(p,h,ranked);
-        if(offer(p,h,ids,ranked,asked,alone,false,rearm,relief)) offered++;
+        const compare=march && v.combined && markers.length && v.field.units && !due && !rearm && !relief.length;
+        if(offer(p,h,ids,ranked,asked,alone,false,rearm,relief,compare)) offered++;
         else if(march) origins.delete(h);
       }
       // A sole division can have several combat regiments but no ammunition.
@@ -619,7 +619,7 @@
       // When already closing to contact, prefer reinforcing armed troops
       // with water for both groups. Compare today's visible dump only,
       // without counting future deliveries or guessing the opposing force.
-      function reinforce(p,h,ranked){
+      function reinforcementIndex(p,h,ranked){
         const best=ranked[0].r;
         if(contact(h)<=1 || contact(best.hex)!==1 || goals.includes(best.hex) ||
             dry.has(p.id) || markers.some(m=>m.hex===best.hex && m.water)) return;
@@ -636,7 +636,7 @@
         const need=group=>daily*group.reduce((n,q)=>n+(q.motorised?
           1+2*Math.max(q.toe_max||0,q.toe||0,q.motorised):Math.max(q.toe||0,1)),0);
         const water=need(column);
-        const i=ranked.findIndex(({r,rating})=>{
+        return ranked.findIndex(({r,rating})=>{
           if(rating<=0 || r.dp || r.may_be_interrupted || r.cp>best.cp || (r.fuel||0)>(best.fuel||0) ||
               (r.carrier_fuel||0)>(best.carrier_fuel||0) || v.prisoners?.[side]?.[r.hex] ||
               !friendly.has(r.hex) || contact(r.hex)!==1) return false;
@@ -646,12 +646,6 @@
           return ready(present) && depot.water>=water+need(present) &&
             theirs.some(q=>q.kind==='combat' && !guard(q) && distance(at(q),r.hex)===1);
         });
-        // Keep the original priority relative to other formations. Both
-        // options must still pass the normal stacking and legality checks.
-        if(i>0){
-          const [better]=ranked.splice(i,1);
-          ranked.unshift({r:better.r,rating:ranked[0].rating});
-        }
       }
       function tryRelief(parent,h){
         // Require two independent bodies of combat troops. Empty HQs and
@@ -679,21 +673,46 @@
             ' while '+name(moving)+' seeks ammunition at '+dest,order,2);
         } finally {trial.free()}
       }
-      function offer(p,h,ids,ranked,asked,alone,hold=false,rearm=false,relief=[]){
-        let shown=0;
+      function offer(p,h,ids,ranked,asked,alone,hold=false,rearm=false,relief=[],compare=false){
+        const choices=[];
+        let tried=0;
         for(const {r,rating} of excess?ranked:ranked.slice(0,4)){
           const order={[purpose]:{pieces:ids,path:r.path}};
           if((rail || (react || withdraw) && r.fuel) && !valid(order)) continue;
           if(march && ++checks>6) break;
+          tried++;
           if(purpose==='move' && !fits(order,r.hex)) continue;
+          choices.push({r,rating,order});
+          if(choices.length===(march?2:3)) break;
+        }
+        // Keep all four ordinary alternatives and the shared six checks
+        // intact. Only compare against a legal first choice. Reuse any
+        // earlier result, or check one extra route per movement decision.
+        if(compare && choices.length && choices[0].r===ranked[0].r){
+          const i=reinforcementIndex(p,h,ranked);
+          if(i>0){
+            const r=ranked[i].r;
+            let order=choices.find(c=>c.r===r)?.order;
+            if(i>=tried && !checkedExtra){
+              checkedExtra=true;
+              const candidate={move:{pieces:ids,path:r.path}};
+              if(fits(candidate,r.hex)) order=candidate;
+            }
+            if(order){
+              const first=choices[0];
+              choices[0]={r,rating:first.rating,order};
+              choices[1]=first;
+            }
+          }
+        }
+        for(const {r,rating,order} of choices){
           const desc=name(p.id)+' '+h+' → '+r.hex+' '+r.cp+' CP'+(r.dp?' +'+r.dp+' DP':'')+
             (r.fuel?' '+r.fuel+' fuel':'')+(r.ends_in_zoc?' ZOC':'')+(r.may_be_interrupted?' interruptible':'');
           const advance=!hold && (purpose==='move' || rail) && rating>0 && (rearm || contact(h)>1 || leaving[p.id]);
           if(reliefPlans && advance && rearm && !r.may_be_interrupted && relief.includes(r.hex)) reliefPlans.add(order);
           add(purpose+'-'+asked+'-'+r.hex,desc,order,alone ? 5 : advance ? 4+rating/100 : -2);
-          if(++shown===(march?2:3)) break;
         }
-        return shown;
+        return choices.length;
       }
       if(react || withdraw) pass(react?'Decline reaction':'Keep positions');
     }

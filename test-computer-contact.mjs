@@ -131,3 +131,78 @@ test('Reinforcement protects the whole issue, cost ceiling and legal alternative
     assert.equal(recommend(mode),normal)
   }
 })
+
+// Preserve the ordinary shortlist when the watered route fails the native
+// stacking check. Each move applied to a disposable game costs one check.
+function search({water=10,busy=false,four=false,blocked=true,paired=false}={}){
+  const pieces={}, units={}, paths={}, checks=[]
+  const piece=(id,hex,toe=5,side='cw')=>{
+    pieces[id]={id,side,kind:'combat',toe,location:{hex}}
+    if(side==='cw')units[id]={ammo:5}
+  }
+  piece('m','D3903')
+  piece('a','C3427')
+  piece('e','C3821',5,'axis')
+  piece('other','C3426',5,'axis')
+  const route=hex=>({hex,path:[hex],cp:15,dp:0,fuel:21})
+  if(busy){
+    piece('x','C3925',8)
+    piece('y','C3926',8)
+    paths.x=['C3920','C3921','C3922','C3923'].map(route)
+    paths.y=[route('C3922')]
+  }
+  paths.m=(four?['C3922','C3921','C3822','C3721','C3427']:['C3922','C3427']).map(route)
+  if(paired){
+    piece('n','D3904')
+    paths.n=paths.m=['C3922','C3921','C3427'].map(route)
+  }
+  const v={to_act:'cw',combined:true,scenario:'campaign-game',weather:'normal',
+    clock:{phase:'movement-combat',segment:'movement',game_turn:31,stage:1},moved:[],pieces,
+    field:{units,markers:[{hex:'C3427',water,dump:water}]}}
+  const ok='{"ok":[]}', illegal='{"illegal":{"case":"9.14"}}'
+  const model={
+    reachable:(_,ids)=>JSON.stringify({ok:paths[JSON.parse(ids)[0]]||[]}),
+    fork:()=>model,free(){},preview:()=>ok,
+    apply(_,raw){
+      const {move}=JSON.parse(raw)
+      if(!move)return ok
+      const id=move.pieces[0],hex=move.path.at(-1)
+      checks.push(id+'-'+hex)
+      if(id==='x'||id==='y'||(hex==='C3427'?blocked:four&&hex!=='C3721'))return illegal
+      return ok
+    }
+  }
+  const moves=LandOrders.candidates(model,v).flatMap(x=>x.order.move?.path.at(-1)||[])
+  return {moves,checks}
+}
+
+test('A refused reinforcement cannot spend the final ordinary movement check',()=>{
+  const base=search({busy:true,water:9})
+  assert.deepEqual(base.moves,['C3922'])
+  assert.equal(base.checks.length,6)
+  const blocked=search({busy:true})
+  assert.deepEqual(blocked.moves,base.moves)
+  assert.deepEqual(blocked.checks,[...base.checks,'m-C3427'])
+  const open=search({busy:true,blocked:false})
+  assert.deepEqual(open.moves,['C3427','C3922'])
+  assert.deepEqual(open.checks,blocked.checks)
+})
+
+test('A fifth-ranked reinforcement cannot push a valid fourth route out of the search',()=>{
+  const base=search({four:true,water:9})
+  assert.deepEqual(base.moves,['C3721'])
+  assert.equal(base.checks.length,4)
+  const blocked=search({four:true})
+  assert.deepEqual(blocked.moves,base.moves)
+  assert.deepEqual(blocked.checks.slice(0,4),base.checks)
+  assert.ok(blocked.checks.length<=5)
+})
+
+test('Two eligible formations share one extra check and never retest a blocked march',()=>{
+  assert.deepEqual(search().checks,['m-C3922','m-C3427'])
+  const base=search({paired:true,water:9}), blocked=search({paired:true})
+  assert.equal(base.checks.length,4)
+  assert.deepEqual(blocked.moves,base.moves)
+  assert.deepEqual(blocked.checks.filter(id=>!id.endsWith('C3427')),base.checks)
+  assert.equal(blocked.checks.length,5)
+})
