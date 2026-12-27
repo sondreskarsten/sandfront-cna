@@ -8,7 +8,7 @@ import '../land-runtime.mjs'
 const rules = process.env.SANDFRONT_RULES
 assert.ok(rules, 'Set SANDFRONT_RULES to the local sandfront-rules checkout')
 const git = (...args) => execFileSync('git', ['-C',rules,...args], {encoding:'utf8'}).trim()
-assert.equal(git('rev-parse','HEAD'), '55b3aee28af5a06aa90682e9f28a034c3d5df2e4')
+assert.equal(git('rev-parse','HEAD'), 'c62ff7e52f1923270bcadf5a9d7b40dfd5faf295')
 assert.equal(git('status','--porcelain','--','R','data','NAMESPACE','data-raw/json'), '', 'Use a clean oracle')
 
 const loader = fileURLToPath(new URL('../audit/2026-12-26-functions/load.R', import.meta.url))

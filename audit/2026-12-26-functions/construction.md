@@ -1,6 +1,6 @@
 # Construction across organisation and support windows
 
-Run `node --test tests/rules-parity-construction.mjs` with `SANDFRONT_RULES` pointing at the clean [R reference](https://github.com/sondreskarsten/sandfront-rules/tree/55b3aee28af5a06aa90682e9f28a034c3d5df2e4). Set `RSCRIPT` if needed. The R test uses the full printed map and strict phases. The native comparison uses combined GT1 Graziani.
+Run `node --test tests/rules-parity-construction.mjs` with `SANDFRONT_RULES` pointing at the clean [R reference](https://github.com/sondreskarsten/sandfront-rules/tree/c62ff7e52f1923270bcadf5a9d7b40dfd5faf295). Set `RSCRIPT` if needed. The R test uses the full printed map and strict phases. The native comparison uses combined GT1 Graziani.
 
 ## When construction counts
 
