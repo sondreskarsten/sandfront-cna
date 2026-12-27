@@ -1,7 +1,10 @@
 //! Units that come back after their elimination: engineers (23.12), units of
 //! one or two TOE points (addendum to 19.62), headquarters whose units are
 //! still there (19.63), and the infantry of the Sabratha Division in Rommel's
-//! arrival (61.41).
+//! arrival (61.41). The road and railroad construction units take no
+//! replacement points: they return by themselves as reinforcements, six
+//! Operations Stages after the one they were eliminated in (key f of chart
+//! 20.3).
 
 use crate::clock::Phase;
 use crate::data::Data;
@@ -11,12 +14,27 @@ use crate::state::GameState;
 use anyhow::{Result, ensure};
 use cna_data::map::HexId;
 use cna_data::oa::{Unit, UnitId};
+use cna_data::scenario::Side;
 use cna_data::time::GameTime;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The regiments that lost their three battalions before Rommel's arrival.
 const SABRATHA: [&str; 2] = ["unit:it:85th-infantry-regt-hq", "unit:it:86th-infantry-regt-hq"];
+
+/// OpStages counted from the first of the game.
+fn stage_number(t: GameTime) -> u32 {
+    (u32::from(t.game_turn) - 1) * 3 + u32::from(t.opstage)
+}
+
+/// The South African road construction battalion and the two New Zealand
+/// railroad construction units (key f of chart 20.3): the Commonwealth
+/// counters of the Construction (Road/RR) row, ID code uu.
+pub(crate) fn is_construction(p: &Piece) -> bool {
+    p.kind == PieceKind::Combat
+        && p.nation == Some(cna_data::oa::Nation::Cw)
+        && p.id_code.as_deref() == Some("uu")
+}
 
 /// What a lost unit may come back as.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -62,6 +80,69 @@ impl GameState {
         Some(p)
     }
 
+    /// Between OpStages: a construction unit found eliminated was lost in
+    /// the OpStage that just ended. The clock already shows the new one.
+    pub(crate) fn note_construction_lost(&mut self) {
+        let now = stage_number(GameTime::new(self.clock.game_turn, self.clock.stage));
+        let before = now.saturating_sub(1).max(1);
+        let lost = GameTime::new(((before - 1) / 3 + 1) as u8, ((before - 1) % 3 + 1) as u8);
+        for p in self.pieces.values() {
+            if is_construction(p) && p.location == Location::Eliminated {
+                self.construction_lost.entry(p.id.clone()).or_insert(lost);
+            }
+        }
+    }
+
+    /// Phase D: a construction unit returns to play as a reinforcement,
+    /// where the Commonwealth's land, in the sixth OpStage after the one
+    /// it was eliminated in, at the strength of its sheet and for no
+    /// replacement points (key f of chart 20.3). True when one did.
+    pub(crate) fn construction_returns(
+        &mut self,
+        data: &Data,
+        now: GameTime,
+        at: &Location,
+        events: &mut Vec<crate::event::Event>,
+    ) -> bool {
+        let due: Vec<PieceId> = self
+            .construction_lost
+            .iter()
+            .filter(|(id, lost)| {
+                stage_number(now) >= stage_number(**lost) + 6
+                    && self.pieces.get(*id).is_some_and(|p| p.location == Location::Eliminated)
+            })
+            .map(|(id, _)| id.clone())
+            .collect();
+        let mut back = Vec::new();
+        for id in due {
+            self.construction_lost.remove(&id);
+            let Some(unit) = id.unit() else { continue };
+            let Some(mut p) = setup::reinforcement(Side::Cw, &unit, &data.oa, &data.chars, now, at.clone())
+                .ok()
+                .and_then(|pieces| pieces.into_iter().find(|p| p.id == id))
+            else {
+                continue;
+            };
+            let old = &self.pieces[&id];
+            p.morale = old.morale;
+            p.id_code = old.id_code.clone();
+            p.landed = true;
+            self.theatre.upgrades.remove(&id);
+            self.theatre.motor_cpa.remove(&id);
+            self.pieces.insert(id.clone(), p);
+            back.push(id);
+        }
+        // One that is in play again by another way waits no longer.
+        self.construction_lost
+            .retain(|id, _| self.pieces.get(id).is_some_and(|p| p.location == Location::Eliminated));
+        if back.is_empty() {
+            return false;
+        }
+        self.attach_where_stacked(Some(&back));
+        events.push(crate::event::Event::Arrived { pieces: back, at: at.clone() });
+        true
+    }
+
     /// The units that may be rebuilt now, in the hex of trained replacement
     /// points.
     pub fn rebuild_options(&self, data: &Data) -> BTreeMap<PieceId, Rebuild> {
@@ -78,7 +159,7 @@ impl GameState {
             *n = self.stacked(data, h);
         }
         let option = |p: &Piece| -> Option<Rebuild> {
-            if p.location != Location::Eliminated || p.guard.is_some() {
+            if p.location != Location::Eliminated || p.guard.is_some() || is_construction(p) {
                 return None;
             }
             let unit = p.id.unit()?;
@@ -186,6 +267,63 @@ mod tests {
 
     fn row<'d>(data: &'d Data, p: &Piece) -> &'d str {
         p.nation.zip(p.id_code.as_deref()).and_then(|(n, code)| data.chars.row(n, code)).map_or("", |r| r.unit_type.as_str())
+    }
+
+    #[test]
+    fn an_eliminated_construction_unit_returns_in_the_sixth_stage_after_20_3_key_f() {
+        // Scan n101, key f of chart 20.3: the South African road
+        // construction battalion and the two New Zealand railroad
+        // construction units take no replacement points; an eliminated
+        // one returns as a reinforcement during the sixth Operations
+        // Stage after the one it was eliminated in.
+        let (data, mut state) = organising("campaign-game");
+        let cairo = data.map.place("cairo").unwrap().hex.clone();
+        let at = Location::Hex(cairo.clone());
+        state.clock.game_turn = 60;
+        state.clock.stage = 1;
+        let ids: Vec<PieceId> = ["unit:cw:1-sarc", "unit:cw:10-nz-rr", "unit:cw:13-nz-rr"]
+            .iter()
+            .map(|s| PieceId::from(UnitId::parse(s).unwrap()))
+            .collect();
+        for id in &ids {
+            let unit = id.unit().unwrap();
+            let p = setup::reinforcement(Side::Cw, &unit, &data.oa, &data.chars, GameTime::new(60, 1), Location::Hex(tobruk(&data)))
+                .unwrap()
+                .into_iter()
+                .find(|p| &p.id == id)
+                .unwrap();
+            assert!(is_construction(&p), "{id}");
+            state.pieces.insert(id.clone(), p);
+        }
+        let full = state.pieces[&ids[0]].toe;
+        // Only these three are construction units.
+        assert_eq!(state.pieces.values().filter(|p| is_construction(p)).count(), 3);
+        // Eliminated in 60/1.
+        let p = state.pieces.get_mut(&ids[0]).unwrap();
+        p.location = Location::Eliminated;
+        p.toe = 0;
+        p.weapons.clear();
+        // No replacement points bring it back.
+        assert!(!state.rebuild_options(&data).contains_key(&ids[0]));
+        state.clock.stage = 2;
+        state.note_construction_lost();
+        assert_eq!(state.construction_lost.get(&ids[0]), Some(&GameTime::new(60, 1)));
+        // The record stands at later stage starts.
+        state.clock.stage = 3;
+        state.note_construction_lost();
+        assert_eq!(state.construction_lost.get(&ids[0]), Some(&GameTime::new(60, 1)));
+        // Five stages after: not yet.
+        let mut events = Vec::new();
+        assert!(!state.construction_returns(&data, GameTime::new(61, 3), &at, &mut events));
+        assert_eq!(state.pieces[&ids[0]].location, Location::Eliminated);
+        // The sixth stage after 60/1 is 62/1.
+        assert!(state.construction_returns(&data, GameTime::new(62, 1), &at, &mut events));
+        let back = &state.pieces[&ids[0]];
+        assert_eq!((back.hex(), back.toe), (Some(&cairo), full));
+        assert!(state.construction_lost.is_empty());
+        assert!(matches!(events.as_slice(), [crate::event::Event::Arrived { pieces, .. }] if pieces == &ids[..1]));
+        // The others never left.
+        assert_eq!(state.pieces[&ids[1]].hex(), Some(&tobruk(&data)));
     }
 
     #[test]

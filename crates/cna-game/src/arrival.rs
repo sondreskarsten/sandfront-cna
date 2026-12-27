@@ -117,6 +117,9 @@ impl GameState {
             if self.workshops_return(data, side, now, &at, events) {
                 any = true;
             }
+            if side == Side::Cw && self.construction_returns(data, now, &at, events) {
+                any = true;
+            }
             for row in data.schedule.arrivals(side, now) {
                 // A return brings back the transport that left on the
                 // withdrawals it names (R-157), with its first unit.
