@@ -358,10 +358,33 @@
     function movement(purpose,excess=null) {
       const react=purpose==='react', withdraw=purpose==='retreat-before-assault', rail=purpose==='rail';
       const moved=new Set(v.moved), continuing=new Set(v.continuing);
-      const children=new Set(mine.map(p=>p.attached_to).filter(Boolean));
+      // A retreat can leave a linked unit in another hex (19.41, F113 A).
+      // Only the local chain moves together and contributes to its strength.
+      const parent=p=>at(p) && p.attached_to && at(v.pieces[p.attached_to])===at(p) ? v.pieces[p.attached_to] : null;
+      const children=new Set(mine.filter(parent).map(p=>p.attached_to));
+      const pinned=new Set(), affected=new Set(), siblings=new Set();
+      if(withdraw) for(const id of v.combat?.pinned||[]){
+        let p=v.pieces[id];
+        if(p?.side!==side) continue;
+        if(parent(p)) siblings.add(p.attached_to);
+        pinned.add(id);
+        while(parent(p)){
+          p=parent(p);
+          pinned.add(p.id);
+        }
+        affected.add(p.id);
+      }
+      function lead(p){
+        while(parent(p)) p=parent(p);
+        return p;
+      }
+      function selectable(p){
+        if(withdraw && (pinned.has(p.id) || v.combat?.retreated?.includes(p.id))) return false;
+        return react || !parent(p) || withdraw && affected.has(lead(p).id);
+      }
       const leaving=v.withdrawals_due||{};
       const march=purpose==='move' && !excess;
-      if(march && (v.cycle || mine.filter(p=>moved.has(p.id)&&!p.attached_to).length>=5)) return;
+      if(march && (v.cycle || mine.filter(p=>moved.has(p.id)&&!parent(p)).length>=5)) return;
       // A defended city is not an invitation to march away from the front.
       // In The Last Chance the Commonwealth counterattacks across the seam.
       const alamein=march && v.scenario.endsWith('the-last-chance');
@@ -374,8 +397,7 @@
       const depots=(v.field?.markers||[]).filter(m=>m.dump && m.water && m.stores);
       if(march) for(const q of mine){
         if(q.kind!=='combat' || !q.toe) continue;
-        let p=q;
-        while(p.attached_to && v.pieces[p.attached_to]) p=v.pieces[p.attached_to];
+        const p=lead(q);
         if(!counted.has(p.id) && q.unit_type!=='Infantry guard'){
           counted.add(p.id);
           defenders.set(at(p),(defenders.get(at(p))||0)+1);
@@ -392,7 +414,7 @@
         return fronts.get(h);
       }
       const pool=react ? pending.reaction.eligible.map(id=>v.pieces[id]).filter(Boolean) : mine;
-      const available=pool.filter(p=>at(p) && !(leaving[p.id] && rear.includes(at(p)) && !excess) && (react || !p.attached_to) && (!p.garrison_of || excess) && p.status!=='in-training'
+      const available=pool.filter(p=>at(p) && !(leaving[p.id] && rear.includes(at(p)) && !excess) && selectable(p) && (!p.garrison_of || excess) && p.status!=='in-training'
         && (p.kind!=='hq' || children.has(p.id)) && !(rail && v.working?.includes(p.id))
         && (purpose!=='move' || (excess ? at(p)===excess : !moved.has(p.id) && (!v.cycle || continuing.has(p.id)))))
         .map(p=>{
@@ -402,7 +424,9 @@
             const mobility=p.kind==='hq'?0:parseInt(p.cpa)||0;
             const cost=(leaving[p.id]?-100:0)+(d===1 && !withdraw ? 8 : 0)+d+scored(h)*0.65+
               (goals.includes(h) && !withdraw?10:0)+(mobility>35?3:0)-(p.kind==='hq'?2:0);
-            return {p,h,cost,due};
+            // Only one suggestion group per hex. Let an unpinned sibling
+            // compete before other formations in that same stack.
+            return {p,h,cost,due,sibling:!!parent(p) && siblings.has(p.attached_to)};
           }
           const troops=strength.get(p.id)||0;
           // A silent front can still be in contact. Rotate an empty
@@ -416,7 +440,8 @@
           const size=Math.min(5,Math.sqrt(troops));
           const cost=(due?-100:rearm?-12:0)+d+Math.min(15,scored(h))*0.55+short*8-size;
           return {p,h,cost,due,hold,short,rearm};
-        }).sort((a,b)=>Number(!!a.hold)-Number(!!b.hold) || a.cost-b.cost);
+        }).sort((a,b)=>Number(!!a.hold)-Number(!!b.hold) ||
+          Number(!!b.sibling)-Number(!!a.sibling) || a.cost-b.cost);
       // Rotate the tail of a stalled column. The same immobile front units
       // must not consume the entire reachability budget on every stage.
       if(march && available.length>7 && !available.slice(4).some(x=>x.due)){
@@ -452,7 +477,7 @@
           yield q;
         }
       }
-      for(const {p,h,due,hold,short,rearm} of probes()){
+      for(const {p,h,due,hold,short,rearm,sibling} of probes()){
         if((origins.has(h)&&!excess) || (withdraw && contact(h)>2)) continue;
         origins.add(h);
         if(offered>=2 || (march && checks>=6)) break;
@@ -463,7 +488,7 @@
         // A load over the two points of 8.75 leaves the hex to a smaller one.
         if(rail && !options.length){origins.delete(h);continue}
         asked++;
-        if(!options.length && march) {origins.delete(h);continue}
+        if(!options.length && (march || withdraw)) {origins.delete(h);continue}
         const ranked=[], alone=react && p.kind==='ground-support' && !mine.some(x=>x.kind==='combat' && at(x)===h);
         // An exhausted formation away from contact can approach a depot.
         // Require visible stocks for the next issue.
@@ -496,7 +521,17 @@
             r.dp*3-r.cp/10-Math.min(2,(r.fuel||0)/100)-(r.may_be_interrupted?1:0);
           ranked.push({r,rating});
         }
-        ranked.sort((a,b)=>b.rating-a.rating);
+        // A sibling can step clear of the pin. Prefer a safe single hex
+        // to a march that adds disruption just to maximise distance.
+        const simple=r=>r.path.length===1 && !r.ends_in_zoc && !r.dp;
+        ranked.sort((a,b)=>{
+          if(sibling){
+            if(simple(a.r)!==simple(b.r)) return simple(a.r)?-1:1;
+            if(simple(a.r) && a.r.cp!==b.r.cp) return a.r.cp-b.r.cp;
+            if(a.r.dp!==b.r.dp) return a.r.dp-b.r.dp;
+          }
+          return b.rating-a.rating;
+        });
         if(march && !due && (hold || rearm && !relief.length || !(ranked[0]?.rating>0))){
           origins.delete(h);
           if(!reserve && ranked.length && !alternative) alternative={p,h,ids,ranked,asked};
