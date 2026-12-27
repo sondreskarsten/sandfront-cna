@@ -164,10 +164,12 @@ test('3:04:12–3:04:48 | three working stages, interruption, heat and demolitio
       if(++c.stage>3){c.stage=1;c.turn++}
       c.view.workers_rested=rest?['eng']:[]
       air.completeWorks(c,c.view,[])
-      if(left){
-        assert.equal(c.air.axis.construction[0].left,left)
-        assert.equal(c.air.axis.bases[h],undefined)
-      }
+      assert.equal(c.air.axis.construction[0].left,left)
+      assert.equal(c.air.axis.bases[h],undefined)
+      // §24.11 separates recording a completed stage from opening the field.
+      assert.ok(air.validate(structuredClone(c.air)))
+      air.completeWorks(c,c.view,[],true)
+      if(left)assert.equal(c.air.axis.bases[h],undefined)
     }
     assert.deepEqual(air.builders(c),[])
     assert.equal(c.air.axis.bases[h].capacity,6)
