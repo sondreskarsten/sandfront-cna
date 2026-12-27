@@ -533,6 +533,69 @@ impl<'a> Run<'a> {
         }
     }
 
+    // Rank proposed water loads, never change what can be sent. Estimate the
+    // next issue with today's weather, stack order and accessible stock. No
+    // speculative draws, enemy information, future losses or dice rolls.
+    fn water_relief(&self, h: &str, pieces: &[&Piece], delivery: f64) -> (f64, f64) {
+        let s = self.me();
+        if !pieces.iter().any(|p| p.kind == "combat" && s.units.get(&p.id).is_some_and(|u| u.thirsty())) {
+            return (0., 0.);
+        }
+        let held = self.balance(&self.office(h), Kind::Water);
+        if !held.is_finite() {
+            return (0., 0.);
+        }
+        let stack: Vec<_> = pieces.iter().copied().filter(|p| !p.is_guard() && !self.carried(p)).collect();
+        let daily = self.v.daily();
+        let infantry = stack.iter().filter(|p| p.face.infantry).count() as f64;
+        let stock = self.stocked(h, Kind::Ammo) + self.first_line_ammo(h).iter().map(|&i| s.trucks[i].cargo.ammo).sum::<f64>();
+        let estimate = |mut water: f64| {
+            // As in hydrate(), pay the foot component first, then entire
+            // engine bills in order. HQs and wet units also consume water.
+            let mut paid = infantry.min((water / daily).floor());
+            water -= paid * daily;
+            let (mut ammo, mut fuel) = (stock, self.stocked(h, Kind::Fuel));
+            let (mut units, mut points) = (0., 0.);
+            for &p in &stack {
+                let mut need = self.water_need(p);
+                if p.face.infantry {
+                    if paid == 0. {
+                        continue;
+                    }
+                    paid -= 1.;
+                    need -= 1.;
+                }
+                if water < need * daily {
+                    continue;
+                }
+                water -= need * daily;
+                let Some(u) = s.units.get(&p.id) else { continue };
+                if !u.thirsty() || p.kind != "combat" || p.toe < 1. || p.face.shot <= 0.
+                    || s.trucks.iter().any(|t| t.guns.is(&p.id) && t.hex == h) {
+                    continue;
+                }
+                // Cover a fresh movement block and one close-assault point.
+                // Only the owner's truck fuel is private. Budget shared loads
+                // once and use personally funded extra points to break ties.
+                let only = std::slice::from_ref(&p.id);
+                let private = self.available(h, Kind::Fuel, only) - self.stocked(h, Kind::Fuel);
+                let petrol = (p.face.fuel_rate - private).max(0.);
+                let rounds = (p.face.shot - u.ammo).max(0.);
+                if fuel < petrol || ammo < rounds {
+                    continue;
+                }
+                fuel -= petrol;
+                ammo -= rounds;
+                units += 1.;
+                points += p.toe.min((u.ammo / p.face.shot).floor().max(1.));
+            }
+            (units, points)
+        };
+        let before = estimate(held);
+        let after = estimate(held + delivery);
+        (after.0 - before.0, (after.1 - before.1).max(0.))
+    }
+
     fn convoy_jobs(&self, list: &mut List) {
         let s = self.me();
         let groups = self.stacks();
@@ -612,8 +675,19 @@ impl<'a> Run<'a> {
             let to = job.to.clone();
             let own = t.cargo.water.min(job.water);
             let aboard = if own > 0. { format!(" ({} on board)", num(own)) } else { String::new() };
+            // Apply the relief tier only after retaining the original manual
+            // offers. It sits above routine work (<9) and below auto-convoy (20).
+            let (units, points) = if k == Kind::Water { self.water_relief(&to, at(&to), job.n) } else { (0., 0.) };
+            let (priority, relief) = if units > 0. {
+                let ease = 1. / (1. + job.cp + job.leg.bp / 1000.);
+                let score = 10. + units.min(99.) / 10. + points.min(999.) / 10000. + ease / 11000.;
+                (score, format!(" · estimated relief for {} dry combat unit{} · {} breakdown points",
+                    num(units), plural(units), num(job.leg.bp)))
+            } else {
+                (priority, String::new())
+            };
             list.push(Offer::new(format!("run-{}-{to}-{k}", t.id), format!("{} → {to} · {} {k}", job.from, num(job.n)),
-                format!("{} {} trucks · {} CP · {} fuel · {} water{aboard}", num(job.count), t.class, num(job.cp), num(job.cost), num(job.water)),
+                format!("{} {} trucks · {} CP · {} fuel · {} water{aboard}{relief}", num(job.count), t.class, num(job.cp), num(job.cost), num(job.water)),
                 &to, priority, "Truck deliveries", move |r| r.dispatch(&id, &job).map(drop)));
         }
     }
@@ -1181,14 +1255,17 @@ impl<'a> Run<'a> {
             };
             list.push(Offer::new(id, title, detail, "", 20., "Quartermaster", move |r| {
                 let mut requested = HashSet::new();
-                let loud = std::mem::replace(&mut r.quiet, true);
+                let quiet = r.quiet;
                 while requested.len() < 128 {
                     let next = r.commands(false).into_iter().find(|x| x.priority > 0. && !requested.contains(&x.id));
                     let Some(next) = next else { break };
                     requested.insert(next.id);
-                    (next.run)(r)?;
+                    // Dispatch reports what arrived and any losses en route.
+                    r.quiet = quiet || next.section != "Truck deliveries";
+                    let result = (next.run)(r);
+                    r.quiet = quiet;
+                    result?;
                 }
-                r.quiet = loud;
                 r.emit(format!("{title} · {} orders completed.", requested.len()));
                 Ok(())
             }));

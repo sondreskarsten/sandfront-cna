@@ -7,11 +7,13 @@
   import { clockLine, sideName } from "./clock";
   import { label } from "./counters";
   import { placeName } from "./map";
+  import { campaignScore } from "./campaignScore";
   import type { PieceId, View } from "./types";
 
   let { view, title, onclose }: { view: View; title: string; onclose: () => void } = $props();
 
   const report = $derived(view.over!);
+  const tally = $derived(campaignScore(report));
   let dialog: HTMLDialogElement;
   onMount(() => dialog.showModal());
   const outcome = $derived(
@@ -19,7 +21,7 @@
       : report.axis && report.cw ? "Both sides reached a victory level"
       : report.axis ? "Axis " + report.axis + " victory"
       : report.cw ? "Commonwealth " + report.cw + " victory"
-      : "Neither side reached a victory level"
+      : tally && !tally.difference ? "Draw" : "Neither side reached a victory level"
   );
   const name = (id: PieceId) => (view.pieces[id] ? label(view.pieces[id]).long : id);
   const level = (l: string | null) => (l ? l[0].toUpperCase() + l.slice(1) : "No level");
@@ -49,7 +51,31 @@
       <p class="automatic" data-testid="automatic">{report.automatic}</p>
     {/if}
     {#if report.points}
-      <p class="clock" data-testid="points">Axis {report.points.axis} points · Commonwealth {report.points.cw} points</p>
+      {#if tally}
+        <section class="scores" data-testid="points" aria-label="Campaign points">
+          {#each tally.scores as r (r.side)}
+            <div class="score" data-side={r.side}>
+              <div class="subtotal"><strong>{sideName(r.side)}</strong><strong>{r.total} points</strong></div>
+              <div class="track" aria-hidden="true">
+                <i style:width={100*r.unused/tally.scale+"%"}></i>
+                <i class="places" style:width={100*r.territory/tally.scale+"%"}></i>
+                {#if r.other > 0}<i class="adjust" style:width={100*r.other/tally.scale+"%"}></i>{/if}
+              </div>
+              <div class="items">
+                <span>{r.unused} unused replacements</span>
+                <span class="places">{r.territory} from objectives</span>
+                {#if r.other}<span class="adjust">{r.other > 0 ? "+" : ""}{r.other} withdrawals</span>{/if}
+              </div>
+            </div>
+          {/each}
+          <p>Each unused replacement point scores one point. Aircraft, trucks and Commonwealth infantry are exempt.</p>
+          {#if tally.scores.some(r => r.unready)}
+            <p>Held objectives with no supplied garrison score zero. The table lists the units that lacked supplies.</p>
+          {/if}
+        </section>
+      {:else}
+        <p class="clock" data-testid="points">Axis {report.points.axis} points · Commonwealth {report.points.cw} points</p>
+      {/if}
       <table data-testid="scored">
         <thead>
           <tr><th>Objective</th><th>Held by</th><th>Points</th><th>Out of supply</th></tr>
@@ -144,6 +170,18 @@
   .dismiss:hover { background:#ffffff15; }
   .dialog { padding:18px 22px; overflow-wrap:anywhere; }
   .clock { margin:0 0 .7rem; font-weight:600; }
+  .scores { border-block:1px solid #c4b79d; margin:0 0 16px; padding:12px 0; font-variant-numeric:tabular-nums; }
+  .score { --team:#a24421; margin-bottom:12px; }
+  .score[data-side="cw"] { --team:#24567b; }
+  .subtotal,.items { display:flex; gap:4px 14px; flex-wrap:wrap; }
+  .subtotal { justify-content:space-between; align-items:baseline; color:var(--team); font-size:17px; }
+  .track { display:flex; height:10px; border-radius:2px; overflow:hidden; background:#dfd7c6; margin:4px 0; }
+  .track i,.items span::before { background:var(--team); }
+  .track .places,.items .places::before { background:#956813; }
+  .track .adjust,.items .adjust::before { background:#21705e; }
+  .items { font-size:14px; }
+  .items span::before { display:inline-block; width:9px; height:9px; content:""; margin-right:5px; border-radius:1px; }
+  .scores p { color:#4d493c; margin:.3rem 0 0; font-size:14px; }
   @media(max-width:560px) {
     header,.dialog { padding:12px; }
     h2 { font-size:23px; }

@@ -2,7 +2,7 @@
 // phases (rules/20-sequence-of-play.md), not SPI text.
 import type { Phase, Segment, Side, View, Weather } from "./types";
 
-export const PHASE_NAMES: Record<Phase, string> = {
+const PHASE_NAMES: Record<Phase, string> = {
   "initiative-declaration": "A · initiative",
   weather: "B · weather",
   organisation: "C · organisation",
@@ -15,6 +15,31 @@ export const PHASE_NAMES: Record<Phase, string> = {
   repair: "K · repair",
   patrol: "L · patrol",
 };
+
+// §48.0 inserts land support air at F before the two player halves.
+// The underlying clock and native order refusals use the §5.2 letters.
+const AFTER_AIR: Record<string, string> = { F: "G", G: "H", H: "J", J: "K", K: "L", L: "M" };
+
+export function phaseLetter(phase: Phase, combined = false): string {
+  const letter = PHASE_NAMES[phase].charAt(0);
+  return combined ? AFTER_AIR[letter] ?? letter : letter;
+}
+
+export function phaseName(phase: Phase, combined = false): string {
+  return phaseLetter(phase, combined) + PHASE_NAMES[phase].slice(1);
+}
+
+export function phaseReason(reason: string, combined = false): string {
+  if (!combined) return reason;
+  return reason.replace(/\b([Pp]hase )([FGHJKL])\b/g, (_, word, letter) => word + AFTER_AIR[letter]);
+}
+
+export function windowTitle(phase: string, title: string): string {
+  const letter = (phase === "air" || phase === "scramble") ? "F"
+    : ["convoy", "coastal", "drafts"].includes(phase) ? phaseLetter("truck-convoy", true)
+    : phase === "truck-repair" ? phaseLetter("repair", true) : null;
+  return letter ? `${letter} · ${title}` : title;
+}
 
 export const SEGMENT_NAMES: Record<Segment, string> = {
   movement: "movement",
@@ -41,7 +66,10 @@ export function weatherName(w: Weather): string {
 /** "Game-Turn 1 · set-up" or "Game-Turn 1 · OpStage 2 · G · movement and combat · Player A · movement". */
 export function clockLine(view: View): string {
   const c = view.clock;
-  if(view.support) return `Game-Turn ${view.support.turn} · Stage ${view.support.stage} · ${view.support.title}`;
+  if (view.support) {
+    const { turn, stage, phase, title } = view.support;
+    return `Game-Turn ${turn} · Stage ${stage} · ${windowTitle(phase, title)}`;
+  }
   if (view.over && !view.over.automatic && c.phase === 'initiative-declaration') {
     return `End of Game-Turn ${c.stage === 1 ? c.game_turn - 1 : c.game_turn} · OpStage ${c.stage === 1 ? 3 : c.stage - 1}`;
   }
@@ -50,7 +78,7 @@ export function clockLine(view: View): string {
     parts.push("set-up");
     return parts.join(" · ");
   }
-  parts.push(`OpStage ${c.stage}`, PHASE_NAMES[c.phase]);
+  parts.push(`OpStage ${c.stage}`, phaseName(c.phase, view.combined));
   if (c.half) parts.push(`Player ${c.half}`);
   if (c.segment) parts.push(SEGMENT_NAMES[c.segment]);
   return parts.join(" · ");

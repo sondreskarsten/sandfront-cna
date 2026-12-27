@@ -63,7 +63,10 @@ Run `node tests/video-supply.mjs`. These are isolated native support-module repl
 
 | Cue | Source interpretation and tested effect |
 | --- | --- |
-| 1:37:27–1:41:25 | The example books Axis pool points on turn 5 for turn 7, allocates shipping in turn 6 and intercepts that shipping in turn 7. §20.63 and §56 support those lead times. For the Commonwealth, September 1979 erratum §20.72 resolves the conflict with §20.21 in favor of **one month, four turns**, using the planning month's table. A first-of-month gate and the exact phase ordering are separate questions. |
+| 1:37:27–1:37:41 | The five Cairo and two Alexandria hexes all provide unlimited basic supplies. Outside the source at E1729 the isolated battalion starts with zero stores. Two medium trucks from E1730 deliver 24 at 5.5 CP each, including 1.5 for driving. Onboard fuel falls from 12 to 10. |
+| 1:38:05, 1:41:08, 3:33:50 | September 1979 erratum §20.72 and ruling F128 A give the Commonwealth **four turns**. On GT5, five dice set to two produce 15 infantry and 2 light, 12 medium and no heavy trucks. Order two armoured recce points and route three medium trucks to Alexandria. Nothing arrives at GT8/3. GT9 brings 11, 10 and 10 points over its stages. The Axis order on GT5 uses GT6 shipping for GT7 arrival. |
+| 1:41:08 | The production module assigns the CW points to stages automatically. F156 A allows the owner to choose types within the even totals. A manual split is unverified. F129 A places combined planning in the arrival phase. The campaign opening queues production before convoy orders. |
+| 3:10:21–3:11:47 | The Italian pool opens by item. Light AA starts GT2 and infantry GT5. German infantry first books at GT38. Twelve points cost 360 tons and are due GT40. Commonwealth heavy AA allows one during GT11–14 and another at GT15. The lowest GT11 dice give zero infantry and ten medium trucks. |
 | 1:41:59, 1:57:59 | §56.24 charges space for planned pool replacements. Listed reinforcements and scheduled replacements are exempt. The unqualified instruction to count every arrival would overcharge the convoy. |
 | 1:44:08–1:56:16 | Level B in September 1940. The chosen die of 2 gives 7,000 + 1,500 × 2 = **10,000 tons**. Applying the same die to both the opening plan and the following plan isolates the difference between this week's sailing and next week's sealed plan. |
 | 1:56:23–1:58:37 | Six printed lanes, only 2, 3 and 6 available to the opening force. Submit a forward shipment and a rear shipment. In the first arrival, check Tobruk capacity used against four tons per ammunition point, one eighth per fuel point and one ton per stores point. The ledger keeps twenty-fourths of a ton. The dispatch choices are controlled inputs. |
@@ -105,6 +108,12 @@ Run `node tests/video-supply.mjs`. Controlled infantry positions exercise the na
 | 2:30:40–2:31:20 | Build out from Tobruk to C4707 then C4607. Nine stores are insufficient, ten buy each hex. A controlled cut at C4707 disables C4607 until C4707 is rebuilt. The engineer's location is set for each stage. The cut uses the support operation directly, without resolving a raid or sortie. |
 | 2:31:03–2:31:20 | Commonwealth rail water at D3714 is lost after a raid cut at D3133. The line remains open to traffic under the §27.52 addendum. A ten-store repair restores water. |
 | 2:31:36–2:31:53, 3:00:17 | Dry vehicles cannot move, dry infantry remain mobile. Both lose offensive assault and halve defense. Infantry lose one TOE on dry stages 2 and 3. In heat, one infantry battalion and four vehicle points require (1 + 4) × 2 = 10 water. Early issue restores readiness and prevents a second issue that stage. |
+
+## 1:03:06, 1:41:59, 2:12:40 and 3:09:23 · Trucks and corrected Italian rosters
+
+Run `node tests/video-organisation.mjs`. A combined campaign control moves infantry onto C2020. With 15 medium and five heavy trucks attached to 1 KRRC, plus ten first-line trucks on 2 Rifle Brigade, the sixth battalion fits and the seventh exceeds the six-point limit. The exact same boundary holds when those 30 trucks stay behind detached.
+
+The notes on the supplied Italian roster identify the three omitted §4.44b charts. All 13 Marmarica entries start at C3918. All 14 Cirene entries start at C4120. Sirte has 14 scheduled for GT10/3. In a Land Game copy advanced to that date without intervening turns, ending organization brings the entire formation to Tripoli without a replacement order. All 14 can start for Tripolitania in the same stage. The HQ spends eight CP to advance one stage along that route.
 
 ## 2:37:17–2:47:45 · Organization and assignment
 
@@ -176,7 +185,7 @@ Run `node tests/video-prisoners.mjs`. The speaker gives rules and no named camp,
 
 * One guard costs one infantry TOE. It can hold 40 standing prisoners. The §28.17 correction E-029 permits five moving prisoners per guard. A march with six fails, five pass. A destination of 41 fails and exactly 40 succeeds.
 * Prisoner CPA is 8. The E2020–E2024 path costs 7. Adding E2025 gives 9 and fails. A remaining unguarded point escapes. In a separate position 40 unguarded prisoners rejoin an adjacent friendly unit immediately.
-* Declining reserve release opens the convoy phase. Two controlled groups of 40 and 19 in the desert lose four and two respectively. Another eleven reach C3020 without loss. The test stops at rejoining. Delayed replacement processing is separate.
+* Declining reserve release opens the convoy phase. Two controlled groups of 40 and 19 in the desert lose four and two respectively. Another eleven reach C3020 without loss. A separate production control in `tests/video-supply.mjs` registers the eleven at GT5/2. They enter training at E1730 exactly once at GT9/2 and are due ready at GT10/2.
 
 ## 6:26:56–6:34:56 · Patrol after the illustrated withdrawal
 
@@ -198,3 +207,14 @@ Run `node tests/video-raiders.mjs`. In Operation Crusader, 11 Hussars can form b
 * The chart headed 27.54 corresponds to §27.92. The tests place LRDG 1 in the guarded hex and exercise all eleven totals through the raid order. Two at GT57 sets the initiative limit through GT59. Three, nine and eleven eliminate the raider. Four through eight and ten leave both pieces in play. Twelve removes Rommel. A separate unguarded three spares the raider. Each same-hex raid costs ten CP and reveals the party. Using the last ten eliminates it. Starting with nine left prevents the attempt.
 * Crusader denies a second attempt. A controlled Short Campaign Game position with three prior attempts permits a fourth at A1816 and refuses a fifth. “Short” in that scenario name still denotes a campaign.
 * The optional §27.65 adjustment is an arithmetic comparison only. Eleven plus one changes the target lost. There is no family connection input in the native order. Both commando units are rated as battalions. Their arrival stages are checked separately from the untested supply exemption.
+
+## 3:51:15–4:07:25 · Flight orders, pilots and survival
+
+Run `node tests/video-air-orders.mjs`. This uses the production air service with a controlled GT57 stage 3 air roster and stores. The test chooses two nearby bases to isolate examples that give no hex. Flak and weather interference are absent. Transport clearance for the destination field C4108 and the non-field drop at C4415 is supplied to the service. Checks stop at the requested ground effect or credited stores.
+
+* Nine strategic mission types split five and four, including four Commonwealth and one Axis convoy mission. The land-support list has four non-combat, ten fighter and nine bombing types.
+* A scramble four hexes away succeeds with five and fails with six. Standing by and declining gives zero sorties. Passing through an offensive patrol at C4409 triggers an interception en route to C4029. A defensive patrol can ignore the crossing. The Hurricane IID alone can strafe armour.
+* §42.27 adds one per full four survivors to a single reconnaissance roll. Compare three, four, seven, eight, eleven and twelve. The report can show five tank TOE while three remain on the board.
+* Unmounted infantry, motorcycle recce and airborne troops may board. Motorised infantry and camel recce may not. Twelve ready fighters transfer intact from C4414. A drop delivers six airborne TOE or thirty stores.
+* §35.23 separates ready and reserve aircraft. The Commonwealth limit changes from 12 plus 4 to 18 plus 6 at GT63. The checks use a full roster at the readiness service and never launch excess aircraft.
+* A grade-four pilot changes from Hurricane I to Beaufighter IF. Neither squadron can use him until GT58 stage 3. In a separate single-fighter duel the downed plane and pilot both return after three stages on a 1. A 2 saves the pilot alone. A 3 loses both. A synthetic duel with identical aircraft and no rated pilots shows that changing the initiative holder reverses the outcome with the same d66 of 13.

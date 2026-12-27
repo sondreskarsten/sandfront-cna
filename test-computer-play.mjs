@@ -64,6 +64,22 @@ function inspect(game,v){
   return facts
 }
 
+// Separate objective points from unused production in terminal reports.
+function resultSummary(report){
+  if(!report)return undefined
+  const rows=report.scored||[]
+  const credits=side=>rows.filter(r=>r.holder===side).reduce((a,r)=>{
+    if(r.objective.includes('64.74'))a.unused+=r.points
+    else if(r.hexes.length){
+      a.objectives+=r.points
+      if(!r.points && r.unsupplied?.length)a.unsupplied++
+    }
+    return a
+  },{objectives:0,unused:0,unsupplied:0})
+  return {automatic:report.automatic,axis:credits('axis'),cw:credits('cw'),
+    withdrawalHalves:report.withdrawal_halves,levels:{axis:report.axis,cw:report.cw}}
+}
+
 // Exercise the first ranked order, including sealed responses and logistics.
 // Count actual movement events, since a move can stop short of its destination.
 function play(slug,stages,seed,dir,resume,staff=LandOrders){
@@ -160,7 +176,8 @@ function play(slug,stages,seed,dir,resume,staff=LandOrders){
         completed++
         if(dir && completed%3===0) writeFileSync(join(dir,'rotation.json'),game.save())
         if(completed===1) Object.assign(opening,structuredClone(totals))
-        console.log(JSON.stringify({slug,seed,completed,decisions,totals,readiness,score:v.over?.points}))
+        console.log(JSON.stringify({slug,seed,completed,decisions,totals,readiness,
+          score:v.over?.points,adjudication:resultSummary(v.over)}))
       }
     }
     if(v.over) assert.deepEqual(staff.candidates(game,v),[])
