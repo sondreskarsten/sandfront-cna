@@ -397,6 +397,7 @@ function resolveLosses(t,base,supplied){
   }
   for(const id of force)assert.equal(p[id].cohesion.level,a.attackers.includes(id)?3:0)
   roundTrip(g)
+  patrolChecks(t,g)
 }
 
 test('4:38:41–6:22:20 | combined orders, original seed control, then controlled barrage, AT and assault replays',t=>{
@@ -407,3 +408,99 @@ test('4:38:41–6:22:20 | combined orders, original seed control, then controlle
   resolveLosses(t,close,true)
   resolveLosses(t,close,false)
 })
+
+function patrolChecks(t,g){
+  // Continue the supplied branch without editing the clock or combat record.
+  issue(g,'axis','end-segment')
+  assert.equal(view(g).clock.segment,'reserve-release')
+  issue(g,'axis','pass')
+  for(const phase of ['convoy','coastal']){
+    assert.equal(view(g).support.phase,phase)
+    issue(g,'axis',{campaign:'end'})
+  }
+  issue(g,'axis','pass')
+  assert.equal(view(g).clock.phase,'repair')
+  const s=JSON.parse(g.save())
+  assert.deepEqual(s.stage_record.fought,['axis'])
+  const end=issue(g,'axis','pass')
+  assert.ok(end.some(e=>e['phase-skipped']?.clock.phase==='patrol'))
+  assert.equal(view(g).clock.half,'B')
+  roundTrip(g)
+
+  // Separate control at the patrol window. F59 A bars even nonparticipants.
+  const aresca='unit:it:aresca-1st-regt-hq'
+  const target='C3825'
+  s.clock.phase='patrol'
+  const order={patrol:{sources:[[aresca,1]],target}}
+  const copy=()=>reopen(t,JSON.stringify(s))
+  const refused=(state,side,o)=>JSON.parse(state.apply(side,JSON.stringify(o))).illegal.case
+  assert.equal(refused(copy(),'axis',order),'16.21')
+  delete s.stage_record
+  assert.equal(s.pieces[aresca].location.hex,'C3919')
+  assert.equal(refused(copy(),'axis',order),'16.22')
+  s.pieces[aresca].location.hex='C3822'
+  s.rng.draws=171
+  const caught=copy()
+  const result=issue(caught,'axis',order)
+  const report=result.find(e=>e.patrolled).patrolled
+  assert.deepEqual([report.survival_die,report.captured,report.recon_die],[4,1,undefined])
+  const left=view(caught).pieces[aresca]
+  assert.deepEqual([left.toe,left.kind,left.location.hex,left.shell],[0,'hq','C3822',true])
+  assert.equal(JSON.parse(caught.save()).prisoners.cw[target],1)
+  roundTrip(caught)
+
+  // A natural 3 lets this light tank survive under F126 A. Exercise both
+  // readings given at 6:33:13, keeping the true 5 TOE and reporting 7.
+  for(const [draws,objective] of [[875,3],[42,6]]){
+    s.rng.draws=draws
+    const scout=copy()
+    const units=scout.state.logistics.axis.units
+    assert.deepEqual([units[aresca].fuel,units[aresca].ammo],[5,1])
+    issue(scout,'axis',order)
+    const stock=scout.state.logistics.axis.units[aresca]
+    assert.deepEqual([stock.fuel,stock.ammo],[3,0])
+    const q=view(scout).patrol_question
+    assert.deepEqual([q.least,q.most,q.units.find(x=>x.piece===cw[1]).toe],[1,1,5])
+    const reply=toe=>({'describe-to-patrol':{units:[{piece:cw[1],toe}]}})
+    assert.equal(refused(scout,'cw',reply(8)),'16.51')
+    let events=issue(scout,'cw',reply(7))
+    if(objective===6)events=issue(scout,'cw',{'take-patrol-loss':{piece:cw[0]}})
+    const event=events.find(e=>e.patrolled).patrolled
+    assert.deepEqual(event.described,[{motorised:true,piece:cw[1],toe:7}])
+    assert.deepEqual([event.survival_die,event.recon_die,event.objective_die,event.objective_killed],
+      [3,4,objective,Number(objective===6)])
+    assert.equal(view(scout).pieces[cw[0]].toe,objective===6?5:6)
+    roundTrip(scout)
+  }
+
+  // With a real recce unit the original 4,4,3 is legal. Reverse sides
+  // in this control and put the 11th Hussars adjacent to the Italians.
+  const hus='unit:cw:11-hus'
+  const b=structuredClone(s)
+  b.clock.half='B'
+  b.rng.draws=309
+  b.pieces[hus].location.hex=target
+  const recce=reopen(t,JSON.stringify(b))
+  issue(recce,'cw',{patrol:{sources:[[hus,1]],target:'C3823'}})
+  const intelligence=issue(recce,'axis','pass').find(e=>e.patrolled).patrolled
+  assert.deepEqual([intelligence.survival_die,intelligence.recon_die,intelligence.objective_die],[4,4,3])
+  assert.equal(intelligence.described.length,1)
+
+  // 4 RTR arrives later. Supply a separate, explicitly hypothetical copy
+  // outside the reconnoitred hex, and a dummy formation inside the hex.
+  const fake='unit:cw:4-rtr'
+  const fourth=data('oa/cw').formations.flatMap(f=>f.units).find(x=>x.id===fake)
+  assert.deepEqual(fourth.arrives,{game_turn:29,opstage:2})
+  assert.equal(s.pieces[fake],undefined)
+  s.rng.draws=875
+  s.dummy_tanks={cw:[target]}
+  s.pieces[fake]={...s.pieces[cw[5]],id:fake,parent:null,toe:10,location:{hex:'C3520'},weapons:fourth.toe}
+  const dummy=copy()
+  issue(dummy,'axis',order)
+  assert.ok(view(dummy).patrol_question.dummy_names.includes(fake))
+  const lie={piece:fake,toe:1300000}
+  const told=issue(dummy,'cw',{'describe-to-patrol':{units:[],dummy:lie}})
+  assert.deepEqual(told.find(e=>e.patrolled).patrolled.described,[{...lie,motorised:true}])
+  assert.equal(JSON.parse(dummy.save()).pieces[fake].location.hex,'C3520')
+  roundTrip(dummy)
+}
