@@ -9,6 +9,9 @@ use crate::record::{Dict, num};
 use crate::view::word;
 use std::collections::BTreeSet;
 
+/// Minimum time between successful drops of the same unit (§42.48).
+const DROP_INTERVAL: f64 = 12.;
+
 /// What a hex offers to a flight, in the order it was found.
 #[derive(Clone, Default)]
 struct Tags(Vec<&'static str>);
@@ -100,21 +103,18 @@ fn grid(part: &str) -> Vec<&'static str> {
 }
 
 impl<'a> Run<'a> {
-    /// §27 and §42. The airborne units of the order of battle.
+    /// §§27 and 42.41. The printed sheet grants drop qualification. A
+    /// custom unit outside the OA uses its name, as in is_airborne.
     fn airborne(&self, p: &Piece) -> bool {
-        let mut unit = Some(p);
-        for _ in 0..4 {
-            let Some(u) = unit else { break };
-            let text = [u.name.as_str(), u.parent.as_deref().unwrap_or(""), &u.abbreviation, &u.id].join(" ").to_lowercase();
-            if text.find("libyan").is_some_and(|i| text[i..].contains("parachute")) {
-                return false;
-            }
-            if ["folgore", "ramcke", "special air service"].iter().any(|w| text.contains(w)) || word(&text, "sas") {
-                return true;
-            }
-            unit = u.parent.as_deref().and_then(|id| self.v.piece(id));
+        if p.id.starts_with("unit:") {
+            return cna_data::oa::airborne(&p.id).is_some();
         }
-        p.nation == "it" && p.id_code == "v" || p.nation == "de" && p.id_code == "h"
+        let text = format!("{} {}", p.name, p.abbreviation).to_lowercase();
+        if text.contains("libyan") && text.contains("parachute") {
+            return false;
+        }
+        ["folgore", "ramcke", "fallschirm", "airborne", "parachute", "special air service"]
+            .iter().any(|s| text.contains(s)) || word(&text, "sas")
     }
     fn loadable(&self, p: &Piece) -> bool {
         if p.side != self.side || p.land().is_none() || p.attached_to.is_some() || p.engaged || p.contact || p.cp_spent != 0.
@@ -1022,8 +1022,8 @@ impl<'a> Run<'a> {
                 if needed > usable || a.flight_size() != 0. && a.flight_size() != needed {
                     continue;
                 }
-                let last = a.last_drop.at(&p.id).copied().unwrap_or(-12.);
-                if drop && (!self.airborne(p) || self.clock() - last < 12. || !self.drop_zone(air, h)) || !self.host.air_landable(&p.id, h, drop)? {
+                let last = a.last_drop.at(&p.id).copied().unwrap_or(-DROP_INTERVAL);
+                if drop && (!self.airborne(p) || self.clock() - last < DROP_INTERVAL || !self.drop_zone(air, h)) || !self.host.air_landable(&p.id, h, drop)? {
                     continue;
                 }
                 let Some(found) = found.as_deref_mut() else { return Ok(true) };
@@ -1040,9 +1040,14 @@ impl<'a> Run<'a> {
                     order.stay.set(true);
                 }
                 let name = if p.name.is_empty() { &p.id } else { &p.name };
+                let mut detail = format!("{} · {}× {} · {} TOE · {} → {h}", q.id, num(needed), q.label(), num(p.toe), q.base);
+                if drop {
+                    // The land host charges §42.47 only after the troops land.
+                    detail.push_str(&format!(" · On landing, spend 5 CP and wait {DROP_INTERVAL} stages to drop again."));
+                }
                 found.list.push(Order::new(format!("{}.{mode}.{h}.{}{}", q.id, p.id, if stay { ".stay" } else { "" }),
                     format!("{} · {name}{}", title(mode).unwrap_or(""), if stay { " · one way, the planes stay" } else { "" }),
-                    format!("{} · {}× {} · {} TOE · {} → {h}", q.id, num(needed), q.label(), num(p.toe), q.base), move |r, air| {
+                    detail, move |r, air| {
                         r.seal(air.wing_mut(side), i, order, false);
                         Ok(())
                     }).hex(h).section("Transport"));

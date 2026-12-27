@@ -39,7 +39,6 @@ const LAND_GUNS: [(&str, u32); 3] = [
     ("unit:it:4th-tobruk-cd-arty-group", 2),
     ("unit:it:5th-tobruk-cd-arty-group", 2),
 ];
-const RAMCKE: &str = "unit:de:ramcke-bde-hq";
 /// Reconnaissance upgrades begin in July 1941 (20.55).
 const UPGRADES_FROM: u8 = 39;
 const DEACONS: &str = "unit:cw:102-nh";
@@ -151,7 +150,7 @@ pub(crate) fn land_barrage_limit(p: &Piece) -> Option<u32> {
 /// The battalions of the Ramcke Brigade are infantry as targets of a
 /// barrage or of bombs, although they hold guns.
 pub(crate) fn infantry_target(p: &Piece) -> bool {
-    p.kind == PieceKind::Combat && p.parent.as_ref().is_some_and(|id| id.as_str() == RAMCKE)
+    p.kind == PieceKind::Combat && cna_data::oa::ramcke_battalion(p.id.as_str())
 }
 
 impl GameState {
@@ -729,6 +728,10 @@ mod tests {
         assert!(!men.is_empty());
         for p in men {
             assert_eq!(state.target_class(&data, p), crate::combat::strength::Class::Infantry, "{}", p.id);
+            let mut orphan = p.clone();
+            orphan.parent = None;
+            assert!(infantry_target(&orphan));
+            assert_eq!(state.target_class(&data, &orphan), crate::combat::strength::Class::Infantry);
         }
     }
 

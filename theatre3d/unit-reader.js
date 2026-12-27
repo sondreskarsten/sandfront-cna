@@ -38,7 +38,7 @@ globalThis.sandfrontUnitView=(view,report,coastal,under)=>{
       for(const [id,row] of rows){
         const p=view.pieces[id]
         if(!p||p.side!==view.to_act||!['combat','hq'].includes(p.kind))continue
-        const arm=armOf(p)
+        const arm=armOf(p,view.to_act)
         const kind=arm==='engineer'?'sapper':arm
         next.set(id,{...row,model:kind,abbr:p.abbreviation||row.name,toe:p.toe,cpa:p.cpa})
       }
