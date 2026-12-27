@@ -3,7 +3,7 @@ use super::*;
 use crate::charts::{column, nation};
 use crate::fleet::{Freight, Repair, WorksHit};
 use crate::ledger::Effect;
-use crate::record::num;
+use crate::record::{Dict, num};
 use crate::view::Piece;
 use std::collections::HashSet;
 
@@ -72,36 +72,40 @@ impl Sortie {
         self.fit.maneuver
     }
     fn path(&self) -> Vec<String> {
-        let mut route = vec![];
-        let points: Vec<&str> = waypoints(self.via.as_deref()).collect();
-        let finish = points.first().copied().unwrap_or(&self.h);
-        if !battlefield(finish) {
-            return route;
-        }
-        let mut start = self.base.as_str();
-        if !battlefield(start) {
-            let entry = charts().off_map.iter().find(|r| r.name.starts_with(start)).map(|r| r.entry.as_str()).or_else(|| {
-                WAYPOINTS.iter().map(|w| w.1).find(|h| distance(start, h) + direct(h, finish) == distance(start, finish))
-            });
-            let Some(entry) = entry else { return route };
-            start = entry;
-            if start != finish {
-                route.push(start.to_owned());
-            }
-        }
-        route.extend(line(start, finish));
-        let mut at = finish;
-        for next in points.iter().copied().skip(1).chain((!points.is_empty() && battlefield(&self.h)).then_some(self.h.as_str())) {
-            route.push(at.to_owned());
-            route.extend(line(at, next));
-            at = next;
-        }
-        route
+        route(&self.base, &self.h, self.via.as_deref())
     }
 }
 
 pub fn may_recall(mission: &str) -> bool {
     mission != "cap" && mission != "scramble"
+}
+
+fn route(base: &str, h: &str, via: Option<&str>) -> Vec<String> {
+    let mut out = vec![];
+    let points: Vec<&str> = waypoints(via).collect();
+    let finish = points.first().copied().unwrap_or(h);
+    if !battlefield(finish) {
+        return out;
+    }
+    let mut start = base;
+    if !battlefield(start) {
+        let entry = charts().off_map.iter().find(|r| r.name.starts_with(start)).map(|r| r.entry.as_str()).or_else(|| {
+            WAYPOINTS.iter().map(|w| w.1).find(|h| distance(start, h) + direct(h, finish) == distance(start, finish))
+        });
+        let Some(entry) = entry else { return out };
+        start = entry;
+        if start != finish {
+            out.push(start.to_owned());
+        }
+    }
+    out.extend(line(start, finish));
+    let mut at = finish;
+    for next in points.iter().copied().skip(1).chain((!points.is_empty() && battlefield(h)).then_some(h)) {
+        out.push(at.to_owned());
+        out.extend(line(at, next));
+        at = next;
+    }
+    out
 }
 
 struct Ace {
@@ -138,6 +142,58 @@ fn bombing_shift(kind: &str, fort: f64, city: bool) -> f64 {
 fn kill_limit(diff: f64) -> f64 {
     let i = if diff <= -13. { 0. } else if diff <= -5. { 1. } else if diff <= -2. { 2. } else { (diff + 4.).min(16.) };
     charts().kill.get(i as usize).copied().unwrap_or(0.)
+}
+
+/// What a side told its fighters before the flights were sealed, and which
+/// raid each of its patrols meets.
+#[derive(Default)]
+pub struct Tactics {
+    concentrate: bool,
+    double: String,
+    reply: String,
+    prey: Dict<String>,
+}
+
+impl Tactics {
+    fn of(a: &Wing) -> Self {
+        Self {
+            concentrate: a.concentrate.yes(),
+            double: a.double.get().cloned().unwrap_or_default(),
+            reply: a.reply.get().cloned().unwrap_or_default(),
+            prey: a.prey.get().cloned().unwrap_or_default(),
+        }
+    }
+}
+
+/// How a type does against another; the pilots are not named (§45.22).
+fn edge(a: &Ace, b: &Ace) -> f64 {
+    matchup(a, b) - a.pilot + b.pilot
+}
+
+/// §§45.23, 45.24. Every defending fighter is attacked before any is attacked
+/// twice. The attacker chooses where the spare ones go, and each defender
+/// which of its attackers it fires at: that one comes first. Returns both
+/// lists and the defender each attacker meets.
+fn match_fighters(aces: &[Ace], a: &[usize], b: &[usize], double: &str, reply: &str) -> (Vec<usize>, Vec<usize>, Vec<usize>) {
+    let (mut a, mut b) = (a.to_vec(), b.to_vec());
+    let rank = |list: &mut Vec<usize>, foe: usize, weak: bool| list.sort_by(|&x, &y| {
+        let order = edge(&aces[y], &aces[foe]).total_cmp(&edge(&aces[x], &aces[foe]));
+        if weak { order.reverse() } else { order }
+    });
+    if !double.is_empty() {
+        rank(&mut b, a[0], double.starts_with("weak"));
+        rank(&mut a, b[0], false);
+    }
+    let to: Vec<usize> = (0..a.len()).map(|i| if i >= b.len() && double.ends_with("-one") { 0 } else { i % b.len() }).collect();
+    if !reply.is_empty() {
+        for (j, &foe) in b.iter().enumerate() {
+            let mut own: Vec<usize> = (0..a.len()).filter(|&i| to[i] == j).map(|i| a[i]).collect();
+            rank(&mut own, foe, reply.starts_with("weak"));
+            let lead = a.iter().position(|&x| x == own[0]).unwrap_or(j);
+            a.swap(j, lead);
+        }
+    }
+    (a, b, to)
 }
 
 fn matchup(a: &Ace, b: &Ace) -> f64 {
@@ -294,6 +350,29 @@ pub struct RaidTargets {
 }
 
 impl<'a> Run<'a> {
+    /// §§40.26, 40.27. The hexes a patrol by day may fight in: those of its
+    /// zone that enemy planes fly to, or else those they pass its zone for.
+    pub fn patrol_choices(&self, air: &Air, side: Side) -> Vec<(String, Vec<String>)> {
+        let (own, foe) = (air.wing(side), air.wing(side.other()));
+        let mut patrols: Vec<(String, f64)> = vec![];
+        for o in own.orders.iter().filter(|o| o.mission == "cap" && !o.night && battlefield(&o.h)) {
+            match patrols.iter_mut().find(|p| p.0 == o.h) {
+                Some(p) => p.1 += o.count + o.extra,
+                None => patrols.push((o.h.clone(), o.count + o.extra)),
+            }
+        }
+        let raids: Vec<&crate::fleet::Flight> = foe.orders.iter().filter(|o| !o.night && battlefield(&o.h) && o.mission != "scramble").collect();
+        patrols.into_iter().filter(|(h, n)| *n >= 3. && !raids.iter().any(|o| o.h == *h)).map(|(h, _)| {
+            let mut to: Vec<String> = raids.iter().filter(|o| direct(&o.h, &h) == 1.).map(|o| o.h.clone()).collect();
+            if to.is_empty() {
+                to = raids.iter().filter(|o| o.mission != "cap" && foe.squad(&o.id).is_ok_and(|q| {
+                    route(&q.base, &o.h, o.via.get().map(String::as_str)).iter().any(|x| direct(&h, x) <= 1.)
+                })).map(|o| o.h.clone()).collect();
+            }
+            (h, crate::data::unique(to))
+        }).collect()
+    }
+
     /// §§40.31–40.33. A scramble has no fixed hex: without enemy planes over
     /// the hex its owner named first, it goes to the nearest within reach.
     fn choose_scrambles(&mut self, flights: &mut [Sortie], list: &[usize]) {
@@ -315,7 +394,7 @@ impl<'a> Run<'a> {
         }
     }
 
-    fn intercept_routes(&mut self, flights: &mut [Sortie], list: &[usize], focus: [bool; 2]) -> Res<()> {
+    fn intercept_routes(&mut self, flights: &mut [Sortie], list: &[usize], tactics: &[Tactics; 2]) -> Res<()> {
         let mut groups: Vec<(Side, String, Vec<usize>)> = vec![];
         for &i in list {
             let f = &flights[i];
@@ -334,7 +413,10 @@ impl<'a> Run<'a> {
             if g.iter().fold(0., |n, &i| n + flights[i].remaining()) < 3. || hostile.iter().any(|&i| flights[i].h == h) {
                 continue;
             }
-            if let Some(&near) = hostile.iter().find(|&&i| direct(&flights[i].h, &h) == 1.) {
+            // §40.26. The owner of the patrol names the hex it fights in.
+            let prey = tactics[usize::from(side == Side::Cw)].prey.get(&h).cloned();
+            let near = |i: &&usize| direct(&flights[**i].h, &h) == 1.;
+            if let Some(&near) = hostile.iter().filter(near).find(|&&i| Some(&flights[i].h) == prey.as_ref()).or_else(|| hostile.iter().find(near)) {
                 let to = flights[near].h.clone();
                 for &i in &g {
                     flights[i].h.clone_from(&to);
@@ -345,14 +427,14 @@ impl<'a> Run<'a> {
                 let f = &flights[i];
                 f.mission != "cap" && f.mission != "scramble" && f.path().iter().any(|x| direct(&h, x) <= 1.)
             }).collect();
-            inbound.sort_by_key(|&i| flights[i].mission != "transfer");
+            inbound.sort_by_key(|&i| (Some(&flights[i].h) != prey.as_ref(), flights[i].mission != "transfer"));
             let Some(&first) = inbound.first() else { continue };
             let target = flights[first].h.clone();
             let passing = inbound.into_iter().filter(|&i| flights[i].h == target);
             let all: Vec<usize> = g.iter().copied().chain(passing).collect();
             let lost = |flights: &[Sortie]| all.iter().map(|&i| flights[i].lost.len()).sum::<usize>();
             let before = lost(flights);
-            self.fighter_wave(flights, &all, focus)?;
+            self.fighter_wave(flights, &all, tactics)?;
             self.emit(format!("{h} · {} CAP intercepted flights to {target} · {} down en route (§40.27)",
                 side_name(side), lost(flights) - before));
         }
@@ -370,9 +452,15 @@ impl<'a> Run<'a> {
                 .filter(|&i| flights[i].side != side && flights[i].patrol() && flights[i].remaining() != 0.).collect();
             let hostile = foes.iter().fold(0., |n, &i| n + flights[i].remaining());
             let best = foes.iter().fold(f64::NEG_INFINITY, |n, &i| n.max(flights[i].maneuver()));
+            // §45.16. Aborts are attempted once the fighters over the hex are known.
+            let ours = own.iter().filter(|&&i| flights[i].patrol()).fold(0., |n, &i| n + flights[i].remaining());
             let candidate = |i: usize| {
                 let f = &flights[i];
-                f.abort.as_ref().is_some_and(|a| !f.checked && may_recall(&f.mission) && (hostile != 0. || a.0 == "now"))
+                f.abort.as_ref().is_some_and(|a| !f.checked && may_recall(&f.mission) && match a.0.as_str() {
+                    "now" => true,
+                    "outnumbered" => hostile > ours,
+                    _ => hostile != 0.,
+                })
             };
             let mut fighters: Vec<usize> = own.iter().copied().filter(|&i| flights[i].plane().fighter).collect();
             fighters.sort_by_key(|&i| candidate(i));
@@ -444,7 +532,7 @@ impl<'a> Run<'a> {
     fn part(&mut self, flights: &mut [Sortie], list: &[usize], h: &str) -> bool {
         let there: Vec<usize> = list.iter().copied().filter(|&i| flights[i].remaining() > 0.).collect();
         let patrols: Vec<usize> = there.iter().copied().filter(|&i| flights[i].patrol()).collect();
-        let shy = |f: &Sortie| f.mission == "escort" && f.abort.as_ref().is_some_and(|a| a.1 + f.extra >= f.count);
+        let shy = |f: &Sortie| f.mission == "escort" && f.abort.as_ref().is_some_and(|a| a.0 != "outnumbered" && a.1 + f.extra >= f.count);
         if !SIDES.iter().all(|&s| patrols.iter().any(|&i| flights[i].side == s)) || !patrols.iter().all(|&i| shy(&flights[i])) {
             return false;
         }
@@ -481,10 +569,10 @@ impl<'a> Run<'a> {
 
     /// Air combat among the listed flights (§§45.1–45.5).
     pub fn wave(&mut self, flights: &mut [Sortie], list: &[usize]) -> Res<()> {
-        self.fighter_wave(flights, list, [false; 2])
+        self.fighter_wave(flights, list, &Default::default())
     }
 
-    fn fighter_wave(&mut self, flights: &mut [Sortie], list: &[usize], focus: [bool; 2]) -> Res<()> {
+    fn fighter_wave(&mut self, flights: &mut [Sortie], list: &[usize], tactics: &[Tactics; 2]) -> Res<()> {
         self.withdraw(flights, list);
         self.jettison(flights, list);
         let mut aces: Vec<Ace> = vec![];
@@ -531,9 +619,10 @@ impl<'a> Run<'a> {
         };
         let (a, b) = (&caps[first], &caps[1 - first]);
         if !b.is_empty() {
+            let (a, b, to_all) = match_fighters(&aces, a, b, &tactics[first].double, &tactics[1 - first].reply);
             for (i, &ace) in a.iter().enumerate() {
-                let to = i % b.len();
-                let mode = if to + b.len() < a.len() { Duel::Several } else { Duel::Single };
+                let to = to_all[i];
+                let mode = if to_all.iter().filter(|&&x| x == to).count() > 1 { Duel::Several } else { Duel::Single };
                 self.shoot(&mut aces, ace, b[to], mode, i < b.len())?;
                 down(&aces, [ace, b[to]], flights);
             }
@@ -548,7 +637,7 @@ impl<'a> Run<'a> {
             let surplus = own.len().saturating_sub(foes);
             // §45.33–34. Match before rolling. Later attackers cannot switch
             // to another target if a previous fighter brings that plane down.
-            let lead = if focus[s] && surplus > 1 {
+            let lead = if tactics[s].concentrate && surplus > 1 {
                 targets.iter().copied().find(|&i| {
                     let f = &flights[aces[i].flight];
                     f.fit.bombload > 0. && !f.plane().fighter
@@ -735,6 +824,13 @@ impl<'a> Run<'a> {
         // F114 A remains the ordinary fire order. Under B the owner has
         // reserved points at this position. Resolve the leading raid first
         // and never give a point used against it to another group.
+        if let Some(order) = def.flak_order.at(h) {
+            let class = |key: &str| if key == "fighter" || key == "low" { key.to_owned() } else { "bomber".to_owned() };
+            match order.strip_prefix("only-") {
+                Some(only) => groups.retain(|(key, _)| class(key) == only),
+                None => groups.sort_by_key(|(key, _)| class(key) != *order),
+            }
+        }
         let split = def.fighter_reserve.at(h).copied().filter(|_| groups.len() > 1);
         let fighters = groups.iter().any(|(key, _)| key == "fighter");
         if split.is_some() {
@@ -767,14 +863,20 @@ impl<'a> Run<'a> {
             }
             let mut heavy = 0.;
             for p in &units {
-                let n = anti_air(p, low);
+                let mut n = anti_air(p, low);
+                let mut fires = p.toe;
                 if n != 0. && self.has_logistics() {
-                    let cost = p.toe * charts().flak_ammo;
+                    // §50.2. A unit short of ammunition fires the points it can pay for.
+                    let rate = charts().flak_ammo;
                     let ids = [p.id.clone()];
-                    if self.on(enemy, |r| r.available(h, Kind::Ammo, &ids)) < cost {
+                    fires = fires.min((self.on(enemy, |r| r.available(h, Kind::Ammo, &ids)) / rate).floor());
+                    if fires <= 0. {
                         continue;
                     }
-                    self.on(enemy, |r| r.consume(h, Kind::Ammo, cost, &ids))?;
+                    self.on(enemy, |r| r.consume(h, Kind::Ammo, fires * rate, &ids))?;
+                    if fires < p.toe {
+                        n = (n * fires / p.toe).floor();
+                    }
                 }
                 let big = |name: &str| {
                     let name = name.to_lowercase();
@@ -1158,7 +1260,8 @@ impl<'a> Run<'a> {
                     let aim = group.iter().find_map(|f| f.aim.as_deref());
                     // §12.22. A headquarters without strength points is no target.
                     units.retain(|p| p.toe > 0.);
-                    units.sort_by_key(|p| (aim != Some(target_class(p)), p.equivalent == "company"));
+                    let order: Vec<&str> = aim.into_iter().flat_map(|x| x.split(',')).collect();
+                    units.sort_by_key(|p| (order.iter().position(|x| *x == target_class(p)).unwrap_or(order.len()), p.equivalent == "company"));
                 }
             }
             match kind {
@@ -1311,12 +1414,12 @@ impl<'a> Run<'a> {
         }
         let mut works = HashSet::new();
         let mut grounded = HashSet::new();
-        let focus = SIDES.map(|side| air.wing(side).concentrate.yes());
+        let tactics = SIDES.map(|side| Tactics::of(air.wing(side)));
         for night in [false, true] {
             let list: Vec<usize> = (0..flights.len()).filter(|&i| flights[i].night == night).collect();
             self.choose_scrambles(&mut flights, &list);
             if !night {
-                self.intercept_routes(&mut flights, &list, focus)?;
+                self.intercept_routes(&mut flights, &list, &tactics)?;
             }
             for h in crate::data::unique(list.iter().map(|&i| flights[i].h.clone())) {
                 let mut active = vec![];
@@ -1369,7 +1472,7 @@ impl<'a> Run<'a> {
                 if !axis.is_empty() && !cw.is_empty() && active.iter().any(|&i| flights[i].patrol()) {
                     self.emit(format!("{h} · {axis} meet {cw} (§45.22)"));
                 }
-                self.fighter_wave(&mut flights, &active, focus)?;
+                self.fighter_wave(&mut flights, &active, &tactics)?;
                 for side in SIDES {
                     self.reaction_flak(air, &mut flights, &active, &h, side, night)?;
                 }
@@ -1397,6 +1500,9 @@ impl<'a> Run<'a> {
             a.fighter_reserve.clear();
             a.flak_menu.clear();
             a.concentrate.clear();
+            a.flak_order.clear();
+            a.double.clear();
+            a.reply.clear();
             a.target = None;
             a.visited.set(vec![]);
         }
@@ -1423,7 +1529,9 @@ impl<'a> Run<'a> {
                     self.give(side, &a.squadrons[f.q].base, good(&f.mission), returned)?;
                 }
             }
-            if f.mission == "transfer" && f.recalled == 0. {
+            // Part of a squadron goes as a detachment (§42.11).
+            let part = f.mission == "transfer" && real < a.squadrons[f.q].qty;
+            if f.mission == "transfer" && f.recalled == 0. && !part {
                 a.squadrons[f.q].base.clone_from(&f.h);
             }
             let q = &a.squadrons[f.q];
@@ -1433,7 +1541,7 @@ impl<'a> Run<'a> {
             let capacity = a.station(q).map_or(0., |b| b.capacity);
             let key = (side, q.base.clone(), slot);
             let survived = real - hits;
-            let stays = f.stay && f.recalled == 0. && survived > 0.;
+            let stays = (f.stay || part) && f.recalled == 0. && survived > 0.;
             let room = stays && !self.threat(side, &f.h) && a.facility(&f.h, q.boat()).is_some_and(|b| {
                 let slot = a.slot(&f.h, q.boat());
                 let parked = a.squadrons.iter().filter(|x| x.base == f.h && x.qty != 0. && a.station_slot(x) == slot).count();
@@ -1483,7 +1591,7 @@ impl<'a> Run<'a> {
                         if !used.contains(&unit) {
                             used.push(unit);
                         }
-                        self.emit(if room { format!("{id} · {} stay at {dest} (§42.32)", num(survived)) } else {
+                        self.emit(if room { format!("{id} · {} stay at {dest} ({})", num(survived), if part { "§42.11" } else { "§42.32" }) } else {
                             format!("{id} · {} diverted to {dest} (§37.23)", num(survived))
                         });
                     }

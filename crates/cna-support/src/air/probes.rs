@@ -191,14 +191,14 @@ fn three_fighters_may_choose_one_bomber_and_cannot_retarget() {
         let mut s = Scene::new();
         let mut wave = [flight(JU88, 3., "pin", Side::Axis, &[]), flight(HURRICANE, 3., "cap", Side::Cw, &[])];
         s.dice(&[6., 6., 1., 1.].repeat(3));
-        s.run(|r| r.fighter_wave(&mut wave, &[0, 1], [false, focus])).unwrap();
+        s.run(|r| r.fighter_wave(&mut wave, &[0, 1], &[Tactics::default(), Tactics { concentrate: focus, ..Default::default() }])).unwrap();
         assert_eq!((s.host.thrown, wave[0].lost.len()), (rolls, kills));
         assert_eq!(s.host.logs.iter().any(|s| s.contains("3 spare fighters")), focus);
     }
     let mut s = Scene::new();
     let mut wave = [flight(JU88, 3., "pin", Side::Axis, &[]), flight(HURRICANE, 3., "cap", Side::Cw, &[])];
     s.host.rest = Some(6.);
-    s.run(|r| r.fighter_wave(&mut wave, &[0, 1], [false, true])).unwrap();
+    s.run(|r| r.fighter_wave(&mut wave, &[0, 1], &[Tactics::default(), Tactics { concentrate: true, ..Default::default() }])).unwrap();
     assert_eq!(s.host.thrown, 12, "The same bomber returns fire three times");
 }
 
@@ -729,4 +729,73 @@ fn the_storm_share_of_trucks_counts_the_phase() {
     assert_eq!(shift(&[(3., 0., 5., true), (17., 5., 5., false)]), 1.);
     assert_eq!(shift(&[(3., 0., 10., true), (17., 4., 4., true)]), 1.);
     assert_eq!(shift(&[(3., 10., 10., true), (17., 0., 4., true)]), 0.);
+}
+
+#[test]
+fn fighters_choose_whom_to_double_and_whom_to_fire_at_45_23() {
+    let plain = |maneuver: f64| Ace { flight: 0, maneuver, tacair: 4., pilot: 0., dead: false, dive: false, armed: true };
+    // Four attackers, 0 to 3, against a good (4) and a poor (5) fighter.
+    let aces = [plain(30.), plain(34.), plain(30.), plain(26.), plain(34.), plain(25.)];
+    let pairs = |double: &str, reply: &str| {
+        let (a, b, to) = match_fighters(&aces, &[0, 1, 2, 3], &[5, 4], double, reply);
+        a.iter().zip(&to).map(|(&x, &j)| (x, b[j])).collect::<Vec<_>>()
+    };
+    assert_eq!(pairs("", ""), [(0, 5), (1, 4), (2, 5), (3, 4)]);
+    assert_eq!(pairs("strong-one", "").iter().filter(|x| x.1 == 4).count(), 3);
+    assert_eq!(pairs("weak-one", "").iter().filter(|x| x.1 == 5).count(), 3);
+    // The defender fires at the attacker that comes first.
+    assert_eq!(pairs("", "weak").iter().find(|x| x.1 == 4).unwrap().0, 3);
+    assert_eq!(pairs("", "strong").iter().find(|x| x.1 == 4).unwrap().0, 1);
+}
+
+#[test]
+fn a_patrol_meets_the_raid_its_owner_names_40_26() {
+    for (prey, met) in [(None, "B5519"), (Some("B5521"), "B5521")] {
+        let mut s = Scene::new();
+        let at = |mission: &str, side, h: &str| Sortie { h: h.into(), ..flight(if mission == "cap" { BF109E } else { JU88 }, 6., mission, side, &[]) };
+        let mut flights = [at("cap", Side::Axis, "B5520"), at("pin", Side::Cw, "B5519"), at("pin", Side::Cw, "B5521")];
+        let mut tactics = [Tactics::default(), Tactics::default()];
+        if let Some(to) = prey {
+            tactics[0].prey.insert("B5520".into(), to.into());
+        }
+        s.run(|r| r.intercept_routes(&mut flights, &[0, 1, 2], &tactics)).unwrap();
+        assert_eq!(flights[0].h, met);
+    }
+}
+
+#[test]
+fn a_recall_waits_until_the_enemy_fighters_are_more_45_16() {
+    for (foes, recalled) in [(6., 0.), (13., 12.)] {
+        let mut s = Scene::new();
+        let mut flights = [Sortie { abort: Some(("outnumbered".into(), 12.)), ..flight(BF109E, 12., "escort", Side::Axis, &[]) },
+            flight(HURRICANE, foes, "cap", Side::Cw, &[])];
+        s.run(|r| { r.withdraw(&mut flights, &[0, 1]); Res::Ok(()) }).unwrap();
+        assert_eq!(flights[0].recalled, recalled);
+    }
+}
+
+#[test]
+fn guns_fire_at_the_groups_their_owner_names_46_27() {
+    let fired = |order: Option<&str>| {
+        let mut s = Scene::new();
+        s.w.side = Some(Side::Cw);
+        s.v = view(json!({"aa": {
+            "id": "aa", "nation": "cw", "side": "cw", "kind": "combat", "unit_type": "Light AA", "toe": 6, "location": {"hex": H},
+            "weapons": [{"weapon": "Light AA (Bofors 40mm)", "points": 6}],
+        }}));
+        s.host.rest = Some(3.);
+        if let Some(order) = order {
+            for id in ["aa.plan", "aa.site.C4029", order] {
+                s.run(|r| r.act_air(id)).unwrap();
+            }
+        }
+        s.host.logs.clear();
+        let mut flights = [flight(BF109E, 12., "escort", Side::Axis, &[]), flight(JU88, 22., "pin", Side::Axis, &[])];
+        s.run(|r| r.with_air(|r, air| r.reaction_flak(air, &mut flights, &[0, 1], H, Side::Axis, false))).unwrap();
+        s.host.logs.iter().filter_map(|x| x.split("AA vs Axis ").nth(1)?.split(' ').next().map(str::to_owned)).collect::<Vec<_>>()
+    };
+    assert_eq!(fired(None), ["fighter", "pin"]);
+    assert_eq!(fired(Some("aa.order.bomber")), ["pin", "fighter"]);
+    assert_eq!(fired(Some("aa.order.only-bomber")), ["pin"]);
+    assert_eq!(fired(Some("aa.order.only-low")), [""; 0]);
 }

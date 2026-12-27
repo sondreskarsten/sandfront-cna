@@ -197,14 +197,14 @@ impl GameState {
             return self.may_leave(data,id,cp);
         }
         if !self.combined||self.pending.is_some()||self.clock.phase!=Phase::MovementCombat||
-            self.clock.segment!=Some(Segment::Movement)||self.phasing()!=Some(p.side)||p.hex().is_none()||
+            self.phasing()!=Some(p.side)||p.hex().is_none()||
             self.support.pinned.contains(id)||
             self.combat.pinned.contains(id)||p.reserve.is_some()||p.cohesion.collapsed(&self.ruleset){return false}
         if id.as_str()=="unit:cw:sas"{
             return cp==Cp::whole(3) && p.toe>0 && !self.support.immobile.contains(id)
                 && self.voluntary_cap(id).is_none_or(|(cap,_,_)|self.cap_spent(id)+cp<=cap)
         }
-        p.kind==PieceKind::Raider && self.raider_cap(std::slice::from_ref(id),cp).is_ok()
+        p.kind==PieceKind::Raider && self.clock.segment==Some(Segment::Movement) && self.raider_cap(std::slice::from_ref(id),cp).is_ok()
     }
     /// The CP of the cheapest way of a desert raider into a hex, five at
     /// most, the last step into one the enemy may hold (27.42, 27.59);

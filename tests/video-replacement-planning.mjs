@@ -26,9 +26,14 @@ test('§61 and §63 | keep the two later Axis bookings and the Commonwealth adva
   roundTrip(early)
 
   const late=campaign(t,'the-long-retreat')
-  assert.deepEqual(production(late),[[101,'cw'],[102,'axis'],[102,'cw']])
+  // Turn 102 is planned in its first arrival phase, after the convoys (5.2, 20.63).
+  assert.deepEqual(production(late),[[101,'cw']])
   for(const chart of [101,102]){
-    for(let i=0;i<12&&!(late.current?.side==='cw'&&late.current.phase==='production');i++)control(late,'end')
+    for(let i=0;i<40&&!(late.current?.side==='cw'&&late.current.phase==='production');i++){
+      if(late.current)control(late,'end')
+      else if(view(late).clock.phase==='initiative-declaration')issue(late,view(late).to_act,{'declare-initiative':{player_a:'axis'}})
+      else issue(late,view(late).to_act,'pass')
+    }
     assert.deepEqual(at(late),['production',chart,1,'cw'])
     control(late,'buy-cw0-2')
     const rows=late.state.production.cw.incoming.filter(r=>r.id==='cw0'&&r.due===chart+4)

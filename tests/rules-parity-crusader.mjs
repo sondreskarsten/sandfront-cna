@@ -8,7 +8,7 @@ import {Game, LandOrders} from '../land-runtime.mjs'
 const rules = process.env.SANDFRONT_RULES
 assert.ok(rules, 'Set SANDFRONT_RULES to the local sandfront-rules checkout')
 const git = (...args) => execFileSync('git', ['-C',rules,...args], {encoding:'utf8'}).trim()
-assert.equal(git('rev-parse','HEAD'), 'c62ff7e52f1923270bcadf5a9d7b40dfd5faf295')
+assert.equal(git('rev-parse','HEAD'), 'de6548af9c1bcf41949cb8fa3475272d0b9eb062')
 assert.equal(git('status','--porcelain','--','R','data','NAMESPACE','data-raw/json'), '', 'Use a clean oracle')
 
 // Use the real R scenario setup. At the arrival step isolate planned points

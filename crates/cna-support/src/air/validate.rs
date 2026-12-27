@@ -102,6 +102,10 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
     let (mut assigned, mut loaded): (HashMap<&str, f64>, HashMap<&str, f64>) = (HashMap::new(), HashMap::new());
     let (mut scrambled, mut passengers) = (HashSet::new(), HashSet::new());
     ensure(a.stated.get().into_iter().flat_map(|m| m.values()).all(|n| matches!(n.abs(), 1. | 2.)), "Invalid reconnaissance report")?;
+    ensure(a.flak_order.get().into_iter().flatten().all(|(h, x)| battlefield(h)
+        && matches!(x.strip_prefix("only-").unwrap_or(x), "fighter" | "low" | "bomber")), "Invalid flak order")?;
+    ensure([a.double.get(), a.reply.get()].into_iter().flatten().all(|x| matches!(x.as_str(), "strong" | "weak" | "strong-one" | "weak-one"))
+        && a.prey.get().into_iter().flatten().all(|(h, to)| battlefield(h) && battlefield(to)), "Invalid fighter orders")?;
     for o in &a.orders {
         let q = find(&o.id).ok_or("Invalid flight")?;
         let via = o.via.get().map(String::as_str).filter(|v| !v.is_empty());
@@ -111,15 +115,15 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
             && quantity(o.extra) && o.extra <= 3. * q.qty && quantity(o.cargo)
             && (!o.night || matches!(o.mission.as_str(), "port" | "cap" | "escort" | "scramble" | "fort" | "workshop" | "road"))
             && waypoints(via).all(battlefield) && range.is_finite() && cargo_mission(&o.mission) == (o.cargo > 0.)
-            && (o.mission != "transfer" || a.bases.contains_key(&o.h) && o.count == q.qty)
+            && (o.mission != "transfer" || a.bases.contains_key(&o.h) && o.count <= q.qty)
             && (!o.stay.yes() || (o.mission.starts_with("carry-") || o.mission == "airlift") && a.bases.contains_key(&o.h) && !o.night);
         ensure(ok && loadout(q, &o.mission, range, o.night).is_some(), "Invalid flight")?;
         if let Some(x) = o.abort.get() {
-            ensure(combat::may_recall(&o.mission) && matches!(x.condition.as_str(), "now" | "contact") && quantity(x.count) && x.count != 0.
+            ensure(combat::may_recall(&o.mission) && matches!(x.condition.as_str(), "now" | "contact" | "outnumbered") && quantity(x.count) && x.count != 0.
                 && x.count <= o.count && (!whole || x.count == o.count), "Invalid recall order")?;
         }
         ensure(o.aim.get().is_none_or(|x| match o.mission.as_str() {
-            "pin" => matches!(x.as_str(), "infantry" | "armor" | "gun"),
+            "pin" => x.split(',').all(|x| matches!(x, "infantry" | "armor" | "gun")),
             "strafe-infantry" => matches!(x.as_str(), "one" | "spread"),
             m => matches!(m, "fleet" | "torpedo") && !x.is_empty(),
         }), "Invalid target order")?;

@@ -372,3 +372,39 @@ fn the_convoy_is_bombed_from_the_second_division_and_no_shell_32_64() {
     order.sort();
     assert!(west(&state).is_none_or(|at| at >= order[1]));
 }
+
+#[test]
+fn a_defender_that_stands_is_locked_when_the_result_engages_15_81() {
+    use crate::order::Order;
+    let data = graziani();
+    let (mut state, pair, _, free) = two_retreat(&data);
+    let victor = put(&mut state, "unit:cw:1-krrc", "C4018");
+    state.combat.victors = vec![victor.clone()];
+    state.combat.engages = true;
+    let mut gone = state.clone();
+    gone.apply(&data, Side::Axis, Order::Retreat { path: vec![free], pieces: vec![] }).unwrap();
+    assert!(!gone.pieces[&victor].engaged && !gone.combat.engages);
+    state.apply(&data, Side::Axis, Order::Pass).unwrap();
+    assert!(state.pieces[&victor].engaged && !state.combat.engages);
+    assert!(pair.iter().filter(|id| state.pieces[*id].hex().is_some()).all(|id| state.pieces[id].engaged));
+}
+
+#[test]
+fn a_unit_leaves_its_own_formation_without_halting_it_19_43_19_44() {
+    let data = graziani();
+    let mut state = moving(&data, 3, Side::Cw);
+    let own = state
+        .pieces
+        .values()
+        .find(|p| p.side == Side::Cw && p.kind == PieceKind::Combat && p.attached_to.is_some() && p.attached_to == p.parent && p.hex().is_some())
+        .unwrap()
+        .id
+        .clone();
+    let hq = PieceId::from(state.pieces[&own].parent.as_ref().unwrap());
+    let mut lent = state.clone();
+    lent.pieces.get_mut(&own).unwrap().parent = None;
+    state.detach(&data, Side::Cw, &own).unwrap();
+    assert!(!state.split.contains_key(&own));
+    lent.detach(&data, Side::Cw, &own).unwrap();
+    assert_eq!(lent.split.get(&own), Some(&hq));
+}

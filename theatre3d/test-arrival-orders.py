@@ -36,7 +36,7 @@ def exercise(browser, width, height, reset):
             expect(draft.locator('b')).to_contain_text('E1730')
         if key == 'swap-medium-3-1':
             expect(options.locator('option[value="swap-medium-1-1"]')).to_have_count(0)
-            expect(draft).to_contain_text('7/7/6')
+            expect(draft).to_contain_text('8/8/8')
         assert saved() == before, 'Preview spent an order'
         if capture:
             page.wait_for_timeout(450)

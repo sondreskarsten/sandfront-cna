@@ -1473,3 +1473,20 @@ test('§§8.83 and 8.88 Axis reinforcements leave Tripoli and take fuel from its
     assert.equal(dump(game),before)
   }
 })
+
+test('§51.23 the player names the units that go on half rations first',()=>{
+  const g=Game.combinedGame('grazianis-offensive',23n)
+  try{
+    LandOrders.deploy(g)
+    const read=()=>JSON.parse(g.view())
+    const act=campaign=>assert.ok(JSON.parse(g.apply(read().to_act,JSON.stringify({campaign}))).ok,campaign)
+    while(read().support.phase!=='stores')act('end')
+    const ask=read().support.commands.map(o=>o.id).find(id=>id==='half-B5925')
+    act(ask)
+    const named=read().support.commands.map(o=>o.id).filter(id=>id.startsWith(ask+'-'))
+    assert.ok(named.length>1)
+    act(named.at(-1));act('end')
+    assert.equal(g.state.logistics.axis.units[named.at(-1).slice(ask.length+1)].half,true)
+    assert.equal(named.filter(id=>!g.state.logistics.axis.units[id.slice(ask.length+1)].half).length>0,true)
+  }finally{g.free()}
+})

@@ -398,7 +398,11 @@ impl GameState {
                     .map
                     .neighbours(h)
                     .iter()
-                    .any(|n| self.holder(n) == Some(side.other()) && self.could_exert(data, n))
+                    .any(|n| {
+                        self.holder(n) == Some(side.other())
+                            && self.could_exert(data, n)
+                            && self.reaches(data, n, h)
+                    })
         };
         let mut seen: BTreeSet<HexId> = BTreeSet::from([from.clone()]);
         let mut frontier = vec![from.clone()];

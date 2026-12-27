@@ -15,7 +15,7 @@ test('09:31, 1:18:00, 1:23:27 | campaign grants initiative before air assignment
   assert.equal(start.initiative,'axis')
   assert.equal(start.player_a,null)
   const expectedClock=['axis.air-plan','cw.air-plan','axis.strategic-air','cw.strategic-air',
-    'axis.production','cw.production','axis.convoys','cw.convoys','axis.lanes','cw.lanes','axis.stores','cw.stores']
+    'axis.convoys','cw.convoys','axis.lanes','cw.lanes','axis.stores','cw.stores']
   assert.deepEqual(g.state.queue.map(x=>x.side+'.'+x.phase),expectedClock)
   const inventory=(side)=>{
     const units=g.state.air[side].squadrons
@@ -36,8 +36,9 @@ test('09:31, 1:18:00, 1:23:27 | campaign grants initiative before air assignment
     issue(g,side,{campaign:'end'})
     roundTrip(g)
   }
-  assert.equal(view(g).support.phase,'production')
-  assert.equal(view(g).to_act,'cw')
+  // The production windows follow the arrivals (5.2, 20.63).
+  assert.equal(view(g).support.phase,'convoys')
+  assert.equal(view(g).to_act,'axis')
 })
 
 test('09:40–09:56 | §64.2 campaign ends on the last decision of turn 111 stage 3', t=>{

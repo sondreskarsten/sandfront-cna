@@ -298,6 +298,7 @@ impl GameState {
         let (own, others) = (defence(part), defence(&rest));
         let share = (raw * own).checked_div(own + others).unwrap_or(0);
         let victors = std::mem::take(&mut self.combat.victors);
+        let engages = self.combat.engages;
         let asked = |ids: Vec<PieceId>, points: u32| {
             let mut asked = whole.clone();
             if let Some(Pending::ForcedRetreat { pieces, raw, .. }) = &mut asked {
@@ -308,10 +309,12 @@ impl GameState {
         };
         let (gone, left) = (asked(part.to_vec(), share), asked(rest, raw - share));
         self.pending = gone;
+        self.combat.engages = false;
         self.combat.retreating_in_parts = true;
         let done = self.forced_retreat(data, player, Some(path));
         self.combat.retreating_in_parts = false;
         self.combat.victors = victors;
+        self.combat.engages = engages;
         self.pending = if done.is_ok() { left } else { whole };
         done
     }
@@ -605,6 +608,21 @@ impl GameState {
             }
         }
         let victors = std::mem::take(&mut self.combat.victors);
+        // 15.81: those that stood are locked with the units that assaulted them.
+        if std::mem::take(&mut self.combat.engages) && end == start {
+            let locked: Vec<PieceId> = victors
+                .iter()
+                .chain(&pieces)
+                .filter(|id| self.pieces.get(*id).is_some_and(|p| p.hex().is_some()))
+                .cloned()
+                .collect();
+            if pieces.iter().any(|id| locked.contains(id)) {
+                for id in &locked {
+                    self.pieces.get_mut(id).expect("listed").engaged = true;
+                }
+                events.push(Event::Engaged { pieces: locked });
+            }
+        }
         if !self.friendly_combat_in(&start, side, &[]) {
             self.reward_victors(victors);
         }
