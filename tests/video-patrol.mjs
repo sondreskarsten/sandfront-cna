@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {campaign,issue,reopen,roundTrip,view} from './video-tools.mjs'
@@ -38,12 +39,24 @@ test('6:32:00–6:32:39 | two from one hex, three at one target and a six with t
   assert.match(refuse(branch('C4021'),send(1),'16.13'),/at most 2/)
   const g=branch('C4022')
   assert.match(refuse(g,send(2),'16.13'),/at most 3/)
+  // The four examples at 4:48:06 include one zero-cost action. Its fuel
+  // and ammunition are separate from the expenditure in table 6.3.
+  const table=JSON.parse(readFileSync(new URL('../vendor/cna/data/tables/cp-costs.json',import.meta.url)))
+  const cost=id=>table.rows.find(row=>row.id===id).cost
+  assert.deepEqual(['phasing-barrage-or-assault','phasing-probe','poison-water','detach',
+    'attach-assigned','attach-unassigned','patrol'].map(cost),[5,2,1,1,1,2,0])
+  const spent=game=>{
+    const p=view(game).pieces
+    return [p[hussars].cp_spent,p[australians].cp_spent]
+  }
   const known=[]
   for(const exclude of [[],[ix]]){
     const copy=exclude.length?branch('C4022'):g
+    assert.deepEqual(spent(copy),[0,0])
     const bills=issue(copy,'cw',send(1,exclude)).map(e=>e.campaign)
     assert.match(bills[0],/C4021 .*2 ammo and 4 fuel/)
     assert.match(bills[1],/C4022 .*1 ammo and 2 fuel/)
+    assert.deepEqual(spent(copy),[0,0])
     const q=view(copy).patrol_question
     const n=7-exclude.length
     assert.deepEqual([q.least,q.most,q.units.length],[n,n,n])
@@ -51,6 +64,7 @@ test('6:32:00–6:32:39 | two from one hex, three at one target and a six with t
     const event=issue(copy,'axis','pass').find(e=>e.patrolled).patrolled
     assert.deepEqual([event.survival_die,event.recon_die,event.objective_die],[4,6,4])
     assert.deepEqual([event.captured,event.killed,event.objective_captured,event.objective_killed],[0,0,0,0])
+    assert.deepEqual(spent(copy),[0,0])
     const actual=event.described.map(x=>x.piece).sort()
     if(!exclude.length){
       known.push(...actual)
