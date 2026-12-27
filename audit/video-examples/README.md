@@ -54,3 +54,36 @@ At 1:23:14–1:23:42 the two figures concern mainland aircraft. Creator correcti
 | Commonwealth | 19 | 143 | 31 | 174 | 130 |
 
 There are 45 Commonwealth aircraft entries in the supplied characteristics chart. The test also checks that both sides' strategic assignments precede strategic missions, convoy orders, lane assignments and weekly stores. It does not imply 45 flyable types at the opening.
+
+## 1:37:27–2:06:23 · Replacements, convoy reconnaissance and stores
+
+Run `node tests/video-supply.mjs`. These are isolated native support-module replays. They use controlled rolls and stock. The lane orders and ration decisions must be available before submission. This set does not advance a full campaign through seven turns.
+
+| Cue | Source interpretation and tested effect |
+| --- | --- |
+| 1:37:27–1:41:25 | The example books Axis pool points on turn 5 for turn 7, allocates shipping in turn 6 and intercepts that shipping in turn 7. §20.63 and §56 support those lead times. For the Commonwealth, September 1979 erratum §20.72 resolves the conflict with §20.21 in favor of **one month, four turns**, using the planning month's table. A first-of-month gate and the exact phase ordering are separate questions. |
+| 1:41:59, 1:57:59 | §56.24 charges space for planned pool replacements. Listed reinforcements and scheduled replacements are exempt. The unqualified instruction to count every arrival would overcharge the convoy. |
+| 1:44:08–1:56:16 | Level B in September 1940. The chosen die of 2 gives 7,000 + 1,500 × 2 = **10,000 tons**. Applying the same die to both the opening plan and the following plan isolates the difference between this week's sailing and next week's sealed plan. |
+| 1:56:23–1:58:37 | Six printed lanes, only 2, 3 and 6 available to the opening force. Submit a forward shipment and a rear shipment. In the first arrival, check Tobruk capacity used against four tons per ammunition point, one eighth per fuel point and one ton per stores point. The ledger keeps twenty-fourths of a ton. The dispatch choices are controlled inputs. |
+| 1:59:45–2:01:44 | Lane 6 from C4807 costs 21 + 38 = 59. The video names no type. The test limits an eligible Sunderland squadron to four ready aircraft. §42.53 gives 32. A zero cannot occur on a d6. Reading 4 then 1 gives **41, missed**. Reading 3 then 2 succeeds at the boundary. Reading 3 then 3 misses. Only a size band is reported for a sighting under §42.53. |
+| 2:01:44–2:02:40 | No strike while still searching. Only the successful search of the loaded lane unlocks the strike there. The test submits the strike and checks that more than the four reconnaissance sorties flew. |
+| 2:03:28–2:05:16 | A controlled 25-TOE infantry unit consumes 100 stores or, when short, 50 on half rations. Half rations block excess movement and entry into enemy control. Six missed turns produce six cohesion effects. Infantry losses occur at 2%, 4% and 6% of remaining strength, rounded to whole points. Restoring stores ends the streak. Other rates apply to HQs, engineers, guards and prisoners. |
+| 2:05:31–2:06:23 | From 100 fuel and 100 water, Commonwealth turn 46 leaves 91 after weekly losses and 87 after one hot stage. Turn 47 and Axis turn 1 leave 94 then 90. The game floors each loss separately on the remaining stock, including any further hot stages. Adding percentages alone would predict 86 and 89. The test also reopens the same stage to rule out double deductions. |
+
+## 38:27–38:55, 1:17:00–1:20:06 and 2:07:39–2:16:46 · Initiative and weather
+
+Run **node tests/video-initiative.mjs**. The [Brevity calculation](brevity.md) uses a controlled turn 32 position and native dice with seed 32. Closing placement grants the Commonwealth initiative. The Axis cannot make the declaration on its behalf. Forking that same state shows the Commonwealth may select either team to act first.
+
+For ordinary rolls with Rommel present, enumerate 36 pairs. Against a Commonwealth rating of 3 there are 30 Axis wins and 3 ties. Against 4 there are 26 wins and 4 ties. Against 5 there are 21 wins and 5 ties. Rerolling ties gives probabilities 30/33, 26/32 and 21/31. A rating of six does not ensure first choice.
+
+Two Land Game starts isolate the native clock.
+
+* Graziani, seed 1, rolls 6 then 3. A further 6 selects the rainstorm over B, C and D described at 2:16:20. The first pair is a selected input because the weather story gives only the storm and location.
+* Full campaign, seed 5, declares Axis first. The weather dice 2 then 1 give 21, normal on the corrected autumn row. Reopen the start and declare Commonwealth, Axis, Commonwealth at the three stage boundaries. Reserve designation starts the six halves in order CW, Axis, Axis, CW, CW, Axis. This checks the consecutive opportunities on both sides. Reactions and contested decisions remain possible.
+
+## 42:02, 1:27:32–1:30:25 and 2:15:23–2:16:35 · Air exceptions
+
+Run **node tests/video-air.mjs**. Both checks use controlled support-module positions with actual air orders. The ship and tactical target are test inputs.
+
+* Place Valiant in Valletta. Land support at M0805 permits a fleet attack and produces a damage report. In a second position with the same target, assign the Italy and Sicily groups before rolling for Malta. With level 3 and die 3 the available and extra percentages are both 100. A strategic facility attack can be flown, while the fleet order is rejected. This checks attack eligibility independently of sailing to Valletta.
+* C4021 is a valid target under normal weather and under rain limited to A and B. Both rain and sand over B, C and D block that target. Sand also removes a fifth of a local squadron's ready planes, rounded up. Rain does not cause that reduction. A storm in one area does not imply that all commanders lose every action.
