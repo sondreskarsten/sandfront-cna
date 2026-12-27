@@ -687,7 +687,7 @@ impl<'a> Run<'a> {
                 (priority, String::new())
             };
             list.push(Offer::new(format!("run-{}-{to}-{k}", t.id), format!("{} → {to} · {} {k}", job.from, num(job.n)),
-                format!("{} {} trucks · {} CP · {} fuel · {} water{aboard}{relief}", num(job.count), t.class, num(job.cp), num(job.cost), num(job.water)),
+                format!("{} {} truck{} · {} CP · {} fuel · {} water{aboard}{relief}", num(job.count), t.class, plural(job.count), num(job.cp), num(job.cost), num(job.water)),
                 &to, priority, "Truck deliveries", move |r| r.dispatch(&id, &job).map(drop)));
         }
     }
@@ -1266,7 +1266,7 @@ impl<'a> Run<'a> {
                     r.quiet = quiet;
                     result?;
                 }
-                r.emit(format!("{title} · {} orders completed.", requested.len()));
+                r.emit(format!("{title} · {} order{} completed.", requested.len(), plural(requested.len() as f64)));
                 Ok(())
             }));
         }

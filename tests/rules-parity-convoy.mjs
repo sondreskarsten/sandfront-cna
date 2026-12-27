@@ -253,8 +253,9 @@ test('One truck favours two dry units over one nearby and retains both human opt
   const events = []
   c.emit = message => events.push(message)
   L.act(c,'auto-convoy')
-  assert.ok(events.some(text => text.includes('C4021 → C3925') && text.includes('17 water, 8 CP, 2 fuel, 2 water')))
-  assert.match(events.at(-1),/Supply the front/)
+  assert.match(relief[0].detail,/1 medium truck ·/)
+  assert.ok(events.some(text => text.includes('C4021 → C3925 · 1 medium truck, 17 water, 8 CP, 2 fuel, 2 water')))
+  assert.equal(events.at(-1),'Supply the front · 1 order completed.')
   assert.deepEqual([truck.hex,truck.cargo.water,truck.fuel,dump.water],[to,17,2,5])
   issue(c)
   assert.deepEqual(['troops','wing','rear','base'].map(id => s.units[id].dry),[0,0,3,0])
