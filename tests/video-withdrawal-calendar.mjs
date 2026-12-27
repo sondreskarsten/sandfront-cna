@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {Game,LandOrders} from '../land-runtime.mjs'
 import {issue,reopen,roundTrip,view} from './video-tools.mjs'
 
-// The roster, withdrawal rows and deadlines are native. The clock, losses
-// and the location of 5 Indian are controlled to isolate the boundary.
+// The roster, withdrawal rows and deadlines are native. The clock, losses,
+// locations and available motorisation are controlled in the cases below.
 function setup(turn,stage){
   const g=Game.newGame('campaign-game',7n)
   try{
@@ -45,6 +45,20 @@ function close(g){
   assert.fail('The withdrawal deadline was never reached')
 }
 
+function returnStage(t,end,game_turn,stage){
+  // Retain the real withdrawal record and skip to the printed return.
+  Object.assign(end.clock,{game_turn,stage})
+  const back=open(t,end)
+  for(let i=0;i<2;i++){
+    const v=view(back)
+    assert.equal(v.clock.phase,'organisation')
+    issue(back,v.to_act,'pass')
+  }
+  const restored=view(back)
+  assert.equal(restored.clock.phase,'cw-fleet')
+  return restored
+}
+
 test('3:16:57–3:17:18 | 5 Indian needs 9/12 at a base to leave and return',t=>{
   const s=setup(13,3),id=['unit:cw:5-in-hq','unit:cw:1-rfslr','unit:cw:3-1-pjb']
   // One battalion was lost before the deadline. The other two have
@@ -74,19 +88,62 @@ test('3:16:57–3:17:18 | 5 Indian needs 9/12 at a base to leave and return',t=>
       }
     }
     roundTrip(g)
-    // Skip to the printed return of 4 Indian, including its 5th brigade.
-    // Only the date changes. The actual GT13 withdrawal record is retained.
-    Object.assign(end.clock,{game_turn:28,stage:3})
-    const back=open(t,end)
-    for(let i=0;i<2;i++){
-      const v=view(back)
-      assert.equal(v.clock.phase,'organisation')
-      issue(back,v.to_act,'pass')
-    }
-    const restored=view(back)
-    assert.equal(restored.clock.phase,'cw-fleet')
+    const restored=returnStage(t,end,28,3)
     for(const key of id)assert.deepEqual(restored.pieces[key].location,reason?'eliminated':{hex:'E1730'})
   }
+})
+
+test('§20.83 | check the full brigade before separating the counters outside a base',t=>{
+  const s=setup(13,3)
+  const hq='unit:cw:5-in-hq',a='unit:cw:1-rfslr',b='unit:cw:3-1-pjb',c='unit:cw:4-6-rajrf'
+  const all=[hq,a,b,c].sort()
+  for(const key of all)s.pieces[key].attached_to=null
+  for(const [absent,n,passes] of [[hq,6,true],[c,2,true],[c,1,false]]){
+    for(const key of all)s.pieces[key].location={hex:key===absent?'E1430':key===b?'E3613':'E1730'}
+    // Even with the other two battalions at 6/6 each, 13/18 fails and
+    // 14/18 passes. The absentee counts toward the denominator and TOE.
+    s.pieces[c].toe=n
+    const g=open(t,s)
+    const events=close(g),out=JSON.parse(g.save())
+    const leaving=passes?all.filter(key=>key!==absent):[]
+    const lost=passes?[absent]:all
+    assert.deepEqual(events,[
+      ...(passes?[{withdrawn:{pieces:leaving,motorisation:10}}]:[]),
+      {'withdrawal-failed':{pieces:lost,reason:passes?'not in Cairo or Alexandria':'under 75 % of its TOE'}}
+    ])
+    for(const key of leaving)assert.ok(out.withdrawn[key])
+    for(const key of lost){
+      assert.ok(!out.withdrawn?.[key])
+      assert.equal(out.pieces[key].location,'eliminated')
+    }
+    roundTrip(g)
+    const restored=returnStage(t,out,28,3)
+    for(const key of leaving)assert.deepEqual(restored.pieces[key].location,{hex:'E1730'})
+    for(const key of lost)assert.equal(restored.pieces[key].location,'eliminated')
+  }
+})
+
+test('F79 | GT72.2 retains 4 NZ in Alexandria while the rest of 2 NZ leaves',t=>{
+  const s=setup(72,2)
+  const brigade='unit:cw:4-nz-hq',division='unit:cw:2-nz-hq'
+  const staying=['unit:cw:18-nz','unit:cw:19-nz','unit:cw:20-nz',brigade]
+  const leaving=['unit:cw:2-nz-cv',division,'unit:cw:27-nz','unit:cw:4-nz-fld']
+  for(const key of [...staying,...leaving])assert.equal(s.pieces[key].location.hex,'E3613')
+  assert.equal(s.pieces[brigade].attached_to,division)
+  s.motorisation.cw.E3613=90
+  const g=open(t,s)
+  assert.deepEqual(close(g),[{withdrawn:{pieces:leaving,motorisation:90}}])
+  const out=JSON.parse(g.save())
+  for(const key of leaving)assert.ok(out.withdrawn[key])
+  for(const key of staying){
+    assert.equal(out.pieces[key].location.hex,'E3613')
+    assert.equal(out.pieces[key].attached_to,key===brigade?null:brigade)
+    assert.ok(!out.withdrawn[key])
+  }
+  roundTrip(g)
+  const restored=returnStage(t,out,85,2)
+  for(const key of staying)assert.equal(restored.pieces[key].location.hex,'E3613')
+  for(const key of leaving)assert.equal(restored.pieces[key].location.hex,'E1730')
 })
 
 function ranked(t){
