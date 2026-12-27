@@ -149,3 +149,106 @@ test('1:59:45–2:02:40 | four Sunderlands miss at 41, locate at 32, and cannot 
     }
   }
 })
+
+const foot=(h,changes={})=>({id:'i',name:'Infantry',unit_type:'Infantry Bn-Eq',
+  kind:'combat',nation:'it',side:'axis',equivalent:'battalion',location:{hex:h},toe:4,
+  cp_spent:0,cpa:'10',...changes})
+function field(h,rolls=[],changes={}){
+  const c=context({i:foot(h,changes)})
+  c.phase='logistics'
+  c.roll=()=>rolls.shift()??2
+  L.begin(c)
+  return c
+}
+const offers=(c,id)=>L.options(c).some(x=>x.id===id)
+
+test('2:20–2:25 | B3406 and Fort Capuzzo have distinct yields and second-die thresholds',()=>{
+  for(const [h,kind,yields,threshold] of [
+    ['B3406','bir',[50,100,150,200,300,400],4],
+    ['C4020','village',[100,150,200,300,350,500],5]
+  ]){
+    assert.equal(map.places.find(x=>x.hex===h).kind,kind)
+    assert.equal(map.hexes.find(x=>x.id===h).settlement,kind)
+    for(const [i,water] of yields.entries()){
+      for(const reroll of [1,2]){
+        const rolls=[i+1,reroll],c=field(h,rolls)
+        order(L,c,'draw-'+h)
+        const second=i+1>=threshold
+        assert.equal(rolls.length,second?0:1)
+        assert.equal(c.logistics.axis.dumps[h].water,water)
+        assert.equal(!!c.logistics.wells[h].depleted,second&&reroll===1)
+        assert.ok(!offers(c,'draw-'+h))
+        assert.deepEqual(c.changes,[],'§6.3 makes organization draws free')
+      }
+    }
+  }
+})
+
+test('2:24:56–2:25:13 | concealed dry wells, discovery and rain only on the affected sheet',()=>{
+  const h='B3406',c=field(h,[6,1])
+  order(L,c,'draw-'+h)
+  assert.equal(c.logistics.wells[h].secretDry,'axis')
+  assert.ok(L.summary(c).some(x=>x.includes('B3406 dry')))
+  // Model the instant after ownership changes. No combat is being resolved here.
+  c.side='cw'
+  c.stage=2
+  c.view.pieces={b:foot(h,{id:'b',side:'cw',nation:'cw'})}
+  c.view.weather={rainstorm:{sheets:['C']}}
+  L.begin(c)
+  assert.ok(c.logistics.wells[h].depleted)
+  assert.ok(!L.summary(c).some(x=>x.includes('B3406 dry')))
+  // The captured 400 points remain stock even while the well itself is dry.
+  const captured=L.available(c,h,'water')
+  assert.equal(captured,400)
+  order(L,c,'draw-'+h)
+  assert.match(c.messages.at(-1),/depleted/)
+  assert.ok(L.summary(c).some(x=>x.includes('B3406 dry')))
+  assert.equal(L.available(c,h,'water'),captured)
+  c.stage=3
+  c.view.weather={rainstorm:{sheets:['B']}}
+  L.begin(c)
+  assert.equal(c.logistics.wells[h].depleted,false)
+  order(L,c,'draw-'+h)
+  assert.equal(L.available(c,h,'water'),captured+100)
+})
+
+test('2:25:41–2:26:30 | Italian cooking water at −9, −10 and −11 cohesion',()=>{
+  for(const level of [-9,-10,-11]){
+    const c=context({i:foot(hex,{cohesion:{level}})})
+    const stock=L.deposit(c,hex,{stores:32})
+    budget(c)
+    assert.equal(stock.stores,16)
+    assert.equal(L.restrictions(c,['i']).noExcess,true)
+    assert.equal(L.restrictions(c,['i']).pastaDisorganised,level<=-10)
+    c.turn++
+    stock.water=1
+    budget(c)
+    assert.deepEqual([stock.stores,stock.water],[0,0])
+    assert.equal(L.restrictions(c,['i']).noExcess,false)
+    assert.equal(L.restrictions(c,['i']).pastaDisorganised,false)
+    assert.equal(c.view.pieces.i.cohesion.level,level)
+  }
+})
+
+test('2:27:51–2:28:59 | hidden well denial, discovery on draw, 5 CP per sweetening attempt',()=>{
+  const h='C4020',c=field(h,[1,4,3,1])
+  order(L,c,'poison-'+h)
+  assert.deepEqual(c.changes.map(x=>x.amount),[1])
+  assert.ok(c.logistics.wells[h].poisoned)
+  c.side='cw'
+  c.stage++
+  c.view.pieces={b:foot(h,{id:'b',side:'cw',nation:'cw'})}
+  L.begin(c)
+  assert.ok(!offers(c,'sweeten-'+h))
+  assert.ok(!L.summary(c).some(x=>x.includes('poisoned')))
+  order(L,c,'draw-'+h)
+  assert.match(c.messages.at(-1),/poisoned/)
+  assert.equal(L.available(c,h,'water'),0)
+  order(L,c,'sweeten-'+h)
+  assert.ok(c.logistics.wells[h].poisoned)
+  order(L,c,'sweeten-'+h)
+  assert.equal(c.logistics.wells[h].poisoned,false)
+  assert.deepEqual(c.changes.map(x=>[x.piece,x.amount]),[['i',1],['b',5],['b',5]])
+  order(L,c,'draw-'+h)
+  assert.equal(L.available(c,h,'water'),100)
+})
