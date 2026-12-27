@@ -7,9 +7,9 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
 | Native scenario | 29 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 348 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Controlled | 350 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
 | Table or calculation | 40 | Executable arithmetic or data checks. No full order sequence for this claim. |
-| Partial | 34 | Part of the example has executable evidence. The last column identifies outstanding scope. |
+| Partial | 32 | Part of the example has executable evidence. The last column identifies outstanding scope. |
 | Open | 2 | No linked executable check yet. |
 
 Follow the file link and count top-level tests in source order, starting at one. Air combat links use the test subject. Peterhead covers four runs combining each account with the full or divided flak rule. Run the linked JavaScript file with `node` from the repository root.
@@ -146,7 +146,7 @@ Air controls in `air/probes.rs`
 | [2:29:17](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8957s) | Controlled | [supply 9](../../tests/video-supply.mjs) | Unlimited oasis water and unit upkeep. |
 | [2:30:07](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9007s) | Controlled | [supply 9](../../tests/video-supply.mjs) | Oasis upkeep does not permit stores-funded construction. |
 | [2:30:40](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9040s) | Controlled | [supply 10](../../tests/video-supply.mjs) | Supply through connected pipeline for 10 stores per hex. |
-| [2:30:55](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9055s) | Partial | [supply 10](../../tests/video-supply.mjs), [rail water](../../tests/rules-parity-rail-water.mjs) | Downstream service lost on line cut, track destruction or occupation. Individual air and ground attack orders remain. |
+| [2:30:55](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9055s) | Controlled | [supply 10](../../tests/video-supply.mjs), [rail water](../../tests/rules-parity-rail-water.mjs), [pipeline-attacks 1](../../tests/video-pipeline-attacks.mjs), [pipeline-attacks 2](../../tests/video-pipeline-attacks.mjs), [pipeline-attacks 3](../../tests/video-pipeline-attacks.mjs) | Twelve Hurricanes score one hit on 46, two on 51. The latter severs C4708. A raider succeeds on 4 and fails on 5 for 5 CP. The 64th Catanzaro also cuts service by entering. The downstream segment remains laid but dry. |
 | [2:31:03](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9063s) | Controlled | [supply 11](../../tests/video-supply.mjs), [rail water](../../tests/rules-parity-rail-water.mjs), [rail 6](../../tests/video-rail.mjs) | CW builds D3417 then D3317 from railway water at ten stores apiece. Cutting D3133 dries both. The Last Chance gives the Axis a 76-hex rail water exception. |
 | [2:31:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9088s) | Controlled | [supply 2](../../tests/video-supply.mjs) | Separate weekly and heat rounding. |
 | [2:31:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9096s) | Controlled | [supply 12](../../tests/video-supply.mjs) | Dry movement and assault restrictions, half defence and losses after the first dry stage. |
@@ -172,7 +172,7 @@ Air controls in `air/probes.rs`
 | [2:56:16](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10576s) | Controlled | [organisation 6](../../tests/video-organisation.mjs), [formations 1](../../tests/video-formations.mjs) | Seventh clear battalion may cross C2020. Both attempts to finish while overstacked fail. |
 | [2:56:24](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10584s) | Controlled | [organisation 6](../../tests/video-organisation.mjs) | Six separate British battalions occupy clear terrain. |
 | [2:56:32](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10592s) | Controlled | [organisation 7](../../tests/video-organisation.mjs) | 1 CCNN and one extra battalion fit. The listed reconnaissance component is a company. |
-| [2:58:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10680s) | Partial | [organisation 2](../../tests/video-organisation.mjs), [supply 14](../../tests/video-supply.mjs) | Detachment and replacement separately. Combined truck redistribution remains. |
+| [2:58:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10680s) | Controlled | [organisation 2](../../tests/video-organisation.mjs), [supply 14](../../tests/video-supply.mjs), [formations 5](../../tests/video-formations.mjs), [truck-assignment 1](../../tests/video-truck-assignment.mjs), [truck-assignment 2](../../tests/video-truck-assignment.mjs) | Replacements, detachment and truck redistribution tested separately. Thirteen friendly recipients can accept the ten T30 trucks at C4707. The original choice assigns 141st. Selecting 142nd and reloading retains 76 fuel. |
 | [2:58:43](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10723s) | Controlled | [battle-groups 1](../../tests/video-battle-groups.mjs), [battle-groups 2](../../tests/video-battle-groups.mjs), [antitank-guns 1](../../tests/video-antitank-guns.mjs), [antitank-guns 2](../../tests/video-antitank-guns.mjs) | Allegri and Bach form in native scenarios. For controlled augmentation a 5 cm battery requires six of eight at 33rd AT. CW infantry take one or two 2-pounders from GT75. |
 
 ## 3:00 onward
