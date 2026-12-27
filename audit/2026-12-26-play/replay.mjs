@@ -9,6 +9,8 @@ import {oldView,mounts} from './previous-view.mjs'
 const [mode,file,limit='48',option]=process.argv.slice(2)
 assert.ok(!option || mode==='check' && ['--mounted','--arrival-choice','--production','--headquarters'].includes(option))
 const headquarters=option==='--headquarters'
+const demolition=headquarters?JSON.parse(readFileSync(new URL('./demolition-display.json',import.meta.url))):null
+let demolitionViews=0,demolitionQuotes=0
 // Pins from the paired comparison at 52069334042. Never replace a saved
 // state or an order. These hashes cover the entire changed display/event.
 const production=option==='--production'
@@ -64,6 +66,22 @@ for(const scenario of readdirSync('vendor/cna/data/scenarios').filter(f=>f.endsW
    // Paired run 52076150830 found a single additional Axis command.
    // Verify the new bytes AND the entire old view without this one offer.
    let expectedView=delta?.view??before?.view
+   if(demolition?.views[at]){
+    // Only the demolition price and die modifier changed. Undo the exact
+    // checked labels and compare every other byte with the HQ archive.
+    const original=JSON.parse(view)
+    let count=0
+    for(const c of [...(original.raids??[]),...(original.support?.commands??[])]){
+     if(!c.id?.startsWith('blow-')||!Object.hasOwn(demolition.revert,c.detail))continue
+     c.detail=demolition.revert[c.detail]
+     count++
+    }
+    assert.ok(count>0,at+' has a corrected demolition quote')
+    assert.equal(sha(JSON.stringify(original)),before.view,at+' before demolition quotes')
+    expectedView=demolition.views[at]
+    demolitionViews++
+    demolitionQuotes+=count
+   }
    if((production||headquarters)&&at==='campaign-game 8'){
     assert.equal(v.to_act,'axis')
     const replies=v.support.commands.filter(c=>c.id.startsWith('reply-'))
@@ -118,6 +136,7 @@ if(!old)writeFileSync(file,JSON.stringify(trace))
 else assert.deepEqual(Object.keys(old),Object.keys(trace))
 console.log({orders,changed,digest:sha(JSON.stringify(trace))})
 if(headquarters&&Number(limit)===48)assert.equal(checkedReplies,1,'sealed convoy reply checks')
+if(headquarters&&Number(limit)===48)assert.deepEqual([demolitionViews,demolitionQuotes],[81,684])
 if(production&&Number(limit)===48){
  assert.equal(checkedReplies,1,'sealed convoy reply checks')
  assert.deepEqual([Object.keys(display).length,checkedViews,checkedMessages],[22,22,14])
