@@ -163,7 +163,7 @@
         {/if}
       </p>
       {#if pass}
-        {@const c = passConsequence(pass, name, d)}
+        {@const c = passConsequence(pass, name, d, view.combined)}
         <p class="consequence" data-testid="pass-consequence">{c.text}</p>
         <p class="buttons"><button type="button" data-order="pass" disabled={"illegal" in pass} onclick={() => onorder("pass")}>{c.button}</button></p>
       {/if}

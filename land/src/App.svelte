@@ -1,6 +1,6 @@
 <script lang="ts">
   import { sourceLabel } from "./supply";
-  import { clockLine, sideName } from "./clock";
+  import { clockLine, phaseReason, sideName } from "./clock";
   import Counters from "./Counters.svelte";
   import { label, stacks, unknownName } from "./counters";
   import Curtain from "./Curtain.svelte";
@@ -506,7 +506,7 @@
     // Another game was opened while the order was out: it is not this one's.
     if (engine !== e) return false;
     if ("illegal" in r) {
-      illegal = `Illegal (${r.illegal.case}): ${r.illegal.reason}`;
+      illegal = `Illegal (${r.illegal.case}): ${phaseReason(r.illegal.reason, view.combined)}`;
       // A refused sealed answer stays out of the log: the engine's reason
       // repeats the answer, and the log is the other side's to read next.
       if (!("sealed" in (view.pending ?? {}))) log = withIllegal(log, illegal);
@@ -538,7 +538,7 @@
       log = withEvents(
         log,
         clockLine(before),
-        formatEvents(r.ok, name),
+        formatEvents(r.ok, name, before.combined),
       );
       curtain = curtainAfter(before.to_act, view.to_act);
     }
@@ -627,7 +627,7 @@
       fuel: v.combined ? "stack and local stocks" : fuelFrom
         ? sourceLabel(v, fuelFrom, id => label(v.pieces[id]).short) : "nearest supply in range",
       retreat: retreat ? { distance: retreat.hexes, stand, note: retreatException(retreat)?.note } : undefined,
-      targets: reaches, refusal: reach.illegal?.reason,
+      targets: reaches, refusal: reach.illegal ? phaseReason(reach.illegal.reason, v.combined) : undefined,
     } : null;
     if (!move && !v.support) return;
     let live = true;
@@ -647,7 +647,7 @@
         if (!current() || (!target && !campaign(id))) return "This order is no longer offered.";
         const result = await e.preview(actor, target ? pathOrder(target.path) : {campaign: id});
         // Never export the events of a preview or a sealed answer.
-        return "illegal" in result ? result.illegal.reason : null;
+        return "illegal" in result ? phaseReason(result.illegal.reason, v.combined) : null;
       },
       async issue(id) {
         if (!current()) return false;
@@ -926,7 +926,7 @@
           const p = before.pieces[id] ?? next.pieces[id];
           return p ? label(p).long : unknownName(id);
         };
-        log = withEvents(log, clockLine(before), formatEvents(fresh, name));
+        log = withEvents(log, clockLine(before), formatEvents(fresh, name, before.combined));
       }
       view = next;
       turnText = e.turnText;

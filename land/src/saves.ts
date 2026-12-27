@@ -2,7 +2,7 @@
 // `save()` writes is the save format, so this is naming, the
 // `localStorage` slot and the seed field. Pure functions; the app does
 // the downloading and the storage.
-import { clockLine } from "./clock";
+import { clockLine, windowTitle } from "./clock";
 import type { View } from "./types";
 
 /** The `localStorage` key the autosave sits under. */
@@ -40,8 +40,9 @@ export function describeSave(json: string): string | null {
     if (!v || typeof v !== "object" || !v.clock || typeof v.clock.game_turn !== "number") return null;
     const info = (v as {sandfront?:{queue?:{turn:number;stage:number;phase:string;side:string}[]}}).sandfront
     const active=info?.queue?.[0]
-    if(active)return "Combined · GT "+active.turn+" · "+active.phase.replaceAll('-',' ')+" · "+(active.side==="cw"?"Commonwealth":"Axis")
-    return (info?"Combined · ":"")+clockLine({ clock: v.clock, pending: v.pending ?? null, over: v.over ?? null } as View);
+    if(active)return "Combined · GT "+active.turn+" · "+windowTitle(active.phase,active.phase.replaceAll('-',' '))+" · "+(active.side==="cw"?"Commonwealth":"Axis")
+    const combined=!!info || !!v.combined;
+    return (combined?"Combined · ":"")+clockLine({ combined, clock: v.clock, pending: v.pending ?? null, over: v.over ?? null } as View);
   } catch {
     return null;
   }
