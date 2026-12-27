@@ -1,0 +1,45 @@
+name: Compare optional Nofilia routing on the corrected openings
+on:
+  push:
+    branches: ['compare/optional-depots-18']
+    paths: ['.github/workflows/compare-nofilia.yml']
+permissions:
+  contents: read
+jobs:
+  trials:
+    name: ${{ matrix.staff }} seed ${{ matrix.seed }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        staff: [automatic, optional]
+        seed: [7,23,41]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 6
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Select one commander
+        run: |
+          if [ "${{ matrix.staff }}" = automatic ]; then
+            git show 5b4878682ca141201f383b65ff4019641ce9fa9f:land-orders.js > land-orders.js
+          fi
+          sha256sum test-computer-play.mjs land-orders.js land/src/pkg/cna_web_bg.wasm
+      - name: Play up to 333 stages
+        shell: bash
+        run: |
+          node test-computer-play.mjs campaign-game 333 ${{ matrix.seed }} | tee output.log
+          node -e "const a=require('fs').readFileSync('output.log','utf8').trim().split('\n').map(JSON.parse); if(!a.at(-1).score || a.some((v,i)=>v.completed!==i+1))throw Error('unfinished campaign')"
+      - name: Retain stage reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ matrix.staff }}-${{ matrix.seed }}
+          path: output.log
+          if-no-files-found: error
+          retention-days: 3
