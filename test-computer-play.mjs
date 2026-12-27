@@ -168,12 +168,60 @@ function play(slug,stages,seed,dir,resume,staff=LandOrders){
   }finally{game.free()}
 }
 
+// Exercise the two separate engine decisions, without stepping through an
+// entire campaign. Never log the save or an opponent's force information.
+function relief(file,prior){
+  const g=Game.load(readFileSync(file,'utf8'))
+  try{
+    const snapshot=g.save(), v=JSON.parse(g.view()), side=v.to_act
+    const before=prior.candidates(g,v)[0]
+    assert.ok(['pass','end-segment'].includes(before.order),'Expected a stalled movement decision')
+    const split=LandOrders.candidates(g,v)[0]
+    assert.equal(g.save(),snapshot,'Comparing recommendations mutated the game')
+    assert.ok(split.order.detach,'Expected an order to detach a covering force')
+    const piece=split.order.detach.piece, parent=v.pieces[piece].attached_to
+    const origin=v.pieces[piece].location.hex
+    const formation=Object.values(v.pieces).filter(q=>{
+      if(q.side!==side || q.kind!=='combat' || !q.toe || q.unit_type==='Infantry guard')return false
+      while(q.attached_to)q=v.pieces[q.attached_to]
+      return q.id===parent
+    })
+    assert.ok(formation.length && formation.every(p=>v.field.units[p.id]?.ammo===0))
+    const apply=order=>{
+      const result=JSON.parse(g.apply(side,JSON.stringify(order)))
+      assert.ok(result.ok,result.illegal?.reason)
+      return result.ok
+    }
+    apply(split.order)
+    const next=JSON.parse(g.view())
+    assert.equal(next.to_act,side)
+    assert.ok(!next.pieces[piece].attached_to)
+    const {order}=LandOrders.candidates(g,next)[0]
+    assert.ok(order.move && [parent,piece].includes(order.move.pieces[0]))
+    const dest=order.move.path.at(-1)
+    assert.ok(next.field.markers.some(m=>m.hex===dest && m.ammo && m.water && m.stores))
+    const events=apply(order), after=JSON.parse(g.view())
+    const troops=h=>formation.filter(p=>after.pieces[p.id]?.location?.hex===h && after.pieces[p.id].toe).length
+    assert.ok(troops(origin)>0,'Only headquarters or guards left on the objective')
+    assert.ok(troops(dest)>0,'No combat troops reached the depot')
+    console.log(JSON.stringify({side,clock:v.clock,before:before.id,origin,dest,holding:troops(origin),
+      atDepot:troops(dest),movementCP:events.reduce((n,e)=>n+(e.moved?.cost||0),0),
+      movementFuel:events.reduce((n,e)=>n+Number(e.campaign?.match(/· ([\d.]+) fuel for [\d.]+ movement CP/)?.[1]||0),0),
+      losses:events.reduce((n,e)=>n+(e.losses?.points||0),0)}))
+  }finally{g.free()}
+}
+
 const [scenario,...args]=process.argv.slice(2)
 if(scenario==='--inspect'){
   for(const file of args){
     const g=Game.load(readFileSync(file,'utf8'))
     try{console.log(JSON.stringify(inspect(g,JSON.parse(g.view()))))}finally{g.free()}
   }
+}else if(scenario==='--relief'){
+  const [baseline,file]=args
+  assert.ok(file,'Expected a prior policy and a stalled campaign save')
+  await import(pathToFileURL(baseline))
+  relief(file,globalThis.LandOrders)
 }else if(scenario==='--compare'){
   const [baseline,file,stages='2']=args
   assert.ok(file && Number.isSafeInteger(+stages) && +stages>0,'Expected a policy, save and positive stage count')
