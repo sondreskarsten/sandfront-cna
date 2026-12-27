@@ -7,10 +7,10 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
 | Native scenario | 25 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 237 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Controlled | 244 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
 | Table or calculation | 40 | Executable arithmetic or data checks. No full order sequence for this claim. |
-| Partial | 105 | Part of the example has executable evidence. The last column identifies outstanding scope. |
-| Open | 46 | No linked executable check yet. |
+| Partial | 106 | Part of the example has executable evidence. The last column identifies outstanding scope. |
+| Open | 38 | No linked executable check yet. |
 
 Follow the file link and count top-level tests in source order, starting at one. For air-combat, 6 designates the paired Peterhead runs declared in a loop. Run the linked JavaScript file with `node` from the repository root.
 
@@ -158,10 +158,10 @@ Air controls in `air/probes.rs`
 | [2:38:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9530s) | Native scenario | [organisation 2](../../tests/video-organisation.mjs) | Detachment and return by accepted orders. |
 | [2:40:04](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9604s) | Partial | [organisation 1](../../tests/video-organisation.mjs), [organisation 3](../../tests/video-organisation.mjs), [formations 3](../../tests/video-formations.mjs) | The host carries I(M) and the nested 219th Legion until detachment. Printed counter representation remains separate. |
 | [2:41:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9680s) | Native scenario | [organisation 2](../../tests/video-organisation.mjs) | 219th Legion stays assigned during detachment and retains its three battalions. |
-| [2:42:32](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9752s) | Open | — | Identify altered counter using a clear frame. |
-| [2:43:07](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9787s) | Open | — | Counter symbol, size and stacking in the altered example. |
+| [2:42:32](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9752s) | Partial | [organisation 10](../../tests/video-organisation.mjs) | 2:42:46 shows a marked fifth counter left of four. The inset depicts 1 CCNN independently. No legible identification of the mark or evidence that it corrects an error. |
+| [2:43:07](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9787s) | Partial | [organisation 10](../../tests/video-organisation.mjs), [organisation 7](../../tests/video-organisation.mjs) | The inset shows 1 CCNN as an infantry division with five SP. The physical counters cannot all be read at this distance. |
 | [2:43:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9827s) | Native scenario | [organisation 3](../../tests/video-organisation.mjs) | 4 RHA and 1 RTR have distinct assignments within 7th Armoured. |
-| [2:44:18](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9858s) | Open | — | Confirm unassigned dash and parenthetical marker examples visually. |
+| [2:44:18](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9858s) | Partial | [organisation 10](../../tests/video-organisation.mjs) | Parenthesised five shown for the 1 CCNN division in the inset. The unassigned dash on the separate counter could not be verified. |
 | [2:45:31](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=9931s) | Controlled | [organisation 4](../../tests/video-organisation.mjs) | 1 CCNN has one empty AT slot. Two extras allowed, with a shared infantry or tank limit of one. |
 | [2:47:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10048s) | Controlled | [organisation 4](../../tests/video-organisation.mjs), [formations 2](../../tests/video-formations.mjs) | Removing a regular engineer and legion does not expand the two-extra limit. |
 | [2:50:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10220s) | Controlled | [organisation 1](../../tests/video-organisation.mjs), [formations 4](../../tests/video-formations.mjs) | The original 1 CCNN roster keeps seven M11/39. A controlled breakdown leaves five operating and two wrecks. |
@@ -226,13 +226,13 @@ Air controls in `air/probes.rs`
 | [3:34:02](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12842s) | Controlled | [fleet 2](../../tests/video-fleet.mjs) | Commonwealth fleet assignment and repair. |
 | [3:35:25](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12925s) | Partial | [supply 17](../../tests/video-supply.mjs) | San Giorgio at Tobruk as blockship. Movement denial remains. |
 | [3:36:56](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13016s) | Controlled | [supply 17](../../tests/video-supply.mjs) | Effective port capacity 5 to 2, restored across three paid stages. |
-| [3:37:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13041s) | Open | — | Voluntary port obstruction rules. |
+| [3:37:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13041s) | Controlled | [convoy 7](../../test-convoy-game.mjs), [convoy 8](../../test-convoy-game.mjs), [convoy 10](../../test-convoy-game.mjs) | Harbour closure accepts a marked divisional HQ and refuses an unmarked one. Port repair spends supplies and restores Tobruk in stages. |
 | [3:39:29](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13169s) | Controlled | [fleet 20](native-cases.md#case-20), [fleet 21](native-cases.md#case-21) | Valiant may fire once in a stage. A second barrage is refused and the next two stages are spent in Alexandria. |
 | [3:40:05](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13205s) | Partial | [fleet 2](../../tests/video-fleet.mjs) | Valiant 6 guns, 12 AA. Other ratings and calendar separate. |
 | [3:40:38](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13238s) | Partial | [fleet 22](native-cases.md#case-22), [fleet 23](native-cases.md#case-23), [fleet 24](native-cases.md#case-24), [fleet 25](native-cases.md#case-25) | One stage out requires two in port, three require six, a fourth at sea is denied. Valletta does not discharge the firing obligation. Supply cost is unverified. |
 | [3:41:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13268s) | Partial | [fleet 2](../../tests/video-fleet.mjs), [air 1](../../tests/video-air.mjs) | Ship repair and air attack only. Shore artillery remains. |
 | [3:41:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13280s) | Controlled | [fleet 2](../../tests/video-fleet.mjs) | One gun restored each six stages. Four of six guns needed to leave after crippling. |
-| [3:41:59](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13319s) | Partial | [fleet 26](native-cases.md#case-26), [fleet 27](native-cases.md#case-27) | R-019 uses Bxx29 as the western limit. The check allows about 100 sea hexes, including a possible 101. A strict 100-hex limit differs. |
+| [3:41:59](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13319s) | Controlled | [fleet 26](native-cases.md#case-26), [fleet 27](native-cases.md#case-27), [fleet 3](../../tests/video-fleet.mjs) | §30.15 enforces both the Bxx29 boundary and a strict 100 sea hexes. B5729 and B5829 are at 100. The menu offers 295 stations. B5829 reloads successfully and B5828 is refused. |
 | [3:48:58](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13738s) | Controlled | [fleet 1](../../tests/video-fleet.mjs) | July 1941 execution, seven stages after planning. A 1 gives three dice totaling 12, allocated once. |
 | [3:50:01](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13801s) | Partial | [air-combat 6](../../tests/video-air-combat.mjs) | Squadron and crew assignments in the worked duel. Seven-segment order incomplete. |
 | [3:51:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=13875s) | Table or calculation | [air-orders 1](../../tests/video-air-orders.mjs) | 23 land-support types split four non-combat, ten fighter and nine bombing. |
@@ -287,8 +287,8 @@ Air controls in `air/probes.rs`
 | [4:22:30](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=15750s) | Table or calculation | [air-combat 3](../../tests/video-air-combat.mjs) | Highest band returns four on 15 and seven at the maximum. |
 | [4:22:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=15767s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs), [air probes 5](../../crates/cna-support/src/air/probes.rs) | Two eligible Peterhead units fit. A three-target control changes first priority among armour, infantry and guns. |
 | [4:23:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=15800s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs) | Both fictional units pinned. |
-| [4:23:27](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=15807s) | Open | — | §41.9 versus older definition in a land order. |
-| [4:24:09](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=15849s) | Partial | [air-combat 6](../../tests/video-air-combat.mjs) | Pins recorded with no direct strength losses. Phasing, defence, EZOC and duration need land-order tests. |
+| [4:23:27](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=15807s) | Controlled | [air-pins 1](../../tests/video-air-pins.mjs), [air-pins 2](../../tests/video-air-pins.mjs) | §41.9 uses the initiative order. If CW goes first, the pin expires for the second half. Otherwise it lasts through the stage. |
+| [4:24:09](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=15849s) | Partial | [air-combat 6](../../tests/video-air-combat.mjs), [air-pins 1](../../tests/video-air-pins.mjs), [air-pins 2](../../tests/video-air-pins.mjs) | No direct damage. Half CPA for 1 KRRC with entry and exit denied and both initiative orders checked. Voluntary combat and defence remain. |
 | [4:25:52](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=15952s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs) | Return and refit costs checked against the original bases. |
 | [4:26:52](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16012s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs) | Squadron refit with controlled dice. |
 | [4:27:17](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16037s) | Controlled | [air-orders 13](../../tests/video-air-orders.mjs) | With a borrowed crew nine of twelve aircraft return, then all three remaining on the next attempt. One store per attempt. |
@@ -306,7 +306,7 @@ Air controls in `air/probes.rs`
 | [4:36:32](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16592s) | Controlled | [ground 6](../../tests/video-ground.mjs), [cycle 10](native-cases.md#case-10), [cycle 19](native-cases.md#case-19) | Declining release can end the phase. Ending the segment instead starts another movement cycle with CP retained. |
 | [4:38:06](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16686s) | Controlled | [ground 6](../../tests/video-ground.mjs), [cycle 19](native-cases.md#case-19) | Six combat steps. A second movement cycle opens, with another ZOC declaration. |
 | [4:38:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16730s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Controlled GT1 positions, two infantry battalions and two artillery battalions at C3824. |
-| [4:39:48](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16788s) | Open | — | 7 Medium counter symbol versus code. |
+| [4:39:48](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16788s) | Partial | [organisation 11](../../tests/video-organisation.mjs), [ground 6](../../tests/video-ground.mjs) | 7 Medium has a regimental name. CW code x gives artillery battalion strength with six 60-pounder points. Size marking on the printed counter remains unverified. |
 | [4:39:56](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16796s) | Controlled | [ground 6](../../tests/video-ground.mjs) | 3 RHA is battalion-equivalent with six 2-pounders despite the spoken company. |
 | [4:40:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16820s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Seven A9s oppose an augmented 1st Libyan with nine CV33s. |
 | [4:41:19](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16879s) | Partial | [ground 6](../../tests/video-ground.mjs) | Ratio of 30 to 12 infantry TOE. No actual headcount determined. |
@@ -356,10 +356,10 @@ Air controls in `air/probes.rs`
 | [5:03:22](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18202s) | Controlled | [ground 6](../../tests/video-ground.mjs) | CV33 45 fuel falls to 36 after two steps. |
 | [5:04:19](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18259s) | Controlled | [ground 3](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Every truck burns one from 6 or 8 capacity. |
 | [5:04:49](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18289s) | Open | — | Refuel from cargo, siphoning and no foot fuel charge. |
-| [5:05:32](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18332s) | Partial | [ground 6](../../tests/video-ground.mjs) | ZOC stop verified. Later exit cost remains. |
-| [5:06:05](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18365s) | Open | — | Which counters exert control. |
+| [5:05:32](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18332s) | Controlled | [ground 6](../../tests/video-ground.mjs), [air-pins 2](../../tests/video-air-pins.mjs) | C3823 entrant stops. An existing contact at C3921 costs two extra CP to break in a separate controlled copy. |
+| [5:06:05](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18365s) | Controlled | [zoc 44](native-cases.md#case-44) | §10.11 requires more than one combat SP and at least ten raw defence. A single 11 Hussars battalion with 24 defence is insufficient, C3922 with 30 defence qualifies. |
 | [5:06:31](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18391s) | Open | — | Compulsory attack, holding barrage or three-hex retreat. |
-| [5:06:54](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18414s) | Open | — | No land ZOC at sea. |
+| [5:06:54](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18414s) | Controlled | [zoc 45](native-cases.md#case-45) | Control does not reach C4022 at sea from C3922. The escarpment C4020–C4121 blocks it too. |
 | [5:07:02](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18422s) | Partial | [ground 6](../../tests/video-ground.mjs) | C3823 entrant fights. Disengagement in repeat remains. |
 | [5:07:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18441s) | Partial | [ground 6](../../tests/video-ground.mjs) | All six can react. Withdrawal cost not exercised. |
 | [5:07:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18473s) | Open | — | Engaged versus ordinary contact. |
@@ -456,7 +456,7 @@ Air controls in `air/probes.rs`
 | [6:08:40](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22120s) | Open | — | Excess CP penalty before battle and inactivity gains. |
 | [6:09:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22160s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Zero cohesion. Controlled 32 and 25 give neither side a modifier. |
 | [6:10:06](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22206s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Basic +2 without terrain adjustment. |
-| [6:10:41](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22241s) | Partial | [ground 6](../../tests/video-ground.mjs) | Attacker division has morale −2. Test how a detached attacker changes this. |
+| [6:10:41](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22241s) | Controlled | [ground 6](../../tests/video-ground.mjs), [formations 7](../../tests/video-formations.mjs) | In a separate tank-only control an attached XXI(L) uses 1st Libyan morale −2. Detached it uses zero. The same rolls change the shift from −6 to −4 and cause one defender loss. |
 | [6:11:12](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22272s) | Partial | [ground 6](../../tests/video-ground.mjs) | Guards +1 and 1 RTR +2. Final shifts match −4 morale and +4 size, components not individually emitted. |
 | [6:12:16](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22336s) | Open | — | Shell formation size adjustment. |
 | [6:13:04](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22384s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Division versus battalion adds four. Net shift zero. |

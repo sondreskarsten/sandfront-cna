@@ -1,6 +1,6 @@
 # Native checks for video examples
 
-These existing engine tests passed in the baseline Rust run. Each is a controlled comparison. The [example index](coverage.md) identifies the question and limits of that comparison. Run the test by name with `cargo test -p cna-game <function>`.
+All except case 27 passed in the baseline Rust run. The revised §30.15 check in case 27 passed in [the subsequent workspace run](https://github.com/sondreskarsten/sandfront-cna/actions/runs/52066983801/job/160992774938). Each is a controlled comparison. The [example index](coverage.md) identifies the question and limits of that comparison. Run the test by name with `cargo test -p cna-game <function>`.
 
 ## Case 1
 
@@ -108,7 +108,7 @@ These existing engine tests passed in the baseline Rust run. Each is a controlle
 
 ## Case 27
 
-[fleet.rs](../../crates/cna-game/src/fleet.rs) · `row_xx29_lies_about_100_sea_hexes_out_r_019`
+[fleet.rs](../../crates/cna-game/src/fleet.rs) · `stationing_limits_are_independent_30_15`
 
 ## Case 28
 
@@ -173,3 +173,11 @@ These existing engine tests passed in the baseline Rust run. Each is a controlle
 ## Case 43
 
 [road.rs](../../crates/cna-game/src/road.rs) · `trucks_in_convoy_take_room_on_the_road_9_29`
+
+## Case 44
+
+[zoc.rs](../../crates/cna-game/src/zoc.rs) · `eligibility_counts_combat_sp_and_defence_points`
+
+## Case 45
+
+[zoc.rs](../../crates/cna-game/src/zoc.rs) · `reach_stops_at_escarpments_and_where_no_unit_could_enter`

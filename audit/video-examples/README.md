@@ -241,3 +241,9 @@ The combined case in `tests/video-ground.mjs` keeps the actual breakdown at C382
 To exercise the hypothetical later attempt, six separate copies clear the two arrival flags and use different positions in the seed-9 die sequence. This isolates the repair without simulating intervening turns. A die of 1, 2, 3 or 4 produces one CV33 replacement point and releases the four fuel to the dump. A 5 or 6 leaves the wreck and its fuel at the site. All six attempts cost one store and one fuel. Recovery of four fuel from the vehicle explains why a successful repair leaves more in the dump than it held before the order.
 
 The restriction on destroyed tanks at 5:19:35 has a mobile workshop exception in §22.62. Commonwealth recovery squadrons can attempt selected destroyed tanks in the field. The German squadron excludes Italian and captured tanks. Scenario repair lists can also override the general list of major sites under R-099.
+
+## 2:42:46 and 4:24:09–4:25:21 · Counter and pin checks
+
+The enlarged inset identifies the 1 CCNN infantry counter with XX and (5). The board image does not resolve a handwritten correction or prove the absence of a dash. The 7 Medium unit has a regimental name but uses the Commonwealth artillery battalion characteristics under code x. The printed symbol remains unresolved.
+
+The two cases in `tests/video-air-pins.mjs` start with the pin applied to 1 KRRC in the first stage of Graziani’s Offensive, seed 9. This is a controlled substitute for the fictional Peterhead battalion. The aircraft checks are separate. Starting on either side of the initiative choice, the pinned battalion retains six TOE and may spend five CP. Its pin ends after its own half. A second comparison uses C4020’s declared zone. The pinned unit can neither enter nor leave that zone. In the unpinned copies the approach costs eight CP and leaving costs six plus two to break contact.
