@@ -39,7 +39,7 @@ jobs:
         run: |
           npm --prefix land ci --ignore-scripts --no-audit --no-fund
           npm --prefix theatre3d ci --ignore-scripts --no-audit --no-fund
-          python -m pip install playwright
+          python -m pip install playwright==1.66.1
           command -v google-chrome || python -m playwright install --with-deps chrome
       - name: Check client and build both offline games
         run: |
@@ -56,6 +56,21 @@ jobs:
             mkdir -p "proof/$test"
             python -X utf8 -u "theatre3d/test-$test.py" "proof/$test"
           done
+          python -X utf8 -u theatre3d/test-delivery.py
+      - name: Retain the exact tested clients and their checksums
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: offline-clients
+          path: |
+            Sandfront.html
+            Sandfront-3D.html
+            Sandfront-Atlas.html
+            land/dist/
+            theatre3d/view.js
+            theatre3d/world-build.json
+            sim-data.js
+          if-no-files-found: error
+          retention-days: 2
       - name: Save screenshots for visual review
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
