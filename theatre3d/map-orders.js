@@ -38,13 +38,14 @@ function choices({support,move,supply}){
 
 function routeDetail(m,r){
   const notes=[]
-  if(m.retreat&&!r.short)notes.push('Meets the '+m.retreat.distance+'-hex order.'+
+  if(m.retreat?.note)notes.push(m.retreat.note)
+  else if(m.retreat&&!r.short)notes.push('Meets the '+m.retreat.distance+'-hex order.'+
     (m.retreat.stand!==undefined?' Standing costs '+m.retreat.stand+' damage.':''))
   if(r.fuel)notes.push('Fuel from '+m.fuel+'.')
   if(r.dp)notes.push('Up to '+r.dp+' DP can lower cohesion.')
   if(r.ends_in_zoc)notes.push('Enemy control stops the move here.')
   if(r.may_be_interrupted)notes.push('A reaction or hidden zone may stop you early.')
-  if(r.short)notes.push(r.short+(r.short===1?' hex':' hexes')+' short. Lose 10% of raw points per missing hex.')
+  if(r.short&&!m.retreat?.note)notes.push(r.short+(r.short===1?' hex':' hexes')+' short. Lose 10% of raw points per missing hex.')
   if(m.assault)notes.push('Declares intent to attack adjacent enemies.')
   if(m.stops)notes.push('Rail stops on this route apply.')
   return notes.join(' ')
@@ -233,6 +234,7 @@ export function mapOrders(board,svg,refresh){
       (low?'Teal has no listed warnings. Check amber or dashed edges before moving.':'Pick a destination to check the cost and risks.')
       :site?'Orders at or referring to '+place(site)+'.'
         :bySite.size?'Tap a gold outline or choose an order from any site.':'These orders have no single map site.'
+    if(m?.retreat?.note)hint.textContent=m.retreat.note
     if(sites){
       siteSelect.value=site||''
       hint.textContent=site

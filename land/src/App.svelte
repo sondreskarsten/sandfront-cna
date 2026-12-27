@@ -20,6 +20,7 @@
   import { addStop, stopsOn, type RailStop } from "./rail";
   import OffMap from "./OffMap.svelte";
   import Pending from "./Pending.svelte";
+  import { retreatException } from "./pending";
   import PhaseControls from "./PhaseControls.svelte";
   import Placements from "./Placements.svelte";
   import BuiltHexsides from "./BuiltHexsides.svelte";
@@ -625,7 +626,7 @@
       assault: purpose === "move" && assault, stops: railStops.length,
       fuel: v.combined ? "stack and local stocks" : fuelFrom
         ? sourceLabel(v, fuelFrom, id => label(v.pieces[id]).short) : "nearest supply in range",
-      retreat: retreat ? { distance: retreat.hexes, stand } : undefined,
+      retreat: retreat ? { distance: retreat.hexes, stand, note: retreatException(retreat)?.note } : undefined,
       targets: reaches, refusal: reach.illegal?.reason,
     } : null;
     if (!move && !v.support) return;
