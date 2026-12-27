@@ -63,14 +63,17 @@ impl ConvoyBombing {
 
     /// The bomb points against a convoy on `lane` when the westernmost
     /// full Commonwealth division stands in `sheet` and `column`: down
-    /// the lane's column while the division is in or west of each row's
-    /// threshold, the last such row (32.66). None when it is east of the
-    /// first, or the lane is not on the chart.
+    /// the lane's column while the division is beyond, that is west of,
+    /// each row's hexrow, the last such row; a division standing in the
+    /// hexrow itself has not passed it (key of chart 32.66, scan n176:
+    /// "the westernmost hexrow beyond which a qualifying Allied division
+    /// is situated"). None when it is in or east of the first, or the
+    /// lane is not on the chart.
     pub fn bomb_points(&self, lane: u8, sheet: char, column: u8) -> Option<BombPoints> {
         let i = self.routes.iter().position(|r| *r == lane)?;
         self.rows
             .iter()
-            .take_while(|row| row.thresholds[i].is_some_and(|t| (sheet, column) <= t.key()))
+            .take_while(|row| row.thresholds[i].is_some_and(|t| (sheet, column) < t.key()))
             .last()
             .map(|row| row.bomb_points)
     }
@@ -227,9 +230,12 @@ mod tests {
         // Lane 1 reads C1, B16, B1, A18 down its column.
         assert_eq!(chart.bomb_points(1, 'D', 5), None, "east of C1");
         let at = |s, c| chart.bomb_points(1, s, c).map(|b| b.from);
-        assert_eq!(at('C', 1), Some(21), "in the threshold column");
+        // A division in the hexrow has not gone beyond it (key of 32.66).
+        assert_eq!(at('C', 1), None, "in the threshold hexrow");
+        assert_eq!(at('B', 33), Some(21), "beyond C1");
         assert_eq!(at('B', 20), Some(21));
-        assert_eq!(at('B', 16), Some(41));
+        assert_eq!(at('B', 16), Some(21), "in the hexrow of the second row");
+        assert_eq!(at('B', 15), Some(41));
         assert_eq!(at('A', 30), Some(81));
         // Below A18 lane 1 has only dashes: 121-160 is as hard as it gets.
         assert_eq!(at('A', 1), Some(121));
