@@ -181,3 +181,91 @@ All except case 27 passed in the baseline Rust run. The revised §30.15 check in
 ## Case 45
 
 [zoc.rs](../../crates/cna-game/src/zoc.rs) · `reach_stops_at_escarpments_and_where_no_unit_could_enter`
+
+## Case 46
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `a_must_attack_retreat_goes_three_hexes_without_doubling_back_10_36`
+
+## Case 47
+
+[movement.rs](../../crates/cna-game/src/movement.rs) · `an_engaged_unit_disengages_for_4_cp_whatever_the_zoc`
+
+## Case 48
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `a_probe_at_minus_four_or_better_holds_a_hex_off`
+
+## Case 49
+
+[prisoners.rs](../../crates/cna-game/src/prisoners.rs) · `a_collapsed_unit_surrenders_its_infantry_as_prisoners_28_11`
+
+## Case 50
+
+[prisoners.rs](../../crates/cna-game/src/prisoners.rs) · `prisoners_march_to_alexandria_and_leave_play_28_15`
+
+## Case 51
+
+[prisoners.rs](../../crates/cna-game/src/prisoners.rs) · `axis_prisoners_reach_the_tripolitania_box_three_phase_hs_after_a2802_r132`
+
+## Case 52
+
+[prisoners.rs](../../crates/cna-game/src/prisoners.rs) · `trucks_carry_prisoners_with_their_guards_28_18`
+
+## Case 53
+
+[patrol.rs](../../crates/cna-game/src/patrol.rs) · `the_hex_and_target_limits_hold_across_the_phases_patrols_16_13`
+
+## Case 54
+
+[patrol.rs](../../crates/cna-game/src/patrol.rs) · `described_units_are_battalions_first_and_never_an_excluded_one_16_53`
+
+## Case 55
+
+[dummy_tanks.rs](../../crates/cna-game/src/dummy_tanks.rs) · `placed_in_phase_c_at_no_cost_16_42_r178`
+
+## Case 56
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `a_close_assault_kills_a_dummy_16_44`
+
+## Case 57
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `anti_armour_fire_at_a_dummy_with_no_real_armour_kills_it_and_frees_nothing_16_45`
+
+## Case 58
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `return_fire_that_destroys_a_formations_real_armour_kills_its_dummy_16_45`
+
+## Case 59
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `return_fire_that_leaves_real_armour_spares_the_dummy_16_45`
+
+## Case 60
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `a_probe_is_half_or_less_and_costs_two`
+
+## Case 61
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `a_shell_battalion_counts_as_a_company_for_size_9_28`
+
+## Case 62
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `units_of_the_same_size_share_their_morale_and_cohesion_15_64_6_27`
+
+## Case 63
+
+[combat/barrage.rs](../../crates/cna-game/src/combat/barrage.rs) · `a_barrage_that_takes_points_pins_too_12_6`
+
+## Case 64
+
+[movement.rs](../../crates/cna-game/src/movement.rs) · `a_foot_battalion_pays_the_chart_and_overspend_is_dp`
+
+## Case 65
+
+[movement.rs](../../crates/cna-game/src/movement.rs) · `cp_is_reset_at_the_start_of_an_opstage_and_rest_restores_cohesion`
+
+## Case 66
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `a_battalion_under_a_whole_division_on_its_hex_counts_as_a_division_15_55`
+
+## Case 67
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `a_steady_side_reads_a_surrender_as_minus_four_17_26`

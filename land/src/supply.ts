@@ -15,8 +15,8 @@ export function motorisationAt(view: View, place: string): number | null {
 }
 
 /** "n fuel" or "lo–hi fuel" over the stack's destinations; null when none burns fuel. */
-export function fuelSummary(reaches: Pick<Reach, "fuel">[]): string | null {
-  const owed = reaches.map((r) => r.fuel ?? 0);
+export function fuelSummary(reaches: Pick<Reach, "fuel" | "carrier_fuel">[]): string | null {
+  const owed = reaches.map((r) => (r.fuel ?? 0) + (r.carrier_fuel ?? 0));
   const hi = Math.max(0, ...owed);
   if (hi === 0) return null;
   const lo = Math.min(...owed);

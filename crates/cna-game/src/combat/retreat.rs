@@ -23,7 +23,7 @@ impl GameState {
     /// `Order::RetreatBeforeAssault` (13.2x): ordinary voluntary movement
     /// by an unpinned, uncollapsed non-phasing stack, paid in the enemy
     /// half; a stack not adjacent to an enemy combat unit may spend at
-    /// most 4 CP or move one hex (13.22). Any direction (R-010).
+    /// most 4 CP or move one hex (13.24). Any direction (R-010).
     pub(crate) fn retreat_before_assault(
         &mut self,
         data: &Data,
@@ -31,7 +31,7 @@ impl GameState {
         pieces: &[PieceId],
         path: &[HexId],
     ) -> Result<Vec<Event>, Illegal> {
-        let pieces = &self.carried(pieces)?;
+        let pieces = &self.carried_for(pieces, true)?;
         let from = self.retreating_stack(player, pieces)?;
         let plan = self.plan_with(data, pieces, &from, path, Purpose::RetreatBeforeAssault)?;
         if let Some((before, _)) = &plan.interrupt {
@@ -40,13 +40,12 @@ impl GameState {
                 format!("{before}: an undeclared enemy ZOC on a retreat path is not supported"),
             ));
         }
-        let break_off = Self::break_off_cost;
         let mut total: Cp = plan.steps.iter().map(|(_, c)| *c).sum();
         self.check_chosen_water(pieces, total)?;
         if plan.break_off {
             total += pieces
                 .iter()
-                .map(|id| break_off(&self.pieces[id]))
+                .map(|id| Self::departure_cost(&self.pieces[id], plan.retreat_zoc))
                 .max()
                 .unwrap_or(Cp::ZERO);
         }
@@ -81,7 +80,7 @@ impl GameState {
         self.spend_fuel(data, total, payments, &mut events);
         if plan.break_off {
             for id in pieces {
-                let cost = break_off(&self.pieces[id]);
+                let cost = Self::departure_cost(&self.pieces[id], plan.retreat_zoc);
                 if cost > Cp::ZERO {
                     events.push(Event::ContactBroken {
                         piece: id.clone(),
@@ -745,6 +744,55 @@ mod tests {
             .unwrap();
         assert!(state.combat.leaving.is_empty());
         state.apply(&data, Side::Axis, Order::Pass).unwrap();
+    }
+
+    #[test]
+    fn an_unpinned_branch_may_retreat_without_detaching_f113_a_v497() {
+        use crate::reach::Purpose;
+        let data = Data::load("grazianis-offensive").unwrap();
+        let mut state = retreating(&data);
+        let lead = pid("unit:it:1st-libyan-infantry-hq");
+        let regt = pid("unit:it:1st-libyan-regt-hq");
+        let free = pid("unit:it:viii-libyan-bn");
+        let held = pid("unit:it:ix-libyan-bn");
+        let one = std::slice::from_ref(&free);
+        let exits = |s: &GameState, id: &PieceId| {
+            s.reachable(&data, Side::Axis, std::slice::from_ref(id), Purpose::RetreatBeforeAssault)
+        };
+        assert_eq!(state.pieces[&free].attached_to, regt.unit());
+        assert_eq!(state.pieces[&held].attached_to, regt.unit());
+        assert_eq!(state.pieces[&regt].attached_to, lead.unit());
+        assert_eq!(exits(&state, &free).unwrap_err().case, "19.4x");
+        state.combat.pinned.insert(held.clone());
+        assert_eq!(state.carried(one).unwrap_err().case, "19.4x");
+        for id in [&lead, &regt, &held] {
+            assert_eq!(exits(&state, id).unwrap_err().case, "12.44");
+        }
+        let away = exits(&state, &free).unwrap().into_iter()
+            .find(|r| r.path.len() == 1).expect("one open step");
+        let before = state.pieces[&free].cp_spent;
+        let home = state.pieces[&regt].location.clone();
+        state.apply(&data, Side::Axis, Order::RetreatBeforeAssault {
+            pieces: one.to_vec(), path: away.path,
+        }).unwrap();
+        assert_eq!(state.pieces[&free].cp_spent, before + away.cp);
+        assert_eq!(state.pieces[&free].attached_to, regt.unit());
+        assert_ne!(state.pieces[&free].location, home);
+        for id in [&lead, &regt, &held] {
+            assert_eq!(state.pieces[id].location, home);
+            assert_eq!(state.pieces[id].cp_spent, Cp::ZERO);
+        }
+        assert_eq!(exits(&state, &free).unwrap_err().case, "13.28");
+        let mut later = GameState::from_json(&state.to_json().unwrap(), &data).unwrap();
+        let hq = std::slice::from_ref(&lead);
+        let party = later.carried(hq).unwrap();
+        assert!(party.contains(&held));
+        assert!(!party.contains(&free));
+        assert_eq!(later.carried(one).unwrap(), one);
+        // Rejoining restores local carriage without another attach order.
+        later.pieces.get_mut(&free).unwrap().location = home;
+        assert!(later.carried(hq).unwrap().contains(&free));
+        assert_eq!(later.carried(one).unwrap_err().case, "19.4x");
     }
 
     #[test]

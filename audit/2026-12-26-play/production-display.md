@@ -1,5 +1,7 @@
 # Verifying the replacement displays
 
+The [convoy and withdrawal comparison](https://github.com/sondreskarsten/sandfront-cna/actions/runs/52076150830) repeated the 432 orders against the same archive. All saves matched. Compared with the checks below, one additional view changed at `campaign-game 8`. The Axis can select an alternative report for lane 2 in turn 2 (§42.53). The replay pins the complete new view, verifies this one extra command and removes it to reproduce the original view byte for byte. The orders and events retain their previous checks.
+
 The [paired run](https://github.com/sondreskarsten/sandfront-cna/actions/runs/52069334042) replayed all 432 orders from the ammunition archive in two processes. The [previous build](https://github.com/sondreskarsten/sandfront-cna/commit/a095486531d397c0c8289052483f54d063260a00) first had to match every archived save, event and view. The [revised build](https://github.com/sondreskarsten/sandfront-cna/commit/a860a2ef3a7892856a88c8d5631187d867517480) used the same orders and the original Crusader deployment. The comparison matched commands by ID and inspected the changed fields.
 
 All 441 scenario positions retained their saved bytes. Seven service saves and two final campaign checkpoints also retained their saved bytes and views. The [additional hashes](production-display.json) cover 22 changed commander views and 14 changed event messages in the recorded orders.

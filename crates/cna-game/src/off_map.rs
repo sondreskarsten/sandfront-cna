@@ -236,17 +236,22 @@ impl GameState {
         } else {
             vec![Location::Transit { from, to, done }; pieces.len()]
         };
+        // Charge the whole stage while the column still stands together.
+        // An HQ placed in transit before its battalions would temporarily
+        // lose their pace limit (6.15, 19.41). Keep event order per unit.
+        for (id, location) in pieces.iter().zip(&locations) {
+            events.push(Event::MovedOffMap {
+                piece: id.clone(),
+                location: location.clone(),
+            });
+            let own = Cp::whole(self.cpa(&self.pieces[id]).expect("able to move"));
+            self.charge(id, own, false, &mut events);
+        }
         for (id, location) in pieces.iter().zip(locations) {
             if matches!(location, Location::Hex(_)) {
                 self.moved.insert(id.clone());
             }
-            self.pieces.get_mut(id).expect("checked").location = location.clone();
-            events.push(Event::MovedOffMap {
-                piece: id.clone(),
-                location,
-            });
-            let own = Cp::whole(self.cpa(&self.pieces[id]).expect("able to move"));
-            self.charge(id, own, false, &mut events);
+            self.pieces.get_mut(id).expect("checked").location = location;
         }
         Ok(events)
     }
@@ -651,6 +656,7 @@ mod tests {
             state.pieces.get_mut(id).unwrap().location = Location::Box(OffMapBox::Tripolitania);
         }
         assert_eq!(state.pieces[&tanks].attached_to, unit);
+        let pace = Cp::whole(state.cpa(&state.pieces[&hq]).unwrap());
         state
             .apply(
                 &data,
@@ -659,6 +665,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(state.pieces[&tanks].location, state.pieces[&hq].location);
+        assert_eq!(state.pieces[&hq].cp_spent, pace);
         assert_ne!(
             state.pieces[&hq].location,
             Location::Box(OffMapBox::Tripolitania)

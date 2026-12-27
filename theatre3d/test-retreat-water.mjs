@@ -91,6 +91,7 @@ function forced(snapshot){
       assert.deepEqual(bills,[0,0,6,5])
       const {route,after,applied}=attempt(g,'forced-retreat',ids,path)
       const cp=mode==='engaged'?9:5,paid=mode==='empty'?0:mode==='partial'?3:11
+      assert.equal(route.break_off_cp??0,cp-5)
       assert.deepEqual([route.cp,route.dp,route.fuel],[cp,cp,paid])
       assert.equal(after.pieces[foot].cp_spent,10+cp)
       assert.equal(after.pieces[foot].cohesion.dp_tally,cp)

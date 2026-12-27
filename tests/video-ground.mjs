@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readFileSync,writeFileSync} from 'node:fs'
 import {Game,LandOrders} from '../land-runtime.mjs'
 import {view,issue,reopen,roundTrip} from './video-tools.mjs'
 
@@ -84,7 +84,7 @@ function opening(){
   }finally{g.free()}
 }
 
-function place(t){
+function supplyPosition(){
   const s=opening()
   assert.equal(s.clock.game_turn,1)
   assert.deepEqual(cw.map(id=>s.pieces[id].equivalent),Array(6).fill('battalion'))
@@ -129,6 +129,11 @@ function place(t){
   const overload=structuredClone(s)
   overload.sandfront.logistics.axis.trucks.find(t=>t.id===m.id).cargo.ammo=64
   assert.throws(()=>Game.load(JSON.stringify(overload)),/Cargo exceeds truck capacity/)
+  return {s,heavy,med,heavyCW}
+}
+
+function place(t){
+  const {s,heavy,med,heavyCW}=supplyPosition()
   const g=reopen(t,JSON.stringify(s))
   issue(g,'axis',{campaign:'source-C3922'})
   for(const id of foot)issue(g,'axis',{campaign:'mount-'+id+'-'+heavy.id})
@@ -385,6 +390,7 @@ function resolveLosses(t,base,supplied){
   assert.deepEqual(sort(retreat.pieces),sort(cw))
   assert.equal(retreat.hexes,1)
   roundTrip(g)
+  standAndPay(t,g.save())
   const moved=issue(g,'cw',{retreat:{path:['C3825']}})
   assert.equal(moved.find(e=>e.moved).moved.cost,1)
   assert.ok(moved.some(e=>e.campaign?.includes('31 fuel at C3824')))
@@ -397,6 +403,7 @@ function resolveLosses(t,base,supplied){
   }
   for(const id of force)assert.equal(p[id].cohesion.level,a.attackers.includes(id)?3:0)
   roundTrip(g)
+  pursue(t,g.save())
   patrolChecks(t,g)
 }
 
@@ -558,3 +565,449 @@ function patrolChecks(t,g){
   assert.equal(JSON.parse(dummy.save()).pieces[fake].location.hex,'C3520')
   roundTrip(dummy)
 }
+
+// These counterfactual orders branch from the mounted C3922 force.
+// No die offsets or combat results are changed.
+function stepUp(t,setup,detached,assault){
+  const g=reopen(t,setup),piece=detached?tank:hq
+  if(detached)issue(g,'axis',{detach:{piece:tank}})
+  const advance=path=>issue(g,'axis',{move:{pieces:[piece],path,assault}})
+  advance(['C3822','C3823'])
+  issue(g,'cw',{'declare-zoc':{exerting:['C3824']}})
+  advance(['C3823'])
+  const v=view(g)
+  assert.equal(v.pieces[piece].location.hex,'C3823')
+  assert.equal(v.pieces[piece].cp_spent,detached?3:2)
+  assert.equal(v.pieces[hq].location.hex,detached?'C3922':'C3823')
+  assert.equal(v.pending.reaction.side,'cw')
+  return g
+}
+
+function firstReaction(g){
+  const before=view(g)
+  assert.deepEqual(sort(before.pending.reaction.eligible),sort(cw))
+  assert.ok(cw.every(id=>!before.pieces[id].contact&&!before.pieces[id].engaged))
+  // Mounting splits off six medium and three heavy trucks.
+  const carriers=()=>g.state.logistics.cw.trucks.filter(x=>x.rider&&cw.includes(x.rider))
+  assert.deepEqual(carriers().map(x=>[x.hex,x.count,x.fuel]),[['C3824',6,36],['C3824',3,18]])
+  const e=issue(g,'cw',{react:{pieces:cw,path:['C3825']}})
+  assert.deepEqual(e.find(x=>x.moved).moved,{pieces:cw,from:'C3824',to:'C3825',cost:1})
+  assert.ok(!e.some(x=>x['contact-broken']))
+  const v=view(g)
+  assert.ok(cw.every(id=>v.pieces[id].cp_spent===1&&v.pieces[id].location.hex==='C3825'))
+  const log=g.state.logistics.cw
+  assert.deepEqual(cw.slice(2).map(id=>log.units[id].fuel),[11,11,11,50])
+  assert.deepEqual(carriers().map(x=>[x.hex,x.fuel]),[['C3825',30],['C3825',15]])
+  roundTrip(g)
+}
+
+test('5:07:21–5:08:52 | immediate and repeat reactions, detached XXI(L) and the six-CPA threshold',t=>{
+  const setup=place(t).save()
+  const full=stepUp(t,setup,false,true)
+  assert.deepEqual(view(full).pending.reaction.pinner,[5,15])
+  firstReaction(full)
+  const fast=stepUp(t,setup,true,true)
+  const r=view(fast).pending.reaction
+  assert.deepEqual(r.pinner,[1,25])
+  // The mounted infantry and 1 RTR still escape. The three guns cannot.
+  assert.deepEqual(sort(r.eligible),sort([cw[0],cw[1],cw[5]]))
+  const before=fast.save()
+  const order={react:{pieces:cw,path:['C3825']}}
+  assert.equal(JSON.parse(fast.apply('cw',JSON.stringify(order))).illegal.case,'8.5x')
+  assert.equal(fast.save(),before)
+  issue(fast,'cw',{react:{pieces:r.eligible,path:['C3825']}})
+  const after=view(fast)
+  for(const id of cw)assert.equal(after.pieces[id].location.hex,r.eligible.includes(id)?'C3825':'C3824')
+
+  const slow=stepUp(t,setup,true,false)
+  assert.equal(view(slow).pending.reaction.pinner,undefined)
+  firstReaction(slow)
+  const follow={move:{pieces:[tank],path:['C3824']}}
+  issue(slow,'axis',follow)
+  issue(slow,'cw',{'declare-zoc':{exerting:['C3825']}})
+  issue(slow,'axis',follow)
+  assert.deepEqual(sort(view(slow).pending.reaction.eligible),sort(cw))
+  const repeat=issue(slow,'cw',{react:{pieces:cw,path:['C3826']}})
+  assert.equal(repeat.find(e=>e.moved).moved.cost,2)
+  assert.deepEqual(repeat.find(e=>e['broke-down'])['broke-down'],
+    {piece:cw[5],weapon:'A9',points:1,reading:33,percent:10})
+  const end=view(slow)
+  assert.ok(cw.every(id=>end.pieces[id].cp_spent===3&&end.pieces[id].location.hex==='C3826'))
+  assert.equal(end.pieces[cw[5]].toe,6)
+  roundTrip(slow)
+})
+
+function exchange(g,points){
+  for(const side of ['axis','cw'])issue(g,side,{'gun-positions':{forward:points&&side==='axis'?[artillery]:[]}})
+  const fires=points?[{piece:artillery,points,target:'blind:C3824:infantry:1'}]:[]
+  issue(g,'axis',{barrage:{fires}})
+  return issue(g,'cw',{barrage:{fires:[]}})
+}
+
+test('5:07:45–5:08:20 | on the same road, retreat before assault includes contact or engagement costs',t=>{
+  const g=attack(t)
+  exchange(g,0)
+  assert.equal(view(g).clock.segment,'retreat-before-assault')
+  const order={'retreat-before-assault':{pieces:cw,path:['C3825']}}
+  // These stationary defenders did not themselves move into the zone.
+  // First use the actual unmarked save, then isolate older contact and
+  // engagement states on two explicitly controlled copies.
+  const original=g.save()
+  if(process.env.SANDFRONT_RETREAT_SAVE)writeFileSync(process.env.SANDFRONT_RETREAT_SAVE,original)
+  const stay=reopen(t,original)
+  issue(stay,'cw','pass')
+  assert.equal(view(stay).pending.sealed.step,'assign-forces')
+  for(const [mode,extra] of [[null,2],['contact',2],['engaged',4]]){
+    const s=JSON.parse(original)
+    for(const id of cw){
+      assert.ok(!s.pieces[id].contact&&!s.pieces[id].engaged)
+      if(mode)s.pieces[id][mode]=true
+    }
+    const replay=mode?reopen(t,JSON.stringify(s)):g
+    const start=replay.save()
+    const options=JSON.parse(replay.reachable('cw',JSON.stringify(cw),'retreat-before-assault')).ok
+    const short=options.find(r=>r.hex==='C3825')
+    assert.deepEqual([short.cp,short.break_off_cp,short.fuel,short.carrier_fuel],[1+extra,extra,32,9])
+    assert.equal(replay.save(),start)
+    if(!mode){
+      // G12 also checks the longer route into the same hex.
+      const sideways={'retreat-before-assault':{pieces:cw,path:['C3924']}}
+      const reject=JSON.parse(g.apply('cw',JSON.stringify(sideways)))
+      assert.equal(reject.illegal.case,'10.2x')
+      assert.match(reject.illegal.reason,/both enemy-controlled/)
+      assert.equal(g.save(),original)
+    }
+    const before=replay.state.logistics.cw
+    assert.deepEqual(cw.slice(2).map(id=>before.units[id].fuel),[17,17,17,64])
+    const carriers=log=>log.trucks.filter(x=>x.rider&&cw.includes(x.rider)).map(x=>x.fuel)
+    assert.deepEqual(carriers(before),[36,18])
+    const e=issue(replay,'cw',order)
+    // §49.13 bills the road step only. The contact charge adds no mileage.
+    assert.ok(e.some(x=>x.campaign?.includes('32 fuel for 1 movement CP')))
+    const after=replay.state.logistics.cw
+    assert.deepEqual(cw.slice(2).map(id=>after.units[id].fuel),[11,11,11,50])
+    assert.deepEqual(carriers(after),[30,15])
+    assert.deepEqual(e.map(x=>x['contact-broken']).filter(Boolean),cw.map(piece=>({piece,cost:extra})))
+    assert.equal(e.find(x=>x.moved).moved.cost,1)
+    const v=view(replay)
+    for(const id of cw){
+      const p=v.pieces[id]
+      assert.deepEqual([p.location.hex,p.cp_spent,p.contact,p.engaged],['C3825',1+extra,false,false])
+    }
+    roundTrip(replay)
+  }
+})
+
+test('5:06:31–5:07:13 and 6:26:56 | holding barrage threshold, forced retreat and another movement segment',t=>{
+  const setup=attack(t).save()
+  for(const points of [0,4,5]){
+    const g=reopen(t,setup)
+    const b=exchange(g,points)
+    if(points){
+      const shot=b.find(x=>x.barrage).barrage
+      assert.deepEqual([shot.points,shot.reading,shot.result],[points===4?2:3,65,'pinned'])
+      assert.ok(b.some(x=>x.campaign?.includes(`${points*4} ammunition for barrage`)))
+      const before=g.save()
+      const withdrawal={'retreat-before-assault':{pieces:cw,path:['C3825']}}
+      const blocked=JSON.parse(g.apply('cw',JSON.stringify(withdrawal)))
+      assert.equal(blocked.illegal.case,'12.44')
+      assert.match(blocked.illegal.reason,/1-krrc.*pinned/)
+      assert.equal(g.save(),before)
+    }
+    issue(g,'cw','pass')
+    const none={'assign-forces':{assignments:[]}}
+    issue(g,'axis',none)
+    const end=issue(g,'cw',none)
+    if(points<5){
+      const ordered=end.find(e=>e['retreat-ordered'])['retreat-ordered']
+      assert.deepEqual(ordered,{hexes:3,pieces:sort(force),reason:'must-attack'})
+      issue(g,'axis',{retreat:{path:['C3822','C3922','C4021']}})
+      const v=view(g)
+      assert.ok(force.every(id=>v.pieces[id].location.hex==='C4021'))
+      assert.deepEqual(v.pieces[hq].cohesion,{dp_tally:3,level:-3})
+      assert.equal(v.clock.segment,'reserve-release')
+    }else{
+      // Three actual barrage points cover all three non-gun equivalents.
+      assert.equal(view(g).clock.segment,'reserve-release')
+      issue(g,'axis','end-segment')
+      const v=view(g)
+      assert.equal(v.clock.segment,'movement')
+      assert.equal(v.pending['declare-zoc'].at_start,true)
+      issue(g,'cw',{'declare-zoc':{exerting:['C3824']}})
+      const ready=view(g)
+      assert.ok(force.every(id=>ready.pieces[id].contact&&!ready.pieces[id].engaged))
+      const out=issue(g,'axis',{move:{pieces:[hq],path:['C3822']}})
+      const broke=out.map(e=>e['contact-broken']).filter(Boolean)
+      assert.deepEqual(sort(broke.map(x=>x.piece)),sort(force))
+      assert.ok(broke.every(x=>x.cost===2))
+      assert.equal(out.find(e=>e.moved).moved.cost,1)
+      const p=view(g).pieces[hq]
+      assert.deepEqual([p.location.hex,p.contact,p.cp_spent,p.breakdown_halves],['C3822',false,10,12])
+    }
+    roundTrip(g)
+  }
+})
+
+test('5:41:38–5:47:18 | reversed attack, a pinned IX Libyan, direct and incidental truck losses',t=>{
+  // Reverse the phasing player at gun positions on a copy of the same
+  // board. Reverse the sealed order and use the Axis zone at C3823.
+  const s=JSON.parse(attack(t).save())
+  s.clock.half='B'
+  s.pending.sealed.waiting.reverse()
+  s.zoc={C3823:true}
+  const retreat=piece=>({'retreat-before-assault':{pieces:[piece],path:['C3822']}})
+  for(const aligned of [false,true]){
+    // Original seed-9 die position, then the narrated 46 in isolation.
+    if(aligned)s.rng.draws=109698
+    const g=reopen(t,JSON.stringify(s))
+    for(const side of ['cw','axis'])issue(g,side,{'gun-positions':{forward:[]}})
+    // Blind slots change in the other half. Identify IX only in this
+    // test and address the public slot in the actual barrage order.
+    const target='blind:C3823:infantry:4'
+    assert.equal(g.raw.barrageUnit('cw',target),ix)
+    const carrier=()=>g.state.logistics.axis.trucks.find(x=>x.attached===ix)
+    assert.deepEqual([carrier().count,carrier().fuel,carrier().rider],[2,10,ix])
+    issue(g,'cw',{barrage:{fires:[{piece:cw[3],points:6,target}]}})
+    const events=issue(g,'axis',{barrage:{fires:[]}})
+    const shot=events.find(x=>x.barrage).barrage
+    assert.deepEqual([shot.points,shot.reading,shot.result],[7,aligned?46:65,aligned?'pinned':{lose:1}])
+    assert.deepEqual(JSON.parse(g.save()).combat.pinned,[ix])
+    assert.ok(events.some(e=>e.campaign?.includes('24 ammunition for barrage')))
+    const loss=events.find(e=>e.campaign?.includes('AXIS trucks')).campaign
+    assert.match(loss,/d66 24 .*0 truck points lost/)
+    assert.equal(loss.includes('plus 1 carrying infantry'),!aligned)
+    assert.equal(view(g).pieces[ix].toe,aligned?5:4)
+    assert.deepEqual([carrier().count,carrier().fuel],aligned?[2,10]:[1,5])
+    const before=g.save()
+    const blocked=JSON.parse(g.apply('axis',JSON.stringify(retreat(hq))))
+    assert.equal(blocked.illegal.case,'12.44')
+    assert.match(blocked.illegal.reason,/ix-libyan-bn is pinned/)
+    const self=JSON.parse(g.apply('axis',JSON.stringify(retreat(ix))))
+    assert.equal(self.illegal.case,'12.44')
+    assert.equal(g.save(),before)
+    // F113 A. An unpinned sibling may leave alone, keeping its
+    // attachment without spending a detachment point.
+    const parent=gunHQs[0]
+    const position=view(g).pieces
+    assert.equal(position[ix].attached_to,parent)
+    assert.equal(position[viii].attached_to,parent)
+    if(aligned){
+      const offers=LandOrders.candidates(g,view(g)).map(x=>x.order['retreat-before-assault']).filter(Boolean)
+      assert.ok(offers.some(x=>x.pieces.length===1&&x.pieces[0]===viii&&x.path.length===1&&x.path[0]==='C3822'))
+      assert.ok(offers.every(x=>!x.pieces.some(id=>[ix,hq,parent].includes(id))))
+    }
+    const routes=JSON.parse(g.reachable('axis',JSON.stringify([viii]),'retreat-before-assault')).ok
+    const back=routes.find(x=>x.hex==='C3822')
+    assert.deepEqual([back.path,back.cp,back.dp],[['C3822'],1,0])
+    const release=issue(g,'axis',retreat(viii))
+    assert.deepEqual(release.find(x=>x.moved).moved,{pieces:[viii],cost:1,from:'C3823',to:'C3822'})
+    const after=view(g).pieces
+    assert.deepEqual([after[viii].attached_to,after[viii].location.hex,after[viii].cp_spent],[parent,'C3822',6])
+    assert.equal(g.state.logistics.axis.trucks.find(x=>x.rider===viii).hex,'C3822')
+    for(const id of [ix,parent,hq])assert.deepEqual([after[id].location.hex,after[id].cp_spent],['C3823',5])
+    roundTrip(g)
+  }
+})
+
+test('5:22–5:39 | positions stay fixed, forward guns split before rounding and Italian batteries pool only within a hex',t=>{
+  const source=JSON.parse(attack(t).save())
+  // One controlled full salvo per regimental HQ as in the main replay.
+  for(const id of gunHQs)source.sandfront.logistics.axis.units[id].ammo=4
+  const targets=['blind:C3824:infantry:1','blind:C3824:infantry:2']
+  const split=targets.map(target=>({piece:artillery,points:3,target}))
+  const copy=()=>reopen(t,JSON.stringify(source))
+  const positions=(g,forward)=>{
+    issue(g,'axis',{'gun-positions':{forward}})
+    issue(g,'cw',{'gun-positions':{forward:[]}})
+  }
+  const deny=(g,o,rule)=>{
+    const s=g.save()
+    const r=JSON.parse(g.apply('axis',JSON.stringify(o)))
+    assert.equal(r.illegal?.case,rule)
+    assert.equal(g.save(),s)
+  }
+  const back=copy()
+  positions(back,[])
+  deny(back,{'gun-positions':{forward:itGuns}},'11.0')
+  deny(back,{barrage:{fires:split}},'12.1x')
+  const fire=(g,fires)=>{
+    positions(g,itGuns)
+    deny(g,{'gun-positions':{forward:[]}},'11.0')
+    issue(g,'axis',{barrage:{fires}})
+    const events=issue(g,'cw',{barrage:{fires:[]}})
+    assert.ok(events.some(x=>x.campaign?.includes('32 ammunition for barrage')))
+    roundTrip(g)
+    return events.map(x=>x.barrage).filter(Boolean)
+  }
+  // Two pools of 3×6 + 1×5 = 23 each yield two points. A single
+  // pooled 46 yields five, so splitting costs one actual point.
+  const shots=fire(copy(),[...split,...gunHQs.map((piece,i)=>({piece,points:1,target:targets[i]}))])
+  assert.deepEqual(shots.map(x=>x.target),targets)
+  assert.deepEqual(shots.map(x=>[x.points,x.reading,x.result]),[[2,65,'pinned'],[2,24,'no-effect']])
+  assert.equal(2*actual(3*6+5),4)
+  assert.equal(actual(6*6+2*5),5)
+  // Control a second firing hex adjacent to the same target.
+  source.pieces[artillery].location.hex='C3924'
+  delete source.pieces[artillery].attached_to
+  const target=targets[0]
+  const separate=fire(copy(),[{piece:artillery,points:6,target},...gunHQs.map(piece=>({piece,points:1,target}))])
+  assert.deepEqual(separate.map(x=>x.points).sort(),[1,4])
+  assert.ok(separate.every(x=>x.target===target))
+})
+
+test('5:08:09 | a withdrawal via C3925 pays four movement CP plus two contact CP',t=>{
+  const g=attack(t)
+  exchange(g,0)
+  const original=g.save()
+  assert.deepEqual(JSON.parse(original).rng,{seed:9,draws:4})
+  const paths=JSON.parse(g.reachable('cw',JSON.stringify(cw),'retreat-before-assault')).ok
+  assert.equal(g.save(),original)
+  const direct=paths.find(x=>x.hex==='C3825')
+  assert.deepEqual([direct.cp,direct.fuel,direct.path,direct.ends_in_zoc],[3,32,['C3825'],false])
+  const route=paths.find(x=>x.hex==='C3924')
+  assert.deepEqual([direct.break_off_cp,route.break_off_cp],[2,2])
+  assert.deepEqual([direct.carrier_fuel,route.fuel,route.carrier_fuel],[9,32,9])
+  assert.deepEqual([route.cp,route.path,route.ends_in_zoc],[6,['C3925','C3924'],true])
+  const r=issue(g,'cw',{'retreat-before-assault':{pieces:cw,path:route.path}})
+  assert.deepEqual(r.map(x=>x.moved).filter(Boolean).map(x=>x.cost),[2,2])
+  assert.ok(r.some(x=>x.campaign?.includes('32 fuel for 4 movement CP')))
+  assert.deepEqual(JSON.parse(g.save()).rng,{seed:9,draws:6})
+  assert.ok(!r.some(x=>x['die-rolled']))
+  assert.deepEqual(r.find(x=>x['broke-down'])['broke-down'],
+    {percent:33,piece:cw[5],points:3,reading:65,weapon:'A9'})
+  const after=g.state.logistics.cw
+  assert.deepEqual(cw.slice(2).map(id=>after.units[id].fuel),[11,11,11,29])
+  assert.deepEqual(after.vehicleFuel,[{hex:'C3924',origin:'cw',points:3,weapon:'A9',fuel:21}])
+  const v=view(g)
+  assert.ok(cw.every(id=>v.pieces[id].location.hex==='C3924'&&v.pieces[id].cp_spent===6))
+  roundTrip(g)
+})
+
+test('5:04:49–5:05:13 | light trucks consume cargo and a nine-point emergency transfer costs both units three CP',t=>{
+  const {s}=supplyPosition()
+  s.sandfront.logistics.axis.units[tank].fuel=36
+  const g=reopen(t,JSON.stringify(s))
+  const act=id=>issue(g,'axis',{campaign:id})
+  const deny=id=>{
+    const before=g.save()
+    const result=JSON.parse(g.apply('axis',JSON.stringify({campaign:id})))
+    assert.ok(result.illegal)
+    assert.equal(g.save(),before)
+  }
+  act('source-C3922')
+  // An unmounted infantry battalion has no fuel tank to fill.
+  assert.equal(g.state.logistics.axis.units[ix].fuel,0)
+  deny('request-'+ix)
+  act('request-'+tank)
+  deny('siphon-'+artillery+'-10')
+  const fuel=id=>g.state.logistics.axis.units[id].fuel
+  assert.deepEqual([fuel(artillery),fuel(tank)],[17,36])
+  act('siphon-'+artillery+'-9')
+  assert.deepEqual([fuel(artillery),fuel(tank)],[8,45])
+  const p=view(g).pieces
+  assert.deepEqual([p[tank].cp_spent,p[artillery].cp_spent],[3,3])
+  roundTrip(g)
+
+  const before=JSON.parse(place(t).save())
+  const light=before.sandfront.logistics.axis.trucks.find(x=>x.id==='T6')
+  assert.deepEqual([light.count,light.fuel,light.cargo.fuel],[20,160,300])
+  light.fuel=0
+  const truck=reopen(t,JSON.stringify(before))
+  const e=issue(truck,'axis',{move:{pieces:[hq],path:['C3822']}})
+  assert.equal(e.find(x=>x.moved).moved.cost,1)
+  const convoy=truck.state.logistics.axis.trucks.find(x=>x.id==='T6')
+  assert.deepEqual([convoy.hex,convoy.fuel,convoy.cargo.fuel],['C3822',0,280])
+  roundTrip(truck)
+})
+
+// 4:56:38. Repeat immediately after the narrated assault on a copy.
+// Keep every loss, stock, CP and die position. Only this branch pursues.
+function pursue(t,original){
+  const g=reopen(t,original)
+  assert.equal(view(g).pieces[hq].cp_spent,7)
+  issue(g,'axis','end-segment')
+  issue(g,'axis','end-segment')
+  assert.equal(view(g).clock.segment,'movement')
+  const advance={move:{pieces:[hq],path:['C3824']}}
+  issue(g,'axis',advance)
+  assert.deepEqual(view(g).pending['declare-zoc'].hexes,['C3825'])
+  issue(g,'cw',{'declare-zoc':{exerting:['C3825']}})
+  const step=issue(g,'axis',advance)
+  assert.equal(step.find(x=>x.moved).moved.cost,1)
+  assert.equal(view(g).pieces[hq].cp_spent,8)
+  issue(g,'cw','pass')
+  issue(g,'axis','end-segment')
+  exchange(g,0)
+  issue(g,'cw','pass')
+  const v=view(g)
+  const role=id=>({piece:id,close_assault:[{points:v.pieces[id].toe,...(cw.includes(id)?{}:{target:'C3825'})}]})
+  issue(g,'axis',{'assign-forces':{assignments:foot.map(role)}})
+  issue(g,'cw',{'assign-forces':{assignments:[role(cw[1])]}})
+  issue(g,'axis',{assault:{target:'C3825'}})
+  assert.ok(view(g).pending.losses)
+  const end=issue(g,'axis','pass')
+  const a=end.find(x=>x.assault).assault
+  assert.deepEqual(sort(a.attackers),sort(foot))
+  assert.deepEqual([a.basic,a.attacker_raw,a.defender_raw,a.column,a.probe],[1,28,22,'+1',false])
+  assert.deepEqual([a.attacker.reading,a.defender.reading,a.attacker.raw_lost,a.defender.raw_lost],[34,56,2,0])
+  assert.equal(view(g).pieces[hq].cp_spent,13)
+  assert.equal(g.state.logistics.axis.trucks.find(x=>x.id==='T7').cargo.ammo,47)
+  roundTrip(g)
+}
+
+// 6:15:53. This alternative starts AFTER the original 34/42 rolls,
+// selected casualties and extra forward-gun losses, before the retreat.
+function standAndPay(t,save){
+  const g=reopen(t,save)
+  const {raw,read,hexes}=view(g).pending['forced-retreat']
+  assert.deepEqual([raw,read,hexes],[45,5,1])
+  const due=Math.floor(raw*(read+10*hexes)/100)-Math.floor(raw*read/100)
+  assert.equal(due,4)
+  const tankBefore=view(g).pieces[cw[5]].toe
+  assert.equal(tankBefore,7)
+  const fuel=g.state.logistics.cw.units[cw[5]].fuel
+  assert.deepEqual(issue(g,'cw','pass'),[{'losses-due':{points:due,side:'cw'}}])
+  const ask=view(g).pending.losses.ask
+  assert.equal(ask.needed,due)
+  assert.equal(ask.options.find(x=>x.piece===cw[5]).rate,3)
+  roundTrip(g)
+  const paid=issue(g,'cw','pass')
+  const buy=paid.find(x=>x['retreat-bought-out'])['retreat-bought-out']
+  assert.deepEqual([sort(buy.pieces),buy.short],[sort(cw),1])
+  assert.deepEqual(paid.find(x=>x['tanks-destroyed'])['tanks-destroyed'],
+    {hex:'C3824',piece:cw[5],points:2,weapon:'A9'})
+  const v=view(g)
+  assert.equal(v.pieces[cw[5]].toe,tankBefore-2)
+  assert.ok(cw.every(id=>v.pieces[id].location.hex==='C3824'&&v.pieces[id].cp_spent===3))
+  assert.equal(g.state.logistics.cw.units[cw[5]].fuel,fuel)
+  roundTrip(g)
+}
+
+test('6:15:45 | under §15.74 an engagement roll loses effect when the defender must retreat',t=>{
+  const setup=JSON.parse(attack(t).save())
+  const s=antiArmour(t,salvo(t,setup,true))
+  s.sandfront.logistics.cw.dumps.C3824=stock(48)
+  // Controlled counterfactual, not the continuous seed-9 sequence.
+  // Align to 46/33 for morale, 65/24 for combat. Default losses here.
+  s.rng.draws=0
+  const g=reopen(t,JSON.stringify(s))
+  let result=issue(g,'axis',{assault:{target:'C3824'}})
+  for(let i=0;i<5&&view(g).pending?.losses;i++)result=issue(g,view(g).to_act,'pass')
+  assert.deepEqual(result.filter(x=>x['die-rolled']).map(x=>x['die-rolled'].value),[46,33,65,24])
+  const a=result.find(x=>x.assault).assault
+  assert.deepEqual([a.attacker_raw,a.defender_raw,a.column,a.attacker.engaged,a.defender.retreat],
+    [38,33,'+2',true,1])
+  assert.ok(!result.some(x=>x.engaged))
+  const v=view(g)
+  assert.ok(all.every(id=>!v.pieces[id].engaged))
+  const r=v.pending['forced-retreat']
+  assert.deepEqual([sort(r.pieces),r.hexes,r.read],[sort(cw),1,10])
+  roundTrip(g)
+  const moved=issue(g,'cw',{retreat:{path:['C3825']}})
+  assert.equal(moved.find(x=>x.moved).moved.cost,1)
+  assert.ok(!moved.some(x=>x['contact-broken']))
+  assert.ok(moved.some(x=>x.campaign?.includes('27 fuel at C3824')))
+  const p=view(g).pieces
+  assert.ok(cw.every(id=>p[id].location.hex==='C3825'&&p[id].cp_spent===4&&!p[id].engaged))
+  roundTrip(g)
+})

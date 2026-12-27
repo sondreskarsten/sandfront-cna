@@ -1,5 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {reviewCamps} from '../audit/video-examples/guard-review.mjs'
 import {view,issue,reopen,roundTrip,movement} from './video-tools.mjs'
 
 const donor='unit:cw:1-krrc'
@@ -78,4 +80,54 @@ test('6:24:43–6:25:07 | immediate return, movement and 10 percent dry attritio
   assert.equal(view(walk).clock.phase,'truck-convoy')
   assert.equal(JSON.parse(walk.save()).escaped.cw,11)
   roundTrip(walk)
+})
+
+test('6:23:42 | captives eat first each stage and two guards draw four stores per turn',()=>{
+  const mapPart=k=>JSON.parse(readFileSync(new URL('../vendor/cna/data/map/'+k+'.json',import.meta.url)))[k]
+  const map={hexes:mapPart('hexes'),edges:mapPart('hexsides'),places:mapPart('places')}
+  const L=globalThis.SandLogistics
+  for(const stock of [13,5]){
+    const events=[]
+    const view={pieces:{},weather:'normal',zoc:{},prisoners:{axis:{C3918:11}},guards:{axis:{C3918:2}}}
+    const c={scenario:'grazianis-offensive',turn:1,stage:1,group:1,phase:'stores',side:'axis',map,view,
+      emit:s=>events.push(s),effect:()=>{},roll:()=>2}
+    c.logistics=L.create(c)
+    for(const side of ['axis','cw'])Object.assign(c.logistics[side],{trucks:[],dumps:{}})
+    const d=L.deposit(c,'C3919',{stores:stock})
+    const settle=()=>{L.begin(c);L.finish(c)}
+    settle()
+    assert.equal(d.stores,Math.max(0,stock-7))
+    assert.deepEqual(events.filter(e=>e.includes('short by')),stock===5?['C3918 · guards short by 2 stores.']:[])
+    if(stock===5)continue
+    c.phase='logistics'
+    settle()
+    assert.equal(d.stores,6,'stage one already fed both groups')
+    for(const stage of [2,3]){
+      c.stage=stage
+      settle()
+      assert.equal(d.stores,3*(3-stage),'one store per started five, guards already fed')
+    }
+  }
+})
+
+test('6:25:17 | flag an isolated dry camp after escape, without judging intent',t=>{
+  const s=camp(12)
+  s.prisoners.cw.E2024=12 // village
+  const g=reopen(t,JSON.stringify(s))
+  const events=issue(g,'cw','pass')
+  const escaped=events.map(e=>e['prisoners-escaped']).filter(Boolean)
+  assert.deepEqual(escaped.map(e=>[e.hex,e.escapees]),[['E2020',12],['E2024',12]])
+  const risk=[{hex:origin,captor:'cw',held:12,escaping:12}]
+  assert.deepEqual(reviewCamps(s,events),risk)
+  // A supply pipe must belong to the prisoners' side, not their captors.
+  const withPipe=side=>({...s,sandfront:{logistics:{[side]:{pipe:{[origin]:true}}}}})
+  assert.deepEqual(reviewCamps(withPipe('axis'),events),[])
+  assert.deepEqual(reviewCamps(withPipe('cw'),events),risk)
+  const guarded=reopen(t,JSON.stringify(s))
+  issue(guarded,'cw',guards(1))
+  assert.deepEqual(reviewCamps(JSON.parse(guarded.save()),issue(guarded,'cw','pass')),[])
+  const near=structuredClone(s)
+  near.pieces['unit:it:ix-libyan-bn'].location={hex:'E2021'}
+  const rescued=reopen(t,JSON.stringify(near))
+  assert.deepEqual(reviewCamps(near,issue(rescued,'cw','pass')),[])
 })

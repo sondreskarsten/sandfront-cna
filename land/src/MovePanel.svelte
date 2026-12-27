@@ -140,7 +140,7 @@
       <p class="count" data-testid="reach-count">{reaches.length} hex{reaches.length === 1 ? "" : "es"} reachable, up to {cpLabel(dearest)} CP. Click one to go there by the cheapest path.</p>
     {/if}
     {#if view.combined && fuel}
-      <p class="fuel">Fuel needed (§49.13) · {fuel}{#if under} · {under.fuel} to {under.hex}{/if}. Drawn from the stack and local stocks.</p>
+      <p class="fuel">Fuel needed (§49.13) · {fuel}{#if under} · {under.fuel}{#if under.carrier_fuel} + {under.carrier_fuel} for carriers{/if} to {under.hex}{/if}. Drawn from the stack and local stocks.</p>
     {:else if dry && !view.combined}
       <p class="refusal" data-testid="fuel-none">No supply unit in range has fuel: a move that owes some is refused.</p>
     {:else if fuel}

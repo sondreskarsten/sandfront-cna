@@ -8,7 +8,8 @@ const place=h=>names.has(h)?h+' · '+names.get(h):h
 const verbs={move:'Move',react:'React',rail:'Rail', 'forced-retreat':'Retreat','retreat-before-assault':'Pull back'}
 const verb=m=>m.assault?'Assault move':verbs[m.purpose]
 const count=(n,word)=>n+' '+word+(n===1?'':'s')
-const cost=r=>r.cp+' CP · '+(r.fuel??0)+' fuel'+(r.dp?' · up to '+r.dp+' DP':'')
+const fuelCost=r=>(r.fuel??0)+(r.carrier_fuel??0)
+const cost=r=>r.cp+' CP · '+fuelCost(r)+' fuel'+(r.dp?' · up to '+r.dp+' DP':'')
 
 // Prefer the engine's location. Some campaign options only name a base in
 // their caption. A named reference is useful for navigation, not a claim
@@ -41,7 +42,9 @@ function routeDetail(m,r){
   if(m.retreat?.note)notes.push(m.retreat.note)
   else if(m.retreat&&!r.short)notes.push('Meets the '+m.retreat.distance+'-hex order.'+
     (m.retreat.stand!==undefined?' Standing costs '+m.retreat.stand+' damage.':''))
-  if(r.fuel)notes.push('Fuel from '+m.fuel+'.')
+  if(r.break_off_cp)notes.push(r.break_off_cp+' CP to break contact · '+(r.cp-r.break_off_cp)+' CP moving.')
+  if(r.carrier_fuel)notes.push('Fuel · '+r.fuel+' for units + '+r.carrier_fuel+' for carriers.')
+  else if(r.fuel)notes.push('Fuel from '+m.fuel+'.')
   if(r.dp)notes.push('Up to '+r.dp+' DP can lower cohesion.')
   if(r.ends_in_zoc)notes.push('Enemy control stops the move here.')
   if(r.may_be_interrupted)notes.push('A reaction or hidden zone may stop you early.')
@@ -191,7 +194,7 @@ export function mapOrders(board,svg,refresh){
       // A nearby hex at the same price adds no useful trade-off. Still
       // offer a return to the player's own previous destination.
       if(row&&alternate===low&&low&&!caution(row.route)&&low.route.cp===row.route.cp&&
-        (low.route.fuel??0)>=(row.route.fuel??0)&&low.route.path.length>=row.route.path.length)alternate=null
+        fuelCost(low.route)>=fuelCost(row.route)&&low.route.path.length>=row.route.path.length)alternate=null
       if(alternate&&alternate!==row){
         compare.hidden=false
         const route=alternate.route
@@ -254,7 +257,7 @@ export function mapOrders(board,svg,refresh){
     for(const btn of relief.children){
       const key=btn.dataset.kind,n=groups[key].length
       btn.hidden=!n||!!key&&n===available.length
-      btn.textContent=key?(key==='water'?'Dry':'Short of stores')+' · '+n:'All'
+      btn.textContent=key?(key==='water'?'Water':'Stores')+' · '+n+(n===1?' run':' runs'):'All'
       btn.setAttribute('aria-pressed',String(filter===key))
     }
     all.hidden=!site||items.length===rows.length

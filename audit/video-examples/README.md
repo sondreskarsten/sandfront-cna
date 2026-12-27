@@ -247,3 +247,35 @@ The restriction on destroyed tanks at 5:19:35 has a mobile workshop exception in
 The enlarged inset identifies the 1 CCNN infantry counter with XX and (5). The board image does not resolve a handwritten correction or prove the absence of a dash. The 7 Medium unit has a regimental name but uses the Commonwealth artillery battalion characteristics under code x. The printed symbol remains unresolved.
 
 The two cases in `tests/video-air-pins.mjs` start with the pin applied to 1 KRRC in the first stage of Graziani’s Offensive, seed 9. This is a controlled substitute for the fictional Peterhead battalion. The aircraft checks are separate. Starting on either side of the initiative choice, the pinned battalion retains six TOE and may spend five CP. Its pin ends after its own half. A second comparison uses C4020’s declared zone. The pinned unit can neither enter nor leave that zone. In the unpinned copies the approach costs eight CP and leaving costs six plus two to break contact.
+
+## 5:06:31–5:09:07 · Movement, contact and reactions
+
+Cases 7–9 in `tests/video-ground.mjs` branch from the same mounted forces as case 6. The movement and barrage alternatives change orders only. The tests use the existing seed 9 sequence.
+
+* With the whole stack declaring an assault at C3823, the engine uses five stacking points and 15 CPA. All six British units can leave C3824. They spend one CP on the road to C3825. The guns and 1 RTR spend 32 fuel in total, plus nine on the carriers.
+* A separate XXI(L) assault uses one stacking point and 25 CPA from the CV33 pace. The three guns are pinned. Both mounted infantry units and 1 RTR can still leave. Without the assault declaration, all six can react twice. The second step costs two CP and 1 RTR loses one A9 to breakdown on 33.
+* Three non-gun battalion equivalents defend C3824. Four Italian gun points give 24 raw and two actual barrage points. Five give 30 raw and three actual. Both roll 65 and pin, but only the second covers the obligation under F143 A. With no assault, the weaker barrage results in a three-hex withdrawal to C4021 and three DP. F144 still leaves the voluntary omission question open. The stronger barrage permits a new movement segment and a return to C3822 for two contact CP plus one movement CP.
+
+Case 8 repeats the original approach, declines reaction and leaves the stationary defenders unmarked. These units can stay or pay two CP to break contact and one for the road to C3825. The original engine refused the withdrawal because the attackers had just entered the adjacent hex. The corrected order costs three CP as for pre-existing contact. Prior engagement raises the total to five. The fuel charge covers only the road step, as in the immediate reaction. A sideways withdrawal to C3924 is refused because both hexes are enemy-controlled. A barrage pin on 1 KRRC also bars a full-stack withdrawal. Both refusals leave the save unchanged.
+
+## 6:32:00–6:35:09 · Patrol limits and dummy formations
+
+The first case in `tests/video-patrol.mjs` moves 11 Hussars and 6 Australian Cavalry into controlled positions at C4021 and C4022. A copy together in C4021 cannot send three points. From the separate origins, four against C4020 are refused and three are accepted. A controlled seed-9 window of 4, 6, 4 gives three survivors, a full report on seven battalions and no objective loss. Excluding the already-known IX Libyan reduces the report to six.
+
+The second case uses the deployed Commonwealth formations in the first organisation phase. C3922 and D3714 pay ten stores each. Alexandria is an unlimited source and keeps its local three. Another order in the same hex or a fourth anywhere is refused. A separate copy at nine stores cannot build. The abstract supply module waives the cost under R-178. The combat tests linked in the index distinguish immediate exposure in a close assault from anti-armour fire where surviving real armour still conceals the dummy.
+
+## 5:08:09, 5:25:53–5:47:18 · Withdrawal routes and alternate barrages
+
+Cases 10–12 in `tests/video-ground.mjs` add three controls.
+
+* The reversed attack changes the phasing half, the sealed order and which side declares a zone. The numbered infantry target changes from slot two to four. A 7 Medium barrage on IX Libyan rolls 65 at the original draw count, costing IX one infantry TOE and one heavy truck. The same fire on a controlled 46 pins IX without losses. Both collateral rolls are 24 with zero additional losses. Only IX is pinned. The division cannot carry it away under §12.44. F113 A lets unpinned VIII Libyan withdraw independently to C3822, still attached to 1st Regimental HQ, while IX and both HQs stay. The active rule costs VIII one CP and preserves that relationship after reloading.
+* The Italian player can split six forward gun points between the two British infantry targets and add one regimental gun to each. That gives 23 raw each and two actual each. Concentrating all 46 instead gives five. A gun in back cannot split, and the players cannot change positions once barrage opens. Moving the artillery regiment to C3924 produces separate barrages from two hexes under §12.14.
+* Direct movement from C3824 into the zone at C3924 is barred. A detour through C3925 is available, with four movement CP and two contact CP. The order burns 32 unit fuel, plus nine on the carriers. Three A9s break down on 65, retaining 21 fuel. Of the 64 held by 1 RTR, 14 went to movement and 29 remain operational. The original preview counted the two contact CP as movement. The corrected preview quotes the same 32 unit fuel and nine carrier fuel that the order spends.
+
+## 4:55:28–5:05:13 · Wadis, repeated combat and fuel
+
+In the terrain chart the 10 beside a wadi is the identifier of a weather note. At C0822–C0821 the wadi adds one CP for infantry or four for the CV33s to the two CP for clear terrain. A track halves those totals. Rain bars both unbridged crossings in the test, while a road still allows passage for three CP. On the map, the village named Wadi Natrun is clear E2418. Its neighbour E2417 is salt marsh. The edge between them adds one for the slope to the three for the marsh on foot. Off-road vehicles are refused.
+
+After the original assault, case 6 now forks again. One branch keeps the narrated decision to end the phase. The other repeats movement and combat with no changes to the save or dice. At seven CP spent, the 1st Libyan pursues across C3824. The six infantry battalions commit the remaining 28 TOE against C3825 and attack at +1. The second engagement leaves the HQ on 13 of 15 CP.
+
+In case 13 a supply-phase copy of the starting position has room for nine fuel in XXI(L). The artillery regiment gives nine of its 17 to fill the tanks to 45. Donor and recipient each pay three CP. The unmounted infantry cannot request fuel. On a separate copy with all twenty light truck tanks empty, one road step draws 20 of the 300 fuel in cargo.

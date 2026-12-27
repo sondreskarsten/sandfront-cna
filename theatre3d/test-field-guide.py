@@ -176,11 +176,65 @@ def inspect(browser, saves):
     load('escort','prisoner','C4021')
     snap('escort')
     jump(test('march-panel'))
+    expect(test('march-panel')).to_contain_text('3 guards needed · 3 here')
+    snap('guard-detail')
+    count = page.get_by_label('Points to march from C4021')
+    before = saved()
+    count.fill('11')
+    expect(test('march-panel')).to_contain_text('1 left unguarded at C4021')
+    snap('guard-split')
+    count.fill('10')
+    expect(test('march-panel')).to_contain_text('2 stay under guard')
+    assert saved() == before
+
+    # G8. Compare two routes out of the same enemy zone. Neither
+    # planning nor cancelling the withdrawal may spend any fuel.
+    page.locator('input[aria-label="Load a save"]').set_input_files(saves / 'withdrawal.json')
+    expect(pending).to_have_attribute('data-kind','retreat-before-assault',timeout=60000)
+    search = page.get_by_label('Go to hex')
+    search.fill('C3824')
+    search.press('Enter')
+    defenders = ['unit:cw:'+name for name in ('1-krrc','3-cldgds','4-rha','7-med','3-rha','1-rtr')]
+    for piece in defenders:
+        page.locator(f'li.piece[data-unit="{piece}"] input.tick').check()
+    expect(page.locator('li.piece input.tick:checked')).to_have_count(6)
+    before = saved()
+    for width,height in [(1280,720),(390,844)]:
+        page.set_viewport_size(dict(width=width,height=height))
+        page.evaluate('scrollTo(0,0)')
+        page.wait_for_timeout(700)
+        test('sf3-plan').click()
+        choices = test('sf3-choice')
+        choices.select_option('C3924')
+        expect(choices.locator('option:checked')).to_contain_text('6 CP · 41 fuel')
+        expect(test('sf3-confirm')).to_be_enabled(timeout=30000)
+        draft = page.locator('#sf3-draft')
+        expect(draft).to_contain_text('2 CP to break contact · 4 CP moving.')
+        expect(draft).to_contain_text('32 for units + 9 for carriers.')
+        assert draft.evaluate('el=>el.scrollWidth<=el.clientWidth')
+        snap('withdrawal-'+str(width))
+        test('sf3-cancel').click()
+        assert saved() == before
+    test('sf3-plan').click()
+    choices.select_option('C3825')
+    expect(choices.locator('option:checked')).to_contain_text('3 CP · 41 fuel')
+    expect(draft).to_contain_text('2 CP to break contact · 1 CP moving.')
+    test('sf3-confirm').click()
+    expect(test('sf3-confirm')).to_be_hidden()
+    expect(test('log')).to_contain_text('C3825')
+    after = json.loads(saved())
+    ledger = after['sandfront']['logistics']['cw']
+    assert [ledger['units'][p]['fuel'] for p in defenders[2:]] == [11,11,11,50]
+    assert [t['fuel'] for t in ledger['trucks'] if t.get('rider') in defenders] == [30,15]
+    for p in defenders:
+        assert after['pieces'][p]['location']['hex']=='C3825' and after['pieces'][p]['cp_spent']==3
     assert not errors, errors[:5]
     page.close()
 
 
 with tempfile.TemporaryDirectory() as temp:
+    subprocess.run(['node','--test','--test-name-pattern','5:07:45','tests/video-ground.mjs'],cwd=ROOT,
+                   env=dict(os.environ,SANDFRONT_RETREAT_SAVE=str(Path(temp)/'withdrawal.json')),check=True)
     subprocess.run(['node','theatre3d/test-field-decisions.mjs'],cwd=ROOT,
                    env=dict(os.environ,SANDFRONT_FIELD_SAVES=temp),check=True)
     with sync_playwright() as pw:

@@ -434,40 +434,37 @@ impl<'a> Run<'a> {
 
     /// The fuel for each move, by its place in `moves`. A forced retreat
     /// spends what it can draw and cannot be vetoed by a fuel shortage.
-    pub fn affordable(&self, pieces: &[String], moves: &[Value], forced: bool) -> Res<Vec<(usize, f64)>> {
+    pub fn affordable(&self, pieces: &[String], moves: &[Value], forced: bool) -> Res<Vec<(usize, f64, f64)>> {
         let from = pieces.first().and_then(|id| self.v.piece(id)).map_or("", Piece::at);
-        // Reach includes breaking contact. pay_movement charges only
-        // hex steps (§49.13), leaving the remainder of total CP intact.
-        let break_off = if forced {
-            pieces.iter().filter_map(|id| self.v.piece(id))
-                .map(|p| cna_data::cp::Cp::break_off(p.engaged, p.contact))
-                .max().unwrap_or_default().floor() as f64
-        } else { 0. };
         let mut quotes = std::collections::BTreeMap::<u64, f64>::new();
         let mut out = vec![];
         for (i, m) in moves.iter().enumerate() {
-            let cp = amount(&m["cp"]);
+            // Like pay_movement, bill only the steps. A newly exerted
+            // zone can cost CP even before a unit has a contact marker.
+            let cp = (amount(&m["cp"]) - amount(&m["break_off_cp"])).max(0.);
             if forced {
                 // Routes often share the same cost. Price each only once.
                 let key = cp.to_bits();
                 if let Some(&paid) = quotes.get(&key) {
-                    out.push((i, paid));
+                    out.push((i, paid, 0.));
                     continue;
                 }
-                let bills = self.fuel_bills(pieces, (cp - break_off).max(0.))?;
+                let bills = self.fuel_bills(pieces, cp)?;
                 let paid = if self.unlimited(crate::map::norm(from), Kind::Fuel) {
                     bills.iter().map(|(_, fuel)| fuel).sum()
                 } else {
                     self.fuel_paid(from, &bills, pieces).iter().map(|(_, tank, stock)| tank + stock).sum()
                 };
                 quotes.insert(key, paid);
-                out.push((i, paid));
+                out.push((i, paid, 0.));
                 continue;
             }
             let bills = self.fuel_bills(pieces, cp)?;
             let fuel = bills.iter().fold(0., |n, (_, bill)| n + bill);
-            if self.fuelled(from, &bills, pieces) && self.escort_allowed(pieces, cp, &crate::api::path(&m["path"])) {
-                out.push((i, fuel));
+            if self.fuelled(from, &bills, pieces) {
+                if let Some(carriers) = self.carrier_fuel(pieces, cp, &crate::api::path(&m["path"])) {
+                    out.push((i, fuel, carriers));
+                }
             }
         }
         Ok(out)

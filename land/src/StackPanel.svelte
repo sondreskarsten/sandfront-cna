@@ -6,7 +6,7 @@
   import { hexInfo } from "./map";
   import { attachElsewhereOrders, attachmentOrder, lossOrderDraft, raise, reassignOrder, shiftOrders, swapOrders, tickable } from "./moves";
   import { itemName, itemStages } from "./construction";
-  import { escapeesAt, guardPhase, guardsAt, prisonersAt } from "./prisoners";
+  import { escapeesAt, guardPhase, guardsAt, prisonersAt, uncoveredAfterRelease } from "./prisoners";
   import { repairedAt } from "./replacements";
   import { replacementName } from "./format";
   import { loadLabel, motorisationAt } from "./supply";
@@ -106,6 +106,7 @@
     {/each}
     {#if onorder && guardPhase(view) && guarders.length > 0}
       {@const pick = { piece: guarding.piece && guarders.some((p) => p.id === guarding.piece) ? guarding.piece : guarders[0].id, points: guarding.points }}
+      {@const exposed = uncoveredAfterRelease(view, hex, pick.points)}
       <p class="guarding" data-testid="guard-controls">
         Guards:
         <select aria-label="Unit for guards" value={pick.piece} onchange={(e) => (guarding = { ...pick, piece: (e.target as HTMLSelectElement).value })}>
@@ -117,6 +118,9 @@
         <button type="button" data-order="detail-guards" title="Infantry TOE points become guards, one per five prisoners on the march (28.17, 28.21)" onclick={() => onorder({ "detail-guards": { piece: pick.piece, points: pick.points } })}>Detail</button>
         <button type="button" data-order="release-guards" title="Guards here rejoin the unit (28.22)" onclick={() => onorder({ "release-guards": { piece: pick.piece, points: pick.points } })}>Release</button>
       </p>
+      {#if exposed}
+        <p class="prisoners" role="status">Releasing these guards leaves {exposed} prisoner points uncovered. Keep an escort and access to water (§28.24).</p>
+      {/if}
     {/if}
     {#if onorder && view.battle_groups?.length && builders.length > 0}
       {@const group = view.battle_groups.find((g) => g.group === grouping) ?? view.battle_groups[0]}
