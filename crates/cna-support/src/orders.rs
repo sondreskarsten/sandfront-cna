@@ -818,9 +818,14 @@ impl<'a> Run<'a> {
 
     fn refill_jobs(&self, h: &str, pieces: &[&Piece], list: &mut List) {
         let s = self.me();
-        let staged = |t: &Truck, h: &str| t.staged.yes() && t.parked() && t.hex == h;
         for k in [Kind::Ammo, Kind::Fuel] {
-            let mut n = self.stocked(h, k) + s.trucks.iter().filter(|t| staged(t, h)).fold(0., |n, t| n + t.cargo.get(k));
+            let mut trucks = if k == Kind::Ammo { self.first_line_ammo(h) } else { vec![] };
+            for (i, t) in s.trucks.iter().enumerate() {
+                if t.staged.yes() && t.parked() && t.hex == h && (k != Kind::Ammo || t.attached.is_none()) {
+                    trucks.push(i);
+                }
+            }
+            let mut n = self.stocked(h, k) + trucks.iter().fold(0., |n, &i| n + s.trucks[i].cargo.get(k));
             let mut fills = vec![];
             let mut qty = 0.;
             if n == 0. {
@@ -828,7 +833,7 @@ impl<'a> Run<'a> {
             }
             for p in pieces {
                 let Some(u) = s.units.get(&p.id) else { continue };
-                let full = if k == Kind::Fuel { p.fuel_issue() } else { p.toe * p.face.max_shot };
+                let full = if k == Kind::Fuel { p.fuel_issue() } else { p.face.full_shot };
                 let amount = n.min((full - u.get(k)).max(0.));
                 if amount != 0. {
                     fills.push((p.id.clone(), amount));
@@ -843,8 +848,8 @@ impl<'a> Run<'a> {
             list.push(Offer::new(format!("fill-{k}-{h}"), format!("{h} · issue {} {k}", num(qty)),
                 format!("{} units · from local stocks", fills.len()), h, 1., "Distribution", move |r| {
                     let mut left = qty;
-                    for t in r.mine().trucks.iter_mut().filter(|t| staged(t, &at)) {
-                        left -= t.cargo.paid(k, left);
+                    for &i in &trucks {
+                        left -= r.mine().trucks[i].cargo.paid(k, left);
                     }
                     r.draw_from(&at, k, left)?;
                     for (id, n) in &fills {
