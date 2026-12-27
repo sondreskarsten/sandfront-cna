@@ -7,9 +7,9 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
 | Native scenario | 31 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 352 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Controlled | 353 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
 | Table or calculation | 40 | Executable arithmetic or data checks. No full order sequence for this claim. |
-| Partial | 28 | Part of the example has executable evidence. The last column identifies outstanding scope. |
+| Partial | 27 | Part of the example has executable evidence. The last column identifies outstanding scope. |
 | Open | 2 | No linked executable check yet. |
 
 Follow the file link and count top-level tests in source order, starting at one. Air combat links use the test subject. Peterhead covers four runs combining each account with the full or divided flak rule. Run the linked JavaScript file with `node` from the repository root.
@@ -321,7 +321,7 @@ Air controls in `air/probes.rs`
 | [4:46:17](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17177s) | Table or calculation | [ground 1](../../tests/video-ground.mjs) | Clear hex, slope and escarpment, two steps to enemy contact. |
 | [4:46:31](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17191s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Two-step movement with enforced stop for ZOC. |
 | [4:47:24](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17244s) | Controlled | [ground 6](../../tests/video-ground.mjs) | CP per moved record and combat participant. |
-| [4:48:06](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17286s) | Partial | [supply 8](../../tests/video-supply.mjs), [organisation 2](../../tests/video-organisation.mjs), [ground 6](../../tests/video-ground.mjs) | Denial, attachment and attack costs. Not every action checked. |
+| [4:48:06](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17286s) | Controlled | [patrol 1](../../tests/video-patrol.mjs), [supply 8](../../tests/video-supply.mjs), [organisation 2](../../tests/video-organisation.mjs), [ground 6](../../tests/video-ground.mjs) | Table 6.3 prices a phasing assault at 5 CP, a probe at 2, well poisoning at 1 and assigned attachment and detachment at 1 each. Patrol costs zero CP even though three patrol points consume three ammo and six fuel. |
 | [4:48:23](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17303s) | Controlled | [formations 6](../../tests/video-formations.mjs) | In a controlled 12-CP march the HQ and unmounted infantry take two DP. The mounted infantry and tanks take none. |
 | [4:49:04](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17344s) | Table or calculation | [ground 1](../../tests/video-ground.mjs) | Mountain 4/6, major city 1/0.5 and clear 2/2. Two clear entries normally cost 4. |
 | [4:49:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17387s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Actual unfinished road 1+1. |
