@@ -55,6 +55,7 @@ def exercise(browser, width, height, support):
         expect(page.locator('polygon.reach, .sf3-orders-marks polygon')).to_have_count(0)
         expect(test('hover-path')).to_have_count(0)
         expect(test('route-quote')).to_have_count(0)
+        expect(page.locator('#sf3-routes button')).to_have_count(0)
         expect(test('field-stocks')).to_have_count(0)  # standalone Land Game
 
     test('seed').fill('7')
@@ -140,11 +141,45 @@ def exercise(browser, width, height, support):
     expect(page.locator(f'.sf3-orders-marks .chosen[data-site="{target}"]')).to_have_count(1)
     assert before == saved()
     snap('assignment' if support else 'route')
+    routes = draft.locator('#sf3-routes')
+    if support or phone:
+        expect(test('sf3-routes')).to_be_hidden()
+    else:
+        press('routes')
+        expect(routes).to_be_visible()
+        expect(test('sf3-routes')).to_have_attribute('aria-expanded','true')
+        # One step east could be interrupted. The other one-CP choice
+        # carries no listed warning. Continuing past Sollum costs two CP more.
+        data = routes.locator('button').evaluate_all("""rows=>rows.map(row=>[
+          row.dataset.route,...Array.from(row.children).slice(1).map(s=>s.textContent)
+        ])""")
+        assert data == [
+            ['C4021','1','1','1','clear · May stop early'],
+            ['C3920','1','1','1','clear · No listed warning'],
+            ['C4121','3','1','2','clear · May stop early']
+        ], data
+        expect(routes.locator('[aria-pressed=true]')).to_have_attribute('data-route',target)
+        snap('compare')
+        for hex_id in ['C4121','C3920',target]:
+            row = routes.locator(f'[data-route="{hex_id}"]')
+            if hex_id == target:
+                row.press('Enter')
+            else:
+                row.click()
+            expect(row).to_be_focused()
+            expect(routes.locator('[aria-pressed=true]')).to_have_attribute('data-route',hex_id)
+            expect(test('sf3-choice')).to_have_value(hex_id)
+            expect(page.locator('.sf3-orders-marks .destination')).to_have_attribute('data-site',hex_id)
+            expect(test('sf3-confirm')).to_be_enabled()
+            assert saved() == before
+        press('routes')
+        expect(routes).to_be_hidden()
     if phone:
         press('cancel')
     else:
         page.keyboard.press('Escape')
     expect(draft).to_be_hidden()
+    expect(routes.locator('button')).to_have_count(0)
     expect(page.locator('.sf3-orders-marks polygon')).to_have_count(0)
     if support:
         expect(test('support-preview')).to_have_count(0)
@@ -158,6 +193,12 @@ def exercise(browser, width, height, support):
         test('sf3-choice').select_option('C3921')
         expect(test('sf3-compare')).to_be_hidden()
         test('sf3-choice').select_option(target)
+        if not phone:
+            press('routes')
+            routes.locator('[data-route="C3921"]').click()
+            expect(test('sf3-choice')).to_have_value('C3921')
+            routes.locator('[data-route="C4021"]').click()
+            expect(test('sf3-choice')).to_have_value(target)
         selected_scale = test('map').get_attribute('data-scale')
     expect(test('sf3-confirm')).to_be_enabled(timeout=20000)
     assert before == saved()

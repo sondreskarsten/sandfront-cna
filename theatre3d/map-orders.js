@@ -1,6 +1,7 @@
 import {delivery,supplySites,describeSite,fillSites,optionLabel,showEnds,reliefOrders} from './supply-orders.js'
 import {polygonPoints} from '../land/src/geom.ts'
 import {facts} from './hex-facts.js'
+import {fuelCost,caution,compareRoutes,routeWarnings} from './route-comparison.js'
 import places from '../vendor/cna/data/map/places.json'
 
 const names=new Map(places.places.map(p=>[p.hex,p.name]))
@@ -8,7 +9,6 @@ const place=h=>names.has(h)?h+' · '+names.get(h):h
 const verbs={move:'Move',react:'React',rail:'Rail', 'forced-retreat':'Retreat','retreat-before-assault':'Pull back'}
 const verb=m=>m.assault?'Assault move':verbs[m.purpose]
 const count=(n,word)=>n+' '+word+(n===1?'':'s')
-const fuelCost=r=>(r.fuel??0)+(r.carrier_fuel??0)
 const cost=r=>r.cp+' CP · '+fuelCost(r)+' fuel'+(r.dp?' · up to '+r.dp+' DP':'')
 
 // Prefer the engine's location. Some campaign options only name a base in
@@ -18,14 +18,6 @@ function references(command){
   if(facts(command.hex))return [command.hex]
   const ids=(command.title+' '+(command.detail||'')).match(/\b[A-EM]\d{4}\b/g)||[]
   return [...new Set(ids.filter(facts))]
-}
-
-function caution(r){
-  if(r.short)return 'Stops short'
-  if(r.ends_in_zoc)return 'Enemy control'
-  if(r.dp)return 'Cohesion cost'
-  if(r.may_be_interrupted)return 'May stop early'
-  return ''
 }
 
 function choices({support,move,supply}){
@@ -81,12 +73,17 @@ export function mapOrders(board,svg,refresh){
       <div data-ends hidden></div>
       <div data-actions>
         <button type="button" data-testid="sf3-compare" hidden></button>
+        <button type="button" data-testid="sf3-routes" aria-expanded="false" aria-controls="sf3-routes" hidden>Compare routes</button>
+        <div id="sf3-routes" role="group" aria-label="Preview a destination" hidden>
+          <div aria-hidden="true"><span>Destination</span><span>CP</span><span>Fuel</span><span>Steps</span></div>
+        </div>
         <footer><button type="button" data-testid="sf3-all">All orders</button><button type="button" data-testid="sf3-confirm" disabled>Confirm</button></footer>
       </div>
     </section>`
   board.append(root)
   const q=s=>root.querySelector(s)
-  const [start,cancel,compare,all,confirm]=root.querySelectorAll('button')
+  const [start,cancel,compare,toggle,all,confirm]=root.querySelectorAll('button')
+  const routes=q('#sf3-routes')
   const siteSelect=q('[data-testid=sf3-supply-site]'),ends=q('[data-ends]')
   const relief=q('[data-relief]')
   let filter='',matching=[],canFilter=false
@@ -136,6 +133,48 @@ export function mapOrders(board,svg,refresh){
   }
   let alternate=null,low=null
   let rows=[],bySite=new Map(),draft=null,active=false,sending=false
+  let comparison=[]
+  function expandRoutes(open){
+    routes.hidden=!open
+    toggle.setAttribute('aria-expanded',String(open))
+    toggle.textContent=open?'Hide routes':'Compare routes'
+  }
+  function showRoutes(row,previous){
+    if(!row||rows.length<2){
+      toggle.hidden=true
+      expandRoutes(false)
+      comparison=[]
+      routes.querySelectorAll('button').forEach(button=>button.remove())
+      return
+    }
+    toggle.hidden=false
+    // Hold destinations in place when switching rows. The dropdown and
+    // map can bring a new hex into the comparison alongside the last pick.
+    if(!comparison.includes(row)){
+      comparison=compareRoutes(rows,row,previous,low)
+      routes.querySelectorAll('button').forEach(button=>button.remove())
+      for(const option of comparison){
+        const r=option.route,button=document.createElement('button')
+        button.type='button'
+        button.dataset.route=option.id
+        const terrain=facts(option.id).terrain.replaceAll('-',' ')
+        const notes=terrain+' · '+routeWarnings(r)
+        const label=place(option.id)
+        button.setAttribute('aria-label','Preview '+label+' · '+cost(r)+' · '+count(r.path.length,'step')+' · '+notes)
+        for(const value of [label,r.cp,fuelCost(r),r.path.length,notes]){
+          const cell=document.createElement('span')
+          cell.textContent=value
+          button.append(cell)
+        }
+        button.classList.toggle('warning',!!caution(r))
+        button.onclick=()=>{if(!sending&&draft?.row!==option)choose(option,true)}
+        routes.append(button)
+      }
+    }
+    for(const button of routes.querySelectorAll('button')){
+      button.setAttribute('aria-pressed',String(button.dataset.route===row.id))
+    }
+  }
   const selection=document.createElementNS(ns,'g')
   const baseShapes=new Map(),nearby=new Set()
   function outline(h,target){
@@ -205,6 +244,7 @@ export function mapOrders(board,svg,refresh){
     mark(row)
     if(offer.move){
       hint.hidden=!!row
+      showRoutes(row,previous)
       alternate=row===low?previous:low
       // A nearby hex at the same price adds no useful trade-off. Still
       // offer a return to the player's own previous destination.
@@ -386,6 +426,7 @@ export function mapOrders(board,svg,refresh){
       nearby.clear()
       baseShapes.clear()
       select.replaceChildren()
+      showRoutes(null)
       q('small').textContent=q('strong').textContent=hint.textContent=''
       reset()
     }
@@ -438,6 +479,11 @@ export function mapOrders(board,svg,refresh){
     if(deliberate)setOpen(true)
   }
   cancel.onclick=dismiss
+  toggle.onclick=()=>{
+    if(sending||!draft?.row.route)return
+    expandRoutes(routes.hidden)
+    frame(draft.row.id)
+  }
   compare.onclick=()=>{
     if(alternate&&!sending)choose(alternate,true)
     if(compare.hidden)select.focus({preventScroll:true})
