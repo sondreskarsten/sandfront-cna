@@ -276,3 +276,23 @@ test('1:41:59, 2:12:40, 3:09:23 | all three corrected Italian charts and the sch
   assert.equal(JSON.parse(arrival.save()).pieces[hq].cp_spent,8)
   roundTrip(arrival)
 })
+
+test('2:42:46–2:43:38 | the enlarged 1 CCNN illustration indicates a division with five SP',()=>{
+  // The inset can be read separately from the five physical counters.
+  // It does not identify the handwritten change on the leftmost one.
+  const unit=ccnn.units.find(u=>u.id===division)
+  assert.deepEqual([unit.abbreviation,unit.echelon,unit.organisation],
+    ['1 CCNN','division','semi-motorised-infantry-division'])
+  const rows=read('tables/stacking-point-values').rows
+  assert.equal(rows.find(r=>r.equivalent===unit.echelon).sp,5)
+  assert.equal(rows.find(r=>r.shell_of.includes(unit.echelon)).sp,3)
+})
+
+test('4:39:48 | the 7th Medium regiment uses the Commonwealth artillery battalion equivalent',()=>{
+  const unit=read('oa/cw').formations.flatMap(f=>f.units).find(u=>u.id==='unit:cw:7-med')
+  assert.deepEqual([unit.name,unit.abbreviation,unit.id_code],['7th Medium Artillery Regt','7 Med','x'])
+  const rows=read('tables/unit-characteristics').rows
+  const entry=rows.find(r=>r.nation==='cw'&&r.id_code===unit.id_code)
+  assert.deepEqual([entry.unit_type,entry.equivalent,entry.max_toe],['Artillery Battalion-Eq','battalion',6])
+  assert.deepEqual(unit.toe,[{weapon:'60-pounder',points:6}])
+})
