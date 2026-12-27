@@ -301,3 +301,139 @@ test('4:02:44 | equal fighter counts and pilot grades leave the deciding shot to
     }
   }
 })
+
+test('4:27:17–4:28:23 | borrowed support, separate refit and fuel ceilings, captured aircraft and repeat attempts',()=>{
+  const chart=table('aircraft-refit').by_squadron
+  const ready=(roll,qty)=>Math.ceil(qty*chart.find(r=>r.die.from<=roll&&roll<=r.die.to).percent_refitted/100)
+  assert.deepEqual([1,2,3].map(n=>ready(n,12)),[12,10,9])
+  for(const initial of ['normal','captured','busy','capacity']){
+    const c=desk(),a=c.air.cw,[own,other]=a.squadrons,stock=c.logistics.cw.dumps.C4807
+    // Keep both attempts in one game turn, clear of fresh arrivals.
+    c.stage=2
+    c.air.start--
+    // Captured aircraft never provide their own support crew. The
+    // Commonwealth squadron is already known to have the planes here.
+    Object.assign(other,{ready:0,fuelled:0})
+    if(initial!=='normal')Object.assign(other,{make:'de',model:65})
+    if(initial==='busy')Object.assign(own,{ready:2,fuelled:4})
+    if(initial==='capacity')a.bases.C4807.capacity=1
+    let rolls=0
+    c.roll=max=>{assert.equal(max,6);rolls++;return 1}
+    plan(c,'axis')
+    plan(c,'cw')
+    if(initial==='normal'){
+      assert.deepEqual([other.ready,other.fuelled,rolls,stock.stores],[12,12,1,97])
+    }else if(initial==='busy'){
+      // Of 16 refit slots, ten went to the home squadron. Of 16
+      // refuelling slots, eight were already used.
+      assert.deepEqual([own.ready,own.fuelled],[12,12])
+      assert.deepEqual([other.ready,other.fuelled,rolls,stock.stores],[ready(3,6),8,2,97])
+    }else if(initial==='capacity'){
+      assert.deepEqual([other.ready,other.fuelled,rolls,stock.stores],[0,0,0,99])
+    }else{
+      // Roll 1 plus one for German aircraft (F116 A) plus one for
+      // another squadron's crew. No second basic service bill.
+      assert.deepEqual([other.ready,other.fuelled,rolls,stock.stores],[9,12,1,98])
+      c.stage=3
+      plan(c,'axis')
+      plan(c,'cw')
+      assert.deepEqual([other.ready,other.fuelled,rolls,stock.stores],[12,12,2,97])
+    }
+  }
+})
+
+test('4:28:31 | sandstorm counts ready aircraft in one hex, ignores the delta and unaffected sheets',()=>{
+  for(const [base,sheet,pending] of [['C4807','C',5],['C4807','B',0],['E0126','E',0]]){
+    const c=desk(),a=c.air.cw
+    c.side='cw'
+    c.view.weather={sandstorm:{sheets:[sheet]}}
+    if(base!=='C4807')a.bases[base]={...a.bases.C4807,hex:base}
+    for(const q of a.squadrons)q.base=base
+    air.begin(c)
+    // 24 ready in the hex costs ceil(24/5)=5, not 2 × ceil(12/5)=6.
+    const pair=a.squadrons.slice(0,2)
+    assert.deepEqual(pair.map(q=>q.base),[base,base])
+    assert.equal(pair.reduce((n,q)=>n+q.ready,0),24-pending)
+    assert.deepEqual(pair.map(q=>q.qty),[12,12])
+  }
+})
+
+test('4:29:08 | optional §38.39 two-die refit by individual aircraft, arithmetic only',()=>{
+  const limits=table('aircraft-refit').by_plane
+  const outcomes=Array.from({length:36},(_,n)=>2+Math.floor(n/6)+n%6)
+  const count=(nation,borrowed)=>{
+    const {from,to}=limits[nation]
+    const add=borrowed?limits.other_squadron_add:0
+    return outcomes.filter(n=>n+add>=from&&n+add<=to).length
+  }
+  assert.deepEqual(['cw','de','it'].map(n=>[count(n,false),count(n,true)]),[[26,15],[21,10],[15,6]])
+})
+
+test('4:31:45 | a Bf 109E defensive patrol can reach 41 hexes but cannot launch to 42',()=>{
+  for(const h of ['C0314','C0214']){
+    const c=desk(),id='A1.escort.day.'+h
+    c.view.pieces.foot.location.hex=h
+    air.begin(c)
+    orders(c,'sector.'+h)
+    const alternative=air.options(c).find(o=>o.id==='A2.escort.day.'+h)
+    assert.ok(alternative.detail.includes((h==='C0314'?41:42)+' hexes'))
+    if(h==='C0314'){
+      orders(c,id)
+      assert.equal(c.air.axis.orders[0].count,12)
+    }else{
+      assert.ok(!choices(c).includes(id))
+      assert.throws(()=>air.act(c,id),/Unavailable/)
+      assert.equal(c.air.axis.orders.length,0)
+    }
+  }
+})
+
+test('4:31:56 | repair an existing airfield and construct a separate flying boat basin',()=>{
+  for(const [h,kind,stages,fuel,stores] of [['C4414','repair',1,10,20],['D3714','basin',3,25,50]]){
+    const c=desk(),a=c.air.axis
+    c.phase='works'
+    c.worksAllowed=()=>true
+    c.view.pieces.eng={id:'eng',name:'Engineers',engineer:true,side:'axis',kind:'combat',
+      unit_type:'Engineer battalion',equivalent:'battalion',location:{hex:h},toe:4}
+    const stock=c.logistics.axis.dumps[h]={fuel,stores,water:0,ammo:0}
+    if(kind==='repair'){
+      assert.equal(a.bases[h].capacity,6)
+      assert.ok(!choices(c).includes('airworks.repair.eng'))
+      a.bases[h].capacity=5
+    }else{
+      assert.equal(a.bases[h],undefined)
+    }
+    orders(c,'airworks.'+kind+'.eng')
+    assert.deepEqual([stock.fuel,stock.stores],[0,0])
+    for(let i=1;i<=stages;i++){
+      Object.assign(c,{turn:58,stage:i})
+      c.view.workers_rested=['eng']
+      // §24.11 counts the stage before opening the completed site.
+      air.completeWorks(c,c.view,[])
+      assert.equal(a.construction[0].left,stages-i)
+      assert.equal(a.bases[h]?.capacity,kind==='repair'?5:undefined)
+      air.completeWorks(c,c.view,[],true)
+      if(i<stages)assert.equal(a.bases[h],undefined)
+    }
+    const field=a.bases[h]
+    assert.deepEqual([field.water,field.capacity,field.maximum],kind==='repair'?[false,6,6]:[true,3,3])
+  }
+})
+
+test('3:57:40, 4:03:48 | deployed counters announce class, then model and count, withholding pilot grades',()=>{
+  for(const ace of [false,true]){
+    const c=desk()
+    if(ace)c.air.axis.squadrons[0].pilots=[6]
+    plan(c,'axis','sector.'+area,'A1.escort.day.'+area,'sector.'+area,'A2.escort.day.'+area)
+    assert.deepEqual(c.logs,['Axis · sealed air assignment 1','Axis · sealed air assignment 2'])
+    plan(c,'cw','sector.'+area,'C1.escort.day.'+area)
+    const reveal=c.logs.findIndex(m=>m.includes('(§45.22)'))
+    assert.ok(reveal>2)
+    assert.deepEqual(c.logs.slice(reveal-2,reveal+1),[
+      area+' · Axis counters · fighter (§37.13)',
+      area+' · Commonwealth counters · fighter (§37.13)',
+      area+' · 12× Bf. 109E, 9× C.R. 32 meet 12× Hurricane Mk. I (§45.22)'
+    ])
+    assert.ok(!c.logs.slice(0,reveal+1).some(m=>/pilot|\+6/.test(m)))
+  }
+})
