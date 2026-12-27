@@ -7,7 +7,7 @@ use crate::fleet::{Cargo, Draft, Draw, Lanes, Pick, Pool, Pools, Recruits, Sea};
 use crate::ledger::{Effect, Kind, TYPES};
 use crate::map::{distance, map, on_map};
 use crate::record::{Dict, num};
-use crate::run::{Res, Run, Window, ensure, quantity};
+use crate::run::{Res, Run, Window, ensure, plural, quantity};
 use crate::sea::{Route, last_turn};
 use crate::view::{Piece, word};
 use cna_data::scenario::Side;
@@ -214,8 +214,8 @@ fn opening_draft(x: &Draft) -> bool {
     x.due == 57. && x.stage.num() == 3. && x.hex.is("Tripoli") && x.lane.is_none()
 }
 
-fn batch_name(id: &str) -> String {
-    product(id).map_or_else(|| format!("{id} trucks"), |r| r.name.clone())
+fn batch_name(id: &str, n: f64) -> String {
+    product(id).map_or_else(|| format!("{id} truck{}", plural(n)), |r| r.name.clone())
 }
 
 impl Pool {
@@ -301,13 +301,13 @@ impl Pool {
             }), "");
         }
         for (id, row) in &mix {
-            let name = batch_name(id);
             for (i, &n) in row.iter().enumerate().filter(|(_, n)| **n != 0.) {
                 let stage = i + 1;
                 let site = drafts.iter().find(|d| &d.id == id && d.stage.num() == stage as f64).map_or("", |d| d.hex.text());
                 let section = format!("Stage {stage}");
                 let Some((first, j)) = source else {
                     let key = format!("stage-{id}-{stage}");
+                    let name = batch_name(id, n);
                     out.add(Order::new(key.clone(), format!("Stage {stage} · {} {name}", num(n)),
                         format!("{} in stages 1/2/3 · choose a type to exchange", slashed(row)), move |_, p| {
                             p.cw.menu = menu(&key);
@@ -318,8 +318,8 @@ impl Pool {
                 if id == first || i == j {
                     continue;
                 }
-                let other = batch_name(first);
                 for amount in distinct([1., n.min(mix[first][j])]) {
+                    let (name, other) = (batch_name(id, amount), batch_name(first, amount));
                     let mut changed = mix.clone();
                     changed[first][j] -= amount;
                     changed[first][i] += amount;
@@ -841,7 +841,7 @@ impl<'a> Run<'a> {
             }
             if !now.is_empty() {
                 let list: Vec<String> = now.iter().map(|x| {
-                    let name = product(&x.id).map_or_else(|| format!("{} trucks", x.id), |r| r.name.clone());
+                    let name = batch_name(&x.id, x.n);
                     format!("{} {name} at {}", num(x.n), x.hex.text())
                 }).collect();
                 r.emit(format!("Commonwealth arrivals · {}", list.join(" · ")));
@@ -971,6 +971,7 @@ impl<'a> Run<'a> {
             return;
         }
         let scenario = &self.w.scenario;
+        let campaign = CAMPAIGNS.contains(&scenario.as_str());
         let rows = || catalogue().values().filter(|r| r.side == side && r.total != 0.);
         if !opening && (a.roll.get().is_some_and(|r| r.infantry != 0.) || rows().any(|r| !r.local && a.room_for(scenario, r, turn) > 0.)) {
             out.add(Order::new("destination", if axis { "Change landing port" } else { "Change training city" },
@@ -1027,8 +1028,9 @@ impl<'a> Run<'a> {
                 let lift = if axis && !r.local { format!("{} t · ", num(n * r.tons)) } else { String::new() };
                 let when = if r.local { "Now".into() } else { format!("Turn {}", num(due)) };
                 let to = to.clone();
+                let cost = if campaign { format!("{} VP · ", num(n)) } else { String::new() };
                 out.add(Order::new(format!("buy-{}-{}", r.id, num(n)), format!("{} × {nation}{}", num(n), r.name),
-                    format!("{when} · {to} · {lift}{} VP · {} left{}", num(n), num(left), if n == advice { " · requested for losses" } else { "" }),
+                    format!("{when} · {to} · {lift}{cost}{} left{}", num(left), if n == advice { " · requested for losses" } else { "" }),
                     move |run, p| {
                         let a = p.pool_mut(side);
                         *a.orders.entry(r.id.clone()).or_default().entry(turn as u32).or_default() += n;
@@ -1055,7 +1057,9 @@ impl<'a> Run<'a> {
                             }
                             a.incoming.push(draft);
                         }
-                        run.emit(format!("{} × {} committed · {to} · {} fewer unused replacement VP.", num(n), r.name, num(n)));
+                        let remaining = if campaign { format!("{} fewer unused replacement VP", num(n)) }
+                            else { format!("{} left in the pool", num(left - n)) };
+                        run.emit(format!("{} × {} committed · {to} · {remaining}.", num(n), r.name));
                         Ok(())
                     }).priority(if n == advice { 2. } else { 0. }), "");
             }
@@ -1745,7 +1749,10 @@ impl<'a> Run<'a> {
 
     pub fn pool_summary(&self, p: &Pools) -> Vec<String> {
         let (a, now) = (p.pool(self.side), self.step());
-        let mut lines = vec![format!("{} unused production points · 1 VP each at campaign end", num(self.score(p)))];
+        let mut lines = vec![];
+        if CAMPAIGNS.contains(&self.w.scenario.as_str()) {
+            lines.push(format!("{} unused production points · 1 VP each at campaign end", num(self.score(p))));
+        }
         if let Some(roll) = a.roll.get() {
             lines.push(format!("Turn {} · {} infantry at {} · {} light/medium/heavy trucks", num(roll.due), num(roll.infantry), a.hex, slashed(&roll.draws)));
         }
