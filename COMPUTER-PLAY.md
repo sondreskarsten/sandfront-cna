@@ -14,6 +14,16 @@ when another combat formation covers its position. Prisoner guards cannot
 provide that cover. Scheduled withdrawals take precedence. Other formations can join
 friends at the front if the engine's stacking check allows it.
 
+When a single formation holds a contested objective with no ammunition,
+it may still have two subordinate headquarters with combat troops. If no
+ordinary move is offered, the computer tries one detachment on a copy of
+the game. It recommends the split only when the next search would send one
+part directly to a stocked depot on a route without an interruption warning.
+The other part holds the objective. Both orders still need engine approval.
+The covering troops may still be out of ammunition, and transport losses
+or breakdowns can occur on the march. Reaching the depot does not itself
+issue ammunition.
+
 Routes earn priority for closing with the enemy, entering contact and taking
 unoccupied objectives. Disruption, long marches, fuel and interruptions
 reduce their priority. At El Alamein in *The Last Chance*, Axis pushes onto
@@ -21,7 +31,8 @@ sheet E and the Commonwealth onto D. An empty Alexandria is no reason for
 the Commonwealth to abandon the front.
 
 The normal search asks about at most seven formations and tries at most six
-stacking checks per decision. It considers the leading four first and varies
+stacking checks per search. A trial detachment allows one additional search
+with the same limits. It considers the leading four first and varies
 the next group by stage so blocked troops do not permanently hide reserves.
 When all four leaders are short of supplies or holding position, the next
 probe favours a fresh formation if one is available.
@@ -147,4 +158,17 @@ both cumulative ledgers. Use a snapshot from the same engine build.
 ```powershell
 git show a4f08ef:land-orders.js | Set-Content -Encoding utf8 ../checks/before.js
 node test-computer-play.mjs --compare ../checks/before.js ../checks/stall-axis.json 2
+```
+
+For a stalled save with two combat regiments in a single disarmed formation
+at an objective in contact, the following focused check compares the old
+stop against the new detachment and march. It counts combat counters remaining
+and arriving, movement costs and losses during the march. It stops before
+the next supply issue. The separate policy test covers refused detachments,
+withdrawals, guard-only cover, residual ammunition and route warnings.
+
+```powershell
+node --test test-computer-relief.mjs
+git show d17dee1:land-orders.js | Set-Content -Encoding utf8 ../checks/prior.js
+node test-computer-play.mjs --relief ../checks/prior.js ../checks/stall-axis.json
 ```

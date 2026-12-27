@@ -136,7 +136,7 @@
         to?.water>=from.truck && to.fuel>=from.truck && (to.ammo || to.stores) && !(to.truck>=from.truck);
     });
   }
-  function decision(game,v) {
+  function decision(game,v,reliefPlans=null) {
     const hit=cached.get(v);
     if (hit?.game===game) return hit;
     const side=v.to_act, clock=v.clock, phase=clock.phase, seg=clock.segment, pending=v.pending;
@@ -363,13 +363,16 @@
       const scored=h=>nearest(h,!march && !targets.length ? goals : targets);
       // Measure the force that will actually move with a headquarters. Use
       // only the acting side's view, including its own readiness report.
-      const strength=new Map(), defenders=new Map(), shortages=new Map(), empty=new Map();
+      const strength=new Map(), defenders=new Map(), counted=new Set(), shortages=new Map(), empty=new Map();
       const depots=(v.field?.markers||[]).filter(m=>m.dump && m.water && m.stores);
       if(march) for(const q of mine){
         if(q.kind!=='combat' || !q.toe) continue;
         let p=q;
         while(p.attached_to && v.pieces[p.attached_to]) p=v.pieces[p.attached_to];
-        if(!strength.has(p.id) && q.unit_type!=='Infantry guard') defenders.set(at(p),(defenders.get(at(p))||0)+1);
+        if(!counted.has(p.id) && q.unit_type!=='Infantry guard'){
+          counted.add(p.id);
+          defenders.set(at(p),(defenders.get(at(p))||0)+1);
+        }
         strength.set(p.id,(strength.get(p.id)||0)+(q.toe||0));
         const u=v.field?.units?.[q.id];
         if(u?.dry || u?.short) shortages.set(p.id,(shortages.get(p.id)||0)+q.toe);
@@ -470,14 +473,51 @@
           if(ranked.length && !alternative) alternative={p,h,ids,ranked,asked};
           continue;
         }
-        if(offer(p,h,ids,ranked,asked,alone,false,rearm)) offered++;
+        if(offer(p,h,ids,ranked,asked,alone,false,rearm,relief)) offered++;
         else if(march) origins.delete(h);
+      }
+      // A sole division can have several combat regiments but no ammunition.
+      // Before ending a quiet segment, try ONE split on a disposable game.
+      // The engine charges the detachment and halts the part left behind.
+      if(march && !reliefPlans && !offered && v.combined && depots.length &&
+          !entries.some(e=>e.priority>0)){
+        const stranded=available.find(({p,h,hold,due})=>hold && !due && p.kind==='hq' &&
+          goals.includes(h) && contact(h)===1 && defenders.get(h)===1 && counted.has(p.id) &&
+          strength.has(p.id) && empty.get(p.id)===strength.get(p.id) &&
+          !v.field.markers.some(m=>m.hex===h && m.ammo));
+        if(stranded) tryRelief(stranded.p,stranded.h);
       }
       if(!offered && alternative){
         const {p,h,ids,ranked,asked}=alternative;
         offer(p,h,ids,ranked,asked,false,true);
       }
-      function offer(p,h,ids,ranked,asked,alone,hold=false,rearm=false){
+      function tryRelief(parent,h){
+        // Require two independent bodies of combat troops. Empty HQs and
+        // prisoner guards cannot cover a position. Leave withdrawals alone.
+        if(mine.some(p=>at(p)===h && leaving[p.id])) return;
+        const groups=mine.filter(p=>p.attached_to===parent.id && p.kind==='hq' &&
+          at(p)===h && mine.some(q=>q.attached_to===p.id && at(q)===h &&
+            q.kind==='combat' && q.toe && q.unit_type!=='Infantry guard'));
+        if(groups.length<2) return;
+        const piece=groups[0].id, order={detach:{piece}};
+        const trial=game.fork?game.fork():game.constructor.load(game.save());
+        try{
+          if(!parse(trial.apply(side,encode(order))).ok) return;
+          const after=parse(trial.view());
+          if(after.to_act!==side || after.pending) return;
+          // Re-run the ordinary bounded search once. Do not split just to
+          // take a step toward a depot or to risk an interrupted march.
+          const routes=new Set();
+          const plan=decision(trial,after,routes).entries[0]?.order;
+          if(!routes.has(plan)) return;
+          const moving=plan.move.pieces[0], dest=plan.move.path.at(-1);
+          if(moving!==piece && moving!==parent.id) return;
+          const stays=moving===piece?parent.id:piece;
+          add('relief-'+piece,'Detach '+name(piece)+' · '+name(stays)+' holds '+h+
+            ' while '+name(moving)+' seeks ammunition at '+dest,order,2);
+        } finally {trial.free()}
+      }
+      function offer(p,h,ids,ranked,asked,alone,hold=false,rearm=false,relief=[]){
         let shown=0;
         for(const {r,rating} of excess?ranked:ranked.slice(0,4)){
           const order={[purpose]:{pieces:ids,path:r.path}};
@@ -487,6 +527,7 @@
           const desc=name(p.id)+' '+h+' → '+r.hex+' '+r.cp+' CP'+(r.dp?' +'+r.dp+' DP':'')+
             (r.fuel?' '+r.fuel+' fuel':'')+(r.ends_in_zoc?' ZOC':'')+(r.may_be_interrupted?' interruptible':'');
           const advance=!hold && (purpose==='move' || rail) && rating>0 && (rearm || contact(h)>1 || leaving[p.id]);
+          if(reliefPlans && advance && rearm && !r.may_be_interrupted && relief.includes(r.hex)) reliefPlans.add(order);
           add(purpose+'-'+asked+'-'+r.hex,desc,order,alone ? 5 : advance ? 4+rating/100 : -2);
           if(++shown===(march?2:3)) break;
         }

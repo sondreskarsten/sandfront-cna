@@ -161,6 +161,36 @@ function tank(p,c) {
   cyl(p,stone,.603,.516,0,.053,.1,8).rotation.z=half
   cyl(p,rubber,.675,.516,0,.049,.049,8).rotation.z=half
 }
+// A tank with a driven flail in front of its tracks. Offset the chassis
+// so the rotor, arms and hanging chains fit in the same hex as other armour.
+function scorpion(p,c) {
+  const chassis=group(p,-.16)
+  chassis.scale.setScalar(.87)
+  tank(chassis,c)
+  const axle=.89, height=.307
+  for(const s of [-1,1]){
+    const z=s*.409
+    box(chassis,khaki,.056,.29,z,.34,.201,.109)
+    for(let i=0;i<4;i++)box(chassis,ink,-.045+i*.065,.302,z+s*.056,.028,.107,.01)
+    beam(chassis,stone,[.14,.352,z],[axle,height,z],.036)
+    beam(chassis,iron,[.19,.19,z],[.71,.31,z],.023)
+    for(const [x,y] of [[.21,.346],[axle,height]]){
+      cyl(chassis,iron,x,y,z,.066,.118,10).rotation.x=half
+      cyl(chassis,gold,x,y,z+s*.066,.033,.02,8).rotation.x=half
+    }
+  }
+  cyl(chassis,ink,axle,height,0,.058,.84,12).rotation.x=half
+  for(let i=-5;i<=5;i++){
+    const z=i*.065,off=i%2?.045:-.045
+    cyl(chassis,silver,axle,height,z,.071,.026,9).rotation.x=half
+    for(let link=0;link<4;link++){
+      const x=axle+off*(1+link*.17),y=height-.067-link*.06
+      beam(chassis,link%2?iron:silver,[x,y,z],[x+off*.17,y-.056,z],.012)
+      cyl(chassis,ink,x,y,z,.018,.036,6).rotation.x=half
+    }
+    box(chassis,iron,axle+off*1.64,.027,z,.046,.043,.041)
+  }
+}
 function car(p,c) {
   hull(p,iron,0,.19,0,1.03,.152,.414,1,1)
   hull(p,khaki,.012,.302,0,1.055,.151,.451,.92,.94)
@@ -737,6 +767,7 @@ export function army(kind,color,showFlag=true) {
   if (kind==='engineer'||kind==='infantry'||kind==='guns') vehicle.scale.x=.92
   if (kind==='ship') vehicle.scale.x=.95
   if(kind==='armor') tank(vehicle,color)
+  else if(kind==='scorpion') scorpion(vehicle,color)
   else if(kind==='camel') camel(vehicle,color)
   else if(kind==='motorcycle-infantry'||kind==='motorcycle-recce') motorcycle(vehicle,color,kind==='motorcycle-recce')
   else if(kind==='scout') car(vehicle,color)

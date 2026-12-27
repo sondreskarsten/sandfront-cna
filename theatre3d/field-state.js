@@ -6,12 +6,17 @@ const arms=[
   [/heavy anti-air/i,'flak-heavy'],[/anti-air/i,'flak-light'],[/anti-tank/i,'antitank'],
   [/artillery/i,'guns'],[/tank|armou?r/i,'armor'],[/recce|reconnaissance/i,'scout'],[/engineer/i,'engineer']
 ]
-export function armOf(p){
+export function armOf(p,viewer){
   if(p.kind==='hq')return 'hq'
   if(p.kind==='commander')return 'commander'
   if(p.kind==='raider')return 'raider'
   // A tank delivery or recovery squadron stands as its trucks (22.6, 22.7).
   if(p.kind==='workshop')return 'engineer'
+  // The active flail marker is private. Even in open hot-seat mode the
+  // other side sees ordinary armour. Six Scorpion points lead a column
+  // through mines (26.24 and addendum 23.15, construction.rs::flails).
+  if(viewer&&viewer===p.side&&p.kind==='combat'&&p.weapons?.reduce(
+    (n,w)=>w.weapon==='Scorpion'&&Number.isFinite(w.points)?n+w.points:n,0)>=6)return 'scorpion'
   if(p.kind==='combat'&&['camel','motorcycle-infantry','motorcycle-recce'].includes(p.mount))return p.mount
   const type=p.unit_type||p.name||''
   return arms.find(([test])=>test.test(type))?.[1]||'infantry'
@@ -22,7 +27,7 @@ export function strengthBand(toe,max){
   const share=toe/max
   return share>=.999?3:share>=.6?2:share>=.3?1:0
 }
-const order=['armor','infantry','motorcycle-infantry','guns','antitank','flak-heavy','flak-light','scout','motorcycle-recce','camel','engineer','raider','hq','commander']
+const order=['scorpion','armor','infantry','motorcycle-infantry','guns','antitank','flak-heavy','flak-light','scout','motorcycle-recce','camel','engineer','raider','hq','commander']
 const empty=()=>({pieces:[],fort:0,mine:null,wrecks:0,broken:0,repair:null,project:false,dump:null,trucks:0,air:0,cut:null,prisoners:0,harbour:null})
 const other=side=>side==='axis'?'cw':'axis'
 // Aircraft on a field in three sizes, never a count.
@@ -40,7 +45,7 @@ export function readField(view){
   for(const p of Object.values(view.pieces)){
     const hex=p.location?.hex
     if(!hex||p.kind==='ship'||p.kind==='blockship')continue
-    at(hex).pieces.push({id:p.id,side:p.side,nation:p.nation,arm:armOf(p),
+    at(hex).pieces.push({id:p.id,side:p.side,nation:p.nation,arm:armOf(p,view.over?null:view.to_act),
       toe:typeof p.toe==='number'?p.toe:null,toeMax:typeof p.toe_max==='number'?p.toe_max:null,
       cohesion:p.cohesion?p.cohesion.level:null,morale:typeof p.morale==='number'?p.morale:null,
       contact:!!p.contact,engaged:!!p.engaged,reserve:p.reserve||null,pinned:pinned.has(p.id)})

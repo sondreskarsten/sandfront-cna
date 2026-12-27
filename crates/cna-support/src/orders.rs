@@ -112,6 +112,7 @@ impl<'a> Run<'a> {
     }
     fn builder_free(&self, p: &Piece) -> bool {
         !self.me().builders.list().contains(&p.id) && !self.w.busy.contains(&p.id)
+            && !self.projects().iter().any(|job| job.builders.contains(&p.id))
     }
     pub(crate) fn left(&self, p: &Piece) -> f64 {
         p.face.cpa - self.cp_used(p)
@@ -775,22 +776,22 @@ impl<'a> Run<'a> {
                     }));
             }
         }
-        if s.pipe.contains_key(h) || s.pipeline.contains_key(h) || s.pipe_built.is(&self.status()) || self.v.rain(h) || self.v.sand(h) || !self.site_open(h) {
+        if s.pipe.contains_key(h) || s.pipeline.contains_key(h) || s.pipe_built.is(&self.status())
+            || self.v.rain(h) || self.v.sand(h) || !self.site_open(h) || !self.pipe_site_free(h) {
             return;
         }
-        let Some(builder) = pieces.iter().find(|p| p.face.engineer && self.builder_free(p)) else { return };
+        let Some(builder) = pieces.iter().find(|p| p.face.engineer && self.builder_free(p) && self.cp_used(p) == 0.
+            && if p.kind == "hq" { p.side == Side::Cw } else { p.equivalent == "battalion" && p.toe > 0. }
+        ) else { return };
         let repair = s.rail_pipe_cuts.at(h).is_some();
         let water = if self.v.hot() { 10. } else { 0. };
         if self.stocked(h, Kind::Stores) >= 10. && self.stocked(h, Kind::Water) >= water && self.can_pipe(h, repair) {
             let (id, at) = (builder.id.clone(), h.to_owned());
             list.push(Offer::new(format!("pipe-{h}"), format!("{h}{}", if repair { " · repair rail pipeline" } else { " · extend pipeline" }),
-                format!("Engineering · 10 stores{} · one pipeline hex this stage", if water != 0. { ", 10 water" } else { "" }), h, 4., "Water", move |r| {
-                    r.assign_builder(&id);
+                format!("10 stores{} · keep the engineer here for one full stage", if water != 0. { ", 10 water" } else { "" }), h, 4., "Water", move |r| {
                     r.draw_from(&at, Kind::Stores, 10.)?;
                     r.draw_from(&at, Kind::Water, water)?;
-                    r.lay_pipe(&at, repair);
-                    r.emit(format!("{at}{}", if repair { " · rail pipeline repaired." } else { " · pipeline completed." }));
-                    Ok(())
+                    r.start_pipe(&at, &id, repair)
                 }));
         }
     }
@@ -1197,7 +1198,9 @@ impl<'a> Run<'a> {
 
     pub fn works_builders(&self, side: Option<Side>) -> Vec<String> {
         let sides = side.map_or(vec![Side::Axis, Side::Cw], |s| vec![s]);
-        sides.into_iter().flat_map(|s| self.ledger.army(s).site_projects.list()).map(|p| p.builder.clone()).collect()
+        let pipelines = self.projects().iter().filter(|p| side.is_none() || p.side == side)
+            .filter(|p| crate::engineering::pipeline(p)).flat_map(|p| p.builders.iter().cloned());
+        sides.into_iter().flat_map(|s| self.ledger.army(s).site_projects.list()).map(|p| p.builder.clone()).chain(pipelines).collect()
     }
     pub fn builders(&self, side: Option<Side>) -> Vec<String> {
         let now = self.status();

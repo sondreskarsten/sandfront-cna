@@ -11,9 +11,11 @@ const ALIASES: [(&str, usize); 65] = [
     ("Ju88", 77), ("Ju88D", 77), ("He111", 72), ("Bf109E", 65), ("Bf109F", 66), ("Bf109G", 67), ("Bf110C", 68), ("Lysander", 36),
     ("Bombay", 32), ("Sunderland", 39), ("Blenheim I", 30), ("Blenheim IV", 31), ("Blenheim IVF", 2), ("Gladiator", 4),
     ("Sea Gladiator", 13), ("Hurricane I", 5), ("Hurricane IIA", 6), ("Hurricane IIB", 7), ("Hurricane IIC", 8), ("Hurricane IID", 9),
-    ("Hurricane IIE", 7), ("Morane 406", 21), ("Potez 63/11", 38), ("Valentia", 42), ("Swordfish", 40), ("Beaufighter", 0),
+    // Uncharted models use the scenario aircraft IDs (F201 A). This maps
+    // incoming names only. Never reinterpret a saved squadron's chart index.
+    ("Hurricane IIE", 9), ("Morane 406", 21), ("Potez 63/11", 38), ("Valentia", 42), ("Swordfish", 40), ("Beaufighter", 0),
     ("Beaufighter IC", 0), ("Beaufighter VIF", 1), ("Tomahawk", 17), ("Boston", 33), ("Boston III", 33), ("Maryland", 37),
-    ("Wellington I", 43), ("Wellington IC", 43), ("Wellington II", 44), ("Wellington V", 44), ("Wellington (model not printed)", 43),
+    ("Wellington I", 43), ("Wellington IC", 43), ("Wellington II", 43), ("Wellington V", 44), ("Wellington (model not printed)", 43),
     ("Spitfire VB", 15), ("Spitfire VC", 16), ("Kittyhawk I", 10), ("Kittyhawk II", 11), ("Kittyhawk III", 12),
     ("Mitchell II", 26), ("Baltimore", 28), ("Baltimore I", 28), ("Baltimore II", 28), ("Baltimore III", 28), ("Albacore", 22), ("Hudson", 35),
 ];
@@ -24,6 +26,23 @@ pub fn model_of(name: &str) -> Res<f64> {
     }
     let key = name.split(" (printed").next().unwrap_or(name);
     ALIASES.iter().find(|a| a.0 == key).map(|a| a.1 as f64).ok_or_else(|| format!("Unrecognised aircraft {name}"))
+}
+
+#[cfg(test)]
+#[test]
+fn uncharted_aircraft_use_the_f201_ratings() {
+    for (name, proxy) in [
+        ("Hurricane IIE", "Hurricane Mk. IID"),
+        ("Wellington II", "Wellington Mk. I"),
+        ("Wellington V", "Wellington Mk. IV"),
+        ("Wellington (model not printed)", "Wellington Mk. I"),
+        ("Baltimore II", "A-30 Baltimore I"),
+        ("Baltimore III", "A-30 Baltimore I"),
+    ] {
+        let model = model_of(name).unwrap();
+        assert_eq!(model, model_of(proxy).unwrap(), "{name}");
+        assert_eq!(charts().planes[model as usize].name, proxy);
+    }
 }
 
 /// The first hex number written in a text.

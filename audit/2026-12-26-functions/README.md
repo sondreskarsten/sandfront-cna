@@ -70,15 +70,15 @@ The positive counts in [played-land.csv](played-land.csv) and [played-combined.c
 
 The Land trace reached 657 distinct bindings in 127 logged events. Combined reached 789 in 294 events. Both matched their uninstrumented controls on the five checks above and had no failed R invariants. See [unobserved.md](unobserved.md) for every binding absent from both traces. Run ledger.py after refreshing the two traces to update the per-binding counts in R_land and R_combined.
 
-## Air roster differences to resolve first
+## Air roster corrections
 
-**Two equipment substitutions affect both El Alamein starts.** Even after accounting for Malta, matching force totals conceal 32 different aircraft assignments in each scenario. The supplied scenario places 16 Hurricane IIE aircraft at the Amiriya complex and 16 Wellington II aircraft at Kabrit. Neither designation has an exact line on the aircraft chart. The following readings of the missing models disagree.
+The earlier comparison found two substitutions in each El Alamein opening. Matching total strength concealed 32 different assignments. Both scenario designations lack an exact entry on the supplied chart. Fresh campaigns now use the same rating rows as R setup-air.R under F201 A.
 
-| Scenario model | R setup-air.R, ruling F201 A | Game air/setup.rs | Consequence in supplied configurations |
+| Scenario model | Current rating | Earlier rating | Effect of the correction |
 |---|---|---|---|
-| Hurricane IIE | Hurricane Mk. IID | Hurricane Mk. IIB | TacAir changes from 8 to 6. IIB also has a bomb-carrying configuration. |
-| Wellington II | Wellington Mk. I | Wellington Mk. IV | Fuel increases from 4 to 5. The available range and payload combinations change. |
+| 16 Hurricane IIE at Amiriya | Hurricane Mk. IID | Hurricane Mk. IIB | TacAir rises from 6 to 8 and the IIB bomb option disappears. |
+| 16 Wellington II at Kabrit | Wellington Mk. I | Wellington Mk. IV | Fuel falls from 5 to 4 and the range and payload choices change. |
 
-The test compares all aircraft models' total and ready counts. It reports those precise differences and rejects any additional discrepancy. Set `SANDFRONT_STRICT_AIR=1` to require identical model assignments and expose the unresolved F201 comparisons as failed assertions. Before changing the runtime, check the intended proxy ruling, compatible refits, mission eligibility and existing saves with numeric model IDs. No rule or save migration is made here.
+The paired test requires every total and ready count to match by aircraft model. There is no exception list. Existing saves keep their stored numeric models, including aircraft already assigned to missions. Run `node --test test-aircraft-proxies.mjs` for the deployment, reload and mission controls.
 
 German pilot quality in the two turn-26 starts depends on a 2d6 arrival roll. Independent RNG draws cannot be compared by exact vector. For those issues the paired test checks membership in the full set of eleven possible R outcomes. For fixed pilot allocations the test compares rating counts by nationality and separates the Malta theatre. This does not test the distribution of rolls or pilot assignment to specific squadrons.

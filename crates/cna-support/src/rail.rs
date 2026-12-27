@@ -335,14 +335,14 @@ impl<'a> Run<'a> {
         if repair { self.water_rail().contains(h) } else { Self::fed(&self.me().pipe, h) }
     }
     pub fn lay_pipe(&mut self, h: &str, repair: bool) {
-        let now = self.status();
         let s = self.mine();
         if repair {
-            s.rail_pipe_cuts.get_mut().unwrap().shift_remove(h);
+            if let Some(cuts) = s.rail_pipe_cuts.get_mut() {
+                cuts.shift_remove(h);
+            }
         } else {
             s.pipeline.insert(h.into(), true);
         }
-        s.pipe_built.set(now);
         self.plumbing();
     }
 }

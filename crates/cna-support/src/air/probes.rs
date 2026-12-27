@@ -110,6 +110,24 @@ fn view(pieces: serde_json::Value) -> View {
     View::read(json!({"pieces": pieces, "weather": "normal", "initiative": "axis"})).unwrap()
 }
 
+#[test]
+fn ramcke_bombing_target_follows_the_battalion_after_reassignment() {
+    // Same gun classification in each case. Only the printed battalion has
+    // the infantry exception, even if the parent has been lost.
+    for (id, parent, class) in [
+        ("unit:de:i-kroh-bn", None, "infantry"),
+        ("unit:de:v-brc-bn", Some("another-hq"), "infantry"),
+        ("unit:de:ramcke-bde-hq", None, "gun"),
+        ("other", Some("unit:de:ramcke-bde-hq"), "gun"),
+    ] {
+        let v = view(json!({(id): {
+            "id": id, "parent": parent, "nation": "de", "side": "axis",
+            "kind": "combat", "unit_type": "artillery", "toe": 1, "location": {"hex": H}
+        }}));
+        assert_eq!(target_class(v.piece(id).unwrap()), class, "{id}");
+    }
+}
+
 fn flight(model: usize, count: f64, mission: &str, side: Side, pilots: &[f64]) -> Sortie {
     let q = Squadron { model: model as f64, ..Squadron::default() };
     let fit = loadout(&q, mission, 1., false).unwrap();
@@ -165,6 +183,23 @@ fn p2_duel_order_of_fire_and_two_dice_limits() {
     assert!(s.host.rolls.is_empty());
     let cr = ace(&flight(CR32, 1., "escort", Side::Axis, &[]), 0.);
     assert_eq!([cr.tacair, cr.maneuver], [3., 25.]);
+}
+
+#[test]
+fn three_fighters_may_choose_one_bomber_and_cannot_retarget() {
+    for (focus, rolls, kills) in [(false, 12, 3), (true, 4, 1)] {
+        let mut s = Scene::new();
+        let mut wave = [flight(JU88, 3., "pin", Side::Axis, &[]), flight(HURRICANE, 3., "cap", Side::Cw, &[])];
+        s.dice(&[6., 6., 1., 1.].repeat(3));
+        s.run(|r| r.fighter_wave(&mut wave, &[0, 1], [false, focus])).unwrap();
+        assert_eq!((s.host.thrown, wave[0].lost.len()), (rolls, kills));
+        assert_eq!(s.host.logs.iter().any(|s| s.contains("3 spare fighters")), focus);
+    }
+    let mut s = Scene::new();
+    let mut wave = [flight(JU88, 3., "pin", Side::Axis, &[]), flight(HURRICANE, 3., "cap", Side::Cw, &[])];
+    s.host.rest = Some(6.);
+    s.run(|r| r.fighter_wave(&mut wave, &[0, 1], [false, true])).unwrap();
+    assert_eq!(s.host.thrown, 12, "The same bomber returns fire three times");
 }
 
 #[test]
@@ -282,6 +317,36 @@ fn the_san_giorgio_fires_at_planes_until_it_is_removed_30_17() {
         s.run(|r| r.with_air(|r, air| r.reaction_flak(air, &mut flights, &[0], H, Side::Cw, false))).unwrap();
         assert_eq!(s.host.logs.iter().filter(|x| x.contains("6 AA vs")).count(), lines);
     }
+}
+
+#[test]
+fn peterhead_divided_flak_uses_the_selected_guns_once() {
+    let mut s = Scene::new();
+    s.w.side = Some(Side::Cw);
+    s.v = view(json!({"aa": {
+        "id": "aa", "nation": "cw", "side": "cw", "kind": "combat", "unit_type": "Light AA", "toe": 6, "location": {"hex": H},
+        "weapons": [{"weapon": "Light AA (Bofors 40mm)", "points": 6}],
+    }}));
+    s.host.rest = Some(1.);
+    for (reserve, killed) in [(1, 1), (2, 0), (0, 1)] {
+        s.run(|r| r.act_air("aa.plan")).unwrap();
+        s.run(|r| r.act_air("aa.site.C4029")).unwrap();
+        assert!(s.run(|r| r.act_air("aa.split.7")).is_err());
+        s.run(|r| r.act_air(&format!("aa.split.{reserve}"))).unwrap();
+        s.host.logs.clear();
+        let mut flights = [flight(BF109E, 12., "escort", Side::Axis, &[]), flight(JU88, 22., "pin", Side::Axis, &[])];
+        s.dice(&[4., 6., 1., 1.]);
+        s.run(|r| r.with_air(|r, air| r.reaction_flak(air, &mut flights, &[0, 1], H, Side::Axis, false))).unwrap();
+        let lines: Vec<_> = s.host.logs.iter().filter(|x| x.contains(" AA vs ")).collect();
+        assert_eq!(lines.len(), if reserve > 0 { 2 } else { 1 });
+        assert!(lines[0].contains(&format!("{} AA vs Axis pin", 6 - reserve)));
+        if reserve > 0 { assert!(lines[1].contains(&format!("{reserve} AA vs Axis fighter"))); }
+        assert_eq!(flights[1].lost.len(), killed);
+    }
+    for id in ["aa.plan", "aa.site.C4029", "aa.full"] {
+        s.run(|r| r.act_air(id)).unwrap();
+    }
+    assert!(s.air().cw.fighter_reserve.is_none());
 }
 
 #[test]
