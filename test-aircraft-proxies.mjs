@@ -9,8 +9,9 @@ const fresh=[['C30',9,'Hurricane Mk. IID'],['C40',43,'Wellington Mk. I']]
 const legacy=[['C30',7,'Hurricane Mk. IIB'],['C40',44,'Wellington Mk. IV']]
 const read=g=>JSON.parse(g.view())
 // 4/6 SA Armoured Car has eight cars in both openings and six units their
-// printed morale and allowance; the rest is the opening in audit/2026-12-26-play/map-settled-frozen.json.
-const opening={'the-last-chance':'74ba63ee84675118498bb29f2855672fdabbefe5c2a2203c7f88b4c642515655','the-long-retreat':'1faadb7149c722023583710a862c2de8ff76f34184e3671ec77ad4635aa9f571'}
+// printed morale and allowance; the rest is the opening in map-settled-frozen.json.
+const opening={'the-last-chance':'519258d03889fcdafffd2f12e9f08fd29f6d2f92441bedc7b8004240c8da7591','the-long-retreat':'ee5b258de57703c38ee7c495f902fec3283405dabfb8595e4164309cffb089c5'}
+const openingLoads=JSON.parse(readFileSync(new URL('./audit/2026-12-26-play/opening-loads.json',import.meta.url)))
 function checkRoster(g,expected){
   const v=read(g),rows=airReader(v,g.situation())
   assert.equal(v.to_act,'cw')
@@ -37,11 +38,22 @@ for(const slug of ['the-last-chance','the-long-retreat']){
         checkRoster(loaded,fresh)
         assert.ok(loaded.save()===saved)
       }finally{loaded.free()}
-      // Undo only the two ratings in a disposable copy. This must reproduce
-      // every byte of the deployed opening recorded before F201.
+      // The archived deployment predates both F201 and per-weapon loads.
+      // Check every adjusted load before undoing the two independent changes.
+      // No version of the save reader supplies these values on load.
       const air=structuredClone(g.state.air)
       for(const [id,model] of legacy)air.cw.squadrons.find(q=>q.id===id).model=model
       g.state.air=air
+      const logistics=structuredClone(g.state.logistics)
+      for(const side of ['axis','cw']){
+        for(const [id,[before,now]] of Object.entries(openingLoads[slug][side])){
+          assert.notEqual(before,now,id)
+          const unit=logistics[side].units[id]
+          assert.equal(unit.ammo,now,id)
+          unit.ammo=before
+        }
+      }
+      g.state.logistics=logistics
       assert.equal(createHash('sha256').update(g.save()).digest('hex'),opening[slug])
     }finally{g.free()}
   })

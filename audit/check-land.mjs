@@ -164,9 +164,9 @@ test('C · live combined moves, breakdown, combat and prisoners', t=>{
 test('B · combat roster, ammo, illustrative rolls and raw strengths', t=>{
   const g=open(t), p=read(g).pieces
   const batteries=[
-    ['cw:7-med',6,'60-pounder',24],['cw:4-rha',6,'18/25-pounders',24],['cw:3-rha',6,'2-pounders',24],
+    ['cw:7-med',6,'60-pounder',24],['cw:4-rha',6,'18/25-pounders',24],['cw:3-rha',6,'2-pounders',18],
     ['it:1st-libyan-artillery-regt',6,'75/27 Gun',24],['it:1st-libyan-anti-tank-coy',2,'47/32 Gun',6],
-    ['it:1st-libyan-regt-hq',1,'65/17 Gun',1],['it:2nd-libyan-regt-hq',1,'65/17 Gun',1]
+    ['it:1st-libyan-regt-hq',1,'65/17 Gun',4],['it:2nd-libyan-regt-hq',1,'65/17 Gun',4]
   ]
   for(const [key,points,weapon,ammo] of batteries){
     const piece=p['unit:'+key]
@@ -179,8 +179,8 @@ test('B · combat roster, ammo, illustrative rolls and raw strengths', t=>{
   const arty='1st-libyan-artillery-regt',hq1='1st-libyan-regt-hq',hq2='2nd-libyan-regt-hq'
   const guns=role=>bill(arty,6,role)+bill(hq1,1,role)+bill(hq2,1,role)
   assert.equal(guns('barrage'),32)
-  assert.equal(guns('close_assault'),14)
-  assert.equal(bill('ix-libyan-bn',5)*5+guns('close_assault')+bill('xxil-tank-bn',5),49)
+  assert.equal(guns('close_assault'),16)
+  assert.equal(bill('ix-libyan-bn',5)*5+guns('close_assault')+bill('xxil-tank-bn',5),51)
   assert.equal(bill('1st-libyan-anti-tank-coy',2,'anti_armour'),6)
   const table=name=>data('tables/'+name).rows
   const w=id=>table('weapon-systems').find(o=>o.id==='weapon:'+id)

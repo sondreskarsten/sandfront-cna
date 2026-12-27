@@ -62,6 +62,26 @@ fn an_hq_fights_alone_only_in_defence_and_its_tanks_never_beside_combat_units_3_
 }
 
 #[test]
+fn engineers_make_no_hq_a_combat_unit_23_11() {
+    let data = Data::load("the-last-chance").unwrap();
+    let mut state = GameState::with_modules(&data, 1, Modules::ALL).unwrap();
+    let hq = put(&mut state, "unit:de:15-pz-div-hq", "D2831");
+    under(&mut state, "unit:de:33-pi-bn", "unit:de:15-pz-div-hq");
+    assert!(!state.leads_combat(&state.pieces[&hq]));
+}
+
+#[test]
+fn recce_units_take_light_tanks_19_65() {
+    let data = Data::load("the-last-chance").unwrap();
+    let state = GameState::with_modules(&data, 1, Modules::ALL).unwrap();
+    for id in ["unit:cw:11-hus", "unit:cw:1-royals"] {
+        let p = &state.pieces[&pid(id)];
+        assert!(state.fits(&data, p, "Stuart M3") && state.fits(&data, p, "Mark VI Light"));
+        assert!(!state.fits(&data, p, "Sherman"));
+    }
+}
+
+#[test]
 fn empty_hqs_take_no_room_under_another_hq_3_33() {
     let data = graziani();
     let mut state = moving(&data, 3, Side::Cw);

@@ -61,14 +61,15 @@ impl GameState {
 
     /// Whether a combat unit is attached to the HQ `piece` in its hex, by
     /// itself or under another HQ: without one it is no combat unit and
-    /// takes no room (3.31, 3.33).
+    /// takes no room (3.31, 3.33). Engineers are none (23.11).
     pub(crate) fn leads_combat(&self, piece: &Piece) -> bool {
         let (Some(unit), Some(hex)) = (piece.id.unit(), piece.hex()) else {
             return false;
         };
         self.attached_to(&unit).into_iter().any(|q| {
             q.hex() == Some(hex)
-                && (q.kind == PieceKind::Combat || q.kind == PieceKind::Hq && self.leads_combat(q))
+                && (q.kind == PieceKind::Combat && !crate::zoc::is_engineer(q)
+                    || q.kind == PieceKind::Hq && self.leads_combat(q))
         })
     }
 

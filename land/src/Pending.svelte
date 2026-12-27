@@ -152,11 +152,20 @@
           <li data-unit={id}>{name(id)}</li>
         {/each}
       </ul>
-      <p class="count" data-testid="retreat-count">{reaches.length} hex{reaches.length === 1 ? "" : "es"} shaded; click one to retreat there{reaches.some((r) => r.short > 0) ? " (an amber one stops short and pays)" : ""}.</p>
+      <p class="count" data-testid="retreat-count">
+        {#if reaches.length}
+          Choose one of {reaches.length} shaded destination{reaches.length === 1 ? "" : "s"}.
+          {#if reaches.some((r) => r.short > 0)}
+            {d.reason === "rommel-alone" ? "Amber marks short routes. Check for enemy control." : "Amber marks a short retreat. Each missing hex costs 10% of raw points."}
+          {/if}
+        {:else}
+          No retreat destination shown. Check the order and the effect of standing.
+        {/if}
+      </p>
       {#if pass}
-        {@const c = passConsequence(pass, name)}
+        {@const c = passConsequence(pass, name, d, view.combined)}
         <p class="consequence" data-testid="pass-consequence">{c.text}</p>
-        <p class="buttons"><button type="button" data-order="pass" onclick={() => onorder("pass")}>{c.button}</button></p>
+        <p class="buttons"><button type="button" data-order="pass" disabled={"illegal" in pass} onclick={() => onorder("pass")}>{c.button}</button></p>
       {/if}
     {:else if "fleet-strike" in pending}
       <p>You may strike at the ships in Alexandria harbour this OpStage, once a stage, or keep the strike for later (32.73).</p>

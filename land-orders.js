@@ -109,6 +109,12 @@
   function convoyChoice(v,commands,positive){
     const stock=new Map(v.field.markers.map(m=>[m.hex,m]));
     if(positive.length){
+      // Native dispatch prices the next water issue, including how much the
+      // carrier consumes. Keep its best emergency ahead of the usual local
+      // objective heuristic, even outside the four-hex screen.
+      const rescue=positive.filter(x=>x.id.startsWith('run-') && x.id.endsWith('-water') &&
+        x.priority>=10 && x.priority<20).sort((a,b)=>b.priority-a.priority)[0];
+      if(rescue) return rescue;
       // Relieve a dry or short garrison first. At an objective already
       // supplied with water and stores, get mobile troops moving again.
       const goals=objectives(v);
@@ -364,6 +370,7 @@
       // Measure the force that will actually move with a headquarters. Use
       // only the acting side's view, including its own readiness report.
       const strength=new Map(), defenders=new Map(), counted=new Set(), shortages=new Map(), empty=new Map();
+      const dry=new Set();
       const depots=(v.field?.markers||[]).filter(m=>m.dump && m.water && m.stores);
       if(march) for(const q of mine){
         if(q.kind!=='combat' || !q.toe) continue;
@@ -376,6 +383,7 @@
         strength.set(p.id,(strength.get(p.id)||0)+(q.toe||0));
         const u=v.field?.units?.[q.id];
         if(u?.dry || u?.short) shortages.set(p.id,(shortages.get(p.id)||0)+q.toe);
+        if(u?.dry) dry.add(p.id);
         if(u?.ammo===0) empty.set(p.id,(empty.get(p.id)||0)+q.toe);
       }
       const fronts=new Map();
@@ -428,12 +436,29 @@
       let asked=0, offered=0, checks=0;
       const origins=new Set();
       let alternative;
-      for(const {p,h,due,hold,short,rearm} of available){
+      // Only extend a failed march search. A stalled lead column can use
+      // every route query while a mobile reserve waits farther back.
+      function* probes(){
+        let i=0;
+        while(i<available.length && (!march || asked<7)) yield available[i++];
+        if(!march || offered || checks>=6 || reliefPlans) return;
+        const fuel=q=>v.field?.units?.[q.p.id]?.fuel || 0;
+        const reserves=available.slice(i).filter(q=>!q.hold && !q.due &&
+          strength.has(q.p.id) && (!q.short || fuel(q)>0) && !v.field?.pins?.includes(q.p.id));
+        reserves.sort((a,b)=>Number(!!a.short)-Number(!!b.short) ||
+          Number(b.p.kind==='hq')-Number(a.p.kind==='hq') || fuel(b)-fuel(a) || a.cost-b.cost);
+        for(const q of reserves){
+          if(offered || asked>=11) return;
+          yield q;
+        }
+      }
+      for(const {p,h,due,hold,short,rearm} of probes()){
         if((origins.has(h)&&!excess) || (withdraw && contact(h)>2)) continue;
         origins.add(h);
         if(offered>=2 || (march && checks>=6)) break;
         const ids=[p.id];
-        const options=rail || excess || asked<(march?7:5) ? reach(ids,purpose) : null;
+        const reserve=march && asked>=7;
+        const options=rail || excess || march || asked<5 ? reach(ids,purpose) : null;
         if(!options) break;
         // A load over the two points of 8.75 leaves the hex to a smaller one.
         if(rail && !options.length){origins.delete(h);continue}
@@ -447,6 +472,10 @@
             (!rearm || m.ammo>=strength.get(p.id)) && contact(m.hex)>1).map(m=>m.hex) : [];
         for(const r of options){
           if(!r.path.length || r.hex===h) continue;
+          // Late probes cannot justify a forced march, an exposed move by a
+          // depleted formation, or a dash to the front in lieu of resupply.
+          if(reserve && (r.dp || short && (contact(r.hex)<=1 || r.may_be_interrupted ||
+              !relief.length && (dry.has(p.id) || contact(r.hex)>=contact(h))))) continue;
           if(friendly.has(r.hex) && !excess && !(due && rear.includes(r.hex)) && !(march && contact(r.hex)===1) && !relief.includes(r.hex)) continue;
           if(purpose==='move' && r.may_be_interrupted && r.path.some(x=>friendly.has(x))) continue;
           if(!withdraw && !excess && r.dp>3) continue;
@@ -470,7 +499,7 @@
         ranked.sort((a,b)=>b.rating-a.rating);
         if(march && !due && (hold || rearm && !relief.length || !(ranked[0]?.rating>0))){
           origins.delete(h);
-          if(ranked.length && !alternative) alternative={p,h,ids,ranked,asked};
+          if(!reserve && ranked.length && !alternative) alternative={p,h,ids,ranked,asked};
           continue;
         }
         if(offer(p,h,ids,ranked,asked,alone,false,rearm,relief)) offered++;

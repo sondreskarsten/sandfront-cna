@@ -58,6 +58,8 @@ pub struct Risk {
     pub pinned: Vec<String>,
     immobile: Vec<String>,
     rationed: Vec<String>,
+    dry_vehicles: Vec<String>,
+    dry_infantry: Vec<String>,
     no_entry: Vec<String>,
     unarmed: Vec<String>,
     no_fuel: Vec<String>,
@@ -220,6 +222,53 @@ impl<'a> Run<'a> {
         let first = self.v.player_a;
         if self.v.clock.half == "A" { first } else { Some(if first == Some(Side::Axis) { Side::Cw } else { Side::Axis }) }
     }
+    /// §50.17: only the unit carrying a personal load can spend it.
+    /// Reserve the common stock needed by each short gun before applying
+    /// anyone's preference to draw on the hex first (§50.15).
+    fn pay_shots(&mut self, h: &str, ids: &[String], order: &Value, pay: bool, partial: bool) -> Res<f64> {
+        let mut shared = self.available(h, Kind::Ammo, ids);
+        let mut due = 0.;
+        let mut mandatory = 0.;
+        let mut bills = vec![];
+        for id in ids {
+            let cost = self.fire_cost(std::slice::from_ref(id), order);
+            let unit = self.me().units.get(id).filter(|_| {
+                self.v.piece(id).is_some_and(|p| p.side == self.side && p.hex() == Some(h))
+            });
+            let load = unit.map_or(0., |u| u.ammo);
+            let own = cost.min(load);
+            shared -= load;
+            due += cost;
+            mandatory += cost - own;
+            bills.push((id, cost, own, unit.is_some_and(|u| u.own_first.yes())));
+        }
+        if !partial && shared < mandatory {
+            if !pay {
+                return Err(format!("§50.12 {h} has too little ammunition for its defenders."));
+            }
+            return Err(format!("§50. {h} needs {} ammo and has {}.", num(due), num(due - mandatory + shared)));
+        }
+        if !pay || !shared.is_finite() {
+            return Ok(due);
+        }
+        let mut spare = (shared - mandatory).max(0.);
+        let mut spent = 0.;
+        for (id, cost, own, own_first) in bills {
+            let save = if own_first { 0. } else { own.min(spare) };
+            spare -= save;
+            let private = own - save;
+            if private > 0. {
+                self.unit_mut(id)?.ammo -= private;
+            }
+            let draw = (cost - private).min(shared);
+            if draw > 0. {
+                self.consume(h, Kind::Ammo, draw, std::slice::from_ref(id))?;
+                shared -= draw;
+            }
+            spent += private + draw;
+        }
+        Ok(spent)
+    }
     /// The units whose last rounds are now committed to an assault. The
     /// defender only needs them at hand: it spends them when it fires (§50.15).
     fn pay_fire(&mut self, order: &Value, pinned: &[String]) -> Res<Vec<String>> {
@@ -242,15 +291,10 @@ impl<'a> Run<'a> {
             groups.entry(h.into()).or_default().push(row);
         }
         for (h, group) in groups {
-            let ids: Vec<String> = group.iter().filter_map(|r| r["piece"].as_str().map(str::to_owned)).collect();
-            let n = self.fire_cost(&ids, &json!({ key: { sub: group } }));
-            if n != 0. && !offensive {
-                ensure(self.available(&h, Kind::Ammo, &ids) >= n, format!("§50.12 {h} has too little ammunition for its defenders."))?;
-            } else if n != 0. {
-                self.consume(&h, Kind::Ammo, n, &ids)?;
-                if !barrage {
-                    committed.extend(ids);
-                }
+            let ids = unique(group.iter().filter_map(|r| r["piece"].as_str().map(str::to_owned)));
+            let n = self.pay_shots(&h, &ids, &json!({ key: { sub: group } }), offensive, false)?;
+            if n != 0. && offensive && !barrage {
+                committed.extend(ids);
             }
         }
         Ok(committed)
@@ -259,11 +303,9 @@ impl<'a> Run<'a> {
     fn defend(&mut self, h: &str, rows: Vec<Value>) -> Res<Vec<String>> {
         let ids: Vec<String> = unique(rows.iter().filter_map(|r| r["piece"].as_str().map(str::to_owned)));
         let Some(side) = ids.first().and_then(|id| self.v.piece(id)).map(|p| p.side) else { return Ok(vec![]) };
-        let n = self.fire_cost(&ids, &json!({ "assign-forces": { "assignments": rows } }));
         self.on(side, |r| {
-            let spent = n.min(r.available(h, Kind::Ammo, &ids));
+            let spent = r.pay_shots(h, &ids, &json!({ "assign-forces": { "assignments": rows } }), true, true)?;
             if spent > 0. {
-                r.consume(h, Kind::Ammo, spent, &ids)?;
                 r.emit(format!("{side} · {h} · {} ammunition for defence (§50.2).", num(spent)));
             }
             Ok(ids)
@@ -390,12 +432,38 @@ impl<'a> Run<'a> {
         Ok(committed)
     }
 
-    /// The fuel for each move the stack can pay for, by its place in `moves`.
-    pub fn affordable(&self, pieces: &[String], moves: &[Value]) -> Res<Vec<(usize, f64)>> {
+    /// The fuel for each move, by its place in `moves`. A forced retreat
+    /// spends what it can draw and cannot be vetoed by a fuel shortage.
+    pub fn affordable(&self, pieces: &[String], moves: &[Value], forced: bool) -> Res<Vec<(usize, f64)>> {
         let from = pieces.first().and_then(|id| self.v.piece(id)).map_or("", Piece::at);
+        // Reach includes breaking contact. pay_movement charges only
+        // hex steps (§49.13), leaving the remainder of total CP intact.
+        let break_off = if forced {
+            pieces.iter().filter_map(|id| self.v.piece(id))
+                .map(|p| cna_data::cp::Cp::break_off(p.engaged, p.contact))
+                .max().unwrap_or_default().floor() as f64
+        } else { 0. };
+        let mut quotes = std::collections::BTreeMap::<u64, f64>::new();
         let mut out = vec![];
         for (i, m) in moves.iter().enumerate() {
             let cp = amount(&m["cp"]);
+            if forced {
+                // Routes often share the same cost. Price each only once.
+                let key = cp.to_bits();
+                if let Some(&paid) = quotes.get(&key) {
+                    out.push((i, paid));
+                    continue;
+                }
+                let bills = self.fuel_bills(pieces, (cp - break_off).max(0.))?;
+                let paid = if self.unlimited(crate::map::norm(from), Kind::Fuel) {
+                    bills.iter().map(|(_, fuel)| fuel).sum()
+                } else {
+                    self.fuel_paid(from, &bills, pieces).iter().map(|(_, tank, stock)| tank + stock).sum()
+                };
+                quotes.insert(key, paid);
+                out.push((i, paid));
+                continue;
+            }
             let bills = self.fuel_bills(pieces, cp)?;
             let fuel = bills.iter().fold(0., |n, (_, bill)| n + bill);
             if self.fuelled(from, &bills, pieces) && self.escort_allowed(pieces, cp, &crate::api::path(&m["path"])) {
@@ -519,6 +587,15 @@ impl<'a> Run<'a> {
                 out.immobile.push(id());
             }
             let unit = self.ledger.army(p.side).units.get(&p.id);
+            // Immobile and rationed also include unrelated conditions
+            // (pinning, half rations). Only water has the §52.51/52 split.
+            if let Some(u) = unit.filter(|u| u.thirsty()) {
+                if p.vehicle() || u.carrier.is_some() {
+                    out.dry_vehicles.push(id());
+                } else {
+                    out.dry_infantry.push(id());
+                }
+            }
             if unit.is_some_and(|u| u.half) {
                 out.no_entry.push(id());
             }

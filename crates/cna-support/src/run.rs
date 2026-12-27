@@ -117,7 +117,7 @@ pub fn parts(cargo: &Stock) -> String {
 }
 
 pub fn unit_for(p: &Piece) -> Unit {
-    Unit { fuel: p.fuel_issue(), ammo: p.toe * p.face.max_shot, ..Unit::default() }
+    Unit { fuel: p.fuel_issue(), ammo: p.face.full_shot, ..Unit::default() }
 }
 
 /// What a hex can issue: parked trucks first, then the local dump.
@@ -298,6 +298,26 @@ impl<'a> Run<'a> {
                 ids.contains(a) && self.v.piece(a).and_then(Piece::hex) == Some(h))
         }).map(|(i, _)| i).collect()
     }
+    // §50.15: any friendly first-line truck here can feed the guns.
+    // Personal loads stay with their holders. A convoy must unload first.
+    pub(crate) fn first_line_ammo(&self, h: &str) -> Vec<usize> {
+        self.me().trucks.iter().enumerate().filter(|(_, t)| {
+            t.parked() && t.count > 0. && t.hex == h && t.attached.as_ref()
+                .and_then(|id| self.v.piece(id))
+                .is_some_and(|p| p.side == self.side && p.fights() && p.hex() == Some(h))
+        }).map(|(i, _)| i).collect()
+    }
+    fn supply_cargo(&self, h: &str, k: Kind, ids: &[String]) -> Vec<usize> {
+        if k != Kind::Ammo {
+            return self.attached_cargo(h, ids);
+        }
+        // Empty ids query the dump alone (transport reserves, raids, etc).
+        if ids.iter().any(|id| self.v.piece(id).is_some_and(|p| p.side == self.side && p.fights() && p.hex() == Some(h))) {
+            self.first_line_ammo(h)
+        } else {
+            vec![]
+        }
+    }
     fn carriers_here(&self, h: &str, ids: &[String]) -> Vec<String> {
         unique(ids.iter().cloned()).into_iter()
             .filter(|id| self.v.piece(id).is_some_and(|p| p.side == self.side && p.hex() == Some(h))).collect()
@@ -309,7 +329,7 @@ impl<'a> Run<'a> {
         }
         let s = self.me();
         let mut n = self.held(h, k);
-        for i in self.attached_cargo(h, ids) {
+        for i in self.supply_cargo(h, k, ids) {
             n += s.trucks[i].cargo.get(k);
         }
         for id in self.carriers_here(h, ids) {
@@ -334,9 +354,11 @@ impl<'a> Run<'a> {
             Kind::Water => 52,
         };
         ensure(n >= amount, format!("§{case}. {h} needs {} {k} and has {}.", num(amount), num(n)))?;
-        let (trucks, units) = (self.attached_cargo(h, ids), self.carriers_here(h, ids));
+        let (trucks, units) = (self.supply_cargo(h, k, ids), self.carriers_here(h, ids));
         let first: Vec<String> = units.iter().filter(|id| self.own_first(id)).cloned().collect();
-        let loads = self.attached_cargo(h, &first);
+        let loads: Vec<usize> = trucks.iter().copied().filter(|&i| {
+            self.me().trucks[i].attached.as_ref().is_some_and(|id| first.contains(id))
+        }).collect();
         let s = self.mine();
         let mut left = amount;
         for id in &first {

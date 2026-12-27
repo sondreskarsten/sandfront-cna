@@ -2,7 +2,7 @@
 // Exhaustive: a new variant in `types.ts` fails `tsc` at the `never`.
 // Our own words, never the rulebook's.
 import { itemName } from "./construction";
-import { PHASE_NAMES, SEGMENT_NAMES, sideName } from "./clock";
+import { phaseName, SEGMENT_NAMES, sideName } from "./clock";
 import { laneName } from "./supply";
 import type { BarrageResult, Event, Location, PieceId, RaidResult, RetreatReason, Weather } from "./types";
 
@@ -14,8 +14,8 @@ const plain: Namer = (id) => id;
 // The engine emits Axis then Commonwealth for each initiative attempt.
 // Only label complete pairs immediately followed by a public result.
 // A partial network update must never guess the side or a hidden modifier.
-export function formatEvents(events: readonly Event[], name: Namer = plain): string[] {
-  const lines = events.map(event => formatEvent(event, name));
+export function formatEvents(events: readonly Event[], name: Namer = plain, combined = false): string[] {
+  const lines = events.map(event => formatEvent(event, name, combined));
   let rolls: number[] = [];
   for (const [index, event] of events.entries()) {
     if (typeof event === "string") {
@@ -89,7 +89,7 @@ const count = (n: number | undefined, unit: string, withheld: string) => (n === 
 /** Replacement points waiting in a hex: repaired ones by model, captured ones by class (R-152). */
 export const replacementName = (weapon: string) => (weapon.startsWith("captured ") ? weapon : `repaired ${weapon}`);
 
-export function formatEvent(e: Event, name: Namer = plain): string {
+export function formatEvent(e: Event, name: Namer = plain, combined = false): string {
   if (e === "set-up-complete") return "Set-up complete; play begins.";
   if (e === "rommel-recalled") return "Rommel is recalled to Germany for this Game-Turn.";
   if (e === "bizerta-opened") return "The Axis may now sail convoys to Bizerta (55.17).";
@@ -138,7 +138,7 @@ export function formatEvent(e: Event, name: Namer = plain): string {
   }
   if ("phase-started" in e) {
     const c = e["phase-started"].clock;
-    return `Game-Turn ${c.game_turn} OpStage ${c.stage}: ${PHASE_NAMES[c.phase]}${c.half ? ` (Player ${c.half})` : ""}${c.segment ? `, ${SEGMENT_NAMES[c.segment]}` : ""} begins.`;
+    return `Game-Turn ${c.game_turn} OpStage ${c.stage}: ${phaseName(c.phase, combined)}${c.half ? ` (Player ${c.half})` : ""}${c.segment ? `, ${SEGMENT_NAMES[c.segment]}` : ""} begins.`;
   }
   if ("phase-skipped" in e) {
     const c = e["phase-skipped"].clock;

@@ -455,6 +455,33 @@ impl GameState {
         Ok(n != 0)
     }
 
+    /// Water limits chosen movement in either half (§6.14, §52.52, §52.6).
+    /// This is separate from the ordinary 150% limit in the unit's own half.
+    pub(crate) fn water_margin(&self, pieces: &[PieceId]) -> Option<(Cp, &'static str)> {
+        pieces.iter().filter_map(|id| {
+            let case = if self.support.dry_infantry.contains(id) {
+                "52.52"
+            } else if self.support.pasta.contains(id) {
+                "52.6"
+            } else {
+                return None;
+            };
+            let p = &self.pieces[id];
+            Some((Cp::whole(self.cpa(p)?).saturating_sub(p.cp_spent), case))
+        }).min()
+    }
+
+    pub(crate) fn check_chosen_water(&self, pieces: &[PieceId], moving: Cp) -> Result<(), Illegal> {
+        if let Some((left, case)) = self.water_margin(pieces)
+            && moving > left
+        {
+            return Err(Illegal::new(case, format!(
+                "Short of water. This stack can choose at most {left} more movement CP."
+            )));
+        }
+        Ok(())
+    }
+
     /// Prices a path for a stack: the hexes entered and what each step
     /// costs the stack (the dearest piece's price, R-004), with the ZOC
     /// rules of 10.2x: entering an enemy ZOC adds nothing and ends the move,
@@ -855,13 +882,7 @@ impl GameState {
 
     /// What breaking off costs a piece (8.6x).
     pub(crate) fn break_off_cost(p: &Piece) -> Cp {
-        if p.engaged {
-            Cp::whole(4)
-        } else if p.contact {
-            Cp::whole(2)
-        } else {
-            Cp::ZERO
-        }
+        Cp::break_off(p.engaged, p.contact)
     }
 
     /// Breaking off before a stack leaves an enemy ZOC (8.6x): each piece
@@ -953,6 +974,7 @@ impl GameState {
             step.1 = Cp::ZERO;
         }
         let mut total: Cp = plan.steps.iter().map(|(_, c)| *c).sum();
+        self.check_chosen_water(pieces, total)?;
         let break_off = Self::break_off_cost;
         if plan.break_off && !plan.steps.is_empty() {
             total += pieces

@@ -34,10 +34,14 @@ impl GameState {
         if piece.weapons.iter().any(|w| w.weapon == weapon) {
             return true;
         }
-        let tank = piece
-            .nation
-            .and_then(|n| data.weapons.resolve(n, weapon))
-            .is_some_and(|r| r.class == WeaponClass::Tank);
+        let row = piece.nation.and_then(|n| data.weapons.resolve(n, weapon));
+        // 19.65: armoured recce and armoured car units take light tanks too.
+        if crate::sheet_notes::recce_vehicle(data, piece).is_some()
+            && row.is_some_and(|r| crate::patrol::LIGHT_TANKS.contains(&r.id.as_str()))
+        {
+            return true;
+        }
+        let tank = row.is_some_and(|r| r.class == WeaponClass::Tank);
         // The Scorpions stay with the unit they came in (23.15).
         tank && weapon != "Scorpion" && self.parts(data, piece).iter().any(|p| p.tank)
     }

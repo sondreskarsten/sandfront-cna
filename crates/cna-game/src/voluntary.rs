@@ -647,6 +647,7 @@ mod tests {
             n += 1;
         }
         let report = crate::victory::evaluate(&data, &state);
+        assert_eq!(report.withdrawal_halves, Some(2 * behind + 1));
         assert_eq!(report.points.unwrap().cw, board.axis, "rounded down");
         assert!(report.cw.is_some(), "{report:?}");
         assert_eq!(report.axis, None);

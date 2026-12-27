@@ -42,6 +42,7 @@ impl GameState {
         }
         let break_off = Self::break_off_cost;
         let mut total: Cp = plan.steps.iter().map(|(_, c)| *c).sum();
+        self.check_chosen_water(pieces, total)?;
         if plan.break_off {
             total += pieces
                 .iter()
@@ -169,6 +170,9 @@ impl GameState {
                 return Err(Illegal::new("18.22", format!("{id} is in Reserve II: it may not move")));
             }
             // A retreat before assault is a voluntary move (13.21).
+            if self.support.dry_vehicles.contains(id) {
+                return Err(Illegal::new("52.51", format!("{id} needs water to move.")));
+            }
             if self.combined && self.support.immobile.contains(id) {
                 return Err(Illegal::new("41.92", format!("{id} is out of water or pinned from the air")));
             }
@@ -375,6 +379,12 @@ impl GameState {
             }
             return Ok(events);
         }
+        // §52.51 bars vehicles from moving at all. Foot units and units
+        // short of cooking water may exceed their CPA when forced.
+        let water_blocked = pieces.iter().any(|id| self.support.dry_vehicles.contains(id));
+        if water_blocked && path.is_some() {
+            return Err(Illegal::new("52.51", "Vehicles in this stack need water to retreat."));
+        }
         // 10.36: a must-attack stack surrenders only when every route is
         // forced into enemy ZOC, so it may not pass while one is open.
         // A stack without the fuel any full retreat owes has no way out
@@ -480,9 +490,9 @@ impl GameState {
                 }
                 // Short of safety he is captured below (R-140).
                 RetreatReason::RommelAlone => {}
-                // One that cannot pay its fuel stands and pays whatever
-                // R-012 says (R-120).
-                _ if unfuelled => {}
+                // One that cannot move for lack of fuel or vehicle water
+                // stands and pays, even under a no-buyout option.
+                _ if unfuelled || water_blocked => {}
                 _ => {
                     let path_exists = self.retreat_path_exists(data, &start, side);
                     if !may_buy_out(&self.ruleset, path_exists) {

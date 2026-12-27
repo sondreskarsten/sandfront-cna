@@ -347,6 +347,8 @@ export interface VictoryReport {
   /** A points victory's places (absent for a levels victory). */
   scored?: Scored[];
   points?: { axis: number; cw: number };
+  /** Net withdrawal adjustment in half-points. Its whole part is already in points.cw. */
+  withdrawal_halves?: number;
   /** An automatic win that ended the game early (64.71, 64.72). */
   automatic?: string;
 }

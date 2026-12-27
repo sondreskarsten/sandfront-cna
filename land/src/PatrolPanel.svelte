@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Phase L (16.x): the side to act's units that may patrol, as the
+  // Patrols (16.x): the side to act's units that may patrol, as the
   // engine offers them. Tick sources and set each one's points, click a
   // marked hex for the target, then send; the engine judges the patrol
   // (16.13's limits on points pooled from several units included).
@@ -7,6 +7,7 @@
   // side's view shows at the target may be ticked "skip" (16.53): the
   // engine then describes others instead.
   import { label } from "./counters";
+  import { phaseLetter } from "./clock";
   import type { HexId, Order, PatrolSource, Piece, PieceId, View } from "./types";
 
   let {
@@ -66,7 +67,7 @@
 
 {#if options.length > 0}
   <section class="panel" data-testid="patrol-panel">
-    <h2>Patrols · phase L (16.x)</h2>
+    <h2>Patrols · phase {phaseLetter("patrol", view.combined)} (16.x)</h2>
     <p>Tick units and their points (at most 2 leave a hex, 3 go against a target), then click a marked hex. Pass ends the phase.</p>
     <ul>
       {#each options as o (o.piece)}

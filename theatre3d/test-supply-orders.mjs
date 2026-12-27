@@ -15,7 +15,20 @@ const apply=order=>{
 }
 try{
   LandOrders.deploy(game)
-  for(const order of replay)apply(order)
+  for(const [index,order] of replay.entries()){
+    if(index!==33 && index!==36){apply(order);continue}
+    // Retain both old paths as negative controls. Dry vehicles cannot
+    // take these retreats under §52.51. Stand and accept the losses.
+    const v=view(),saved=game.save()
+    assert.deepEqual(v.pending['forced-retreat'].from,index===33?['E2501','E2601']:['E3101'])
+    assert.deepEqual(order.retreat.path,index===33?['D2632','D2732','D2831']:['D3132','D3231','D3331'])
+    const raw=JSON.stringify(order)
+    assert.equal(JSON.parse(game.preview(v.to_act,raw)).illegal?.case,'52.51')
+    assert.equal(JSON.parse(game.apply(v.to_act,raw)).illegal?.case,'52.51')
+    assert.equal(game.save(),saved)
+    assert.deepEqual(LandOrders.candidates(game,v).map(c=>c.order),['pass'])
+    apply('pass')
+  }
   const v=view(),before=game.save()
   assert.equal(v.to_act,'axis')
   assert.equal(v.support.phase,'convoy')
@@ -62,5 +75,5 @@ try{
   assert.equal(next.field.markers.find(m=>m.hex==='D2831').water,183)
   assert.equal(next.field.markers.find(m=>m.hex==='D3031').truck,1)
   assert.equal(next.field.units['unit:it:31-guastatori-engineer-bn'].dry,1,'Shipment and issue differ')
-  console.log('PASS',replay.length,'fixed orders, two origins, unserved stack, 4 water cargo plus 1 water for travel')
+  console.log('PASS',replay.length,'orders, two blocked retreats, two origins, unserved stack, 4 water cargo plus 1 water for travel')
 }finally{game.free()}

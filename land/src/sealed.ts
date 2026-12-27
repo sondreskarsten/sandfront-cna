@@ -1,7 +1,7 @@
 // The sealed panels' own state (spec, *Sealed options*): what the
 // player has typed against the engine's options, and the order it
 // becomes. Pure functions; the engine alone judges the points.
-import { sideName } from "./clock";
+import { phaseReason, sideName } from "./clock";
 import { formatEvent, type Namer } from "./format";
 import type { Allocation, Assignment, Committer, Fire, Firer, HexId, Order, PieceId, PreviewResult, RetreatReason } from "./types";
 
@@ -75,13 +75,21 @@ export function committed(rows: RoleRow[], piece: PieceId): number {
  * preview of it: the shortfall and losses it would take, a surrender,
  * nothing at all, or a refusal. Each as the panel's line and its button.
  */
-export function passConsequence(preview: PreviewResult, name: Namer): { text: string; button: string } {
+export function passConsequence(preview: PreviewResult, name: Namer, stack?: { side: string; pieces: PieceId[] }, combined=false): { text: string; button: string } {
   if ("hidden" in preview) return { text: "Can't preview Pass: it rolls dice.", button: "Pass" };
   if ("illegal" in preview) {
-    return { text: `Pass would be refused: ${preview.illegal.reason} (${preview.illegal.case}).`, button: "Pass" };
+    return { text: `Pass would be refused: ${phaseReason(preview.illegal.reason, combined)} (${preview.illegal.case}).`, button: "Pass" };
   }
   // `set-up-complete` is the one bare-string event; it never follows a Pass here.
   const events = preview.ok.filter((e) => typeof e === "object");
+  const captured = events.find((e) => "captured" in e && (!stack || stack.pieces.includes(e.captured.piece)));
+  if (captured && "captured" in captured) {
+    return { text: `If you stand, the enemy captures ${name(captured.captured.piece)} at ${captured.captured.hex}.`, button: "Stand and accept capture" };
+  }
+  const due = events.find((e) => "losses-due" in e && (!stack || stack.side === e["losses-due"].side));
+  if (due && "losses-due" in due) {
+    return { text: `Standing costs ${due["losses-due"].points} damage. Choose which units take the losses next.`, button: "Stand and allocate losses" };
+  }
   const surrendered = events.find((e) => "surrendered" in e);
   if (surrendered && "surrendered" in surrendered) {
     return { text: `Pass surrenders ${surrendered.surrendered.pieces.map(name).join(", ")}.`, button: "Pass: surrender" };
@@ -104,7 +112,7 @@ export function passConsequence(preview: PreviewResult, name: Namer): { text: st
     };
   }
   if (events.length === 0) return { text: "Pass stands where it is at no cost: the stack already meets the order.", button: "Pass: stand" };
-  return { text: `Pass stands where it is: ${events.map((e) => formatEvent(e, name)).join(" ")}`, button: "Pass: stand" };
+  return { text: `Pass stands where it is: ${events.map((e) => formatEvent(e, name, combined)).join(" ")}`, button: "Pass: stand" };
 }
 
 /** The forced retreat's order, in words. */

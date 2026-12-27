@@ -5,7 +5,7 @@
   // in, which `apply` alone judges. The app remounts this panel whenever
   // the side to act or the step changes, so a submitted answer's inputs
   // never outlive it; a refused answer keeps them.
-  import { sideName } from "./clock";
+  import { phaseReason, sideName } from "./clock";
   import { label, unknownName } from "./counters";
   import { assignOrder, barrageOrder, committed, fireRowFor, mostAt, roleRowFor, shipPoints, type FireRow, type RoleRow } from "./sealed";
   import { ammoNote } from "./supply";
@@ -47,7 +47,7 @@
 
 <div class="sealed" data-testid="sealed-panel">
   {#if options.ok === null}
-    <p class="refusal">The engine offers nothing ({options.illegal.case}): {options.illegal.reason}</p>
+    <p class="refusal">The engine offers nothing ({options.illegal.case}): {phaseReason(options.illegal.reason, view.combined)}</p>
   {:else if "gun-positions" in options.ok}
     {@const guns = options.ok["gun-positions"].guns}
     {@const near = guns.filter((g) => g.next_to_enemy)}

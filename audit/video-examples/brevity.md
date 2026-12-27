@@ -12,3 +12,17 @@ The first row matches the spoken arithmetic. The second row applies to an ordina
 The test uses a controlled final placement decision from the Rommel opening, with the commander removed and the clock set to 32/1. Seed 70 rolls the displayed dice in engine order, Axis first. To distinguish the two modifiers, seed 4 gives 5 and 5. With German combat present both totals are 8, so the engine rolls again and Axis wins with 5 against 1. Removing the on-map German combat units makes the original pair 6 against 8, so Commonwealth wins immediately.
 
 This is an unofficial training exercise. The recording does not establish a change to the normal chart. These checks isolate initiative and do not reproduce the entire training setup.
+
+## From the log to the map
+
+The 39:10 frame identifies the lead counters at C3821 and C3822. At [39:22](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2362s), three log entries give the Commonwealth stacks and endpoints. Run `node tests/video-brevity.mjs` to exercise those orders. Intermediate steps follow the player’s directions and the mapped tracks and roads. The log itself gives endpoints only.
+
+| Units | Observed start and finish | Controlled path | CP per unit |
+| --- | --- | --- | ---: |
+| 1 Durham Light Infantry, 4 RTR, 2 Scots Guards, 3 Coldstream Guards, 22 Guards HQ | C3723 → C3821 | Via C3722 on track. The last edge also has unfinished rail. | 1 + 1 |
+| 2 Rifle Brigade, 8 Field, 2/3 Australian LAA | C3824 → C3822 | Via C3823 on the unfinished road. | 1 + 1 |
+| 6 Australian Cavalry, 11 Hussars, 3 RHA, 4 RHA, 2 RTR, 7th Armoured HQ | C3521 → C3620 | One clear step. | 2 |
+
+This isolates the moving stacks. The controls use the campaign and Crusader rosters, release 6 Australian Cavalry from training and assemble 2/3 LAA from its roster and characteristics. Three supply counters provide fuel at the starting hexes. The real counter strengths in this exercise are unknown. No enemy reaction, engagement, scenario boundary or final score is inferred. The uninterrupted seed 5 stream in the control produces a 64 and a 12, costing three Matilda points and no A13s. Those costs apply only to the control.
+
+[39:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2385s) shows 22, 44, 65 and 36 as two-die readings. A counter marked 27 is no evidence of 27 guns. The frame does not tie each reading to a firing unit, target class or strength column. As a sensitivity check, 65 alone permits four different outcomes across the barrage table. Only one of the 36 class and column combinations gives no effect, nine pin, fourteen cost one point and twelve cost two. These counts describe possible chart entries, not probabilities. Actual damage, the use of morale and any agreed simplification remain unresolved.

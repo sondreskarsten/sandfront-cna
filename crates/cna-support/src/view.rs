@@ -287,7 +287,11 @@ impl Piece {
     }
     fn shot(&self, d: &Data, infantry: bool) -> f64 {
         let name = self.name.to_lowercase();
-        if !infantry && self.kind != "hq" {
+        // A headquarters whose strength consists of guns (e.g. the
+        // Libyan regimental 65/17) pays for the weapons firing, §50.2.
+        let guns = self.kind == "hq" && self.toe > 0. && self.weapon_points() == self.toe
+            && self.weapons.iter().all(|w| d.weapon_shot(&self.nation, &w.weapon).is_some());
+        if !infantry && self.kind != "hq" || guns {
             d.ammo["close assault, armor"]
         } else if word(&name, "mg") || ["machinegun", "machine gun", "machine-gun", "heavy weapons"].iter().any(|w| name.contains(w)) {
             d.ammo["close assault, machinegun infantry"]

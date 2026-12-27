@@ -1,4 +1,7 @@
 # Status | review evidence | bindings
+sampled|rules-parity-ammo R60 four Italian loads, armed HQ close assault and barrage|ammunition_use ammunition_load ammunition_loads
+sampled|rules-parity-ammo R60 first-line issue, shortages, detached and foreign controls|issue_ammunition usable_stock usable_supplies
+sampled|rules-parity-ammo R60 battery and two HQ guns sharing 60 first-line rounds with two preferences|draw_first spend_ammunition take_supplies
 sampled|rules-parity-water 24 yield and second-die cases at B3406 and C4020|draw_water
 partial|rules-parity-water R helper repeats same-stage draw at B3406 while native omits order|draw_from_well
 partial|rules-parity-water B3406 automatic native draw compared with explicit R draw|spend_water
@@ -12,7 +15,9 @@ sampled|rules-parity-water two foot units in heat and three dry stages|water_use
 sampled|rules-parity-water 16 stores C4020 to C4021, one convoy water and fuel charge|load_supplies charge_vehicle_water burn_fuel
 sampled|rules-parity-water C4807 and C0919 unlimited water and oasis upkeep|water_source water_flows
 sampled|rules-parity-water one field and one railway interruption and restoration|cut_pipeline pipeline_connected rail_water
-partial|rules-parity-water field and railway pipeline operative immediately in WASM and after work in R|start_project work_projects
+sampled|rules-parity-water R60 counts pipeline work then releases on entering construction|start_project work_projects progress_construction complete_construction finish_project
+sampled|rules-parity-water R60 field and rail cancellations retain paid stores|stop_construction
+sampled|rules-parity-water R60 hot pipeline costs and three Commonwealth crew categories|construction_plan construction_crew_ok
 sampled|rules-parity-calendar GT1 and GT32 ratings, GT32 two combat mixes|initiative_rating initiative
 sampled|rules-parity-calendar GT1 Axis grants and five ungranted GT32 outcomes|scenario_initiative apply_scenario_initiative start_initiative
 sampled|rules-parity-calendar GT32 both first-player declarations|choose_player_a

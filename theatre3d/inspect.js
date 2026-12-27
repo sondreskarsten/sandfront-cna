@@ -142,14 +142,14 @@ const style=`
 #sf3-dossier.d-field dd{font:400 14px/1.35 var(--body,Plex,sans-serif);color:#f4efe1}
 @media(max-width:670px){
   #sf3-dossier.d-field{width:min(455px,95vw)}
-  #sf3-dossier.d-field .d-info{gap:10px}
+  #sf3-dossier.d-field .d-info{gap:8px;padding-block:11px}
   #sf3-dossier.d-field .d-wide:first-child{grid-column:1/-1}
   #sf3-dossier.d-field dl{max-height:none;overflow:visible}
   #sf3-dossier.d-field .d-intro{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 12px}
   #sf3-dossier.d-field .d-intro p{font-size:13px}
-  #sf3-dossier.d-field .d-view{height:clamp(170px,27dvh,265px)}
+  #sf3-dossier.d-field .d-view{height:clamp(158px,24dvh,265px)}
   #sf3-dossier.d-field .d-hint{font-size:13px}
-  #sf3-dossier.d-field footer{flex-direction:column;align-items:stretch;gap:7px;text-align:center}
+  #sf3-dossier.d-field footer{position:sticky;bottom:0;z-index:2;flex-direction:column;align-items:stretch;gap:6px;padding-block:9px;text-align:center}
   #sf3-dossier.d-field footer .d-note{font-size:13px}
 }
 @media(max-width:350px){
@@ -163,12 +163,12 @@ const keys=[...stores,'readiness']
 const captions=['Fuel','Water','Ammo','Readiness']
 const shortLabels={
   'None carried':'Empty','Below issue':'Below issue','Standard issue covered':'Covered',
-  'Coverage unknown':'Unknown','Not applicable':'N/A','Water shortage':'Shortage','No shortage':'Clear'
+  'Coverage unknown':'Unknown','Not applicable':'N/A','Water shortage':'Shortage'
 }
 function addKit(el,kit,fact){
   el.classList.add('d-field')
   el.querySelector('h3').textContent='Field condition'
-  el.querySelector('footer p').textContent='The drum shows water supply status. The shield reflects reported restrictions.'
+  el.querySelector('footer p').textContent='A check means no shortage, even with no water carried.'
   const strip=document.createElement('div')
   strip.className='d-kit'
   const icons=document.createElement('canvas')
@@ -288,7 +288,7 @@ function createDialog(info) {
   set('.d-tag span:last-child',row?row.location:'Hex '+info.hex)
   set('#sf3-name',info.name)
   set('#sf3-intro',info.kit?model+' miniature':'Representative '+model.toLowerCase()+' model')
-  if(info.kit||row)set('.d-hint','Drag or use arrow keys to rotate. Scroll or use + and − to zoom.')
+  if(info.kit||row)set('.d-hint','Drag or use arrow keys to rotate. Zoom with + or −.')
   el.querySelector('canvas').setAttribute('aria-label',model+' miniature of '+info.name)
   const fact=(term,value,wide=false)=>{
     if(value==null||String(value).trim()==='')return
