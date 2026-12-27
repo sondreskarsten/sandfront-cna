@@ -7,8 +7,8 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
 | Native scenario | 34 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 356 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
-| Table or calculation | 40 | Executable arithmetic or data checks. No full order sequence for this claim. |
+| Controlled | 359 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Table or calculation | 37 | Executable arithmetic or data checks. No full order sequence for this claim. |
 | Partial | 21 | Part of the example has executable evidence. The last column identifies outstanding scope. |
 | Open | 2 | No linked executable check yet. |
 
@@ -444,9 +444,9 @@ Air controls in `air/probes.rs`
 | [6:00:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21614s) | Table or calculation | [ground 5](../../tests/video-ground.mjs) | Both sides use final attacker differential. |
 | [6:01:25](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21685s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Five Axis infantry, eight guns and five tank points against Guards and seven A9s. |
 | [6:02:34](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21754s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | 25+8+5 gives 38 against 12+21 for 33. |
-| [6:04:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21848s) | Table or calculation | [ground 5](../../tests/video-ground.mjs) | Without the pin, KRRC adds 12 for 45 and five. |
+| [6:04:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21848s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 25](../../tests/video-ground.mjs) | With Axis barrage withheld, 1 KRRC adds twelve to the defence. Raw 45 rounds to five. The same 34 and 42 combat readings now use column −1 and cause no retreat. |
 | [6:04:27](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21867s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Six infantry cannot support seven tanks. Reduce three to two. |
-| [6:05:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21915s) | Table or calculation | [ground 5](../../tests/video-ground.mjs) | Twelve infantry support seven tanks without penalty. |
+| [6:05:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21915s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs), [ground 25](../../tests/video-ground.mjs) | Twelve infantry support all seven A9s. Defence remains five and the attacker's four give a basic differential of −1. |
 | [6:05:33](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21933s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Voluntary withdrawal declined. |
 | [6:06:39](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21999s) | Controlled | [ground 6](../../tests/video-ground.mjs) | 1st Libyan morale −2. |
 | [6:06:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22007s) | Controlled | [ground 6](../../tests/video-ground.mjs), [ground 23](../../tests/video-ground.mjs), [training 1](../../tests/video-training.mjs) | After victory participating Axis units gain three cohesion and retain basic morale. The six defenders also retain their ratings. Separate training raises morale. |
@@ -461,7 +461,7 @@ Air controls in `air/probes.rs`
 | [6:12:16](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22336s) | Controlled | [assault 61](native-cases.md#case-61) | 1 KRRC at two of six TOE counts as company size rather than battalion. |
 | [6:13:04](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22384s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Division versus battalion adds four. Net shift zero. |
 | [6:13:37](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22417s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Final +2 and rolls 34/42. Attacker loses 5%. |
-| [6:14:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22450s) | Table or calculation | [ground 5](../../tests/video-ground.mjs) | Sum seven misses the engagement threshold of nine. |
+| [6:14:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22450s) | Controlled | [ground 5](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | The attacker’s 34 sums to seven, short of nine. Native resolution records no engagement. |
 | [6:15:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22515s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Defender loses 5%. |
 | [6:15:29](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22529s) | Table or calculation | [ground 5](../../tests/video-ground.mjs) | Defender 11 would inflict 25% and capture. |
 | [6:15:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22536s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Defender sum six orders one hex, no prisoners. |
