@@ -133,3 +133,83 @@ test('5:12:36 | 300 tons carries 75 ammunition points, losing the fifth connecte
   L.begin(c)
   assert.ok(!offers(c).includes(order))
 })
+
+test('2:31:03 | extend a working Commonwealth railway water line two hexes into the desert',()=>{
+  const c=position('cw')
+  c.phase='logistics'
+  c.works=[]
+  const first='D3417',next='D3317',cut='D3133'
+  const water=h=>L.available(c,h,'water')
+  for(const h of [first,next]){
+    const id='engineers-'+h
+    c.view.pieces[id]={id,name:id,side:'cw',nation:'cw',kind:'combat',location:{hex:h},toe:6,
+      unit_type:'Engineer battalion',equivalent:'battalion',engineer:true,cp_spent:0,cpa:'10'}
+    L.deposit(c,h,{stores:10})
+  }
+  L.begin(c)
+  assert.ok(L.railAllowed(c,eastern,'D3517'))
+  assert.deepEqual(['D3517',first,next].map(water),[Infinity,0,0])
+  assert.ok(!offers(c).includes('pipe-'+next))
+  for(const h of [first,next]){
+    assert.deepEqual(offers(c).filter(x=>x.startsWith('pipe-')),['pipe-'+h])
+    L.act(c,'pipe-'+h)
+    assert.equal(c.logistics.cw.dumps[h].stores,0)
+    assert.equal(water(h),0)
+    assert.ok(!offers(c).some(x=>x.startsWith('pipe-')))
+    L.finish(c)
+    c.view.workers_rested=['engineers-'+h]
+    W.complete(c)
+    assert.equal(c.works[0].left,0)
+    assert.equal(water(h),0)
+    W.complete(c,null,[],true)
+    assert.equal(water(h),Infinity)
+    c.stage++
+    L.begin(c)
+  }
+  assert.deepEqual([western,'D3517',first,next].map(water),Array(4).fill(Infinity))
+  assert.ok(L.breakPipe({...c,side:'axis'},'cw',cut,true))
+  L.refresh(c)
+  assert.deepEqual([western,'D3517',first,next].map(water),[0,0,0,0])
+  assert.ok(L.railAllowed(c,eastern,western))
+  for(const h of [first,next])assert.ok(c.logistics.cw.pipeline[h])
+})
+
+test('5:12:36 | ship the rolling-stock costs to Tobruk, then spend the cargo on the railway',()=>{
+  const C=globalThis.SandConvoys
+  // Controlled alternative. The Commonwealth has already completed this
+  // section. Axis troops now hold five successive hexes including the port.
+  const track=['C4807','C4707','C4607','C4608','C4609']
+  const c=position('axis',track)
+  c.view.built_hexsides={railroads:track.slice(1).map((h,i)=>[track[i],h])}
+  for(const [a,b] of c.view.built_hexsides.railroads){
+    const key=[a,b].sort().join('|')
+    assert.ok(map.edges.find(x=>x.key===key).features.includes('unfinished-railroad'))
+  }
+  const buy='rolling-stock-C4807'
+  assert.ok(!offers(c).includes(buy))
+  assert.equal(c.logistics.axis.dumps.C4807,undefined)
+  c.phase='convoys'
+  c.convoys=C.create(c)
+  C.begin(c)
+  for(const id of ['custom-1','lane-1-6','stage-1-6-1',
+    ...Array(2).fill('load-1-6-1-stores-100'),...Array(5).fill('load-1-6-1-stores-10'),
+    'load-1-6-1-fuel-100','back']){
+    assert.ok(C.options(c).some(x=>x.id===id),id)
+    C.act(c,id)
+  }
+  C.finish(c)
+  assert.equal(c.logistics.axis.dumps.C4807,undefined)
+  c.phase='arrivals'
+  C.begin(c)
+  const port=c.convoys.ports.find(x=>x.name==='Tobruk')
+  assert.equal(port.used,24*(250+100/8))
+  const stock=c.logistics.axis.dumps.C4807
+  assert.deepEqual(stock,{ammo:0,fuel:100,stores:250,water:0})
+  C.finish(c)
+  c.phase='convoy'
+  L.begin(c)
+  assert.ok(offers(c).includes(buy))
+  L.act(c,buy)
+  assert.deepEqual([stock.fuel,stock.stores,c.logistics.axis.rolling.C4807],[0,0,300])
+  assert.ok(!offers(c).includes(buy))
+})

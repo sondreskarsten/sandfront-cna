@@ -2,6 +2,7 @@
   import { sourceLabel } from "./supply";
   import { clockLine, phaseReason, sideName } from "./clock";
   import Counters from "./Counters.svelte";
+  import Camps from "./Camps.svelte";
   import { label, stacks, unknownName } from "./counters";
   import Curtain from "./Curtain.svelte";
   import { curtainAfter } from "./curtain";
@@ -93,6 +94,7 @@
   }
   let commandDialog:HTMLDialogElement;
   let ordersPanel=$state<HTMLDivElement>();
+  let boardWidth=$state(0);
   let staff=$state({axis:false,cw:false});
   let seats:Seats=$state({axis:'human',cw:'human'});
   let privacy=$state(false), paused=$state(false), deploying=$state(false), busy=$state(false);
@@ -202,6 +204,10 @@
   }
   let engine: Engine | undefined = $state();
   let view: View | undefined = $state();
+  // Count the actual map width, excluding the orders column.
+  const visibleLanes=$derived(view?.lanes?.length && (view.support?.key==='convoys' ||
+    view.lanes.some(r=>r.sailing?.length||r.planned?.length||r.searched||r.cover||r.attacked))
+    ? view.lanes : undefined);
   let hex: string | null = $state(null);
   /** The convoy lane whose air distances are shown (56.18). */
   let lane: number | null = $state(null);
@@ -644,10 +650,11 @@
     const route = (id: string) => move?.targets.find(r => r.hex === id);
     pickTarget = publish({
       side: sideName(actor), hex, support: v.support, move, supply: supplyReport,
-      locate(h) {
+      locate(h, offset) {
         if (!current()) return;
         locating = true;
-        try { map?.goTo(h); } finally { locating = false; }
+        try { map?.goTo(h, offset); } finally { locating = false; }
+        if (offset) return () => map?.closeFrame();
       },
       pin(h) { if (current()) pinned = h; },
       async check(id) {
@@ -1025,7 +1032,7 @@
     {/if}
     <TopBar studying={chapter>=0} {view} hex={hover||hex} title={LocalEngine.scenarioName(view.scenario)} oncommand={commanders} />
     <div class="body">
-      <main class="board" inert={deploying || busy || (automatic&&!paused)}>
+      <main class="board" bind:clientWidth={boardWidth} inert={deploying || busy || (automatic&&!paused)}>
         <Map game={view} onfront={()=>{if(view?.support)hex=null}} scenario={view.scenario} bind:this={map} {onhex} onhover={(h) => (hover = h)} ongoto={(h) => { if (!locating) hex = h; }}>
           {#snippet overlays(scale)}
             <BuiltHexsides built={view?.built_hexsides} />
@@ -1044,11 +1051,12 @@
             {#if view?.field}
               <SupportMarks field={view.field} phase={view.support} {scale} selected={hex}/>
             {/if}
+            <Camps view={view!} {scale} />
             <Reachable {reaches} {from} hovered={pinned ?? hover} {custom} {occupied} part="labels" />
           {/snippet}
         </Map>
-        {#if view.lanes?.length && (view.support?.key==='convoys' || view.lanes.some(r=>r.sailing?.length||r.planned?.length||r.searched||r.cover||r.attacked))}
-          <LaneStrip lanes={view.lanes}/>
+        {#if visibleLanes && boardWidth>=820}
+          <LaneStrip lanes={visibleLanes}/>
         {/if}
       </main>
       <aside class="side" class:combined={!!view.combined}>
@@ -1130,6 +1138,9 @@
               {#if message&&!advice}<p class="sf-result">{message}</p>{/if}
               {#if problem}<p role="alert">{problem}</p>{/if}
             </section>
+          {/if}
+          {#if visibleLanes && boardWidth<820}
+            <LaneStrip lanes={visibleLanes} docked/>
           {/if}
           {#if view.support}
             <div inert={deploying||busy||(automatic&&!paused)}>

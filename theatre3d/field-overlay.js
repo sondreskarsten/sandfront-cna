@@ -39,8 +39,10 @@ function decisionFlags(c,project){
     const p=project(hex)
     if(!p||p.r<29)continue
     const parts=[]
-    if(cell.prisoners)parts.push(cell.prisoners+' POW')
+    if(cell.prisoners)parts.push((cell.prisoners>5?'Camp · ':'')+cell.prisoners+' POW')
     if(cell.guards)parts.push(cell.guards+(cell.guards===1?' guard':' guards'))
+    const missing=Math.ceil(cell.prisoners/5)-(cell.guards||0)
+    if(missing>0)parts.push(missing+' short to march')
     if(cell.harbour)parts.push('Port '+cell.harbour.level+'/'+cell.harbour.max+(cell.harbour.mined?' mined':'')+(cell.harbour.blocked?' blocked':''))
     flags.push({p,label:parts.join(' · '),custody:true})
   }

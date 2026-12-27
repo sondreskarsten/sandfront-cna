@@ -66,8 +66,49 @@ The [next two 333-stage games](https://github.com/sondreskarsten/sandfront-cna/a
 
 The revised Axis made its last new attack or barrage plot in stage 153. It made 242 moves and won with 2,255 of its 2,350 points from unused replacements. Neither score awards unused movement CP. A higher count of individual truck orders alone does not establish how much water reached troops. Both Axis runs ended with almost three quarters of combat units dry.
 
+## Empty truck returns
+
+In a [paired 333-stage run](https://github.com/sondreskarsten/sandfront-cna/actions/runs/52074253388) both commanders played seed 7 on the same pre-Sirte engine. One policy additionally returned empty trucks to dumps where supplies exceeded parked vehicles. It took those orders only after higher-priority offers ran out. Each row compares complete campaigns. Subsequent decisions and dice use can diverge.
+
+| Axis result | Existing policy | Additional depot returns |
+| --- | ---: | ---: |
+| Decisions by both seats | 24,689 | 26,621 |
+| Command points | 2,778 | 2,630.5 |
+| Empty returns | 0 | 9 |
+| Deliveries | 74 | 43 |
+| Resolved assaults | 9 | 9 |
+| Last resolved assault, stage | 107 | 21 |
+| Final dry units | 139 of 186 | 136 of 189 |
+| Unused replacement points | 2,255 | 2,288 |
+| Objectives | 95 | 95 |
+
+Keep the existing policy. Returning more trucks alone did not sustain contact. The experiment also left the Commonwealth with 199 deliveries instead of 248, and ten resolved assaults instead of thirteen. This single seed does not establish how often either side wins. The test predates the later movement and observer corrections.
+
 ## Why the points differ
 
 On a separate archived position, the last patrol order in [the victory replay](../../tests/video-victory.mjs) gives 2,247 unused replacement points and 75 for Benghazi to the Axis. The Commonwealth scores 870 entirely from unused replacements. Removing only the ammunition in the Benghazi dump leaves the same four defending units and loses 75 points. This is a controlled comparison against the archive, distinct from the two policy trials.
 
 The reference checkout at `55b3aee` gives 2,493 and 958 unused points at the full campaign opening and 2,401 and 878 for the short campaign. Aircraft, trucks and Commonwealth infantry are exempt. The ratio uses exact half-points before display rounding. Equal totals draw. A lead up to 1.5 to 1 is marginal, up to 2.5 to 1 decisive and above that smashing. The engine names the first and last levels tactical and strategic. Automatic victories take precedence.
+
+## Six offline trials before the opening sequence changed
+
+The [d730740 build](https://github.com/sondreskarsten/sandfront-cna/commit/d7307405719d55fb3a261d0e1f1d2322e6217e76) used the first staff pick for both sides. Six runs produced 76,174 accepted decisions across 1,008 consecutive stages. Each new policy needs its own comparison on the same engine.
+
+| Full campaign seed | Decisions | Movement CP, Axis / CW | Assaults resolved, Axis / CW | Last resolution, Axis / CW | Last Axis move | Axis dry / on map | Axis unused points / total | CW total |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 7 | 24,643 | 2,553.5 / 13,205.5 | 11 / 12 | 92 / 253 | 317 | 138 / 193 | 2,253 / 2,348 | 780 |
+| 23 | 25,395 | 2,349 / 9,413.5 | 10 / 7 | 46 / 66 | 324 | 126 / 189 | 2,277 / 2,372 | 799 |
+| 41 | 25,134 | 2,464 / 13,012.5 | 10 / 10 | 143 / 181 | 316 | 136 / 189 | 2,288 / 2,363 | 785 |
+
+All three reached stage 333 and awarded the Axis a strategic victory. The last Axis moves came 225, 278 and 173 stages respectively after its last resolved assault. At the final movement window 67–72% of its combat units on the map were dry. Eligible unused replacement points are the remaining purchase allowance. Purchased stocks still sitting in Tripoli are a separate quantity.
+
+An empty phasing assignment occurred with no legal close-assault or anti-armour target 255, 322 and 272 times for the Axis. Neither side made an empty assignment while an eligible target was offered. This check cannot tell whether earlier movement missed an opportunity to approach. The last Axis assault order in seed 23 was stage 79, but the last resolution credited to Axis attackers was stage 46.
+
+Three shorter controls reached stage three with both sides resolving attacks in that stage. Graziani seed 21 resolved 4 Axis and 5 Commonwealth assaults across the three stages, Crusader seed 7 resolved 6 and 6, and The Last Chance seed 7 resolved 8 and 10.
+
+Run the game at the linked revision and save each trial's stdout to its own file. Use the summary script in this checkout to verify successive stages, decisions and cumulative counters.
+
+```sh
+node test-computer-play.mjs campaign-game 333 7 > seed7.log
+node audit/2026-12-26-play/campaign-summary.mjs 333 seed7.log
+```

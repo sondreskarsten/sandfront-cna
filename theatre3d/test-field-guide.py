@@ -1,5 +1,6 @@
 """Rebuild Sandfront-3D.html first. Optional first argument captures the renders."""
 import json
+import re
 import os
 from pathlib import Path
 import subprocess
@@ -54,6 +55,75 @@ def inspect(browser, saves):
         expect(panel).to_be_focused()
         assert saved() == before
 
+    # Comparing even the two non-playable combinations never starts or
+    # changes a campaign. Test both keyboard and touch-sized layouts.
+    plan = test('sequence')
+    for width, height in [(1280,720),(390,844),(320,680)]:
+        page.set_viewport_size(dict(width=width, height=height))
+        prior = saved()
+        seed = test('seed').input_value()
+        test('sequence-open').click()
+        expect(plan).to_be_visible()
+        expect(plan).to_contain_text('146 steps')
+        expect(test('sequence-step')).to_have_count(6)
+        def choose(name):
+            plan.get_by_role('button', name=re.compile(name + "$")).click()
+        choose('Stage 1')
+        expect(test('sequence-step')).to_have_count(46)
+        expect(plan.get_by_role('button',name='Stage 1')).to_have_css('background-color','rgb(239, 193, 126)')
+        snap('sequence-' + str(width))
+        choose('Air')
+        expect(plan).to_contain_text('128 steps')
+        expect(plan).to_contain_text('Reference only')
+        expect(test('sequence-step')).to_have_count(41)
+        choose('Logistics')
+        expect(plan).to_contain_text('124 steps')
+        expect(test('sequence-step')).to_have_count(40)
+        choose('Air')
+        expect(plan).to_contain_text('142 steps')
+        expect(test('sequence-step')).to_have_count(45)
+        choose('Stage 3')
+        expect(test('sequence-step').last).to_contain_text('140')
+        choose('End')
+        expect(test('sequence-step').last).to_contain_text('142')
+        assert plan.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+        if width==1280:
+            page.keyboard.press('Escape')
+        else:
+            choose('Close')
+        expect(plan).to_be_hidden()
+        expect(test('sequence-open')).to_be_focused()
+        expect(test('combined')).to_have_attribute('aria-pressed','true')
+        assert saved()==prior and seed==test('seed').input_value()
+    page.set_viewport_size(dict(width=1280, height=720))
+    for name,line in [('manifest','L2 · Tripoli · stage 2 · 100 ammo, 10 fuel, 1000 stores'),
+                      ('sailing','Sailing · Tripoli · 1401.25 t')]:
+        page.locator('input[aria-label="Load a save"]').set_input_files(saves / (name+'.json'))
+        report = test('support').get_by_text(line, exact=True)
+        expect(report).to_be_visible(timeout=30000)
+        lane = test('lane-strip').locator('[data-lane="2"]')
+        expect(lane).to_contain_text('Tripoli')
+        expect(lane).to_contain_text('stage 2')
+        if name=='manifest':
+            expect(test('support')).to_contain_text('13598.75 t left of 15000 t')
+        before=saved()
+        for width,height in [(1280,720),(390,844),(320,680),(1024,768)]:
+            page.set_viewport_size(dict(width=width,height=height))
+            strip = test('lane-strip')
+            root = 'main' if width==1280 else 'aside'
+            expect(page.locator(root).get_by_test_id('lane-strip')).to_be_visible()
+            expect(lane).to_contain_text('Tripoli')
+            assert strip.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+            way = test('sf3-way')
+            if way.is_visible():
+                a, b = strip.bounding_box(), way.bounding_box()
+                assert a['x']>=b['x']+b['width'] or a['y']>=b['y']+b['height'], (width,a,b)
+            report.scroll_into_view_if_needed()
+            expect(report).to_be_in_viewport()
+            assert report.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+            snap(name+'-'+str(width))
+            assert saved()==before
+    page.set_viewport_size(dict(width=1280, height=720))
     load('forced-retreat', 'C3922')
     for width, height in [(1280,720),(1680,970),(320,680),(390,844)]:
         page.set_viewport_size(dict(width=width,height=height))
@@ -174,7 +244,28 @@ def inspect(browser, saves):
     jump(pending)
     snap('harbour')
     load('escort','prisoner','C4021')
+    camp = test('prisoner-camp').and_(page.locator('[data-hex="C4021"]'))
+    expect(camp).to_be_hidden()
+    expect(test('prisoner-camp').and_(page.locator('[data-hex="C3921"]'))).to_have_count(0)
     snap('escort')
+    test('terrain-3d').click()
+    expect(camp).to_be_visible()
+    expect(camp).to_have_attribute('aria-label','12 prisoner points at C4021. 3 guards here, 3 needed to march all.')
+    # Keep the troop allowance and stack badge readable beside the camp.
+    snap('escort-flat')
+    overlaps = camp.evaluate("""e=>{
+        const c=e.getBoundingClientRect()
+        const stack=document.querySelector('[data-stack="C4021"]')
+        return [...stack.querySelectorAll(':scope > [data-unit]:not(.under), :scope > .badge')].flatMap(el=>{
+            const b=el.getBoundingClientRect()
+            return b.bottom<=c.top || c.right<=b.left || b.right<=c.left || c.bottom<=b.top
+                ? [] : [{stack:b.toJSON(),camp:c.toJSON()}]
+        })
+    }""")
+    assert not overlaps, overlaps
+    expect(test('prisoner-camp').and_(page.locator('[data-hex="C3921"]'))).to_have_count(0)
+    test('terrain-3d').click()
+    expect(camp).to_be_hidden()
     jump(test('march-panel'))
     expect(test('march-panel')).to_contain_text('3 guards needed · 3 here')
     snap('guard-detail')
@@ -191,6 +282,7 @@ def inspect(browser, saves):
     # planning nor cancelling the withdrawal may spend any fuel.
     page.locator('input[aria-label="Load a save"]').set_input_files(saves / 'withdrawal.json')
     expect(pending).to_have_attribute('data-kind','retreat-before-assault',timeout=60000)
+    expect(camp).to_have_count(0)
     search = page.get_by_label('Go to hex')
     search.fill('C3824')
     search.press('Enter')
@@ -212,6 +304,18 @@ def inspect(browser, saves):
         expect(draft).to_contain_text('2 CP to break contact · 4 CP moving.')
         expect(draft).to_contain_text('32 for units + 9 for carriers.')
         assert draft.evaluate('el=>el.scrollWidth<=el.clientWidth')
+        # The selected route must fit beside the desktop card or above
+        # the phone card. A visible price alone is insufficient.
+        page.wait_for_timeout(400)
+        occluded = draft.evaluate("""panel=>{
+          const card=panel.getBoundingClientRect()
+          return ['C3824','C3925','C3924'].filter(id=>{
+            const r=document.querySelector('.base .hexes [data-hex='+id+']').getBoundingClientRect()
+            return r.left<0||r.right>innerWidth||r.top<0||r.bottom>innerHeight||
+              (r.bottom>=card.top&&r.right>=card.left&&r.top<=card.bottom&&r.left<=card.right)
+          })
+        }""")
+        assert not occluded,(width,occluded)
         snap('withdrawal-'+str(width))
         test('sf3-cancel').click()
         assert saved() == before
@@ -233,6 +337,8 @@ def inspect(browser, saves):
 
 
 with tempfile.TemporaryDirectory() as temp:
+    subprocess.run(['node','--test','--test-name-pattern','1:43:37','tests/video-supply-chain.mjs'],cwd=ROOT,
+                   env=dict(os.environ,SANDFRONT_FIELD_SAVES=temp),check=True)
     subprocess.run(['node','--test','--test-name-pattern','5:07:45','tests/video-ground.mjs'],cwd=ROOT,
                    env=dict(os.environ,SANDFRONT_RETREAT_SAVE=str(Path(temp)/'withdrawal.json')),check=True)
     subprocess.run(['node','theatre3d/test-field-decisions.mjs'],cwd=ROOT,

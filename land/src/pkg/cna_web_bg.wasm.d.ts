@@ -41,6 +41,7 @@ export const game_supplyOn: (a: number, b: number, c: number, d: number, e: numb
 export const game_supplyPart: (a: number, b: number, c: number) => [number, number, number, number];
 export const game_supplyRisk: (a: number, b: number, c: number, d: number, e: number, f: number, g: any) => [number, number, number, number];
 export const game_supplyView: (a: number, b: number) => number;
+export const game_turnSequence: (a: number, b: number) => [number, number, number, number];
 export const game_view: (a: number) => [number, number, number, number];
 export const game_worksAllowed: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
 export const init_diagnostics: () => void;

@@ -34,6 +34,12 @@ struct Native<'a> {
 }
 
 impl cna_support::run::Host for Native<'_> {
+    fn instructor_ratings(&self, piece: &str) -> Option<(f64, f64)> {
+        let id = PieceId::from(piece.to_owned());
+        let unit = self.game.state.pieces.get(&id)?;
+        let morale = self.game.data.oa.morale(&id.unit()?)?;
+        Some((f64::from(morale), f64::from(self.game.state.training_toe(self.game.data, unit))))
+    }
     fn roll(&mut self) -> Result<f64, String> {
         self.pick(6.)
     }
@@ -183,7 +189,11 @@ impl Game {
     /// Run a call on this game's records with its own support dice.
     pub fn supply(&mut self, name: &str, args: &str, window: &str, views: (u32, u32), page: &dyn crate::supply::Page) -> Result<String, String> {
         let text = |e: anyhow::Error| format!("{e:#}");
-        let mut records = std::mem::take(&mut self.state.command_mut().map_err(text)?.support);
+        let command = self.state.command_mut().map_err(text)?;
+        let mut records = std::mem::take(&mut command.support);
+        // Host checks for voluntary air and sea transfers still need the
+        // lesson roster while the transaction owns the support records.
+        command.support.extra.training = records.extra.training.clone();
         let mut host = Native { game: self, page };
         let out = crate::supply::attached(&mut records, name, args, window, views, &mut host);
         self.state.command_mut().map_err(text)?.support = records;
@@ -238,17 +248,21 @@ impl Game {
         self.state.to_json()
     }
 
-    /// What the UI draws (`cna_game::view::view_for`), seen by the side
-    /// to act with open information: hot-seat players share a screen, so
-    /// only the sealed answers and the owner's secrets (3.61) of the side
-    /// not to act are hidden, and no ids are aliased.
+    /// The hot-seat view keeps sealed answers and owner secrets (§3.61)
+    /// private. A support decision can belong to the other player while
+    /// the underlying land turn stays put.
     pub fn view(&self) -> Result<Value> {
         let _indexed=self.state.index_hexes();
+        let support = if self.state.combined {
+            self.state.command()?.queue.first().map(|window| window.side)
+        } else {
+            None
+        };
         let mut result=view_for(
             &self.state,
             self.data,
             &Aliases::new([0; 32]),
-            self.state.to_act(),
+            support.or_else(|| self.state.to_act()),
             true,
         )?;
         if self.state.combined {

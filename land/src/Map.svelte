@@ -175,14 +175,22 @@
     mode="theatre";
     vb = fit(THEATRE_BOUNDS, port);
   }
+  /** Remove only the space reserved for a draft. Preserve later pans and zooms. */
+  let framed: { placed: ViewBox; centred: ViewBox } | null = null;
+  export function closeFrame() {
+    if (framed && vb === framed.placed) vb = framed.centred;
+    framed = null;
+  }
+
   /** Centre a hex and, if the view is far out, come in to where the labels show. */
-  export function goTo(hex: string): boolean {
+  export function goTo(hex: string, offset?: { x: number; y: number }): boolean {
     const id = hex.trim().toUpperCase();
     if (!isHex(id)) return false;
     mode="free";
     let next = centreOn(vb, centre(id));
     if (isFar(next, port)) next = zoomAt(next, port, 3 / scale(next, port), port.width / 2, port.height / 2);
-    vb = next;
+    vb = offset ? panBy(next, port, offset.x, offset.y) : next;
+    framed = offset ? { placed: vb, centred: next } : null;
     ongoto?.(id);
     return true;
   }

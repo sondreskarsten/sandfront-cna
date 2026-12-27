@@ -343,6 +343,25 @@ fn peterhead_divided_flak_uses_the_selected_guns_once() {
         if reserve > 0 { assert!(lines[1].contains(&format!("{reserve} AA vs Axis fighter"))); }
         assert_eq!(flights[1].lost.len(), killed);
     }
+    // Ordering and dividing are independent decisions. Even at the two
+    // extremes, assigning zero guns must not generate an extra attack.
+    for id in ["aa.plan", "aa.site.C4029", "aa.order.fighter"] {
+        s.run(|r| r.act_air(id)).unwrap();
+    }
+    for reserve in [1, 0, 6] {
+        let split = format!("aa.split.{reserve}");
+        for id in ["aa.plan", "aa.site.C4029", split.as_str()] {
+            s.run(|r| r.act_air(id)).unwrap();
+        }
+        let mut flights = [flight(JU88, 22., "pin", Side::Axis, &[]), flight(BF109E, 12., "escort", Side::Axis, &[])];
+        s.host.logs.clear();
+        s.dice(&[]);
+        s.run(|r| r.with_air(|r, air| r.reaction_flak(air, &mut flights, &[0, 1], H, Side::Axis, false))).unwrap();
+        let lines: Vec<_> = s.host.logs.iter().filter(|x| x.contains(" AA vs ")).collect();
+        assert_eq!(lines.len(), if reserve == 1 { 2 } else { 1 });
+        if reserve > 0 { assert!(lines[0].contains(&format!("{reserve} AA vs Axis fighter"))); }
+        if reserve < 6 { assert!(lines.last().unwrap().contains(&format!("{} AA vs Axis pin", 6 - reserve))); }
+    }
     for id in ["aa.plan", "aa.site.C4029", "aa.full"] {
         s.run(|r| r.act_air(id)).unwrap();
     }

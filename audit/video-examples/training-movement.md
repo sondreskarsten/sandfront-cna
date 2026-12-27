@@ -1,0 +1,21 @@
+# Morale lessons and voluntary movement
+
+The [training sequence](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11270s) and [Australian morale example](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11731s) concern §17.3. The additional movement and recovery controls below test consequences of those lessons. They are independent checks, not claims that the presenter demonstrated these moves.
+
+## Rules used
+
+The supplied [§5.2 C.3 and §6.24](../../sandfront-rules/sandfront_rules_05-07.json) and [§17.33–36](../../sandfront-rules/sandfront_rules_16-18.json) are restatements. [§48.0](../../sandfront-rules/sandfront_rules_48-58.json) places training in the fifth logistics organisation segment. I did not have a separate page image of that segment to check. Two reference discrepancies affect the result.
+
+* A current pupil can answer a legal reaction. The supplied C.3 exception is also in [R63's source data](https://github.com/sondreskarsten/sandfront-rules/blob/c62ff7e52f1923270bcadf5a9d7b40dfd5faf295/data-raw/json/rules_05-07.json#L95-L98). The [R63 reaction handler](https://github.com/sondreskarsten/sandfront-rules/blob/c62ff7e52f1923270bcadf5a9d7b40dfd5faf295/R/movement.R#L767) instead applies the same restriction as ordinary movement and voluntary retreat. Sandfront uses C.3. Reaction still costs CP and ends this stage's chance of credit. Reserve II still prevents reaction.
+* The five-point recovery for an idle stage excludes both participants under §6.24. [R63](https://github.com/sondreskarsten/sandfront-rules/blob/c62ff7e52f1923270bcadf5a9d7b40dfd5faf295/R/sequence.R#L475) checks a mark that [train_units](https://github.com/sondreskarsten/sandfront-rules/blob/c62ff7e52f1923270bcadf5a9d7b40dfd5faf295/R/morale.R#L141-L155) writes only on pupils. Sandfront also excludes the named teacher. The exclusion is specific to the morale roster. Separate §20.43 replacement instruction has no individual teacher assignment here.
+
+The [R63 V222 movement control](https://github.com/sondreskarsten/sandfront-rules/blob/c62ff7e52f1923270bcadf5a9d7b40dfd5faf295/tests/testthat/test-v2-movement.R) allows a teacher to leave and the pupil to move in the next stage. A co-located pupil moves with its parent under [the attachment check](https://github.com/sondreskarsten/sandfront-rules/blob/c62ff7e52f1923270bcadf5a9d7b40dfd5faf295/R/movement.R#L1719-L1724). Sandfront retains the setup restriction until release or full morale. Releasing a pupil in the school window cancels its assignment without erasing prior credits. A new lesson at lower morale restricts its column again, including voluntary rail travel and air or sea transfer. Compulsory retreat remains separate.
+
+At the land transition, the clock already shows the new stage. Recovery therefore reads the preceding stage number from the roster. [Campaign close](../../campaign.js) then awards an uninterrupted lesson using the old board. Teacher movement or CP spent by either participant invalidates this stage. [R63](https://github.com/sondreskarsten/sandfront-rules/blob/c62ff7e52f1923270bcadf5a9d7b40dfd5faf295/R/sequence.R#L347-L356) provisionally awards credit and rolls back on CP expenditure. This change keeps Sandfront's existing timing.
+
+## Checks
+
+* [Combined replay 8 and school control 9](../../tests/video-replacement-training.mjs) use the opening campaign and 2/3 Australian. The first replay releases the pupils, re-enrols one, reloads, checks both map reach and submitted movement, and waits for a single credit. The second varies one condition at a time and closes twice.
+* [Movement](../../crates/cna-game/src/movement.rs) uses an isolated parent, pupil, instructor and bystander at Cairo. From −7 the participants remain at −7 and the bystander reaches −2. A later idle stage gives the participants the five points.
+* [Reaction](../../crates/cna-game/src/reaction.rs) adds a controlled enrolment marker to the standard C3922 reaction fixture to isolate the exception. That placement is not a training site. The route to C3822 costs one CP. An unreleased setup marker alone and Reserve II are negative controls.
+* [Transport](../../crates/cna-game/src/rail.rs) compares the same journey with an active assignment and after GT57.3 rolls to GT58.1. The school marker is injected for this eligibility test.

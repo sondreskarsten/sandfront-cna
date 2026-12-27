@@ -111,6 +111,10 @@ export class Game {
      */
     supply(name: string, args: string, window: string, view: number, after: number, host: any): string;
     /**
+     * Full turn order for planning. Neither starts a scenario nor advances a save.
+     */
+    static turnSequence(logistics: boolean, air: boolean): string;
+    /**
      * The state for drawing, as JSON (see `api::Game::view`).
      */
     view(): string;
@@ -163,6 +167,7 @@ export interface InitOutput {
     readonly game_supplyPart: (a: number, b: number, c: number) => [number, number, number, number];
     readonly game_supplyRisk: (a: number, b: number, c: number, d: number, e: number, f: number, g: any) => [number, number, number, number];
     readonly game_supplyView: (a: number, b: number) => number;
+    readonly game_turnSequence: (a: number, b: number) => [number, number, number, number];
     readonly game_view: (a: number) => [number, number, number, number];
     readonly game_worksAllowed: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly init_diagnostics: () => void;

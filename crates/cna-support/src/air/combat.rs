@@ -822,9 +822,10 @@ impl<'a> Run<'a> {
             }
         }
         // F114 A remains the ordinary fire order. Under B the owner has
-        // reserved points at this position. Resolve the leading raid first
-        // and never give a point used against it to another group.
-        if let Some(order) = def.flak_order.at(h) {
+        // reserved points at this position. Never give a point used
+        // against one group to the other.
+        let priority = def.flak_order.at(h);
+        if let Some(order) = priority {
             let class = |key: &str| if key == "fighter" || key == "low" { key.to_owned() } else { "bomber".to_owned() };
             match order.strip_prefix("only-") {
                 Some(only) => groups.retain(|(key, _)| class(key) == only),
@@ -833,13 +834,17 @@ impl<'a> Run<'a> {
         }
         let split = def.fighter_reserve.at(h).copied().filter(|_| groups.len() > 1);
         let fighters = groups.iter().any(|(key, _)| key == "fighter");
-        if split.is_some() {
+        // Raid first is the divided-fire default. An explicit fighter
+        // priority has already put the fighters first, if any remain.
+        let fighter_first = priority.is_some_and(|order| order == "fighter");
+        if split.is_some() && !fighter_first {
             groups.sort_by_key(|(key, _)| key == "fighter");
         }
+        let first_raid = groups.iter().position(|(key, _)| key != "fighter");
         let mut assigned: f64 = 0.;
         for (index, (key, group)) in groups.into_iter().enumerate() {
             if let Some(reserve) = split {
-                if (key == "fighter" && reserve == 0.) || (index > 0 && key != "fighter") {
+                if (key == "fighter" && reserve == 0.) || (key != "fighter" && Some(index) != first_raid) {
                     continue;
                 }
             }
@@ -857,7 +862,7 @@ impl<'a> Run<'a> {
             }
             // When all eligible weapons have been reserved, a raid has no
             // guns assigned. Do not charge a salvo or draw its dice.
-            if index == 0 && fighters && split.is_some_and(|reserved|
+            if Some(index) == first_raid && fighters && split.is_some_and(|reserved|
                 points + units.iter().map(|p| anti_air(p, low)).sum::<f64>() <= reserved) {
                 continue;
             }
@@ -893,7 +898,9 @@ impl<'a> Run<'a> {
             if let Some(reserve) = split {
                 let available = (heavy + points - assigned).max(0.);
                 let take = if key == "fighter" { available.min(reserve) }
-                    else if fighters { (available - reserve).max(0.) } else { available };
+                    // If the fighters fired first, assigned already
+                    // includes the reserve. Subtract it only once.
+                    else if fighters && !fighter_first { (available - reserve).max(0.) } else { available };
                 assigned += take;
                 aa = heavy.min(take).max((take - suppress).max(0.));
             }
