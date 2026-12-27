@@ -473,11 +473,15 @@ test('4:21:43 | a flying boat, reconnaissance aircraft, bomber and transport all
       plan(c,'cw')
       assert.deepEqual(c.effects,[{kind:'airlift',piece:'rifles',amount:1,hex:'C4108'}])
     }else{
-      plan(c,'axis','sector.'+area,'A3.'+mission+'.day.'+area)
-      plan(c,'cw')
+      air.begin(c)
+      orders(c,'sector.'+area,'A3.'+mission+'.day.'+area)
       assert.equal(a.orders[0].count,count)
-      if(mission==='recon')resolve(c,'state.armor.2')
-      else resolve(c)
+      air.finish(c)
+      plan(c,'cw')
+      if(c.air.placed){
+        if(mission==='recon')resolve(c,'state.armor.2')
+        else resolve(c)
+      }
     }
     assert.deepEqual([a.sorties,q.pilots],[count,[]])
   }
