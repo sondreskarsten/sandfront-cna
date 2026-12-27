@@ -112,11 +112,13 @@ function expectedSupport(){
   const both=['axis','cw']
   const rows=[]
   const append=(stage,phase,sides=both)=>rows.push(...sides.map(side=>'1.'+stage+'.'+phase+'.'+side))
-  for(const key of ['air-plan','strategic-air','production','convoys','lanes','stores'])append(1,key)
+  for(const key of ['air-plan','strategic-air','convoys','lanes','stores'])append(1,key)
   for(const stage of [1,2,3]){
     append(stage,'replacement')
     append(stage,'training',['cw'])
-    for(const key of ['logistics','works','harbour','arrivals','air'])append(stage,key)
+    for(const key of ['logistics','works','harbour','arrivals'])append(stage,key)
+    if(stage===1)append(stage,'production')
+    append(stage,'air')
     for(const side of both){
       for(const key of ['convoy','drafts','coastal'])append(stage,key,[side])
       if(side==='axis' && stage>1)append(stage,'truck-repair',[side])

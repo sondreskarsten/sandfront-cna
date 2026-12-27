@@ -79,6 +79,7 @@ record!(Wing {
     suez as "suez": Suez, last_drop as "lastDrop": Dict<f64>, hold_fire as "holdFire": bool,
     flak_menu as "flakMenu": String, fighter_reserve as "fighterReserve": Dict<f64>, concentrate as "concentrate": bool,
     scouted as "scouted": Vec<String>, stated as "stated": Dict<f64>,
+    flak_order as "flakOrder": Dict<String>, double as "double": String, reply as "reply": String, prey as "prey": Dict<String>,
 });
 
 record!(WorksHit { stage as "stage": f64, hexes as "hexes": Vec<String>, ; });
@@ -105,9 +106,10 @@ impl Air {
         }
     }
     /// Whether a side has something to decide with the counters down: a
-    /// scramble (40.32), or what to tell enemy reconnaissance (42.24).
+    /// scramble (40.32), which raid a patrol meets (40.26), or what to tell
+    /// enemy reconnaissance (42.24).
     pub fn decides(&self, side: Side) -> bool {
-        self.scrambles(side).next().is_some() || !self.wing(side).scouted.list().is_empty()
+        self.scrambles(side).next().is_some() || self.wing(side).prey.get().is_some_and(|d| !d.is_empty()) || !self.wing(side).scouted.list().is_empty()
     }
     pub fn wing_mut(&mut self, side: Side) -> &mut Wing {
         match side {

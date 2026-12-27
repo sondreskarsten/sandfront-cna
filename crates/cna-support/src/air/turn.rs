@@ -1,6 +1,6 @@
 //! What each air window does when it opens and closes (§§38, 42.35, 44).
 use super::*;
-use crate::record::num;
+use crate::record::{Dict, num};
 use indexmap::IndexMap;
 
 impl<'a> Run<'a> {
@@ -252,7 +252,14 @@ impl<'a> Run<'a> {
         if self.w.phase == "air" && self.w.last_side {
             self.deploy(air);
             self.scouted(air);
-            if self.scrambled(air) || SIDES.iter().any(|&side| !air.wing(side).scouted.list().is_empty()) {
+            for side in SIDES {
+                let choices: Dict<String> = self.patrol_choices(air, side).into_iter().filter(|(_, to)| to.len() > 1)
+                    .map(|(h, to)| (h, to[0].clone())).collect();
+                if !choices.is_empty() {
+                    air.wing_mut(side).prey.set(choices);
+                }
+            }
+            if self.scrambled(air) || SIDES.iter().any(|&side| air.wing(side).prey.is_some()) || SIDES.iter().any(|&side| !air.wing(side).scouted.list().is_empty()) {
                 air.placed.set(true);
                 return Ok(());
             }
@@ -264,6 +271,7 @@ impl<'a> Run<'a> {
                 let a = air.wing_mut(side);
                 a.scouted.clear();
                 a.stated.clear();
+                a.prey.clear();
             }
             if self.w.phase != "strategic-air" {
                 for side in SIDES {
@@ -368,7 +376,7 @@ impl<'a> Run<'a> {
         if !a.orders.is_empty() {
             let last: Vec<String> = a.orders.iter().skip(a.orders.len().saturating_sub(3)).map(|o| {
                 let recall = o.abort.get().map_or(String::new(), |x| {
-                    format!(" · recall {}{}", num(x.count + o.extra), if x.condition == "contact" { " on CAP" } else { "" })
+                    format!(" · recall {}{}", num(x.count + o.extra), match x.condition.as_str() { "contact" => " on CAP", "outnumbered" => " if outnumbered", _ => "" })
                 });
                 format!("{} {} {}{recall}", o.id, title(&o.mission).unwrap_or(""), o.h)
             }).collect();

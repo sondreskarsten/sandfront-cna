@@ -10,7 +10,7 @@ const legacy=[['C30',7,'Hurricane Mk. IIB'],['C40',44,'Wellington Mk. IV']]
 const read=g=>JSON.parse(g.view())
 // 4/6 SA Armoured Car has eight cars in both openings and six units their
 // printed morale and allowance; the rest is the opening in map-settled-frozen.json.
-const opening={'the-last-chance':'519258d03889fcdafffd2f12e9f08fd29f6d2f92441bedc7b8004240c8da7591','the-long-retreat':'ee5b258de57703c38ee7c495f902fec3283405dabfb8595e4164309cffb089c5'}
+const opening={'the-last-chance':'519258d03889fcdafffd2f12e9f08fd29f6d2f92441bedc7b8004240c8da7591','the-long-retreat':'e5240ac64ccccdbc84f9fd454f312a55c02a2c797efcede59ae9c8ee7f56567e'}
 const openingLoads=JSON.parse(readFileSync(new URL('./audit/2026-12-26-play/opening-loads.json',import.meta.url)))
 function checkRoster(g,expected){
   const v=read(g),rows=airReader(v,g.situation())

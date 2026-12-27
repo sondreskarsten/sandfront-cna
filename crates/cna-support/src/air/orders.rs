@@ -367,7 +367,7 @@ impl<'a> Run<'a> {
             let least = if whole(o) { o.count } else { 1. };
             let mut n = o.count;
             while n >= least {
-                for (condition, label) in [("contact", "If enemy CAP appears"), ("now", "Before combat")] {
+                for (condition, label) in [("contact", "If enemy CAP appears"), ("outnumbered", "If enemy fighters outnumber ours"), ("now", "Before combat")] {
                     offer(label, Order::new(format!("abort.{condition}.{}", num(n)), format!("Recall {} · {label}", num(n + o.extra)), &*detail, move |_, air| {
                         let a = air.wing_mut(side);
                         a.orders[index].abort.set(Recall { condition: condition.into(), count: n, ..Recall::default() });
@@ -433,7 +433,7 @@ impl<'a> Run<'a> {
         }
         for (i, o) in a.orders.iter().enumerate().filter(|(_, o)| may_recall(&o.mission)) {
             let status = o.abort.get().map_or("Continue mission".to_owned(), |x| {
-                format!("{} recalled {}", num(x.count + o.extra), if x.condition == "contact" { "if intercepted" } else { "before combat" })
+                format!("{} recalled {}", num(x.count + o.extra), match x.condition.as_str() { "contact" => "if intercepted", "outnumbered" => "if outnumbered", _ => "before combat" })
             });
             let task = |id: String, section: &'static str, label: String| {
                 let (h, mission) = (o.h.clone(), o.mission.clone());
@@ -442,7 +442,15 @@ impl<'a> Run<'a> {
             let mut aims: Vec<(String, String)> = vec![];
             match o.mission.as_str() {
                 // §12.23, §41.31. The class of target is named, not the unit.
-                "pin" => aims.extend([("infantry", "Infantry first"), ("armor", "Armor first"), ("gun", "Guns first")].map(|(k, t)| (k.to_owned(), t.to_owned()))),
+                "pin" => {
+                    let classes = [("infantry", "Infantry first"), ("armor", "Armor first"), ("gun", "Guns first")];
+                    aims.extend(classes.map(|(k, t)| (k.to_owned(), t.to_owned())));
+                    let first = o.aim.get().and_then(|x| x.split(',').next());
+                    if let Some(&(first, text)) = classes.iter().find(|c| Some(c.0) == first) {
+                        aims.extend([("infantry", "infantry"), ("armor", "armor"), ("gun", "guns")].into_iter().filter(|c| c.0 != first)
+                            .map(|(k, t)| (format!("{first},{k}"), format!("{text}, then {t}"))));
+                    }
+                }
                 "strafe-infantry" => aims.extend([("one", "All at one battalion"), ("spread", "Each flight at its own battalion")]
                     .map(|(k, t)| (k.to_owned(), t.to_owned()))),
                 "fleet" | "torpedo" => {
@@ -598,6 +606,19 @@ impl<'a> Run<'a> {
                 Ok(())
             }).section("Scramble"));
         }
+        // §§40.26, 40.27. With the counters down the owner of a patrol says
+        // which of the raids near it is met.
+        for (h, list) in self.patrol_choices(air, self.side) {
+            let Some(now) = a.prey.at(&h).cloned() else { continue };
+            for to in list.into_iter().filter(|to| *to != now) {
+                let (from, hex) = (h.clone(), to.clone());
+                out.push(Order::new(format!("prey.{h}.{to}"), format!("Patrol over {h} · meet the planes for {to}"),
+                    format!("Now ordered against those for {now} · §40.26"), move |r, air| {
+                        air.wing_mut(r.side).prey.or_set(Dict::default).insert(from, to);
+                        Ok(())
+                    }).hex(&hex).priority(-1.).section("Patrols"));
+            }
+        }
         for h in a.scouted.list() {
             for p in self.troops(self.side, h) {
                 if a.stated.at(&p.id).is_some() {
@@ -644,6 +665,31 @@ impl<'a> Run<'a> {
                 continue;
             }
             if selected != h { continue; }
+            // §46.27. The guns fire at as many groups as their owner wishes.
+            let order = a.flak_order.at(&h).cloned();
+            for (id, text) in [("bomber", "Bombers first"), ("low", "Low-flying planes first"), ("fighter", "Fighters first"),
+                ("only-bomber", "Only at bombers"), ("only-low", "Only at low-flying planes"), ("only-fighter", "Only at fighters")]
+            {
+                if order.as_deref() == Some(id) { continue; }
+                let site = h.clone();
+                out.push(Order::new(format!("aa.order.{id}"), text, format!("{h} · each group fired at costs ammunition · §46.27"), move |_, air| {
+                    let a = air.wing_mut(side);
+                    a.flak_order.or_set(Dict::new).insert(site, id.into());
+                    a.flak_menu.clear();
+                    Ok(())
+                }).hex(&h).section("Anti-aircraft"));
+            }
+            if order.is_some() {
+                let site = h.clone();
+                out.push(Order::new("aa.order.all", "Every group in turn", h.clone(), move |_, air| {
+                    let a = air.wing_mut(side);
+                    let orders = a.flak_order.or_set(Dict::new);
+                    orders.shift_remove(&site);
+                    if orders.is_empty() { a.flak_order.clear(); }
+                    a.flak_menu.clear();
+                    Ok(())
+                }).hex(&h).section("Anti-aircraft"));
+            }
             if reserved.is_some() {
                 out.push(Order::new("aa.full", "Full fire at each group", format!("{h} · each engagement costs ammunition"), move |_, air| {
                     let a = air.wing_mut(side);
@@ -791,6 +837,27 @@ impl<'a> Run<'a> {
                     if focus { plan.clear(); } else { plan.set(true); }
                     Ok(())
                 }).section("Fighter tactics"));
+                // §§45.23, 45.24. Types are named over the hex, pilots are not.
+                for (id, text) in [("strong", "Double up on the best enemy fighters first"), ("weak", "Double up on the weakest enemy fighters first"),
+                    ("strong-one", "All spare fighters on the best enemy fighter"), ("weak-one", "All spare fighters on the weakest enemy fighter")]
+                {
+                    if a.double.get().is_some_and(|x| x == id) {
+                        continue;
+                    }
+                    out.push(Order::new(format!("double.{id}"), text, "After every enemy fighter is attacked once · §45.23", move |_, air| {
+                        air.wing_mut(side).double.set(id.into());
+                        Ok(())
+                    }).priority(-1.).section("Fighter tactics"));
+                }
+                for (id, text) in [("strong", "Fire at the best attacker"), ("weak", "Fire at the weakest attacker")] {
+                    if a.reply.get().is_some_and(|x| x == id) {
+                        continue;
+                    }
+                    out.push(Order::new(format!("reply.{id}"), text, "A fighter attacked by several fires at one of them · §45.24", move |_, air| {
+                        air.wing_mut(side).reply.set(id.into());
+                        Ok(())
+                    }).priority(-1.).section("Fighter tactics"));
+                }
             }
             let hold = !a.hold_fire.yes();
             let (id, label) = if hold { ("aa.hold", "Anti-aircraft guns hold their fire") } else { ("aa.fire", "Anti-aircraft guns fire") };
@@ -967,7 +1034,14 @@ impl<'a> Run<'a> {
                         (count, extra) = malta_strength(a, q, count);
                     }
                     if !strategic && let Some(found) = found.as_deref_mut() {
-                        if kind != "transfer" {
+                        if kind == "transfer" {
+                            // §42.11. Planes transfer, not whole squadrons only.
+                            for k in 1..count as usize {
+                                if !found.sizes.contains(&(k as f64)) {
+                                    found.sizes.push(k as f64);
+                                }
+                            }
+                        } else {
                             let mut k = if kind == "mine" { 6. } else { 1. };
                             while if usable == most { k < count } else { k <= most } {
                                 if !found.sizes.contains(&k) && (!cargo_mission(kind) || q.base != h && self.air_cargo(q, fit, k, kind) != 0.) {
@@ -977,7 +1051,7 @@ impl<'a> Run<'a> {
                             }
                         }
                         if chosen != 0. {
-                            if kind == "transfer" || most.max(count) < chosen {
+                            if if kind == "transfer" { count } else { most.max(count) } < chosen {
                                 continue;
                             }
                             count = chosen;
@@ -985,7 +1059,6 @@ impl<'a> Run<'a> {
                     }
                     let cargo = if cargo_mission(kind) { self.air_cargo(q, fit, count, kind) } else { 0. };
                     if cargo_mission(kind) && (cargo == 0. || q.base == h) || count + extra == 0. || kind == "mine" && count < 6.
-                        || kind == "transfer" && count != q.qty
                     {
                         continue;
                     }

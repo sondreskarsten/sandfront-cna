@@ -392,7 +392,11 @@ impl Sea {
     fn assign(&mut self, lane: u32, id: String, count: f64, mission: &str) {
         let mut cover = Cover { id, count, ..Cover::default() };
         cover.mission.set(mission.into());
-        self.escorts.entry(lane).or_default().push(cover);
+        let list = self.escorts.entry(lane).or_default();
+        match list.iter_mut().find(|f| f.id == cover.id && f.mission.text() == mission) {
+            Some(f) => f.count += count,
+            None => list.push(cover),
+        }
     }
     fn room(&self, plan: &Plan, lane: u32, stage: f64) -> f64 {
         let p = self.dest(lane);
@@ -419,6 +423,16 @@ impl Sea {
 
 fn check(ok: bool, text: &str) -> Res<()> {
     ensure(ok, format!("Naval supply · {text}"))
+}
+
+/// How many planes of a squadron go to one lane: all, half or one. Orders to
+/// one lane add up, so any division can be made (§39.16).
+fn shares(full: f64) -> Vec<f64> {
+    distinct([full, (full / 2.).floor().max(1.), 1.])
+}
+/// What names an order for a part of a squadron.
+fn share(count: f64, full: f64) -> String {
+    if count == full { String::new() } else { format!("-part-{}", num(count)) }
 }
 
 impl<'a> Run<'a> {
@@ -707,7 +721,9 @@ impl<'a> Run<'a> {
     }
     fn flyers(&self, s: &Sea, wing: &[ConvoyPlane], lane: u32) -> Vec<Flyer> {
         let taken = if self.side == Side::Axis { &s.patrols } else { &s.escorts };
-        wing.iter().filter(|p| !taken.values().flatten().any(|f| f.id == p.id)).map(|p| Flyer { p: p.clone(), distance: air_distance(&p.base, lane) })
+        // §39.16. A squadron may divide its planes over the lanes.
+        let left = |p: &ConvoyPlane| p.quantity - taken.values().flatten().filter(|f| f.id == p.id).fold(0., |n, f| n + f.count);
+        wing.iter().filter(|p| left(p) > 0.).map(|p| Flyer { p: ConvoyPlane { quantity: left(p), ..p.clone() }, distance: air_distance(&p.base, lane) })
             .filter(|f| f.p.range.max(f.p.recon_range).max(f.p.cap_range) >= f.distance).collect()
     }
 
@@ -795,10 +811,12 @@ impl<'a> Run<'a> {
             return;
         }
         for f in fighters {
-            let count = f.p.quantity.min(18.);
-            for (mission, id, text, note) in [("cap", "escort", "Escort", "Fights Axis patrols"), ("suppress", "suppress", "Suppress flak", "3 surviving fighters suppress 1 AA")] {
+            let full = f.p.quantity.min(18.);
+            for ((mission, id, text, note), count) in [("cap", "escort", "Escort", "Fights Axis patrols"), ("suppress", "suppress", "Suppress flak", "3 surviving fighters suppress 1 AA")]
+                .into_iter().flat_map(|x| shares(full).into_iter().map(move |n| (x, n)))
+            {
                 let plane = f.p.id.clone();
-                out.add(Order::new(format!("{id}-{lane}-{}", f.p.id), format!("{text} · {} × {}", num(count), f.p.name),
+                out.add(Order::new(format!("{id}-{lane}-{}{}", f.p.id, share(count, full)), format!("{text} · {} × {}", num(count), f.p.name),
                     format!("{} · {} hexes · {note}", f.p.base, num(f.distance)), move |_, s| {
                         s.assign(lane, plane, count, mission);
                         Ok(())
@@ -899,12 +917,19 @@ impl<'a> Run<'a> {
             let ready = self.flyers(s, &wing, lane);
             if axis {
                 for f in ready.iter().filter(|f| f.p.fighter && f.p.cap_range >= f.distance) {
-                    let (id, count) = (f.p.id.clone(), f.p.quantity.min(12.));
-                    out.add(Order::new(format!("cap-{lane}-{id}"), format!("Cover {name}"), format!("{} × {} from {}", num(count), f.p.name, f.p.base), move |r, s| {
-                        s.patrols.entry(lane).or_default().push(Cover { id, count, ..Cover::default() });
-                        r.emit(format!("{} fighters assigned to convoy cover.", num(count)));
-                        Ok(())
-                    }).priority(if s.patrols.contains_key(&lane) { 0. } else { 1. }));
+                    let full = f.p.quantity.min(12.);
+                    for count in shares(full) {
+                        let id = f.p.id.clone();
+                        out.add(Order::new(format!("cap-{lane}-{id}{}", share(count, full)), format!("Cover {name}"), format!("{} × {} from {}", num(count), f.p.name, f.p.base), move |r, s| {
+                            let list = s.patrols.entry(lane).or_default();
+                            match list.iter_mut().find(|f| f.id == id) {
+                                Some(f) => f.count += count,
+                                None => list.push(Cover { id, count, ..Cover::default() }),
+                            }
+                            r.emit(format!("{} fighters assigned to convoy cover.", num(count)));
+                            Ok(())
+                        }).priority(if count < full || s.patrols.contains_key(&lane) { 0. } else { 1. }));
+                    }
                 }
                 self.stand_down(out, lane, s.patrols.get(&lane).map_or(&[][..], Vec::as_slice), true);
                 continue;
@@ -925,20 +950,21 @@ impl<'a> Run<'a> {
                     }).priority(8.));
             }
             for f in &bombers {
-                for torpedo in [false, true] {
+                let full = f.p.quantity;
+                for (torpedo, count) in [false, true].into_iter().flat_map(|x| shares(full).into_iter().map(move |n| (x, n))) {
                     let value = if torpedo { f.p.torpedo } else { f.p.bomb };
                     if value == 0. {
                         continue;
                     }
-                    let (id, count) = (f.p.id.clone(), f.p.quantity);
+                    let id = f.p.id.clone();
                     let points = (count * value * if torpedo { 1.25 } else { 1. }).ceil();
-                    out.add(Order::new(format!("strike-{lane}-{id}-{}", u8::from(torpedo)), format!("Attack {name}"),
+                    out.add(Order::new(format!("strike-{lane}-{id}-{}{}", u8::from(torpedo), share(count, full)), format!("Attack {name}"),
                         format!("{} × {} · {size} convoy · {} points{}", num(count), f.p.name, num(points), if torpedo { " (torpedoes)" } else { "" }),
                         move |_, s| {
                             s.assign(lane, id, count, if torpedo { "torpedo" } else { "bomb" });
                             s.menu = None;
                             Ok(())
-                        }).priority(if torpedo == torpedoes(f) { 6. } else { 0. }));
+                        }).priority(if count == full && torpedo == torpedoes(f) { 6. } else { 0. }));
                 }
             }
         }
@@ -1895,16 +1921,16 @@ pub fn validate_sea(s: &Sea) -> Res<()> {
     check(s.reports.iter().all(|(&k, v)| lane_key(k) && matches!(v.as_str(), "missed" | "empty" | "small" | "medium" | "large")), "Invalid search report.")?;
     check(s.raids.iter().all(|(&k, &v)| lane_key(k) && v && s.sighted(k).is_some()), "Invalid bombing report.")?;
     check(s.patrols.keys().all(|&k| lane_key(k)), "Invalid cover order.")?;
-    let mut reserved = HashSet::new();
-    check(s.patrols.values().flatten().all(|f| {
-        !f.id.is_empty() && quantity(f.count) && f.count > 0. && f.count <= 12. && reserved.insert(&f.id)
+    check(s.patrols.values().all(|list| {
+        let mut reserved = HashSet::new();
+        list.iter().all(|f| !f.id.is_empty() && quantity(f.count) && f.count > 0. && f.count <= 24. && reserved.insert(&f.id))
     }), "Invalid cover allocation.")?;
-    let mut pilots = HashSet::new();
     for (&k, flights) in &s.escorts {
         check(lane_key(k) && !s.raids.contains_key(&k) && s.sighted(k).is_some() && !flights.is_empty(), "Invalid lane mission.")?;
+        let mut pilots = HashSet::new();
         check(flights.iter().all(|f| {
-            !f.id.is_empty() && quantity(f.count) && f.count > 0. && pilots.insert(&f.id) && match f.mission.text() {
-                "cap" | "suppress" => f.count <= 18.,
+            !f.id.is_empty() && quantity(f.count) && f.count > 0. && pilots.insert((&f.id, f.mission.text())) && match f.mission.text() {
+                "cap" | "suppress" => f.count <= 24.,
                 "bomb" | "torpedo" => true,
                 _ => false,
             }

@@ -25,6 +25,8 @@ const phases={
  maintenance:['air','Aircraft maintenance','38.0','Check returns and prepare your air groups for the next turn.']
 }
 const sides=['axis','cw']
+const organises=phase=>['replacement','training','logistics','works','harbour'].includes(phase)
+const postpones=id=>id==='later'||id==='after-reorganisation'
 const at=p=>p?.location?.hex
 const bad=(reason,rule='48.0')=>json({illegal:{case:rule,reason}})
 const check=(x,msg)=>{if(!x)throw Error(msg)}
@@ -220,6 +222,14 @@ function bind(Native,map){
     const opts=m.options(ctx)||[]
     // Work may be stopped at any time (24.16), in a window that opens anyway.
     if(opts.length&&ctx.phase!=='works')opts.push(...mod('works').stops(ctx))
+    // The segments of the organisation phase go in any order (48.0).
+    if(opts.length&&organises(ctx.phase)){
+      const {queue}=this.state,side=this.current.side,after=queue.slice(1).findIndex(w=>!organises(w.phase))
+      if(queue.slice(1,after<0?undefined:after+1).some(w=>w.side===side))
+        opts.push({id:'later',title:'Do this segment later',detail:'After your other segments of this phase · §48.0',priority:-20,section:'Order of play'})
+      if(this.board.clock.phase==='organisation')
+        opts.push({id:'after-reorganisation',title:'Do this after the reorganisation',detail:'Attach and detach units first · §48.0',priority:-21,section:'Order of play'})
+    }
     const ids=new Set()
     for(const item of opts){
       check(item && typeof item.id==='string'&&item.id!=='end'&&!ids.has(item.id),'Duplicate '+ctx.phase+' order '+item?.id)
@@ -245,7 +255,7 @@ function bind(Native,map){
   raids(){
     const v=this.board
     if(this.current||v.over||v.clock.phase!=='movement-combat')return []
-    if(v.pending?v.clock.segment!=='retreat-before-assault':v.clock.segment!=='movement')return []
+    if(v.pending&&v.clock.segment!=='retreat-before-assault')return []
     return globalThis.SandRaids?.options(this.ctx())||[]
   }
   presentation(){
@@ -269,7 +279,7 @@ function bind(Native,map){
         })
       }
     }
-    if(!item&&(v.clock.segment==='movement'||v.clock.segment==='retreat-before-assault'))result.raids=this.raids()
+    if(!item&&v.clock.phase==='movement-combat')result.raids=this.raids()
     if(!item&&(v.patrol_options||v.dummy_tank_options)){
       const [patrols,dummies]=mod('logistics').call(this.ctx({side:v.to_act}),'land.field',[v.patrol_options||[],v.dummy_tank_options||[]])
       if(v.patrol_options)result.patrol_options=patrols
@@ -534,12 +544,14 @@ function bind(Native,map){
         const m=mod(phases[item.phase][0]),ctx=this.ctx()
         if(order.campaign==='end'){
           m.finish?.(ctx)
+        }else if(postpones(order.campaign)){
+          // Only the queue changes.
         }else if(item.phase!=='works'&&/^(stop|facility\.cancel|airworks\.cancel)\./.test(order.campaign))mod('works').act(ctx,order.campaign)
         else m.act(ctx,order.campaign)
         const landed=this.raw.campaignRecord(side,order.campaign,false)
         this.refreshCommand()
         this.flush();this.note(landed);this.advance()
-        if(!this.report.length)this.report.push({campaign:phases[item.phase][1]+(order.campaign==='end'?' complete.':' · Orders recorded.')})
+        if(!this.report.length)this.report.push({campaign:phases[item.phase][1]+(order.campaign==='end'?' complete.':postpones(order.campaign)?' · Put off.':' · Orders recorded.')})
       }else if(order?.raid){
         if(!this.raids().some(o=>o.id===order.raid))return bad('Choose a current raid.','27.5')
         globalThis.SandRaids.act(this.ctx({side}),order.raid)

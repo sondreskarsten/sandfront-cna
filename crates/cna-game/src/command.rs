@@ -1,6 +1,6 @@
 //! Combined operations' support clock. A support window suspends the land
 //! clock. It can have a different commander or even belong to the last turn.
-use crate::clock::{Clock, Half, Phase, Segment};
+use crate::clock::{Clock, Half, Phase};
 use crate::state::{GameState, Pending};
 use anyhow::{Result, ensure, bail, Context};
 use cna_data::scenario::Side;
@@ -15,6 +15,17 @@ pub enum Mission {
     Lanes, Stores, Logistics, Harbour, Coastal, Arrivals, Air, Scramble, TruckRepair, Convoy,
     Maintenance, Raid,
 }
+
+impl Mission {
+    /// The segments of the organisation phase that the support game plays.
+    fn organises(self) -> bool {
+        matches!(self, Mission::Replacement | Mission::Training | Mission::Logistics | Mission::Works | Mission::Harbour)
+    }
+}
+
+/// The orders that put an organisation window off.
+const LATER: &str = "later";
+const LAST: &str = "after-reorganisation";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -50,6 +61,10 @@ pub struct Command {
     /// A saved setup without this flag must retain its original queue.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     crusader_opening: bool,
+    /// Organisation windows put off until the land game's reorganisation is
+    /// done: the segments of phase C go in any order (48.0).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    aside: Vec<Window>,
     /// Supply, air, convoys, production and training, each saved in the
     /// field of its name.
     #[serde(skip)]
@@ -89,6 +104,7 @@ impl Command {
             extension: Arc::new(r#"{"pins":[],"ready":false}"#.into()),
             replacements: !campaign(slug) && slug != "the-last-chance",
             crusader_opening: slug == "operation-crusader",
+            aside: vec![],
             support: Support::default(),
         })
     }
@@ -150,7 +166,6 @@ impl Command {
             if now.stage == 1 {
                 self.push(AirPlan, now, both);
                 self.push(StrategicAir, now, both);
-                if self.production() { self.push(Production, now, both); }
                 self.push(Convoys, now, both);
                 self.push(Lanes, now, both);
                 self.push(Stores, now, both);
@@ -158,7 +173,10 @@ impl Command {
         }
         if before.is_some_and(|a| a.phase == now.phase) { return; }
         if before.is_some_and(|a| a.phase == Phase::Organisation) {
+            self.queue.append(&mut self.aside);
             self.push(Arrivals, now, both);
+            // 20.63, 48.0: future replacements are planned as the convoys arrive.
+            if now.stage == 1 && self.production() { self.push(Production, now, both); }
         }
         match now.phase {
             Phase::Organisation => {
@@ -196,6 +214,22 @@ impl Command {
             for (i, &side) in sides.iter().enumerate() {
                 self.queue.insert(i, Window { phase: Mission::Scramble, side, last_side: i + 1 == sides.len(), started: false, ..done.clone() });
             }
+        }
+        Ok(())
+    }
+
+    /// Puts the open organisation window off (48.0): behind the others of its
+    /// phase, or behind the reorganisation of the land game.
+    fn postpone(&mut self, id: &str) -> Result<()> {
+        let w = self.queue.first().context("No active support window")?;
+        ensure!(w.phase.organises() && w.started, "Only an organisation segment waits");
+        let w = self.queue.remove(0);
+        if id == LAST {
+            self.aside.push(w);
+        } else {
+            let at = self.queue.iter().take_while(|x| x.phase.organises()).count();
+            ensure!(self.queue[..at].iter().any(|x| x.side == w.side), "No other segment is open");
+            self.queue.insert(at, w);
         }
         Ok(())
     }
@@ -240,18 +274,20 @@ impl GameState {
     pub fn record_command(&mut self, side: Side, id: &str, raid: bool) -> Result<()> {
         ensure!(!self.is_over() && !id.is_empty(), "Invalid campaign order");
         let phase = if raid {
-            ensure!(self.command()?.queue.is_empty() && matches!(self.clock.segment, Some(Segment::Movement | Segment::RetreatBeforeAssault))
-                && self.to_act() == Some(side), "Raid outside movement");
+            ensure!(self.command()?.queue.is_empty() && self.clock.phase == Phase::MovementCombat
+                && self.to_act() == Some(side), "Raid outside movement and combat");
             Mission::Raid
         } else {
             let w = self.command()?.queue.first().context("Missing support window")?;
             ensure!(w.started && side == w.side, "Wrong campaign commander");
+            ensure!(id != LAST || self.clock.phase == Phase::Organisation, "The reorganisation is done");
             w.phase
         };
         let index = self.log.len();
         let cmd = self.command_mut()?;
         Arc::make_mut(&mut cmd.actions).push((index, side, phase, id.into()));
         if !raid && id == "end" { cmd.window(false)?; }
+        if !raid && (id == LATER || id == LAST) { cmd.postpone(id)?; }
         Ok(())
     }
 
@@ -267,13 +303,13 @@ impl GameState {
         let mut cmd: Command = serde_json::from_str(raw.get()).context("Invalid campaign state")?;
         ensure!(cmd.version == 1 && cmd.scenario == self.scenario && cmd.group == group(&self.scenario)?
             && !self.modules.abstract_supply && !self.modules.pre_play_convoys, "Campaign rules mismatch");
-        ensure!(cmd.rng != 0 && cmd.queue.len() <= 15, "Invalid campaign state");
+        ensure!(cmd.rng != 0 && cmd.queue.len() <= 15 && cmd.aside.iter().all(|w| w.phase.organises()), "Invalid campaign state");
         let deploying = matches!(self.pending, Some(Pending::SetUp { .. }));
         ensure!(!cmd.crusader_opening || deploying && cmd.group == 3 && cmd.replacements, "Invalid opening replacement window");
         ensure!(!(deploying || self.is_over()) || cmd.queue.is_empty(), "Inactive campaign queue");
         for (i, w) in cmd.queue.iter().enumerate() {
             ensure!((1..=111).contains(&w.turn) && (1..=3).contains(&w.stage)
-                && w.phase != Mission::Raid && (i == 0 || !w.started), "Invalid campaign sequence");
+                && w.phase != Mission::Raid && (i == 0 || !w.started || w.phase.organises()), "Invalid campaign sequence");
         }
         let mut previous = 0;
         for (index, _, _, id) in cmd.actions.iter() {
@@ -321,7 +357,7 @@ impl<'de> Deserialize<'de> for Extension<'de> {
                 let mut ready = None;
                 while let Some((key, value)) = map.next_entry::<String, &'de serde_json::value::RawValue>()? {
                     match key.as_str() {
-                        "version" | "scenario" | "group" | "rng" | "queue" | "actions" | "replacements" | "crusader_opening" => continue,
+                        "version" | "scenario" | "group" | "rng" | "queue" | "actions" | "replacements" | "crusader_opening" | "aside" => continue,
                         "ready" => ready = serde_json::from_str(value.get()).ok(),
                         _ => {}
                     }
@@ -343,10 +379,10 @@ mod tests {
         let mut cmd = Command::new("campaign-game", 7).unwrap();
         let old = Clock { stage: 3, phase: Phase::Patrol, half: Some(Half::B), ..Clock::start(9) };
         cmd.advance(Some(old), Clock::start(10), None);
-        assert_eq!(cmd.queue.len(), 14);
+        assert_eq!(cmd.queue.len(), 12);
         for (i, pair) in cmd.queue.chunks_exact(2).enumerate() {
             use Mission::*;
-            assert_eq!(pair[0].phase, [Maintenance, AirPlan, StrategicAir, Production, Convoys, Lanes, Stores][i]);
+            assert_eq!(pair[0].phase, [Maintenance, AirPlan, StrategicAir, Convoys, Lanes, Stores][i]);
             assert_eq!(pair[0].phase, pair[1].phase);
             assert_eq!((pair[0].side, pair[1].side), (Side::Axis, Side::Cw));
             assert!(!pair[0].last_side && pair[1].last_side);
@@ -356,7 +392,49 @@ mod tests {
         cmd.window(true).unwrap();
         assert!(cmd.window(true).is_err());
         cmd.window(false).unwrap();
-        assert_eq!(cmd.queue.len(), 13);
+        assert_eq!(cmd.queue.len(), 11);
+    }
+
+    /// 20.63: replacements are planned in the arrival phase, once a game-turn.
+    #[test]
+    fn replacements_are_planned_as_the_convoys_arrive() {
+        let phases = |stage: u8| {
+            let mut cmd = Command::new("campaign-game", 7).unwrap();
+            let c = Clock { stage, phase: Phase::Organisation, ..Clock::start(10) };
+            cmd.advance(Some(c), Clock { phase: Phase::Arrival, ..c }, None);
+            cmd.queue.iter().map(|w| w.phase).collect::<Vec<_>>()
+        };
+        use Mission::*;
+        assert_eq!(phases(1), [Arrivals, Arrivals, Production, Production]);
+        assert_eq!(phases(2), [Arrivals, Arrivals]);
+    }
+
+    /// 48.0: the segments of the organisation phase go in any order.
+    #[test]
+    fn organisation_windows_wait_behind_each_other_or_the_reorganisation() {
+        use Mission::*;
+        let mut cmd = Command::new("campaign-game", 7).unwrap();
+        let c = Clock { phase: Phase::Organisation, ..Clock::start(10) };
+        cmd.advance(Some(Clock { phase: Phase::Weather, ..c }), c, None);
+        let first = |cmd: &Command| (cmd.queue[0].phase, cmd.queue[0].side);
+        assert_eq!(first(&cmd), (Replacement, Side::Axis));
+        assert!(cmd.postpone(LATER).is_err(), "it has not begun");
+        cmd.window(true).unwrap();
+        cmd.postpone(LATER).unwrap();
+        assert_eq!(first(&cmd), (Replacement, Side::Cw));
+        assert_eq!((cmd.queue.last().unwrap().phase, cmd.queue.last().unwrap().started), (Replacement, true));
+        cmd.window(true).unwrap();
+        cmd.postpone(LAST).unwrap();
+        while !cmd.queue.is_empty() {
+            if !cmd.queue[0].started { cmd.window(true).unwrap(); }
+            cmd.window(false).unwrap();
+        }
+        cmd.advance(Some(c), Clock { phase: Phase::Arrival, ..c }, None);
+        assert_eq!((first(&cmd), cmd.queue[0].started), ((Replacement, Side::Cw), true));
+        assert_eq!(cmd.queue[1].phase, Arrivals);
+        cmd.window(false).unwrap();
+        cmd.window(true).unwrap();
+        assert!(cmd.postpone(LATER).is_err());
     }
 
     #[test]
@@ -381,7 +459,7 @@ mod tests {
         };
         assert_eq!(planned("operation-crusader", 57, 3), [(55, Side::Axis), (56, Side::Axis), (57, Side::Axis)]);
         assert_eq!(planned("rommels-arrival", 26, 3), [(25, Side::Axis), (26, Side::Axis)]);
-        assert_eq!(planned("the-long-retreat", 102, 1), [(101, Side::Cw), (102, Side::Axis), (102, Side::Cw)]);
+        assert_eq!(planned("the-long-retreat", 102, 1), [(101, Side::Cw)]);
         assert_eq!(planned("the-last-chance", 102, 1), []);
         let saved = Command::new("operation-crusader", 7).unwrap().save(None).unwrap();
         let extension = serde_json::from_str::<Extension>(&saved).unwrap().json();

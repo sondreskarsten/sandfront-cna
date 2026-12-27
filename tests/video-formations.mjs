@@ -120,8 +120,8 @@ test('2:40:45–2:40:54 | I(M) follows its host, a detached legion carries its o
   for(const id of [division,tank])assert.equal(q[id].location.hex,'C4218')
   assert.equal(q[legion].cp_spent,2)
   assert.equal(q[infantry].cp_spent,1)
-  // A split during movement halts whichever party was left behind.
-  assert.match(reject(g,'axis',travel(division),'19.4x'),/stopped/)
+  // The legion is assigned to the division, so its leaving stops neither (19.43).
+  assert.ok(issue(g,'axis',travel(division)).some(e=>e.moved?.pieces.includes(tank)))
   roundTrip(g)
 })
 

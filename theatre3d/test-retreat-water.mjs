@@ -65,7 +65,7 @@ function chosen(snapshot,normal){
 }
 
 function forced(snapshot){
-  const path=orders[44].retreat.path
+  const path=orders[45].retreat.path
   for(const mode of ['wet','dry','engaged','empty','partial','dry vehicle']){
     trial(snapshot,s=>{
       const l=army(s)
@@ -105,8 +105,8 @@ const battle=Game.combinedGame('grazianis-offensive',23n)
 try{
   LandOrders.deploy(battle)
   for(const [i,order] of orders.entries()){
-    if(i===25||i===36)chosen(battle.save(),i===25)
-    if(i===44)forced(battle.save())
+    if(i===26||i===37)chosen(battle.save(),i===26)
+    if(i===45)forced(battle.save())
     const result=JSON.parse(battle.apply(read(battle).to_act,JSON.stringify(order)))
     assert.ok(result.ok,JSON.stringify(result.illegal))
   }
