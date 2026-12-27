@@ -558,3 +558,151 @@ function patrolChecks(t,g){
   assert.equal(JSON.parse(dummy.save()).pieces[fake].location.hex,'C3520')
   roundTrip(dummy)
 }
+
+// These counterfactual orders branch from the mounted C3922 force.
+// No die offsets or combat results are changed.
+function stepUp(t,setup,detached,assault){
+  const g=reopen(t,setup),piece=detached?tank:hq
+  if(detached)issue(g,'axis',{detach:{piece:tank}})
+  const advance=path=>issue(g,'axis',{move:{pieces:[piece],path,assault}})
+  advance(['C3822','C3823'])
+  issue(g,'cw',{'declare-zoc':{exerting:['C3824']}})
+  advance(['C3823'])
+  const v=view(g)
+  assert.equal(v.pieces[piece].location.hex,'C3823')
+  assert.equal(v.pieces[piece].cp_spent,detached?3:2)
+  assert.equal(v.pieces[hq].location.hex,detached?'C3922':'C3823')
+  assert.equal(v.pending.reaction.side,'cw')
+  return g
+}
+
+function firstReaction(g){
+  const before=view(g)
+  assert.deepEqual(sort(before.pending.reaction.eligible),sort(cw))
+  assert.ok(cw.every(id=>!before.pieces[id].contact&&!before.pieces[id].engaged))
+  // Mounting splits off six medium and three heavy trucks.
+  const carriers=()=>g.state.logistics.cw.trucks.filter(x=>x.rider&&cw.includes(x.rider))
+  assert.deepEqual(carriers().map(x=>[x.hex,x.count,x.fuel]),[['C3824',6,36],['C3824',3,18]])
+  const e=issue(g,'cw',{react:{pieces:cw,path:['C3825']}})
+  assert.deepEqual(e.find(x=>x.moved).moved,{pieces:cw,from:'C3824',to:'C3825',cost:1})
+  assert.ok(!e.some(x=>x['contact-broken']))
+  const v=view(g)
+  assert.ok(cw.every(id=>v.pieces[id].cp_spent===1&&v.pieces[id].location.hex==='C3825'))
+  const log=g.state.logistics.cw
+  assert.deepEqual(cw.slice(2).map(id=>log.units[id].fuel),[11,11,11,50])
+  assert.deepEqual(carriers().map(x=>[x.hex,x.fuel]),[['C3825',30],['C3825',15]])
+  roundTrip(g)
+}
+
+test('5:07:21–5:08:52 | immediate and repeat reactions, detached XXI(L) and the six-CPA threshold',t=>{
+  const setup=place(t).save()
+  const full=stepUp(t,setup,false,true)
+  assert.deepEqual(view(full).pending.reaction.pinner,[5,15])
+  firstReaction(full)
+  const fast=stepUp(t,setup,true,true)
+  const r=view(fast).pending.reaction
+  assert.deepEqual(r.pinner,[1,25])
+  // The mounted infantry and 1 RTR still escape. The three guns cannot.
+  assert.deepEqual(sort(r.eligible),sort([cw[0],cw[1],cw[5]]))
+  const before=fast.save()
+  const order={react:{pieces:cw,path:['C3825']}}
+  assert.equal(JSON.parse(fast.apply('cw',JSON.stringify(order))).illegal.case,'8.5x')
+  assert.equal(fast.save(),before)
+  issue(fast,'cw',{react:{pieces:r.eligible,path:['C3825']}})
+  const after=view(fast)
+  for(const id of cw)assert.equal(after.pieces[id].location.hex,r.eligible.includes(id)?'C3825':'C3824')
+
+  const slow=stepUp(t,setup,true,false)
+  assert.equal(view(slow).pending.reaction.pinner,undefined)
+  firstReaction(slow)
+  const follow={move:{pieces:[tank],path:['C3824']}}
+  issue(slow,'axis',follow)
+  issue(slow,'cw',{'declare-zoc':{exerting:['C3825']}})
+  issue(slow,'axis',follow)
+  assert.deepEqual(sort(view(slow).pending.reaction.eligible),sort(cw))
+  const repeat=issue(slow,'cw',{react:{pieces:cw,path:['C3826']}})
+  assert.equal(repeat.find(e=>e.moved).moved.cost,2)
+  assert.deepEqual(repeat.find(e=>e['broke-down'])['broke-down'],
+    {piece:cw[5],weapon:'A9',points:1,reading:33,percent:10})
+  const end=view(slow)
+  assert.ok(cw.every(id=>end.pieces[id].cp_spent===3&&end.pieces[id].location.hex==='C3826'))
+  assert.equal(end.pieces[cw[5]].toe,6)
+  roundTrip(slow)
+})
+
+function exchange(g,points){
+  for(const side of ['axis','cw'])issue(g,side,{'gun-positions':{forward:points&&side==='axis'?[artillery]:[]}})
+  const fires=points?[{piece:artillery,points,target:'blind:C3824:infantry:1'}]:[]
+  issue(g,'axis',{barrage:{fires}})
+  return issue(g,'cw',{barrage:{fires:[]}})
+}
+
+test('5:07:45–5:08:20 | on the same road, retreat before assault includes contact or engagement costs',t=>{
+  const g=attack(t)
+  exchange(g,0)
+  assert.equal(view(g).clock.segment,'retreat-before-assault')
+  const order={'retreat-before-assault':{pieces:cw,path:['C3825']}}
+  // Isolate the two existing states. The ordinary arrival over C3824 has
+  // set neither marker on the non-phasing units.
+  for(const [mode,extra] of [['contact',2],['engaged',4]]){
+    const s=JSON.parse(g.save())
+    for(const id of cw){
+      assert.ok(!s.pieces[id].contact&&!s.pieces[id].engaged)
+      s.pieces[id][mode]=true
+    }
+    const replay=reopen(t,JSON.stringify(s))
+    const e=issue(replay,'cw',order)
+    assert.deepEqual(e.map(x=>x['contact-broken']).filter(Boolean),cw.map(piece=>({piece,cost:extra})))
+    assert.equal(e.find(x=>x.moved).moved.cost,1)
+    const v=view(replay)
+    for(const id of cw){
+      const p=v.pieces[id]
+      assert.deepEqual([p.location.hex,p.cp_spent,p.contact,p.engaged],['C3825',1+extra,false,false])
+    }
+    roundTrip(replay)
+  }
+})
+
+test('5:06:31–5:07:13 and 6:26:56 | holding barrage threshold, forced retreat and another movement segment',t=>{
+  const setup=attack(t).save()
+  for(const points of [0,4,5]){
+    const g=reopen(t,setup)
+    const b=exchange(g,points)
+    if(points){
+      const shot=b.find(x=>x.barrage).barrage
+      assert.deepEqual([shot.points,shot.reading,shot.result],[points===4?2:3,65,'pinned'])
+      assert.ok(b.some(x=>x.campaign?.includes(`${points*4} ammunition for barrage`)))
+    }
+    issue(g,'cw','pass')
+    const none={'assign-forces':{assignments:[]}}
+    issue(g,'axis',none)
+    const end=issue(g,'cw',none)
+    if(points<5){
+      const ordered=end.find(e=>e['retreat-ordered'])['retreat-ordered']
+      assert.deepEqual(ordered,{hexes:3,pieces:sort(force),reason:'must-attack'})
+      issue(g,'axis',{retreat:{path:['C3822','C3922','C4021']}})
+      const v=view(g)
+      assert.ok(force.every(id=>v.pieces[id].location.hex==='C4021'))
+      assert.deepEqual(v.pieces[hq].cohesion,{dp_tally:3,level:-3})
+      assert.equal(v.clock.segment,'reserve-release')
+    }else{
+      // Three actual barrage points cover all three non-gun equivalents.
+      assert.equal(view(g).clock.segment,'reserve-release')
+      issue(g,'axis','end-segment')
+      const v=view(g)
+      assert.equal(v.clock.segment,'movement')
+      assert.equal(v.pending['declare-zoc'].at_start,true)
+      issue(g,'cw',{'declare-zoc':{exerting:['C3824']}})
+      const ready=view(g)
+      assert.ok(force.every(id=>ready.pieces[id].contact&&!ready.pieces[id].engaged))
+      const out=issue(g,'axis',{move:{pieces:[hq],path:['C3822']}})
+      const broke=out.map(e=>e['contact-broken']).filter(Boolean)
+      assert.deepEqual(sort(broke.map(x=>x.piece)),sort(force))
+      assert.ok(broke.every(x=>x.cost===2))
+      assert.equal(out.find(e=>e.moved).moved.cost,1)
+      const p=view(g).pieces[hq]
+      assert.deepEqual([p.location.hex,p.contact,p.cp_spent,p.breakdown_halves],['C3822',false,10,12])
+    }
+    roundTrip(g)
+  }
+})

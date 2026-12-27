@@ -247,3 +247,19 @@ The restriction on destroyed tanks at 5:19:35 has a mobile workshop exception in
 The enlarged inset identifies the 1 CCNN infantry counter with XX and (5). The board image does not resolve a handwritten correction or prove the absence of a dash. The 7 Medium unit has a regimental name but uses the Commonwealth artillery battalion characteristics under code x. The printed symbol remains unresolved.
 
 The two cases in `tests/video-air-pins.mjs` start with the pin applied to 1 KRRC in the first stage of Graziani’s Offensive, seed 9. This is a controlled substitute for the fictional Peterhead battalion. The aircraft checks are separate. Starting on either side of the initiative choice, the pinned battalion retains six TOE and may spend five CP. Its pin ends after its own half. A second comparison uses C4020’s declared zone. The pinned unit can neither enter nor leave that zone. In the unpinned copies the approach costs eight CP and leaving costs six plus two to break contact.
+
+## 5:06:31–5:09:07 · Movement, contact and reactions
+
+Cases 7–9 in `tests/video-ground.mjs` branch from the same mounted forces as case 6. The movement and barrage alternatives change orders only. The tests use the existing seed 9 sequence.
+
+* With the whole stack declaring an assault at C3823, the engine uses five stacking points and 15 CPA. All six British units can leave C3824. They spend one CP on the road to C3825. The guns and 1 RTR spend 32 fuel in total, plus nine on the carriers.
+* A separate XXI(L) assault uses one stacking point and 25 CPA from the CV33 pace. The three guns are pinned. Both mounted infantry units and 1 RTR can still leave. Without the assault declaration, all six can react twice. The second step costs two CP and 1 RTR loses one A9 to breakdown on 33.
+* Three non-gun battalion equivalents defend C3824. Four Italian gun points give 24 raw and two actual barrage points. Five give 30 raw and three actual. Both roll 65 and pin, but only the second covers the obligation under F143 A. With no assault, the weaker barrage results in a three-hex withdrawal to C4021 and three DP. F144 still leaves the voluntary omission question open. The stronger barrage permits a new movement segment and a return to C3822 for two contact CP plus one movement CP.
+
+Case 8 separately sets contact and engagement flags on defensive copies in the retreat-before-assault step. They pay three and five CP respectively on the same one-hex path. In the original branch, no flags were set on the stationary defender. The earlier engine treated that side as having entered a zone this segment, refusing its withdrawal under §10.2x. That discrepancy needs its own check on the corrected engine.
+
+## 6:32:00–6:35:09 · Patrol limits and dummy formations
+
+The first case in `tests/video-patrol.mjs` moves 11 Hussars and 6 Australian Cavalry into controlled positions at C4021 and C4022. A copy together in C4021 cannot send three points. From the separate origins, four against C4020 are refused and three are accepted. A controlled seed-9 window of 4, 6, 4 gives three survivors, a full report on seven battalions and no objective loss. Excluding the already-known IX Libyan reduces the report to six.
+
+The second case uses the deployed Commonwealth formations in the first organisation phase. C3922 and D3714 pay ten stores each. Alexandria is an unlimited source and keeps its local three. Another order in the same hex or a fourth anywhere is refused. A separate copy at nine stores cannot build. The abstract supply module waives the cost under R-178. The combat tests linked in the index distinguish immediate exposure in a close assault from anti-armour fire where surviving real armour still conceals the dummy.

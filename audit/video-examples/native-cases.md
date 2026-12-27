@@ -181,3 +181,59 @@ All except case 27 passed in the baseline Rust run. The revised §30.15 check in
 ## Case 45
 
 [zoc.rs](../../crates/cna-game/src/zoc.rs) · `reach_stops_at_escarpments_and_where_no_unit_could_enter`
+
+## Case 46
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `a_must_attack_retreat_goes_three_hexes_without_doubling_back_10_36`
+
+## Case 47
+
+[movement.rs](../../crates/cna-game/src/movement.rs) · `an_engaged_unit_disengages_for_4_cp_whatever_the_zoc`
+
+## Case 48
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `a_probe_at_minus_four_or_better_holds_a_hex_off`
+
+## Case 49
+
+[prisoners.rs](../../crates/cna-game/src/prisoners.rs) · `a_collapsed_unit_surrenders_its_infantry_as_prisoners_28_11`
+
+## Case 50
+
+[prisoners.rs](../../crates/cna-game/src/prisoners.rs) · `prisoners_march_to_alexandria_and_leave_play_28_15`
+
+## Case 51
+
+[prisoners.rs](../../crates/cna-game/src/prisoners.rs) · `axis_prisoners_reach_the_tripolitania_box_three_phase_hs_after_a2802_r132`
+
+## Case 52
+
+[prisoners.rs](../../crates/cna-game/src/prisoners.rs) · `trucks_carry_prisoners_with_their_guards_28_18`
+
+## Case 53
+
+[patrol.rs](../../crates/cna-game/src/patrol.rs) · `the_hex_and_target_limits_hold_across_the_phases_patrols_16_13`
+
+## Case 54
+
+[patrol.rs](../../crates/cna-game/src/patrol.rs) · `described_units_are_battalions_first_and_never_an_excluded_one_16_53`
+
+## Case 55
+
+[dummy_tanks.rs](../../crates/cna-game/src/dummy_tanks.rs) · `placed_in_phase_c_at_no_cost_16_42_r178`
+
+## Case 56
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `a_close_assault_kills_a_dummy_16_44`
+
+## Case 57
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `anti_armour_fire_at_a_dummy_with_no_real_armour_kills_it_and_frees_nothing_16_45`
+
+## Case 58
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `return_fire_that_destroys_a_formations_real_armour_kills_its_dummy_16_45`
+
+## Case 59
+
+[combat/assault.rs](../../crates/cna-game/src/combat/assault.rs) · `return_fire_that_leaves_real_armour_spares_the_dummy_16_45`
