@@ -36,6 +36,15 @@ export function needs(site){
   return [site.water&&site.water+' dry',site.stores&&site.stores+' short of stores'].filter(Boolean).join(' · ')
 }
 
+// Only narrow the published choices. A shipment is not itself an issue to
+// a unit. Never infer an amount required, an unseen unit or a missing route.
+export function reliefOrders(rows,sites,kind){
+  if(kind!=='water'&&kind!=='stores')return rows
+  const count=row=>sites.get(row.trip.to)?.[kind]||0
+  return rows.filter(r=>r.trip?.kind===kind&&count(r)>0)
+    .sort((a,b)=>count(b)-count(a))
+}
+
 function inventory(site){
   const s=site.stock
   if(!s)return ''

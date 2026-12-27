@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {Game,LandOrders} from '../land-runtime.mjs'
-import {delivery,supplySites,describeSite,optionLabel} from './supply-orders.js'
+import {delivery,supplySites,describeSite,optionLabel,reliefOrders} from './supply-orders.js'
 
 const replay=JSON.parse(readFileSync(new URL('./test-supply-trace.json',import.meta.url)))
 const game=Game.combinedGame('the-last-chance',1433256349n)
@@ -64,6 +64,21 @@ try{
   assert.equal(sites.get('D2831').stock.water,188)
   assert.equal(sites.get('D3031').water,1)
   assert.ok(sites.get('C4120').water>0)
+  for(const [h,kind,n] of [['D2831','water',19],['D2831','stores',0],['D3329','stores',22]]){
+    const choices=bySite.get(h),ids=choices.map(c=>c.id)
+    const relief=reliefOrders(choices,sites,kind)
+    const affected=r=>needs.filter(n=>n.hex===r.trip.to&&n[kind]).length
+    const actual=relief.map(affected)
+    const expected=choices.filter(r=>r.trip.kind===kind&&affected(r)>0)
+    assert.equal(actual.length,n)
+    assert.deepEqual(actual,[...actual].sort((a,b)=>b-a))
+    assert.deepEqual(relief.map(c=>c.id).sort(),expected.map(c=>c.id).sort())
+    assert.deepEqual(choices.map(c=>c.id),ids)
+    assert.ok(!relief.some(r=>r.trip.to==='C4120'))
+    console.log(h,kind,'deliveries to affected stacks',actual.length,'maximum units',actual[0]??0)
+  }
+  assert.deepEqual(reliefOrders(bySite.get('D3031'),sites,'water').map(x=>x.id).sort(),deliveries.map(x=>x.id).sort())
+  assert.deepEqual(reliefOrders([{id:'unrecognised'}],sites,'water'),[])
   assert.match(describeSite(sites.get('C4120'),'convoy'),/No truck delivery to C4120/)
   assert.equal(delivery({...row,hex:'D2832'},valid),null,'Conflicting destination must not imply a route')
   assert.equal(delivery({...row,title:'caption unavailable'},valid),null)

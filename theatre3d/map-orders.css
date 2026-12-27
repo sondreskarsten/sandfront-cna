@@ -110,3 +110,10 @@
 .sf3-orders-marks.focused > polygon.related{stroke-width:2.2}
 #app .sf3-orders .supply-orders b{font-size:14px;margin-top:6px}
 #app .sf3-orders .supply-orders [data-hint]{margin:6px 0}
+#app .sf3-orders [data-relief]:not([hidden]){display:flex;gap:4px;margin:6px 0}
+#app .sf3-orders [data-relief] button{flex:1 1 auto;padding:4px;font-size:13px;min-width:44px;overflow-wrap:normal}
+#app .sf3-orders [data-relief] button[aria-pressed=true]{color:#fff0bf;border-color:#ffd27c;background:#624922}
+#app .sf3-orders [data-relief] button[data-kind=water]::before,
+#app .sf3-orders [data-relief] button[data-kind=stores]::before{display:inline-block;content:'';width:10px;height:10px;margin-right:6px}
+#app .sf3-orders [data-relief] button[data-kind=water]::before{background:#79dfff;border-radius:0 55% 55% 55%;transform:rotate(45deg)}
+#app .sf3-orders [data-relief] button[data-kind=stores]::before{background:linear-gradient(45deg,#d99651 42%,#74461e 42% 56%,#d99651 56%);outline:1px solid #f2c389}
