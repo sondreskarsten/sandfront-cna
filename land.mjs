@@ -4,7 +4,7 @@ import {Game,brief,apply,LandOrders} from './land-runtime.mjs'
 import {planLand} from './server.mjs'
 const [op,file,...args]=process.argv.slice(2)
 const output=x=>console.log(JSON.stringify(x))
-const help='node land.mjs list | new FILE [scenario] [seed] [--land] [--manual] | brief FILE | report FILE [ground|supplies|transport|air|works] [search] [--page=N] | options FILE [search] [--page=N] | play FILE JSON | run FILE [steps] [--axis=model] [--cw=model] [--staff] | deploy FILE | preview FILE JSON | reach FILE PIECES_JSON [purpose] | inspect FILE | search WORDS | rule ID'
+const help='node land.mjs list | sequence [land|land-air|land-logistics|combined] | new FILE [scenario] [seed] [--land] [--manual] | brief FILE | report FILE [ground|supplies|transport|air|works] [search] [--page=N] | options FILE [search] [--page=N] | play FILE JSON | run FILE [steps] [--axis=model] [--cw=model] [--staff] | deploy FILE | preview FILE JSON | reach FILE PIECES_JSON [purpose] | inspect FILE | search WORDS | rule ID'
 async function save(game,exclusive=false){
   if(exclusive)return writeFile(file,game.save(),{flag:'wx'})
   const path=file+'.'+process.pid+'.tmp'
@@ -12,6 +12,13 @@ async function save(game,exclusive=false){
   try{await rename(path,file)}catch(e){await unlink(path);throw e}
 }
 async function main(){
+  if(op==='sequence'){
+    const mode=file??'combined'
+    if(!['combined','land','land-air','land-logistics'].includes(mode)||args.length)throw Error(help)
+    const logistics=mode==='combined'||mode==='land-logistics'
+    const air=mode==='combined'||mode==='land-air'
+    return output({mode,playable:air===logistics,steps:JSON.parse(Game.turnSequence(logistics,air))})
+  }
   if(op==='list')return output({rules:Game.rulesCommit(),scenarios:JSON.parse(Game.scenarios())})
   if(!file)throw Error(help)
   if(['rule','search'].includes(op)){
