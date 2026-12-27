@@ -300,14 +300,17 @@ def inspect(browser, saves):
     test('terrain-3d').click()
     expect(camp).to_be_hidden()
     jump(test('march-panel'))
-    expect(test('march-panel')).to_contain_text('3 guards needed · 3 here')
+    expect(test('escort-march')).to_contain_text('12 marching · 3 guards')
+    expect(test('escort-camp')).to_contain_text('0 remaining · 0 guards')
     snap('guard-detail')
     count = page.get_by_label('Points to march from C4021')
     before = saved()
     count.fill('11')
+    expect(test('escort-camp')).to_contain_text('1 remaining · 0 guards')
     expect(test('march-panel')).to_contain_text('1 left unguarded at C4021')
     snap('guard-split')
     count.fill('10')
+    expect(test('escort-camp')).to_contain_text('2 remaining · 1 guard')
     expect(test('march-panel')).to_contain_text('2 stay under guard')
     assert saved() == before
 

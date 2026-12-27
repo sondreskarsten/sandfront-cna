@@ -58,7 +58,7 @@ jobs:
           mkdir -p proof
           failed=0
           node --test theatre3d/test-scorpion.mjs || failed=1
-          for test in initiative map-orders field-guide mounted scorpion unit-icons unit-controls; do
+          for test in initiative map-orders field-guide escort mounted scorpion unit-icons unit-controls; do
             mkdir -p "proof/$test"
             python -X utf8 -u "theatre3d/test-$test.py" "proof/$test" || failed=1
           done
