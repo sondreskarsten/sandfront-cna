@@ -1,4 +1,26 @@
 # Status | review evidence | bindings
+sampled|rules-parity-water 24 yield and second-die cases at B3406 and C4020|draw_water
+partial|rules-parity-water R helper repeats same-stage draw at B3406 while native omits order|draw_from_well
+partial|rules-parity-water B3406 automatic native draw compared with explicit R draw|spend_water
+sampled|rules-parity-water C4020 denial, failed and successful recovery, restored yield|treat_water treat_well
+sampled|rules-parity-water full and half costs, shortage permission and replenishment|stores_use stores_need short_of_stores set_half_rations spend_stores
+sampled|rules-parity-water six hunger turns and two independent 24 or 25 TOE losses|starvation round_half_up
+sampled|rules-parity-water Italian battalion threshold and restoration at three cohesion levels|pasta_cohesion check_pasta
+sampled|rules-parity-water ration, cooking and dry foot restrictions|supply_limits shortage
+sampled|rules-parity-water 100 water and fuel at GT1 Axis and GT46-47 CW plus heat|evaporate
+sampled|rules-parity-water two foot units in heat and three dry stages|water_use thirst_losses
+sampled|rules-parity-water 16 stores C4020 to C4021, one convoy water and fuel charge|load_supplies charge_vehicle_water burn_fuel
+sampled|rules-parity-water C4807 and C0919 unlimited water and oasis upkeep|water_source water_flows
+sampled|rules-parity-water one field and one railway interruption and restoration|cut_pipeline pipeline_connected rail_water
+partial|rules-parity-water field and railway pipeline operative immediately in WASM and after work in R|start_project work_projects
+sampled|rules-parity-calendar GT1 and GT32 ratings, GT32 two combat mixes|initiative_rating initiative
+sampled|rules-parity-calendar GT1 Axis grants and five ungranted GT32 outcomes|scenario_initiative apply_scenario_initiative start_initiative
+sampled|rules-parity-calendar GT32 both first-player declarations|choose_player_a
+sampled|rules-parity-calendar GT1 rain 63 location 6 and normal 21|weather_roll start_weather
+sampled|rules-parity-calendar nine Commonwealth four-turn draws and planning bands|replacement_lead production_turn infantry_and_trucks roll_production
+sampled|rules-parity-calendar aggregate scheduled points across three stages|split_by_stage
+sampled|rules-parity-calendar Crusader I availability and monthly cap|replacement_limits
+partial|rules-parity-calendar GT108 R planner accepts 25-pounder due GT112 beyond native offer window|plan_replacements
 unsupported|audit/limits.csv 40.18|ace_rating
 partial|audit/limits.csv 59.34 automatic allocation|assign_setup_pilots
 partial|audit/limits.csv 45.23 automatic pairing|air_battle match_up

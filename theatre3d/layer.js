@@ -209,6 +209,7 @@ function attach(svg){
   }
   function show(active){
     if(!active)dock.show(null)
+    orders.quote()
     study.title=dock.unit?'Inspect '+dock.unit.name:'Inspect top formation'
     probe.hidden=!active||Number(svg.dataset.scale)<3.45
     detail.schedule()
@@ -254,8 +255,13 @@ function attach(svg){
   canvas.addEventListener('webglcontextrestored',()=>{unavailable=false;toggle.disabled=false;schedule()})
   // Hiding a badge under its model changes that badge's class and nothing
   // the next frame would draw differently.
-  const own=r=>r.type==='attributes'&&r.attributeName==='class'&&!!r.target.querySelector?.(':scope > circle[r="5.1"]')
-  const ob=new MutationObserver(records=>{if(!records.every(own))schedule()})
+  // The route line and price anchor live in SVG. Crossing a hex
+  // should not rebuild a WebGL scene with identical units and terrain.
+  const own=r=>r.target.closest?.('.reach-labels')||r.type==='attributes'&&r.attributeName==='class'&&!!r.target.querySelector?.(':scope > circle[r="5.1"]')
+  const ob=new MutationObserver(records=>{
+    if(!records.every(own))schedule()
+    else orders.quote()
+  })
   ob.observe(svg,{attributes:true,attributeFilter:['viewBox','data-scale','class']})
   ob.observe(svg.querySelector('.overlays'),{childList:true,subtree:true,characterData:true,attributes:true})
   const size=new ResizeObserver(schedule);size.observe(svg)

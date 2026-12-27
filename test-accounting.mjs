@@ -40,7 +40,25 @@ function checkPartial(g,id,key,target,rounds){
   const save=g.save()
   assert.ok(JSON.parse(g.apply('axis',JSON.stringify(make(2)))).illegal)
   assert.ok(g.save()===save,'Refusing overcommitment must leave both ledgers intact.')
-  const proposal=LandOrders.candidates(g).find(x=>{
+  const choices=LandOrders.candidates(g)
+  if(barrage){
+    const options=sealed(g,key).firers.find(f=>f.piece===id)
+    const contacts=options.targets.filter(t=>t.startsWith('blind:'))
+    assert.ok(choices.length<=12)
+    assert.equal(new Set(choices.map(x=>x.id)).size,choices.length)
+    const offered=choices.flatMap(x=>x.order.barrage?.fires??[]).filter(f=>f.piece===id)
+    // In this position every distinct contact class fits, even when
+    // Commonwealth armour arrives ahead of the guns in the target list.
+    const group=t=>t.split(':').slice(0,3).join(':')
+    assert.deepEqual(new Set(offered.filter(f=>f.target.startsWith('blind:')).map(f=>group(f.target))),
+      new Set(contacts.map(group)))
+    for(const shot of offered){
+      assert.ok(options.targets.includes(shot.target))
+      assert.equal(shot.points,1)
+    }
+    assert.ok(choices.every(x=>!x.description.includes('blind:')))
+  }
+  const proposal=choices.find(x=>{
     const row=barrage?x.order.barrage?.fires.find(f=>f.piece===id):
       x.order[key]?.assignments.find(f=>f.piece===id)?.close_assault?.[0]
     return row?.target===target&&row.points===1

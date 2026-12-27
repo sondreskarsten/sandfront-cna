@@ -1,0 +1,190 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {Game,LandOrders} from '../land-runtime.mjs'
+import {campaign,issue,movement,reopen,roundTrip,view} from './video-tools.mjs'
+
+const read=f=>JSON.parse(readFileSync(new URL('../vendor/cna/data/'+f+'.json',import.meta.url)))
+const {formations}=read('oa/it')
+const ccnn=formations.find(f=>f.id==='1st-ccnn-23rd-march-div')
+const division='unit:it:1st-ccnn-div-hq'
+const legion='unit:it:219th-legion-hq'
+const tank='unit:it:im-tank-bn'
+const detach=piece=>({detach:{piece}})
+const attach=(piece,to)=>({attach:{piece,to}})
+function opening(t){
+  const g=Game.newGame('campaign-game',5n)
+  t.after(()=>g.free())
+  LandOrders.deploy(g)
+  issue(g,'axis',{'declare-initiative':{player_a:'axis'}})
+  assert.equal(view(g).clock.phase,'organisation')
+  return g
+}
+
+test('2:37:17–2:40:38 | first CCNN, its two legions and the I(M) tank cross-reference',t=>{
+  const g=campaign(t)
+  const {pieces}=view(g)
+  assert.equal(ccnn.basic_morale,0)
+  assert.equal(ccnn.units.length,13)
+  for(const unit of ccnn.units){
+    const p=pieces[unit.id]
+    assert.equal(unit.arrives,'deployed')
+    assert.equal(p.location.hex,'C4218')
+    assert.equal(p.id_code,unit.id_code)
+    assert.equal(p.abbreviation,unit.abbreviation)
+    assert.equal(p.parent??null,unit.parent)
+    assert.equal(p.attached_to??null,unit.parent)
+    if(unit.toe.length)assert.deepEqual(p.weapons,unit.toe)
+  }
+  const children=id=>ccnn.units.filter(u=>u.parent===id)
+  assert.deepEqual(children(legion).map(u=>u.abbreviation),['129','133','146'])
+  assert.deepEqual(children('unit:it:233rd-legion-hq').map(u=>u.abbreviation),['114','116','118'])
+  const all=[...ccnn.units.map(u=>u.id),tank].map(id=>pieces[id])
+  assert.equal(all.reduce((n,p)=>n+p.toe,0),55)
+  assert.equal(pieces['unit:it:129th-infantry-bn'].toe,5)
+  const home=formations.filter(f=>f.units.some(u=>u.id===tank))
+  assert.deepEqual(home.map(f=>f.id),['the-libyan-tank-command-babini-gruppo-corazzato'])
+  assert.equal(ccnn.attached.length,1)
+  assert.equal(ccnn.attached[0].unit,tank)
+  assert.equal(ccnn.attached[0].to,division)
+  const p=pieces[tank]
+  assert.equal(p.parent,'unit:it:aresca-1st-regt-hq')
+  assert.equal(pieces[p.parent].parent,'unit:it:libyan-tank-command-hq')
+  assert.equal(p.attached_to,division)
+  assert.equal(p.location.hex,'C4218')
+  assert.deepEqual(p.weapons,[{weapon:'M11/39',points:7}])
+  roundTrip(g)
+})
+
+test('2:41:20–2:41:52 | detach 219th Legion without changing its assignment or its three battalions',t=>{
+  const g=opening(t)
+  const [event]=issue(g,'axis',detach(legion))
+  assert.deepEqual(event,{detached:{piece:legion,from:division}})
+  const {pieces:p}=view(g)
+  assert.equal(p[legion].parent,division)
+  assert.ok(!p[legion].attached_to)
+  assert.equal(p[legion].cp_spent,1)
+  assert.equal(p[division].cp_spent,1)
+  const children=Object.values(p).filter(x=>x.attached_to===legion)
+  assert.deepEqual(children.map(x=>x.abbreviation).sort(),['129','133','146'])
+  assert.ok(children.every(x=>x.parent===legion&&x.location.hex==='C4218'))
+  assert.equal(p[tank].attached_to,division)
+  roundTrip(g)
+  assert.deepEqual(issue(g,'axis',attach(legion,division))[0],{attached:{piece:legion,to:division}})
+  const after=view(g).pieces
+  assert.equal(after[legion].attached_to,division)
+  assert.equal(after[legion].cp_spent,2)
+  assert.equal(after[division].cp_spent,2)
+  roundTrip(g)
+})
+
+test('2:43:47–2:44:18 | 4 RHA and 1 RTR have distinct immediate assignments within 7th Armoured',t=>{
+  const p=view(opening(t)).pieces
+  for(const [id,h,hq,weapon,points] of [
+    ['unit:cw:4-rha','C3922','unit:cw:7-spt-hq','18/25-pounders',6],
+    ['unit:cw:1-rtr','C3520','unit:cw:7th-armored-bde-hq','A9',7]
+  ]){
+    assert.equal(p[id].location.hex,h)
+    assert.equal(p[id].parent,hq)
+    assert.equal(p[p[hq].parent].abbreviation,'7')
+    assert.deepEqual(p[id].weapons,[{weapon,points}])
+  }
+})
+
+test('2:45:31–2:47:45 | first CCNN slots and the shared extra infantry or tank limit',t=>{
+  const type=ccnn.units.find(u=>u.id===division).organisation
+  const formation=read('tables/formation-organisation').rows.find(r=>r.nation==='it'&&r.parent===type)
+  assert.equal(formation.sp,5)
+  const direct=ccnn.units.filter(u=>u.parent===division)
+  const matches=slot=>direct.filter(u=>u.fills.some(x=>(slot.any_of??[slot.unit]).includes(x)))
+  assert.deepEqual(formation.components.map(r=>[r.count,matches(r).length]),[[2,2],[1,0],[1,1],[1,1],[1,1],[1,1]])
+  assert.deepEqual(formation.components[1].any_of,['anti-tank-battalion','anti-tank-company'])
+  const limits=read('tables/max-attachments').rows.find(r=>r.nation==='it'&&r.parent==='infantry-division')
+  assert.equal(limits.max_units,2)
+  assert.equal(limits.restriction_mode,'combined')
+  assert.deepEqual(limits.restrictions,{infantry:1,tank:1})
+  // 129th is already assigned through the legion. It is not an outside addition.
+  const start=opening(t),local='unit:it:129th-infantry-bn'
+  const saved=JSON.parse(start.save())
+  issue(start,'axis',detach(local))
+  issue(start,'axis',attach(local,division))
+  assert.equal(view(start).pieces[local].parent,legion)
+
+  // Control position. Co-locate an outside battalion to isolate the §19.5 limit.
+  const bn='unit:it:viii-libyan-bn'
+  saved.pieces[bn].location={hex:'C4218'}
+  delete saved.pieces[bn].attached_to
+  const g=reopen(t,JSON.stringify(saved))
+  const before=g.save()
+  const result=JSON.parse(g.apply('axis',JSON.stringify(attach(bn,division))))
+  assert.equal(result.illegal?.case,'19.5',JSON.stringify(result))
+  assert.ok(g.save()===before)
+  issue(g,'axis',detach(tank))
+  issue(g,'axis',attach(bn,division))
+  const p=view(g).pieces
+  assert.equal(p[bn].parent,'unit:it:1st-libyan-regt-hq')
+  assert.equal(p[bn].attached_to,division)
+  assert.equal(p[tank].parent,'unit:it:aresca-1st-regt-hq')
+  assert.ok(!p[tank].attached_to)
+  roundTrip(g)
+})
+
+test('2:52:41–2:53:03 | 129th Infantry maps from OA code x to the Italian full-strength row',()=>{
+  const unit=ccnn.units.find(u=>u.abbreviation==='129')
+  assert.equal(unit.id_code,'x')
+  const row=read('tables/unit-characteristics').rows.find(x=>x.nation==='it'&&x.id_code===unit.id_code)
+  assert.deepEqual([row.unit_type,row.equivalent,row.cpa,row.max_toe],['Infantry Bn-Eq','battalion',10,5])
+  assert.deepEqual([row.close_assault_offence,row.close_assault_defence],[1,1])
+  assert.deepEqual([row.barrage,row.anti_air,row.anti_armour,row.armour_protection],[null,null,null,null])
+})
+
+// Start an ordinary first movement segment. Place detached test infantry
+// beside the specified terrain, then use real movement and end orders.
+function testStack(t,opening,side,ids,from,to,cost,ceiling,terrain){
+  const s=structuredClone(opening)
+  // Keep the starting stack legal. Only the last two battalions must walk in.
+  for(const [i,id] of ids.entries()){
+    const p=s.pieces[id]
+    assert.equal(p.side,side)
+    assert.equal(p.equivalent,'battalion')
+    p.location={hex:i<ids.length-2?to:from}
+    delete p.attached_to
+  }
+  const g=reopen(t,JSON.stringify(s))
+  const move=id=>{
+    const order={move:{pieces:[id],path:[to]}}
+    const events=issue(g,side,order)
+    assert.deepEqual(events.find(e=>e.moved).moved,{from,to,cost,pieces:[id]})
+  }
+  move(ids.at(-2))
+  const atLimit=reopen(t,g.save())
+  issue(atLimit,side,'end-segment')
+  roundTrip(atLimit)
+  move(ids.at(-1))
+  const full=g.save()
+  for(const close of ['end-segment','pass']){
+    const result=JSON.parse(g.apply(side,JSON.stringify(close)))
+    assert.equal(result.illegal?.case,'9.14',JSON.stringify(result))
+    assert.equal(result.illegal.reason,to+' holds '+(ceiling+1)+' SP, over the '+terrain+' ceiling of '+ceiling)
+    assert.ok(g.save()===full)
+  }
+}
+
+test('2:55:48–2:56:32 | six detached British battalions on clear ground, three in mountains',t=>{
+  const cw=movement('cw')
+  const ids=['1-krrc','2-rflbde','1-rfslr','2-qns','2-leicst','2-cmrn','1-a-s'].map(x=>'unit:cw:'+x)
+  testStack(t,cw,'cw',ids,'C2021','C2020',2,6,'clear')
+  testStack(t,cw,'cw',ids.slice(0,4),'A0624','A0623',4,3,'mountain')
+})
+
+test('2:56:32–2:56:56 | Italian 1 CCNN plus one extra detached infantry battalion fits on clear ground',t=>{
+  const axis=movement('axis')
+  const hex=Object.values(axis.pieces).filter(p=>p.location?.hex==='C4218')
+  assert.equal(hex.filter(p=>p.id.startsWith('supply:axis:dummy-')).length,3)
+  const at=hex.filter(p=>p.id.startsWith('unit:'))
+  assert.deepEqual(at.map(p=>p.id).sort(),[...ccnn.units.map(x=>x.id),tank].sort())
+  assert.equal(at.filter(p=>p.kind==='hq').length,3)
+  assert.equal(at.filter(p=>!p.attached_to).length,1)
+  assert.equal(axis.pieces['unit:it:201st-artillery-regt'].toe,9)
+  testStack(t,axis,'axis',['unit:it:viii-libyan-bn','unit:it:ix-libyan-bn'],'C4219','C4218',1,6,'clear')
+})

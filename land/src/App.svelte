@@ -7,7 +7,7 @@
   import { curtainAfter } from "./curtain";
   import EndDialog from "./EndDialog.svelte";
   import { type Engine, LocalEngine, initEngine } from "./engine";
-  import { formatEvent } from "./format";
+  import { formatEvents } from "./format";
   import GamePanel from "./GamePanel.svelte";
   import { withEvents, withIllegal, type LogEntry } from "./log";
   import LogPanel from "./LogPanel.svelte";
@@ -69,8 +69,8 @@
         const {player,order}=sample.orders[j]
         const result=JSON.parse(e.game.apply(player,JSON.stringify(order)))
         if(!result.ok)throw Error('Walkthrough order '+(j+1)+' was refused.')
-        if(j>=end-5)for(const ev of result.ok){
-          events.push({kind:'event',text:formatEvent(ev,(id:string)=>id.split(':').at(-1)!.replaceAll('-',' '))})
+        if(j>=end-5)for(const text of formatEvents(result.ok,id=>id.split(':').at(-1)!.replaceAll('-',' '))){
+          events.push({kind:'event',text})
         }
       }
       chapter=i
@@ -510,6 +510,10 @@
     flying = null;
     const before = view;
     const next = await e.view();
+    if (before.pending && "declare-zoc" in before.pending && !before.pending["declare-zoc"].at_start &&
+        next.to_act !== before.to_act && !next.pending && !next.support && next.clock.segment === "movement") {
+      message = "Control declared. Select the stopped stack to continue or change its route.";
+    }
     if(before.support||next.support){
       ticked=[];hex=null
       if(ordersPanel)ordersPanel.scrollTop=0
@@ -526,7 +530,7 @@
       log = withEvents(
         log,
         clockLine(before),
-        r.ok.map((e) => formatEvent(e, name)),
+        formatEvents(r.ok, name),
       );
       curtain = curtainAfter(before.to_act, view.to_act);
     }
@@ -582,17 +586,39 @@
   let pickTarget: ((hex: HexId) => boolean) | undefined;
   let pinned: HexId | null = $state(null);
   let locating = false;
+  // Index only the current commander's own on-map shortages. A zero load
+  // alone does not imply a shortage. Reuse this projection across clicks.
+  const supplyReport = $derived.by(() => {
+    const v = view;
+    if (!window.sandfrontOrders || v?.support?.key !== "logistics" || !v.field || !v.to_act || curtain) return;
+    const needs = Object.entries(v.field.units).flatMap(([id, status]) => {
+      const p = v.pieces[id];
+      if (!p || p.side !== v.to_act || typeof p.location !== "object" || !("hex" in p.location)) return [];
+      const water = (status.dry ?? 0) > 0, stores = (status.short ?? 0) > 0;
+      return water || stores ? [{ hex: p.location.hex, name: label(p).short, water, stores }] : [];
+    });
+    return { sites: v.field.markers.filter(m => m.dump || m.truck), needs };
+  });
   $effect(() => {
     const publish = window.sandfrontOrders;
     if (!publish) return;
     const e = engine, v = view, actor = v?.to_act;
     if (!(e instanceof LocalEngine) || !v || !actor || v.over || curtain || deploying ||
         busy || (automatic && !paused) || chapter >= 0 || custom.length || stopping || flying || march || tow) return;
+    // A forced retreat can offer a real alternative to moving. Only report
+    // damage that the engine explicitly says this side would have to absorb.
+    const retreat = v.pending && "forced-retreat" in v.pending ? v.pending["forced-retreat"] : null;
+    const due = retreat && passPreview && "ok" in passPreview
+      ? passPreview.ok.find(event => typeof event === "object" && "losses-due" in event)
+      : null;
+    const stand = due && typeof due === "object" && "losses-due" in due && due["losses-due"].side === actor
+      ? due["losses-due"].points : undefined;
     const move = purpose && from && onMap && ticked.length ? {
       purpose, from, pieces: ticked.map(id => label(v.pieces[id]).short),
       assault: purpose === "move" && assault, stops: railStops.length,
       fuel: v.combined ? "stack and local stocks" : fuelFrom
         ? sourceLabel(v, fuelFrom, id => label(v.pieces[id]).short) : "nearest supply in range",
+      retreat: retreat ? { distance: retreat.hexes, stand } : undefined,
       targets: reaches, refusal: reach.illegal?.reason,
     } : null;
     if (!move && !v.support) return;
@@ -601,7 +627,7 @@
     const campaign = (id: string) => v.support?.commands.some(c => c.id === id);
     const route = (id: string) => move?.targets.find(r => r.hex === id);
     pickTarget = publish({
-      side: sideName(actor), hex, support: v.support, move,
+      side: sideName(actor), hex, support: v.support, move, supply: supplyReport,
       locate(h) {
         if (!current()) return;
         locating = true;
@@ -892,7 +918,7 @@
           const p = before.pieces[id] ?? next.pieces[id];
           return p ? label(p).long : unknownName(id);
         };
-        log = withEvents(log, clockLine(before), fresh.map((ev) => formatEvent(ev, name)));
+        log = withEvents(log, clockLine(before), formatEvents(fresh, name));
       }
       view = next;
       turnText = e.turnText;

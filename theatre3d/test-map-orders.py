@@ -73,10 +73,42 @@ def exercise(browser, width, height, support):
         expect(draft).to_contain_text('strategic missions')
     else:
         expect(draft).to_contain_text('C4020')
+        # Sample the real town labels in CSS pixels. The old lateral
+        # fallback put Fort Capuzzo across Sollum's white polygon.
+        page.locator('canvas.sf3-tags').evaluate("""canvas=>{
+          const c=canvas.getContext('2d'),clear=c.clearRect,text=c.fillText
+          c.clearRect=function(...args){
+            window.townLabels=[]
+            return clear.apply(c,args)
+          }
+          c.fillText=function(name,x,y,...args){
+            if(window.townLabels&&['Fort Capuzzo','Sollum'].includes(name)){
+              const p=c.getTransform().transformPoint({x,y}),b=canvas.getBoundingClientRect()
+              window.townLabels.push({name,x:b.left+p.x*b.width/canvas.width,
+                y:b.top+p.y*b.height/canvas.height,a:c.measureText(name).width/2})
+            }
+            return text.call(c,name,x,y,...args)
+          }
+        }""")
         hit(target)
         expect(draft).to_contain_text('Sollum')
         expect(draft).to_contain_text('1 fuel')
+        summary = draft.locator('[role=status] b')
+        expect(summary).to_be_visible()
+        expect(summary).to_contain_text('Fort Capuzzo → Sollum')
+        # Halfaya may exert control across the approach to Sollum. The
+        # other one-CP option has the same price but no listed warning.
+        expect(test('sf3-compare')).to_have_text('No listed warning · C3920 · 1 CP')
+        expect(draft).to_contain_text('may stop you early')
         expect(test('hover-path')).to_have_count(1)
+        page.wait_for_function("window.townLabels?.some(t=>t.name==='Sollum')")
+        expect(page.locator('.sf3-orders-marks .destination')).to_have_attribute('data-site','C4021')
+        collision = page.locator('.sf3-orders-marks .chosen').evaluate("""el=>{
+          const b=el.getBoundingClientRect()
+          return window.townLabels.find(t=>t.name!=='Sollum'&&t.x+t.a>b.left&&
+            t.x-t.a<b.right&&t.y+6>b.top&&t.y-6<b.bottom)
+        }""")
+        assert not collision, collision
     expect(test('sf3-confirm')).to_be_enabled(timeout=20000)
     expect(page.locator(f'.sf3-orders-marks .chosen[data-site="{target}"]')).to_have_count(1)
     assert before == saved()
@@ -90,6 +122,8 @@ def exercise(browser, width, height, support):
     assert before == saved()
     press('plan')
     if not support:
+        test('sf3-choice').select_option('C3921')
+        expect(test('sf3-compare')).to_be_hidden()
         test('sf3-choice').select_option(target)
     expect(test('sf3-confirm')).to_be_enabled(timeout=20000)
     assert before == saved()
@@ -101,12 +135,72 @@ def exercise(browser, width, height, support):
     if support:
         expect(test('log')).to_contain_text('A36')
     else:
-        assert 'declare-zoc' in after['pending']  # Halfaya's zone reaches Sollum, so its owner is asked (10.16)
+        # First order stops before entry. Commonwealth declines control.
+        # Moving again requires another explicit order by the Axis.
+        assert after['pending']['declare-zoc']['hexes'] == ['C3922']
         expect(test('log')).to_contain_text('ZOC of C3922 to be declared')
+        pending = test('pending')
+        expect(pending).to_contain_text('stopped before entering')
         expect(plan).to_be_hidden()
-    snap('assigned' if support else 'zone')
+        check = pending.locator('input[data-hex="C3922"]')
+        expect(check).to_be_checked()
+        snap('zone')
+        check.uncheck()
+        pending.locator('[data-order="declare-zoc"]').click()
+        expect(pending).to_be_hidden()
+        expect(page.get_by_text('Select the stopped stack', exact=False)).to_be_visible()
+        page.evaluate('window.scrollTo(0,0)')
+        hit('C4020')
+        expect(plan).to_be_visible()
+        press('plan')
+        test('sf3-choice').select_option(target)
+        expect(test('sf3-compare')).to_be_hidden()
+        expect(test('sf3-confirm')).to_be_enabled(timeout=20000)
+        press('confirm')
+        expect(test('pending')).to_have_attribute('data-kind','reaction', timeout=30000)
+        after=json.loads(saved())
+        assert 'reaction' in after['pending']
+        expect(test('log')).to_contain_text('fuel')
+        expect(plan).to_be_hidden()
+    snap('assigned' if support else 'reaction')
     page.close()
-    print('PASS',width,'support assignment' if support else 'move, fuel and zone question',flush=True)
+    print('PASS',width,'support assignment' if support else 'move, zone question, fuel and reaction',flush=True)
+
+
+def support_sites(browser):
+    """Real multi-site offers keep the unselected markers while changing focus."""
+    page = browser.new_page(offline=True, viewport=dict(width=1280, height=720))
+    page.set_default_timeout(60000)
+    page.on('pageerror',lambda error: errors.append(str(error)))
+    page.goto((ROOT/'Sandfront-3D.html').as_uri())
+    test = page.get_by_test_id
+    for save, choice, site, quoted in [
+        ('service-assigned', 'sector.D3714', 'D3714', 'enemy units'),
+        # The corrected coastal network allows the ship to use coast hexes.
+        ('service-cargo', 'sail-A-C4321', 'C4321', '110 CP · continue next stage'),
+    ]:
+        page.get_by_label('Load a save').set_input_files(ROOT/'theatre3d'/(save+'.json'))
+        # The previous board stays mounted while the selected file loads.
+        page.locator(f'[data-campaign="{choice}"]').first.wait_for(state='attached')
+        page.locator('.sf3-active').wait_for()
+        expect(test('sf3-plan')).to_be_visible()
+        test('sf3-plan').click()
+        before = page.evaluate("localStorage.getItem('cna:autosave')")
+        assert before
+        marker = page.locator(f'.sf3-orders-marks > polygon[data-site="{site}"]').element_handle()
+        test('sf3-choice').select_option(choice)
+        expect(test('sf3-confirm')).to_be_enabled()
+        expect(page.locator('#sf3-draft')).to_contain_text(quoted)
+        expect(page.locator(f'.sf3-orders-marks .chosen[data-site="{site}"]')).to_have_count(1)
+        assert marker.evaluate('el=>el.isConnected'), 'The base markers should be drawn once per draft'
+        if OUT:
+            page.wait_for_timeout(480)
+            page.screenshot(path=str(OUT/(save+'.png')))
+        test('sf3-cancel').click()
+        expect(page.locator('.sf3-orders-marks polygon')).to_have_count(0)
+        assert page.evaluate("localStorage.getItem('cna:autosave')")==before
+        print('PASS support preview',save,choice,flush=True)
+    page.close()
 
 
 with sync_playwright() as pw:
@@ -114,5 +208,6 @@ with sync_playwright() as pw:
     for width,height in [(320,680),(390,844),(1340,800)]:
         for support in (False,True):
             exercise(browser,width,height,support)
+    support_sites(browser)
     browser.close()
 assert not errors, errors
