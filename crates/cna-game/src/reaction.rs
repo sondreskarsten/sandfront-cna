@@ -84,9 +84,10 @@ impl GameState {
     fn whole_formations(&self, mut out: Vec<PieceId>) -> Vec<PieceId> {
         let under = |hq: &PieceId| {
             let unit = hq.unit();
+            let here = &self.pieces[hq].location;
             self.pieces
                 .values()
-                .filter(move |q| unit.is_some() && q.attached_to == unit)
+                .filter(move |q| unit.is_some() && q.attached_to == unit && &q.location == here)
         };
         loop {
             let before = out.len();

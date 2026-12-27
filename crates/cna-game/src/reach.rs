@@ -153,7 +153,7 @@ impl GameState {
                 if !matches!(self.pending, Some(Pending::RetreatBeforeAssault { .. })) {
                     return Err(Illegal::new("13.1", "no retreat before assault is pending"));
                 }
-                owned = self.carried(pieces)?;
+                owned = self.carried_for(pieces, true)?;
                 (self.retreating_stack(side, &owned)?, false)
             }
             Purpose::ForcedRetreat => {

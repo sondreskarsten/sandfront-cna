@@ -165,6 +165,9 @@ impl GameState {
             let mut heads = vec![unit];
             while let Some(head) = heads.pop() {
                 for q in self.attached_to(&head) {
+                    if q.location != piece.location {
+                        continue;
+                    }
                     if let Some(v) = self
                         .riding_cpa(q)
                         .map(|c| c as i32)
