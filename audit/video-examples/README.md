@@ -72,7 +72,7 @@ Run `node tests/video-supply.mjs`. These are isolated native support-module repl
 
 ## 38:27–38:55, 1:17:00–1:20:06 and 2:07:39–2:16:46 · Initiative and weather
 
-Run **node tests/video-initiative.mjs**. The [Brevity calculation](brevity.md) uses a controlled turn 32 position and native dice with seed 32. Closing placement grants the Commonwealth initiative. The Axis cannot make the declaration on its behalf. Forking that same state shows the Commonwealth may select either team to act first.
+Run **node tests/video-initiative.mjs**. The [Brevity calculation](brevity.md) uses a controlled turn 32 position and native dice with seed 70. Closing placement grants the Commonwealth initiative. The Axis cannot make the declaration on its behalf. Forking that same state shows the Commonwealth may select either team to act first.
 
 For ordinary rolls with Rommel present, enumerate 36 pairs. Against a Commonwealth rating of 3 there are 30 Axis wins and 3 ties. Against 4 there are 26 wins and 4 ties. Against 5 there are 21 wins and 5 ties. Rerolling ties gives probabilities 30/33, 26/32 and 21/31. A rating of six does not ensure first choice.
 
@@ -87,3 +87,15 @@ Run **node tests/video-air.mjs**. Both checks use controlled support-module posi
 
 * Place Valiant in Valletta. Land support at M0805 permits a fleet attack and produces a damage report. In a second position with the same target, assign the Italy and Sicily groups before rolling for Malta. With level 3 and die 3 the available and extra percentages are both 100. A strategic facility attack can be flown, while the fleet order is rejected. This checks attack eligibility independently of sailing to Valletta.
 * C4021 is a valid target under normal weather and under rain limited to A and B. Both rain and sand over B, C and D block that target. Sand also removes a fifth of a local squadron's ready planes, rounded up. Rain does not cause that reduction. A storm in one area does not imply that all commanders lose every action.
+
+## 2:20–2:29 · Water and cooking
+
+Run `node tests/video-supply.mjs`. Controlled infantry positions exercise the native support orders. A change of owner is a test input. The tests do not play out a battle for the well.
+
+| Cue | Check |
+| --- | --- |
+| 2:22:19–2:24:24 | The map identifies B3406 as a bir. C4020, Fort Capuzzo, is a controlled village comparison. The engine uses settlement data, so the spelling and typography of labels do not determine the chart column. |
+| 2:24:42–2:24:56 | The first die sets output. For 1 through 6, B3406 yields 50, 100, 150, 200, 300, 400. The village yields 100, 150, 200, 300, 350, 500. **An initial 1 does not dry the well.** Under §52.7 and erratum §52.13, a second die of 1 depletes a bir after 4–6 or a village after 5–6. Each of the twelve cases is checked with a possible second die of 1 and again with 2. Organization draws are free under §6.3. |
+| 2:24:56–2:25:13 | A dry B3406 remains dry after rain on C. The opponent discovers the condition on drawing. Its 400 captured points remain stock and the dry draw adds nothing. Rain on B restores supply and a 2 then adds 100. |
+| 2:25:41–2:26:30 | A four-TOE Italian infantry battalion consumes 16 stores per turn. Missing cooking water bars excess CPA. At cohesion −9 it remains organized, at −10 and −11 it is disorganized. Providing one point with the next issue clears both penalties. This checks supply restrictions only. |
+| 2:27:51–2:28:59 | A 1 at C4020 spends 1 CP to deny the well. The other side cannot order sweetening before discovering the condition. Its roll of 4 fails, its 3 succeeds, and each costs 5 CP. A subsequent yield die of 1 gives 100 water. |

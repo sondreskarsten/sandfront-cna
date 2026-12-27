@@ -7,10 +7,10 @@ import {issue,reopen,roundTrip,view} from './video-tools.mjs'
 const dice=(events,purpose)=>events.flatMap(e=>e['die-rolled']?.purpose===purpose?[e['die-rolled'].value]:[])
 const declare=player_a=>({'declare-initiative':{player_a}})
 
-test('38:27–38:55 | two against six with German ground forces present, no Rommel, turn 32', t=>{
+test('38:27–38:55 | one against six with German ground forces present, no Rommel, turn 32', t=>{
   // Controlled state. Capture a legal final placement decision from an official opening.
   // This is a normal initiative calculation, not a claim to have loaded Operation Brevity.
-  const opening=Game.newGame('rommels-arrival',32n)
+  const opening=Game.newGame('rommels-arrival',70n)
   let setup
   try {
     const observing={
@@ -30,9 +30,31 @@ test('38:27–38:55 | two against six with German ground forces present, no Romm
   assert.ok(Object.values(setup.pieces).some(p=>p.nation==='de'&&p.kind==='combat'&&p.location?.hex))
   const g=reopen(t,JSON.stringify(setup))
   const outcome=issue(g,'cw','pass')
-  assert.deepEqual(dice(outcome,'initiative'),[2,6])
+  // 38:49 shows CW 6, then Axis 1. Native rolls are emitted Axis first.
+  assert.deepEqual(dice(outcome,'initiative'),[1,6])
   const [axis,cw]=dice(outcome,'initiative')
-  assert.deepEqual([axis+3,cw+3],[5,9])
+  const chart=JSON.parse(readFileSync(new URL('../vendor/cna/data/tables/initiative-ratings.json',import.meta.url)))
+  const commonwealth=chart.commonwealth.find(t=>t.turns.from<=32&&t.turns.to>=32).rating
+  const bonuses=Object.fromEntries(chart.axis.map(x=>[x.situation,x.rating]))
+  assert.deepEqual([axis+bonuses['no-german-combat-units'],cw+commonwealth],[2,9])
+  assert.deepEqual([axis+bonuses['german-land-combat-units-no-rommel'],cw+commonwealth],[4,9])
+
+  // A second, controlled pair distinguishes bonuses that both lose with 1 and 6.
+  // Five versus five must tie with Germans. Without them, CW wins immediately.
+  const control=structuredClone(setup)
+  control.rng.seed=4
+  for(const germans of [true,false]){
+    if(!germans){
+      for(const [id,p] of Object.entries(control.pieces)){
+        if(p.nation==='de'&&p.kind==='combat'&&p.location?.hex)delete control.pieces[id]
+      }
+    }
+    const sample=reopen(t,JSON.stringify(control))
+    const events=issue(sample,'cw','pass')
+    const rolls=dice(events,'initiative')
+    assert.deepEqual(rolls,germans?[5,5,5,1]:[5,5])
+    assert.equal(view(sample).initiative,germans?'axis':'cw')
+  }
   assert.deepEqual(outcome.find(e=>e['initiative-determined'])['initiative-determined'],{holder:'cw',rolled:true})
   assert.equal(view(g).initiative,'cw')
   const unchosen=g.save()
