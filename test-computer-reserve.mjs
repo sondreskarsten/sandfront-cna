@@ -58,3 +58,17 @@ test('Short stores permit a safe advance but no exposed or backward reserve marc
     assert.equal(scan({short:1,...opts}).all.length,0,JSON.stringify(opts))
   }
 })
+
+test('A scarce water delivery survives the twelve-choice commander shortlist',()=>{
+  const run=(id,priority)=>({id,title:id,priority,section:'Truck deliveries',hex:id.split('-')[2]})
+  const commands=[run('auto-convoy',20),...Array.from({length:14},(_,i)=>run('run-T'+i+'-C4121-water',8.96)),
+    run('run-T1-C3920-water',10),run('run-T136-C3925-water',14),run('run-T2-C3920-stores',17)]
+  const view={scenario:'scenario:campaign-game',to_act:'axis',clock:{},field:{markers:[],units:{}},pieces:{},
+    support:{phase:'convoy',title:'Convoys',commands,lines:[]}}
+  const menu=globalThis.LandOrders.candidates({},view)
+  assert.equal(menu.length,12)
+  assert.equal(menu[0].order.campaign,'run-T136-C3925-water')
+  assert.equal(menu.filter(x=>x.order.campaign===menu[0].order.campaign).length,1)
+  assert.ok(menu.some(x=>x.order.campaign==='auto-convoy'))
+  assert.equal(commands[0].id,'auto-convoy')
+})

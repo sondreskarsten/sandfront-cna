@@ -109,6 +109,12 @@
   function convoyChoice(v,commands,positive){
     const stock=new Map(v.field.markers.map(m=>[m.hex,m]));
     if(positive.length){
+      // Native dispatch prices the next water issue, including how much the
+      // carrier consumes. Keep its best emergency ahead of the usual local
+      // objective heuristic, even outside the four-hex screen.
+      const rescue=positive.filter(x=>x.id.startsWith('run-') && x.id.endsWith('-water') &&
+        x.priority>=10 && x.priority<20).sort((a,b)=>b.priority-a.priority)[0];
+      if(rescue) return rescue;
       // Relieve a dry or short garrison first. At an objective already
       // supplied with water and stores, get mobile troops moving again.
       const goals=objectives(v);
