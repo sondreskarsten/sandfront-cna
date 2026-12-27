@@ -163,3 +163,7 @@ Run `node tests/video-fleet.mjs`. These controlled Land Game cases reuse native 
 ## 3:58:28–4:29:45 · Peterhead air engagement
 
 [Air duel, flak, bombing, pilot recovery and maintenance](air-combat.md) covers the worked case at C4029 and the [4:07:26 fighter pairing](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14846s). Run `node tests/video-air-combat.mjs`.
+
+## 4:38:41–5:20:48 · Ground engagement
+
+[Combined deployment, truck loading, movement, reaction and breakdown](ground.md) uses the augmented 1st Libyan Division against six Commonwealth battalions. Run `node tests/video-ground.mjs`.
