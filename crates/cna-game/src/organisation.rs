@@ -27,6 +27,14 @@ pub(crate) fn carriable(p: &Piece) -> Option<Carrying> {
     }
     let cpa = p.allowance()?;
     match cpa.value? {
+        // Without its emplaced artillery a coastal group is 'I' anti-aircraft
+        // guns alone, which trucks move (4.48, note ****).
+        0 if crate::sheet_notes::coastal(p)
+            && p.weapons.iter().any(|w| w.points > 0)
+            && p.weapons.iter().all(|w| w.points == 0 || w.weapon.starts_with("'I'")) =>
+        {
+            Some(Carrying::Gun)
+        }
         1..=10 => Some(Carrying::Infantry),
         0 if cpa.mark == Some(Mark::Motorisable) => Some(Carrying::Gun),
         _ => None,

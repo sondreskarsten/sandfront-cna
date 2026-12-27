@@ -13,6 +13,11 @@ use cna_data::oa::ToeEntry;
 use cna_data::scenario::Side;
 use cna_data::weapons::WeaponClass;
 
+/// The American tanks of the Commonwealth's tank chart, and how many
+/// points of them a battalion holds (4.46).
+const AMERICAN_TANKS: [&str; 3] = ["Grant M3", "Sherman", "Stuart M3"];
+const AMERICAN_TOE: u32 = 9;
+
 impl GameState {
     /// Whether `weapon`'s points fit `piece` (19.6x): a recce vehicle
     /// class fits a recce unit of that class (R-125); a model the unit
@@ -33,16 +38,28 @@ impl GameState {
             .nation
             .and_then(|n| data.weapons.resolve(n, weapon))
             .is_some_and(|r| r.class == WeaponClass::Tank);
-        tank && self.parts(data, piece).iter().any(|p| p.tank)
+        // The Scorpions stay with the unit they came in (23.15).
+        tank && weapon != "Scorpion" && self.parts(data, piece).iter().any(|p| p.tank)
     }
 
     /// The most TOE points `piece` may hold (19.61): its sheet's printed
     /// strength, or the characteristics row's maximum where that is more
     /// (a unit that arrived under strength may be built up to it).
     pub(crate) fn toe_ceiling(&self, data: &Data, piece: &Piece) -> u32 {
+        self.toe_ceiling_with(data, piece, None)
+    }
+
+    /// `toe_ceiling` with points of `weapon` about to join: a Commonwealth
+    /// tank battalion of American tanks alone holds nine (4.46, note †).
+    pub(crate) fn toe_ceiling_with(&self, data: &Data, piece: &Piece, weapon: Option<&str>) -> u32 {
         let Some(unit) = piece.id.unit().and_then(|u| data.oa.unit(&u)) else {
             return piece.toe;
         };
+        // The 4/6 South African Armoured Cars are two battalions in one
+        // counter from game-turn 94 on (63.31).
+        if piece.id.as_str() == "unit:cw:4-sa" && matches!(data.slug(), "the-last-chance" | "the-long-retreat") {
+            return 8.max(piece.toe);
+        }
         if let Some(most) = Self::coastal_ceiling(data, piece, &unit.toe) {
             return most.max(piece.toe);
         }
@@ -56,7 +73,14 @@ impl GameState {
             .and_then(|v| u32::try_from(v).ok())
             .unwrap_or(0);
         let guns = self.augmented_points(piece);
-        crate::setup::toe_points(unit, row).max(max).max(piece.toe - guns) + guns
+        let most = crate::setup::toe_points(unit, row).max(max);
+        let mut models = piece.weapons.iter().filter(|w| w.points > 0).map(|w| w.weapon.as_str()).chain(weapon).peekable();
+        let american = piece.side == Side::Cw
+            && piece.id_code.as_deref() == Some("g")
+            && models.peek().is_some()
+            && models.all(|m| AMERICAN_TANKS.contains(&m));
+        let most = if american { most.min(AMERICAN_TOE) } else { most };
+        most.max(piece.toe - guns) + guns
     }
 
     /// `Order::Absorb` (19.61, 20.41): in phase C `piece` takes `points`
@@ -131,7 +155,7 @@ impl GameState {
             ));
         }
         self.coastal_refusal(data, p, weapon, points)?;
-        let ceiling = self.toe_ceiling(data, p) + if guns { points } else { 0 };
+        let ceiling = self.toe_ceiling_with(data, p, Some(weapon)) + if guns { points } else { 0 };
         // Points broken down for the unit come back to it when repaired,
         // so they keep their room under the ceiling (61.38's `all_tanks`).
         let held = self.held_for(piece);

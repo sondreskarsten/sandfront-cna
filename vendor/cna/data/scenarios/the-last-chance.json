@@ -3153,6 +3153,7 @@
          "C",
          "D"
         ],
+        "share": {"most": {"sheets": ["A", "B", "C"], "units": 4}},
         "constraint": "no more than four supply units (regular plus dummy) on sheets A-C"
        },
        "kind": "supply-unit",
@@ -3162,6 +3163,7 @@
       },
       {
        "placement": {
+        "share": {"most": {"sheets": ["A", "B", "C"], "units": 4}},
         "sheets": [
          "A",
          "B",

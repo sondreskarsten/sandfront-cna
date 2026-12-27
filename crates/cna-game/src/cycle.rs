@@ -59,18 +59,26 @@ impl GameState {
         top
     }
 
+    /// Whether a combat unit is attached to the HQ `piece` in its hex, by
+    /// itself or under another HQ: without one it is no combat unit and
+    /// takes no room (3.31, 3.33).
+    pub(crate) fn leads_combat(&self, piece: &Piece) -> bool {
+        let (Some(unit), Some(hex)) = (piece.id.unit(), piece.hex()) else {
+            return false;
+        };
+        self.attached_to(&unit).into_iter().any(|q| {
+            q.hex() == Some(hex)
+                && (q.kind == PieceKind::Combat || q.kind == PieceKind::Hq && self.leads_combat(q))
+        })
+    }
+
     /// The formation `piece` counts as part of on `hex` (9.2x, 15.55):
     /// the topmost unit there it is attached under, or itself if it is an
     /// HQ with something attached there.
     pub(crate) fn top_formation<'a>(&'a self, piece: &'a Piece, hex: &HexId) -> Option<&'a Piece> {
         self.top_parent(piece, hex).or_else(|| {
-            let unit = piece.id.unit()?;
-            (piece.kind == PieceKind::Hq
-                && self
-                    .pieces
-                    .values()
-                    .any(|q| q.attached_to.as_ref() == Some(&unit) && q.hex() == Some(hex)))
-            .then_some(piece)
+            (piece.kind == PieceKind::Hq && piece.hex() == Some(hex) && self.leads_combat(piece))
+                .then_some(piece)
         })
     }
 
@@ -191,7 +199,9 @@ impl GameState {
         for p in pieces {
             match p.hex().and_then(|hex| self.top_parent(p, hex)) {
                 Some(hq) if hq.kind == PieceKind::Hq => {
-                    formations.insert(hq.id.clone());
+                    if p.kind == PieceKind::Combat {
+                        formations.insert(hq.id.clone());
+                    }
                 }
                 // Part of the combat unit it is attached to.
                 Some(_) => {}
@@ -567,8 +577,8 @@ mod tests {
         // the AA group take no space there (9.16).
         assert_eq!(state.stacked(&data, &hex("C4321")), 1);
         // The Fort Maddalena garrison battalion is from the minor-garrison
-        // sheet, which names no hex: 1 SP like any battalion.
-        assert_eq!(state.stacked(&data, &hex("C3019")), 1);
+        // sheet, whose note names its hex: no space there (9.16).
+        assert_eq!(state.stacked(&data, &hex("C3019")), 0);
         // The set-up overfills Cairo (the 6th Australian Division and four
         // battalions, 9 in a major city's 8) and nothing else; that binds
         // only once a piece ends a move there (9.31).

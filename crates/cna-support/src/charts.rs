@@ -252,6 +252,8 @@ pub struct Reinforcement {
     pub turn: f64,
     pub stage: f64,
     #[serde(default)]
+    pub nation: String,
+    #[serde(default)]
     pub action: String,
     #[serde(default)]
     pub trucks: Option<Dict<f64>>,

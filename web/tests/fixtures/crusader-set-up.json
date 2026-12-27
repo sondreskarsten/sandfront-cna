@@ -59,8 +59,7 @@
   },
   "motorisation": {
     "axis": {
-      "A0101": 12,
-      "B4432": 50,
+      "B4432": 62,
       "C3618": 25,
       "C4014": 5,
       "C4015": 5,
@@ -427,8 +426,12 @@
       "morale": null,
       "status": null,
       "equivalent": null,
+      "entry": {
+        "block": 0,
+        "index": 18
+      },
       "location": {
-        "hex": "B4432"
+        "hex": "B0101"
       },
       "load": {
         "ammo": 30,
@@ -455,8 +458,12 @@
       "morale": null,
       "status": null,
       "equivalent": null,
+      "entry": {
+        "block": 0,
+        "index": 19
+      },
       "location": {
-        "hex": "B4432"
+        "hex": "B0101"
       },
       "load": {
         "ammo": 30,
@@ -511,8 +518,12 @@
       "morale": null,
       "status": null,
       "equivalent": null,
+      "entry": {
+        "block": 0,
+        "index": 20
+      },
       "location": {
-        "hex": "B4432"
+        "hex": "B0101"
       },
       "load": {
         "ammo": 30,
@@ -735,8 +746,12 @@
       "morale": null,
       "status": null,
       "equivalent": null,
+      "entry": {
+        "block": 0,
+        "index": 21
+      },
       "location": {
-        "hex": "B4933"
+        "hex": "B0102"
       },
       "cp_spent": 0.0,
       "cp_enemy_half": 0.0,
@@ -759,8 +774,12 @@
       "morale": null,
       "status": null,
       "equivalent": null,
+      "entry": {
+        "block": 0,
+        "index": 22
+      },
       "location": {
-        "hex": "B4933"
+        "hex": "B0102"
       },
       "cp_spent": 0.0,
       "cp_enemy_half": 0.0,
@@ -951,6 +970,10 @@
       "morale": null,
       "status": null,
       "equivalent": null,
+      "entry": {
+        "block": 1,
+        "index": 15
+      },
       "location": {
         "hex": "C3419"
       },
@@ -979,8 +1002,12 @@
       "morale": null,
       "status": null,
       "equivalent": null,
+      "entry": {
+        "block": 1,
+        "index": 16
+      },
       "location": {
-        "hex": "C3419"
+        "hex": "C3532"
       },
       "load": {
         "ammo": 20,
@@ -1007,8 +1034,12 @@
       "morale": null,
       "status": null,
       "equivalent": null,
+      "entry": {
+        "block": 1,
+        "index": 17
+      },
       "location": {
-        "hex": "C3419"
+        "hex": "C3721"
       },
       "load": {
         "ammo": 20,
@@ -1035,8 +1066,12 @@
       "morale": null,
       "status": null,
       "equivalent": null,
+      "entry": {
+        "block": 1,
+        "index": 18
+      },
       "location": {
-        "hex": "C3532"
+        "hex": "D0101"
       },
       "load": {
         "ammo": 20,
@@ -1399,8 +1434,12 @@
       "morale": null,
       "status": null,
       "equivalent": null,
+      "entry": {
+        "block": 1,
+        "index": 19
+      },
       "location": {
-        "hex": "C3532"
+        "hex": "C3419"
       },
       "cp_spent": 0.0,
       "cp_enemy_half": 0.0,
@@ -1423,8 +1462,12 @@
       "morale": null,
       "status": null,
       "equivalent": null,
+      "entry": {
+        "block": 1,
+        "index": 20
+      },
       "location": {
-        "hex": "C3532"
+        "hex": "C3419"
       },
       "cp_spent": 0.0,
       "cp_enemy_half": 0.0,
@@ -9420,7 +9463,7 @@
       "parent": "unit:it:61st-regt-mtr-hq",
       "attached_to": "unit:it:61st-regt-mtr-hq",
       "toe": 7,
-      "cpa": "10",
+      "cpa": "10+",
       "morale": 0,
       "status": null,
       "equivalent": "battalion",
@@ -9445,7 +9488,7 @@
       "parent": "unit:it:62nd-regt-mtr-hq",
       "attached_to": "unit:it:62nd-regt-mtr-hq",
       "toe": 7,
-      "cpa": "10",
+      "cpa": "10+",
       "morale": 0,
       "status": null,
       "equivalent": "battalion",
@@ -9470,7 +9513,7 @@
       "parent": "unit:it:65th-regt-mtr-hq",
       "attached_to": "unit:it:65th-regt-mtr-hq",
       "toe": 7,
-      "cpa": "10",
+      "cpa": "10+",
       "morale": 0,
       "status": null,
       "equivalent": "battalion",
@@ -9495,7 +9538,7 @@
       "parent": "unit:it:66th-regt-mtr-hq",
       "attached_to": "unit:it:66th-regt-mtr-hq",
       "toe": 7,
-      "cpa": "10",
+      "cpa": "10+",
       "morale": 0,
       "status": null,
       "equivalent": "battalion",
@@ -9779,7 +9822,7 @@
       "parent": "unit:it:61st-regt-mtr-hq",
       "attached_to": "unit:it:61st-regt-mtr-hq",
       "toe": 7,
-      "cpa": "10",
+      "cpa": "10+",
       "morale": 0,
       "status": null,
       "equivalent": "battalion",
@@ -9804,7 +9847,7 @@
       "parent": "unit:it:62nd-regt-mtr-hq",
       "attached_to": "unit:it:62nd-regt-mtr-hq",
       "toe": 7,
-      "cpa": "10",
+      "cpa": "10+",
       "morale": 0,
       "status": null,
       "equivalent": "battalion",
@@ -9829,7 +9872,7 @@
       "parent": "unit:it:65th-regt-mtr-hq",
       "attached_to": "unit:it:65th-regt-mtr-hq",
       "toe": 7,
-      "cpa": "10",
+      "cpa": "10+",
       "morale": 0,
       "status": null,
       "equivalent": "battalion",
@@ -9854,7 +9897,7 @@
       "parent": "unit:it:66th-regt-mtr-hq",
       "attached_to": "unit:it:66th-regt-mtr-hq",
       "toe": 7,
-      "cpa": "10",
+      "cpa": "10+",
       "morale": 0,
       "status": null,
       "equivalent": "battalion",
@@ -10113,7 +10156,7 @@
       "parent": "unit:it:61st-regt-mtr-hq",
       "attached_to": "unit:it:61st-regt-mtr-hq",
       "toe": 7,
-      "cpa": "10",
+      "cpa": "10+",
       "morale": 0,
       "status": null,
       "equivalent": "battalion",
@@ -10138,7 +10181,7 @@
       "parent": "unit:it:62nd-regt-mtr-hq",
       "attached_to": "unit:it:62nd-regt-mtr-hq",
       "toe": 7,
-      "cpa": "10",
+      "cpa": "10+",
       "morale": 0,
       "status": null,
       "equivalent": "battalion",
@@ -10188,7 +10231,7 @@
       "parent": "unit:it:66th-regt-mtr-hq",
       "attached_to": "unit:it:66th-regt-mtr-hq",
       "toe": 7,
-      "cpa": "10",
+      "cpa": "10+",
       "morale": 0,
       "status": null,
       "equivalent": "battalion",
@@ -10211,6 +10254,7 @@
       "nation": "it",
       "id_code": "l",
       "parent": null,
+      "attached_to": "unit:it:101st-trieste-div-hq",
       "toe": 5,
       "weapons": [
         {
@@ -10224,7 +10268,7 @@
       "status": null,
       "equivalent": "battalion",
       "location": {
-        "hex": "A0101"
+        "hex": "B4432"
       },
       "cp_spent": 0.0,
       "cp_enemy_half": 0.0,
@@ -10387,6 +10431,7 @@
       "nation": "it",
       "id_code": "l",
       "parent": null,
+      "attached_to": "unit:it:101st-trieste-div-hq",
       "toe": 6,
       "weapons": [
         {
@@ -10400,7 +10445,7 @@
       "status": null,
       "equivalent": "battalion",
       "location": {
-        "hex": "A0101"
+        "hex": "B4432"
       },
       "cp_spent": 0.0,
       "cp_enemy_half": 0.0,
@@ -10643,7 +10688,7 @@
       "order": {
         "place": {
           "piece": "supply:axis:18",
-          "hex": "B4432"
+          "hex": "B0101"
         }
       }
     },
@@ -10652,7 +10697,7 @@
       "order": {
         "place": {
           "piece": "supply:axis:19",
-          "hex": "B4432"
+          "hex": "B0101"
         }
       }
     },
@@ -10661,7 +10706,7 @@
       "order": {
         "place": {
           "piece": "supply:axis:20",
-          "hex": "B4432"
+          "hex": "B0101"
         }
       }
     },
@@ -10670,7 +10715,7 @@
       "order": {
         "place": {
           "piece": "supply:axis:dummy-1",
-          "hex": "B4933"
+          "hex": "B0102"
         }
       }
     },
@@ -10679,7 +10724,7 @@
       "order": {
         "place": {
           "piece": "supply:axis:dummy-2",
-          "hex": "B4933"
+          "hex": "B0102"
         }
       }
     },
@@ -11219,7 +11264,7 @@
       "order": {
         "place": {
           "piece": "unit:it:iiim-tank-bn",
-          "hex": "A0101"
+          "hex": "B4432"
         }
       }
     },
@@ -11246,7 +11291,7 @@
       "order": {
         "place": {
           "piece": "unit:it:liim-tank-bn",
-          "hex": "A0101"
+          "hex": "B4432"
         }
       }
     },
@@ -11264,7 +11309,7 @@
       "order": {
         "place": {
           "piece": "supply:cw:16",
-          "hex": "C3419"
+          "hex": "C3532"
         }
       }
     },
@@ -11273,7 +11318,7 @@
       "order": {
         "place": {
           "piece": "supply:cw:17",
-          "hex": "C3419"
+          "hex": "C3721"
         }
       }
     },
@@ -11282,7 +11327,7 @@
       "order": {
         "place": {
           "piece": "supply:cw:18",
-          "hex": "C3532"
+          "hex": "D0101"
         }
       }
     },
@@ -11309,7 +11354,7 @@
       "order": {
         "place": {
           "piece": "supply:cw:dummy-1",
-          "hex": "C3532"
+          "hex": "C3419"
         }
       }
     },
@@ -11318,7 +11363,7 @@
       "order": {
         "place": {
           "piece": "supply:cw:dummy-2",
-          "hex": "C3532"
+          "hex": "C3419"
         }
       }
     },
