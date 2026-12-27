@@ -19,6 +19,12 @@ const ITALIAN_GROUPS: usize = 2;
 pub(crate) const ITALIANS_IN_GERMAN_GROUPS: usize = 3;
 
 impl GameState {
+    /// Italian battle groups have no printed HQ counter or chart row
+    /// (19.73). They are the Italian HQs without an ID code on the OA.
+    pub(crate) fn counterless_group(piece: &crate::piece::Piece) -> bool {
+        piece.kind == PieceKind::Hq && piece.nation == Some(Nation::It) && piece.id_code.is_none()
+    }
+
     pub(crate) fn is_battle_group(data: &Data, id: &PieceId) -> bool {
         id.unit()
             .and_then(|u| data.oa.unit(&u))
@@ -390,6 +396,22 @@ mod tests {
             )
             .unwrap_err();
         assert!(err.reason.contains("4 Italian"), "{}", err.reason);
+    }
+
+    #[test]
+    fn an_italian_group_moves_at_its_members_pace_without_a_printed_hq_rating() {
+        let data = data();
+        let inf = battalions(&data, Nation::It, "Infantry", 2);
+        let mut s = organising(&data, &strs(&inf));
+        let pace = inf.iter().filter_map(|id| s.base_cpa(&s.pieces[&pid(id)])).min().unwrap();
+        let group = "unit:it:bg-allegri";
+        s.apply(&data, Side::Axis, form(group, &strs(&inf))).unwrap();
+        let hq = &s.pieces[&pid(group)];
+        assert!(GameState::counterless_group(hq));
+        assert_eq!(hq.cpa, None);
+        assert_eq!(s.base_cpa(hq), Some(pace));
+        assert_eq!(hq.cp_spent, Cp::whole(4));
+        assert_eq!(hq.cohesion.level, 0);
     }
 
     #[test]

@@ -448,6 +448,15 @@ pub fn view_for(
         }
     }
     label(state, data, &mut v)?;
+    // The owner needs the current pace of a counterless Italian group.
+    // Its component allowance can change without a new HQ chart entry.
+    if viewer == Some(Side::Axis) {
+        for p in state.pieces.values().filter(|p| GameState::counterless_group(p)) {
+            if let Some(cpa) = state.base_cpa(p) {
+                v["pieces"][p.id.as_str()]["cpa"] = json!(cpa.to_string());
+            }
+        }
+    }
     if state.is_over() {
         return Ok(v);
     }

@@ -418,7 +418,7 @@ impl GameState {
             groups.push((named.clone(), false));
         }
         if let Some(pick) = &row.pick {
-            let chosen = picked
+            let mut chosen = picked
                 .filter(|ids| {
                     ids.iter().all(|id| {
                         self.pieces
@@ -428,6 +428,17 @@ impl GameState {
                 })
                 .cloned()
                 .unwrap_or_else(|| self.auto_pick(data, pick, &named));
+            // §20.82 asks for one set of battalions. Resolve all units at
+            // 75% first, preserving their order. Each remaining place then
+            // goes to the strongest still available. A stronger battalion
+            // in the same selection must leave before testing a weaker one.
+            chosen.sort_by_key(|id| {
+                if self.weak(data, id) {
+                    std::cmp::Reverse(self.permille(data, &self.pieces[id]))
+                } else {
+                    std::cmp::Reverse(u32::MAX)
+                }
+            });
             groups.extend(chosen.into_iter().map(|id| (vec![id], true)));
         }
         if groups.is_empty() {

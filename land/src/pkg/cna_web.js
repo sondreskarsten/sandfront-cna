@@ -932,6 +932,30 @@ export class Game {
         }
     }
     /**
+     * Full turn order for planning. Neither starts a scenario nor advances a save.
+     * @param {boolean} logistics
+     * @param {boolean} air
+     * @returns {string}
+     */
+    static turnSequence(logistics, air) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.game_turnSequence(logistics, air);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
      * The state for drawing, as JSON (see `api::Game::view`).
      * @returns {string}
      */

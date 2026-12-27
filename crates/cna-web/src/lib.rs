@@ -108,6 +108,12 @@ pub struct Game(api::Game);
 
 #[wasm_bindgen]
 impl Game {
+    /// Full turn order for planning. Neither starts a scenario nor advances a save.
+    #[wasm_bindgen(js_name = turnSequence)]
+    pub fn turn_sequence(logistics: bool, air: bool) -> Result<String, JsError> {
+        Ok(serde_json::to_string(&cna_game::sequence::turn(logistics, air))?)
+    }
+
     #[wasm_bindgen(js_name = combinedGame)]
     pub fn combined(slug:&str, seed:u64)->Result<Game,JsError>{
         api::Game::combined(slug,seed).map(Game).map_err(js)

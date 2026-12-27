@@ -1,6 +1,6 @@
 # Convoy checks against the R rules
 
-Run `node --test tests/rules-parity-sea.mjs` with `SANDFRONT_RULES` set to a clean copy of [sandfront-rules at 55b3aee](https://github.com/sondreskarsten/sandfront-rules/tree/55b3aee28af5a06aa90682e9f28a034c3d5df2e4). Set `RSCRIPT` to the Rscript executable if it is outside PATH. The references below are times in the walkthrough and identify the rule under review. The numerical controls are reproducible game inputs. They do not reconstruct hidden rolls, cargo, or deployment from the video.
+Run `node --test tests/rules-parity-sea.mjs` with `SANDFRONT_RULES` set to a clean copy of [sandfront-rules at c62ff7e](https://github.com/sondreskarsten/sandfront-rules/tree/c62ff7e52f1923270bcadf5a9d7b40dfd5faf295). Set `RSCRIPT` to the Rscript executable if it is outside PATH. The references below are times in the walkthrough and identify the rule under review. The numerical controls are reproducible game inputs. They do not reconstruct hidden rolls, cargo, or deployment from the video.
 
 | Time | Input and result | Limits |
 | --- | --- | --- |

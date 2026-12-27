@@ -143,6 +143,9 @@ for(const divided of [false,true])for(const abort of [false,true])test('3:58:28�
   air.begin(c)
   assert.deepEqual([2,3,0,1].map(i=>flight(c,i)),[12,12,12,9])
   air.finish(c)
+  // 3:50:01, §33.0 F.1–7. Assignment is private until both plots close.
+  assert.equal(c.air.axis.orders.length,4)
+  assert.ok(!c.logs.some(x=>x.includes('§37.13')||x.includes('§45.22')))
   c.side='cw'
   c.lastSide=true
   air.begin(c)
@@ -167,6 +170,19 @@ for(const divided of [false,true])for(const abort of [false,true])test('3:58:28�
   assert.deepEqual(limits.filter(n=>n!==6),abort?[22,21]:[22],'22 bombers remained for flak')
   const {axis,cw}=c.air
   assert.deepEqual([axis.sorties,cw.sorties],[45,24])
+  // Deployment, combat, flak, mission, return and refit are separate
+  // events even though some share a single player control.
+  const segments=['§37.13','§45.22',' AA vs ','bomb points, 2 pinned',' flown, ',' maintenance · ']
+  let last=-1
+  for(const marker of segments){
+    const index=c.logs.findIndex(x=>x.includes(marker))
+    assert.ok(index>last,'missing or early '+marker)
+    last=index
+  }
+  assert.deepEqual(c.logs.filter(x=>x.includes('§37.13')).map(x=>x.split(' · ')[1]),
+    ['Axis counters','Commonwealth counters'])
+  assert.equal(c.logs.filter(x=>x.includes(' flown, ')).length,7)
+  assert.deepEqual([axis.orders,cw.orders],[[],[]])
   assert.deepEqual([axis.losses,cw.losses],[6,3])
   const roster=q=>[q.qty,q.ready,q.fuelled,q.armed,q.flying]
   assert.deepEqual(axis.squadrons.slice(0,4).map(roster),[
@@ -258,6 +274,98 @@ test('4:08:04–4:10:11 | Bf 109E and Hurricane I direct fire cutoffs in native 
   assert.deepEqual(duel(6,6,4,6),[0,0],'reported tens with controlled ones')
 })
 
+test('4:03:48–4:08:04 | 24 Hurricanes pair once with 21 opponents before assigning three more attacks',()=>{
+  // Controlled attack. Keep the displayed fighter types and counts.
+  // Omit the bombers and AA, so no second combat can affect these losses.
+  for(const [target,german,italian] of [
+    ['strong',3,0],['weak',0,3],['strong-one',1,0],['weak-one',0,1]
+  ]){
+    const c=position()
+    delete c.view.pieces.aa
+    c.air.axis.squadrons.length=2
+    for(const side of ['axis','cw'])for(const q of c.air[side].squadrons)q.pilots=[]
+    assert.ok(air.validate(c.air))
+    // 21 paired exchanges miss both ways. Each extra attack hits on 11.
+    // If all target the same plane, the others cannot retarget after it falls.
+    const dice=[...Array(21*4).fill(6),...Array(2*(german+italian)).fill(1)]
+    c.roll=()=>dice.shift()??6
+    air.begin(c)
+    assert.deepEqual([flight(c,0),flight(c,1)],[12,9])
+    air.act(c,'reply.weak')
+    air.finish(c)
+    c.side='cw'
+    c.lastSide=true
+    air.begin(c)
+    assert.deepEqual([flight(c,0),flight(c,1)],[12,12])
+    air.act(c,'double.'+target)
+    c.air=JSON.parse(JSON.stringify(c.air))
+    assert.ok(air.validate(c.air))
+    assert.deepEqual([c.air.axis.reply,c.air.cw.double],['weak',target])
+    air.finish(c)
+    assert.deepEqual([c.air.cw.losses,c.air.axis.losses],[0,german+italian])
+    assert.deepEqual(c.air.axis.squadrons.map(q=>q.qty),[12-german,9-italian])
+    assert.deepEqual([c.air.axis.reply,c.air.cw.double],[undefined,undefined])
+    assert.equal(dice.length,0)
+  }
+})
+
+test('4:19:41 | a bomber recall on contact needs three escorts against twelve enemy fighters',()=>{
+  for(const [escort,opposition,condition,recalled] of [
+    [2,12,'contact',0],[3,12,'contact',12],[3,12,'outnumbered',12],
+    [3,3,'outnumbered',null],[3,3,'contact',12],[3,12,'cancel',null]
+  ]){
+    const c=position()
+    delete c.view.pieces.aa
+    c.roll=max=>max
+    air.begin(c)
+    assert.equal(flight(c,2),12)
+    assert.equal(flight(c,0,escort),escort)
+    air.act(c,'recall.0')
+    air.act(c,'abort.'+(condition==='cancel'?'contact':condition)+'.12')
+    if(condition==='cancel'){
+      air.act(c,'recall.0')
+      air.act(c,'abort.cancel')
+    }
+    c.air=JSON.parse(JSON.stringify(c.air))
+    assert.ok(air.validate(c.air))
+    air.finish(c)
+    c.side='cw'
+    c.lastSide=true
+    air.begin(c)
+    assert.equal(flight(c,0,opposition===12?undefined:opposition),opposition)
+    air.finish(c)
+    const events=c.logs.filter(x=>x.includes('recalled before combat'))
+    assert.deepEqual(events,recalled===null?[]:['A3 · C4029 · '+recalled+' of 12 recalled before combat (§39.3)'])
+    assert.equal(c.logs.some(x=>x.includes('396 bomb points')),recalled!==12)
+    assert.equal(c.effects.some(x=>x.kind==='pin'),recalled!==12)
+    assert.deepEqual([c.air.axis.losses,c.air.cw.losses],[0,0])
+  }
+})
+
+test('4:19:41 | recalling before combat still consumes fuel and the bomb load',()=>{
+  for(const recalled of [0,3,12]){
+    const c=position()
+    delete c.view.pieces.aa
+    c.roll=max=>max
+    air.begin(c)
+    assert.equal(flight(c,2),12)
+    if(recalled){
+      air.act(c,'recall.0')
+      air.act(c,'abort.now.'+recalled)
+    }
+    air.finish(c)
+    c.side='cw'
+    c.lastSide=true
+    air.begin(c)
+    air.finish(c)
+    const expected=(12-recalled)*33
+    assert.deepEqual(c.logs.filter(x=>x.includes('bomb points')).map(x=>x.split(' · ')[2]),
+      expected?[expected+' bomb points, 1 pinned (§41.91)']:[])
+    assert.deepEqual(c.logistics.axis.dumps.C4414,{fuel:72,ammo:88,stores:95,water:96})
+    assert.equal(c.air.axis.sorties,12)
+  }
+})
+
 test('4:05:44–4:07:31, 4:12:16 | the group 3 Commonwealth comparison excludes Malta',()=>{
   const c={group:3,scenario:'operation-crusader',turn:57,stage:3,phase:'air',side:'axis',
     roll:()=>3,view:{weather:'normal',pieces:{},initiative:'cw'}}
@@ -273,4 +381,52 @@ test('4:05:44–4:07:31, 4:12:16 | the group 3 Commonwealth comparison excludes 
   assert.deepEqual(totals(cw.squadrons),[702,530,51])
   assert.equal(axis.squadrons.filter(q=>q.nation==='de').flatMap(q=>q.pilots).filter(p=>p===6).length,1)
   assert.deepEqual([5,6,7,8,9].map(id=>plane(id).tacair),[4,4,6,8,8])
+})
+
+test('4:16:56–4:19:26 | gun priority and a fighter reserve survive a reload together',()=>{
+  const h='C4029'
+  // Isolate the fire decision with no opposing patrol. Both groups reach
+  // the guns with twelve planes each, unlike the filmed encounter.
+  function engage(orders,expected,ammo=24,multiple=true){
+    const c=position()
+    c.roll=max=>max
+    c.logistics.cw.dumps[h].ammo=ammo
+    air.begin(c)
+    assert.equal(flight(c,2),12)
+    if(multiple)assert.equal(flight(c,0),12)
+    air.finish(c)
+    c.side='cw'
+    c.lastSide=true
+    air.begin(c)
+    for(const order of orders){
+      for(const id of ['aa.plan','aa.site.'+h,'aa.'+order])air.act(c,id)
+    }
+    const loaded=JSON.parse(JSON.stringify(c.air))
+    assert.ok(air.validate(loaded))
+    if(orders.includes('order.fighter')&&!orders.includes('order.all')){
+      assert.deepEqual(loaded.cw.flakOrder,{[h]:'fighter'})
+      const bad=structuredClone(loaded)
+      bad.cw.flakOrder[h]='pin'
+      assert.throws(()=>air.validate(bad))
+    }
+    if(orders.includes('split.1'))assert.deepEqual(loaded.cw.fighterReserve,{[h]:1})
+    c.air=loaded
+    air.finish(c)
+    const shots=c.logs.filter(x=>x.includes(' AA vs '))
+    assert.deepEqual(shots.map(line=>line.split(' · ')[1]),expected.map(([n,key])=>n+' AA vs Axis '+key),orders.join(', '))
+    assert.equal(c.logistics.cw.dumps[h].ammo,Math.max(0,ammo-12*expected.length))
+    assert.equal(c.air.cw.flakOrder,undefined)
+    assert.equal(c.air.cw.fighterReserve,undefined)
+  }
+  engage([],[[6,'pin'],[6,'fighter']])
+  engage(['order.fighter'],[[6,'fighter'],[6,'pin']])
+  engage(['order.fighter','order.all'],[[6,'pin'],[6,'fighter']])
+  engage(['order.only-fighter'],[[6,'fighter']])
+  engage(['order.only-low'],[])
+  engage(['order.fighter'],[[3,'fighter']],6)
+  engage(['order.fighter','split.1'],[[6,'pin']],24,false)
+  engage(['split.1'],[[5,'pin'],[1,'fighter']])
+  engage(['order.fighter','split.1'],[[1,'fighter'],[5,'pin']])
+  engage(['split.1','order.fighter'],[[1,'fighter'],[5,'pin']])
+  engage(['split.1','order.fighter'],[[1,'fighter']],12)
 })

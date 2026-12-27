@@ -722,6 +722,10 @@ pub struct GameState {
     /// unit has moved with (32.31).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub escorts: BTreeMap<PieceId, BTreeSet<PieceId>>,
+    /// A probe leaves participants free of ordinary contact (15.93)
+    /// until they move, fight again or the game turn ends.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) probe_exit: BTreeMap<PieceId, HexId>,
     /// The non-phasing player's ZOC declarations this movement segment,
     /// by its hex (10.16).
     #[serde(default)]
@@ -870,6 +874,7 @@ impl GameState {
             road_split: BTreeMap::new(),
             road_parts: BTreeMap::new(),
             escorts: BTreeMap::new(),
+            probe_exit: BTreeMap::new(),
             zoc: BTreeMap::new(),
             continuing: BTreeSet::new(),
             shifted: BTreeSet::new(),
@@ -966,6 +971,11 @@ impl GameState {
             }
             (Ok(events), ..) => events,
         };
+        // Also expire the waiver on retreat, reaction and removal. A
+        // refused order or unanswered loss choice cannot consume it.
+        self.probe_exit.retain(|id, at| {
+            self.pieces.get(id).and_then(Piece::hex) == Some(&*at)
+        });
         self.log.push(LoggedOrder { player, order });
         Ok(events)
     }

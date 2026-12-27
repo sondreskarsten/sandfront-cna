@@ -106,6 +106,9 @@ with sync_playwright() as pw:
     expect(water).to_have_attribute('aria-pressed','true')
     expect(orders.locator('option')).to_have_count(3)
     orders.select_option('run-T49-D3031-water')
+    page.wait_for_timeout(400)
+    dest = page.locator('.hexes [data-hex=D3031]').bounding_box()
+    assert dest['y']+dest['height'] < draft.bounding_box()['y'],dest
     snap('cargo-phone')
     assert before == saved()
     test('sf3-confirm').tap()

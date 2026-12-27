@@ -1,6 +1,6 @@
 # Ports and shore storage
 
-Run `node --test tests/rules-parity-ports.mjs` with `SANDFRONT_RULES` pointing to [the clean R reference at 55b3aee](https://github.com/sondreskarsten/sandfront-rules/tree/55b3aee28af5a06aa90682e9f28a034c3d5df2e4). Set `RSCRIPT` to the Rscript executable if needed. The times below identify the topics in the walkthrough. Coordinates, amounts and orders are controlled examples.
+Run `node --test tests/rules-parity-ports.mjs` with `SANDFRONT_RULES` pointing to [the clean R reference at c62ff7e](https://github.com/sondreskarsten/sandfront-rules/tree/c62ff7e52f1923270bcadf5a9d7b40dfd5faf295). Set `RSCRIPT` to the Rscript executable if needed. The times below identify the topics in the walkthrough. Coordinates, amounts and orders are controlled examples.
 
 ## Shipping capacity and what fits ashore
 

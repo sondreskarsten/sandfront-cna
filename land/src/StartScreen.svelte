@@ -2,6 +2,7 @@
   import { DEFAULT_SCENARIO, type Scenario } from "./engine";
   import { parseSeed, randomSeed } from "./saves";
   import { manual, period, plans, classic } from "./sandfront";
+  import TurnSequence from "./TurnSequence.svelte";
   let { autosave, error, scenarios, oncontinue, onnew, onload, study }: {
     study:()=>void;
     autosave:string|null;error:string|null;scenarios:Scenario[];oncontinue:()=>void;
@@ -53,7 +54,11 @@
         </div>
         {#if seed===null}<p role="alert">Use a whole number between 0 and 9,007,199,254,740,991.</p>{/if}
         {#if error}<p data-testid="load-error" role="alert">{error}</p>{/if}
-        <div class="sf-foot"><button class="sf-link" data-testid="demo" onclick={study}>Walk through a battle →</button> Play both sides or assign commanders in game. {combined?'Includes air missions, naval convoys and supply distribution.':'Plays with abstract supply.'}</div>
+        <div class="sf-foot">
+          <button class="sf-link" data-testid="demo" onclick={study}>Walk through a battle →</button>
+          &nbsp; · &nbsp; <TurnSequence {combined}/><br/>
+          Play both sides or assign commanders in game. {combined?'Includes air missions, naval convoys and supply distribution.':'Plays with abstract supply.'}
+        </div>
       </div>
     </div>
   </div>

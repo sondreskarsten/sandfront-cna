@@ -437,3 +437,52 @@ test('3:57:40, 4:03:48 | deployed counters announce class, then model and count,
     assert.ok(!c.logs.slice(0,reveal+1).some(m=>/pilot|\+6/.test(m)))
   }
 })
+
+test('4:06:21 | two opposed flights launch their full twelve fighters with no rated pilots',()=>{
+  const c=desk()
+  // Keep one full squadron per side. Every plane has skill zero,
+  // including the last aircraft in each flight. Sixes miss throughout.
+  for(const side of ['axis','cw']){
+    c.side=side
+    const a=c.air[side]
+    const q=a.squadrons[0]
+    assert.deepEqual([q.qty,air.ready(c,q),q.pilots],[12,12,[]])
+    a.squadrons=[q]
+  }
+  plan(c,'axis','sector.'+area,'A1.escort.day.'+area)
+  plan(c,'cw','sector.'+area,'C1.escort.day.'+area)
+  for(const side of ['axis','cw']){
+    const a=c.air[side]
+    assert.deepEqual([a.sorties,a.losses,a.squadrons[0].pilots],[12,0,[]])
+  }
+})
+
+test('4:21:43 | a flying boat, reconnaissance aircraft, bomber and transport all fly without fighter pilots',()=>{
+  // Controlled alternatives from one base. The two Italian types have
+  // nine ready under the date limit. Only the Cant uses a water base.
+  for(const [model,nation,mission,count] of [
+    [58,'it','recon',9],[61,'it','recon',9],[77,'de','pin',12],[74,'de','airlift',6]
+  ]){
+    const c=transport(),a=c.air.axis,q=a.squadrons[2]
+    q.model=model
+    q.nation=nation
+    if(model===58)a.bases.C4414.water=true
+    assert.deepEqual(q.pilots,[])
+    if(mission==='airlift'){
+      plan(c,'axis','sector.C4108','A3.airlift.C4108.rifles')
+      plan(c,'cw')
+      assert.deepEqual(c.effects,[{kind:'airlift',piece:'rifles',amount:1,hex:'C4108'}])
+    }else{
+      air.begin(c)
+      orders(c,'sector.'+area,'A3.'+mission+'.day.'+area)
+      assert.equal(a.orders[0].count,count)
+      air.finish(c)
+      plan(c,'cw')
+      if(c.air.placed){
+        if(mission==='recon')resolve(c,'state.armor.2')
+        else resolve(c)
+      }
+    }
+    assert.deepEqual([a.sorties,q.pilots],[count,[]])
+  }
+})
