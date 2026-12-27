@@ -240,6 +240,7 @@ impl GameState {
         let p = self.pieces.get_mut(piece).expect("checked");
         p.attached_to = None;
         p.substitute = false;
+        self.road_split.insert(piece.clone(), from.clone());
         self.sheet_notes.parted.extend(crate::sheet_notes::legion(piece));
         events.push(Event::Detached {
             piece: piece.clone(),

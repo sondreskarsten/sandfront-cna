@@ -6877,6 +6877,7 @@
       "morale": -3,
       "status": null,
       "equivalent": "company",
+      "garrison_of": "C1715",
       "location": {
         "hex": "C1715"
       },
@@ -6901,6 +6902,7 @@
       "morale": -3,
       "status": null,
       "equivalent": "battalion",
+      "garrison_of": "C3019",
       "location": {
         "hex": "C3019"
       },
@@ -8256,6 +8258,7 @@
       "morale": -3,
       "status": null,
       "equivalent": "battalion",
+      "garrison_of": "B4921",
       "location": {
         "hex": "B4921"
       },
@@ -8439,6 +8442,7 @@
       "morale": -3,
       "status": null,
       "equivalent": "company",
+      "garrison_of": "C3419",
       "location": {
         "hex": "C3419"
       },
@@ -8469,6 +8473,7 @@
       "morale": -3,
       "status": null,
       "equivalent": "battalion",
+      "garrison_of": "A4130",
       "location": {
         "hex": "A4130"
       },
@@ -8499,6 +8504,7 @@
       "morale": -3,
       "status": null,
       "equivalent": "company",
+      "garrison_of": "A4130",
       "location": {
         "hex": "A4130"
       },

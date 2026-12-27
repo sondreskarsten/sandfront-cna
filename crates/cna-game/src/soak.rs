@@ -151,6 +151,7 @@ mod tests {
                         .unwrap_or_default();
                     if let Some(r) = pick(rng, &reaches) {
                         let order = Order::Retreat {
+                            pieces: Vec::new(),
                             path: r.path.clone(),
                         };
                         let what = format!("a retreat to {} by {:?}", r.hex, r.path);

@@ -95,7 +95,7 @@ struct Effect { piece: Option<PieceId>, kind: String, amount: u32, hex: Option<H
 pub(crate) fn initial_morale(data:&Data,p:&mut crate::piece::Piece){
     if p.side==cna_data::scenario::Side::Cw
         && let Some(u)=p.id.unit() && data.oa.untrained(&u) {
-        p.morale=data.oa.formation_of(&u).basic_morale_alt;
+        p.morale=data.oa.untrained_morale(&u);
     }
     crate::sheet_notes::untrained_horse(data,p);
 }

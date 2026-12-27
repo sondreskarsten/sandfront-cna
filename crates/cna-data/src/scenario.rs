@@ -81,6 +81,8 @@ pub enum Locator {
 #[serde(rename_all = "kebab-case")]
 pub enum StackedWith {
     GermanUnit,
+    /// An Italian infantry division, which the unit starts attached to.
+    ItalianInfantryDivision,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,7 +105,37 @@ pub struct Placement {
     pub apart: Option<u32>,
     /// Every unit, dump or supply unit of the block goes into one hex.
     pub together: bool,
+    /// What a group of supply units shares: more hexes than the locators
+    /// give, and how many it may use.
+    pub share: Option<Share>,
     pub constraint: Option<String>,
+}
+
+/// The limits that the blocks of supply units and dummies with an equal
+/// `share` keep together (62.62, 63.82).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Share {
+    /// Sheets whose hexes are open to the group beside the locators'.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<char>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub except: Vec<HexId>,
+    /// The most hexes of those sheets it stands in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hexes: Option<u32>,
+    /// At most one supply unit that is no dummy in a hex.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub one_regular: bool,
+    /// The most units of the group on these sheets.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub most: Option<Most>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Most {
+    pub sheets: Vec<char>,
+    pub units: u32,
 }
 
 impl Placement {
@@ -114,6 +146,7 @@ impl Placement {
             not_within: None,
             apart: None,
             together: false,
+            share: None,
             constraint: None,
         }
     }
@@ -163,6 +196,8 @@ struct PlacementRaw {
     apart: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     together: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    share: Option<Share>,
     #[serde(skip_serializing_if = "Option::is_none")]
     constraint: Option<String>,
 }
@@ -228,6 +263,7 @@ impl TryFrom<PlacementRaw> for Placement {
             not_within: r.not_within,
             apart: r.apart,
             together: r.together == Some(true),
+            share: r.share,
             constraint: r.constraint,
         })
     }
@@ -239,6 +275,7 @@ impl From<Placement> for PlacementRaw {
             not_within: p.not_within,
             apart: p.apart,
             together: p.together.then_some(true),
+            share: p.share,
             constraint: p.constraint,
             ..PlacementRaw::default()
         };
@@ -1422,7 +1459,7 @@ mod tests {
             }),
             apart: Some(2),
             together: true,
-            constraint: Some("x".into()),
+            share: None, constraint: Some("x".into()),
         };
         let json = serde_json::to_string(&p).unwrap();
         assert_eq!(serde_json::from_str::<Placement>(&json).unwrap(), p);

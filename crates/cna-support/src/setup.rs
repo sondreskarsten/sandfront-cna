@@ -1,9 +1,23 @@
 //! Starting stocks and trucks for each scenario group.
+use crate::charts::charts;
 use crate::data::{Dumps, Hexes, Pool, Trucks, data, unique};
 use crate::ledger::{Kind, KINDS, Ledger, Lot, Stock, TYPES};
 use crate::map::{column, distance, nearest, on_map};
 use crate::run::{Res, Run, unit_for};
 use cna_data::scenario::Side;
+
+/// The tank battalions that start with an Italian infantry division.
+const MEDIUM_TANKS: [&str; 2] = ["unit:it:iiim-tank-bn", "unit:it:liim-tank-bn"];
+
+/// The German units that lead the trucks of the reinforcement track in
+/// before game-turn 27, by turn and stage.
+const GERMAN_LEADS: [(f64, f64, &str); 5] = [
+    (21., 1., "unit:de:3-aufkl-bn"),
+    (22., 2., "unit:de:i-5-pz-bn"),
+    (24., 2., "unit:de:ii-5-pz-bn"),
+    (25., 3., "unit:de:2-mg-bn"),
+    (26., 1., "unit:de:8-mg-bn"),
+];
 
 /// The hex a scenario label names.
 pub fn place(label: &str) -> Option<String> {
@@ -149,6 +163,21 @@ impl<'a> Run<'a> {
         }
         let mut spare = 0;
         for row in &source.land {
+            // 62.41: the III(M) and LII(M) bring two light and six medium trucks each.
+            let tanks: Vec<(String, String)> = if row.at.starts_with("attached to") {
+                self.own().filter(|p| MEDIUM_TANKS.contains(&p.id.as_str())).filter_map(|p| Some((p.id.clone(), p.hex()?.to_owned()))).collect()
+            } else {
+                vec![]
+            };
+            if !tanks.is_empty() {
+                let counts = row.first_line_trucks.clone().unwrap_or_default();
+                for (i, (id, h)) in tanks.iter().enumerate() {
+                    for class in TYPES {
+                        self.park(h, class, share(counts.get(class), tanks.len(), i), Some(id.clone()))?;
+                    }
+                }
+                continue;
+            }
             self.first_line(&row.at, &row.first_line_trucks.unwrap_or_default(), &priorities, &mut spare)?;
         }
         if let Some(pool) = &source.trucks_first_line_italian_pool {
@@ -156,7 +185,22 @@ impl<'a> Run<'a> {
             for (i, h) in list.iter().enumerate() {
                 let part = |n: f64| share(n, list.len(), i);
                 let counts = Trucks { light: part(pool.light), medium: part(pool.medium), heavy: part(pool.heavy) };
-                self.first_line(h, &counts, &priorities, &mut spare)?;
+                let mut italian = units[*h].iter().filter(|p| p.nation == "it");
+                let parent = italian.clone().find(|p| p.kind == "hq").or(italian.next()).map(|p| p.id.clone());
+                for class in TYPES {
+                    self.park(h, class, counts.get(class), parent.clone())?;
+                }
+            }
+            // 61.43: the trucks of the Germans that have arrived are those of the reinforcement track.
+            for (turn, stage, id) in GERMAN_LEADS {
+                let Some((h, trucks)) = self.v.piece(id).and_then(|p| Some(p.hex()?.to_owned()))
+                    .zip(charts().reinforcements.axis.iter()
+                        .find(|r| r.turn == turn && r.stage == stage && r.trucks.is_some() && r.nation == "German")
+                        .and_then(|r| r.trucks.as_ref()))
+                else { continue };
+                for class in TYPES {
+                    self.park(&h, class, trucks.get(class).copied().unwrap_or(0.), Some(id.to_owned()))?;
+                }
             }
         }
         // One convoy counter per truck type at each selected source. §59.44.

@@ -134,8 +134,8 @@ impl GameState {
     }
 
     /// The CPA a piece has of its own (6.1x): its printed allowance, or
-    /// for an HQ the slowest unit attached to it, nested attachments
-    /// included (6.15); none for a printed 0, which cannot move on its
+    /// for a parent the slowest unit attached to it, nested attachments
+    /// included (3.32, 6.15); none for a printed 0, which cannot move on its
     /// own. A supply unit moves on 15 with its motorisation points, else
     /// not at all (32.5x). Whether a unit is motorised and 8.17's cap go
     /// by this, not by Rommel's bonus (R-137).
@@ -151,15 +151,14 @@ impl GameState {
             return (self.modules.abstract_supply && piece.motorised > 0 && !piece.flown)
                 .then_some(15);
         }
-        if let Some(cpa) = self.riding_cpa(piece) {
-            return Some(cpa);
-        }
-        let mut cpa = self.gun_cpa(piece).or_else(|| piece.allowance().and_then(|r| r.value));
+        let mut cpa = self.riding_cpa(piece)
+            .map(|c| c as i32)
+            .or_else(|| self.gun_cpa(piece))
+            .or_else(|| piece.allowance().and_then(|r| r.value));
         if cpa.is_none() && !Self::counterless_group(piece) {
             return None;
         }
-        if piece.kind == PieceKind::Hq
-            && let Some(unit) = piece.id.unit()
+        if let Some(unit) = piece.id.unit()
         {
             let mut heads = vec![unit];
             while let Some(head) = heads.pop() {

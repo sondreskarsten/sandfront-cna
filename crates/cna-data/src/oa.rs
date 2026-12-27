@@ -265,6 +265,15 @@ pub struct Unit {
     pub toe: Vec<ToeEntry>,
     pub arrives: Option<Arrival>,
     pub toe_mark: Option<ToeMark>,
+    /// The hex a unit of a sheet that names several garrisons (9.16).
+    #[serde(default)]
+    pub garrison: Option<crate::map::HexId>,
+    /// The morale it arrives with where it alone of its sheet is untrained.
+    #[serde(default)]
+    pub untrained_morale: Option<i32>,
+    /// Its CPA where the sheet corrects the characteristics chart.
+    #[serde(default)]
+    pub cpa: Option<String>,
     /// Overrides the formation's `basic_morale`.
     pub morale: Option<i32>,
     /// Only where the characteristics row says `by-unit`.
@@ -596,8 +605,19 @@ impl Oa {
     /// untrained rating beside it: it starts below its assigned morale
     /// (17.3x, R-150).
     pub fn untrained(&self, id: &UnitId) -> bool {
-        self.unit(id)
-            .is_some_and(|u| u.morale.is_none() && self.formation_of(id).basic_morale_alt.is_some())
+        self.untrained_morale(id).is_some()
+    }
+
+    /// The morale an untrained unit starts with: its own, else its sheet's.
+    pub fn untrained_morale(&self, id: &UnitId) -> Option<i32> {
+        let u = self.unit(id)?;
+        u.untrained_morale
+            .or(self.formation_of(id).basic_morale_alt.filter(|_| u.morale.is_none()))
+    }
+
+    /// The hex a unit garrisons (9.16): its own, else its sheet's.
+    pub fn garrison_hex(&self, id: &UnitId) -> Option<crate::map::HexId> {
+        self.unit(id)?.garrison.clone().or_else(|| self.formation_of(id).garrison_hex())
     }
 
     pub fn formations(&self) -> impl Iterator<Item = &Formation> {
