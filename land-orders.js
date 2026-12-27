@@ -149,13 +149,21 @@
     // Allow the longer of the two road journeys and a later issue.
     if(3*(111-v.clock.game_turn)+3-v.clock.stage<=4) return;
     const depot=v.field.markers.find(m=>m.hex==='A2703');
-    if(!(depot?.water>0) || (depot.stores && depot.fuel)) return;
+    if(!(depot?.water>0)) return;
+    if(v.support.phase==='logistics'){
+      // Loose supplies serve local units but cannot fuel outgoing convoys.
+      // The native offer validates the site, builder, weather and 3 CP.
+      if(depot.truck && depot.stores>=10) return commands.find(x=>x.id==='depot-A2703');
+      return;
+    }
+    if(depot.stores && depot.fuel) return;
     const troops=Object.values(v.pieces).filter(p=>p.side==='axis' && p.kind==='combat' &&
       p.toe>0 && at(p)==='A2703');
     const kind=!depot.stores && troops.some(p=>v.field.units[p.id]?.short) ? 'stores'
-      : depot.stores>=4 && !depot.fuel && troops.length ? 'fuel' : null;
+      : depot.stores>=4 && !depot.fuel && (troops.length || depot.truck) ? 'fuel' : null;
     if(!kind) return;
-    const job=commands.find(x=>x.id.startsWith('road-') && x.id.endsWith('-'+kind));
+    // -1 unloads at Nofilia. A -2 carrier keeps its load on the truck.
+    const job=commands.find(x=>x.priority===-1 && x.id.startsWith('road-') && x.id.endsWith('-'+kind));
     if(!job) return;
     // Only the acting side's journey list is needed. Wait for the
     // first column to arrive before deciding what is still missing.
@@ -173,8 +181,9 @@
     if(v.support){
       const {phase,title,rule,commands,lines}=v.support
       const positive=commands.filter(x=>x.priority>0), other=commands.filter(x=>!(x.priority>0))
-      if(phase==='convoy' && v.field){
-        const job=convoyChoice(v,commands,positive) || (!positive.length && nofiliaRelief(game,v,commands))
+      if((phase==='convoy'||phase==='logistics') && v.field){
+        const job=(phase==='convoy' && convoyChoice(v,commands,positive)) ||
+          (!positive.length && nofiliaRelief(game,v,commands))
         if(job) positive.unshift(job)
       }
       const finish={id:'end',title:'Finish '+title.toLowerCase()}
