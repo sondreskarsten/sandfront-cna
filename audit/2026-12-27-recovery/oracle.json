@@ -1,0 +1,36 @@
+{
+  "exit": [
+    "A2802",
+    "light truck",
+    "Tripoli",
+    "axis"
+  ],
+  "nofilia": "8.85",
+  "other": "8.82",
+  "variant": "21.63",
+  "distance": [65, 64, 65],
+  "approach": "21.67",
+  "split": [
+    [1, 2, 2, 3],
+    [2, 3, 2, 4]
+  ],
+  "whole": [3, 5, 4, 7],
+  "stages": ["in tow to Tripoli, stage 1 of 6", "in tow to Tripoli, stage 2 of 6", "in tow to Tripoli, stage 3 of 6", "in tow to Tripoli, stage 4 of 6", "in tow to Tripoli, stage 5 of 6", "Tripoli"],
+  "early": "22.13",
+  "offer": [
+    "Tripoli",
+    "axis"
+  ],
+  "repair": [2, 8, 8],
+  "foot": [true, true, true, true, false, false],
+  "guard": 10,
+  "march": [5, 7, 7],
+  "refusals": ["28.13", "28.13"],
+  "squad": ["E2020", "E1920"],
+  "squadDistance": [10, 10, 9],
+  "suggested": "ok",
+  "tooMany": "22.65",
+  "loads": [2, 2],
+  "callbackAgain": 0,
+  "second": "ok"
+}
