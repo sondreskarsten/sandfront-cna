@@ -6,10 +6,10 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
-| Native scenario | 32 | Native orders from a deployed start without editing the board or the dice position. |
+| Native scenario | 33 | Native orders from a deployed start without editing the board or the dice position. |
 | Controlled | 356 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
 | Table or calculation | 40 | Executable arithmetic or data checks. No full order sequence for this claim. |
-| Partial | 23 | Part of the example has executable evidence. The last column identifies outstanding scope. |
+| Partial | 22 | Part of the example has executable evidence. The last column identifies outstanding scope. |
 | Open | 2 | No linked executable check yet. |
 
 Follow the file link and count top-level tests in source order, starting at one. Air combat links use the test subject. Peterhead covers four runs combining each account with the full or divided flak rule. Run the linked JavaScript file with `node` from the repository root.
@@ -71,7 +71,7 @@ Air controls in `air/probes.rs`
 | [1:03:06](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=3786s) | Controlled | [organisation 8](../../tests/video-organisation.mjs) | Six battalions can finish movement together with 30 first-line trucks attached or detached. Seven fail in both cases. |
 | [1:03:38](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=3818s) | Controlled | [opening 3](../../tests/video-opening.mjs), [scenario-replays 2](../../tests/video-scenario-replays.mjs) | The same campaign deployment has combat units, HQs, trucks, aircraft, a blockship and supplies. |
 | [1:05:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=3914s) | Partial | [opening 1](../../tests/video-opening.mjs) | Two acting sides. Ten people are a staffing suggestion. |
-| [1:08:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4127s) | Partial | [air combat · fire cutoffs](../../tests/video-air-combat.mjs) | Individual air combat cases. No fixed campaign-wide aircraft count here. |
+| [1:08:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4127s) | Native scenario | [reinforcements 3](../../tests/video-reinforcements.mjs), [air combat · fire cutoffs](../../tests/video-air-combat.mjs), [air combat · Peterhead](../../tests/video-air-combat.mjs), [air combat · pairing](../../tests/video-air-combat.mjs) | The estimate of 500 to 1,000 is not a game limit. Across five starts the native aircraft rosters range from 325 to 747 Axis and 113 to 925 Commonwealth, including unready planes. Controlled flights distinguish individual duels and pilots. |
 | [1:10:13](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4213s) | Native scenario | [calendar-orders 2](../../tests/video-calendar-orders.mjs) | Three stages each contain both halves of movement and combat. Compare the single strategic assignment with three tactical windows per side. |
 | [1:13:09](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4389s) | Native scenario | [opening 1](../../tests/video-opening.mjs), [calendar 1](../../tests/video-calendar.mjs), [scenario-replays 2](../../tests/video-scenario-replays.mjs) | The full campaign opens with 217/68 combat and HQ pieces, 780/372 trucks and 394/174 aircraft. |
 | [1:13:35](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4415s) | Partial | [turn-sequence 1](../../tests/video-turn-sequence.mjs) | All 540 checkpoints match the four reference schedules. Only joint play and land play run as games. The two mixed air and logistics options are previews. |
@@ -108,7 +108,7 @@ Air controls in `air/probes.rs`
 | [1:56:42](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7002s) | Controlled | [supply 15](../../tests/video-supply.mjs), [ports 3](../../tests/rules-parity-ports.mjs) | Nofilia unloads 25 ammunition per stage twice. Remaining 200 cannot land after loose shore stock reaches 50. |
 | [1:57:23](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7043s) | Controlled | [supply 3](../../tests/video-supply.mjs) | Ammo at 4 tons per point and fuel at 1/8. Check selected shipment against 10,000. |
 | [1:57:59](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7079s) | Controlled | [supply 14](../../tests/video-supply.mjs) | Five replacement points use 150 tons. |
-| [1:58:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7095s) | Partial | [supply 3](../../tests/video-supply.mjs), [supply-chain 1](../../tests/video-supply-chain.mjs) | Opening dumps and dummy locations reconciled. Airfield placement sources differ. The first manifest is ordered at the convoy window after deployment. |
+| [1:58:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7095s) | Partial | [supply 3](../../tests/video-supply.mjs), [supply-chain 1](../../tests/video-supply-chain.mjs), [supply-chain 4](../../tests/video-supply-chain.mjs) | Opening dumps and dummies checked. The Sidi Omar strip is Commonwealth, with eight ammo, ten fuel and two stores. Amiriya uses E2212 under the active group 1 list, E3212 in the gazetteer. The first manifest is ordered after deployment. |
 | [1:59:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7185s) | Controlled | [supply 4](../../tests/video-supply.mjs) | Four designated Sunderlands in range of lane 6. |
 
 ## 2:00 onward
@@ -215,7 +215,7 @@ Air controls in `air/probes.rs`
 | [3:24:31](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12271s) | Controlled | [supply 13](../../tests/video-supply.mjs) | Convoy movement window and relay restriction. |
 | [3:25:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12314s) | Controlled | [supply 13](../../tests/video-supply.mjs) | Fresh trucks cannot reload newly delivered stores in the same movement segment. |
 | [3:25:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12336s) | Partial | [ground 2](../../tests/video-ground.mjs), [ground 3](../../tests/video-ground.mjs) | Three truck capacities. Light truck BP subject to F152. |
-| [3:25:59](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12359s) | Native scenario | [relay 1](../../tests/video-relay.mjs), [supply-chain 2](../../tests/video-supply-chain.mjs), [supply 13](../../tests/video-supply.mjs) | Benghazi receives 5,016 fuel and T32 moves 240 to A4829. T42 can load only the existing 30 there in the same segment. In stage two it carries 240 to A4130. In stage three the Soluch guns take two, leaving 238 aboard. |
+| [3:25:59](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12359s) | Native scenario | [relay 1](../../tests/video-relay.mjs), [supply-chain 2](../../tests/video-supply-chain.mjs), [supply 13](../../tests/video-supply.mjs) | Benghazi receives 5,016 fuel and T32 moves 240 to A4829. T42 can load only the existing 31 there in the same segment. In stage two it carries 240 to A4130. In stage three the Soluch guns take two, leaving 238 aboard. |
 | [3:26:31](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12391s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Mounting infantry and cargo capacity control. |
 | [3:27:38](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12458s) | Controlled | [supply 15](../../tests/video-supply.mjs), [supply 16](../../tests/video-supply.mjs) | Port transfers on both sides. |
 | [3:27:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=12473s) | Controlled | [supply 15](../../tests/video-supply.mjs) | Alexandria to Tobruk accepts 425 ammunition, rejects 426, debits both ports. |
