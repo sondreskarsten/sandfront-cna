@@ -8,7 +8,10 @@ function findPanel(aside){
   if(!side||!aside)return
   const id=decision?panels[decision.kind]||'pending':'march-panel'
   const panel=aside.querySelector('[data-testid="'+id+'"]')
-  if(!panel||panel.closest('[inert]'))return
+  // The whole game is inert during a handover and the sidebar is inert
+  // during a draft. Both are temporary. Mount the shortcut if its own
+  // section is usable when the player returns to it.
+  if(!panel||panel.closest('[inert]:not(.app):not(aside.side)'))return
   if(id==='pending'&&panel.dataset.kind!==decision.kind)return
   return panel
 }

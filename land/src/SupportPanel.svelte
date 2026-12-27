@@ -32,7 +32,7 @@
     {/if}
     {#if hex}
       {#snippet site()}
-        {hex}{#if marker?.air} · {marker.air} ready{/if}{#if marker?.dump} · {marker.dump} stock{/if}{#if marker?.truck} · {marker.truck} trucks{/if}
+        {[hex,marker?.air && marker.air+' ready',marker?.dump && marker.dump+' stock',marker?.truck && marker.truck+' trucks'].filter(Boolean).join(' · ')}
       {/snippet}
       {#if preview}
         <p class="sf-deselect" data-testid="support-preview">Preview · {@render site()}</p>

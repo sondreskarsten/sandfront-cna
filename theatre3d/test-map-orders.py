@@ -81,6 +81,8 @@ def exercise(browser, width, height, support):
     press('plan')
     draft = page.locator('#sf3-draft')
     target = 'B5331' if support else 'C4021'
+    expect(page.locator('aside.side')).to_have_attribute('inert', '')
+    expect(test('commanders')).to_be_disabled()
     if phone:
         page.locator('.body.sf3-expanded').wait_for()
     if support:
@@ -88,6 +90,12 @@ def exercise(browser, width, height, support):
         expect(draft).not_to_contain_text('C4020')
         expect(draft).to_contain_text('strategic missions')
         expect(test('support-preview')).to_contain_text('Preview · B5331 · 9 ready')
+        if not phone:
+            # Late clicks cannot execute or end the phase while drafting.
+            page.locator('[data-campaign="assign.A36"]').evaluate('el=>el.click()')
+            test('support-end').evaluate('el=>el.click()')
+            expect(test('sf3-confirm')).to_be_enabled(timeout=30000)
+            assert saved() == before
         expect(test('support')).not_to_contain_text('No local orders')
         expect(test('stack-panel').locator('.hex').first).to_have_text('B5331')
     else:
@@ -140,6 +148,8 @@ def exercise(browser, width, height, support):
     expect(page.locator('.sf3-orders-marks polygon')).to_have_count(0)
     if support:
         expect(test('support-preview')).to_have_count(0)
+        expect(page.locator('aside.side')).not_to_have_attribute('inert', '')
+        expect(test('commanders')).to_be_enabled()
         expect(test('support')).to_contain_text('C4020 · 9 ready')
         expect(test('stack-panel').locator('.hex').first).to_have_text('C4020')
     assert before == saved()
@@ -198,6 +208,36 @@ def exercise(browser, width, height, support):
         expect(test('log')).to_contain_text('fuel')
         expect(plan).to_be_hidden()
     snap('assigned' if support else 'reaction')
+    if support and not phone:
+        expect(test('support')).to_contain_text('Back to land support')
+        test('commanders').click()
+        page.get_by_label('Hide the board for hot-seat handover').check()
+        test('run').click()
+        expect(test('staff-pick')).to_contain_text('End strategic air assignment')
+        # Both clicks arrive before the first order has completed.
+        test('staff-pick').evaluate('el=>{el.click();el.click()}')
+        curtain=test('curtain')
+        expect(curtain).to_have_attribute('data-side','cw',timeout=30000)
+        expect(page.locator('.app')).to_have_attribute('inert','')
+        covered=saved()
+        for key in ['Tab','Shift+Tab','Tab']:
+            page.keyboard.press(key)
+            assert not page.evaluate("!!document.activeElement.closest('.app')")
+        for key in ['Enter','Space']:
+            curtain.evaluate('el=>el.blur()')
+            test('field-report').evaluate('el=>{el.focus();el.click()}')
+            assert not page.evaluate("!!document.activeElement.closest('.app')")
+            page.keyboard.press(key)
+            expect(page.locator('dialog[open]')).to_have_count(0)
+            expect(curtain).to_be_visible()
+            assert saved()==covered
+        snap('handover')
+        curtain.click()
+        expect(page.locator('.app')).not_to_have_attribute('inert','')
+        expect(test('to-act')).to_contain_text('Commonwealth')
+        expect(test('clock')).to_contain_text('Strategic air assignment')
+        expect(test('field-report')).to_be_enabled()
+        assert saved()==covered
     if width == 320 and not support:
         # A deliberate change of presentation must survive a resize too.
         test('terrain-3d').tap()

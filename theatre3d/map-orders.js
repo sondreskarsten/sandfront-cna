@@ -336,6 +336,7 @@ export function mapOrders(board,svg,refresh){
   }
   function setOpen(open){
     active=open
+    offer?.planning(open)
     board.classList.toggle('sf3-planning',open)
     start.hidden=open
     start.setAttribute('aria-expanded',String(open))
