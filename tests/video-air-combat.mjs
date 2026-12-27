@@ -274,3 +274,51 @@ test('4:05:44–4:07:31, 4:12:16 | the group 3 Commonwealth comparison excludes 
   assert.equal(axis.squadrons.filter(q=>q.nation==='de').flatMap(q=>q.pilots).filter(p=>p===6).length,1)
   assert.deepEqual([5,6,7,8,9].map(id=>plane(id).tacair),[4,4,6,8,8])
 })
+
+test('4:16:56–4:19:26 | gun priority and a fighter reserve survive a reload together',()=>{
+  const h='C4029'
+  // Isolate the fire decision with no opposing patrol. Both groups reach
+  // the guns with twelve planes each, unlike the filmed encounter.
+  function engage(orders,expected,ammo=24,multiple=true){
+    const c=position()
+    c.roll=max=>max
+    c.logistics.cw.dumps[h].ammo=ammo
+    air.begin(c)
+    assert.equal(flight(c,2),12)
+    if(multiple)assert.equal(flight(c,0),12)
+    air.finish(c)
+    c.side='cw'
+    c.lastSide=true
+    air.begin(c)
+    for(const order of orders){
+      for(const id of ['aa.plan','aa.site.'+h,'aa.'+order])air.act(c,id)
+    }
+    const loaded=JSON.parse(JSON.stringify(c.air))
+    assert.ok(air.validate(loaded))
+    if(orders.includes('order.fighter')&&!orders.includes('order.all')){
+      assert.deepEqual(loaded.cw.flakOrder,{[h]:'fighter'})
+      const bad=structuredClone(loaded)
+      bad.cw.flakOrder[h]='pin'
+      assert.throws(()=>air.validate(bad))
+    }
+    if(orders.includes('split.1'))assert.deepEqual(loaded.cw.fighterReserve,{[h]:1})
+    c.air=loaded
+    air.finish(c)
+    const shots=c.logs.filter(x=>x.includes(' AA vs '))
+    assert.deepEqual(shots.map(line=>line.split(' · ')[1]),expected.map(([n,key])=>n+' AA vs Axis '+key),orders.join(', '))
+    assert.equal(c.logistics.cw.dumps[h].ammo,Math.max(0,ammo-12*expected.length))
+    assert.equal(c.air.cw.flakOrder,undefined)
+    assert.equal(c.air.cw.fighterReserve,undefined)
+  }
+  engage([],[[6,'pin'],[6,'fighter']])
+  engage(['order.fighter'],[[6,'fighter'],[6,'pin']])
+  engage(['order.fighter','order.all'],[[6,'pin'],[6,'fighter']])
+  engage(['order.only-fighter'],[[6,'fighter']])
+  engage(['order.only-low'],[])
+  engage(['order.fighter'],[[3,'fighter']],6)
+  engage(['order.fighter','split.1'],[[6,'pin']],24,false)
+  engage(['split.1'],[[5,'pin'],[1,'fighter']])
+  engage(['order.fighter','split.1'],[[1,'fighter'],[5,'pin']])
+  engage(['split.1','order.fighter'],[[1,'fighter'],[5,'pin']])
+  engage(['split.1','order.fighter'],[[1,'fighter']],12)
+})
