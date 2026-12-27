@@ -741,7 +741,8 @@ impl<'a> Run<'a> {
         for (id, &n) in cargo.iter().filter(|(_, n)| **n != 0.) {
             let r = product(id).ok_or("Unknown replacement.")?;
             self.intake(p.pool_mut(self.side), r, n, h, self.step() + r.train, None);
-            self.emit(format!("{h} · {} {} begin training ({} stages).", num(n), r.name, num(r.train)));
+            self.emit(format!("{h} · {} {} arrive · {} qualifying {} needed.", num(n), r.name, num(r.train),
+                if r.train == 1. { "stage" } else { "stages" }));
         }
         Ok(())
     }
@@ -1759,6 +1760,12 @@ impl<'a> Run<'a> {
         let ready = a.stocks.iter().filter(|x| x.ready <= now && !drilling(self, x)).fold(0., |n, x| n + x.n);
         let all = a.stocks.iter().fold(0., |n, x| n + x.n);
         lines.push(format!("{} scheduled · {} in training or transit · {} trained", num(a.incoming.iter().fold(0., |n, x| n + x.n)), num(all - ready), num(ready)));
+        let mut reported = HashSet::new();
+        for lot in &a.stocks {
+            if !drilling(self, lot) && let Some(need) = self.training_hold(lot, now) && reported.insert((&lot.hex, need)) {
+                lines.push(format!("{} · training paused · {need} (§20.43).", lot.hex));
+            }
+        }
         if a.menu.is_some() {
             if self.w.phase == "drafts" {
                 lines.push("A landing needs a clear route, stores, water and fuel. Infantry also needs empty trucks.".into());
@@ -1791,6 +1798,45 @@ impl<'a> Run<'a> {
         }
         Ok(points)
     }
+    /// §§17.35, 20.43. Only tank points need an armoured instructor.
+    /// Reconnaissance and armoured cars share the infantry instructor,
+    /// but retain their own six-stage course. Guns are simply uncrated.
+    fn training_hold(&self, lot: &Recruits, now: f64) -> Option<&'static str> {
+        if lot.transit.yes() || lot.ready <= now {
+            return None;
+        }
+        let row = product(&lot.id)?;
+        let site = match row.side {
+            Side::Cw => crate::training::schools().contains(&lot.hex),
+            // The two French gun lines are issued locally in Tunisia.
+            Side::Axis => lot.hex == "Tripoli" || map().city(&lot.hex) || row.local && lot.hex == "Tunisia",
+        };
+        if !site {
+            return Some("outside a training area");
+        }
+        let armour = row.kind == "tank";
+        if row.kind == "gun" || self.v.pieces.values().any(|u| {
+            if u.side != row.side || u.hex().or_else(|| u.depot()) != Some(lot.hex.as_str()) {
+                return false;
+            }
+            let ratings = if u.max_morale.is_none() || u.toe_max.is_none() { self.host.instructor_ratings(&u.id) } else { None };
+            crate::training::can_teach(u, armour, ratings)
+        }) {
+            return None;
+        }
+        Some(if armour { "needs a trained tank battalion" } else { "needs a trained infantry battalion" })
+    }
+    /// close_schools holds a single stage receipt for both armies. Keep
+    /// the existing save format by deferring the earliest usable stage
+    /// once for each missed class. A transit date is never a course date.
+    pub(crate) fn train_replacements(&self, p: &mut Pools) {
+        let now = self.step();
+        for lot in p.axis.stocks.iter_mut().chain(&mut p.cw.stocks) {
+            if self.training_hold(lot, now).is_some() {
+                lot.ready += 1.;
+            }
+        }
+    }
     /// §20.43. A commando unit drills its own recruits.
     pub fn drill_commandos(&mut self, p: &mut Pools) {
         let rear = crate::training::schools();
@@ -1805,6 +1851,9 @@ impl<'a> Run<'a> {
             let drills = x.drills.num() + 1.;
             x.drills.set(drills);
             if drills == course(3) {
+                // Twelve specialist stages suffice even without an ordinary
+                // infantry instructor. Reassigning earlier cannot bypass one.
+                x.ready = x.ready.min(self.step() + 1.);
                 self.emit(format!("{} replacements completed commando training with {}.", num(x.n), trainer.name));
             }
         }
