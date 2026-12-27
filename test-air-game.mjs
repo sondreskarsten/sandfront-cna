@@ -27,7 +27,18 @@ const game=(group=1,scenario='grazianis-offensive',die=3)=>{
 const put=(c,id,side,h)=>c.view.pieces[id]={side,id,kind:'combat',location:{hex:h},toe:6,unit_type:'Infantry Bn-Eq'}
 const ids=c=>air.options(c).map(x=>x.id)
 const aside=(c,...sides)=>{for(const s of sides)for(const q of c.air[s].squadrons)q.assigned=c.turn}
-const finish=(c,s)=>{c.side=s;c.lastSide=s==='cw';air.finish(c)}
+const close=(c,s)=>{c.side=s;c.lastSide=s==='cw';air.finish(c)}
+// The planes that meet are paired as printed: neither side gives an order.
+const settle=c=>{
+  const phase=c.phase
+  c.phase='scramble'
+  for(const s of ['axis','cw'])close(c,s)
+  c.phase=phase
+}
+const finish=(c,s)=>{
+  close(c,s)
+  if(c.air.joined)settle(c)
+}
 function flight(c,h,role,filter=x=>true){
   air.act(c,'sector.'+h)
   const pick=air.options(c).find(o=>o.id.includes('.'+role+'.')&&filter(o))
@@ -1118,6 +1129,8 @@ test('§§37.13, 40.32 the counters go down before a scramble is decided, and it
   assert.deepEqual([kept.fuelled,kept.flying,stay.c.air.placed],[fuel,0,undefined])
   const go=ready()
   air.act(go.c,'scramble.'+go.f.id+'.'+go.near.base);air.finish(go.c)
+  assert.equal(go.c.air.joined,true)
+  settle(go.c)
   assert.ok(go.c.logs.some(x=>x.includes(go.f.id+' scramble')),go.c.logs.join('\n'))
   assert.equal(go.c.air.axis.orders.length,0)
 })

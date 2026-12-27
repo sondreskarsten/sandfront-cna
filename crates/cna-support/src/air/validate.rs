@@ -13,6 +13,7 @@ fn numbered(id: &str, letter: char) -> bool {
 }
 
 pub fn validate_air(x: &Air) -> Res<()> {
+    ensure(!x.joined.yes() || x.placed.yes(), "Air battles without a window")?;
     if let Some(w) = x.works_hit.get() {
         ensure(!w.missing && quantity(w.stage) && w.hexes.iter().all(|h| battlefield(h)), "Invalid fortification damage")?;
     }
