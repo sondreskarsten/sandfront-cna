@@ -33,9 +33,9 @@ export interface MapOrders {
   check: (id: string) => Promise<string | null>;
   issue: (id: string) => Promise<boolean>;
 }
-import type { Situation } from "./types";
+import type { LaneDistances, Situation } from "./types";
 type Coastal = { ships: ReadonlyArray<Readonly<Record<string,unknown>>>; ports: ReadonlyArray<Readonly<Record<string,unknown>>> };
-type LocalGame = Game & {situation?: () => Situation, coastal?: () => Coastal | null, journeys?: () => unknown};
+type LocalGame = Game & {situation?: () => Situation, coastal?: () => Coastal | null, journeys?: () => unknown, reaches?: (side: string) => LaneDistances[]};
 import type { ApplyResult, HexId, Order, PieceId, PreviewResult, Purpose, ReachResult, SealedOptionsResult, Side, View } from "./types";
 
 /** A scenario a new game can start (`Game.scenarios()`). */

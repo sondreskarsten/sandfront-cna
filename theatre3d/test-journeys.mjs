@@ -15,12 +15,15 @@ const read=readJourneys({side:'axis',pipe:['C4707',7,''],list:[
   {kind:'tow',id:'medium',to:null,port:'Tripoli',left:4,count:6},
   {kind:'unit',id:'21 Pz',to:null,origin:'tripoli',port:'tripolitania',done:1,unit:'stages'},
   {kind:'arrival',id:'escapees',to:null,turn:9,stage:2,count:3},
+  {kind:'convoy',id:'lane 1',from:null,to:null,origin:'West Sicily',port:'Bizerta',stage:2,turn:60},
   {kind:'raid',id:'x',to:'C1010'},{kind:'ship',id:'Z'}
 ]})
-assert.equal(read.list.length,8)
+assert.equal(read.list.length,9)
 assert.equal(describe(read.list[5]),'6 broken medium trucks towed to Tripoli · 4 stages left')
 assert.equal(describe(read.list[6]),'21 Pz · tripoli to tripolitania · 1 stages along')
 assert.equal(describe(read.list[7]),'3 escapees due back · game-turn 9 stage 2')
+// The box Bizerta has no hex: the convoy is a line in the list.
+assert.equal(describe(read.list[8]),'Convoy lane 1 · West Sicily to Bizerta · game-turn 60 stage 2')
 assert.deepEqual(read.pipe,['C4707'])
 // Only the named fields pass: nothing that could be read as a position on the way.
 for(const j of read.list)assert.deepEqual(Object.keys(j).sort(),

@@ -113,5 +113,8 @@ try{
     {'prisoners-left-map':{side:'axis',points:4,stages:3}}])
   assert.deepEqual(lastTrace().items.map(i=>[i.kind,i.from,i.to]),
     [['march','E2901','E3001'],['march','E3001','E3101'],['march','C1010','C1011'],['haul','C2010','C2011'],['lift','C3010','C3012']])
+  // A move held up for the other side's answer, and a warship on its way to the other port.
+  traceFrom([{'move-interrupted':{pieces:[id],at:'C2010',before:'C2011',declare:['C2012']}},{transferred:{ship:'x',to:'valletta'}}])
+  assert.deepEqual(lastTrace().items.map(i=>[i.kind,i.hex,i.text]),[['halt','C2010',undefined],['sail','E3613','sailed for Valletta']])
 }finally{game.free()}
 console.log('Field state and order trace: allow-list, bands, withheld values and events verified.')
