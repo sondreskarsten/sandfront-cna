@@ -1,0 +1,70 @@
+name: Full campaign with a wider reserve search
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Campaign seed
+        type: number
+        default: 7
+        required: true
+  push:
+    branches: ['policy/evaluation-9']
+    paths:
+      - 'land-orders.js'
+      - 'test-computer-play.mjs'
+      - '.github/workflows/campaign.yml'
+permissions:
+  contents: read
+jobs:
+  campaign:
+    strategy:
+      fail-fast: false
+      matrix:
+        commander: [previous, revised]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Read the previous policy on the same map
+        if: matrix.commander == 'previous'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ac4e42f001bfc2673a96765b0b4427cc6596f603
+          path: previous
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /land-orders.js
+      - name: Change only the commander for the control game
+        if: matrix.commander == 'previous'
+        run: cp previous/land-orders.js land-orders.js
+      - name: Play both sides until the final decision
+        env:
+          GAME_SEED: ${{ github.event.inputs.seed || '7' }}
+        shell: bash
+        run: |
+          node test-computer-play.mjs campaign-game 333 "$GAME_SEED" | tee "$RUNNER_TEMP/progress.jsonl"
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs'
+          import assert from 'node:assert/strict'
+          const lines = readFileSync(process.env.RUNNER_TEMP+'/progress.jsonl','utf8').trim().split('\n')
+          const stages = lines.map(line => JSON.parse(line))
+          assert.equal(stages.length,333)
+          assert.ok(stages.at(-1).score,'campaign stopped before scoring')
+          for (const side of ['axis','cw']) {
+            let last = 0, quiet = 0, longest = 0
+            for (const {totals} of stages) {
+              const count = totals[side].assaults + totals[side].batteries
+              quiet = count === last ? quiet + 1 : 0
+              longest = Math.max(longest,quiet)
+              last = count
+            }
+            console.log(side,'longest span without new assault orders or barrage plots',longest)
+          }
+          JS
