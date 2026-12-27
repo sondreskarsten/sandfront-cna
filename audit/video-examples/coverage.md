@@ -7,10 +7,10 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
 | Native scenario | 25 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 196 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
-| Table or calculation | 41 | Executable arithmetic or data checks. No full order sequence for this claim. |
-| Partial | 111 | Part of the example has executable evidence. The last column identifies outstanding scope. |
-| Open | 80 | No linked executable check yet. |
+| Controlled | 205 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Table or calculation | 42 | Executable arithmetic or data checks. No full order sequence for this claim. |
+| Partial | 107 | Part of the example has executable evidence. The last column identifies outstanding scope. |
+| Open | 74 | No linked executable check yet. |
 
 Follow the file link and count top-level tests in source order, starting at one. For air-combat, 6 designates the paired Peterhead runs declared in a loop. Run the linked JavaScript file with `node` from the repository root.
 
@@ -23,6 +23,14 @@ Campaign controls in `campaign.rs`
 7. `a_full_game_turn_in_alexandria_and_cairo_wins_for_the_axis_64_71`
 8. `a_break_in_the_hold_or_its_supply_starts_the_count_again_64_71`
 9. `the_commonwealth_wins_when_no_axis_unit_traces_but_not_before_game_turn_35_64_72`
+
+Air controls in `air/probes.rs`
+
+1. `three_fighters_may_choose_one_bomber_and_cannot_retarget`
+2. `peterhead_divided_flak_uses_the_selected_guns_once`
+3. `p9_captured_planes_need_a_ground_crew_and_wait_a_game_turn`
+4. `p11_the_sas_brought_by_air_or_sea_is_in_supply_for_three_stages`
+5. `p6_twenty_or_twenty_one_bombers_and_what_they_pin`
 
 ## 0:00 onward
 
@@ -235,7 +243,7 @@ Campaign controls in `campaign.rs`
 | [3:53:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14031s) | Controlled | [air-orders 4](../../tests/video-air-orders.mjs) | Scramble at four hexes. Five succeeds, six fails, decline allowed. |
 | [3:55:32](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14132s) | Controlled | [air-orders 5](../../tests/video-air-orders.mjs) | Offensive patrol intercepts at a waypoint. Defensive patrol does not. Mutual recall avoids combat. |
 | [3:56:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14210s) | Controlled | [air-orders 6](../../tests/video-air-orders.mjs) | Hurricane IID accepted, Hurricane I refused. |
-| [3:57:40](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14260s) | Partial | [air-combat 6](../../tests/video-air-combat.mjs) | Missions use destination hexes. Counter display remains separate. |
+| [3:57:40](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14260s) | Controlled | [air-orders 18](../../tests/video-air-orders.mjs), [air-combat 6](../../tests/video-air-combat.mjs) | Deployed counters announce the class at the mission hex, combining two fighter types into one class. |
 | [3:58:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14290s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs) | Fictional forces at C4028 and C4029. B-CU strike and defensive interception. |
 | [3:59:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14368s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs) | Controlled squadron, crew and stocks. |
 | [3:59:56](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14396s) | Controlled | [air-orders 2](../../tests/video-air-orders.mjs) | Italy 9+3, Germany 12+4, CW 12+4 through GT62 and 18+6 from GT63. |
@@ -248,7 +256,7 @@ Campaign controls in `campaign.rs`
 | [4:01:02](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14462s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs) | Two Ju 88D squadrons, 12 Bf 109E and nine CR32 escorts face 24 Hurricanes. |
 | [4:02:44](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14564s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs), [air-orders 12](../../tests/video-air-orders.mjs) | Larger side attacks. A single identical fighter on each side isolates the initiative tie-break. |
 | [4:03:09](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14589s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs) | 21 pairs and three surplus attackers. |
-| [4:03:48](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14628s) | Open | — | Model disclosure and concealed pilot skill before pairing. |
+| [4:03:48](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14628s) | Controlled | [air-orders 18](../../tests/video-air-orders.mjs) | The shared log reports Bf 109E and CR32 counts before combat results. The same notice appears with and without the ace. |
 | [4:04:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14648s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs) | Rated pilots include one German +6 ace. |
 | [4:04:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14668s) | Controlled | [air-orders 10](../../tests/video-air-orders.mjs) | The grade-four pilot leaves the Hurricane and joins a Beaufighter squadron three stages later. |
 | [4:05:01](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14701s) | Controlled | [air-orders 11](../../tests/video-air-orders.mjs), [air-combat 6](../../tests/video-air-combat.mjs) | A 1 saves both aircraft and pilot, 2 just the pilot, 3 neither. Survivors return in three stages. |
@@ -277,21 +285,21 @@ Campaign controls in `campaign.rs`
 | [4:21:18](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=15678s) | Partial | [air-combat 6](../../tests/video-air-combat.mjs) | Bomber pilot treatment checked through ability to launch. |
 | [4:21:43](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=15703s) | Partial | [air-combat 6](../../tests/video-air-combat.mjs) | Unrated bomber control. Other exempt roles remain. |
 | [4:22:30](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=15750s) | Table or calculation | [air-combat 3](../../tests/video-air-combat.mjs) | Highest band returns four on 15 and seven at the maximum. |
-| [4:22:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=15767s) | Partial | [air-combat 6](../../tests/video-air-combat.mjs) | Two eligible units fit. Broader target allocation remains. |
+| [4:22:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=15767s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs), [air probes 5](../../crates/cna-support/src/air/probes.rs) | Two eligible Peterhead units fit. A three-target control changes first priority among armour, infantry and guns. |
 | [4:23:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=15800s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs) | Both fictional units pinned. |
 | [4:23:27](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=15807s) | Open | — | §41.9 versus older definition in a land order. |
 | [4:24:09](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=15849s) | Partial | [air-combat 6](../../tests/video-air-combat.mjs) | Pins recorded with no direct strength losses. Phasing, defence, EZOC and duration need land-order tests. |
 | [4:25:52](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=15952s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs) | Return and refit costs checked against the original bases. |
 | [4:26:52](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16012s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs) | Squadron refit with controlled dice. |
-| [4:27:17](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16037s) | Open | — | Other support crew percentage and repeat attempts. |
+| [4:27:17](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16037s) | Controlled | [air-orders 13](../../tests/video-air-orders.mjs) | With a borrowed crew nine of twelve aircraft return, then all three remaining on the next attempt. One store per attempt. |
 | [4:27:34](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16054s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs) | Bf 109E 1+1 gives 80%, ten of twelve. Each attempt consumes one store. |
-| [4:28:06](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16086s) | Open | — | Support crew capacity and split penalties. |
-| [4:28:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16094s) | Open | — | Captured German aircraft under British control. |
-| [4:28:31](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16111s) | Open | — | 20% sandstorm refit and the applicable exception. |
-| [4:29:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16148s) | Open | — | Optional individual aircraft refit. |
+| [4:28:06](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16086s) | Controlled | [air-orders 13](../../tests/video-air-orders.mjs) | A crew with 16 slots services ten refits and eight fills at home. That leaves six repair attempts and eight fills. One occupied facility slot blocks the borrowed crew. |
+| [4:28:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16094s) | Controlled | [air-orders 13](../../tests/video-air-orders.mjs), [air probes 3](../../crates/cna-support/src/air/probes.rs) | A captured Bf 109E in CW hands retains the German +1 and incurs another +1 with borrowed support, giving 70% on a die of 1. |
+| [4:28:31](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16111s) | Controlled | [air-orders 14](../../tests/video-air-orders.mjs), [air 2](../../tests/video-air.mjs) | Twenty-four ready aircraft in one hex lose readiness on five. Unaffected sheets and delta terrain are exempt. |
+| [4:29:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16148s) | Table or calculation | [air-orders 15](../../tests/video-air-orders.mjs) | Optional §38.39 individual refits yield 26, 21 or 15 successes in 36 dice pairs, reduced to 15, 10 or 6 with another crew. No alternate order tested. |
 | [4:29:33](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16173s) | Controlled | [air-combat 6](../../tests/video-air-combat.mjs) | Ammunition charged on both original and EK.3 abort branches. |
-| [4:31:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16305s) | Partial | [supply 4](../../tests/video-supply.mjs) | Convoy range tested. Exact edge of tactical flight range remains. |
-| [4:31:56](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16316s) | Partial | [air 5](../../tests/video-air.mjs) | Opening and capacity checked for an airfield. Repairs and flying boats remain. |
+| [4:31:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16305s) | Controlled | [air-orders 16](../../tests/video-air-orders.mjs), [supply 4](../../tests/video-supply.mjs) | Bf 109E patrol from C4414 accepted at 41 hexes, denied at 42. The CR32 still reaches 42. |
+| [4:31:56](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16316s) | Controlled | [air-orders 17](../../tests/video-air-orders.mjs), [air 5](../../tests/video-air.mjs) | Restore an existing airfield from five to six, build a six-slot field and build a three-slot flying boat basin. |
 | [4:35:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16510s) | Partial | [initiative 4](../../tests/video-initiative.mjs) | Reserve designation opens. Eligibility and designation need orders. |
 | [4:35:29](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16529s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Movement follows reserve designation. |
 | [4:35:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16553s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Breakdown at movement end, six combat steps then reserve release. |
@@ -510,4 +518,4 @@ Campaign controls in `campaign.rs`
 | [6:47:02](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=24422s) | Controlled | [raiders 2](../../tests/video-raiders.mjs) | Twelve removes Rommel. |
 | [6:47:17](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=24437s) | Controlled | [raiders 2](../../tests/video-raiders.mjs) | Check the other sums, guard exception and exhausting all fifty CP. |
 | [6:47:17](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=24437s) | Table or calculation | [raiders 5](../../tests/video-raiders.mjs) | Optional §27.65 changes eleven into twelve. No family input in the native order. |
-| [6:49:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=24554s) | Partial | [raiders 5](../../tests/video-raiders.mjs) | Both commando units rate as battalions. Landing and exemption from supply remain open. |
+| [6:49:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=24554s) | Partial | [raiders 5](../../tests/video-raiders.mjs), [air probes 4](../../crates/cna-support/src/air/probes.rs) | Both units rate as battalions. Three stages of supply from an air or sea arrival tested on a saved landing record. Behind-lines delivery remains. |
