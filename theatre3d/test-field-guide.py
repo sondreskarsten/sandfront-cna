@@ -1,4 +1,5 @@
 """Rebuild Sandfront-3D.html first. Optional first argument captures the renders."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -78,7 +79,10 @@ def inspect(browser, saves):
         }).map(el=>el.dataset.testid||el.title)""")
         assert not blocked, (width,blocked)
         if width == 1280:
-            expect(page.locator('polygon.reach')).to_have_count(462)
+            legal = json.loads((saves / 'retreat-hexes.json').read_text())
+            drawn = page.locator('polygon.reach')
+            expect(drawn).to_have_count(len(legal))
+            assert sorted(drawn.evaluate_all('els => els.map(el => el.dataset.hex)')) == legal
             expect(page.locator('.reach-labels .cp')).to_have_count(0)
             expect(page.locator('polygon.reach.low[data-hex=C3822]')).to_have_count(1)
             # Buq Buq is visible beside the coastal road at this size.
