@@ -6,11 +6,11 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
-| Native scenario | 25 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 244 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Native scenario | 26 | Native orders from a deployed start without editing the board or the dice position. |
+| Controlled | 265 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
 | Table or calculation | 40 | Executable arithmetic or data checks. No full order sequence for this claim. |
-| Partial | 106 | Part of the example has executable evidence. The last column identifies outstanding scope. |
-| Open | 38 | No linked executable check yet. |
+| Partial | 99 | Part of the example has executable evidence. The last column identifies outstanding scope. |
+| Open | 23 | No linked executable check yet. |
 
 Follow the file link and count top-level tests in source order, starting at one. For air-combat, 6 designates the paired Peterhead runs declared in a loop. Run the linked JavaScript file with `node` from the repository root.
 
@@ -43,7 +43,7 @@ Air controls in `air/probes.rs`
 | [0:13:32](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=812s) | Table or calculation | [calendar 1](../../tests/video-calendar.mjs) | 7,073 distinct map hexes. Physical dimensions describe the tabletop. |
 | [0:13:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=833s) | Native scenario | [opening 3](../../tests/video-opening.mjs) | 1 KRRC is a 7 Support Group infantry battalion in 7th Armoured. |
 | [0:14:04](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=844s) | Partial | [opening 3](../../tests/video-opening.mjs) | Unit and truck records are separate. The shots show no specific amounts to compare. |
-| [0:29:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=1761s) | Partial | [calendar 1](../../tests/video-calendar.mjs) | Five scenario groups and nine windows. Objectives need separate checks. |
+| [0:29:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=1761s) | Partial | [calendar 1](../../tests/video-calendar.mjs), [scenario-replays 1](../../tests/video-scenario-replays.mjs), [scenario-replays 3](../../tests/video-scenario-replays.mjs) | All nine starts compared by objective. The Last Chance completed in 156 orders with a 15–0 Axis tactical victory. Other objectives lack full replays. |
 | [0:30:22](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=1822s) | Table or calculation | [calendar 1](../../tests/video-calendar.mjs) | Campaign and El Alamein groups. |
 | [0:31:12](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=1872s) | Table or calculation | [calendar 1](../../tests/video-calendar.mjs) | Single-turn and long retreat windows. |
 | [0:32:03](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=1923s) | Native scenario | [calendar 2](../../tests/video-calendar.mjs) | Crusader opens GT57 stage 3 and ends GT65 stage 1. The 23 stages span nine turn labels. |
@@ -57,7 +57,7 @@ Air controls in `air/probes.rs`
 | [0:39:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2376s) | Partial | [brevity 2](../../tests/video-brevity.mjs) | The four readings at 39:45 have multiple possible barrage results. Fire assignments and actual damage remain unidentified. |
 | [0:40:11](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2411s) | Open | — | Unspecified Brevity morale treatment. |
 | [0:40:26](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2426s) | Partial | [initiative 1](../../tests/video-initiative.mjs), [brevity 1](../../tests/video-brevity.mjs) | Controlled initiative and movement reloads pass. Original training save unavailable. |
-| [0:41:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2511s) | Partial | [initiative 3](../../tests/video-initiative.mjs), [air 2](../../tests/video-air.mjs) | Rain on B–D affects tactical flights. Vehicle effects remain separate. |
+| [0:41:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2511s) | Controlled | [initiative 3](../../tests/video-initiative.mjs), [air 2](../../tests/video-air.mjs), [weather-movement 1](../../tests/video-weather-movement.mjs) | Rain on B–D affects tactical flights. Italian road cost rises from ½ to 1 CP and ½ to 2 BP. |
 | [0:55:46](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=3346s) | Native scenario | [opening 3](../../tests/video-opening.mjs) | Deployed 1st Libyan Infantry Division. |
 | [0:57:04](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=3424s) | Native scenario | [opening 3](../../tests/video-opening.mjs) | Both Libyan HQs, 3 RHA, 11 Hussars and 1 KRRC opening locations and identities. |
 | [0:58:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=3490s) | Table or calculation | [calendar 1](../../tests/video-calendar.mjs) | Five sheets A through E. |
@@ -69,11 +69,11 @@ Air controls in `air/probes.rs`
 | --- | --- | --- | --- |
 | [1:02:22](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=3742s) | Native scenario | [calendar-orders 3](../../tests/video-calendar-orders.mjs) | Land Game uses abstract supply and skips all air windows for the entire opening week. |
 | [1:03:06](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=3786s) | Controlled | [organisation 8](../../tests/video-organisation.mjs) | Six battalions can finish movement together with 30 first-line trucks attached or detached. Seven fail in both cases. |
-| [1:03:38](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=3818s) | Partial | [opening 3](../../tests/video-opening.mjs) | Direct backing for infantry, trucks and dumps. Other sheet types lack one combined check. |
+| [1:03:38](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=3818s) | Controlled | [opening 3](../../tests/video-opening.mjs), [scenario-replays 2](../../tests/video-scenario-replays.mjs) | The same campaign deployment has combat units, HQs, trucks, aircraft, a blockship and supplies. |
 | [1:05:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=3914s) | Partial | [opening 1](../../tests/video-opening.mjs) | Two acting sides. Ten people are a staffing suggestion. |
 | [1:08:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4127s) | Partial | [air-combat 4](../../tests/video-air-combat.mjs) | Individual air combat cases. No fixed campaign-wide aircraft count here. |
 | [1:10:13](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4213s) | Native scenario | [calendar-orders 2](../../tests/video-calendar-orders.mjs) | Three stages each contain both halves of movement and combat. Compare the single strategic assignment with three tactical windows per side. |
-| [1:13:09](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4389s) | Partial | [opening 1](../../tests/video-opening.mjs), [calendar 1](../../tests/video-calendar.mjs) | Full campaign opens with the shared five-sheet map. Individual setup counts remain. |
+| [1:13:09](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4389s) | Native scenario | [opening 1](../../tests/video-opening.mjs), [calendar 1](../../tests/video-calendar.mjs), [scenario-replays 2](../../tests/video-scenario-replays.mjs) | The full campaign opens with 217/68 combat and HQ pieces, 780/372 trucks and 394/174 aircraft. |
 | [1:13:35](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4415s) | Open | — | Verify separate air-only and logistics-only omissions. |
 | [1:14:41](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4481s) | Open | — | A 100-gallon requisition identifies the unit and location. No transfer was shown. |
 | [1:15:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=4521s) | Native scenario | [opening 1](../../tests/video-opening.mjs) | Campaign start at GT1 stage 1 grants Axis initiative. |
@@ -101,10 +101,10 @@ Air controls in `air/probes.rs`
 | [1:41:59](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6119s) | Controlled | [organisation 9](../../tests/video-organisation.mjs) | The 61st Sirte formation enters Tripoli as a scheduled arrival with no replacement order. |
 | [1:42:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6135s) | Partial | [supply 15](../../tests/video-supply.mjs) | Two port limits charged. Stage resets need comparison. |
 | [1:43:37](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6217s) | Partial | [supply 3](../../tests/video-supply.mjs), [supply 14](../../tests/video-supply.mjs) | Shipment records include lane, stage, cargo and weight. Log display unverified. |
-| [1:43:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6233s) | Partial | [supply 3](../../tests/video-supply.mjs) | September B used. Full monthly range and A–G endpoints untested. |
+| [1:43:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6233s) | Controlled | [supply 3](../../tests/video-supply.mjs), [sea 1](../../tests/rules-parity-sea.mjs) | All six lift rolls checked through all 111 turns against the R tables. Rates cover A–G with no lift in GT111. |
 | [1:54:58](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6898s) | Table or calculation | [supply 3](../../tests/video-supply.mjs) | September B uses 7,000 plus 1,500 per die point. |
 | [1:56:01](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6961s) | Controlled | [supply 3](../../tests/video-supply.mjs) | A 2 produces 10,000 tons. |
-| [1:56:23](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6983s) | Partial | [supply 3](../../tests/video-supply.mjs) | Six lanes exist. 2, 3 and 6 available at opening. Later date changes remain. |
+| [1:56:23](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6983s) | Controlled | [supply 3](../../tests/video-supply.mjs), [sea 2](../../tests/rules-parity-sea.mjs) | Opening lanes 2, 3 and 6. Greek lane changes by date. At GT35 Bizerta fails on 11, opens on 12, then accepts a GT36 booking. |
 | [1:56:42](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7002s) | Partial | [supply 15](../../tests/video-supply.mjs) | Port caps examined for a specific coastal shipment. |
 | [1:57:23](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7043s) | Controlled | [supply 3](../../tests/video-supply.mjs) | Ammo at 4 tons per point and fuel at 1/8. Check selected shipment against 10,000. |
 | [1:57:59](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7079s) | Controlled | [supply 14](../../tests/video-supply.mjs) | Five replacement points use 150 tons. |
@@ -115,7 +115,7 @@ Air controls in `air/probes.rs`
 
 | Cue | Evidence | Test | What the check covers or still needs |
 | --- | --- | --- | --- |
-| [2:00:26](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7226s) | Partial | [supply 4](../../tests/video-supply.mjs) | Sequential dice checked. Search immunity remains. |
+| [2:00:26](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7226s) | Controlled | [supply 4](../../tests/video-supply.mjs), [sea 3](../../tests/rules-parity-sea.mjs) | All eight search aircraft survive. In the same operation one patrol and five strike aircraft are lost. |
 | [2:00:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7250s) | Controlled | [supply 4](../../tests/video-supply.mjs) | Four aircraft require 32 or below. 41 misses, 32 finds, 33 misses. |
 | [2:01:34](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7294s) | Partial | [supply 4](../../tests/video-supply.mjs) | Search reports size. Opposing-view disclosure needs proof. |
 | [2:01:54](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7314s) | Partial | [supply 4](../../tests/video-supply.mjs) | Strike requires contact and lane assignment. Complete escort and suppression order remains. |
@@ -129,10 +129,10 @@ Air controls in `air/probes.rs`
 | [2:12:40](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7960s) | Controlled | [organisation 9](../../tests/video-organisation.mjs) | The three §4.44b rosters are Sirte, Marmarica and Cirene. Verify 41 entries, including the delayed GT10/3 landing. |
 | [2:12:46](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7966s) | Controlled | [calendar-orders 1](../../tests/video-calendar-orders.mjs) | Calendar boundaries across all 111 turns and 42 native weather rolls. |
 | [2:13:48](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8028s) | Native scenario | [calendar-orders 2](../../tests/video-calendar-orders.mjs), [initiative 4](../../tests/video-initiative.mjs) | Weather 21 gives normal. |
-| [2:14:03](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8043s) | Partial | [air 5](../../tests/video-air.mjs), [supply 2](../../tests/video-supply.mjs), [supply 12](../../tests/video-supply.mjs) | Hot construction, evaporation and water checks. Breakdown modifier remains. |
+| [2:14:03](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8043s) | Controlled | [air 5](../../tests/video-air.mjs), [supply 2](../../tests/video-supply.mjs), [supply 12](../../tests/video-supply.mjs), [weather-movement 2](../../tests/video-weather-movement.mjs) | Hot construction, evaporation and water costs. M11/39 breakdown at 64 loses three in heat versus two in normal weather. |
 | [2:14:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8068s) | Controlled | [initiative 3](../../tests/video-initiative.mjs), [air 2](../../tests/video-air.mjs) | Sheet-specific rain and unaffected flying areas. |
-| [2:15:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8115s) | Partial | [air 2](../../tests/video-air.mjs) | Tactical sandstorm effects only. Nile exception, movement and breakdown remain. |
-| [2:15:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8145s) | Partial | [air 2](../../tests/video-air.mjs), [supply 6](../../tests/video-supply.mjs) | Rain affects wells and flying. Crossings and engineering remain. |
+| [2:15:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8115s) | Controlled | [air 2](../../tests/video-air.mjs), [weather-movement 1](../../tests/video-weather-movement.mjs), [weather-movement 2](../../tests/video-weather-movement.mjs), [weather-movement 3](../../tests/video-weather-movement.mjs) | Local storm doubles movement, distant storm and Nile Delta leave it unchanged. A 32 during the storm costs one M11/39. |
+| [2:15:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8145s) | Partial | [air 2](../../tests/video-air.mjs), [supply 6](../../tests/video-supply.mjs), [weather-movement 3](../../tests/video-weather-movement.mjs) | Rain affects wells and flights, bars unbridged major river and off-road Delta entry. Engineering remains. |
 | [2:16:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8170s) | Native scenario | [initiative 3](../../tests/video-initiative.mjs), [initiative 4](../../tests/video-initiative.mjs) | Weather 21 and Graziani 63 followed by location 6 give the two stated outcomes. |
 | [2:20:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8445s) | Controlled | [supply 12](../../tests/video-supply.mjs) | Stage water and repeated shortage. |
 | [2:21:27](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8487s) | Controlled | [supply 5](../../tests/video-supply.mjs), [supply 9](../../tests/video-supply.mjs) | Finite and unlimited draws compared. |
@@ -326,29 +326,29 @@ Air controls in `air/probes.rs`
 | [4:49:04](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17344s) | Table or calculation | [ground 1](../../tests/video-ground.mjs) | Mountain 4/6, major city 1/0.5 and clear 2/2. Two clear entries normally cost 4. |
 | [4:49:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17387s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Actual unfinished road 1+1. |
 | [4:50:12](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17412s) | Controlled | [formations 6](../../tests/video-formations.mjs), [ground 6](../../tests/video-ground.mjs) | 1st Libyan C3922 through C3822 to C3823. Two of ten CP spent by the infantry, eight remain. |
-| [4:51:05](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17465s) | Partial | [ground 6](../../tests/video-ground.mjs) | Motorization of 30 infantry. Revised cap needs direct exercise. |
+| [4:51:05](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17465s) | Controlled | [ground 6](../../tests/video-ground.mjs), [ground 7](../../tests/video-ground.mjs) | All 30 infantry mount. The declared assault values the whole formation at 5 SP and 15 CPA. |
 | [4:51:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17480s) | Table or calculation | [ground 2](../../tests/video-ground.mjs) | Ten light and 15 medium carry only 20. |
 | [4:51:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17507s) | Controlled | [ground 6](../../tests/video-ground.mjs) | CV33 moves under own power. |
 | [4:51:54](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17514s) | Partial | [ground 6](../../tests/video-ground.mjs) | Guns and HQs move together. Integral vehicle restrictions need targeted checks. |
 | [4:52:19](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17539s) | Controlled | [ground 6](../../tests/video-ground.mjs) | F127 A allows AT company to move under own power. |
 | [4:53:01](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17581s) | Controlled | [ground 2](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Fifteen heavy carry all infantry. Alternative towing capacity checked separately. |
-| [4:53:18](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17598s) | Open | — | Demonstrate 15-CP bottleneck after trucks added. |
+| [4:53:18](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17598s) | Controlled | [ground 7](../../tests/video-ground.mjs) | The mounted group reports 15 CPA, the detached CV33 unit alone 25. |
 | [4:53:26](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17606s) | Partial | [ground 6](../../tests/video-ground.mjs) | Controlled four ammo for each firing HQ. Original supply differs. |
 | [4:53:47](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17627s) | Controlled | [ground 2](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Corrected 15 medium hold 60, or 52 if towing. 64 fails. Twenty light carry the other resources. |
 | [4:54:23](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17663s) | Controlled | [ground 6](../../tests/video-ground.mjs) | British infantry mounted before combat. |
-| [4:54:30](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17670s) | Partial | [ground 6](../../tests/video-ground.mjs) | Paid two movement and five combat points. Repeat untested. |
+| [4:54:30](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17670s) | Controlled | [ground 6](../../tests/video-ground.mjs), [ground 7](../../tests/video-ground.mjs), [ground 9](../../tests/video-ground.mjs) | Two movement CP leave 13 of 15. Five for combat leave eight. A separate holding barrage control repeats movement. |
 | [4:55:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17728s) | Open | — | Wadi cost versus salt marsh, edge and weather. |
 | [4:56:02](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17762s) | Partial | [ground 1](../../tests/video-ground.mjs) | Slope and escarpment identified. High-ground combat effects remain. |
 | [4:56:38](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17798s) | Open | — | Two successive assaults without excess cost. |
-| [4:56:59](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17819s) | Open | — | Regular repetition within two hexes. |
+| [4:56:59](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17819s) | Partial | [ground 9](../../tests/video-ground.mjs) | Adjacent at the end of movement, the division may move again. The two versus three hex boundary remains. |
 | [4:57:12](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17832s) | Open | — | Voluntary excess movement and actual practical limits. |
-| [4:59:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17954s) | Open | — | Distance at repeat eligibility window. |
+| [4:59:14](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=17954s) | Partial | [ground 9](../../tests/video-ground.mjs) | Repeated from adjacent after a holding barrage. The exact distance limit remains. |
 
 ## 5:00 onward
 
 | Cue | Evidence | Test | What the check covers or still needs |
 | --- | --- | --- | --- |
-| [5:00:03](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18003s) | Partial | [reserve 5](native-cases.md#case-5), [reserve 6](native-cases.md#case-6) | First or later release by order. Explicit distance exemption remains. |
+| [5:00:03](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18003s) | Controlled | [reserve 5](native-cases.md#case-5), [reserve 6](native-cases.md#case-6) | 1 KRRC released from Reserve I moves again more than two hexes from the enemy. Unreleased 7 Med flips to II. |
 | [5:00:43](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18043s) | Controlled | [reserve 5](native-cases.md#case-5), [reserve 6](native-cases.md#case-6) | Reserve I may shift one hex for free and becomes II if unused at first release. |
 | [5:01:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18075s) | Controlled | [reserve 7](native-cases.md#case-7), [segment 9](native-cases.md#case-9) | 11 Hussars with three CP left can spend three, while five is denied. 1 KRRC cannot make a second assault after release. |
 | [5:01:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18113s) | Partial | [reserve 6](native-cases.md#case-6), [reserve 7](native-cases.md#case-7), [segment 8](native-cases.md#case-8) | 1 RNF has four of eight CPA after release from II. Splitting the assault is denied. Assault DP checked, voluntary fire penalties remain. |
@@ -358,14 +358,14 @@ Air controls in `air/probes.rs`
 | [5:04:49](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18289s) | Open | — | Refuel from cargo, siphoning and no foot fuel charge. |
 | [5:05:32](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18332s) | Controlled | [ground 6](../../tests/video-ground.mjs), [air-pins 2](../../tests/video-air-pins.mjs) | C3823 entrant stops. An existing contact at C3921 costs two extra CP to break in a separate controlled copy. |
 | [5:06:05](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18365s) | Controlled | [zoc 44](native-cases.md#case-44) | §10.11 requires more than one combat SP and at least ten raw defence. A single 11 Hussars battalion with 24 defence is insufficient, C3922 with 30 defence qualifies. |
-| [5:06:31](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18391s) | Open | — | Compulsory attack, holding barrage or three-hex retreat. |
+| [5:06:31](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18391s) | Controlled | [ground 9](../../tests/video-ground.mjs), [assault 46](native-cases.md#case-46), [assault 48](native-cases.md#case-48) | Three non-gun equivalents require three barrage points. Two force a three-hex retreat and 3 DP. A probe with basic −3 also qualifies. |
 | [5:06:54](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18414s) | Controlled | [zoc 45](native-cases.md#case-45) | Control does not reach C4022 at sea from C3922. The escarpment C4020–C4121 blocks it too. |
-| [5:07:02](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18422s) | Partial | [ground 6](../../tests/video-ground.mjs) | C3823 entrant fights. Disengagement in repeat remains. |
-| [5:07:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18441s) | Partial | [ground 6](../../tests/video-ground.mjs) | All six can react. Withdrawal cost not exercised. |
-| [5:07:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18473s) | Open | — | Engaged versus ordinary contact. |
-| [5:08:09](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18489s) | Partial | [ground 6](../../tests/video-ground.mjs) | Reaction and pre-assault withdrawal are separate. Compare costs. |
-| [5:08:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18500s) | Open | — | Repeated reaction eligibility. |
-| [5:08:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18525s) | Open | — | Separate XXI(L) blocking approach. |
+| [5:07:02](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18422s) | Partial | [ground 6](../../tests/video-ground.mjs), [ground 8](../../tests/video-ground.mjs), [ground 9](../../tests/video-ground.mjs), [movement 47](native-cases.md#case-47) | After a holding barrage the repeat costs 2+1 in contact. An already engaged unit pays four to disengage. A failed assault followed immediately by disengagement remains. |
+| [5:07:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18441s) | Controlled | [ground 7](../../tests/video-ground.mjs) | All six react C3824 to C3825 for one CP. No contact fee. The three guns and 1 RTR consume 32 fuel, the carriers nine. |
+| [5:07:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18473s) | Controlled | [ground 8](../../tests/video-ground.mjs), [ground 9](../../tests/video-ground.mjs), [movement 47](native-cases.md#case-47) | A fresh movement declaration produces ordinary contact. On the same withdrawal path contact costs two extra and engagement costs four. |
+| [5:08:09](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18489s) | Partial | [ground 7](../../tests/video-ground.mjs), [ground 8](../../tests/video-ground.mjs) | Reaction costs one. Controlled contact and engagement raise retreat before assault to three and five. A fresh defender in the zone is refused under §10.2x, pending review. |
+| [5:08:20](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18500s) | Controlled | [ground 7](../../tests/video-ground.mjs) | With no assault declared, XXI(L) follows and all six react again to C3826, spending two more CP. A9 breakdown on 33. |
+| [5:08:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18525s) | Controlled | [ground 7](../../tests/video-ground.mjs) | A declared detached assault at 25 CPA pins the three guns. Both mounted infantry units and 1 RTR still get away. Full stack withdrawal is refused. |
 | [5:09:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18540s) | Controlled | [ground 6](../../tests/video-ground.mjs) | CW explicitly declines reaction. |
 | [5:09:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18576s) | Controlled | [rail 1](../../tests/video-rail.mjs) | The service rejects every printed B-sheet rail edge with two endpoints. |
 | [5:09:52](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18592s) | Partial | [rail 1](../../tests/video-rail.mjs), [rail 18](native-cases.md#case-18) | Alexandria to Mersa Matruh is open. An unfinished eastern extension is unavailable until built. Separate CP treatment remains. |
@@ -376,7 +376,7 @@ Air controls in `air/probes.rs`
 | [5:12:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18730s) | Controlled | [rail 3](../../tests/video-rail.mjs), [rail 5](../../tests/video-rail.mjs), [rail 11](native-cases.md#case-11) | The Axis can use captured rail. F206 A puts freight in the truck convoy phase in each stage. One troop SP requires capacity for 900 tons. |
 | [5:12:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18756s) | Partial | [rail 3](../../tests/video-rail.mjs), [rail 5](../../tests/video-rail.mjs) | Five connected hexes required. 250 stores plus 100 fuel buy 300 tons of capacity. Losing one of five destroys it. Overseas delivery to the railhead remains. |
 | [5:13:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18833s) | Partial | [ground 6](../../tests/video-ground.mjs), [breakdown 28](native-cases.md#case-28), [breakdown 29](native-cases.md#case-29) | CV33 and truck, armoured car and recce checks. A camel is exempt. Motorcycle and self-propelled gun examples remain. |
-| [5:14:07](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18847s) | Open | — | Repeated movement accumulates BP and checks. |
+| [5:14:07](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18847s) | Partial | [ground 6](../../tests/video-ground.mjs), [ground 9](../../tests/video-ground.mjs) | The repeat adds two BP to the 1st Libyan HQ, from four to six. Subsequent check timing remains. |
 | [5:15:05](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18905s) | Controlled | [ground 3](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Two unfinished-road steps give 4 BP on CV33. |
 | [5:16:06](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18966s) | Partial | [ground 3](../../tests/video-ground.mjs) | A 4 shifts two columns right. Lower threshold needs denial test. |
 | [5:16:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=18996s) | Partial | [breakdown 30](native-cases.md#case-30) | Sandstorm exposure records six of eight movement CP. Exact shifted result and the separate heat and rain cases remain. |
@@ -427,7 +427,7 @@ Air controls in `air/probes.rs`
 | [5:50:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21036s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Commit eight Axis artillery points, CW Guards and A9s. Both AT units fire first. |
 | [5:52:42](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21162s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | CV33 has no AT rating. Assign its eight points to assault. |
 | [5:53:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21233s) | Partial | [ground 6](../../tests/video-ground.mjs) | Sealed assignments tested. Other information boundaries remain. |
-| [5:54:13](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21253s) | Open | — | Probe threshold under half and contact costs. |
+| [5:54:13](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21253s) | Partial | [assault 48](native-cases.md#case-48) | Two 1 KRRC points probe Fort Capuzzo at basic −3. Probe break-off still to test. |
 | [5:54:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21290s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Full assault chosen. |
 | [5:55:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21328s) | Partial | [ground 6](../../tests/video-ground.mjs) | Both AT units target armour. Gun-only target denial remains. |
 | [5:55:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21351s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Later forward gun losses. |
@@ -476,16 +476,16 @@ Air controls in `air/probes.rs`
 | [6:21:30](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22890s) | Partial | [ground 6](../../tests/video-ground.mjs) | Selected 75/27 vulnerability four halved to two. 65/17 control remains. |
 | [6:21:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22905s) | Controlled | [ground 6](../../tests/video-ground.mjs) | 3 Coldstream Guards lose one TOE to absorb two points. 3 RHA also loses a gun. |
 | [6:21:55](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22915s) | Controlled | [ground 6](../../tests/video-ground.mjs) | IX ineligible. Take two infantry points from VIII and one artillery point. |
-| [6:23:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22988s) | Open | — | Infantry surrender creates one prisoner per TOE. |
-| [6:23:23](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23003s) | Partial | [prisoners 1](../../tests/video-prisoners.mjs) | Guards tested. Feeding and shipping need separate checks. |
+| [6:23:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22988s) | Partial | [prisoners 49](native-cases.md#case-49) | Collapsed VIII Libyan surrenders as 1 KRRC moves. Separate one-for-one assertion remains. |
+| [6:23:23](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23003s) | Partial | [prisoners 1](../../tests/video-prisoners.mjs), [prisoners 50](native-cases.md#case-50), [prisoners 51](native-cases.md#case-51), [prisoners 52](native-cases.md#case-52) | Guard and truck transport, departure at Alexandria and three-stage transit at A2802 verified. Guard feeding remains. |
 | [6:23:42](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23022s) | Open | — | Guard supplies. |
-| [6:24:01](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23041s) | Partial | [prisoners 2](../../tests/video-prisoners.mjs) | Exactly 40 allowed and 41 rejected. Camp marker and departure remain. |
+| [6:24:01](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23041s) | Partial | [prisoners 2](../../tests/video-prisoners.mjs), [prisoners 50](native-cases.md#case-50), [prisoners 51](native-cases.md#case-51) | Exactly 40 allowed and 41 rejected. Departure verified, camp marker remains. |
 | [6:24:17](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23057s) | Controlled | [prisoners 1](../../tests/video-prisoners.mjs) | One KRRC TOE creates a single guard with CPA 10. |
 | [6:24:26](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23066s) | Partial | [prisoners 1](../../tests/video-prisoners.mjs) | One guard holds 40 or marches five under E-029. Its combat ratings remain. |
 | [6:24:43](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23083s) | Controlled | [prisoners 1](../../tests/video-prisoners.mjs), [prisoners 3](../../tests/video-prisoners.mjs), [supply 22](../../tests/video-supply.mjs) | Eleven CW escapees rejoin, then a controlled intake returns all eleven to training in the same stage four turns later. |
 | [6:25:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23100s) | Controlled | [prisoners 3](../../tests/video-prisoners.mjs) | Dry 40 lose four, dry 19 lose two, eleven rejoin without losses. |
 | [6:25:17](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23117s) | Open | — | §28.24 conduct restriction. Intent cannot be inferred from ordinary guard orders. |
-| [6:26:56](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23216s) | Open | — | Repeat movement after qualifying reserve release. |
+| [6:26:56](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23216s) | Controlled | [reserve 5](native-cases.md#case-5), [cycle 10](native-cases.md#case-10), [ground 9](../../tests/video-ground.mjs) | Release 1 KRRC, repeat out of range, move nine CP. Unreleased 7 Med waits. A separate Italian repeat has no release. |
 | [6:27:13](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23233s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Decline release, advance to truck convoy. |
 | [6:28:22](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23302s) | Controlled | [ground 6](../../tests/video-ground.mjs), [prisoners 1](../../tests/video-prisoners.mjs), [supply 13](../../tests/video-supply.mjs) | Convoy movement and guard orders. |
 | [6:28:39](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23319s) | Controlled | [ground 6](../../tests/video-ground.mjs), [rail 3](../../tests/video-rail.mjs), [rail 11](native-cases.md#case-11) | The ordinary CW railway step is skipped by Axis here. On a held section with enough stock the Axis can run a train. |
@@ -494,13 +494,13 @@ Air controls in `air/probes.rs`
 | [6:30:26](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23426s) | Controlled | [ground 6](../../tests/video-ground.mjs) | C3919 out of range. In the controlled C3822 position pay one ammo and two fuel. |
 | [6:30:41](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23441s) | Controlled | [ground 6](../../tests/video-ground.mjs) | F126 A captures lone CV33 on 4. Aresca remains at zero. A real recce 4 survives. |
 | [6:31:35](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23495s) | Controlled | [ground 6](../../tests/video-ground.mjs) | One surviving point and a 4 expose one battalion. |
-| [6:32:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23520s) | Open | — | Two per origin, three per destination. All units reported on six with three survivors. |
+| [6:32:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23520s) | Controlled | [patrol 1](../../tests/video-patrol.mjs), [patrol 53](native-cases.md#case-53) | Three from a single origin are refused. Two Hussars and one Australian from separate hexes survive on 4. Reconnaissance 6 reveals all seven battalions. |
 | [6:32:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23535s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Report five actual Guards TOE as seven motorized. Eight refused. |
-| [6:32:39](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23559s) | Open | — | Previously known units may be excluded. |
+| [6:32:39](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23559s) | Controlled | [patrol 1](../../tests/video-patrol.mjs), [patrol 54](native-cases.md#case-54) | Excluding IX Libyan in advance reduces disclosure from the seven qualified battalions to six. |
 | [6:32:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23573s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Objective 3 causes no loss. A 6 instead costs one point. |
-| [6:34:12](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23652s) | Open | — | Dummy construction at ten stores and limit of three. |
+| [6:34:12](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23652s) | Controlled | [patrol 2](../../tests/video-patrol.mjs), [dummy_tanks 55](native-cases.md#case-55) | Three dummies placed at first organisation. Two normal dumps each pay ten, Alexandria is unlimited. Nine stores, duplicate and fourth refused. Abstract supply waives cost. |
 | [6:34:24](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23664s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Preplaced dummy reports 4 RTR with 1,300,000 TOE, using hypothetical later unit elsewhere. |
-| [6:34:56](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23696s) | Open | — | Dummy removal in combat. |
+| [6:34:56](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23696s) | Controlled | [assault 56](native-cases.md#case-56), [assault 57](native-cases.md#case-57), [assault 58](native-cases.md#case-58), [assault 59](native-cases.md#case-59) | Close assault exposes the dummy. Anti-armour fire exposes it when no real armour remains, including after destruction of the last tank. |
 | [6:35:44](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23744s) | Native scenario | [calendar-orders 2](../../tests/video-calendar-orders.mjs), [calendar-orders 3](../../tests/video-calendar-orders.mjs) | The second and third stages repeat both halves. |
 | [6:35:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23751s) | Controlled | [calendar-orders 2](../../tests/video-calendar-orders.mjs), [calendar-orders 4](../../tests/video-calendar-orders.mjs) | A20 stays away for three stages, returns and restores eight of twelve aircraft. |
 | [6:36:31](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=23791s) | Native scenario | [calendar-orders 2](../../tests/video-calendar-orders.mjs), [calendar-orders 3](../../tests/video-calendar-orders.mjs), [opening 2](../../tests/video-opening.mjs) | Both systems cross from turn one to two. The separate final campaign decision ends play. |
