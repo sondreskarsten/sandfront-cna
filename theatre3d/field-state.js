@@ -23,7 +23,7 @@ export function strengthBand(toe,max){
   return share>=.999?3:share>=.6?2:share>=.3?1:0
 }
 const order=['armor','infantry','motorcycle-infantry','guns','antitank','flak-heavy','flak-light','scout','motorcycle-recce','camel','engineer','raider','hq','commander']
-const empty=()=>({pieces:[],fort:0,mine:null,wrecks:0,broken:0,repair:null,project:false,dump:null,trucks:0,air:0,cut:null,prisoners:0})
+const empty=()=>({pieces:[],fort:0,mine:null,wrecks:0,broken:0,repair:null,project:false,dump:null,trucks:0,air:0,cut:null,prisoners:0,harbour:null})
 const other=side=>side==='axis'?'cw':'axis'
 // Aircraft on a field in three sizes, never a count.
 export function airBand(n){return !n?0:n<10?1:n<40?2:3}
@@ -68,6 +68,7 @@ export function readField(view){
     cell.trucks=m.truck||0
     cell.air=m.air||0
   }
+  for(const p of view.harbours||[])at(p.hex).harbour=p
   for(const d of view.field?.damage||[])at(d.hex).cut=d.work?'work':d.rail?'rail':'road'
   // Each key of campaign_zoc names the army a zone bears on, so the other
   // army exerts it. A hex both reach is marked for both.

@@ -101,12 +101,12 @@ def exercise(browser, width, height, support):
     if support:
         expect(test('log')).to_contain_text('A36')
     else:
-        assert 'reaction' in after['pending']
-        expect(test('log')).to_contain_text('fuel')
+        assert 'declare-zoc' in after['pending']  # Halfaya's zone reaches Sollum, so its owner is asked (10.16)
+        expect(test('log')).to_contain_text('ZOC of C3922 to be declared')
         expect(plan).to_be_hidden()
-    snap('assigned' if support else 'reaction')
+    snap('assigned' if support else 'zone')
     page.close()
-    print('PASS',width,'support assignment' if support else 'move, fuel and reaction',flush=True)
+    print('PASS',width,'support assignment' if support else 'move, fuel and zone question',flush=True)
 
 
 with sync_playwright() as pw:

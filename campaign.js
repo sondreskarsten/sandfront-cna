@@ -269,6 +269,8 @@ function bind(Native,map){
     const side=result.to_act
     if(side){
       result.lanes=this.lanes(side)
+      result.harbours=(this.state.convoys?.ports||[]).filter(p=>p.owner===side&&p.damage+p.blocked+p.mines>0)
+        .map(({name,hex,max,damage,blocked,mines})=>({name,hex,level:Math.max(0,max-damage-blocked-mines),max,mined:mines>0,blocked:blocked>0}))
       const s=this.state,log=s.logistics[side]
       result.field={markers:[],units:{},pins:s.pins,damage:mod('works').markers(this.ctx({side}))}
       const markers=new Map()

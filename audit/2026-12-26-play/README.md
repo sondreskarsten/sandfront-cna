@@ -79,3 +79,5 @@ A change to a rule or to the map can change the trace on purpose. Record a new o
 Recorded again the same day: planes may change squadron on the ground (35.22), so the list of choices in the supply distribution phase is longer. Every order, saved game and event in the trace stayed the same.
 
 Recorded once more: a unit takes only the weapons on its line of the unit chart (4.46), so the list of guns the Commonwealth still needs changed in the saved games of two scenarios. Every order, view and event in the trace stayed the same.
+
+Recorded once more: the view names the damaged ports of the side to act, and the automatic deployment of The Last Chance and The Long Retreat lays the minefields of the owner's choice toward the enemy (63.76, 63.77). Outside those two no order, saved game or event changed.

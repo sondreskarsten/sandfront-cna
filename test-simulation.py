@@ -74,7 +74,7 @@ def check(browser,base):
     assert pg.get_by_test_id('overview').get_attribute('aria-expanded')=='false'
     click('overview')
     click('staff-pick')
-    assert saved()['sandfront']['actions'][-1][2]=='convoys'
+    assert saved()['sandfront']['actions'][-1][2]=='air-plan'
     # Continue with the game staff's plan into the first tactical air window.
     for _ in range(40):
         if pg.locator('.sf-guide h2').inner_text()=='Land support air':break
@@ -113,13 +113,19 @@ def check(browser,base):
     pg.keyboard.press('Escape')
     click('suggest')
     pg.locator('[data-suggestion="first-axis"]').click()
-    for _ in range(3):order('pass')
+    for _ in range(4):order('pass')
     assert 'movement' in pg.get_by_test_id('clock').inner_text()
     for target in ('C4020','C4021'):
         # Click through the actual overlay by pointer at a hex's centre.
         rect=pg.locator('[data-hex='+target+']').first.bounding_box()
         pg.mouse.click(rect['x']+rect['width']/2,rect['y']+rect['height']/2)
         if target=='C4020':capture('preview')
+    # The zone of Halfaya reaches Sollum: its owner is asked, and the column goes on (10.16).
+    assert 'declare-zoc' in saved()['pending']
+    order('declare-zoc')
+    for target in ('C4020','C4021'):
+        rect=pg.locator('[data-hex='+target+']').first.bounding_box()
+        pg.mouse.click(rect['x']+rect['width']/2,rect['y']+rect['height']/2)
     assert 'reaction' in saved()['pending']
     assert 'fuel' in pg.get_by_test_id('log').inner_text()
     click('reference')
@@ -145,7 +151,7 @@ def check(browser,base):
         click('end-close')
         pg.locator('[aria-label="Walkthrough chapter"]').select_option(index=3)
         pg.get_by_role('button',name='Take command',exact=False).click()
-        assert len(saved()['log'])==72
+        assert len(saved()['log'])==76,len(saved()['log'])
         pg.reload()
         pg.get_by_label('Load a save').set_input_files(dest)
         pg.get_by_test_id('to-act').wait_for()
@@ -196,12 +202,12 @@ def check(browser,base):
     for seat in ['axis','cw']:pg.get_by_test_id('seat-'+seat).select_option('model')
     click('run')
     for _ in range(150):
-        if any(s=='cw' for s,_ in calls) and len(saved()['sandfront']['actions'])>4:break
+        if any(a[1:4]==['axis','convoys','end'] for a in saved()['sandfront']['actions']):break
         pg.wait_for_timeout(180)
     click('pause-auto')
     assert {s for s,_ in calls}=={'axis','cw'},(calls,errors)
-    assert calls[:2]==[('axis','convoys'),('cw','convoys')],calls
-    assert [a[3] for a in saved()['sandfront']['actions'][:3]]==['dispatch-1-front','dispatch-2-front','end']
+    assert calls[:2]==[('axis','air-plan'),('cw','air-plan')],calls
+    assert [a[3] for a in saved()['sandfront']['actions'] if a[1:3]==['axis','convoys']][:3]==['dispatch-1-front','dispatch-2-front','end']
     assert not pg.locator('[role=alert]').count(),pg.locator('[role=alert]').all_text_contents()
     assert pg.evaluate("document.documentElement.scrollWidth<=innerWidth")
     print('PASS mobile combined play with both remote seats using two simulated model identities',flush=True)
