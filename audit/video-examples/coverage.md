@@ -7,9 +7,9 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
 | Native scenario | 27 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 310 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Controlled | 317 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
 | Table or calculation | 40 | Executable arithmetic or data checks. No full order sequence for this claim. |
-| Partial | 73 | Part of the example has executable evidence. The last column identifies outstanding scope. |
+| Partial | 66 | Part of the example has executable evidence. The last column identifies outstanding scope. |
 | Open | 3 | No linked executable check yet. |
 
 Follow the file link and count top-level tests in source order, starting at one. For air-combat, 6 designates the paired Peterhead runs declared in a loop. Run the linked JavaScript file with `node` from the repository root.
@@ -132,7 +132,7 @@ Air controls in `air/probes.rs`
 | [2:14:03](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8043s) | Controlled | [air 5](../../tests/video-air.mjs), [supply 2](../../tests/video-supply.mjs), [supply 12](../../tests/video-supply.mjs), [weather-movement 2](../../tests/video-weather-movement.mjs) | Hot construction, evaporation and water costs. M11/39 breakdown at 64 loses three in heat versus two in normal weather. |
 | [2:14:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8068s) | Controlled | [initiative 3](../../tests/video-initiative.mjs), [air 2](../../tests/video-air.mjs) | Sheet-specific rain and unaffected flying areas. |
 | [2:15:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8115s) | Controlled | [air 2](../../tests/video-air.mjs), [weather-movement 1](../../tests/video-weather-movement.mjs), [weather-movement 2](../../tests/video-weather-movement.mjs), [weather-movement 3](../../tests/video-weather-movement.mjs) | Local storm doubles movement, distant storm and Nile Delta leave it unchanged. A 32 during the storm costs one M11/39. |
-| [2:15:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8145s) | Partial | [air 2](../../tests/video-air.mjs), [supply 6](../../tests/video-supply.mjs), [weather-movement 3](../../tests/video-weather-movement.mjs) | Rain affects wells and flights, bars unbridged major river and off-road Delta entry. Engineering remains. |
+| [2:15:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8145s) | Controlled | [air 2](../../tests/video-air.mjs), [supply 6](../../tests/video-supply.mjs), [weather-movement 3](../../tests/video-weather-movement.mjs), [dumps 1](../../tests/rules-parity-dumps.mjs) | Rain affects wells and flights. It bars unbridged major river and off-road Delta entry, and dump construction. |
 | [2:16:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8170s) | Native scenario | [initiative 3](../../tests/video-initiative.mjs), [initiative 4](../../tests/video-initiative.mjs) | Weather 21 and Graziani 63 followed by location 6 give the two stated outcomes. |
 | [2:20:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8445s) | Controlled | [supply 12](../../tests/video-supply.mjs) | Stage water and repeated shortage. |
 | [2:21:27](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=8487s) | Controlled | [supply 5](../../tests/video-supply.mjs), [supply 9](../../tests/video-supply.mjs) | Finite and unlimited draws compared. |
@@ -184,8 +184,8 @@ Air controls in `air/probes.rs`
 | [3:01:44](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10904s) | Partial | [air 3](../../tests/video-air.mjs), [air 4](../../tests/video-air.mjs) | Project prerequisites for selected engineer and air support units only. |
 | [3:03:11](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=10991s) | Controlled | [air 3](../../tests/video-air.mjs), [air 4](../../tests/video-air.mjs) | Airfield terrain and builder eligibility, 50 fuel and 100 stores on site. |
 | [3:04:12](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11052s) | Controlled | [air 5](../../tests/video-air.mjs) | Three work stages before opening the field. |
-| [3:04:35](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11075s) | Partial | [air 5](../../tests/video-air.mjs) | Demolishing the airfield tested. Dump demolition remains. |
-| [3:04:48](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11088s) | Partial | [air 5](../../tests/video-air.mjs), [mines 3](../../tests/video-mines.mjs) | Heat consumes ten more water. Dump exception remains. |
+| [3:04:35](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11075s) | Controlled | [air 5](../../tests/video-air.mjs), [dumps 2](../../tests/rules-parity-dumps.mjs), [dumps 3](../../tests/rules-parity-dumps.mjs), [dumps 4](../../tests/rules-parity-dumps.mjs), [dumps 5](../../tests/rules-parity-dumps.mjs), [dumps 6](../../tests/rules-parity-dumps.mjs) | Airfield and dump demolition. E-032 thirds, 18 readings, 19–21 CP boundary, retreat and a real Graziani order. |
+| [3:04:48](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11088s) | Controlled | [air 5](../../tests/video-air.mjs), [mines 3](../../tests/video-mines.mjs), [dumps 1](../../tests/rules-parity-dumps.mjs) | In heat normal construction takes ten extra water. A dump costs three CP, ten stores and no water. |
 | [3:05:43](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11143s) | Partial | [mines 3](../../tests/video-mines.mjs) | Real field consumes 15 stores and 15 ammunition. Completion timing separate. |
 | [3:05:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11153s) | Controlled | [mines 1](../../tests/video-mines.mjs) | Friendly, enemy and escorted movement prices. |
 | [3:06:25](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=11185s) | Controlled | [mines 2](../../tests/video-mines.mjs), [mines 3](../../tests/video-mines.mjs) | Equal hidden price, different losses and costs. Dummy uses three stores. |
@@ -398,7 +398,7 @@ Air controls in `air/probes.rs`
 | [5:25:00](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19500s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Forward units pay gun losses while supplied rear guns remain. |
 | [5:25:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19553s) | Controlled | [ground 11](../../tests/video-ground.mjs) | Repositioning in the barrage step is refused in both directions. |
 | [5:26:01](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19561s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Four Italian gun records. |
-| [5:26:17](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19577s) | Partial | [ground 6](../../tests/video-ground.mjs) | Aresca HQ survives TOE loss. Regimental gun case remains. |
+| [5:26:17](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19577s) | Controlled | [ground 18](../../tests/video-ground.mjs) | A d66 65 from 7 Medium removes the last 65/17 point. 1st Libyan Regiment HQ remains at C3823, zero strength and attached. |
 | [5:26:35](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19595s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Six 75/27, two 47/32 and two single 65/17 guns. |
 | [5:27:33](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19653s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Eight forward artillery points plus two AT. CW batteries and six 2-pounders checked. |
 | [5:28:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19725s) | Controlled | [ground 6](../../tests/video-ground.mjs) | 3 RHA forward. 4 RHA and 7 Medium rear. |
@@ -419,17 +419,17 @@ Air controls in `air/probes.rs`
 | [5:42:02](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20522s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Three collateral rolls, no truck losses. |
 | [5:42:33](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20553s) | Controlled | [ground 10](../../tests/video-ground.mjs) | The one-point infantry loss takes one heavy truck. The incidental d66 of 24 adds zero. At 46 the pin alone takes no trucks. |
 | [5:42:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20570s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Four ammo per point gives 32 including HQs and 48 CW. No terrain adjustment. |
-| [5:43:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20631s) | Partial | [ground 6](../../tests/video-ground.mjs) | Pin denial exercised. Cohesion limit remains. |
+| [5:43:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20631s) | Controlled | [ground 10](../../tests/video-ground.mjs), [ground 18](../../tests/video-ground.mjs) | Pinned IX cannot leave. With DP tally 26, 1 KRRC can retire at cohesion −25 but not −26 under R-001. |
 | [5:44:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20655s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Commonwealth remains in place. |
 | [5:45:02](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20702s) | Controlled | [ground 6](../../tests/video-ground.mjs), [ground 10](../../tests/video-ground.mjs) | IX alone pinned. The parent cannot carry IX away. F113 A lets VIII return to C3822 with its trucks for one CP while retaining attachment. F151 A leaves siblings available to fight. |
 | [5:47:55](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20875s) | Controlled | [ground 6](../../tests/video-ground.mjs) | 25 infantry, eight CV33s after breakdown and forward guns before anti-armour. |
-| [5:49:09](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20949s) | Partial | [ground 4](../../tests/video-ground.mjs) | Weapon footnote verified. Test GT62 and GT63 separately. |
+| [5:49:09](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20949s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 19](../../tests/video-ground.mjs) | Both HQ guns have zero anti-armour at GT62 and GT63. Six 75/27s denied at GT62 fire at GT63 and 65 destroys four A9s. |
 | [5:50:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21036s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Commit eight Axis artillery points, CW Guards and A9s. Both AT units fire first. |
 | [5:52:42](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21162s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | CV33 has no AT rating. Assign its eight points to assault. |
 | [5:53:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21233s) | Partial | [ground 6](../../tests/video-ground.mjs) | Sealed assignments tested. Other information boundaries remain. |
 | [5:54:13](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21253s) | Partial | [assault 48](native-cases.md#case-48), [assault 60](native-cases.md#case-60) | Two 1 KRRC points probe Fort Capuzzo at basic −3 for two CP with no engagement. Exact half and later contact exception remain. |
 | [5:54:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21290s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Full assault chosen. |
-| [5:55:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21328s) | Partial | [ground 6](../../tests/video-ground.mjs) | Both AT units target armour. Gun-only target denial remains. |
+| [5:55:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21328s) | Controlled | [ground 6](../../tests/video-ground.mjs), [ground 19](../../tests/video-ground.mjs) | Against unarmoured 3 RHA alone an identical 65 does four nominal damage but no loss. Three of the six attacking gun points may rejoin close assault. |
 | [5:55:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21351s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Later forward gun losses. |
 | [5:56:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21370s) | Table or calculation | [ground 4](../../tests/video-ground.mjs) | Tank protection one each, A9 and CV33 fire factors. |
 | [5:56:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=21405s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Six 2-pounders at four give 24 or two. A 42 removes three of eight CV33s. |
