@@ -325,3 +325,15 @@ All except case 27 passed in the baseline Rust run. The revised §30.15 check in
 ## Case 81
 
 [commando.rs](../../crates/cna-game/src/commando.rs) · `layforce_lands_after_a_game_turn_in_alexandria_27_72_27_73`
+
+## Case 82
+
+[captured.rs](../../crates/cna-game/src/captured.rs) · `a_tank_unit_absorbs_captured_tanks_into_its_own_model_and_an_hq_may_not`
+
+## Case 83
+
+[captured.rs](../../crates/cna-game/src/captured.rs) · `a_surrendered_tank_battalion_s_tanks_serve_the_captor_once_repaired_28_3`
+
+## Case 84
+
+[operations.rs](../../crates/cna-game/src/operations.rs) · `an_airfield_takes_three_anti_aircraft_units_free_and_a_strip_one_9_16`
