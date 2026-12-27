@@ -252,16 +252,18 @@ def inspect(browser, saves):
     expect(camp).to_be_visible()
     expect(camp).to_have_attribute('aria-label','12 prisoner points at C4021. 3 guards here, 3 needed to march all.')
     # Keep the troop allowance and stack badge readable beside the camp.
-    assert camp.evaluate("""e=>{
+    snap('escort-flat')
+    overlaps = camp.evaluate("""e=>{
         const c=e.getBoundingClientRect()
         const stack=document.querySelector('[data-stack="C4021"]')
-        return [...stack.querySelectorAll(':scope > [data-unit]:not(.under), :scope > .badge')].every(el=>{
+        return [...stack.querySelectorAll(':scope > [data-unit]:not(.under), :scope > .badge')].flatMap(el=>{
             const b=el.getBoundingClientRect()
             return b.bottom<=c.top || c.right<=b.left || b.right<=c.left || c.bottom<=b.top
+                ? [] : [{stack:b.toJSON(),camp:c.toJSON()}]
         })
     }""")
+    assert not overlaps, overlaps
     expect(test('prisoner-camp').and_(page.locator('[data-hex="C3921"]'))).to_have_count(0)
-    snap('escort-flat')
     test('terrain-3d').click()
     expect(camp).to_be_hidden()
     jump(test('march-panel'))

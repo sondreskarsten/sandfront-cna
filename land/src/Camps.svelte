@@ -1,6 +1,7 @@
 <svelte:options namespace="svg" />
 <script lang="ts">
   import { centre } from "./geom";
+  import { COUNTER } from "./counters";
   import { isHex } from "./map";
   import { escortPlan } from "./prisoners";
   import type { View } from "./types";
@@ -20,10 +21,14 @@
     {@const guard = escortPlan(view, hex, points)!}
     {@const short = guard.needed > guard.available}
     {@const close = scale > 1.25}
+    {@const size = Math.min(.95,Math.max(.76,1.95/scale))}
+    <!-- Clear the whole face and its shadow, including minimum-size counters. -->
+    {@const foot = (COUNTER/2 + .95)*.92*Math.max(1,16/(COUNTER*scale))}
+    {@const offset = foot + 1.4 + (short?6:4.6)*size}
     {@const caption = points + " prisoner points at " + hex + ". " +
       guard.available + " guards here, " + guard.needed + " needed to march all."}
     <g role="img" aria-label={caption} data-testid="prisoner-camp" data-hex={hex}
-       transform={`translate(${x - 5} ${y + 17.5}) scale(${Math.min(.95,Math.max(.76,1.95/scale))})`}>
+       transform={`translate(${x - (close?4:0)} ${y + offset}) scale(${size})`}>
       <title>{caption}</title>
       <rect x="-5.6" y="-4.6" rx="1.8" width={close?18.5:11.2} height="9.2"
         fill={short?"#843523":"#183b44"} stroke="#f6da9b" stroke-width=".6" />
