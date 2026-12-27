@@ -1159,10 +1159,9 @@
                 </div>
               {/if}
               {#if view.support&&(!automatic||paused)&&!hex}
-                {@const best=staffOrder}
-                {@const proceed=(best?.priority??0)>0}
+                {@const best=staffOrder && staffOrder.priority>0 ? staffOrder : undefined}
                 <button class="sf-ochre" disabled={busy||deploying} data-testid="staff-pick"
-                  onclick={()=>issueCampaign(proceed?best.id:'end')}>{proceed?best.title:'End '+view.support.title.toLowerCase()} →</button>
+                  onclick={()=>issueCampaign(best?.id??'end')}>{best?best.title:'End '+view.support.title.toLowerCase()} →</button>
               {/if}
               {#if message&&!advice}<p class="sf-result">{message}</p>{/if}
               {#if problem}<p role="alert">{problem}</p>{/if}
