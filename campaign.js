@@ -53,6 +53,7 @@ function bind(Native,map){
     return new this(raw,{scenario,pins:[],ready:false})
   }
   static scenarios(){return Native.scenarios()}
+  static turnSequence(logistics,air){return Native.turnSequence(logistics,air)}
   static rulesCommit(){return Native.rulesCommit()}
   static load(snapshot){
     const head=parse(snapshot),data=head.sandfront
