@@ -136,7 +136,12 @@ impl Game {
     pub fn log_size(&self)->usize{self.state.log.len()}
 
     pub fn campaign_status(&self) -> Result<String> {
-        Ok(self.state.command()?.status().to_string())
+        let command = self.state.command()?;
+        let mut status = command.status();
+        if self.state.organised && !command.queue.is_empty() {
+            status["reorganised"] = json!(true);
+        }
+        Ok(status.to_string())
     }
 
     pub fn campaign_count(&self) -> Result<usize> {
@@ -154,12 +159,14 @@ impl Game {
     pub fn campaign_window(&mut self, start: bool) -> Result<String> {
         let flown = !start && self.state.command()?.completes_missions();
         self.state.command_mut()?.window(start)?;
-        self.missions_flown(flown)
+        self.after_window(flown)
     }
 
-    /// The Axis's torpedoes go in once the air missions are flown (30.43).
-    fn missions_flown(&mut self, flown: bool) -> Result<String> {
+    /// A window can end by order or automatically when no choices remain.
+    fn after_window(&mut self, flown: bool) -> Result<String> {
         let mut events = vec![];
+        self.state.finish_deferred_organisation(self.data, &mut events);
+        // The Axis's torpedoes go in once the air missions are flown (30.43).
         if flown {
             self.state.make_chariot_raid(self.data, &mut events);
         }
@@ -169,7 +176,7 @@ impl Game {
     pub fn campaign_record(&mut self, side: &str, order: &str, raid: bool) -> Result<String> {
         let flown = !raid && order == "end" && self.state.command()?.completes_missions();
         self.state.record_command(Self::side(side)?, order, raid)?;
-        self.missions_flown(flown)
+        self.after_window(flown)
     }
 
     pub fn campaign_save(&self, modules: &str) -> Result<String> {

@@ -94,8 +94,22 @@ impl Schedule {
 
     /// The same, from any `Source`.
     pub fn load_from(src: &dyn crate::source::Source) -> Result<Schedule> {
-        let t: Table = serde_json::from_value(load_table(src, "reinforcement-schedule")?)
+        let mut t: Table = serde_json::from_value(load_table(src, "reinforcement-schedule")?)
             .context("parsing reinforcement-schedule")?;
+        // The supplied reinforcements.json and formation_moves in the
+        // rules implementation agree on "less 4 NZ Bde". F79 marks that
+        // reading as uncertain. Leave the original chart and any explicit
+        // exclusion in a newer chart intact.
+        for row in &mut t.rows {
+            if row.side == Side::Cw
+                && row.kind == Kind::Withdraws
+                && row.at == GameTime::new(72, 2)
+                && row.units.iter().any(|u| u.as_str() == "unit:cw:2-nz-hq")
+                && row.less.is_empty()
+            {
+                row.less.push(UnitId::parse("unit:cw:4-nz-hq")?);
+            }
+        }
         Ok(Schedule {
             through: t.through,
             rows: t.rows,
@@ -187,5 +201,11 @@ mod tests {
             .next()
             .unwrap();
         assert_eq!(row.less.len(), 2);
+        let row = s
+            .withdrawals(Side::Cw, GameTime::new(72, 2))
+            .next()
+            .unwrap();
+        assert_eq!(row.less, [UnitId::parse("unit:cw:4-nz-hq").unwrap()]);
+        assert_eq!(row.transport.unwrap().motorisation, 90);
     }
 }

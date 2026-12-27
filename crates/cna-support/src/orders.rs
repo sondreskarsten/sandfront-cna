@@ -616,9 +616,10 @@ impl<'a> Run<'a> {
                 for k in KINDS {
                     let Some(job) = self.road_quote(t, &data().places["Nofilia"], t.count, Some(k)) else { continue };
                     let id = t.id.clone();
+                    let hold = if job.keep { " · stays aboard unless a dump is ready" } else { "" };
                     list.push(Offer::new(format!("road-{}-{k}", t.id), format!("{from} → Nofilia · {} {k}", num(job.n)),
-                        format!("{} {} trucks · load now, travel {} stages · {} fuel", num(job.count), t.class, num(job.stages), num(job.cost)),
-                        from, -1., "Off-map road", move |r| r.dispatch(&id, &job).map(drop)));
+                        format!("{} {} trucks · load now, travel {} stages · {} fuel{hold}", num(job.count), t.class, num(job.stages), num(job.cost)),
+                        from, if job.keep { -2. } else { -1. }, "Off-map road", move |r| r.dispatch(&id, &job).map(drop)));
                 }
                 continue;
             }
@@ -1085,7 +1086,7 @@ impl<'a> Run<'a> {
         }
     }
 
-    fn truck_jobs(&self, bulk: bool, list: &mut List) {
+    fn truck_jobs(&self, bulk: bool, groups: &Dict<Vec<&Piece>>, list: &mut List) {
         let s = self.me();
         for t in &s.trucks {
             if !t.parked() || t.moved.yes() {
@@ -1110,7 +1111,8 @@ impl<'a> Run<'a> {
                 continue;
             }
             let parent = t.attached.as_ref().and_then(|a| self.v.piece(a));
-            if let Some(p) = parent.filter(|p| p.cohesion.level > -5. && !s.did(&format!("attach-{}", t.id)) && !s.did(&format!("attach-{}-{}", t.id, p.id))) {
+            if let Some(p) = parent.filter(|p| p.cohesion.level > -5.
+                && !s.did(&format!("attach-{}", t.id)) && !s.did(&format!("attach-{}-{}", t.id, p.id))) {
                 let (id, h) = me();
                 list.push(Offer::new(format!("detach-{id}"), format!("{label} trucks"), format!("Detach from {} · {id}", p.name), &t.hex, -2.,
                     "First line", move |r| {
@@ -1133,15 +1135,20 @@ impl<'a> Run<'a> {
                         Ok(())
                     }));
             }
-            if t.attached.is_none() && !s.did(&format!("detach-{}", t.id)) && let Some(p) = self.own().find(|p| p.at() == h) {
-                let (id, h) = me();
-                let (unit, name) = (p.id.clone(), p.name.clone());
-                list.push(Offer::new(format!("attach-{id}"), format!("{label} trucks"), format!("Assign to {} · {id}", p.name), &t.hex, -2.,
-                    "First line", move |r| {
-                        r.truck_mut(&id)?.attached = Some(unit);
-                        r.emit(format!("{h} · {id} assigned to {name}."));
-                        Ok(())
-                    }));
+            if t.attached.is_none() && !s.did(&format!("detach-{}", t.id)) && let Some(stack) = groups.get(h) {
+                // §§8.97, 53.11. The stack follows own() order. Preserve
+                // the original command for its first unit and name the rest.
+                for (i, p) in stack.iter().enumerate() {
+                    let (id, h) = me();
+                    let (unit, name) = (p.id.clone(), p.name.clone());
+                    let key = if i == 0 { format!("attach-{id}") } else { format!("attach-{id}-{unit}") };
+                    list.push(Offer::new(key, format!("{label} trucks"), format!("Assign to {name} · {id}"), &t.hex, -2.,
+                        "First line", move |r| {
+                            r.truck_mut(&id)?.attached = Some(unit);
+                            r.emit(format!("{h} · {id} assigned to {name}."));
+                            Ok(())
+                        }));
+                }
             }
             if let Some(p) = parent.filter(|_| !s.did(&format!("unload-{}", t.id))) {
                 let room = t.count - row.space(&t.cargo);
@@ -1247,7 +1254,7 @@ impl<'a> Run<'a> {
                     }
                     let _ = self.demolition(h, pieces, false, &mut list);
                 }
-                self.truck_jobs(bulk, &mut list);
+                self.truck_jobs(bulk, &groups, &mut list);
                 if bulk {
                     self.road_controls(&mut list);
                     self.protect_jobs(&mut list);
