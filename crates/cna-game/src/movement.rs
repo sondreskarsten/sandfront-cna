@@ -15,7 +15,7 @@ use cna_data::characteristics::{Mark, Rating};
 use cna_data::cp::Cp;
 use cna_data::map::{HexId, Terrain};
 use cna_data::oa::ReconVehicle;
-use cna_data::scenario::{Side, Status};
+use cna_data::scenario::Side;
 use cna_rules::movement::{Mobility, Step, Weather as StepWeather, step_cost};
 
 /// The Commonwealth never goes west of Marble Arch, A2109 (8.1x).
@@ -436,12 +436,7 @@ impl GameState {
             ));
         }
         self.garrison_held(p)?;
-        if p.status == Some(Status::InTraining) {
-            return Err(Illegal::new(
-                "5.2",
-                format!("{} is in training and may not move voluntarily", p.id),
-            ));
-        }
+        self.training_allows(p, matches!(self.pending, Some(Pending::Reaction { .. })))?;
         if p.reserve == Some(Reserve::II) {
             return Err(Illegal::new(
                 "18.2x",
@@ -1187,6 +1182,16 @@ pub(crate) mod test_support {
         v.iter().map(|s| hex(s)).collect()
     }
 
+    /// Supply a current assignment for isolated movement tests. The
+    /// Combined replay exercises the school and its actual study orders.
+    pub fn lesson(state: &mut GameState, pupil: &PieceId, teacher: &str) {
+        let record = serde_json::json!({"roster": {(pupil.as_str()): {
+            "stage": (u16::from(state.clock.game_turn) - 1) * 3 + u16::from(state.clock.stage),
+            "completed": 2, "teacher": teacher, "hex": state.pieces[pupil].hex().unwrap()
+        }}});
+        state.command_mut().unwrap().support.load("training", &record.to_string()).unwrap();
+    }
+
     /// Takes every piece off a road hex, so that the road limit of 9.33 leaves
     /// the way open.
     pub fn clear_road(state: &mut GameState, at: &str) {
@@ -1235,6 +1240,63 @@ mod tests {
 
     fn snapshot(state: &GameState) -> String {
         serde_json::to_string(state).unwrap()
+    }
+
+    #[test]
+    fn a_released_pupil_can_return_to_school_and_hold_its_parent_for_one_stage_48_0() {
+        use crate::clock::Half;
+        let data = Data::load("campaign-game").unwrap();
+        let mut s = GameState::combined_game(&data, 7).unwrap();
+        crate::state::test_support::auto_place(&data, &mut s);
+        let pupil = pid("unit:cw:2-3-aus");
+        let parent = PieceId::from(s.pieces[&pupil].parent.as_ref().unwrap());
+        let teacher = pid("unit:cw:1-krrc");
+        let idle = pid("unit:cw:2-rflbde");
+        s.pending = None;
+        s.command_mut().unwrap().queue.clear();
+        s.player_a = Some(Side::Cw);
+        s.clock.phase = Phase::MovementCombat;
+        s.clock.half = Some(Half::A);
+        s.clock.segment = Some(Segment::Movement);
+        s.pieces.retain(|id, _| [&parent, &pupil, &teacher, &idle].contains(&id));
+        for p in s.pieces.values_mut() {
+            p.location = Location::Hex(hex("E1730"));
+            p.attached_to = None;
+            p.cp_spent = Cp::ZERO;
+            p.cohesion.level = -7;
+        }
+        s.pieces.get_mut(&pupil).unwrap().attached_to = parent.unit();
+        assert_eq!(s.able_to_move(&s.pieces[&pupil]).unwrap_err().case, "5.2");
+        for id in [&pupil, &parent] {
+            let release = serde_json::json!([{"kind":"release-training","piece":id,"amount":1}]);
+            s.resolve_support(&data, &release.to_string()).unwrap();
+            s.able_to_move(&s.pieces[id]).unwrap();
+        }
+        lesson(&mut s, &pupil, teacher.as_str());
+        assert_eq!(s.able_to_move(&s.pieces[&pupil]).unwrap_err().case, "48.0");
+        s.able_to_move(&s.pieces[&teacher]).unwrap();
+        let party = std::slice::from_ref(&parent);
+        let offer = s.reachable(&data, Side::Cw, party, Purpose::Move).unwrap_err();
+        let order = s.move_pieces(&data, Side::Cw, party, &[hex("E1729")], false, None).unwrap_err();
+        assert_eq!(offer.case, "48.0");
+        assert_eq!(offer.reason, order.reason);
+        assert!(order.reason.contains(pupil.as_str()));
+        assert_eq!(s.pieces[&pupil].cp_spent, Cp::ZERO);
+
+        // 6.24 excludes the pupil and teacher, not everyone in the hex.
+        // The roster remains here to prove stale records expire by date.
+        s.clock.stage = 2;
+        s.start_stage();
+        for id in [&pupil, &teacher] {
+            assert_eq!(s.pieces[id].cohesion.level, -7);
+        }
+        assert_eq!(s.pieces[&idle].cohesion.level, -2);
+        s.moving_stack(Side::Cw, &s.carried(party).unwrap(), true).unwrap();
+        s.clock.stage = 3;
+        s.start_stage();
+        for id in [&pupil, &teacher] {
+            assert_eq!(s.pieces[id].cohesion.level, -2);
+        }
     }
 
     #[test]

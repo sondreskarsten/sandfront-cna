@@ -199,3 +199,58 @@ test('3:07:50, 3:15:56 | 2/3 Australian completes a morale point before its next
   assert.equal(record().completed,0)
   roundTrip(g)
 })
+
+test('3:07:50 | releasing 2/3 Australian cancels the lesson and studying again holds its column',t=>{
+  const g=campaign(t)
+  const id='unit:cw:2-3-aus'
+  advance(g,v=>v.support?.phase==='training')
+  const order=campaign=>issue(g,'cw',{campaign})
+  order('study-'+id)
+  assert.equal(g.state.training.roster[id].stage,1)
+  order('release-all')
+  assert.equal(g.state.training.roster[id].stage,undefined)
+  assert.notEqual(g.board.pieces[id].status,'in-training')
+  order('study-'+id)
+  assert.equal(g.state.training.roster[id].stage,1)
+  assert.notEqual(g.board.pieces[id].status,'in-training')
+  const resumed=reopen(t,g.save())
+  advance(resumed,v=>!v.support&&!v.pending&&v.clock.segment==='movement'&&v.to_act==='cw')
+  const p=resumed.board.pieces
+  let leader=id
+  while(p[leader].attached_to&&p[p[leader].attached_to]?.location?.hex===p[id].location.hex)
+    leader=p[leader].attached_to
+  const stack=[leader]
+  const before=resumed.save()
+  const query=JSON.parse(resumed.reachable('cw',JSON.stringify(stack),'move'))
+  assert.equal(query.illegal?.case,'48.0')
+  assert.ok(query.illegal.reason.includes(id))
+  const travel=JSON.stringify({move:{pieces:stack,path:['E1729']}})
+  assert.deepEqual(JSON.parse(resumed.apply('cw',travel)).illegal,query.illegal)
+  assert.ok(before===resumed.save(),'A refused move changed the game')
+  advance(resumed,()=>resumed.state.training.closed===1)
+  assert.equal(resumed.state.training.roster[id].completed,1)
+  assert.equal(resumed.state.training.roster[id].stage,undefined)
+  roundTrip(resumed)
+})
+
+test('3:15:31 | one CP from a pupil or instructor interrupts a morale lesson',t=>{
+  const g=campaign(t),id='unit:cw:2-3-aus'
+  advance(g,v=>v.support?.phase==='training')
+  issue(g,'cw',{campaign:'study-'+id})
+  const teacher=g.state.training.roster[id].teacher
+  for(const change of ['quiet','reaction','instructor CP','instructor leaves']){
+    const pieces=structuredClone({[id]:g.board.pieces[id],[teacher]:g.board.pieces[teacher]})
+    const c={turn:1,stage:1,group:1,side:'cw',scenario:'campaign-game',phase:'training',
+      training:structuredClone({roster:{[id]:g.state.training.roster[id]}}),view:{pieces},
+      emit:()=>{},effect:()=>assert.fail('Interrupted or early morale gain')}
+    c.training.roster[id].completed=3
+    if(change==='reaction')pieces[id].cp_spent=1
+    if(change==='instructor CP')pieces[teacher].cp_spent=1
+    if(change==='instructor leaves')pieces[teacher].location={hex:'E1430'}
+    P.closeStage(c)
+    P.closeStage(c)
+    assert.equal(c.training.roster[id].completed,change==='quiet'?4:3,change)
+    assert.equal(c.training.roster[id].stage,undefined)
+    assert.equal(c.training.closed,1)
+  }
+})

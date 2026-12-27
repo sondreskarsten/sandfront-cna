@@ -414,7 +414,8 @@
         return fronts.get(h);
       }
       const pool=react ? pending.reaction.eligible.map(id=>v.pieces[id]).filter(Boolean) : mine;
-      const available=pool.filter(p=>at(p) && !(leaving[p.id] && rear.includes(at(p)) && !excess) && selectable(p) && (!p.garrison_of || excess) && p.status!=='in-training'
+      // The native reaction list already checks the §5.2 C.3 exception.
+      const available=pool.filter(p=>at(p) && !(leaving[p.id] && rear.includes(at(p)) && !excess) && selectable(p) && (!p.garrison_of || excess) && (react || p.status!=='in-training')
         && (p.kind!=='hq' || children.has(p.id)) && !(rail && v.working?.includes(p.id))
         && (purpose!=='move' || (excess ? at(p)===excess : !moved.has(p.id) && (!v.cycle || continuing.has(p.id)))))
         .map(p=>{
