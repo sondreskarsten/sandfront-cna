@@ -23,6 +23,8 @@
   import PhaseControls from "./PhaseControls.svelte";
   import Placements from "./Placements.svelte";
   import BuiltHexsides from "./BuiltHexsides.svelte";
+  import Works from "./Works.svelte";
+  import Harbours from "./Harbours.svelte";
   import Reachable from "./Reachable.svelte";
   import { describeSave, saveName } from "./saves";
   import { readAutosave, writeAutosave } from "./autosave";
@@ -52,17 +54,7 @@
   import { manual,guide,plate,plans,type Seats,type Candidate } from "./sandfront";
   import { tick } from 'svelte'
   import sample from '../fixtures/graziani-victory.json'
-  const tour:[number,string,string,string][]=[
-    [56,'Frontier deployment','C4021','Italy has the initiative. Look at the Italian stacks west of Sollum and the Commonwealth force at Halfaya.'],
-    [63,'Sollum occupied','C4021','The 1st Libyan formation moves into Sollum. The Commonwealth can now react before play resumes.'],
-    [70,'Artillery at Halfaya','C3922','Both sides have submitted their sealed barrage orders. The engine can reveal the firing instructions.'],
-    [74,'Close assault','C3922','The assault at Halfaya ends in surrender. Inspect the hex and the battle log.'],
-    [78,'Prisoner escort','C4120','Twelve prisoner points march under guard from Sollum toward Bardia.'],
-    [101,'Withdrawal east','C4131','The Commonwealth artillery uses a reaction to withdraw from Sidi Barrani onto Map D.'],
-    [127,'An independent battalion','C4021','The Axis detaches the VI Libyan Battalion. It can now move separately.'],
-    [153,'Sidi Barrani taken','C4131','The detachment enters Sidi Barrani. The Axis must keep supplies flowing from Tobruk.'],
-    [523,'End of the offensive','C4131','Both sides hold their positions through the remaining stages. The engine checks the supply routes and objectives.']
-  ]
+  import { tour } from './tour'
   let chapter=$state(-1), turning=$state(false), saveWarning=$state('')
   const frames=new globalThis.Map<number,string>()
   async function study(i:number){
@@ -995,6 +987,7 @@
         <Map game={view} onfront={()=>{if(view?.support)hex=null}} scenario={view.scenario} bind:this={map} {onhex} onhover={(h) => (hover = h)} ongoto={(h) => { if (!locating) hex = h; }}>
           {#snippet overlays(scale)}
             <BuiltHexsides built={view?.built_hexsides} />
+            <Works forts={view?.fortifications} mines={view?.minefields} />
             <Placements hexes={picked ? placements : workItem ? workHexes : motorHexes} />
             <Marks hexes={asked} kind="zoc" />
             <Marks hexes={toAssault} kind="assault" />
@@ -1003,6 +996,7 @@
             <Marks hexes={wrecked} kind="wreck" />
             <Reachable {reaches} {from} part="fill" />
             <Counters view={view!} selected={hex} {scale} />
+            <Harbours harbours={view?.harbours} />
             <Ships view={view!} />
             {#if view?.field}
               <SupportMarks field={view.field} phase={view.support} {scale} selected={hex}/>

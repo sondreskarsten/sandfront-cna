@@ -9,7 +9,7 @@ const {SandConvoys:sea, SandLogistics:supply, SimData} = globalThis
 const rules = process.env.SANDFRONT_RULES
 assert.ok(rules,'Set SANDFRONT_RULES to the local sandfront-rules checkout')
 const git = (...args) => execFileSync('git',args,{encoding:'utf8'}).trim()
-assert.equal(git('-C',rules,'rev-parse','HEAD'),'fdd2e4fbde75d9c5b3808c881b9653e82d9ffd96')
+assert.equal(git('-C',rules,'rev-parse','HEAD'),'5f70a85d4f605788c91874b817e77a3c58ee9962')
 assert.equal(git('-C',rules,'status','--porcelain','--','R','data','NAMESPACE','tests'),'', 'Use a clean oracle')
 const oracle = JSON.parse(execFileSync(process.env.RSCRIPT || 'Rscript',
   ['--vanilla','tests/rules-parity.R',rules],{encoding:'utf8',maxBuffer:4*1024*1024}))

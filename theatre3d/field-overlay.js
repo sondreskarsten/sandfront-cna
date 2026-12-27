@@ -35,12 +35,13 @@ function decisionFlags(c,project){
   }
   const waits=flags.length
   if(!field.decision)for(const [hex,cell] of field.hexes){
-    if(!cell.prisoners&&!cell.guards)continue
+    if(!cell.prisoners&&!cell.guards&&!cell.harbour)continue
     const p=project(hex)
     if(!p||p.r<29)continue
     const parts=[]
     if(cell.prisoners)parts.push(cell.prisoners+' POW')
     if(cell.guards)parts.push(cell.guards+(cell.guards===1?' guard':' guards'))
+    if(cell.harbour)parts.push('Port '+cell.harbour.level+'/'+cell.harbour.max+(cell.harbour.mined?' mined':'')+(cell.harbour.blocked?' blocked':''))
     flags.push({p,label:parts.join(' · '),custody:true})
   }
   anchors.set(c,flags)
@@ -115,6 +116,9 @@ function marksOf(events){
       if(e.from&&e.to&&e.from!==e.to)items.push({kind:'haul',from:e.from,to:e.to})
     }else if(type==='air-lifted'){
       if(e.from?.hex&&e.to?.hex)items.push({kind:'lift',from:e.from.hex,to:e.to.hex})
+    }else if(type==='moved-off-map'){
+      const hex=where(e.piece)
+      if(hex&&!e.location?.hex)items.push({kind:'leave',hex})
     }else if(type==='arrived'){
       if(e.at?.hex)items.push({kind:'arrive',hex:e.at.hex,ids:e.pieces||[]})
     }
@@ -344,6 +348,7 @@ export function fieldOverlay(c,cells,project,point,{showFront,showTransit,width,
     if(item.kind==='loss')chip(c,p.x+p.r*.3,y,'−'+item.points,'#a3261d')
     else if(item.kind==='fallback')chip(c,p.x,y+18,item.text,'#8a5a1c')
     else if(item.kind==='stall')chip(c,p.x-p.r*.3,y+18,'broke down','#5d554b')
+    else if(item.kind==='leave')chip(c,p.x,y-18,'left the map','#3f5a6b')
     else if(item.kind==='arrive')chip(c,p.x,y-18,'arrived','#2f6b4a')
     else if(item.kind==='gone'){
       // An open ring with a bar: the rail-cut disc on the board keeps its cross.
