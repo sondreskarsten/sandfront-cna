@@ -107,6 +107,7 @@ function supplyPosition(){
     const p=s.pieces[id]
     p.location={hex:p.side==='axis'?'C3922':'C3824'}
   }
+  for(const id of cw)s.pieces[id].off_road=true
   s.pieces[tank].attached_to=hq
   s.weather='normal'
   const [l,m]=attached
@@ -983,4 +984,172 @@ test('6:15:45 | under §15.74 an engagement roll loses effect when the defender 
   const p=view(g).pieces
   assert.ok(cw.every(id=>p[id].location.hex==='C3825'&&p[id].cp_spent===4&&!p[id].engaged))
   roundTrip(g)
+})
+
+test('4:24:18 and 5:07:13 | air pins still allow defence, then contact and engagement give distinct exits',t=>{
+  const s=JSON.parse(attack(t).save())
+  // Peterhead is fictional. Use the shown road engagement, with air
+  // pins imposed on IX, 1 KRRC and 3 RHA before either side allocates.
+  s.sandfront.pins=[ix,cw[0],cw[4]]
+  const g=reopen(t,JSON.stringify(s))
+  const assign=assignments=>({'assign-forces':{assignments}})
+  const refuse=(game,side,order,rule)=>{
+    const saved=game.save()
+    const result=JSON.parse(game.apply(side,JSON.stringify(order)))
+    assert.equal(result.illegal?.case,rule)
+    assert.ok(game.save()===saved)
+  }
+  assert.deepEqual(sort(g.pinned),sort(s.sandfront.pins))
+  issue(g,'axis',{'gun-positions':{forward:[]}})
+  issue(g,'cw',{'gun-positions':{forward:[cw[4]]}})
+  for(const side of ['axis','cw'])issue(g,side,{barrage:{fires:[]}})
+  issue(g,'cw','pass')
+  const attackWith=(piece,points)=>assign([{piece,close_assault:[{points,target:'C3824'}]}])
+  refuse(g,'axis',attackWith(ix,5),'41.9')
+  issue(g,'axis',attackWith(tank,8))
+  const defence={piece:cw[0],close_assault:[{points:6}]}
+  refuse(g,'cw',assign([defence,{piece:cw[4],anti_armour:[{points:6}]}]),'41.92')
+  issue(g,'cw',assign([defence]))
+  const base=JSON.parse(g.save())
+  assert.deepEqual(base.rng,{seed:9,draws:4})
+  // Keep the first branch on the original stream. The second uses a
+  // controlled alignment to force the alternative engagement result.
+  for(const [draws,atk,def,engaged,price] of [[4,62,22,false,2],[9,55,64,true,4]]){
+    const c=reopen(t,JSON.stringify({...base,rng:{seed:9,draws}}))
+    let e=issue(c,'axis',{assault:{target:'C3824'}})
+    for(let i=0;i<6&&view(c).pending?.losses;i++)e=issue(c,view(c).to_act,'pass')
+    const a=e.find(x=>x.assault).assault
+    assert.deepEqual([a.attacker.reading,a.defender.reading,a.attacker.engaged,a.defender.retreat],
+      [atk,def,engaged,0])
+    assert.deepEqual([a.attacker_raw,a.defender_raw],[8,24])
+    assert.ok(e.some(x=>x['defender-fired']?.piece===cw[0]&&x['defender-fired'].points===6))
+    const p=view(c).pieces
+    assert.deepEqual([p[tank].cp_spent,p[tank].contact,p[tank].engaged],[7,!engaged,engaged])
+    issue(c,'axis','end-segment')
+    issue(c,'axis','end-segment')
+    issue(c,'cw',{'declare-zoc':{exerting:['C3824']}})
+    const exit=id=>({move:{pieces:[id],path:['C3822']}})
+    refuse(c,'axis',exit(hq),'41.9')
+    issue(c,'axis',{detach:{piece:tank}})
+    assert.equal(view(c).pieces[tank].cp_spent,8)
+    const out=issue(c,'axis',exit(tank))
+    assert.equal(out.find(x=>x['contact-broken'])['contact-broken'].cost,price)
+    assert.equal(out.find(x=>x.moved).moved.cost,1)
+    const q=view(c).pieces
+    assert.deepEqual([q[tank].location.hex,q[tank].cp_spent,q[ix].location.hex],['C3822',9+price,'C3823'])
+    roundTrip(c)
+  }
+})
+
+test('4:45:26–4:46:09 | six off-road defenders, five Axis SP and exactly one more battalion',t=>{
+  const s=JSON.parse(place(t).save())
+  assert.ok(cw.every(id=>s.pieces[id].location.hex==='C3824'&&s.pieces[id].off_road))
+  assert.ok(force.every(id=>s.pieces[id].location.hex==='C3922'))
+  assert.equal(s.pieces[tank].attached_to,hq)
+  // Keep the unrelated opening British stock out of this controlled
+  // vacancy check. No capture is part of the example.
+  delete s.sandfront.logistics.cw.dumps.C3922
+  for(const n of [1,2]){
+    const ids=['unit:it:114th-infantry-bn','unit:it:116th-infantry-bn'].slice(0,n)
+    const copy=structuredClone(s)
+    for(const id of ids){
+      const p=copy.pieces[id]
+      assert.deepEqual([p.equivalent,p.toe],['battalion',5])
+      p.location={hex:'C3822'}
+      delete p.attached_to
+    }
+    const g=reopen(t,JSON.stringify(copy))
+    const e=issue(g,'axis',{move:{pieces:ids,path:['C3922']}})
+    assert.deepEqual(e.find(x=>x.moved).moved,{pieces:ids,cost:1,from:'C3822',to:'C3922'})
+    if(n===1){
+      issue(g,'axis','end-segment')
+      assert.equal(view(g).clock.segment,'position-determination')
+    }else{
+      const before=g.save()
+      const {illegal}=JSON.parse(g.apply('axis','"end-segment"'))
+      assert.equal(illegal.case,'9.14')
+      assert.match(illegal.reason,/C3922 holds 7 SP, over the clear ceiling of 6/)
+      assert.ok(g.save()===before)
+    }
+    roundTrip(g)
+  }
+})
+
+test('4:51:54–4:53:38 and 5:04:49 | integral gun transport, ammunition and refuelling dry tanks',t=>{
+  const {s}=supplyPosition()
+  const a=s.sandfront.logistics.axis
+  assert.deepEqual([artillery,...gunHQs,at,tank,...foot].map(id=>a.units[id].ammo),
+    [24,4,4,6,18,5,5,5,5,5,5])
+  assert.equal(a.dumps.C3922.fuel,0)
+  assert.deepEqual([a.units[artillery].fuel,a.units[tank].fuel],[17,45])
+  a.units[tank].fuel=0
+  const g=reopen(t,JSON.stringify(s))
+  const order=campaign=>issue(g,'axis',{campaign})
+  const deny=campaign=>{
+    const save=g.save()
+    assert.equal(JSON.parse(g.apply('axis',JSON.stringify({campaign}))).illegal.case,'48.0')
+    assert.ok(save===g.save())
+  }
+  assert.equal(view(g).support.phase,'logistics')
+  for(const id of [artillery,at,hq,...gunHQs]){
+    assert.equal(view(g).pieces[id].carriable,undefined)
+    assert.ok(!a.trucks.some(x=>x.rider===id))
+    deny('dismount-'+id)
+  }
+  deny('fill-fuel-C3922')
+  order('unload-T6')
+  const log=()=>g.state.logistics.axis
+  assert.equal(log().trucks.find(x=>x.id==='T6').cargo.fuel,0)
+  assert.equal(log().dumps.C3922.fuel,300)
+  roundTrip(g)
+  order('fill-fuel-C3922')
+  assert.deepEqual([log().dumps.C3922.fuel,log().units[artillery].fuel,log().units[tank].fuel],[254,18,45])
+  deny('fill-fuel-C3922')
+  roundTrip(g)
+
+  // Isolate the guns on clear terrain to distinguish their transport
+  // from separate trucks and tracked vehicles that can break down.
+  const start=JSON.parse(place(t).save())
+  // Filling the personal tank is distinct from paying a movement bill.
+  // The unit can spend first-line cargo in its hex (§49.15–16).
+  for(const attached of [false,true]){
+    const dry=structuredClone(start)
+    const stock=dry.sandfront.logistics.axis
+    stock.units[tank].fuel=0
+    const truck=stock.trucks.find(x=>x.id==='T6')
+    assert.equal(truck.attached,hq)
+    if(!attached)truck.attached=null
+    const c=reopen(t,JSON.stringify(dry))
+    const advance={move:{pieces:[hq],path:['C3822']}}
+    if(attached){
+      issue(c,'axis',advance)
+      assert.equal(view(c).pieces[tank].location.hex,'C3822')
+    }else{
+      const before=c.save()
+      const r=JSON.parse(c.apply('axis',JSON.stringify(advance)))
+      assert.equal(r.illegal.case,'49.16')
+      assert.ok(c.save()===before)
+    }
+    const after=c.state.logistics.axis
+    assert.equal(after.units[tank].fuel,0)
+    assert.equal(after.trucks.find(x=>x.id==='T6').cargo.fuel,attached?291:300)
+    roundTrip(c)
+  }
+
+  const gun=start.pieces[artillery]
+  delete gun.attached_to
+  gun.location={hex:'C2020'}
+  const solo=reopen(t,JSON.stringify(start))
+  const gunStore=()=>solo.state.logistics.axis.units[artillery]
+  assert.deepEqual(gunStore().waterReceipt,[{from:'T6',amount:6}])
+  assert.equal(gunStore().fuel,17)
+  const path=['C2021','C2020','C2021','C2020']
+  issue(solo,'axis',{move:{pieces:[artillery],path}})
+  assert.equal(gunStore().fuel,5)
+  const close=issue(solo,'axis','end-segment')
+  assert.ok(!close.some(x=>x['broke-down']))
+  assert.deepEqual(JSON.parse(solo.save()).rng,start.rng)
+  const p=view(solo).pieces[artillery]
+  assert.deepEqual([p.cp_spent,p.breakdown_halves,p.breakdown_checked,p.toe],[8,32,2,6])
+  roundTrip(solo)
 })

@@ -2,10 +2,19 @@
 
 Run `node tests/video-ground.mjs`. This [worked combat example](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16721s) changes the opening deployment. The test starts Graziani’s Offensive with the combined rules, seed 9. It advances through the normal opening decisions to supply distribution. It then loads controlled placements, truck inventories and normal weather as selected at 5:16:55. The orders from mounting the infantry through entering combat are native. Breakdown uses the unaltered opening dice. Later checks use labelled copies aligned to the narrated rolls.
 
+## 4:24:18 and 5:07:13 · Air pin and repeat movement
+
+Apply the earlier fictional example to three real counters before gun placement. IX cannot initiate combat. Forward 3 RHA cannot fire anti-armour. 1 KRRC can defend with six points. Together with 3 Coldstream Guards this yields 24 raw defence against the eight surviving CV33 points.
+
+* The original seed-9 continuation gives 62 and 22. The tank attack fails, leaving contact.
+* A separate copy aligned to draw nine gives 55 and 64, leaving engagement.
+* On either repeat IX keeps the entire formation from leaving the enemy zone. Detach XXI(L) for one CP. Its original seven spent CP rise to eight. The tank pays two to break contact or four to disengage, then one for C3822. It finishes on 11 or 13 CP. IX stays at C3823.
+
 ## 4:38:41–4:46:31 · Deployment
 
-* At C3824 put 1 KRRC, 3 Coldstream Guards, 4 RHA, 7 Medium, 3 RHA and 1 RTR. 1 RTR has seven A9 points. 3 RHA has six 2-pounder points. The video calls 3 RHA a company at 4:39:56. Its unit row gives battalion equivalence, consistent with the six-point stack. All six units stand on clear terrain. The road movement limit of five is separate from that terrain limit.
+* At C3824 put 1 KRRC, 3 Coldstream Guards, 4 RHA, 7 Medium, 3 RHA and 1 RTR. 1 RTR has seven A9 points. 3 RHA has six 2-pounder points. The video calls 3 RHA a company at 4:39:56. Its unit row gives battalion equivalence, consistent with the six-point stack. All six units start marked off-road on clear terrain. The road movement limit of five is separate from that terrain limit.
 * Move all eleven records of the 1st Libyan Division from C4020 to C3922 and attach XXI(L), nine CV33 points. The two regiments each have three five-point infantry battalions. The 30 infantry points oppose 12 infantry points. That is 2.5 to 1 for infantry alone. The full stacks contain other weapons so this is not the assault ratio.
+* The augmented division still occupies five stacking points. In two controlled branches the 114th joins it legally, then the 114th and 116th together raise the total to seven and prevent the movement segment from closing. Remove the unrelated opening British dump from those copies to isolate stacking.
 * C3922 is clear. The supplied edges include a slope and escarpment. The narration calls one a ridge. The two movement steps go via C3822 to C3823, using the unfinished road as track. This ends adjacent to C3824.
 
 ## 4:49:04–5:04:42 · Loading, movement and fuel
@@ -19,6 +28,12 @@ Run `node tests/video-ground.mjs`. This [worked combat example](https://www.yout
 | Movement | A clear entry costs 2. Track halves it to 1. The first order pauses at C3822 for Commonwealth control. Declare from C3824 and finish the second step into C3823. All 12 Italian records move for 2 CP, leaving the 15-CP guns 13. |
 | Fuel | Nine CV33 points at pace 25 have capacity 9 × 25 / 5 = 45. The first movement block costs nine. The second step is in the same block. Vehicle fuel falls to 36. Light, medium and heavy truck tanks fall from 160, 90 and 90 to 140, 75 and 75. |
 | Reaction at 5:07:37–5:09:07 | Use the existing Commonwealth trucks to mount both defending infantry battalions. All six Commonwealth units can react. Decline, as in the illustration. A prior control with foot infantry offered only the four other units. |
+
+## 5:04:49 · Refilling and fuel used on the move
+
+Use T6 at C3922, with its original 300 fuel cargo and a controlled empty XXI(L). During distribution the crew cannot refill from the unstaged truck. Unload the cargo, then issue 46 fuel. The nine tanks take 45, the guns take one and 254 remain.
+
+The separate movement copy illustrates §§49.15–16. Attached T6 can pay the tanks' nine-point bill directly for the first step from C3922. Its cargo falls from 300 to 291 and the tanks stay empty. Remove the attachment and leave the cargo aboard. The same movement is refused. This distinction also appears in the supplied R60 logistics rules. The speaker's instruction to unload is appropriate when filling the tanks, and need not precede every movement payment.
 
 ## 5:08:09 · Direct withdrawal and detour
 
