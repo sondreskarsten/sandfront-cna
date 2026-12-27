@@ -84,7 +84,8 @@ function bind(Native,map){
     }catch(e){raw.free();throw e}
   }
   refreshCommand(){
-    const {queue,group,production}=parse(this.raw.campaignStatus())
+    const {queue,group,production,reorganised}=parse(this.raw.campaignStatus())
+    this.reorganised=!!reorganised
     // Passing a support window can change whose secrets are visible
     // without moving a counter or emitting a board event (§3.61).
     if(this.state.queue?.[0]?.side!==queue[0]?.side)this._view=null
@@ -215,10 +216,17 @@ function bind(Native,map){
     for(const side of sides)mod('logistics').completeWorks?.(this.ctx({side}),before,s.pins,finish)
     for(const side of sides)mod('air').completeWorks?.(this.ctx({side}),before,s.pins,finish)
   }
-  note(events){
+  beforeArrivals(){
+    if(this.reorganised&&this.state.queue.length===1)
+      return this.ctx({phase:'organisation',side:this.board.to_act})
+  }
+  note(events,before){
     const list=parse(events)
     if(!list.length)return
     this.report.push(...list);this._view=null
+    // A counter replaced in phase D carries its supply record with it,
+    // even when that phase follows an order in a deferred segment.
+    if(before)mod('logistics').landEvents(before,list,this.board)
   }
   choices(){
     if(!this.current)return []
@@ -231,7 +239,7 @@ function bind(Native,map){
       const {queue}=this.state,side=this.current.side,after=queue.slice(1).findIndex(w=>!organises(w.phase))
       if(queue.slice(1,after<0?undefined:after+1).some(w=>w.side===side))
         opts.push({id:'later',title:'Do this segment later',detail:'After your other segments of this phase · §48.0',priority:-20,section:'Order of play'})
-      if(this.board.clock.phase==='organisation')
+      if(this.board.clock.phase==='organisation'&&!this.reorganised)
         opts.push({id:'after-reorganisation',title:'Do this after the reorganisation',detail:'Attach and detach units first · §48.0',priority:-21,section:'Order of play'})
     }
     const ids=new Set()
@@ -252,7 +260,9 @@ function bind(Native,map){
         m.begin?.(this.ctx());this.raw.campaignWindow(true);this.refreshCommand();this.flush()
       }
       if(this.choices().length)break
-      m.finish?.(this.ctx());this.flush();this.note(this.raw.campaignWindow(false));this.refreshCommand()
+      m.finish?.(this.ctx());this.flush()
+      const before=this.beforeArrivals()
+      this.note(this.raw.campaignWindow(false),before);this.refreshCommand()
     }
     this.sync()
   }
@@ -558,13 +568,16 @@ function bind(Native,map){
         const m=mod(phases[item.phase][0]),ctx=this.ctx()
         if(order.campaign==='end'){
           m.finish?.(ctx)
+          // Apply all effects of C before the native clock opens D.
+          if(this.reorganised)this.flush()
         }else if(postpones(order.campaign)){
           // Only the queue changes.
         }else if(item.phase!=='works'&&/^(stop|facility\.cancel|airworks\.cancel)\./.test(order.campaign))mod('works').act(ctx,order.campaign)
         else m.act(ctx,order.campaign)
+        const before=order.campaign==='end'?this.beforeArrivals():null
         const landed=this.raw.campaignRecord(side,order.campaign,false)
         this.refreshCommand()
-        this.flush();this.note(landed);this.advance()
+        this.flush();this.note(landed,before);this.advance()
         if(!this.report.length)this.report.push({campaign:phases[item.phase][1]+(order.campaign==='end'?' complete.':postpones(order.campaign)?' · Put off.':' · Orders recorded.')})
       }else if(order?.raid){
         if(!this.raids().some(o=>o.id===order.raid))return bad('Choose a current raid.','27.5')
@@ -612,7 +625,7 @@ function bind(Native,map){
       return json({ok:this.report})
     }catch(e){
       this.raw.free();this.raw=snapshot;snapshot=null;this._view=null
-      this.restore(previous);this.effects=[];this.report=[];this.sync()
+      this.restore(previous);this.refreshCommand();this.effects=[];this.report=[];this.sync()
       return bad(e.message||String(e),e.message?.match(/§([\d.]+)/)?.[1]||'48.0')
     }finally{snapshot?.free()}
   }

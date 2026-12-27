@@ -83,13 +83,13 @@ impl GameState {
             } else {
                 &[]
             };
-            // A unit a scenario arrival names, or one under it on its OA
-            // sheet, comes only by that arrival.
-            let named = |unit: &UnitId| {
+            // Both a scenario's own arrivals and a schedule row's "less"
+            // cover the named counter and its descendants on the OA sheet.
+            let on_sheet = |unit: &UnitId, heads: &[UnitId]| {
                 let mut at = Some(unit.clone());
                 let mut steps = 0;
                 while let Some(u) = at {
-                    if own.iter().any(|a| a.units.contains(&u)) {
+                    if heads.contains(&u) {
                         return true;
                     }
                     steps += 1;
@@ -100,9 +100,10 @@ impl GameState {
                 }
                 false
             };
+            let named = |unit: &UnitId| own.iter().any(|a| on_sheet(unit, &a.units));
             // (head, where, motorisation points, OA arrival cut-off, by
-            // the scenario's own row)
-            let mut landings: Vec<(&UnitId, Location, u32, GameTime, bool)> = Vec::new();
+            // the scenario's own row, exclusions for this landing only)
+            let mut landings: Vec<(&UnitId, Location, u32, GameTime, bool, &[UnitId])> = Vec::new();
             let strengths: Vec<_> = data
                 .schedule
                 .arrivals(side, now)
@@ -127,13 +128,13 @@ impl GameState {
                     .map_or_else(|| at.clone(), |p| Location::Hex(p.hex.clone()));
                 for head in &row.units {
                     if !named(head) {
-                        landings.push((head, at.clone(), points, now, false));
+                        landings.push((head, at.clone(), points, now, false, &row.less));
                         points = 0;
                     }
                 }
             }
             for head in formed.iter().filter(|u| (u.nation() == cna_data::oa::Nation::Cw) == (side == Side::Cw) && !named(u)) {
-                landings.push((head, at.clone(), 0, now, false));
+                landings.push((head, at.clone(), 0, now, false, &[]));
             }
             for a in own.iter().filter(|a| a.at == now) {
                 let place = setup::resolve(&a.placement, &data.map)
@@ -156,16 +157,21 @@ impl GameState {
                         Some(Arrival::At(t)) => t.max(now),
                         _ => now,
                     };
-                    landings.push((head, place.clone(), points, cut, true));
+                    landings.push((head, place.clone(), points, cut, true, &[]));
                     points = 0;
                 }
             }
-            for (head, at, points, cut, by_row) in landings {
+            for (head, at, points, cut, by_row, less) in landings {
                 let pieces =
                     setup::reinforcement(side, head, &data.oa, &data.chars, cut, at.clone())
                         .expect("the schedule names units of the OA sheets");
                 let mut ids = Vec::new();
                 for mut p in pieces {
+                    // A deferred brigade retains its withdrawal record and
+                    // any substitute until its own return (4 Indian, 28/3).
+                    if !less.is_empty() && p.id.unit().is_some_and(|u| on_sheet(&u, less)) {
+                        continue;
+                    }
                     // The unit that left for a weak one comes back in its
                     // place (20.85).
                     if let Some(by) = self.stand_ins.get(&p.id).cloned()
@@ -407,6 +413,42 @@ mod tests {
         land(&mut lost, 58, 2);
         assert_eq!(lost.pieces[&new].location, Location::Box(OffMapBox::Tripoli));
         assert_eq!(lost.pieces[&pid("unit:de:155-arty-regt-hq")].parent, new.unit());
+    }
+
+    #[test]
+    fn fourth_indian_returns_in_three_parts_including_the_two_brigade_sheets() {
+        let data = Data::load("campaign-game").unwrap();
+        let mut state = set_up(&data, 7);
+        let first = [pid("unit:cw:4-in-hq"), pid("unit:cw:5-in-hq")];
+        let eleven = [pid("unit:cw:11-in-hq"), pid("unit:cw:1-6-rajrf")];
+        let seven = [pid("unit:cw:7-in-hq"), pid("unit:cw:1-rssx")];
+        assert!(eleven.iter().all(|id| state.pieces.contains_key(id)));
+        assert!(seven.iter().all(|id| !state.pieces.contains_key(id)));
+        let land = |s: &mut GameState, turn, stage| {
+            s.clock.game_turn = turn;
+            s.clock.stage = stage;
+            s.arrive(&data, &mut Vec::new());
+        };
+        land(&mut state, 5, 1);
+        assert!(seven.iter().all(|id| state.pieces.contains_key(id)));
+        let at = Location::Hex(hex("E1730"));
+        state.motorisation.insert(Side::Cw, [(at.key().unwrap(), 42)].into());
+        for (turn, stage) in [(13, 3), (14, 3), (15, 2)] {
+            let row = data.schedule.withdrawals(Side::Cw, GameTime::new(turn, stage)).next().unwrap();
+            for id in state.withdrawal_members(&data, row) {
+                state.pieces.get_mut(&id).unwrap().location = at.clone();
+            }
+            state.check_withdrawal(&data, row, None, &mut Vec::new());
+        }
+        assert!(first.iter().chain(&eleven).chain(&seven).all(|id| state.withdrawn.contains_key(id)));
+        land(&mut state, 28, 3);
+        assert!(first.iter().all(|id| state.returned.contains(id)));
+        assert!(eleven.iter().chain(&seven).all(|id| state.withdrawn.contains_key(id)));
+        land(&mut state, 30, 1);
+        assert!(eleven.iter().all(|id| state.returned.contains(id)));
+        assert!(seven.iter().all(|id| state.withdrawn.contains_key(id)));
+        land(&mut state, 30, 2);
+        assert!(seven.iter().all(|id| state.returned.contains(id)));
     }
 
     #[test]

@@ -87,6 +87,7 @@ function play(slug,stages,seed,dir,resume,staff=LandOrders){
   if(dir) mkdirSync(dir,{recursive:true})
   const counts=()=>({moves:0,steps:0,cp:0,fuel:0,crossings:0,assaults:0,batteries:0,
     supply:0,convoy:0,purchases:0,deliveries:0,returns:0,raiders:0,decoys:0,raids:0,
+    roadStores:0,roadFuel:0,draftsToNofilia:0,draftsOnward:0,rebuilds:0,
     noAssaultTargets:0,declinedAttacks:0,siteOnlyHolds:0,rearmed:0,resolvedAssaults:0})
   const totals={axis:counts(),cw:counts()}, opening={}, seen=new Set()
   const readiness={},empty={axis:new Set(),cw:new Set()}
@@ -167,6 +168,18 @@ function play(slug,stages,seed,dir,resume,staff=LandOrders){
       if(order.campaign==='auto-convoy') stats.convoy++
       if(v.support?.phase==='convoy' && order.campaign?.startsWith('run-')) stats.deliveries++
       if(v.support?.phase==='convoy' && order.campaign?.startsWith('empty-')) stats.returns++
+      // Count accepted orders, separately from truck arrivals and combat.
+      // Both the origin and the destination of a draft matter at Nofilia.
+      if(v.support?.phase==='convoy' && order.campaign?.startsWith('road-')){
+        if(order.campaign.endsWith('-stores')) stats.roadStores++
+        if(order.campaign.endsWith('-fuel')) stats.roadFuel++
+      }
+      if(v.support?.phase==='drafts' && order.campaign?.startsWith('move-')){
+        if(order.campaign.endsWith('-A2703')) stats.draftsToNofilia++
+        const offer=v.support.commands.find(c=>c.id===order.campaign)
+        if(offer?.title.includes(' · A2703 → ')) stats.draftsOnward++
+      }
+      if(v.support?.phase==='replacement' && order.campaign?.startsWith('attach-')) stats.rebuilds++
       if(order['form-raider']) stats.raiders++
       if(order['place-dummy-tank']) stats.decoys++
       if(order.raid) stats.raids++

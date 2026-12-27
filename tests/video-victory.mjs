@@ -75,3 +75,38 @@ test('3:21:50 | the campaign awards the highest level above 2.5 to one',t=>{
     assert.equal(rows.filter(r=>r.objective.includes('64.74')).length,1)
   }
 })
+
+test('3:20:06 | one supplied tank battalion holds Sollum at the four campaign minima',t=>{
+  const id='unit:it:ixl-tank-bn'
+  const original=JSON.parse(final())
+  const army=original.sandfront.logistics.axis
+  assert.deepEqual(original.pieces[id].weapons,[{weapon:'CV33',points:9}])
+  assert.equal(original.pieces[id].location.hex,'C4021')
+  // Eliminate uncertainty about carried stock without moving either
+  // defender. The artillery needs 48 stores so only the tanks can qualify.
+  const guns='unit:it:2nd-libyan-artillery-regt'
+  assert.equal(original.pieces[guns].toe,12)
+  assert.equal(army.units[guns].stores,0)
+  const minimum={stores:9*4,ammo:9*2*3,fuel:9*(20/5),water:9*3}
+  const empty={stores:0,ammo:0,fuel:0,water:0}
+  for(const truck of army.trucks.filter(t=>t.hex==='C4021'))assert.deepEqual(truck.cargo,empty)
+  const check=(dump,load={})=>{
+    army.dumps.C4021=dump
+    Object.assign(army.units[id],empty,load)
+    const report=finish(t,JSON.stringify(original))
+    const place=report.scored.find(r=>r.objective==='sollum')
+    assert.equal(place.holder,'axis')
+    return {place,score:report.points}
+  }
+  const full=check(minimum)
+  assert.equal(full.place.points,25)
+  for(const kind of Object.keys(minimum)){
+    const short={...minimum,[kind]:minimum[kind]-1}
+    const miss=check(short)
+    assert.equal(miss.place.points,0,kind)
+    assert.deepEqual(miss.place.unsupplied.sort(),[id,guns].sort(),kind)
+    assert.deepEqual(miss.score,{...full.score,axis:full.score.axis-25},kind)
+  }
+  // The 16 fuel already in the tank battalion in the archive counts.
+  assert.deepEqual(check({...minimum,fuel:20},{fuel:16}),full)
+})

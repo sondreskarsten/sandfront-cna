@@ -173,7 +173,6 @@ impl Command {
         }
         if before.is_some_and(|a| a.phase == now.phase) { return; }
         if before.is_some_and(|a| a.phase == Phase::Organisation) {
-            self.queue.append(&mut self.aside);
             self.push(Arrivals, now, both);
             // 20.63, 48.0: future replacements are planned as the convoys arrive.
             if now.stage == 1 && self.production() { self.push(Production, now, both); }
@@ -198,6 +197,17 @@ impl Command {
             }
             _ => {}
         }
+    }
+
+    /// Player B has passed. Finish the waiting C segments before the land
+    /// clock runs D. Each window already received its entry bookkeeping.
+    pub(crate) fn reopen_organisation(&mut self) -> bool {
+        if self.aside.is_empty() {
+            return false;
+        }
+        debug_assert!(self.queue.is_empty());
+        self.queue.append(&mut self.aside);
+        true
     }
 
     /// Mandatory entry and exit bookkeeping runs even without a legal choice.
@@ -280,7 +290,8 @@ impl GameState {
         } else {
             let w = self.command()?.queue.first().context("Missing support window")?;
             ensure!(w.started && side == w.side, "Wrong campaign commander");
-            ensure!(id != LAST || self.clock.phase == Phase::Organisation, "The reorganisation is done");
+            ensure!(id != LAST || self.clock.phase == Phase::Organisation && !self.organised,
+                "The reorganisation is done");
             w.phase
         };
         let index = self.log.len();
@@ -303,7 +314,19 @@ impl GameState {
         let mut cmd: Command = serde_json::from_str(raw.get()).context("Invalid campaign state")?;
         ensure!(cmd.version == 1 && cmd.scenario == self.scenario && cmd.group == group(&self.scenario)?
             && !self.modules.abstract_supply && !self.modules.pre_play_convoys, "Campaign rules mismatch");
-        ensure!(cmd.rng != 0 && cmd.queue.len() <= 15 && cmd.aside.iter().all(|w| w.phase.organises()), "Invalid campaign state");
+        ensure!(cmd.rng != 0 && cmd.queue.len() <= 15, "Invalid campaign state");
+        let current = (self.clock.game_turn, self.clock.stage);
+        let deferred = |w: &Window| w.started && w.phase.organises() && (w.turn, w.stage) == current;
+        if !cmd.aside.is_empty() {
+            // Replacement, logistics, works and harbour for each side,
+            // plus the single Commonwealth training window.
+            ensure!(self.clock.phase == Phase::Organisation && cmd.aside.len() + cmd.queue.len() <= 9
+                && cmd.aside.iter().all(deferred), "Invalid postponed organisation windows");
+        }
+        if self.organised && !cmd.queue.is_empty() {
+            ensure!(self.clock.phase == Phase::Organisation && cmd.aside.is_empty()
+                && cmd.queue.iter().all(deferred), "Invalid resumed organisation windows");
+        }
         let deploying = matches!(self.pending, Some(Pending::SetUp { .. }));
         ensure!(!cmd.crusader_opening || deploying && cmd.group == 3 && cmd.replacements, "Invalid opening replacement window");
         ensure!(!(deploying || self.is_over()) || cmd.queue.is_empty(), "Inactive campaign queue");
@@ -429,12 +452,98 @@ mod tests {
             if !cmd.queue[0].started { cmd.window(true).unwrap(); }
             cmd.window(false).unwrap();
         }
-        cmd.advance(Some(c), Clock { phase: Phase::Arrival, ..c }, None);
+        assert!(cmd.reopen_organisation());
         assert_eq!((first(&cmd), cmd.queue[0].started), ((Replacement, Side::Cw), true));
-        assert_eq!(cmd.queue[1].phase, Arrivals);
+        assert_eq!(cmd.queue.len(), 1);
         cmd.window(false).unwrap();
+        assert!(!cmd.reopen_organisation());
+        cmd.advance(Some(c), Clock { phase: Phase::Arrival, ..c }, None);
+        assert_eq!(cmd.queue[0].phase, Arrivals);
         cmd.window(true).unwrap();
         assert!(cmd.postpone(LATER).is_err());
+    }
+
+    #[test]
+    fn deferred_school_precedes_the_polish_brigade_at_cairo_even_across_reload_48_0() {
+        use crate::data::Data;
+        use crate::event::Event;
+        use crate::movement::test_support::{hex, pid};
+        use crate::order::Order;
+        use Mission::*;
+
+        // Isolate GT1.3, when the brigade is due, with real deployed pieces
+        // and the ordinary joint-phase orders. No support effects are needed.
+        let data = Data::load("grazianis-offensive").unwrap();
+        let mut state = GameState::combined_game(&data, 7).unwrap();
+        crate::state::test_support::auto_place(&data, &mut state);
+        let cmd = state.command_mut().unwrap();
+        cmd.queue.clear();
+        cmd.extension = Arc::new(r#"{"pins":[],"ready":true}"#.into());
+        state.clock.stage = 3;
+        let holder = state.to_act().unwrap();
+        state.apply(&data, holder, Order::DeclareInitiative { player_a: Side::Cw }).unwrap();
+        assert_eq!(state.clock.phase, Phase::Organisation);
+        let polish = pid("unit:cw:polish-hq");
+        let reload = |s: &GameState| {
+            let saved = s.to_json().unwrap();
+            let copy = GameState::from_json(&saved, &data).unwrap();
+            assert_eq!(copy.to_json().unwrap(), saved);
+            copy
+        };
+        let mut normal = state.clone();
+        normal.command_mut().unwrap().queue.clear();
+        normal.apply(&data, Side::Cw, Order::Pass).unwrap();
+        normal.apply(&data, Side::Axis, Order::Pass).unwrap();
+        assert_eq!(normal.pieces[&polish].hex(), Some(&hex("E1730")));
+
+        while let Some(w) = state.command().unwrap().queue.first().cloned() {
+            state.command_mut().unwrap().window(true).unwrap();
+            if w.side == Side::Cw && matches!(w.phase, Replacement | Training) {
+                state.record_command(w.side, LAST, false).unwrap();
+            } else {
+                state.command_mut().unwrap().window(false).unwrap();
+            }
+        }
+        assert_eq!(state.command().unwrap().aside.len(), 2);
+        state.apply(&data, Side::Cw, Order::Pass).unwrap();
+        let mut state = reload(&state);
+        let events = state.apply(&data, Side::Axis, Order::Pass).unwrap();
+        assert!(!events.iter().any(|e| matches!(e, Event::Arrived { .. })));
+        assert!(!state.pieces.contains_key(&polish));
+        assert_eq!(state.clock.phase, Phase::Organisation);
+        assert!(!state.production_room(&data).is_empty());
+        assert!(state.command().unwrap().aside.is_empty());
+        assert_eq!(state.command().unwrap().queue[0].phase, Replacement);
+        assert!(state.record_command(Side::Cw, LAST, false).is_err());
+        assert_eq!(state.apply(&data, Side::Axis, Order::Pass).unwrap_err().case, "48.0");
+        state.record_command(Side::Cw, "end", false).unwrap();
+        let mut waiting = vec![];
+        state.finish_deferred_organisation(&data, &mut waiting);
+        assert!(waiting.is_empty());
+        assert_eq!(state.command().unwrap().queue[0].phase, Training);
+        assert!(!state.pieces.contains_key(&polish));
+
+        // A player ending the window and a school with no available orders
+        // both continue the same pass, with exactly one land arrival.
+        for explicit in [true, false] {
+            let mut game = reload(&state);
+            if explicit {
+                game.record_command(Side::Cw, "end", false).unwrap();
+            } else {
+                game.command_mut().unwrap().window(false).unwrap();
+            }
+            let mut out = vec![];
+            game.finish_deferred_organisation(&data, &mut out);
+            game.finish_deferred_organisation(&data, &mut out);
+            assert_eq!(out.iter().filter(|e| matches!(e,
+                Event::Arrived { pieces, .. } if pieces.contains(&polish))).count(), 1);
+            assert_eq!(game.command().unwrap().queue[0].phase, Arrivals);
+            assert_eq!(game.command().unwrap().queue, normal.command().unwrap().queue);
+            assert_eq!(game.clock, normal.clock);
+            assert_eq!(game.pieces, normal.pieces);
+            assert_eq!(game.log.len(), normal.log.len());
+            assert!(!game.organised);
+        }
     }
 
     #[test]
