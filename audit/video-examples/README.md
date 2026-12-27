@@ -159,3 +159,7 @@ Run `node tests/video-fleet.mjs`. These controlled Land Game cases reuse native 
 | 3:39:53–3:41:59 | §30.24 gives the ship a firing opportunity per stage subject to §30.25, including two stages of rest after firing. Valiant has 6 gun points and 12 AA. Start repairs at four damage with two guns left. Six consecutive repair stages restore the third gun. The crippled ship still cannot leave at exactly half. Six more restore the fourth and the order to station at C4807 succeeds. The test carries the ship's actual repair record across otherwise independent windows. |
 | 3:48:58–3:49:30 | §30.41 permits execution from July 1941. Booking in turn 36 stage 2 fails. Stage 3 succeeds and a second order fails. Keep the booking, change the date, and the attack occurs in turn 39 stage 1, seven stages later. In the Land Game this is at fleet close. The combined game has a separate air mission window. |
 | 3:48:58–3:49:30 | §30.46 on a 1 gives three dice totaling 12 at seed 5. The Axis must allocate exactly 12 without exceeding the ratings. Five on Valiant, five on Queen Elizabeth and two on Barham persist through reload. |
+
+## 3:58:28–4:29:45 · Peterhead air engagement
+
+[Air duel, flak, bombing, pilot recovery and maintenance](air-combat.md) covers the worked case at C4029 and the [4:07:26 fighter pairing](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=14846s). Run `node tests/video-air-combat.mjs`.
