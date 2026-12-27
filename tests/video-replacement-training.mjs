@@ -104,9 +104,10 @@ test('§20.43 | travel deadlines and already trained points never need a new tea
 // Two unedited Combined games order new infantry in preplay. Both sides
 // decline optional support, using legal candidates during mandatory combat.
 function advance(g,finished){
+  let events=[]
   for(let i=0;i<148;i++){
     const v=view(g)
-    if(finished(v))return
+    if(finished(v))return events
     let order='pass'
     if(v.support)order={campaign:'end'}
     else if(v.clock.phase==='initiative-declaration')order={'declare-initiative':{player_a:'axis'}}
@@ -115,7 +116,7 @@ function advance(g,finished){
       const options=LandOrders.candidates(g,v)
       order=(options.find(o=>o.order==='end-segment')||options[0]).order
     }
-    issue(g,v.to_act,order)
+    events=issue(g,v.to_act,order)
   }
   assert.fail('The target operating stage never opened')
 }
@@ -160,5 +161,41 @@ test('3:15:00 | Operation Crusader’s five German points miss their first class
   assert.equal(g.state.training.closed,171)
   assert.deepEqual(instructors(g),[])
   assert.deepEqual([lot(g).n,lot(g).ready],[5,175])
+  roundTrip(g)
+})
+
+test('3:07:50, 3:15:56 | 2/3 Australian completes a morale point before its next lesson',t=>{
+  const g=campaign(t,'campaign-game',7n)
+  const id='unit:cw:2-3-aus',lesson='study-'+id
+  const training=v=>v.support?.phase==='training'
+  const index=v=>3*(v.clock.game_turn-1)+v.clock.stage
+  const record=()=>g.state.training.roster?.[id]
+  for(let stage=1;stage<=6;stage++){
+    advance(g,training)
+    const v=view(g)
+    assert.equal(v.clock.phase,'organisation')
+    assert.equal(index(v),stage)
+    assert.equal(v.pieces[id].morale,-3)
+    assert.equal(record()?.completed??0,stage-1)
+    assert.ok(v.support.commands.some(o=>o.id===lesson))
+    issue(g,'cw',{campaign:lesson})
+    assert.equal(record().stage,stage)
+    assert.equal(record().completed,stage-1)
+    assert.ok(!view(g).support?.commands.some(o=>o.id===lesson))
+    const events=advance(g,next=>index(next)>stage)
+    assert.equal(g.state.training.closed,stage)
+    assert.equal(record().completed,stage%6)
+    assert.equal(view(g).pieces[id].morale,stage===6?-2:-3)
+    assert.equal(events.filter(e=>e.campaign?.includes('2/3 Aus completed six stages')).length,stage===6?1:0)
+  }
+  // GT3 has begun, but its organisation orders have not been taken.
+  assert.equal(view(g).clock.phase,'initiative-declaration')
+  roundTrip(g)
+  advance(g,training)
+  assert.equal(view(g).pieces[id].morale,-2)
+  assert.equal(record().completed,0)
+  issue(g,'cw',{campaign:lesson})
+  assert.equal(record().stage,7)
+  assert.equal(record().completed,0)
   roundTrip(g)
 })

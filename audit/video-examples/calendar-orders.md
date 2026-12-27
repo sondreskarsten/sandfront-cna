@@ -14,7 +14,7 @@ Run `node --test tests/video-calendar-orders.mjs` from the game checkout. The co
 
 ## Phase letters
 
-The combined game inserts land support air at F. Its ground orders follow §48.0. The standalone Land Game follows §5.2. The independent R rules source at `55b3aee`, [data-raw/sequence.R](https://github.com/sondreskarsten/sandfront-rules/blob/55b3aee28af5a06aa90682e9f28a034c3d5df2e4/data-raw/sequence.R), lists both. The native game uses the same phase keys across modes. The display selects the correct letters for the active rules.
+The combined game inserts land support air at F. Its ground orders follow §48.0. The standalone Land Game follows §5.2. The independent R rules source at `c62ff7e`, [data-raw/sequence.R](https://github.com/sondreskarsten/sandfront-rules/blob/c62ff7e52f1923270bcadf5a9d7b40dfd5faf295/data-raw/sequence.R), lists both. The native game uses the same phase keys across modes. The display selects the correct letters for the active rules.
 
 | Decision | Land | Combined |
 | --- | --- | --- |
