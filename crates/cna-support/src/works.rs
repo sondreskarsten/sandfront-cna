@@ -273,7 +273,8 @@ impl<'a> Run<'a> {
         let mut shops: Vec<&str> = facilities.keys().map(String::as_str).filter(|h| on_map(h)).collect();
         let tripoli = facilities.contains_key("Tripoli");
         if tripoli {
-            shops.push("A2703");
+            // 8.85: the road exits one hex west of Nofilia (as in Land off_map).
+            shops.push("A2802");
         }
         if shops.is_empty() || s.wrecks.is_empty() {
             return;
@@ -291,7 +292,7 @@ impl<'a> Run<'a> {
             }
             let target = nearest(from, shops.iter().copied()).unwrap();
             let (at, stamp, count) = (from.clone(), now.clone(), w.count);
-            if target == "A2703" && from == target && tripoli {
+            if target == "A2802" && from == target && tripoli {
                 list.push(Offer::new(format!("tow-{i}-Tripoli"), format!("{from} · tow to Tripoli"),
                     format!("{} {} trucks · six stages · no fuel", num(w.count), w.class), from, -1., "Towing", move |r| {
                         let w = &mut r.mine().wrecks[i];
@@ -314,7 +315,24 @@ impl<'a> Run<'a> {
                 list.push(Offer::new(format!("tow-{i}-{to}-part"), format!("{from} → {to} · tow {} of {} {}", num(half), num(count), w.class),
                     format!("{} CP toward {target} · the rest stay · no repairs this stage", num(stop.cp)), &to, -0.5, "Towing", move |r| {
                         let mut gone = r.mine().wrecks[i].clone();
-                        r.mine().wrecks[i].count -= half;
+                        // Move only the towed share, as when trucks return from repair.
+                        // Remainders stay with the stationary wreck (21.63).
+                        let share = |n: f64| (n * half / count).floor();
+                        let stay = &mut r.mine().wrecks[i];
+                        stay.count -= half;
+                        if let Some(fuel) = stay.fuel.get_mut() {
+                            let moved = share(*fuel);
+                            *fuel -= moved;
+                            gone.fuel.set(moved);
+                        }
+                        if let Some(stock) = stay.cargo.get_mut() {
+                            let mut cargo = Stock::default();
+                            for k in KINDS {
+                                let moved = share(stock.get(k));
+                                *cargo.slot(k) = stock.paid(k, moved);
+                            }
+                            gone.cargo.set(cargo);
+                        }
                         gone.count = half;
                         gone.hex.clone_from(&stop.hex);
                         gone.towed.set(stamp);
