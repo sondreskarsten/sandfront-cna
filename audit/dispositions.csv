@@ -1,106 +1,321 @@
 file,time,status,disposition,case,note
+air,3:50:09,Partial,not a fault,39.1,The segments run in the printed order.
+air,3:50:40,Partial,not a fault,40.16,Planes of a squadron are alike; rated pilots have their own record.
+air,3:51:15,Partial,not a fault,39.1,"The names of the menu differ, the missions are the same."
+air,3:51:24,Partial,not a fault,42.25,A hex that is bombed is not photographed.
+air,3:51:48,Partial,not a fault,42.37,"Only foot, motorcycle and airborne troops fly."
 air,3:51:55,Missing,not a fault,42.37,A camel unit is refused for airlift; nothing in the rules or the game makes a cargo of camels.
+air,3:52:14,Partial,fixed,35.22,Planes join a squadron below half strength in their hex; one elsewhere flies there first.
 air,3:52:23,Conflict,not a fault,42.27,The program follows the printed chart.
+air,3:52:40,Partial,fixed,42.24,The owner may misstate a strength by two.
+air,3:53:25,Partial,not a fault,42.33,Supplies land at a facility or drop in an empty hex.
 air,3:53:51,Conflict,fixed,40.3,A scramble without an enemy in reach stays on the ground and costs nothing.
 air,3:54:10,Conflict,not a fault,40.4,The creator corrects the sign.
+air,3:55:32,Partial,not a fault,43.2,Patrols meet flights in their hex and next to it.
+air,3:56:10,Partial,not a fault,39.31,A recall is written before the enemy is seen.
+air,3:57:20,Partial,outside,,The players of a side divide its work as they like.
 air,3:57:47,Missing,fixed,37.1,
+air,3:59:36,Partial,not a fault,35.21,One type in a squadron is the advice of the case.
+air,3:59:49,Partial,not a fault,35.1,The ground support unit services the planes.
+air,4:01:58,Partial,not a fault,39.31,A recall is written before the enemy is seen.
+air,4:03:18,Partial,not a fault,45.23,The program pairs the fighters under the limits of the case.
 air,4:03:48,Missing,fixed,45.1,"The log names the types of both sides before a combat; the pairing itself is automatic."
+air,4:06:44,Partial,not a fault,40.13,Pilots change squadron on the player's order.
+air,4:07:31,Partial,not a fault,45.23,The program pairs the fighters under the limits of the case.
+air,4:10:33,Unclear,outside,,The speaker corrects a sum.
+air,4:11:29,Unclear,outside,,Results of the speaker's dice.
 air,4:12:01,Conflict,not a fault,45.4,The aircraft chart gives 3 and 25.
+air,4:12:09,Partial,not a fault,45.5,The chart allows it down to minus twelve.
+air,4:12:24,Partial,not a fault,4.44,The list has no Hurricane III.
+air,4:14:13,Partial,not a fault,45.23,The program pairs the fighters under the limits of the case.
 air,4:15:01,Conflict,not a fault,45.4,The chart threshold holds; the example gives the same.
+air,4:16:56,Partial,not a fault,45.2,Groups follow the mission.
 air,4:17:08,Missing,not a fault,46.0,Groups are attacked apart and in any order; the order changes no result.
 air,4:18:14,Conflict,not a fault,46.27,Flak may fire at as many groups as its owner wishes.
 air,4:19:11,Conflict,not a fault,46.0,The rule rolls once for planes destroyed and once for planes that abort.
+air,4:19:41,Unclear,outside,,The speaker names no limit.
+air,4:19:49,Partial,not a fault,39.31,A recall is written before the enemy is seen.
+air,4:20:04,Partial,not a fault,41.1,Each target has its printed limits.
+air,4:20:49,Partial,not a fault,41.5,The last column has no upper end.
+air,4:22:54,Partial,not a fault,41.31,Tanks and guns cost two.
+air,4:23:07,Partial,fixed,41.31,The player names the class; attached weapons are targets of their own.
+air,4:24:42,Unclear,not a fault,41.31,The print gives a pinned defender no lower rating.
 air,4:24:50,Conflict,not a fault,41.9,The creator withdraws the claim.
+air,4:26:08,Partial,not a fault,38.1,Service follows the missions of a stage.
 air,4:27:17,Missing,fixed,38.33,A crewed squadron at the same field refits planes without a crew at +1.
+air,4:28:06,Partial,not a fault,38.35,A foreign crew adds one; an off-map crew works at its own facility.
 air,4:28:14,Missing,fixed,38.35,Captured planes fly for their new owner from the next game-turn.
+air,4:28:31,Partial,fixed,38.37,One fifth of all refitted planes in the hex need refit again.
 air,4:29:08,Missing,outside,38.39,Optional rule.
+air,4:31:56,Partial,not a fault,36.1,Every working airfield services planes.
+air,6:28:39,Partial,not a fault,54.3,Trains run after the truck convoys.
 air,6:28:46,Conflict,open,54.43,"The print contradicts itself: it names the Convoy Stage but gives the capacity per Operations Stage, and 54.46 does not settle it."
+air,6:28:59,Partial,not a fault,22.13,A towed vehicle is not repaired in the same phase.
+air,6:29:07,Partial,fixed,21.61,Destroyed tanks can be towed.
+air,6:29:58,Partial,fixed,16.11,The light tanks of the errata patrol too.
+air,6:30:06,Partial,not a fault,16.21,"The case speaks of the player, not of the unit."
 air,6:30:13,Conflict,fixed,16.11,Headquarters send their own light tanks on patrol.
 air,6:30:41,Missing,fixed,16.16,Patrols cost ammunition and fuel.
+air,6:31:08,Partial,not a fault,16.33,Minus one only when all points come from recce units.
 air,6:31:18,Conflict,fixed,3.34,A headquarters without guns or tanks stays as a headquarters.
 air,6:32:00,Conflict,not a fault,16.13,"Two points from a hex and three against one, as printed."
+air,6:32:07,Partial,not a fault,16.54,Headquarters and flak are told only when nothing else is there.
 air,6:32:15,Missing,fixed,16.52,The owner picks the units he describes.
+air,6:32:22,Partial,fixed,16.51,The owner may misstate a strength by two.
 air,6:32:31,Missing,not a fault,16.51,The exact strength lies within the two points that the rule allows.
 air,6:34:12,Conflict,fixed,16.42,A dummy tank formation costs ten stores.
 air,6:34:24,Missing,fixed,16.45,A dummy may be reported as a tank battalion of any strength.
 air,6:34:32,Missing,fixed,16.45,A dummy may be reported as a tank battalion of any strength.
+air,6:35:03,Partial,not a fault,16.46,The three cases are printed.
 air,6:35:51,Conflict,fixed,38.32,Planes on strategic missions stay out until the Strategic Air Recovery Stage.
 air,6:38:16,Missing,outside,,Roles inside a team.
 air,6:43:32,Conflict,not a fault,27.31,The unit is hidden as soon as it moves.
+air,6:43:40,Partial,not a fault,27.32,The move is hidden from the other side.
+air,6:43:48,Partial,not a fault,27.57,A hex with a combat unit escorts its trucks.
+air,6:44:21,Partial,fixed,27.7,Layforce has its counter and its landing.
+air,6:44:59,Partial,not a fault,31.0,The bonus is the printed one.
 air,6:45:49,Conflict,fixed,27.62,The raider pays to enter the hex and may be spotted first.
 air,6:47:29,Missing,outside,27.65,A joke rule about the family of the player.
+air,6:48:22,Partial,not a fault,27.8,Both units are in the game.
+air,6:49:30,Partial,not a fault,27.71,Both units are in the game.
 air,6:49:38,Missing,fixed,27.72,"Layforce and the SAS land from a ship off a coastal hex (27.73, 27.83) and have three stages of supply (27.74, 27.84)."
+air,6:49:38,Partial,fixed,27.72,Both land from the sea.
+air,6:52:23,Partial,outside,,How people meet to play.
 air,6:53:04,Missing,outside,,Roles inside a team.
+air,6:53:10,Partial,outside,,How people meet to play.
+air,6:53:49,Partial,outside,,How people meet to play.
+air,6:55:34,Partial,outside,,How people meet to play.
+air,6:56:02,Partial,outside,,How people meet to play.
 air,6:57:43,Missing,outside,,Shared editing.
+creator-corrections,2:02:24,Unclear,outside,,"A slip in the picture, no rule."
+creator-corrections,2:56:12,Partial,not a fault,9.13,A full division has five points.
+creator-corrections,3:41:59,Partial,not a fault,30.15,On the settled map the farthest allowed hex is exactly 100 sea hexes from Alexandria.
 creator-corrections,4:19:11,Conflict,not a fault,46.0,Same as 4:19:11 in air.
 creator-corrections,4:20:27,Conflict,not a fault,45.4,A remark on history.
+creator-corrections,4:52:54,Partial,not a fault,54.2,The chart names the guns a truck carries.
+creator-corrections,5:43:49,Unclear,not a fault,4.46,The chart has the date.
 creator-corrections,6:28:39,Conflict,open,54.43,The print contradicts itself; same as 6:28:46 in air.
+creator-corrections,6:30:06,Partial,not a fault,16.21,"The case speaks of the player, not of the unit."
+creator-corrections,6:32:22,Partial,fixed,16.51,The owner may misstate a strength by two.
+land,4:35:45,Partial,not a fault,48.0,The order is the printed one.
 land,4:39:56,Conflict,not a fault,4.2,The unit sheet has a battalion.
+land,4:40:59,Partial,not a fault,19.5,The counter has nine points.
 land,4:43:23,Missing,fixed,9.33,Five points on the road or track of a hex. Trucks in convoy take half a point for each five (9.29).
 land,4:44:42,Missing,fixed,9.33,A stack goes round a full road at the price of the terrain.
+land,4:45:42,Partial,not a fault,9.12,A headquarters with its units has the points of its size.
+land,4:51:54,Partial,not a fault,49.1,Guns with their own transport use fuel for it.
+land,4:52:19,Unclear,not a fault,54.2,The chart names the guns a truck carries.
+land,4:53:01,Partial,not a fault,54.2,Each battalion fills its own trucks.
+land,4:53:18,Partial,not a fault,3.32,The slowest part sets the CPA.
+land,4:53:38,Partial,not a fault,50.0,A unit carries its first load; dumps and trucks give more.
 land,4:53:47,Conflict,not a fault,49.1,The creator corrects the numbers.
+land,4:54:30,Partial,not a fault,6.0,Five for an assault and two for a probe.
 land,4:55:28,Conflict,not a fault,8.37,The chart gives other costs.
+land,4:55:35,Unclear,not a fault,8.0,The terrain is read from the scanned sheet.
 land,5:03:47,Conflict,fixed,49.16,
 land,5:04:02,Conflict,fixed,49.14,Each weapon fills its tanks for its own allowance.
+land,5:04:49,Partial,not a fault,49.18,Trucks may use their own cargo.
 land,5:06:13,Conflict,not a fault,10.1,The print asks more than one stacking point.
+land,5:06:31,Partial,not a fault,10.31,A probe holds off as well.
+land,5:08:01,Partial,not a fault,15.81,Contact is not the same as engaged.
+land,5:10:33,Partial,not a fault,24.61,The case names engineers and Commonwealth headquarters for repair.
+land,5:11:21,Partial,not a fault,8.75,Two stacking points at a time and no counter-flow in a hex.
 land,5:12:44,Conflict,not a fault,54.43,The rolling stock is paid for where it is used. Captured supplies are not told apart from the others.
+land,5:14:27,Partial,not a fault,21.26,Both conditions are printed.
+land,5:16:36,Partial,not a fault,29.45,The case speaks of the CP of the phase.
+land,5:19:41,Partial,not built,22.31,A wrecked tank cannot be towed off the map to the Tripoli workshop; trucks can.
 land,5:21:00,Missing,fixed,22.6,Tank delivery and mobile repair units.
+land,5:21:24,Partial,fixed,22.14,Captured vehicles have a roll of their own on both sides.
+land,5:23:34,Partial,not a fault,12.12,Both sides choose at the start of the combat segment.
+land,5:24:28,Partial,not a fault,12.16,"Back artillery may not combine, so guns of one hex need different targets."
+land,5:25:10,Partial,not a fault,12.17,"Forward guns can be lost without firing, back guns only in an overrun."
 land,5:26:09,Conflict,fixed,3.34,Headquarters may place their guns forward.
 land,5:26:28,Conflict,fixed,3.34,A headquarters that loses its guns stays.
 land,5:27:33,Conflict,fixed,3.34,Headquarters may place their guns forward.
+land,5:28:38,Partial,not a fault,12.23,"Classes are told, names only when known."
+land,5:35:26,Unclear,not a fault,15.55,A brigade counts with a division only with its headquarters.
 land,5:37:34,Conflict,fixed,3.34,Headquarters may use their guns with the regiment.
+land,5:42:50,Partial,not a fault,50.0,The first load covers one round of fire.
+land,5:43:12,Partial,outside,,An estimate of the speaker.
+land,5:44:42,Partial,not a fault,15.12,A pinned unit stays and its strength counts for the losses.
+land,5:45:46,Unclear,not a fault,19.4,Units detach in the organisation phase or in their own movement.
+land,5:50:05,Unclear,not a fault,4.46,The chart has the date.
+land,5:53:34,Partial,not a fault,15.25,The points committed make it a probe.
+land,5:53:53,Partial,not a fault,12.23,"Classes are told, names only when known."
+land,5:54:13,Partial,fixed,15.25,All points committed to a hex are weighed together.
+land,5:59:53,Partial,not a fault,48.0,The order is the printed one.
 land,6:01:34,Conflict,fixed,3.34,Headquarters may use their guns with the regiment.
+land,6:03:14,Partial,fixed,3.34,A headquarters with guns of its own chooses their position.
+land,6:03:44,Partial,not a fault,12.42,Both sums give four.
+land,6:07:56,Partial,fixed,17.23,Adjusted morale stays within three.
+land,6:08:30,Partial,fixed,6.27,"The largest unit counts, equals are averaged."
+land,6:08:48,Partial,not a fault,6.24,The victors earn three points also when the defender retreats.
+land,6:10:49,Partial,fixed,17.1,A formation takes the morale of its headquarters.
 land,6:11:05,Conflict,not a fault,15.63,The rating is that of the largest unit.
 land,6:11:29,Conflict,fixed,15.64,Units of the same largest size share their morale and cohesion.
+land,6:13:37,Partial,not a fault,17.2,The sum is right.
 land,6:15:45,Conflict,not a fault,15.81,The creator corrects the claim.
 land,6:16:11,Conflict,fixed,15.82,Hexes short count from the hex left and from the attackers.
+land,6:16:20,Partial,not a fault,12.44,The pin ends with the segment.
+land,6:17:00,Partial,not a fault,50.14,Ammunition is paid when it is committed.
+land,6:17:15,Partial,not a fault,50.14,The program prices each weapon by its row.
 land,6:17:24,Conflict,not a fault,50.2,The sum of the example includes headquarters that were not played.
 land,6:17:41,Conflict,fixed,50.15,
 land,6:17:55,Conflict,not a fault,50.2,The example uses other holdings.
 land,6:18:34,Conflict,fixed,6.24,Attackers earn three points when the defender retreats from its hex.
+land,6:18:49,Partial,not a fault,15.83,"Pinned units count, uncommitted guns do not."
 land,6:19:31,Conflict,not a fault,15.83,Only the defender adds pinned units.
 land,6:19:41,Conflict,not a fault,15.83,The rounding is as printed.
+land,6:20:33,Unclear,not a fault,15.83,The numbered case stands over the example.
 land,6:21:15,Conflict,not a fault,15.84,A house rule.
+land,6:21:30,Partial,not a fault,12.18,"Half the rating, rounded up, in an attack."
 land,6:21:45,Conflict,fixed,15.83,
 land,6:22:03,Conflict,not a fault,15.84,The example reads the case in another way.
+land,6:24:01,Partial,not a fault,28.12,The limit holds for a march; a new capture may exceed it until it moves.
 land,6:24:09,Missing,not a fault,28.14,The camp marker is optional.
 land,6:24:34,Missing,fixed,28.22,
 land,6:24:43,Conflict,not a fault,28.17,The errata gives one guard for five prisoners.
+land,6:24:43,Partial,fixed,28.24,Escaped prisoners walk on in the truck convoy phase.
 land,6:25:00,Missing,fixed,28.24,They return as untrained infantry after four game-turns.
 land,6:25:07,Missing,fixed,28.24,They lose 10% in a stage without water.
 land,6:25:46,Missing,open,28.24,"The print does not say where the deep desert begins, and the case turns on what the captor means to do."
+opening,0:02:37,Partial,outside,,The players of a side divide its work as they like.
+opening,0:13:15,Partial,outside,,The players of a side divide its work as they like.
+opening,0:13:53,Partial,outside,,The look of the counters.
+opening,0:31:36,Partial,not a fault,62.1,The scenario starts and ends in the printed stages.
+opening,0:33:26,Partial,not a fault,60.1,The opening scenario has the printed parts; the Italian Campaign goes on with the rest.
 opening,0:34:15,Missing,outside,,A scenario made by players.
+opening,0:37:21,Partial,not a fault,7.11,The winner of the roll chooses who goes first.
+opening,0:39:36,Unclear,outside,,The speaker looks for the sheets of a scenario.
+opening,0:42:12,Partial,not a fault,29.5,Rain stops flights on its map section; distribution goes on.
+opening,1:03:06,Partial,not a fault,9.29,Attached first-line trucks have no stacking points.
+opening,1:03:38,Partial,outside,,The program keeps these records; the paper form is no rule.
+opening,1:06:10,Partial,outside,,The players of a side divide its work as they like.
+opening,1:06:43,Partial,outside,,The players of a side divide its work as they like.
+opening,1:06:58,Partial,outside,,The players of a side divide its work as they like.
+opening,1:08:23,Partial,outside,,The players of a side divide its work as they like.
+opening,1:08:55,Partial,not a fault,40.16,A plane without a rated pilot has a zero rating; the print gives such pilots no record.
+opening,1:09:42,Partial,outside,,Messages inside a team.
+opening,1:10:45,Partial,not a fault,48.0,Phases with nothing to decide pass by themselves.
+opening,1:13:35,Partial,not built,48.0,The print has a land and logistics game without the air game; the program has the land game and the whole game.
+opening,1:14:07,Partial,outside,,The program keeps these records; the paper form is no rule.
 opening,1:14:41,Missing,outside,,Messages inside a team.
+opening,1:17:52,Partial,not a fault,7.14,The chance follows from the printed die and ratings.
 opening,1:18:00,Conflict,not a fault,60.2,The scenario gives the initiative.
 opening,1:18:25,Conflict,not a fault,7.1,The holder chooses who is player A.
+opening,1:19:54,Partial,not a fault,48.0,The air phases come once in a stage for both sides.
+opening,1:21:19,Partial,not a fault,39.16,A squadron flies either strategic missions or land support.
+opening,1:23:14,Partial,not a fault,60.46,The count adds the planes on Malta.
+opening,1:25:14,Partial,not a fault,44.0,The printed missions are offered where they apply.
+opening,1:25:21,Partial,not a fault,41.6,The printed missions are offered where they apply.
+opening,1:25:34,Partial,not a fault,56.1,Convoys and calendar arrivals follow the charts.
+opening,1:28:00,Partial,not a fault,44.25,The extra planes fly with the squadrons of their type.
+opening,1:28:55,Partial,not a fault,39.1,Designation and mission come in the printed order.
 opening,1:30:15,Missing,fixed,41.34,Ships go to Valletta and back (30.18) and land support attacks them there.
+opening,1:33:08,Partial,not a fault,56.1,The Axis ships to Tripoli and the ports it holds; Cairo is no port of a convoy.
+opening,1:33:24,Partial,not a fault,54.1,Units draw from a dump in their hex or from trucks.
 opening,1:38:05,Conflict,not a fault,20.72,The errata gives one month.
 opening,1:39:46,Conflict,not a fault,20.63,Replacements may land in any stage of the game-turn.
 opening,1:41:16,Conflict,not a fault,20.72,Commonwealth production is planned every game-turn four turns ahead.
+opening,1:42:51,Partial,not a fault,41.3,"Trucks, pipelines and dumps are targets from the air and of raiders."
+opening,1:44:31,Partial,not a fault,56.4,The chart ends in December 1942.
+opening,1:57:54,Partial,not a fault,56.24,Purchased points count against the tonnage; calendar units do not.
+opening,1:58:30,Partial,not a fault,56.21,The plans of the first two game-turns are made before the first sails.
+opening,1:58:37,Partial,not a fault,60.3,The stocks are those of the scenario; check-opening.mjs compares them.
+opening,1:59:21,Partial,not a fault,41.5,The chart sets the greatest loss.
+opening,2:00:04,Partial,not a fault,42.52,The chart gives the distance from each city.
 opening,2:01:34,Conflict,not a fault,42.53,The chart gives bands.
 opening,2:01:54,Conflict,fixed,41.65,Aircraft go to the lanes after the search.
+opening,2:04:10,Partial,not a fault,51.13,Headquarters and engineers use one point.
+opening,2:04:34,Partial,not a fault,51.22,Losses go to the nearest whole point.
+opening,2:04:51,Partial,not a fault,51.23,Half rations have the printed restrictions.
+opening,2:05:46,Partial,not a fault,49.3,"Ships, wells and columns on their way are exempt."
 opening,2:05:55,Conflict,not a fault,52.44,Weekly and hot weather losses are apart.
 opening,2:06:12,Conflict,not a fault,52.44,Weekly and hot weather losses are apart.
+organization,2:07:22,Partial,not a fault,48.0,Phases with nothing to decide pass by themselves.
+organization,2:12:40,Unclear,outside,,A defect of the speaker's copy.
+organization,2:13:56,Partial,not a fault,29.6,The table follows the seasons of the print.
+organization,2:14:20,Partial,fixed,29.32,A pipeline or dump under construction in the heat takes ten water.
+organization,2:15:23,Partial,not a fault,29.4,The print gives a sandstorm no effect on sight; patrols are barred by 16.17.
+organization,2:15:23,Partial,fixed,29.42,Dumps and pipelines wait for a storm to pass.
+organization,2:15:28,Partial,not a fault,29.45,The column shifts when half the CP go to storm hexes.
+organization,2:15:28,Partial,fixed,38.37,One fifth of all refitted planes in the hex need refit again.
+organization,2:15:37,Partial,fixed,29.41,Planes in the Delta are spared as well.
+organization,2:15:52,Partial,fixed,29.54,No site goes on in a rainstorm hex.
+organization,2:15:52,Partial,not a fault,29.56,Roads take the cost and the breakdown rate of tracks.
 organization,2:16:00,Conflict,not a fault,29.5,Roads cross as printed.
+organization,2:16:00,Partial,not a fault,29.55,"Wells refill, and the print lets no wadi give water."
+organization,2:19:59,Partial,not a fault,48.0,The stage closes old work before new work.
 organization,2:20:30,Conflict,fixed,48.0,
 organization,2:23:53,Conflict,fixed,52.11,
 organization,2:24:16,Conflict,outside,52.3,A house rule.
+organization,2:24:42,Partial,not a fault,52.14,The yield is on the table; a dry well stays secret until the enemy tries it.
+organization,2:26:30,Partial,not a fault,6.26,Such a unit surrenders when an enemy combat unit comes next to it.
+organization,2:31:20,Partial,not a fault,52.22,The Axis may not use its railway as a pipeline.
+organization,2:36:32,Partial,outside,,The look of the counters.
+organization,2:43:31,Partial,outside,,The look of the counters.
+organization,2:44:02,Partial,not a fault,19.1,Units without a parent are unassigned.
+organization,2:44:41,Partial,outside,,The look of the counters.
 organization,2:46:13,Conflict,not a fault,19.3,The chart has an anti-air company.
+organization,2:46:21,Partial,not a fault,19.3,The chart allows either unit.
+organization,2:47:28,Partial,not a fault,19.5,A substitute fills the slot until the missing unit comes.
+organization,2:51:03,Partial,outside,,The program keeps these records; the paper form is no rule.
+organization,2:53:46,Partial,outside,,The program keeps these records; the paper form is no rule.
+organization,2:55:14,Partial,not a fault,9.11,Stacking points follow the chart.
+organization,2:56:04,Partial,not a fault,9.11,A brigade of three points is on the chart too.
 organization,2:56:16,Conflict,not a fault,9.31,Only a hex that a set-up overfilled is let be.
+organization,2:56:41,Partial,not a fault,9.13,A full division has five points.
+organization,2:58:00,Partial,not a fault,19.1,The parts of reorganisation have their own windows.
 organization,3:00:29,Conflict,not a fault,51.2,The full rule is more than the video says.
+organization,3:01:20,Partial,not a fault,48.0,Old work closes before new work; training and building do not touch each other.
+organization,3:02:36,Partial,not a fault,24.17,The chart says which jobs need engineers.
+organization,3:02:44,Partial,not a fault,24.17,Each job reads its row of the chart.
+organization,3:03:11,Partial,not a fault,24.17,The chart names the builders.
+organization,3:03:34,Partial,not a fault,24.17,Rough ground is allowed as well.
+organization,3:03:42,Partial,not a fault,24.1,The program keeps the time left.
+organization,3:04:35,Partial,not a fault,24.18,The chart allows no deliberate reduction of an air facility.
+organization,3:04:48,Partial,not a fault,29.32,"Heat asks for water, not for time."
 organization,3:05:53,Conflict,not a fault,26.2,The chart has a price.
+organization,3:06:01,Partial,not a fault,26.2,The whole allowance is added to the cost of the hex.
+organization,3:06:25,Partial,not a fault,26.2,Only motorised units roll.
+organization,3:06:56,Partial,not a fault,26.1,A dummy is known when an enemy enters.
 organization,3:07:03,Conflict,not a fault,26.23,"The print removes it at the end of the movement and combat phase."
+organization,3:07:41,Partial,not a fault,26.2,One column in close assault and anti-armour fire.
+organization,3:07:50,Partial,not a fault,17.3,Old lessons close before new ones.
+organization,3:09:05,Partial,outside,,The program keeps the calendar; the paper form is no rule.
+organization,3:09:31,Partial,not a fault,20.6,Limits of a scenario and of the Tripoli box still hold.
 organization,3:11:15,Conflict,not a fault,20.7,The schedule has dates.
+organization,3:11:55,Partial,not a fault,20.78,Zero infantry points are possible in some periods.
+organization,3:13:43,Partial,not a fault,17.34,Training stops at the assigned basic morale.
+organization,3:14:45,Partial,fixed,20.43,Replacement points train where 17.32 and 20.43 say.
+organization,3:15:00,Partial,not a fault,17.35,The instructor belongs to morale training; replacement points need none.
+organization,3:15:09,Partial,not a fault,17.35,The instructor belongs to morale training; replacement points need none.
+organization,3:15:56,Partial,not a fault,20.43,"One, three and six stages."
+organization,3:17:06,Partial,not a fault,20.8,The test takes the whole unit that leaves.
 organization,3:19:21,Conflict,not a fault,64.71,As printed.
+organization,3:19:29,Partial,not a fault,64.71,The leg to the dump may have 90 movement points.
 organization,3:19:45,Conflict,not a fault,64.72,As printed.
+organization,3:21:01,Partial,not a fault,20.9,The price and the wait are printed.
 organization,3:21:50,Conflict,not a fault,64.7,Only equal scores draw.
+organization,3:23:42,Partial,not a fault,53.1,"Lines are jobs, not kinds of trucks."
+organization,3:24:50,Partial,not a fault,53.22,Trucks have costs of their own.
+organization,3:25:36,Partial,not a fault,53.25,Goods received in a stage do not go on in it.
+organization,3:26:55,Partial,not a fault,53.24,Loading has its CP.
 organization,3:27:15,Conflict,not a fault,56.32,The numbered case stands over the outline.
+organization,3:27:38,Partial,fixed,30.5,Commonwealth cargo goes by sea too.
 organization,3:28:01,Missing,fixed,30.5,Commonwealth troops go by sea at coastal shipping.
+organization,3:28:20,Partial,not a fault,56.3,The four ships have the printed loads.
 organization,3:29:39,Conflict,not a fault,56.32,The numbered case stands over the outline.
 organization,3:29:58,Conflict,outside,56.3,A house rule.
+organization,3:33:43,Partial,not a fault,20.63,Replacements are planned two game-turns ahead.
 organization,3:33:50,Conflict,not a fault,20.72,The errata gives one month.
 organization,3:35:18,Missing,fixed,30.17,Its six anti-air points fire while Axis troops hold Tobruk.
+organization,3:37:04,Partial,not a fault,30.17,Engineers clear one level after the other.
 organization,3:37:12,Conflict,outside,30.17,A variant.
+organization,3:39:45,Partial,not a fault,30.24,One shot in a stage and then the time in port.
+organization,3:40:49,Partial,not a fault,30.25,Two stages in port after a bombardment; the days at sea are the numbered case beside it.
+organization,3:41:16,Partial,not a fault,30.35,Coastal guns fire at ships as the case says.
 organization,3:41:20,Missing,fixed,30.39,It fires at ships in its hex and across sea hexsides.
+organization,3:41:59,Partial,not a fault,30.15,On the settled map the farthest allowed hex is exactly 100 sea hexes from Alexandria.
 organization,3:49:12,Conflict,fixed,30.43,
 organization,3:49:23,Conflict,fixed,30.46,

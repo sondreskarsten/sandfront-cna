@@ -1,4 +1,4 @@
-// Every row of the audit that reads Conflict or Missing says what became of it.
+// Every row of the audit that does not read Match says what became of it.
 // A row in audit/*.md without a line in dispositions.csv, or the reverse, fails.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -10,9 +10,9 @@ const [head,...lines]=readFileSync(at('dispositions.csv'),'utf8').trim().split('
 const listed=lines.map(l=>Object.fromEntries(split(l).slice(0,6).map((v,i)=>[head.split(',')[i],v])))
 const key=r=>[r.file,r.time,r.status].join(' ')
 
-test('every Conflict or Missing row of the audit has a disposition',()=>{
+test('every Conflict, Missing, Partial or Unclear row of the audit has a disposition',()=>{
   const rows=readdirSync(at('.')).filter(f=>f.endsWith('.md')).flatMap(f=>readFileSync(at(f),'utf8').split('\n')
-    .map(l=>l.match(/^\| ([0-9:]+) \|.*\| (Conflict|Missing) \|/)).filter(Boolean)
+    .map(l=>l.match(/^\| ([0-9:]+) \|.*\| (Conflict|Missing|Partial|Unclear) \|/)).filter(Boolean)
     .map(m=>key({file:f.slice(0,-3),time:m[1],status:m[2]})))
   assert.deepEqual(rows.sort(),listed.map(key).sort())
 })
@@ -26,9 +26,9 @@ test('the coverage list of the land engine is the same in both places',()=>{
   assert.ok(readFileSync(at('../land/NOT_SIMULATED.md'),'utf8').endsWith(list))
 })
 
-test('a disposition is one of four, and a rule fault names its case',()=>{
+test('a disposition is one of five, and a rule fault names its case',()=>{
   for(const r of listed){
-    assert.ok(['open','fixed','not a fault','outside'].includes(r.disposition),key(r))
-    if(r.disposition==='open'||r.disposition==='fixed')assert.match(r.case,/^\d+(\.\d+)?$/,key(r))
+    assert.ok(['open','fixed','not a fault','outside','not built'].includes(r.disposition),key(r))
+    if(['open','fixed','not built'].includes(r.disposition))assert.match(r.case,/^\d+(\.\d+)?$/,key(r))
   }
 })

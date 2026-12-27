@@ -254,6 +254,10 @@ impl<'a> Run<'a> {
                     add(h, "dump");
                 }
             }
+            // §54.12. From the air a dummy is a dump until it is struck.
+            for h in s.dummies.iter().filter(|h| battlefield(h)) {
+                add(h, "dump");
+            }
             for t in s.trucks.iter().filter(|t| t.count != 0. && battlefield(&t.hex) && t.transit.is_none()) {
                 add(&t.hex, "trucks");
             }

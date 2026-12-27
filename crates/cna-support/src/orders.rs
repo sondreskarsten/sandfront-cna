@@ -1128,6 +1128,9 @@ impl<'a> Run<'a> {
                     self.protect_jobs(&mut list);
                 }
                 self.rescue_jobs(&mut list);
+                if bulk {
+                    self.plane_moves(&mut list);
+                }
                 if bulk && !s.watered.is(&self.status()) {
                     list.push(Offer::new("water-now", "Give out the water now", "Otherwise it goes out when this phase ends", "", -6., "Water",
                         |r| r.give_water()));
