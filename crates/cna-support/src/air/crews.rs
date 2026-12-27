@@ -124,7 +124,7 @@ impl<'a> Run<'a> {
             // Place planes in full. A squadron beyond this allowance starts
             // without a counter. Later arrivals use §34.82 independently.
             let force = if side == Side::Axis { &group.axis } else { &group.commonwealth };
-            let mut remaining = force.air.sgsu.unwrap_or(usize::MAX);
+            let mut remaining = force.air.sgsu.as_u64().unwrap_or(u64::MAX);
             for i in 0..air.wing(side).squadrons.len() {
                 let q = &air.wing(side).squadrons[i];
                 if remaining > 0 && q.qty != 0. && battlefield(&q.base) {
