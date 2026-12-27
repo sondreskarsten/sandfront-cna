@@ -949,17 +949,41 @@ impl<'a> Run<'a> {
 
     /// 8.84. Fuel for an off-map move is held in transit.
     fn complete_road(&mut self, id: &str) -> Res<()> {
+        let t = self.truck(id)?;
+        let h = t.hex.clone();
+        let row = data().load(&t.class);
+        let budget = t.transit.get().map_or(0., |q| q.budget.num()).max(0.);
+        let tank = budget.min((t.count * row.fuel_capacity - t.fuel).max(0.));
+        let spare = budget - tank;
+        // A column turning back can recover more than fits in its tanks.
+        // Keep the surplus aboard if its original dump is gone or full.
+        let carry = spare > 0. && spare + self.held(&h, Kind::Fuel) > self.yard(&h, Kind::Fuel);
+        if carry && row.space(&t.cargo) + spare / row.fuel > t.count + 1e-8 {
+            // The existing unloading step keeps both the cargo and the
+            // transit budget intact until there is room, including on reload.
+            let q = self.truck_mut(id)?.transit.get_mut().ok_or("Missing arrival record.")?;
+            q.unloading.set(true);
+            q.left.set(1.);
+            self.emit(format!("{id} · awaiting room for returning fuel at {h}."));
+            return Ok(());
+        }
         let t = self.truck_mut(id)?;
-        let budget = t.transit.clear().map_or(0., |q| q.budget.num()).max(0.);
-        let tank = budget.min(t.count * data().load(&t.class).fuel_capacity - t.fuel);
+        t.transit.clear();
         t.fuel += tank;
         t.moved.set(true);
-        let (h, cargo) = (t.hex.clone(), t.cargo.clone());
-        if budget > tank {
-            self.mine().stock(&h, &Stock::of(Kind::Fuel, budget - tank));
+        if carry {
+            t.cargo.fuel += spare;
+        }
+        let cargo = t.cargo.clone();
+        if spare > 0. && !carry {
+            self.mine().stock(&h, &Stock::of(Kind::Fuel, spare));
         }
         if cargo.total() != 0. {
-            if KINDS.into_iter().all(|k| cargo.get(k) + self.held(&h, k) <= self.capacity(&h, k)) {
+            // §54.13: recheck at arrival. A well may hold its own water
+            // without providing storage for truck cargo. Never create a
+            // dump by unloading or lose a shipment on an older road order.
+            if KINDS.into_iter().all(|k| cargo.get(k) == 0. || cargo.get(k) + self.held(&h, k) <= self.yard(&h, k)) {
+                self.mark_loose(&h);
                 let s = self.mine();
                 s.stock(&h, &cargo);
                 s.remember(&h, &cargo);
@@ -1019,10 +1043,14 @@ impl<'a> Run<'a> {
         let row = d.load(&t.class);
         let fuel = self.reserve(from, Kind::Fuel);
         let extra = |n: f64| (stages * n * row.fuel_capacity - (t.fuel * n / t.count).floor()).max(0.);
+        // As on the map, fuel and water may travel on trucks without a
+        // dump. Keep the existing destination limit on those road loads.
+        let keep = matches!(kind, Some(Kind::Fuel | Kind::Water)) && !self.has_dump(to);
         let mut n = 0.;
         if let Some(k) = kind {
             let reserved = self.me().trucks.iter().filter(|x| x.transit.get().is_some_and(|q| q.to.is(to))).fold(0., |n, x| n + x.cargo.get(k));
-            let room = (self.capacity(to, k) - self.held(to, k) - reserved).max(0.);
+            let capacity = if keep { self.capacity(to, k) } else { self.yard(to, k) };
+            let room = (capacity - self.held(to, k) - reserved).max(0.);
             let lift = row.get(k);
             n = (count * lift).min(room).min(self.reserve(from, k));
             count = count.min((n / lift).ceil());
@@ -1041,7 +1069,7 @@ impl<'a> Run<'a> {
             return None;
         }
         Some(Job {
-            count, kind, keep: false, n, from: from.clone(), to: to.into(), cp: 0., cost: stages * count * row.fuel_capacity,
+            count, kind, keep, n, from: from.clone(), to: to.into(), cp: 0., cost: stages * count * row.fuel_capacity,
             extra: extra(count), water: 0., leg: Leg::default(), stages,
         })
     }

@@ -231,6 +231,7 @@ test('§§29.44, 29.56 and 8.37 route costs reflect storms and enemy-held destin
 test('§§8.89 and 53.13 Tripoli cargo remains in transit for the intervening stage',()=>{
   const c=mock([])
   const d=L.deposit(c,'Tripoli',{stores:1500,fuel:500,trucks:{medium:10}})
+  L.deposit(c,'A2703',{ammo:1}) // A built dump can receive the entire load.
   c.phase='convoy';L.begin(c)
   choose(c,'road-'+c.logistics.axis.trucks[0].id+'-stores')
   assert.equal(d.stores,1350)
@@ -243,6 +244,67 @@ test('§§8.89 and 53.13 Tripoli cargo remains in transit for the intervening st
   L.begin(c)
   assert.equal(L.available(c,'A2703','stores'),150)
 })
+test('§54.13 Nofilia field room accounts for existing cargo, reservations and separate well water',()=>{
+  for(const kind of ['stores','ammo']){
+    const c=mock([]),h='A2703',s=c.logistics.axis
+    L.deposit(c,'Tripoli',{stores:1500,ammo:1500,fuel:1000,trucks:{medium:20}})
+    s.dumps[h]={...empty(),[kind]:3,water:31}
+    s.loose={[h]:true}
+    c.phase='convoy'; L.begin(c)
+    const key='road-'+s.trucks[0].id+'-'+kind
+    choose(c,key)
+    const hauler=s.trucks.find(t=>t.transit)
+    assert.equal(hauler.cargo[kind],47)
+    assert.ok(!L.options(c).some(o=>o.id===key),'the first shipment reserves the room')
+    for(let i=0;i<2;i++){L.finish(c);c.stage++;L.begin(c)}
+    assert.deepEqual(s.dumps[h],{...empty(),[kind]:50,water:31})
+    assert.ok(s.loose[h])
+    assert.equal(hauler.cargo[kind],0)
+  }
+})
+
+test('§54.13 Nofilia fuel and water remain on the trucks until there is a dump',()=>{
+  for(const kind of ['water','fuel'])for(const build of [false,true]){
+    const c=mock([]),h='A2703',s=c.logistics.axis
+    L.deposit(c,'Tripoli',{fuel:1000,trucks:{medium:2}})
+    c.phase='convoy'; L.begin(c)
+    const t=s.trucks[0], id='road-'+t.id+'-'+kind
+    const offer=L.options(c).find(o=>o.id===id)
+    assert.match(offer.detail,/stays aboard/)
+    assert.equal(offer.priority,-2)
+    choose(c,id)
+    const amount=t.cargo[kind]
+    assert.ok(amount>0)
+    L.finish(c); c.stage++; L.begin(c)
+    if(build)L.deposit(c,h,{ammo:1})
+    L.finish(c); c.stage++; L.begin(c)
+    assert.equal(s.dumps[h]?.[kind]||0,build?amount:0)
+    assert.equal(t.cargo[kind],build?0:amount)
+    assert.equal(!!t.staged,!build)
+    assert.ok(L.validate(JSON.parse(JSON.stringify(c.logistics))))
+  }
+})
+
+test('§54.13 saved cargo survives the loss of its destination dump',()=>{
+  const c=mock([]),h='A2703',s=c.logistics.axis
+  L.deposit(c,'Tripoli',{stores:150,fuel:500,trucks:{medium:10}})
+  L.deposit(c,h,{ammo:1})
+  c.phase='convoy'; L.begin(c)
+  choose(c,'road-'+s.trucks[0].id+'-stores')
+  L.finish(c);c.stage++;L.begin(c)
+  delete s.dumps[h]
+  L.finish(c)
+  c.logistics=JSON.parse(JSON.stringify(c.logistics))
+  c.stage++;L.begin(c)
+  const a=c.logistics.axis, t=a.trucks[0]
+  assert.equal(t.hex,h)
+  assert.ok(t.staged)
+  assert.equal(t.cargo.stores,150)
+  assert.equal(a.dumps[h]?.stores||0,0)
+  assert.equal(a.dumps.Tripoli.stores,0)
+  assert.ok(L.validate(c.logistics))
+})
+
 test('§54.3 rail transfers cost no more than 1,500 tons and close for maintenance',()=>{
   const c=mock([])
   c.side='cw';c.phase='convoy'
