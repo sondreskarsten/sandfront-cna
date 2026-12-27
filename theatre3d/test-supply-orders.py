@@ -32,9 +32,9 @@ with sync_playwright() as pw:
     assert before
     test('sf3-plan').click()
     site, orders, draft = test('sf3-supply-site'),test('sf3-choice'),page.locator('#sf3-draft')
-    site.select_option('C4120')
-    expect(draft).to_contain_text('No truck delivery to C4120')
-    expect(site.locator('option:checked')).to_contain_text('6 dry')
+    site.select_option('D2733')
+    expect(draft).to_contain_text('No truck delivery to D2733')
+    expect(site.locator('option:checked')).to_contain_text('5 dry')
     expect(test('sf3-confirm')).to_be_disabled()
     snap('no-delivery')
     site.select_option('D3332')

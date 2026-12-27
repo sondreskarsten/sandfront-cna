@@ -38,6 +38,7 @@ record!(Squadron {
     relocated as "relocated": f64, rebased as "rebased": f64, served as "served": f64, service as "service": f64,
     make as "make": String, prize as "prize": f64, assigned as "assigned": f64, flown as "flown": f64,
     guns as "guns": bool, away as "away": f64, crew as "crew": String, crew_lost as "crewLost": f64,
+    mate as "mate": String,
 });
 
 record!(Recall { condition as "condition": String, count as "count": f64, ; });
@@ -47,8 +48,21 @@ record!(Flight {
     extra as "extra": f64, night as "night": bool, cargo as "cargo": f64, ;
     via as "via": String, strafe as "strafe": String, personnel as "personnel": String, abort as "abort": Recall,
     aim as "aim": String, jettison as "jettison": bool, bare as "bare": f64,
-    stay as "stay": bool,
+    stay as "stay": bool, up as "up": f64, met as "met": String,
 });
+impl Flight {
+    /// The hex it fights in, once the counters are down (§§40.26, 40.33).
+    pub fn over(&self) -> &str {
+        self.met.get().unwrap_or(&self.h)
+    }
+    /// Whether it is in the air: a scramble may stay down or fail, and a
+    /// patrol by night may not be there (§§40.33, 40.5).
+    pub fn aloft(&self) -> bool {
+        self.up.get().is_none_or(|&n| n > 0.)
+    }
+}
+// What a side orders its fighters over one hex (§§45.23 to 45.33).
+record!(Fight { h as "h": String, night as "night": bool, ; double as "double": String, reply as "reply": String, spare as "spare": String, });
 
 record!(Repair { id as "id": String, plane as "plane": bool, pilot as "pilot": f64, due as "due": f64, ; crash as "crash": bool, });
 record!(Held { name as "name": String, nation as "nation": String, qty as "qty": f64, ; });
@@ -80,10 +94,11 @@ record!(Wing {
     flak_menu as "flakMenu": String, fighter_reserve as "fighterReserve": Dict<f64>, concentrate as "concentrate": bool,
     scouted as "scouted": Vec<String>, stated as "stated": Dict<f64>,
     flak_order as "flakOrder": Dict<String>, double as "double": String, reply as "reply": String, prey as "prey": Dict<String>,
+    fights as "fights": Vec<Fight>,
 });
 
 record!(WorksHit { stage as "stage": f64, hexes as "hexes": Vec<String>, ; });
-record!(Air { start as "start": f64, axis as "axis": Wing, cw as "cw": Wing, ; works_hit as "worksHit": WorksHit, placed as "placed": bool, crews as "crews": bool, });
+record!(Air { start as "start": f64, axis as "axis": Wing, cw as "cw": Wing, ; works_hit as "worksHit": WorksHit, placed as "placed": bool, crews as "crews": bool, single as "single": bool, joined as "joined": bool, });
 
 impl Air {
     /// Whether the counters are down and a scramble is still to be decided
@@ -107,8 +122,11 @@ impl Air {
     }
     /// Whether a side has something to decide with the counters down: a
     /// scramble (40.32), which raid a patrol meets (40.26), or what to tell
-    /// enemy reconnaissance (42.24).
+    /// enemy reconnaissance (42.24). After that, a battle over a hex (45.1).
     pub fn decides(&self, side: Side) -> bool {
+        if self.joined.yes() {
+            return !self.wing(side).fights.list().is_empty();
+        }
         self.scrambles(side).next().is_some() || self.wing(side).prey.get().is_some_and(|d| !d.is_empty()) || !self.wing(side).scouted.list().is_empty()
     }
     pub fn wing_mut(&mut self, side: Side) -> &mut Wing {

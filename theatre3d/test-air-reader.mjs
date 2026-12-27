@@ -67,6 +67,9 @@ function replay(game,opening,archived){
     }
     const order=archived?action.order:currentAirOrder(action.order)
     assert.ok(JSON.parse(game.apply(v.to_act,JSON.stringify(order))).ok,'air order '+i)
+    // Each side now closes the window for the air battles before they are fought.
+    while(game.state.air.joined)
+      assert.ok(JSON.parse(game.apply(JSON.parse(game.view()).to_act,JSON.stringify({campaign:'end'}))).ok)
     if(i===27||i===39){
       const row=inspect(game).rows.find(r=>r.id===(archived?'A7':'A13'))
       if(!archived){

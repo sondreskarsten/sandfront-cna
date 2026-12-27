@@ -4,8 +4,8 @@ use super::fields::Order;
 use super::setup::front;
 use super::*;
 use crate::choice::take;
-use crate::fleet::{Commitment, Flight, PilotPick, Posting, Recall};
-use crate::record::{Dict, num};
+use crate::fleet::{Commitment, Fight, Flight, PilotPick, Posting, Recall};
+use crate::record::{Dict, Opt, num};
 use crate::view::word;
 use std::collections::BTreeSet;
 
@@ -574,6 +574,9 @@ impl<'a> Run<'a> {
     /// §§40.32–40.34. With every counter down, each squadron ordered to
     /// scramble takes off at one enemy hex in reach or stays on the ground.
     fn scramble_orders(&self, air: &Air) -> Res<Vec<Order>> {
+        if air.joined.yes() {
+            return self.fight_orders(air);
+        }
         let a = air.wing(self.side);
         let enemy = &air.wing(self.side.other()).orders;
         let mut out = vec![];
@@ -633,6 +636,87 @@ impl<'a> Run<'a> {
                     }).hex(h).section("Reports"));
                 }
             }
+        }
+        Ok(by_priority(out))
+    }
+
+    /// §§45.14 to 45.33. The scrambles are up and both sides see how many
+    /// planes of each type meet over a hex.
+    fn fight_orders(&self, air: &Air) -> Res<Vec<Order>> {
+        let side = self.side;
+        let a = air.wing(side);
+        let mut own = vec![];
+        if self.crew_orders(a, &mut own)? {
+            return Ok(own);
+        }
+        let mut out: Vec<Order> = vec![];
+        for (n, x) in a.fights.list().iter().enumerate() {
+            let here = |o: &Flight| o.aloft() && o.night == x.night && o.over() == x.h;
+            let fighters = |side: Side| air.wing(side).orders.iter().filter(|o| here(o) && (o.mission == "escort" || !may_recall(&o.mission)))
+                .fold(0., |n, o| n + o.count + o.extra);
+            let screened = |side: Side| air.wing(side).orders.iter().any(|o| here(o) && o.mission != "escort" && may_recall(&o.mission));
+            let hunts = |side: Side| air.wing(side).orders.iter().any(|o| here(o) && !may_recall(&o.mission));
+            let (ours, theirs) = (fighters(side), fighters(side.other()));
+            let detail = self.meeting(air, x);
+            let mut offer = |id: String, title: String, case: &str, run: Box<dyn Fn(&mut Wing)>| {
+                out.push(Order::new(format!("fight.{n}.{id}"), title, format!("{detail} · {case}"), move |_, air| {
+                    run(air.wing_mut(side));
+                    Ok(())
+                }).hex(&x.h).priority(-12.).section("Air battles"));
+            };
+            let avoids = |o: &Flight| o.abort.get().is_some_and(|a| a.condition != "outnumbered" && a.count >= o.count);
+            let (h, night) = (x.h.clone(), x.night);
+            let escorts = move |a: &mut Wing, on: bool| {
+                for o in a.orders.iter_mut().filter(|o| o.aloft() && o.night == night && o.over() == h && o.mission == "escort") {
+                    if on {
+                        o.abort.set(Recall { condition: "contact".into(), count: o.count, ..Recall::default() });
+                    } else {
+                        o.abort.clear();
+                    }
+                }
+            };
+            if ours > 0. && theirs > 0. && !hunts(side) {
+                let away = a.orders.iter().filter(|o| here(o) && o.mission == "escort").all(avoids);
+                offer(if away { "join" } else { "avoid" }.into(), format!("{} · {}", x.h, if away { "Start air combat" } else { "Avoid air combat" }),
+                    if away { "§45.14" } else { "if the enemy avoids it too, all planes go home and no mission is flown; if not, the fighters try to abort · §45.14" },
+                    Box::new(move |a| escorts(a, !away)));
+            }
+            let attacks = ours > theirs || ours == theirs && self.v.initiative == Some(side);
+            type Slot = fn(&mut Fight) -> &mut Opt<String>;
+            let mut menu: Vec<(Slot, &Opt<String>, &str, &str, &str, &str)> = vec![];
+            if theirs > 0. && ours > theirs {
+                menu.extend([("strong", "Double up on the best enemy fighters first"), ("weak", "Double up on the weakest enemy fighters first"),
+                    ("strong-one", "All spare fighters on the best enemy fighter"), ("weak-one", "All spare fighters on the weakest enemy fighter")]
+                    .map(|(k, t)| ((|f| &mut f.double) as Slot, &x.double, "double", k, t, "after every enemy fighter is attacked once · §45.23")));
+            }
+            if ours > 0. && theirs > ours && !attacks {
+                menu.extend([("strong", "Fire at the best attacker"), ("weak", "Fire at the weakest attacker")]
+                    .map(|(k, t)| ((|f| &mut f.reply) as Slot, &x.reply, "reply", k, t, "§45.24")));
+            }
+            if ours > 0. && screened(side.other()) {
+                menu.extend([("spread", "Spare fighters spread over the other planes"), ("one", "Spare fighters all at one bomber"), ("none", "Leave the other planes alone")]
+                    .map(|(k, t)| ((|f| &mut f.spare) as Slot, &x.spare, "spare", k, t, "fighters in excess of the enemy's after the first fight · §45.32"))
+                    .into_iter().filter(|m| m.3 != "none" || theirs > 0. || !hunts(side)));
+            }
+            for (slot, now, kind, key, title, case) in menu {
+                if now.get().is_some_and(|x| x == key) {
+                    continue;
+                }
+                offer(format!("{kind}.{key}"), format!("{} · {title}", x.h), case, Box::new(move |a| {
+                    if let Some(f) = a.fights.get_mut().and_then(|l| l.get_mut(n)) {
+                        slot(f).set(key.into());
+                    }
+                }));
+            }
+        }
+        // Recall, tanks and targets of the planes that meet the enemy.
+        let met: Vec<usize> = (0..a.orders.len()).filter(|&i| {
+            let o = &a.orders[i];
+            o.aloft() && a.fights.list().iter().any(|x| x.night == o.night && x.h == o.over())
+        }).collect();
+        own.retain(|c| ["recall.", "jettison."].iter().any(|k| c.id.strip_prefix(k).is_some_and(|i| i.parse().is_ok_and(|i: usize| met.contains(&i)))));
+        for c in own {
+            out.push(c.priority(-12.));
         }
         Ok(by_priority(out))
     }
@@ -715,6 +799,18 @@ impl<'a> Run<'a> {
         out
     }
 
+    /// What the players settle before the first flight.
+    fn set_up_choices(&self, air: &Air, out: &mut Vec<Order>) {
+        let single = air.single.yes();
+        out.push(Order::new("refit.method", if single { "Refit by squadron" } else { "Refit plane by plane" },
+            if single { "One die for each squadron · §38.34" } else { "Optional method · two dice for each plane · for both sides · §38.39" }, move |r, air| {
+                if single { air.single.clear(); } else { air.single.set(true); }
+                r.emit(if single { "Planes are refitted by squadron (§38.34)" } else { "Planes are refitted one by one (§38.39)" }.into());
+                Ok(())
+            }).priority(-12.).section("Set-up"));
+        self.join_types(air, out);
+    }
+
     pub fn air_orders(&self, air: &Air) -> Res<Vec<Order>> {
         if self.w.phase == "works" {
             return self.project_orders(air);
@@ -738,6 +834,9 @@ impl<'a> Run<'a> {
         }
         if menus && self.crew_orders(a, &mut found.list)? {
             return Ok(found.list);
+        }
+        if menus && self.clock() == air.start {
+            self.set_up_choices(air, &mut found.list);
         }
         let island: Vec<&Base> = air.cw.island().collect();
         let committed = air.axis.commitment.as_ref().is_some_and(|c| c.row.is_some());

@@ -219,7 +219,7 @@ impl Command {
             return Ok(());
         }
         let done = self.queue.remove(0);
-        if done.phase == Mission::Air && done.last_side && let Some(air) = self.support.extra.air.as_deref().filter(|a| a.scrambling()) {
+        if matches!(done.phase, Mission::Air | Mission::Scramble) && done.last_side && let Some(air) = self.support.extra.air.as_deref().filter(|a| a.scrambling()) {
             let sides: Vec<Side> = [Side::Axis, Side::Cw].into_iter().filter(|s| air.decides(*s)).collect();
             for (i, &side) in sides.iter().enumerate() {
                 self.queue.insert(i, Window { phase: Mission::Scramble, side, last_side: i + 1 == sides.len(), started: false, ..done.clone() });
@@ -247,8 +247,8 @@ impl Command {
     /// Whether the open window is the last of the land support air phase,
     /// whose close is the end of the mission completion segment (33.0).
     pub fn completes_missions(&self) -> bool {
-        self.queue.first().is_some_and(|w| w.last_side && (w.phase == Mission::Scramble
-            || w.phase == Mission::Air && !self.support.extra.air.as_deref().is_some_and(|a| a.scrambling())))
+        self.queue.first().is_some_and(|w| w.last_side && matches!(w.phase, Mission::Air | Mission::Scramble)
+            && !self.support.extra.air.as_deref().is_some_and(|a| a.scrambling()))
     }
 
     pub fn save(&self, extension: Option<&str>) -> Result<String> {

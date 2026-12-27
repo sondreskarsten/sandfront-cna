@@ -19,7 +19,7 @@ const phases={
  coastal:['convoys','Coastal shipping','55.0','Arrange local cargo runs along the coast, or carry Commonwealth troops from port to port.'],
  arrivals:['convoys','Ports and arrivals','55.0','Unload incoming cargo and arrange coastal shipping.'],
  air:['air','Land support air','39.0','Select a target and assign aircraft. The missions resolve after both sides finish.'],
- scramble:['air','Scramble','40.3','The counters are down. Send each squadron that waits for a scramble at one enemy hex in reach, or keep it on the ground.'],
+ scramble:['air','Scramble','40.3','The counters are down. Send each squadron that waits for a scramble at one enemy hex in reach, or keep it on the ground. Once they are up, say how the planes over each hex fight.'],
  'truck-repair':['logistics','Truck repairs','22.23','Allocate available maintenance crews to damaged vehicles.'],
  convoy:['logistics','Truck transport','53.0','Dispatch cargo to the front and manage transport.'],
  maintenance:['air','Aircraft maintenance','38.0','Check returns and prepare your air groups for the next turn.']

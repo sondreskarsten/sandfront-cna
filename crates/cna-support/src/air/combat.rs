@@ -1,7 +1,7 @@
 //! Interception, anti-aircraft fire, bombing and landing (§§37, 39–46).
 use super::*;
 use crate::charts::{column, nation};
-use crate::fleet::{Freight, Repair, WorksHit};
+use crate::fleet::{Fight, Freight, Repair, WorksHit};
 use crate::ledger::Effect;
 use crate::record::{Dict, num};
 use crate::view::Piece;
@@ -45,6 +45,8 @@ pub struct Sortie {
     pub left_with: Option<(&'static Fit, String)>,
     /// Transports that remain in the hex where they land (§42.32).
     pub stay: bool,
+    /// Whether it got to the battle: 1, 0, or -1 for one still on the ground.
+    pub up: Option<f64>,
 }
 
 impl Sortie {
@@ -146,9 +148,10 @@ fn kill_limit(diff: f64) -> f64 {
 
 /// What a side told its fighters before the flights were sealed, and which
 /// raid each of its patrols meets.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Tactics {
     concentrate: bool,
+    hold: bool,
     double: String,
     reply: String,
     prey: Dict<String>,
@@ -158,10 +161,28 @@ impl Tactics {
     fn of(a: &Wing) -> Self {
         Self {
             concentrate: a.concentrate.yes(),
+            hold: false,
             double: a.double.get().cloned().unwrap_or_default(),
             reply: a.reply.get().cloned().unwrap_or_default(),
             prey: a.prey.get().cloned().unwrap_or_default(),
         }
+    }
+    /// The same with what its owner ordered over one hex.
+    fn over(&self, a: &Wing, h: &str, night: bool) -> Self {
+        let mut out = self.clone();
+        if let Some(x) = a.fights.list().iter().find(|x| x.h == h && x.night == night) {
+            if let Some(double) = x.double.get() {
+                out.double.clone_from(double);
+            }
+            if let Some(reply) = x.reply.get() {
+                out.reply.clone_from(reply);
+            }
+            if let Some(spare) = x.spare.get() {
+                out.concentrate = spare == "one";
+                out.hold = spare == "none";
+            }
+        }
+        out
     }
 }
 
@@ -394,7 +415,9 @@ impl<'a> Run<'a> {
         }
     }
 
-    fn intercept_routes(&mut self, flights: &mut [Sortie], list: &[usize], tactics: &[Tactics; 2]) -> Res<()> {
+    /// The patrols in the air by day, three fighters or more, with no enemy
+    /// in their own hex, and the enemy flights.
+    fn free_patrols(&self, flights: &[Sortie], list: &[usize]) -> Vec<(Side, String, Vec<usize>, Vec<usize>)> {
         let mut groups: Vec<(Side, String, Vec<usize>)> = vec![];
         for &i in list {
             let f = &flights[i];
@@ -406,23 +429,32 @@ impl<'a> Run<'a> {
                 None => groups.push((f.side, f.h.clone(), vec![i])),
             }
         }
-        for (side, _, g) in groups {
-            let h = flights[g[0]].h.clone();
+        groups.into_iter().filter_map(|(side, h, g)| {
             let hostile: Vec<usize> = list.iter().copied()
                 .filter(|&i| flights[i].side != side && battlefield(&flights[i].h) && flights[i].remaining() > 0.).collect();
-            if g.iter().fold(0., |n, &i| n + flights[i].remaining()) < 3. || hostile.iter().any(|&i| flights[i].h == h) {
-                continue;
-            }
-            // §40.26. The owner of the patrol names the hex it fights in.
-            let prey = tactics[usize::from(side == Side::Cw)].prey.get(&h).cloned();
+            let strong = g.iter().fold(0., |n, &i| n + flights[i].remaining()) >= 3.;
+            (strong && !hostile.iter().any(|&i| flights[i].h == h)).then_some((side, h, g, hostile))
+        }).collect()
+    }
+
+    /// §§40.23, 40.26. A patrol meets the planes over a hex next to its own;
+    /// its owner names which.
+    fn meet_near(&self, flights: &mut [Sortie], list: &[usize], tactics: &[Tactics; 2]) {
+        for (side, h, g, hostile) in self.free_patrols(flights, list) {
+            let prey = tactics[usize::from(side == Side::Cw)].prey.get(&h);
             let near = |i: &&usize| direct(&flights[**i].h, &h) == 1.;
-            if let Some(&near) = hostile.iter().filter(near).find(|&&i| Some(&flights[i].h) == prey.as_ref()).or_else(|| hostile.iter().find(near)) {
+            if let Some(&near) = hostile.iter().filter(near).find(|&&i| Some(&flights[i].h) == prey).or_else(|| hostile.iter().find(near)) {
                 let to = flights[near].h.clone();
                 for &i in &g {
                     flights[i].h.clone_from(&to);
                 }
-                continue;
             }
+        }
+    }
+
+    fn intercept_routes(&mut self, flights: &mut [Sortie], list: &[usize], tactics: &[Tactics; 2]) -> Res<()> {
+        for (side, h, g, hostile) in self.free_patrols(flights, list) {
+            let prey = tactics[usize::from(side == Side::Cw)].prey.get(&h).cloned();
             let mut inbound: Vec<usize> = hostile.into_iter().filter(|&i| {
                 let f = &flights[i];
                 f.mission != "cap" && f.mission != "scramble" && f.path().iter().any(|x| direct(&h, x) <= 1.)
@@ -634,7 +666,11 @@ impl<'a> Run<'a> {
             if targets.is_empty() {
                 continue;
             }
-            let surplus = own.len().saturating_sub(foes);
+            let mut surplus = own.len().saturating_sub(foes);
+            // §45.31. They need not, unless a patrol found no fighters here.
+            if tactics[s].hold && !(caps[1 - s].is_empty() && own.iter().any(|&i| flights[aces[i].flight].mission != "escort")) {
+                surplus = 0;
+            }
             // §45.33–34. Match before rolling. Later attackers cannot switch
             // to another target if a previous fighter brings that plane down.
             let lead = if tactics[s].concentrate && surplus > 1 {
@@ -696,7 +732,7 @@ impl<'a> Run<'a> {
                 h: String::new(), count, real: count, extra: 0., bare: 0., night: false, cargo: 0., via: None, strafe: None,
                 personnel: None, abort: None, lost: vec![], crew: vec![],
                 pilots: q.pilots.iter().copied().take(count as usize).collect(), recalled: 0., checked: false, fought: false, survivors: 0.,
-                aim: None, jettison: false, left_with: None, stay: false,
+                aim: None, jettison: false, left_with: None, up: None, stay: false,
             });
         }
         let all: Vec<usize> = (0..flights.len()).collect();
@@ -1397,7 +1433,7 @@ impl<'a> Run<'a> {
     }
 
     /// Fly every sealed order of both sides (§39).
-    pub fn resolve_air(&mut self, air: &mut Air) -> Res<()> {
+    fn sorties(&self, air: &Air) -> Res<Vec<Sortie>> {
         let mut flights: Vec<Sortie> = vec![];
         for side in SIDES {
             let a = air.wing(side);
@@ -1415,30 +1451,34 @@ impl<'a> Run<'a> {
                     via: o.via.get().cloned(), strafe: o.strafe.get().cloned(), personnel: o.personnel.get().cloned(),
                     abort: o.abort.get().map(|a| (a.condition.clone(), a.count)), lost: vec![], pilots: crew.clone(), crew,
                     recalled: 0., checked: false, fought: false, survivors: 0.,
-                    aim: o.aim.get().cloned(), jettison: o.jettison.yes(), left_with: None, stay: o.stay.yes(),
+                    up: o.up.get().copied(), aim: o.aim.get().cloned(), jettison: o.jettison.yes(), left_with: None, stay: o.stay.yes(),
                 });
             }
         }
-        let mut works = HashSet::new();
-        let mut grounded = HashSet::new();
+        Ok(flights)
+    }
+
+    /// §§40.26, 40.32, 40.33. With the counters down the scrambles are rolled
+    /// for and the patrols go to the planes they meet.
+    pub fn join_battles(&mut self, air: &mut Air) -> Res<()> {
+        let mut flights = self.sorties(air)?;
         let tactics = SIDES.map(|side| Tactics::of(air.wing(side)));
         for night in [false, true] {
             let list: Vec<usize> = (0..flights.len()).filter(|&i| flights[i].night == night).collect();
             self.choose_scrambles(&mut flights, &list);
             if !night {
-                self.intercept_routes(&mut flights, &list, &tactics)?;
+                self.meet_near(&mut flights, &list, &tactics);
             }
             for h in crate::data::unique(list.iter().map(|&i| flights[i].h.clone())) {
-                let mut active = vec![];
-                for &i in list.iter().filter(|&&i| flights[i].h == h) {
-                    let f = &flights[i];
+                for &i in list.iter().filter(|&&i| flights[i].h == h).collect::<Vec<_>>() {
+                    let f = &flights[i].clone();
                     // §40.3. Without an enemy in reach they stay on the ground.
                     if f.mission == "scramble" && !list.iter().any(|&j| {
                         let e = &flights[j];
                         e.h == h && e.side != f.side && e.mission != "scramble" && e.remaining() > 0.
                     }) {
                         self.emit(format!("{h} · {} does not scramble: no enemy planes (§40.3)", f.id));
-                        grounded.insert(i);
+                        flights[i].up = Some(-1.);
                         continue;
                     }
                     if f.mission == "scramble" {
@@ -1448,22 +1488,93 @@ impl<'a> Run<'a> {
                         let way = detour(&f.base, &h, &guarded);
                         if way > 15. {
                             self.emit(format!("{h} · {} does not scramble: enemy fighters bar the way (§40.33)", f.id));
-                            grounded.insert(i);
+                            flights[i].up = Some(-1.);
                             continue;
                         }
                         let (columns, limit) = &charts().scramble;
                         let need = limit.get(column(columns, way) as usize).copied().unwrap_or(0.);
                         let ok = self.roll()? + if night { 2. } else { 0. } <= need;
                         self.emit(format!("{h} · {} scramble {} (§40.4)", f.id, if ok { "succeeds" } else { "fails" }));
-                        if !ok {
-                            continue;
-                        }
+                        flights[i].up = Some(f64::from(u8::from(ok)));
                     }
                     if night && f.mission == "cap" {
                         let trained = f.fit.missions.cap_or_strafe.as_deref().is_some_and(|m| m.contains("night"));
                         if self.roll()? > if trained { 3. } else { 1. } {
-                            continue;
+                            flights[i].up = Some(0.);
                         }
+                    }
+                }
+            }
+        }
+        let Air { axis, cw, .. } = air;
+        for (o, f) in axis.orders.iter_mut().chain(&mut cw.orders).zip(flights) {
+            if o.h != f.h {
+                o.met.set(f.h);
+            }
+            if let Some(up) = f.up {
+                o.up.set(up);
+            }
+        }
+        Ok(())
+    }
+
+    /// §§45.1 to 45.22. The hexes where a side can still decide something:
+    /// planes of both are there, with fighters on patrol or escort.
+    pub fn name_fights(&self, air: &mut Air) {
+        let there = |air: &Air, side: Side| -> Vec<(String, bool, bool)> {
+            air.wing(side).orders.iter().filter(|o| o.aloft() && battlefield(o.over()))
+                .map(|o| (o.over().to_owned(), o.night, !may_recall(&o.mission) || o.mission == "escort")).collect()
+        };
+        let [axis, cw] = SIDES.map(|side| there(air, side));
+        let mut fights: Vec<Fight> = vec![];
+        for (h, night, _) in &axis {
+            let own = |list: &[(String, bool, bool)], fighters: bool| list.iter().any(|x| x.0 == *h && x.1 == *night && (x.2 || !fighters));
+            if own(&cw, false) && (own(&axis, true) || own(&cw, true)) && !fights.iter().any(|x| x.h == *h && x.night == *night) {
+                fights.push(Fight { h: h.clone(), night: *night, ..Fight::default() });
+            }
+        }
+        if !fights.is_empty() {
+            for side in SIDES {
+                air.wing_mut(side).fights.set(fights.clone());
+            }
+        }
+    }
+
+    /// The planes of a side over a hex, by type (§45.22).
+    pub fn types_over(&self, air: &Air, side: Side, x: &Fight) -> String {
+        let a = air.wing(side);
+        let own = a.orders.iter().filter(|o| o.aloft() && o.night == x.night && o.over() == x.h);
+        own.filter_map(|o| Some(format!("{}× {}", num(o.count + o.extra), a.squad(&o.id).ok()?.plane().name))).collect::<Vec<_>>().join(", ")
+    }
+    pub fn meeting(&self, air: &Air, x: &Fight) -> String {
+        format!("{} against {}", self.types_over(air, self.side, x), self.types_over(air, self.side.other(), x))
+    }
+
+    pub fn resolve_air(&mut self, air: &mut Air) -> Res<()> {
+        if !air.joined.yes() {
+            self.join_battles(air)?;
+        }
+        let mut flights = self.sorties(air)?;
+        for (f, o) in flights.iter_mut().zip(air.axis.orders.iter().chain(&air.cw.orders)) {
+            f.h = o.over().to_owned();
+        }
+        let mut works = HashSet::new();
+        let mut grounded = HashSet::new();
+        let tactics = SIDES.map(|side| Tactics::of(air.wing(side)));
+        for night in [false, true] {
+            let list: Vec<usize> = (0..flights.len()).filter(|&i| flights[i].night == night).collect();
+            if !night {
+                self.intercept_routes(&mut flights, &list, &tactics)?;
+            }
+            for h in crate::data::unique(list.iter().map(|&i| flights[i].h.clone())) {
+                let mut active = vec![];
+                for &i in list.iter().filter(|&&i| flights[i].h == h) {
+                    if flights[i].up == Some(-1.) {
+                        grounded.insert(i);
+                        continue;
+                    }
+                    if flights[i].up == Some(0.) {
+                        continue;
                     }
                     active.push(i);
                 }
@@ -1479,7 +1590,8 @@ impl<'a> Run<'a> {
                 if !axis.is_empty() && !cw.is_empty() && active.iter().any(|&i| flights[i].patrol()) {
                     self.emit(format!("{h} · {axis} meet {cw} (§45.22)"));
                 }
-                self.fighter_wave(&mut flights, &active, &tactics)?;
+                let ordered = [0, 1].map(|s| tactics[s].over(air.wing(SIDES[s]), &h, night));
+                self.fighter_wave(&mut flights, &active, &ordered)?;
                 for side in SIDES {
                     self.reaction_flak(air, &mut flights, &active, &h, side, night)?;
                 }
@@ -1635,6 +1747,7 @@ impl<'a> Run<'a> {
             group.away.clear();
             group.crew.clear();
             group.crew_lost.clear();
+            group.mate.clear();
             let id = a.next_id();
             to = a.squadrons.len();
             a.squadrons.push(Squadron { id, ..group });
@@ -1730,7 +1843,10 @@ impl<'a> Run<'a> {
             let arm_debt = q.arm_debt.min(n);
             q.arm_debt -= arm_debt;
             let pilots = q.pilots.split_off(q.pilots.len().saturating_sub(n as usize));
-            let group = Squadron { id: new, base: dest, qty: n, ready: 0., fuelled: 0., armed: 0., pilots, fuel_debt, arm_debt, ..q.clone() };
+            let mut group = Squadron { id: new, base: dest, qty: n, ready: 0., fuelled: 0., armed: 0., pilots, fuel_debt, arm_debt, ..q.clone() };
+            group.crew.clear();
+            group.crew_lost.clear();
+            group.mate.clear();
             a.squadrons.push(group);
         }
         Ok(())
