@@ -1450,6 +1450,23 @@ impl GameState {
             .is_some_and(|i| i >= data.close_assault.column_index("+11").unwrap_or(usize::MAX));
 
         self.defenders_fire(&defenders, false, &mut events);
+        // Only the two forces that actually met, with their attached
+        // units. A bystander in the same hex gains no free exit (15.93).
+        if probe || !self.probe_exit.is_empty() {
+            let met: Vec<_> = attackers.iter().chain(&defenders)
+                .map(|c| c.piece.clone()).collect();
+            for id in self.with_local_attachments(&met) {
+                if probe {
+                    let p = self.pieces.get_mut(&id).expect("participant");
+                    if let Some(h) = p.hex().cloned() {
+                        self.probe_exit.insert(id, h);
+                        p.contact = false;
+                    }
+                } else {
+                    self.probe_exit.remove(&id);
+                }
+            }
+        }
         // The rolls (15.7x).
         let a_reading = self.rng.two_dice_sequential();
         events.push(Event::DieRolled {

@@ -306,7 +306,7 @@ impl GameState {
             let contact = self.zoc_at(data, &hex, side) == Zoc::Exerts;
             let combatant = self.is_combatant(&self.pieces[&id]);
             let p = self.pieces.get_mut(&id).expect("listed");
-            p.contact = contact;
+            p.contact = contact && !self.probe_exit.contains_key(&id);
             if contact
                 && Some(side) != phasing
                 && !combatant

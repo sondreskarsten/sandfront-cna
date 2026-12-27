@@ -45,7 +45,7 @@ impl GameState {
         if plan.break_off {
             total += pieces
                 .iter()
-                .map(|id| Self::departure_cost(&self.pieces[id], plan.retreat_zoc))
+                .map(|id| self.departure_cost(id, plan.retreat_zoc))
                 .max()
                 .unwrap_or(Cp::ZERO);
         }
@@ -66,7 +66,7 @@ impl GameState {
         self.spend_fuel(data, total, payments, &mut events);
         if plan.break_off {
             for id in pieces {
-                let cost = Self::departure_cost(&self.pieces[id], plan.retreat_zoc);
+                let cost = self.departure_cost(id, plan.retreat_zoc);
                 if cost > Cp::ZERO {
                     events.push(Event::ContactBroken {
                         piece: id.clone(),

@@ -632,7 +632,9 @@ impl GameState {
         Ok(match self.zoc_at(data, from, mover.side) {
             Zoc::Exerts => {
                 let cancelled = self.friendly_combat_in(from, mover.side, &mover.pieces);
-                if !mover.break_off && !cancelled && !matches!(
+                if !mover.break_off && !cancelled
+                    && !mover.pieces.iter().all(|id| self.probe_exit.get(id) == Some(from))
+                    && !matches!(
                     purpose, Purpose::ForcedRetreat | Purpose::React | Purpose::RetreatBeforeAssault
                 ) {
                     return Err(Illegal::new(
@@ -896,13 +898,14 @@ impl GameState {
 
     /// What breaking off costs a piece (8.6x).
     pub(crate) fn break_off_cost(p: &Piece) -> Cp {
-        Self::departure_cost(p, false)
+        Cp::break_off(p.engaged, p.contact)
     }
 
     /// An existing engagement costs four even when a new zone would
     /// ordinarily cost two. The costs never stack (8.65–66, 13.22).
-    pub(crate) fn departure_cost(p: &Piece, retreat_zoc: bool) -> Cp {
-        Cp::break_off(p.engaged, p.contact || retreat_zoc)
+    pub(crate) fn departure_cost(&self, id: &PieceId, retreat_zoc: bool) -> Cp {
+        let p = &self.pieces[id];
+        Cp::break_off(p.engaged, (p.contact || retreat_zoc) && !self.probe_exit.contains_key(id))
     }
 
     /// Breaking off before a stack leaves an enemy ZOC (8.6x): each piece
@@ -1033,6 +1036,8 @@ impl GameState {
         let mut announced_at = None;
         for (to, cost) in plan.steps {
             for id in pieces {
+                // Even a path that loops back has used its free exit.
+                self.probe_exit.remove(id);
                 let p = self.pieces.get_mut(id).expect("checked");
                 p.location = Location::Hex(to.clone());
                 // A raider on the move is off the map again (27.31).

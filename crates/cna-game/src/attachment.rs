@@ -109,6 +109,18 @@ impl GameState {
     /// `carried` for a stack whose units may leave their parents as they
     /// go: a reaction (8.56).
     pub(crate) fn carried_along(&self, listed: &[PieceId]) -> Result<Vec<PieceId>, Illegal> {
+        let all = self.with_local_attachments(listed);
+        if let Some(id) = all.iter().filter(|id| self.halted.contains(*id)).min() {
+            return Err(Illegal::new(
+                "19.4x",
+                format!("{id} stopped where it was detached: the other went on without it"),
+            ));
+        }
+        Ok(all)
+    }
+
+    /// Membership alone, without the restrictions on movement.
+    pub(crate) fn with_local_attachments(&self, listed: &[PieceId]) -> Vec<PieceId> {
         let mut taken: BTreeSet<PieceId> = listed.iter().cloned().collect();
         let mut heads: Vec<PieceId> = listed.to_vec();
         let mut added = BTreeSet::new();
@@ -126,13 +138,7 @@ impl GameState {
                 }
             }
         }
-        if let Some(id) = taken.iter().find(|id| self.halted.contains(*id)) {
-            return Err(Illegal::new(
-                "19.4x",
-                format!("{id} stopped where it was detached: the other went on without it"),
-            ));
-        }
-        Ok(listed.iter().cloned().chain(added).collect())
+        listed.iter().cloned().chain(added).collect()
     }
 
     /// Where the units detached this movement segment and their parents

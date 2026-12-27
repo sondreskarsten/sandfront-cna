@@ -140,6 +140,7 @@ impl GameState {
                     self.take_gains(data, events);
                     self.start_stage();
                     if clock.stage == 1 {
+                        self.probe_exit.clear();
                         self.roll_rommel_recall(data, events);
                         self.naval_convoy_stage(data, events);
                     }
