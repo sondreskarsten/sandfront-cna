@@ -7,8 +7,8 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Evidence | Groups | Meaning |
 | --- | ---: | --- |
 | Native scenario | 35 | Native orders from a deployed start without editing the board or the dice position. |
-| Controlled | 367 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
-| Table or calculation | 28 | Executable arithmetic or data checks. No full order sequence for this claim. |
+| Controlled | 372 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
+| Table or calculation | 23 | Executable arithmetic or data checks. No full order sequence for this claim. |
 | Partial | 21 | Part of the example has executable evidence. The last column identifies outstanding scope. |
 | Open | 2 | No linked executable check yet. |
 
@@ -102,7 +102,7 @@ Air controls in `air/probes.rs`
 | [1:42:15](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6135s) | Controlled | [supply 15](../../tests/video-supply.mjs), [supply-chain 2](../../tests/video-supply-chain.mjs), [ports 1](../../tests/rules-parity-ports.mjs) | Three charged convoy ports reset at the next harbour window. Mersa Matruh also receives a new 250-store allowance. |
 | [1:43:37](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6217s) | Native scenario | [supply-chain 3](../../tests/video-supply-chain.mjs), [supply 3](../../tests/video-supply.mjs), [ports 8](../../tests/rules-parity-ports.mjs) | Tripoli lane 2, stage 2. 100 ammunition, 10 fuel and 1,000 stores total 1,401.25 tons. Turn 2 uses die 5 under the revised booking order, leaving 13,598.75 of 15,000 tons. The sailing amount stays 1,401.25. |
 | [1:43:53](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6233s) | Controlled | [supply 3](../../tests/video-supply.mjs), [sea 1](../../tests/rules-parity-sea.mjs) | All six lift rolls checked through all 111 turns against the R tables. Rates cover A–G with no lift in GT111. |
-| [1:54:58](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6898s) | Table or calculation | [supply 3](../../tests/video-supply.mjs) | September B uses 7,000 plus 1,500 per die point. |
+| [1:54:58](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6898s) | Controlled | [supply 3](../../tests/video-supply.mjs), [sea 1](../../tests/rules-parity-sea.mjs) | September B uses 7,000 plus 1,500 per die point. A two produces 10,000 tons and the six die outcomes match the reference engine. |
 | [1:56:01](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6961s) | Controlled | [supply 3](../../tests/video-supply.mjs) | A 2 produces 10,000 tons. |
 | [1:56:23](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=6983s) | Controlled | [supply 3](../../tests/video-supply.mjs), [sea 2](../../tests/rules-parity-sea.mjs) | Opening lanes 2, 3 and 6. Greek lane changes by date. At GT35 Bizerta fails on 11, opens on 12, then accepts a GT36 booking. |
 | [1:56:42](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=7002s) | Controlled | [supply 15](../../tests/video-supply.mjs), [ports 3](../../tests/rules-parity-ports.mjs) | Nofilia unloads 25 ammunition per stage twice. Remaining 200 cannot land after loose shore stock reaches 50. |
@@ -405,11 +405,11 @@ Air controls in `air/probes.rs`
 | [5:29:10](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19750s) | Controlled | [ground 6](../../tests/video-ground.mjs) | Gun positions and barrage orders remain sealed until both sides submit. |
 | [5:29:37](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19777s) | Controlled | [ground 11](../../tests/video-ground.mjs) | British slots are two infantry, three gun and one armour. Italian slots are six infantry, four gun including both one-point regimental HQs, and one armour. No divisional HQ or attached truck slots. |
 | [5:32:06](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19926s) | Controlled | [ground 11](../../tests/video-ground.mjs), [blind 73](native-cases.md#case-73) | Naming 1 KRRC fails under §12.24. With earlier identification recorded it leaves the blind list and a named order succeeds. |
-| [5:32:32](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19952s) | Table or calculation | [ground 4](../../tests/video-ground.mjs) | Pool raw strength before conversion. |
-| [5:33:52](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20032s) | Table or calculation | [ground 4](../../tests/video-ground.mjs) | Multiply TOE by factor. |
-| [5:34:23](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20063s) | Table or calculation | [ground 4](../../tests/video-ground.mjs) | Divide total by ten. |
+| [5:32:32](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=19952s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 11](../../tests/video-ground.mjs), [ground 28](../../tests/video-ground.mjs) | Twenty non-empty mixtures of six regimental and two HQ guns fire at one slot. Six plus five raw become one actual point together. |
+| [5:33:52](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20032s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 28](../../tests/video-ground.mjs) | Each 75/27 contributes six raw, each 65/17 five. The twenty fired pools match those products and the ammunition charged. |
+| [5:34:23](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20063s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 28](../../tests/video-ground.mjs) | Divide each pool by ten. The six regimental points alone produce 36 raw and four actual. |
 | [5:35:17](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20117s) | Controlled | [assault 66](native-cases.md#case-66) | A detached battalion counts as itself. Both brigade HQs attached allow division size. Removing both HQs leaves a three-point brigade shell under §15.55. |
-| [5:36:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20181s) | Table or calculation | [ground 4](../../tests/video-ground.mjs) | Round after division. |
+| [5:36:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20181s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 28](../../tests/video-ground.mjs) | Five raw rounds to one. Thirty-five rounds to four. Forty-six rounds to five. |
 | [5:36:45](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20205s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | Exclude AT. Six guns yield 36 raw or 4 actual. Both HQs bring it to 46 or 5. |
 | [5:37:57](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20277s) | Controlled | [ground 11](../../tests/video-ground.mjs) | 3×6 plus 5 yields 23 raw per infantry target. Two plus two actual rather than five pooled. Back guns may not split. |
 | [5:38:22](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=20302s) | Controlled | [ground 4](../../tests/video-ground.mjs), [ground 6](../../tests/video-ground.mjs) | 72 becomes seven and 48 becomes five, resolved separately. |

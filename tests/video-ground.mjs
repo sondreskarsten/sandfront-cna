@@ -1584,3 +1584,33 @@ test('5:58:34 | three damage remove three CV33s, one M14/41 or one Matilda',t=>{
     roundTrip(g)
   }
 })
+
+test('5:32:32–5:36:45 | one barrage pool converts the sum of the raw gun strengths once',t=>{
+  const s=JSON.parse(attack(t).save())
+  for(const id of gunHQs)s.sandfront.logistics.axis.units[id].ammo=4
+  const g=reopen(t,JSON.stringify(s))
+  issue(g,'axis',{'gun-positions':{forward:itGuns}})
+  issue(g,'cw',{'gun-positions':{forward:[]}})
+  const target='blind:C3824:infantry:1'
+  assert.equal(g.raw.barrageUnit('axis',target),cw[0])
+  const saved=g.save()
+  const regiment=weapon('75/27 Gun').barrage,hqGun=weapon('65/17 Gun').barrage
+  assert.deepEqual([regiment,hqGun],[6,5])
+  // The single HQ is half an actual point. Adding just one regimental
+  // point makes 11 raw and one actual, where rounding each would give two.
+  for(let guns=0;guns<=6;guns++)for(let hqs=0;hqs<=2;hqs++){
+    if(guns+hqs===0)continue
+    const copy=Game.load(saved)
+    try{
+      const fires=gunHQs.slice(0,hqs).map(piece=>({piece,points:1,target}))
+      if(guns)fires.unshift({piece:artillery,points:guns,target})
+      issue(copy,'axis',{barrage:{fires}})
+      const result=issue(copy,'cw',{barrage:{fires:[]}})
+      const shots=result.flatMap(e=>e.barrage?[e.barrage]:[])
+      const raw=guns*regiment+hqs*hqGun
+      assert.deepEqual(shots.map(x=>[x.target,x.points,x.reading]),[[target,actual(raw),65]],raw+' raw')
+      assert.ok(result.some(e=>e.campaign?.includes(' '+4*(guns+hqs)+' ammunition for barrage')))
+      if(raw===11||raw===35||raw===46)roundTrip(copy)
+    }finally{copy.free()}
+  }
+})
