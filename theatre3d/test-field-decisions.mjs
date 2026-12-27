@@ -82,6 +82,28 @@ try{
       assert.match(state.decision.cost,/10%/)
       assert.equal(state.hexes.get('C3921')?.prisoners??0,0,'Other captor remains private')
       const original=battle.save()
+      // Controlled variants of this recorded position. Only the reason
+      // and the required distance change. Travel DP excludes the fixed
+      // §10.36 penalty, which is absent for a terrain retreat (§15.34).
+      for(const distance of [1,3]){
+        const save=JSON.parse(original)
+        Object.assign(save.pending['forced-retreat'],{reason:'must-attack',hexes:distance})
+        const controlled=Game.load(JSON.stringify(save))
+        try{
+          const ids=read(controlled).pending['forced-retreat'].pieces
+          const options=JSON.parse(controlled.reachable(state.side,JSON.stringify(ids),'forced-retreat')).ok
+          const path=['C3822','C3823','C3824'].slice(0,distance)
+          const route=options.find(r=>r.hex===path.at(-1))
+          assert.deepEqual(route.path,path)
+          assert.deepEqual([route.cp,route.dp,route.fuel],[distance,0,11])
+          const cmd={retreat:{path}}
+          const preview=JSON.parse(controlled.preview(state.side,JSON.stringify(cmd))).ok
+          const paid=issue(controlled,state.side,cmd)
+          const penalty=events=>events.flatMap(e=>e.disorganised?[[e.disorganised.piece,e.disorganised.dp]]:[])
+          assert.deepEqual(penalty(preview),distance===1?[]:ids.map(id=>[id,3]))
+          assert.deepEqual(penalty(paid),penalty(preview))
+        }finally{controlled.free()}
+      }
       const order=view.pending['forced-retreat']
       const options=JSON.parse(battle.reachable(state.side,JSON.stringify(order.pieces),'forced-retreat')).ok
       // The corrected terrain and crossings in #55 open five more destinations.

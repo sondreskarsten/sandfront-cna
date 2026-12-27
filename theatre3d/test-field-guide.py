@@ -128,6 +128,7 @@ def inspect(browser, saves):
     assert saved() == before
     jump(pending)
     expect(test('sf3-retreat-cost')).to_contain_text('10%')
+    expect(test('pass-consequence')).to_contain_text('Standing costs 3 damage')
     snap('retreat-detail')
     pending.locator('[data-order=pass]').click()
     expect(answer).to_contain_text('absorb 3',timeout=30000)

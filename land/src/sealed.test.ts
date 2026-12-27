@@ -62,6 +62,14 @@ describe("the assignment panel", () => {
 describe("the forced retreat panel", () => {
   const name = (id: PieceId) => ({ "u:krrc": "1st KRRC", "u:gds": "3rd Coldstream Guards" })[id] ?? id;
   it("spells out what Pass does from the engine's preview of it", () => {
+    expect(passConsequence({ ok: [{ "losses-due": { side: "cw", points: 3 } }] }, name)).toEqual({
+      text: "Standing costs 3 damage. Choose which units take the losses next.",
+      button: "Stand and allocate losses",
+    });
+    expect(passConsequence({ ok: [{ captured: { piece: "Rommel", hex: "C3922" } }] }, name)).toEqual({
+      text: "If you stand, the enemy captures Rommel at C3922.",
+      button: "Stand and accept capture",
+    });
     const paid = passConsequence(
       {
         ok: [
