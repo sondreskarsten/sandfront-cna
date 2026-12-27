@@ -7,6 +7,16 @@ r <- load_rules(args[1])
 save <- jsonlite::read_json(args[2])
 planes <- jsonlite::read_json("sandfront-rules/aircraft.json")$aircraft
 air <- save$sandfront$air
+# Compare the reference map transcription with the facility list as parsed.
+h <- r$map_hexes
+amiriya <- h$hex[which(h$printed_name == "Amiriya" & h$black_dot)]
+listed <- vapply(1:3, function(i) {
+  places <- r$air_facility_list(r$scenarios[[i]])
+  places$hex[grepl("^Amiriya ", places$name)]
+}, character(1))
+stopifnot(identical(amiriya, "E3212"), identical(listed, c("E2212", "E3212", "E3212")))
+cat("Amiriya on sheet E", amiriya, "and the first three facility lists", listed, "\n")
+stopifnot(identical(air$cw$bases[[amiriya]]$hex, amiriya), air$cw$bases[[amiriya]]$capacity == 6, is.null(air$cw$bases$E2212))
 state <- r$scenario_game("Graziani's Offensive", r$printed_map(), logistics = TRUE, air = TRUE)
 
 # Replay the exact model, squadron, quantity, base and deployment order.

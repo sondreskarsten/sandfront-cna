@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import {LandOrders} from '../land-runtime.mjs'
-import {campaign,issue,reopen,roundTrip,view} from './video-tools.mjs'
+import {campaign,fixture,issue,reopen,roundTrip,view} from './video-tools.mjs'
 
 const schedule=globalThis.SimData.scenarios.groups[0]
 const goods=['ammo','fuel','stores','water']
@@ -180,13 +180,33 @@ test('1:43:37 | Tripoli manifest survives handover and sails at its exact gross 
   snapshot('sailing')
 })
 
+function checkAmiriya(g,group){
+  const {air,logistics}=g.state
+  assert.equal(g.state.group,group)
+  const site=air.cw.bases.E3212
+  assert.deepEqual(site,{hex:'E3212',capacity:6,maximum:6,offmap:false,water:false})
+  for(const wing of [air.cw,air.axis])assert.equal(wing.bases.E2212,undefined)
+  assert.equal(air.axis.bases.E3212,undefined)
+  const supplies=logistics.cw.dumps
+  const stock={
+    1:{ammo:9,fuel:11,stores:2,water:0},
+    2:{ammo:9,fuel:6,stores:2,water:0},
+    3:{ammo:150,fuel:350,stores:25,water:50},
+    4:empty()
+  }
+  assert.deepEqual(supplies.E3212,stock[group])
+  assert.deepEqual(supplies.E2212,group===4?{ammo:200,fuel:600,stores:100,water:400}:undefined)
+  const stationed=air.cw.squadrons.filter(q=>q.base===site.hex)
+  const sumPlanes=key=>stationed.reduce((n,q)=>n+q[key],0)
+  assert.deepEqual([stationed.length,sumPlanes('qty'),sumPlanes('ready')],
+    group===4?[6,136,136]:group===3?[6,86,80]:[0,0,0])
+}
+
 function checkAirOpening(g,side,source){
   const wing=g.state.air[side]
   const bases=Object.values(wing.bases).filter(b=>!b.offmap)
   const expected=source.facilities.filter(p=>p.hex).map(p=>{
-    // Keep Amiriya separate. The active group 1 list uses E2212, even
-    // though the vendor scenario and later schedules give E3212.
-    const hex=p.name==='Amiriya'?'E2212':p.hex
+    const hex=p.hex
     const water=p.kind.startsWith('flying-boat-')
     const maximum=p.kind==='airfield'?6:p.kind==='flying-boat-basin'?3:1
     return {hex,capacity:maximum,maximum,water,offmap:false}
@@ -223,8 +243,8 @@ test('1:58:15 | Sidi Omar belongs to the Commonwealth in all three group 1 openi
   const {sides}=JSON.parse(readFileSync(new URL('../vendor/cna/data/scenarios/grazianis-offensive.json',import.meta.url)))
   for(const name of [slug,'italian-campaign','campaign-game']){
     const g=campaign(t,name)
-    const {air,logistics,group}=g.state
-    assert.equal(group,1)
+    const {air,logistics}=g.state
+    checkAmiriya(g,1)
     for(const side of ['cw','axis'])checkAirOpening(g,side,sides[side].air)
     const openingAircraft=wing=>wing.squadrons.filter(q=>q.base==='C3618')
       .map(q=>[q.id,globalThis.SimData.aircraft.aircraft[q.model].name,q.qty,q.ready])
@@ -286,4 +306,30 @@ test('1:08:47, 4:27:17 | fourteen Commonwealth ground crews leave one squadron w
     assert.deepEqual(status(copy),['D3416',undefined,3,present?2:1,3,3])
     roundTrip(copy)
   }
+})
+
+test('1:58:15 | Amiriya on sheet E agrees with the later openings, including the separate E2212 dump',t=>{
+  const read=kind=>JSON.parse(readFileSync(new URL('../vendor/cna/data/map/'+kind+'.json',import.meta.url)))[kind]
+  assert.equal(read('places').find(p=>p.id==='amiriya').hex,'E3212')
+  const map=read('hexes')
+  assert.equal(map.find(h=>h.id==='E3212').settlement,'village')
+  assert.equal(map.find(h=>h.id==='E2212').settlement,null)
+  for(const [name,group] of [
+    ['rommels-arrival',2],['desert-fox-campaign',2],['short-campaign-game',2],
+    ['operation-crusader',3],['the-last-chance',4],['the-long-retreat',4]
+  ]){
+    const g=campaign(t,name)
+    checkAmiriya(g,group)
+    roundTrip(g)
+  }
+})
+
+test('1:58:15 | an archived campaign keeps its original E2212 airfield and stock',t=>{
+  const archived=fixture('campaign-game-7.json')
+  const g=reopen(t,archived)
+  assert.deepEqual(g.state.air.cw.bases.E2212,{hex:'E2212',capacity:6,maximum:6,offmap:false,water:false})
+  assert.equal(g.state.air.cw.bases.E3212,undefined)
+  assert.deepEqual(g.state.logistics.cw.dumps.E2212,{ammo:9,fuel:11,stores:2,water:0})
+  assert.equal(g.state.logistics.cw.dumps.E3212,undefined)
+  roundTrip(g)
 })

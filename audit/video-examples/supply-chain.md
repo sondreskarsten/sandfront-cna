@@ -21,7 +21,9 @@ The air allowance splits into whole points over the active fields. For example T
 
 Sidi Omar C3618 belongs to Egypt. The country check in the reference engine at de6548a (R/scenario.R, `air_facility_list` and `in_country`) and the supplied Graziani scenario both assign this strip to the Commonwealth. All three group 1 openings now place eight ammunition, ten fuel and two stores there. Only the opening allocation changes. Reloading an existing game uses its recorded ownership and stores.
 
-Amiriya remains disputed. The active group 1 schedule and the reference facility list use E2212. The gazetteer, vendor Graziani record and later scenario lists use E3212. The Sidi Omar change leaves that separate choice untouched.
+The opening Amiriya airfield belongs at E3212. The group 1 list in §60.5 gives E2212. In reference checkout de6548a, `data-raw/map/probe_resolutions.csv` flags that disagreement with §61.33. The separate sheet E reading in `audit/round2/terrain-e.md` and the resulting `data-raw/maps/E_places.txt` put the named black dot at E3212. The reference parser reads the coordinates literally, producing E2212, E3212 and E3212 for groups 1, 2 and 3. The supplied `vendor/cna/data/map/places.json` and the correction attached to the Graziani airfield agree with the map reading. This check uses the location of the name and leaves settlement classification unchanged.
+
+In new Graziani, Italian Campaign and full campaign starts the six-slot airfield and its nine ammunition, eleven fuel and two stores move together. No squadron starts there. Groups 2 and 3 keep their recorded airfields, with zero and six squadrons respectively. In both group 4 starts the six squadrons at E3212 have 136 ready aircraft in total. The separate E2212 dump keeps 200 ammunition, 600 fuel, 100 stores and 400 water. A saved campaign with the older E2212 airfield keeps that position and its allowance.
 
 ## Naval lift and port use
 
@@ -45,7 +47,7 @@ The earlier 100-gallon example concerns requisition paperwork. Under §49.11 one
 
 ## Opening aircraft and ground crews
 
-The three group 1 starts compare every on-map facility, slot count and water designation with the Graziani schedule, using the documented Amiriya exception. Squadron totals and refitted aircraft are checked by model, separating Malta from North Africa. The revised Sidi Omar strip holds C5, sixteen ready Blenheim Mk. I aircraft. Its ground support unit starts at the same hex.
+The three group 1 starts compare every on-map facility, slot count and water designation with the supplied Graziani scenario. Squadron totals and refitted aircraft are checked by model, separating Malta from North Africa. The revised Sidi Omar strip holds C5, sixteen ready Blenheim Mk. I aircraft. Its ground support unit starts at the same hex.
 
 Graziani begins with 143 Commonwealth aircraft on the map, in fifteen squadrons. The allowance in §60.42 is fourteen ground support units. With the active placement order, C15 at D3416 starts without one. All three Valentias remain there. One is ready, all three are armed and fuelled. The Italian opening uses 36 of its 39 allowed crews. This change leaves the additional crew rules for later stages in §34.82 intact. Earlier saves retain their original counters.
 
