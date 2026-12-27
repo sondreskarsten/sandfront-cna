@@ -24,3 +24,10 @@ node --test tests/video-battle-groups.mjs
 ## German control
 
 Operation Crusader, seed 5, starts I/8 Panzer, II/8 Panzer and both 115th infantry battalions at C4613. Kampfgruppe Bach rejects the two panzer battalions together. It accepts I/8 with both infantry battalions and spends six command points without disruption. A second formation attempt with the same headquarters fails. The group remains through the first two detachments and dissolves after the last German member leaves.
+
+## Anti-tank guns
+
+Run `node --test tests/video-antitank-guns.mjs` to check the two augmentation cases named in the same passage. They use Combined play with controlled dates, paid production entries and trained stock at the receiving hex. No gun delivery or training duration is inferred from these cases.
+
+* **German headquarters** — Operation Crusader places the 155th regiment at C4408. With the 33rd anti-tank battalion at five of eight points, §19.82 blocks a new battery. At six of eight, the infantry headquarters can start with three to six points. The division headquarters cannot take the battery. Adding six 5 cm points spends three command points, leaves two in stock, reduces the headquarters pace to 15 and closes the order.
+* **Commonwealth infantry** — Holding the campaign opening roster fixed at D3615, the test changes the date from turn 74 to 75. Both units first qualify on turn 75. The historically motorised 1 CIH takes two 2-pounder points. The 1/6 Rajputana Rifles takes one. Both retain their original movement ratings and pay one command point apiece.
