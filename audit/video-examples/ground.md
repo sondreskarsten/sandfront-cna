@@ -1,6 +1,6 @@
 # C3922–C3823 ground engagement
 
-Run `node tests/video-ground.mjs`. This [worked combat example](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16721s) changes the opening deployment. The test starts Graziani’s Offensive with the combined rules, seed 9. It advances through the normal opening decisions to supply distribution. It then loads controlled placements, truck inventories and normal weather as selected at 5:16:55. The orders from mounting the infantry through entering combat are native. The test uses no forced die results.
+Run `node tests/video-ground.mjs`. This [worked combat example](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=16721s) changes the opening deployment. The test starts Graziani’s Offensive with the combined rules, seed 9. It advances through the normal opening decisions to supply distribution. It then loads controlled placements, truck inventories and normal weather as selected at 5:16:55. The orders from mounting the infantry through entering combat are native. Breakdown uses the unaltered opening dice. Later checks use labelled copies aligned to the narrated rolls.
 
 ## 4:38:41–4:46:31 · Deployment
 
@@ -27,3 +27,39 @@ The clear hex BP cost of 4 halves to 2 per step on the track. Normal weather and
 F152 has no assigned ruling. Native route pricing and the pinned R engine both treat the unfinished road as a track. Each step costs 1 CP and 2 BP for light trucks. The video counts one extra BP per step for light trucks outside a paved road, giving six. Both 4 and 6 fall in the 4–10 band. With the truck rating of 2L neither causes a loss, so the outcome cannot settle F152.
 
 A separate §22.8 chart check gives a single CV33 at a temporary facility a repair on 1–4, above the 10% threshold. The illustration defers the repair. The tank stays broken down for this fight.
+
+## 5:22:13–5:47:26 · Barrage
+
+The replay makes two copies after breakdown and supplies four rounds to each armed Italian regimental HQ. That allocation is a control. On the original build each carries one and the 60 first-line rounds in the division's medium trucks are unavailable to the attached guns. The first copy keeps the original seed 9 position at draw 4. It gives 65, 24 and 62, pinning 1 KRRC and X. The second copy starts at draw 109696 for the spoken readings below. No gameplay random function changes. Each copy uses the original sealed orders, numbered blind targets and combat resolution.
+
+| Fire | Calculation | Result |
+| --- | --- | --- |
+| All Italian guns forward | Six 75/27 at 6 plus two individual HQ 65/17 at 5. The combined 46 becomes 5. The 47/32 company has no barrage. | 62 pins 1 KRRC. |
+| 7 Medium rear | Six 60-pounders at 12 give 72, rounded to 7. | 46 pins IX. |
+| 4 RHA rear | Six 18/25-pounders at 8 give 48, rounded to 5. | 32 leaves X unaffected. |
+
+At 5:42:50 the 24 Italian points would cover the regiment alone. Including the two HQ guns costs 32. Commonwealth expenditure is 48. The three native collateral rolls all leave the trucks intact. The combat charge is 5 CP per Italian unit and 3 per British unit. The engine rejects an attempted withdrawal by 1 KRRC under §12.44. The commander elects to stay.
+
+## 5:47:26–5:59:13 · Anti-armour
+
+Take the barrage position, give C3823 a controlled reserve of 16 ammunition for the guns and set seed 9 to draw 496. The Axis commits five active infantry battalions, eight CV33 points and eight artillery points to close assault. 3 Coldstream Guards and seven A9s defend. The two sides commit their anti-tank guns separately.
+
+* Two 47/32s at 4 give 8 raw and 1 actual. The native 24 does no damage.
+* Six 2-pounders at 4 give 24 raw and 2 actual. The native 42 does 3 damage. Each CV33 point absorbs one. Five remain. C3823 has three destroyed tank points and one separate breakdown. In the M14/41 comparison, protection 3 would absorb the hit with one point.
+
+## 6:00:14–6:22:20 · Close assault
+
+This controlled copy starts at draw 77. The morale readings of 32 and 25 give zero adjustment at cohesion zero as assumed at [6:11:50](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=22310s). The next two readings are the specified 34 and 42.
+
+| Step | Calculation |
+| --- | --- |
+| Italian attack | 25 infantry + 8 guns + 5 CV33 = 38, rounded to 4. |
+| Defence | 6 Guards at 2 and 7 A9s at 3 give 33, rounded to 3. One unsupported tank costs one, leaving 2. Without the pin, 12 extra raw points would bring 45 up to 5 with no penalty. |
+| Modifiers | Basic +2. Morale −2 vs +2 costs four columns. Division vs battalion adds four. Net shift zero, column +2. |
+| Rolls | 34 gives 5% on 32–44. The sum 7 misses engagement at 9. The defender's 42 gives 5% on 41–52 and the sum 6 forces a one-hex retreat. A defender 11 instead gives 25% and capture. |
+| §15.83 | The pinned defender counts for loss purposes, 45 × 5% rounded down gives two. The video also adds the pinned attacking IX, rounding 43 × 5% up to three. The native attacker base includes only participants. At 38 × 5% this costs two. IX cannot pay these losses. Select VIII for two points and 3 Coldstream Guards for one at rate two. |
+| §15.84 | The speaker prefers exempting anti-tank guns. F118 A and F119 A count additional vulnerability losses and include forward anti-tank guns. F120 A also exposes forward guns outside the attack. Choose one Italian artillery point and lose one 3 RHA point. |
+| §15.82 | Give the Commonwealth a controlled 48 extra rounds at C3824. All six, including pinned KRRC, retreat to C3825, a chosen adjacent hex. Each reaches 4 CP. Retreat costs 31 fuel plus the carriers' fuel. Commonwealth cohesion stays at zero. Participating attackers receive +3. Pinned IX, divisional HQ and the AT company stay at zero. |
+| §15.88 control | Remove the extra stock. The two rear batteries now surrender after using all their ammo in the barrage. Twelve artillery points are captured. |
+
+At 6:17:08 the spoken 51 ammunition equals 25 infantry plus two per surviving tank and gun. This omits separate anti-armour fire. The speaker draws 16 rounds from a hypothetical 64-round load, leaving 48. This conflicts with the corrected truck capacity and is separate from the engine's charge at commitment. Before the ammunition fixes the native combined branch charges 61, including the AT fire, and draws 12 from the controlled reserve. The current replay checks the mathematical alternatives independently of that debit.
