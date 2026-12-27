@@ -1469,3 +1469,38 @@ test('6:06:47–6:12:01 | the two named battalions and the six actual defenders 
     }finally{g.free()}
   }
 })
+
+test('5:01:53 | voluntary barrage and anti-armour fire cost a DP after release from II',t=>{
+  const setup=JSON.parse(attack(t).save())
+  // Isolate the release status at the first gun decision. The preceding
+  // march and the actual stocks are identical to the engagement above.
+  for(const released of ['I','II']){
+    const s=structuredClone(setup)
+    for(const id of [at,artillery])s.pieces[id].released=released
+    const g=reopen(t,JSON.stringify(s))
+    issue(g,'axis',{'gun-positions':{forward:itGuns}})
+    issue(g,'cw',{'gun-positions':{forward:[cw[4]]}})
+    issue(g,'axis',{barrage:{fires:[{piece:artillery,points:5,target:'blind:C3824:infantry:1'}]}})
+    const barrage=issue(g,'cw',{barrage:{fires:[]}})
+    const penalties=events=>events.map(e=>e.disorganised).filter(Boolean)
+    const expected=piece=>released==='II'?[{piece,dp:1,level:-1}]:[]
+    assert.deepEqual(penalties(barrage),expected(artillery))
+    assert.equal(barrage.find(x=>x.barrage).barrage.reading,65)
+    issue(g,'cw','pass')
+    const assign=assignments=>({'assign-forces':{assignments}})
+    const target='C3824'
+    issue(g,'axis',assign([
+      {piece:viii,close_assault:[{points:5,target}]},
+      {piece:at,anti_armour:[{points:2,target}]}
+    ]))
+    const result=issue(g,'cw',assign([{piece:cw[5],close_assault:[{points:7}]}]))
+    assert.deepEqual(penalties(result),expected(at))
+    assert.equal(result.find(e=>e['anti-armour'])['anti-armour'].side,'axis')
+    const units=JSON.parse(g.save()).pieces
+    for(const id of [at,artillery]){
+      assert.equal(!!units[id].released_disorganised,released==='II')
+      assert.equal(units[id].cohesion.dp_tally,released==='II'?1:0)
+    }
+    roundTrip(g)
+  }
+})
