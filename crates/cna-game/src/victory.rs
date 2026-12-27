@@ -29,6 +29,11 @@ pub struct VictoryReport {
     /// A points victory's totals.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub points: Option<Points>,
+    /// §64.75, net of returns, in half points. The integer total already
+    /// includes the floor of this value divided by two. Old reports and
+    /// results with no net adjustment omit it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub withdrawal_halves: Option<i32>,
     /// An automatic win that ended the game early (64.71, 64.72): the
     /// rule and what was found.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -72,6 +77,7 @@ impl VictoryReport {
             scored: Vec::new(),
             points: None,
             automatic: Some(reason),
+            withdrawal_halves: None,
         }
     }
 
@@ -110,6 +116,7 @@ pub fn evaluate(data: &Data, state: &GameState) -> VictoryReport {
         scored: Vec::new(),
         points: None,
         automatic: None,
+        withdrawal_halves: None,
     };
     let Some(victory) = &data.scenario.victory else {
         report
@@ -345,6 +352,7 @@ fn points(data: &Data, state: &GameState, victory: &Victory, report: &mut Victor
     // is judged on doubled totals so a half point counts; the reported
     // total rounds it down.
     let halves = state.withdrawal_halves();
+    report.withdrawal_halves = (halves != 0).then_some(halves);
     let doubled = Points {
         axis: totals.axis * 2,
         cw: totals.cw * 2 + halves,

@@ -101,8 +101,11 @@ impl GameState {
     /// `side`, traced as a medium truck moves from it (32.17's trace at
     /// the printed length).
     fn within_line(&self, data: &Data, side: Side, line: u32) -> BTreeSet<HexId> {
+        self.within_budget(data, side, Cp::whole(line))
+    }
+
+    fn within_budget(&self, data: &Data, side: Side, budget: Cp) -> BTreeSet<HexId> {
         let blocked = self.trace_blocked(data, side);
-        let budget = Cp::whole(line);
         let mut best: BTreeMap<HexId, Cp> = self
             .fed_supply_hexes(data, side, &blocked)
             .into_iter()
@@ -344,6 +347,47 @@ mod tests {
             assert!(matches!(events.as_slice(), [Event::GameOver { .. }]));
         }
         state.over.clone()
+    }
+
+    #[test]
+    fn video_64_71_72_combined_supply_counts_the_last_half_point() {
+        let data = Data::load("campaign-game").unwrap();
+        let mut state = campaign_without(&data, Side::Cw);
+        state.combined = true;
+        let depot = data.map.place("tobruk").unwrap().hexes[0].clone();
+        state.support.dumps.insert(depot);
+        for (line, expected) in [(CW_LINE, 60), (AXIS_LINE, 90)] {
+            assert_eq!(line, expected);
+            let inside = state.within_budget(&data, Side::Axis, Cp::whole(line) - Cp::HALF);
+            let exact = state.within_line(&data, Side::Axis, line);
+            let outside = state.within_budget(&data, Side::Axis, Cp::whole(line) + Cp::HALF);
+            // All printed costs are multiples of half a CP. Compare waves
+            // on the real map, without guessing a distance from coordinates.
+            let last = exact.difference(&inside).next().expect("exact limit");
+            let beyond = outside.difference(&exact).next().expect("over limit");
+            let unit = combat(&state, Side::Axis, 0);
+            state.put(&unit, Location::Hex(last.clone()));
+            assert!(state.traced(&data, Side::Axis, line).contains(&unit));
+            state.put(&unit, Location::Hex(beyond.clone()));
+            assert!(!state.traced(&data, Side::Axis, line).contains(&unit));
+        }
+    }
+
+    #[test]
+    fn video_64_71_combined_automatic_victory_precedes_unused_production() {
+        let data = Data::load("campaign-game").unwrap();
+        let mut state = axis_in_the_cities(&data);
+        state.combined = true;
+        state.support.dumps.insert(city_hexes(&data)[0].clone());
+        state.support.unused_cw = 958;
+        assert!(crate::victory::evaluate(&data, &state).cw.is_some());
+        for stage in 1..=3 {
+            assert_eq!(at(&mut state, &data, 32, stage), None);
+        }
+        let win = at(&mut state, &data, 33, 1).expect("full game-turn");
+        assert_eq!(win.axis, Some(VictoryLevel::Strategic));
+        assert!(win.automatic.as_deref().unwrap().starts_with("64.71"));
+        assert!(win.points.is_none() && win.scored.is_empty());
     }
 
     #[test]
