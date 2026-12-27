@@ -132,6 +132,7 @@ impl GameState {
         let Some(p)=self.pieces.get(id) else{return false};
         let Some(h)=data.map.hex(to) else{return false};
         if !self.combined || p.kind!=PieceKind::Combat || p.toe==0 || p.motorised>0 ||
+            self.training_allows(p, false).is_err() ||
             p.hex().is_none_or(|here|here==to) || p.attached_to.is_some() ||
             self.holder(to)==Some(p.side.other()) || h.terrain.name()=="sea" ||
             self.theatre.flights.get(id).is_some_and(|&(t,s,_)| (t,s)==(self.clock.game_turn,self.clock.stage)){
@@ -160,6 +161,7 @@ impl GameState {
         let party=self.carried(std::slice::from_ref(id)).ok()?;
         let party:Vec<_>=party.iter().map(|x|&self.pieces[x]).collect();
         if !party.iter().all(|x|(x.kind==PieceKind::Hq || x.kind==PieceKind::Combat && x.toe>0) &&
+            self.training_allows(x, false).is_ok() &&
             x.hex()==Some(from) && x.cp_spent<=x.cp_barraged && x.motorised==0 && x.reserve.is_none()){return None}
         let size=f64::from(self.transport_tenths(data,&party))/10.;
         let limit=data.terrain.ceiling(h.terrain.name()).unwrap_or(0).max(self.stack_allowance.get(to).copied().unwrap_or(0));

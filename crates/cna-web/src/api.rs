@@ -189,7 +189,11 @@ impl Game {
     /// Run a call on this game's records with its own support dice.
     pub fn supply(&mut self, name: &str, args: &str, window: &str, views: (u32, u32), page: &dyn crate::supply::Page) -> Result<String, String> {
         let text = |e: anyhow::Error| format!("{e:#}");
-        let mut records = std::mem::take(&mut self.state.command_mut().map_err(text)?.support);
+        let command = self.state.command_mut().map_err(text)?;
+        let mut records = std::mem::take(&mut command.support);
+        // Host checks for voluntary air and sea transfers still need the
+        // lesson roster while the transaction owns the support records.
+        command.support.extra.training = records.extra.training.clone();
         let mut host = Native { game: self, page };
         let out = crate::supply::attached(&mut records, name, args, window, views, &mut host);
         self.state.command_mut().map_err(text)?.support = records;

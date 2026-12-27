@@ -6,6 +6,7 @@
 use crate::clock::Phase;
 use crate::data::Data;
 use crate::event::{Event, Illegal};
+use crate::piece::Piece;
 
 use crate::state::{GameState, Weather};
 use cna_data::cp::Cp;
@@ -229,6 +230,35 @@ impl GameState {
         }
     }
 
+    /// The same one-based OpStage as the support roster (Run::step).
+    fn lesson_stage(&self) -> f64 {
+        (f64::from(self.clock.game_turn) - 1.) * 3. + f64::from(self.clock.stage)
+    }
+
+    /// A released unit may return for another lesson at its lower morale
+    /// (17.36). Its assignment, not its setup status, binds it for this
+    /// stage. Reaction is the exception in 5.2 C.3. An instructor is free
+    /// to move, at the cost of interrupting the lesson (17.33–35).
+    pub(crate) fn training_allows(&self, p: &Piece, reaction: bool) -> Result<(), Illegal> {
+        let studying = self.command.as_ref()
+            .and_then(|c| c.support.extra.training.as_deref())
+            .and_then(|s| s.roster.at(p.id.as_str()))
+            .is_some_and(|r| r.stage.get() == Some(&self.lesson_stage()));
+        if studying && !reaction {
+            return Err(Illegal::new(
+                "48.0",
+                format!("{} is studying this stage and may only move by reaction", p.id),
+            ));
+        }
+        if !studying && p.status == Some(Status::InTraining) {
+            return Err(Illegal::new(
+                "5.2",
+                format!("{} is in training and may not move voluntarily", p.id),
+            ));
+        }
+        Ok(())
+    }
+
     /// The bookkeeping between OpStages: unspent CP are lost (6.16), a
     /// unit that spent none rests, bar one in training (6.24) or moved by
     /// rail (8.73, 1979 errata), reserve ends (18.2x), and
@@ -253,9 +283,25 @@ impl GameState {
         self.road_split.clear();
         self.road_parts.clear();
         self.coast_fire = Default::default();
+        // The land clock already points to the new stage. The support
+        // module closes the preceding roster after this transition.
+        let previous = self.lesson_stage() - 1.;
+        let mut school = std::collections::BTreeSet::new();
+        if let Some(roster) = self.command.as_ref()
+            .and_then(|c| c.support.extra.training.as_deref())
+            .and_then(|s| s.roster.get())
+        {
+            for (id, record) in roster {
+                if record.stage.get() == Some(&previous) {
+                    school.insert(id.as_str());
+                    school.insert(record.teacher.text());
+                }
+            }
+        }
         for p in self.pieces.values_mut() {
             if p.cp_spent == Cp::ZERO
                 && p.status != Some(Status::InTraining)
+                && !school.contains(p.id.as_str())
                 && !railed.contains(&p.id)
             {
                 p.cohesion.rest();

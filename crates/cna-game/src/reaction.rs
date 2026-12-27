@@ -11,7 +11,7 @@ use crate::piece::{Location, Piece, PieceId, PieceKind, Reserve};
 use crate::state::{GameState, Pending};
 use cna_data::cp::Cp;
 use cna_data::map::HexId;
-use cna_data::scenario::{Side, Status};
+use cna_data::scenario::Side;
 
 /// A unit may not react to an assaulting enemy whose CPA is this much
 /// higher (8.5x).
@@ -63,7 +63,7 @@ impl GameState {
                     || (p.cohesion.collapsed(&self.ruleset) || (self.support.pasta.contains(&p.id) && p.cohesion.level <= -10))
                     || p.contact
                     || p.engaged
-                    || p.status == Some(Status::InTraining)
+                    || self.training_allows(p, true).is_err()
                     || p.reserve == Some(Reserve::II)
                     || (assault && self.pins(data, pinner_sp, pinner_cpa, p))
                 {
@@ -359,6 +359,45 @@ mod tests {
             state.apply(&data, Side::Axis, mv(&["unit:it:lxiil-tank-bn"], &["C3923"])).unwrap();
             let Some(Pending::Reaction { eligible, .. }) = &state.pending else { panic!("no reaction") };
             assert_eq!(eligible.contains(&raider.unwrap()), !hidden);
+        }
+    }
+
+    #[test]
+    fn an_active_lesson_allows_reaction_but_not_retreat_before_assault_5_2() {
+        use crate::reach::Purpose;
+        let data = graziani();
+        let med = pid("unit:cw:7-med");
+        // Isolate the exception in the standard 1 CP reaction position.
+        // Neither an unreleased setup status alone nor a lesson alone
+        // confers the ability to react on an otherwise ineligible unit.
+        for (enrolled, reserve) in [(false, false), (true, false), (true, true)] {
+            let mut state = tanks_near_halfaya(&data);
+            state.combined = true;
+            state.modules.abstract_supply = false;
+            state.command = Some(crate::command::Command::new(data.slug(), 3).unwrap());
+            let p = state.pieces.get_mut(&med).unwrap();
+            p.status = Some(cna_data::scenario::Status::InTraining);
+            p.reserve = reserve.then_some(Reserve::II);
+            if enrolled {
+                crate::movement::test_support::lesson(&mut state, &med, "unit:cw:1-krrc");
+            }
+            let party = std::slice::from_ref(&med);
+            let held = state.retreating_stack(Side::Cw, party).unwrap_err();
+            assert_eq!(held.case, if enrolled { "48.0" } else { "5.2" });
+            state.apply(&data, Side::Axis, mv(&["unit:it:lxiil-tank-bn"], &["C3923"])).unwrap();
+            let Some(Pending::Reaction { eligible, .. }) = &state.pending else { panic!("no reaction") };
+            assert_eq!(eligible.contains(&med), enrolled && !reserve);
+            let reaches = state.reachable(&data, Side::Cw, party, Purpose::React);
+            let result = state.apply(&data, Side::Cw, react(&["unit:cw:7-med"], &["C3822"]));
+            if enrolled && !reserve {
+                assert!(reaches.unwrap().iter().any(|r| r.hex == hex("C3822")));
+                result.unwrap();
+                assert_eq!(state.pieces[&med].cp_spent, Cp::whole(1));
+            } else {
+                assert_eq!(reaches.unwrap_err().case, "8.5x");
+                assert_eq!(result.unwrap_err().case, "8.5x");
+                assert_eq!(state.pieces[&med].cp_spent, Cp::ZERO);
+            }
         }
     }
 

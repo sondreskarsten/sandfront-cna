@@ -277,6 +277,7 @@ impl GameState {
             .and_then(|h| line.iter().position(|l| l == h))
             .filter(|i| *i >= self.open_line(line) && (p.side == Side::Cw || self.axis_rail(&line[*i]).is_some()))
             .ok_or_else(|| Illegal::new("8.7x", format!("{id} is not on the open railway")))?;
+        self.training_allows(p, false)?;
         if p.cp_spent != Cp::ZERO {
             return Err(Illegal::new(
                 "8.7x",
@@ -1382,6 +1383,33 @@ mod tests {
         state.clock.half = Some(Half::A);
         state.clock.segment = None;
         (state, id)
+    }
+
+    #[test]
+    fn transport_cannot_bypass_an_active_lesson_48_0() {
+        let data = Data::load("operation-crusader").unwrap();
+        let (mut state, id) = combined_at(&data, Side::Cw, "E3613");
+        let p = state.pieces.get_mut(&id).unwrap();
+        p.status = None;
+        p.motorised = 0;
+        let party = std::slice::from_ref(&id);
+        let dest = HexId::parse("D3714").unwrap();
+        let rides = state.rail_reaches(&data, party).unwrap();
+        let path = &rides.iter().find(|r| r.hex == dest).unwrap().path;
+        assert!(state.air_landable(&data, &id, &dest, false));
+        assert!(state.sea_landable(&data, &id, &dest).is_some());
+        crate::movement::test_support::lesson(&mut state, &id, "instructor");
+        assert!(state.rail_destinations(&data, party).is_empty());
+        assert_eq!(state.rail(&data, party, path, &[]).unwrap_err().case, "48.0");
+        assert!(!state.air_landable(&data, &id, &dest, false));
+        assert_eq!(state.sea_landable(&data, &id, &dest), None);
+        assert_eq!(state.pieces[&id].cp_spent, Cp::ZERO);
+        // The assignment on GT57.3 cannot carry into GT58.1.
+        state.clock.game_turn = 58;
+        state.clock.stage = 1;
+        assert!(state.rail_destinations(&data, party).contains(&dest));
+        assert!(state.air_landable(&data, &id, &dest, false));
+        assert!(state.sea_landable(&data, &id, &dest).is_some());
     }
 
     #[test]
