@@ -317,3 +317,11 @@ All except case 27 passed in the baseline Rust run. The revised §30.15 check in
 ## Case 79
 
 [guards.rs](../../crates/cna-game/src/guards.rs) · `a_guard_is_an_infantry_unit_of_one_point_that_fights_and_blocks_28_22`
+
+## Case 80
+
+[rommel.rs](../../crates/cna-game/src/rommel.rs) · `axis_units_with_rommel_fight_a_point_braver`
+
+## Case 81
+
+[commando.rs](../../crates/cna-game/src/commando.rs) · `layforce_lands_after_a_game_turn_in_alexandria_27_72_27_73`
