@@ -273,7 +273,8 @@ impl<'a> Run<'a> {
         let mut shops: Vec<&str> = facilities.keys().map(String::as_str).filter(|h| on_map(h)).collect();
         let tripoli = facilities.contains_key("Tripoli");
         if tripoli {
-            shops.push("A2703");
+            // 8.85: the road exits one hex west of Nofilia (as in Land off_map).
+            shops.push("A2802");
         }
         if shops.is_empty() || s.wrecks.is_empty() {
             return;
@@ -291,7 +292,7 @@ impl<'a> Run<'a> {
             }
             let target = nearest(from, shops.iter().copied()).unwrap();
             let (at, stamp, count) = (from.clone(), now.clone(), w.count);
-            if target == "A2703" && from == target && tripoli {
+            if target == "A2802" && from == target && tripoli {
                 list.push(Offer::new(format!("tow-{i}-Tripoli"), format!("{from} · tow to Tripoli"),
                     format!("{} {} trucks · six stages · no fuel", num(w.count), w.class), from, -1., "Towing", move |r| {
                         let w = &mut r.mine().wrecks[i];
