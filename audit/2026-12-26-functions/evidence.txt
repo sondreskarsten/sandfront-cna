@@ -1,4 +1,7 @@
 # Status | review evidence | bindings
+sampled|rules-parity-ammo R60 four Italian loads, armed HQ close assault and barrage|ammunition_use ammunition_load ammunition_loads
+sampled|rules-parity-ammo R60 first-line issue, shortages, detached and foreign controls|issue_ammunition usable_stock usable_supplies
+sampled|rules-parity-ammo R60 battery and two HQ guns sharing 60 first-line rounds with two preferences|draw_first spend_ammunition take_supplies
 sampled|rules-parity-water 24 yield and second-die cases at B3406 and C4020|draw_water
 partial|rules-parity-water R helper repeats same-stage draw at B3406 while native omits order|draw_from_well
 partial|rules-parity-water B3406 automatic native draw compared with explicit R draw|spend_water
