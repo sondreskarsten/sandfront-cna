@@ -578,7 +578,7 @@ impl<'a> Run<'a> {
         for p in list {
             let blank = crate::run::unit_for(p);
             let u = s.units.get(&p.id).unwrap_or(&blank);
-            out.ammo += (2. * p.toe * p.face.max_shot - u.ammo).max(0.);
+            out.ammo += (2. * p.face.full_shot - u.ammo).max(0.);
             out.stores += p.stores_need();
             out.fuel += (p.fuel_issue() - u.fuel).max(0.);
             out.water += 3. * self.water_need(p) + if p.pasta() { 1. } else { 0. };
