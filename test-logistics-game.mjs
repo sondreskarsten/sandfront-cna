@@ -305,6 +305,41 @@ test('§54.13 saved cargo survives the loss of its destination dump',()=>{
   assert.ok(L.validate(c.logistics))
 })
 
+test('§§8.84, 54.13 unused return fuel cannot create an unbuilt Nofilia dump',()=>{
+  for(const loaded of [false,true]){
+    const c=mock([]),h='A2703',s=c.logistics.axis
+    L.deposit(c,h,{fuel:18,trucks:{medium:1}})
+    c.phase='convoy'; L.begin(c)
+    const t=s.trucks[0]
+    if(loaded)t.cargo.stores=15
+    choose(c,'west-'+t.id+'-Tunisia')
+    assert.equal(t.transit.left,3)
+    choose(c,'return-'+t.id)
+    delete s.dumps[h]
+    L.finish(c);c.stage++;L.begin(c)
+    assert.equal(s.dumps[h]?.fuel||0,0)
+    assert.ok(L.validate(c.logistics))
+    if(!loaded){
+      assert.deepEqual([t.fuel,t.cargo.fuel,t.staged],[6,6,true])
+      assert.equal(t.transit,undefined)
+      continue
+    }
+    // The truck is full. The existing unload step holds the reserve
+    // until a legal receiving dump becomes available, also after reload.
+    assert.equal(t.transit.budget,12)
+    assert.ok(t.transit.unloading)
+    assert.equal(t.cargo.stores,15)
+    L.finish(c)
+    c.logistics=JSON.parse(JSON.stringify(c.logistics))
+    L.deposit(c,h,{ammo:1})
+    c.stage++;L.begin(c)
+    const a=c.logistics.axis, truck=a.trucks[0]
+    assert.equal(truck.transit,undefined)
+    assert.deepEqual([truck.fuel,a.dumps[h].fuel,a.dumps[h].stores],[6,6,15])
+    assert.ok(L.validate(c.logistics))
+  }
+})
+
 test('§54.3 rail transfers cost no more than 1,500 tons and close for maintenance',()=>{
   const c=mock([])
   c.side='cw';c.phase='convoy'

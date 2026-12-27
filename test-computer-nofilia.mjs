@@ -127,7 +127,7 @@ test('Nofilia | load a real stores convoy only after the local quartermaster, th
 
 // Optional comparison, e.g. node test-computer-nofilia.mjs --compare prior.mjs stall-axis.json
 // Each file is a private campaign Axis movement save. Only the isolated
-// convoy and weekly stores windows run. All pieces stay on the board.
+// convoy, distribution and weekly stores windows run. No land movement.
 if(process.argv[2]==='--compare')test('Nofilia | isolated six-stage archive comparison',async()=>{
   const {readFileSync}=await import('node:fs')
   const {pathToFileURL}=await import('node:url')
@@ -144,10 +144,10 @@ if(process.argv[2]==='--compare')test('Nofilia | isolated six-stage archive comp
     const terminal=game_turn===111 && stage===3
     if(terminal){
       // A terminal board cannot play six more stages. Reopen just the
-      // convoys and weekly issues from 109.2 on this controlled board.
+      // logistics windows from 109.2 on this controlled board.
       Object.assign(raw.clock,{game_turn:109,stage:2})
       for(const key of ['109.2','109.3','110.1','110.2','110.3','111.1'])
-        for(const phase of ['convoy','stores'])delete raw.sandfront.logistics.axis.applied[phase+'/'+key]
+        for(const phase of ['convoy','stores','logistics'])delete raw.sandfront.logistics.axis.applied[phase+'/'+key]
     }
     const first=3*(raw.clock.game_turn-1)+raw.clock.stage-1
     const units=Object.values(raw.pieces).filter(p=>p.side==='axis'&&p.kind==='combat'&&p.location.hex===hex)
@@ -160,19 +160,23 @@ if(process.argv[2]==='--compare')test('Nofilia | isolated six-stage archive comp
           const turn=1+Math.floor((first+i)/3), stage=1+(first+i)%3
           const context=phase=>g.ctx({side:'axis',phase,turn,stage})
           if(i && stage===1){const s=context('stores');L.begin(s);L.finish(s)}
-          const c=context('convoy')
-          L.begin(c)
-          for(let n=0;;n++){
-            assert.ok(n<128,'Unbounded order sequence')
-            const v=read(g)
-            v.clock={...v.clock,game_turn:turn,stage}
-            v.support={phase:'convoy',commands:L.options(c),lines:[],title:'Convoy'}
-            const id=staff.candidates(g,v)[0].order.campaign
-            if(id==='end')break
-            if(id.startsWith('road-'))road.push([i,id])
-            L.act(c,id)
+          // Distribution includes the staff decision to build a dump.
+          // The archived movement has already passed it in the first stage.
+          for(const phase of (i ? ['logistics','convoy'] : ['convoy'])){
+            const c=context(phase)
+            L.begin(c)
+            for(let n=0;;n++){
+              assert.ok(n<128,'Unbounded order sequence')
+              const v=read(g)
+              v.clock={...v.clock,game_turn:turn,stage}
+              v.support={phase,commands:L.options(c),lines:[],title:phase}
+              const id=staff.candidates(g,v)[0].order.campaign
+              if(id==='end')break
+              if(id.startsWith('road-')||id==='depot-A2703')road.push([i,id])
+              L.act(c,id)
+            }
+            L.finish(c)
           }
-          L.finish(c)
           const stock=g.state.logistics.axis
           const short=units.filter(p=>stock.units[p.id]?.short).length
           const offers=P.options(context('drafts')).filter(x=>x.priority>0 && x.hex===hex)
