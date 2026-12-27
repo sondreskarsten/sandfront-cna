@@ -54,7 +54,7 @@
           <strong data-testid="escort-camp">{plan.remaining} remaining · {plan.atCamp} guard{plan.atCamp === 1 ? "" : "s"}</strong>
         </div>
         {#if plan.exposed}
-          <p class="risk">{plan.exposed} left unguarded at {hex}. Detail 1 more guard{#if plan.available > 1} or march at most {(plan.available - 1) * 5}{/if}. Keep water available (§28.24).</p>
+          <p class="risk">{plan.exposed} left unguarded at {hex}. Detail 1 more guard{plan.available > 1 ? " or march at most " + (plan.available - 1) * 5 : ""}. Keep water available (§28.24).</p>
         {:else if plan.remaining}
           <p>{plan.remaining} stay under guard at {hex}.</p>
         {/if}
@@ -78,8 +78,10 @@
       {#if refusal && !short}
         <p class="risk" data-testid="march-refused" role="status">{refusal}</p>
       {/if}
-      <button type="button" data-testid="march-send" disabled={short || refusal !== null} onclick={onsend}>{fresh ? "Place" : "March"}</button>
-      <button type="button" onclick={oncancel}>Cancel</button>
+      <div class="actions">
+        <button type="button" data-testid="march-send" disabled={short || refusal !== null} onclick={onsend}>{fresh ? "Place" : "March"}</button>
+        <button type="button" onclick={oncancel}>Cancel</button>
+      </div>
     {:else}
       <ul>
         {#each groups as g (g.hex)}
@@ -116,7 +118,7 @@
   }
   .division strong:first-child { color: #493462; }
   .risk { color: #832f16; font-weight: 600; }
-  .controls, label {
+  .controls, .actions, label {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -139,9 +141,12 @@
   p {
     margin: 0 0 0.3rem;
   }
+  /* The desktop manual sets a 32px minimum on its other commands. */
+  button, :global(#app .side .sf-manual) .panel button {
+    min-height: 44px;
+  }
   button {
     font: inherit;
-    min-height: 44px;
     padding: 0.2rem 0.5rem;
     background: #1f2a33;
     color: #f2efe6;

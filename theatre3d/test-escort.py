@@ -68,7 +68,7 @@ def inspect(browser, snapshot, width, height):
     expect(test('escort-march')).to_have_text('11 marching · 3 guards')
     expect(test('escort-camp')).to_have_text('1 remaining · 0 guards')
     expect(test('escort-plan')).to_contain_text('1 left unguarded at C4021')
-    expect(test('escort-plan')).to_contain_text('at most 10')
+    expect(test('escort-plan')).to_contain_text('1 more guard or march at most 10')
     if OUT:
         OUT.mkdir(parents=True, exist_ok=True)
         page.screenshot(path=OUT / f'escort-split-{width}.png')
@@ -79,13 +79,17 @@ def inspect(browser, snapshot, width, height):
     arm.click()
     expect(test('escort-camp')).to_have_text('2 remaining · 1 guard')
     send = test('march-send')
+    cancel = test('march-panel').get_by_role('button', name='Cancel', exact=True)
+    for target in [send, cancel]:
+        box = target.bounding_box()
+        assert box and min(box['width'], box['height']) >= 44, (str(target), box)
     expect(send).to_be_disabled()
     path_step('C4020')
     expect(send).to_be_enabled()
     path_step('C4021')
     expect(test('march-refused')).to_contain_text('§28.13')
     expect(send).to_be_disabled()
-    test('march-panel').get_by_role('button', name='Cancel', exact=True).click()
+    cancel.click()
     count.fill('12')
 
     controls = test('guard-controls')
@@ -114,7 +118,7 @@ def inspect(browser, snapshot, width, height):
     controls.scroll_into_view_if_needed()
     for target in [count, arm, unit, amount, detail, release]:
         box = target.bounding_box()
-        assert box and min(box['width'], box['height']) >= 44, box
+        assert box and min(box['width'], box['height']) >= 44, (str(target), box)
     left, right = detail.bounding_box(), release.bounding_box()
     assert left['x'] + left['width'] + 7 <= right['x'], (left, right)
     if OUT:
