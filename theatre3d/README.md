@@ -100,7 +100,7 @@ Each interior uses its own source record, place data and a repeatable layout key
 
 ### Field atlas
 
-Open [the interactive atlas](../Sandfront-Atlas.html) independently, or choose **Atlas** in the game. The selector covers all 51 named game positions. The 13 matched locations appear in both views. The other 38 are marked **Campaign only**. In the game, **Go to hex** moves the camera to the selected position. Use the plus and minus buttons for 1x to 4x zoom. Drag either enlarged map independently. The middle button resets the zoom.
+Open [the interactive atlas](../Sandfront-Atlas.html) independently, or choose **Atlas** in the game. The selector covers all 152 named game positions. The 13 matched locations appear in both views. The other 139 are marked **Campaign only**. In the game, **Go to hex** moves the camera to the selected position. Use the plus and minus buttons for 1x to 4x zoom. Drag either enlarged map independently. The middle button resets the zoom.
 
 **Grid** traces all original playable cells including Malta. **Extent** shows an approximate mainland perimeter on the geographic map. It uses the same 12-point geographic alignment as the relief, with a simplified outline, and excludes the Malta inset. It is a visual reference only. The coastal road, rail, track and river markings on the campaign map use game edges. The geographic rivers follow Natural Earth. **Save maps** exports the full displayed layers, selected location and coordinates. Select Campaign or Geography first to save only that map.
 

@@ -19,7 +19,7 @@ with sync_playwright() as pw:
         p.locator('.sf-atlas select').select_option(id)
         expect(p.locator('.sf-atlas output')).to_contain_text(id)
     choose('M0805')
-    assert p.locator('select option').count()==51
+    assert p.locator('select option').count()==152
     p.locator('[data-grid]').click()
     p.locator('[data-extent]').click()
     expect(p.locator('[data-grid]')).to_have_attribute('aria-pressed','true')
@@ -63,7 +63,7 @@ with sync_playwright() as pw:
         }""",arg=xy)
         assert before==save(),h
     places=json.loads((here.parent/'vendor/cna/data/map/places.json').read_text())['places']
-    assert len(places)==51
+    assert len(places)==152
     for place in places:
         h=place['hex']
         if any(h==point['hex'] for point in points):continue

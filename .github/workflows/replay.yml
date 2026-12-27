@@ -29,7 +29,9 @@ jobs:
         shell: bash
         run: |
           shopt -s nullglob
-          node --test --test-concurrency=2 test-accounting.mjs test-computer-play.mjs test-orders.mjs test-library.mjs tests/combined.mjs tests/video-*.mjs
+          node --test --test-concurrency=2 test-accounting.mjs test-computer-play.mjs test-orders.mjs test-library.mjs test-map-works.mjs tests/combined.mjs tests/video-*.mjs
+      - name: Check the page's own tables, texts and the walkthrough
+        run: npm --prefix land ci --ignore-scripts --no-audit --no-fund && npm --prefix land run test
       - name: Check air resources across flight commitment and handover
         run: node theatre3d/test-air-reader.mjs
       - name: Replay 432 recorded orders and reopen existing saves

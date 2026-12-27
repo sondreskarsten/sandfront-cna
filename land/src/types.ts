@@ -643,10 +643,13 @@ export interface LaneRow {
   planned?:{turn:number;stage:number}[];sailing?:number[];
   searched:string|null;cover:number;attacked:boolean
 }
+/** A port of the side to act below its printed efficiency (55.1). */
+export interface Harbour {name:string;hex:string;level:number;max:number;mined:boolean;blocked:boolean}
 export interface View {
   combined?:boolean;
   support?:TheatrePhase;
   lanes?:LaneRow[];
+  harbours?:Harbour[];
   raids?:TheatreOrder[];
   field?:FieldReport;
   scenario: string;

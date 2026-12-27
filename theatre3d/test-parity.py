@@ -45,7 +45,7 @@ def geography(pg):
     }""")
     assert len(data['hexes']) == len({h[0] for h in data['hexes']}) == 7073
     assert all(h[1] and len(h[1].split()) == 6 for h in data['hexes'])
-    assert len(data['sides']) == 4663 and len(data['routes']) == 10
+    assert len(data['sides']) == 4776 and len(data['routes']) == 10
     assert data['settlements'] and data['areas'] and data['labels']
     return data
 
@@ -167,6 +167,14 @@ def exercise(browser, path, errors, perspective=False):
             result['move preview'] = overlay(pg)
             assert saved(pg) == history[-1]
             pg.mouse.click(*end)
+            history.append(saved(pg))
+            # The zone of Halfaya reaches Sollum: its owner is asked, and the column goes on (10.16).
+            assert 'declare-zoc' in json.loads(history[-1])['pending']
+            pg.locator('[data-order="declare-zoc"]').click()
+            history.append(saved(pg))
+            pg.mouse.click(*point(pg, 'C4020'))
+            pg.locator('polygon.reach[data-hex="C4021"]').wait_for(state='attached')
+            pg.mouse.click(*point(pg, 'C4021'))
             history.append(saved(pg))
             assert 'reaction' in json.loads(history[-1])['pending']
             assert 'fuel' in pg.get_by_test_id('log').inner_text()

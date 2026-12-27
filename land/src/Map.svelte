@@ -238,6 +238,7 @@
       <span><i class="a"></i> Axis <i class="b"></i> Commonwealth</span>
       <span>The bottom row shows strength, unit symbol and capability. A circular badge counts stacked units. HQ artwork shows the most common combat arm in its stack.</span>
       <span><i class="route"></i> Road &nbsp; <i class="track"></i> Track &nbsp; <i class="rail"></i> Rail</span>
+      <span>A dashed ring with a number is a fortification and its level. Three dots are a minefield in the colour of its side, open dots a dummy of your own. An anchor shows one of your ports below its full efficiency, M for mines and B for blocked.</span>
       <span>Broken route lines show unfinished work. Ticks on slopes and escarpments point downhill.</span>
       <button type="button" aria-pressed={tint} onclick={()=>tint=!tint}>Terrain shading {tint?"on":"off"}</button>
       <span>Drag to pan. Pinch or scroll to zoom. Enter a sheet and hex such as C4021 to jump there.</span>

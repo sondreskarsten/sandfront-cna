@@ -138,12 +138,13 @@ def exercise(browser, width, height, support):
         # First order stops before entry. Commonwealth declines control.
         # Moving again requires another explicit order by the Axis.
         assert after['pending']['declare-zoc']['hexes'] == ['C3922']
+        expect(test('log')).to_contain_text('ZOC of C3922 to be declared')
         pending = test('pending')
         expect(pending).to_contain_text('stopped before entering')
         expect(plan).to_be_hidden()
         check = pending.locator('input[data-hex="C3922"]')
         expect(check).to_be_checked()
-        snap('control')
+        snap('zone')
         check.uncheck()
         pending.locator('[data-order="declare-zoc"]').click()
         expect(pending).to_be_hidden()
@@ -163,7 +164,7 @@ def exercise(browser, width, height, support):
         expect(plan).to_be_hidden()
     snap('assigned' if support else 'reaction')
     page.close()
-    print('PASS',width,'support assignment' if support else 'move, fuel and reaction',flush=True)
+    print('PASS',width,'support assignment' if support else 'move, zone question, fuel and reaction',flush=True)
 
 
 def support_sites(browser):

@@ -810,7 +810,9 @@
       if(w && !ended && !(w.may_pass && issue('pass'))){
         let left=w.required_left;
         for(const item of ['fortification','real-minefield','dummy-minefield']){
-          for(const hex of w[item]||[]){
+          const facing=[...new Set(Object.values(view.pieces).filter(p=>p.side!==side && p.location?.hex).map(p=>p.location.hex))];
+          const sites=item==='fortification'||!facing.length?w[item]||[]:[...w[item]||[]].map(hex=>[nearest(hex,facing),hex]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
+          for(const hex of sites){
             if(!left || ended) break;
             if(issue({'place-work':{item,hex}})) left--;
           }
