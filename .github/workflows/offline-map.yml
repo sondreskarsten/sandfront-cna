@@ -14,6 +14,7 @@ on:
       - 'land.css'
       - 'campaign.js'
       - 'test-simulation.py'
+      - 'test-finish.py'
   workflow_dispatch:
 
 permissions:
@@ -60,9 +61,6 @@ jobs:
           for test in initiative map-orders field-guide mounted scorpion unit-icons unit-controls; do
             mkdir -p "proof/$test"
             python -X utf8 -u "theatre3d/test-$test.py" "proof/$test" || failed=1
-          done
-          for screen in theatre3d/units-*.png; do
-            if [[ -f "$screen" ]]; then cp "$screen" proof/unit-controls/; fi
           done
           mkdir -p proof/supply
           if node theatre3d/test-supply-orders.mjs "$RUNNER_TEMP/convoy.json"; then

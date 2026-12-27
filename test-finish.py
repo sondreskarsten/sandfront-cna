@@ -32,6 +32,13 @@ with sync_playwright() as p, TemporaryDirectory() as work:
         report.wait_for()
         title=report.locator('h2').inner_text()
         assert title
+        if before == root/'examples'/'campaign-game-7-last-order.json':
+            points=btn('points')
+            for side,total,unused,territory in [('axis',2322,2247,75),('cw',870,870,0)]:
+                line=points.locator(f'[data-side="{side}"]').inner_text()
+                assert f'{total} points' in line and f'{unused} unused replacements' in line, line
+                assert f'{territory} from objectives' in line, line
+            assert points.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
         assert report.evaluate('d=>d.scrollWidth<=d.clientWidth+1')
         assert '\u00e2\u20ac' not in report.inner_text()
         page.evaluate("document.fonts.ready")
