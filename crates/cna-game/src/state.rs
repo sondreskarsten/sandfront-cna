@@ -553,6 +553,8 @@ pub struct GameState {
     /// Broken-down vehicles by hex (21.4x): what each marker stands for.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub broken_down: BTreeMap<HexId, Vec<crate::breakdown::Wreck>>,
+    #[serde(default, skip_serializing_if = "crate::tripoli::Tripoli::empty")]
+    pub tripoli: crate::tripoli::Tripoli,
     /// Hexes whose broken-down vehicles no repair may touch before the
     /// OpStage given (62.32): set at set-up, never cleared.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -849,6 +851,7 @@ impl GameState {
             halted: BTreeSet::new(),
             returned: BTreeSet::new(),
             broken_down: BTreeMap::new(),
+            tripoli: Default::default(),
             repair_holds: BTreeMap::new(),
             release: crate::release::Release::default(),
             axis_held_since: None,
@@ -1387,6 +1390,10 @@ impl GameState {
                     unit,
                 },
             ) => self.facility_repair(data, player, hex, weapon, fuel_from.as_ref(), unit.as_ref()),
+            (None, Order::TowTripoli { weapon, stage, points }) => {
+                self.tow_tripoli(data, player, weapon, *stage, *points)
+            }
+            (None, Order::RepairTripoli { weapon }) => self.repair_tripoli(data, player, weapon),
             (
                 None,
                 Order::RepairDestroyedTanks {

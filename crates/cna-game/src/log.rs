@@ -87,6 +87,7 @@ impl GameState {
     /// record, the pending) existing, with reaction and retreat pieces
     /// of the side asked.
     pub fn check_invariants(&self, data: &Data) -> Result<()> {
+        self.check_tripoli(data)?;
         let c = &self.clock;
         if !(1..=3).contains(&c.stage) {
             bail!("the clock's OpStage is {}, not 1–3", c.stage);

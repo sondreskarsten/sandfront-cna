@@ -212,6 +212,10 @@ pub enum Order {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fuel_from: Option<PieceId>,
     },
+    /// Axis broken-down tanks only, from A2802 (stage zero) or in transit.
+    TowTripoli { weapon: String, stage: u8, points: u32 },
+    /// Repair all settled points of this type in the Tripoli box (22.31).
+    RepairTripoli { weapon: String },
     /// Phase K: tow `points` of the player's broken-down `weapon` from
     /// `hex` along `path`, as a medium truck on 10 CP, toward the nearest
     /// repair facility (21.6x).
