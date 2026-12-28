@@ -18,6 +18,19 @@ const currentOpening={
   'the-long-retreat':'6812ef706ebfa43a0df9c09b79893a6a79823830d8930db49db49b5407ef79e6'
 }
 const openingLoads=JSON.parse(readFileSync(new URL('./audit/2026-12-26-play/opening-loads.json',import.meta.url)))
+// Compare the very same aircraft and stocks with the pre-R-072 opening.
+function previousClock(raw){
+  const {ruleset,rule_reference:ref,sandfront}=JSON.parse(raw)
+  const catalogue=JSON.parse(readFileSync(new URL('./crates/cna-game/src/reading-profiles.json',import.meta.url)))
+  assert.equal(ruleset['R-072'],2)
+  assert.deepEqual(ref,{catalogue_commit:catalogue.catalogue_commit,version:catalogue.version,
+    reference_points:90,rules_hash:catalogue.reference_hashes.AB,
+    rulings:{...catalogue.rulings,F20:'A',F204:'A',F206:'B'}})
+  const train=sandfront.queue.filter(q=>q.phase==='axis-rail')
+  assert.deepEqual(train,[{phase:'axis-rail',turn:102,stage:1,side:'axis',lastSide:true,started:false}])
+  return raw.replace(',"rule_reference":'+JSON.stringify(ref),'')
+    .replace(',\n    "R-072": 2','').replace(JSON.stringify(train[0])+',','')
+}
 function checkRoster(g,expected){
   const v=read(g),rows=airReader(v,g.situation())
   assert.equal(v.to_act,'cw')
@@ -43,7 +56,7 @@ for(const slug of ['the-last-chance','the-long-retreat']){
       try{
         checkRoster(loaded,fresh)
         assert.ok(loaded.save()===saved)
-        assert.equal(createHash('sha256').update(saved).digest('hex'),currentOpening[slug])
+        assert.equal(createHash('sha256').update(previousClock(saved)).digest('hex'),currentOpening[slug])
       }finally{loaded.free()}
       // The archived deployment predates both F201 and per-weapon loads.
       // Check every adjusted load before undoing the two independent changes.
@@ -96,7 +109,7 @@ for(const slug of ['the-last-chance','the-long-retreat']){
         }
       }
       g.state.logistics=logistics
-      const archived=g.save()
+      const archived=previousClock(g.save())
       assert.equal(createHash('sha256').update(archived).digest('hex'),opening[slug])
       const old=Game.load(archived)
       try{
