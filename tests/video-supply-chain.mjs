@@ -339,9 +339,15 @@ test('1:08:47, 4:27:17 | fourteen Commonwealth ground crews leave one squadron w
     const copy=reopen(t,JSON.stringify(snap))
     issue(copy,'cw',{campaign:'end'})
     const d=copy.state.logistics.cw.dumps.D3416
-    assert.deepEqual(d,present?{ammo:8,fuel:9,stores:28,water:29}:stock)
-    assert.deepEqual(status(copy),['D3416',undefined,3,present?2:1,3,3])
+    // Stage 2 under §35.14. One fuel and one water for the crew, one
+    // store for aircraft repair. No stage 1 crew stores carry forward.
+    assert.deepEqual(d,present?{ammo:8,fuel:9,stores:29,water:29}:stock)
+    // C15 goes last with borrowed support. Its die is the next unused
+    // roll in the absent control. 3+1 gives 60% of two, rounded up.
+    assert.deepEqual(status(copy),['D3416',undefined,3,present?3:1,3,3])
     roundTrip(copy)
+    assert.deepEqual(Array.from({length:5},()=>copy.raw.campaignRoll(6)),
+      present?[5,2,3,5,6]:[3,5,2,3,5])
   }
 })
 
