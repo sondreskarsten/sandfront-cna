@@ -277,8 +277,8 @@
           if(spare>0)offer(spare>1?1:0,3);
         }
       }
-      for(const {pool,remaining,cost,example,ammo,fuel} of pools)if(example&&remaining>=cost)
-        add('supply-'+pool+'-'+example,'Form supply unit at '+example+' · '+ammo+' ammo + '+fuel+' fuel · '+cost+' of '+remaining+' medium points',
+      for(const {pool,area,remaining,cost,example,ammo,fuel} of pools)if(example&&remaining>=cost)
+        add('supply-'+pool+'-'+example,'Form supply unit at '+example+' from '+area+' · '+ammo+' ammo + '+fuel+' fuel · '+cost+' of '+remaining+' medium points',
           {'create-starting-supply':{pool,hex:example}},-3);
       for(const u of v.start_upgrades||[]) add('upgrade-'+u.piece,'Upgrade '+name(u.piece)+' · '+u.text,{'upgrade-at-start':{piece:u.piece}},11);
       for(const [ship,to] of v.start_berths||[]) add('berth-'+ship,'Start '+ship.split(':').at(-1)+' at '+(to==='valletta'?'Valletta':'Alexandria'),{transfer:{ship,to}},-2);

@@ -18,6 +18,8 @@ The last command replays six original choices made here from the available menus
 
 The final order in this run seeks C3821 with 1st Libyan Infantry HQ. Only the first step to C3921 completes before control passes to the Commonwealth at ply 62. The test checks the route description, reaction, position and exact save round trip. It also checks stale, wrong-side, unknown and mixed replies and a batch spanning opposing seats. This run is independent of the R routes.
 
+To play setup by hand or by model, start with `node audit/2026-12-28-replay/choices.mjs italian-campaign 1 --setup`. This starts at ply zero. The normal placement remains the recommendation. Where the active seat has eligible units, the brief includes up to four riders with empty or small loads and a suggested site per available medium pool. Use the updated brief after each order, since one debit may change several offers. The desktop allows other quantities and sites.
+
 ## Paired evidence and limits
 
 [Oracle](oracle.R) records function entry and movement arguments without wrapping the dice stack. It runs the supplied Italian Campaign script with live dice, setup and play seeds 1, a 20-move limit and one stage. Four rows came due, one completed and three stayed open. One of two checkpoints was met. There were nine played routes and two recorded decisions to issue no order. These are R results only.
