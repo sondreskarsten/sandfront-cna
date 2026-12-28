@@ -18,6 +18,7 @@
     hex = null,
     flying = null,
     onfly,
+    locate,
     onorder,
   }: {
     view: View;
@@ -27,6 +28,7 @@
     /** The supply unit armed to fly: the next hex clicked is its destination (32.37). */
     flying?: PieceId | null;
     onfly?: (piece: PieceId | null) => void;
+    locate?: (hex: HexId, id: PieceId) => void;
     onorder: (
       o:
         | "end-segment"
@@ -52,7 +54,17 @@
   const c = $derived(view.clock);
   const initiative = $derived(c.phase === "initiative-declaration");
   const designate = $derived(c.phase === "reserve-designation");
+  const canDesignate = $derived(designate && ticked.length>0 && ticked.every(id=>{
+    const p=view.pieces[id];
+    return p?.side===view.to_act && !p.reserve && (p.kind==="combat" || p.kind==="hq") &&
+      typeof p.location==="object" && "hex" in p.location;
+  }));
   const release = $derived(c.phase === "movement-combat" && c.segment === "reserve-release");
+  const reserves = $derived(release ? Object.values(view.pieces).filter(p=>p.side===view.to_act && p.reserve) : []);
+  const selectedReserve = $derived(release && ticked.length>0 && ticked.every(id=>{
+    const p=view.pieces[id];
+    return p?.side===view.to_act && !!p.reserve && p.reserve===view.pieces[ticked[0]]?.reserve;
+  }));
   const exits = $derived(phaseExits(view));
   const n = $derived(ticked.length);
   // Phase C under abstract supply: the first ticked supply unit takes or gives up its motorisation points (32.31).
@@ -105,11 +117,30 @@
         <button type="button" data-order="declare-initiative" data-side={side} onclick={() => onorder({ "declare-initiative": { player_a: side } })}>{sideName(side)} moves first</button>
       {/each}
     {/if}
-    {#if designate}
-      <button type="button" data-order="designate-reserve" onclick={() => onorder({ "designate-reserve": { pieces: ticked } })}>Designate reserve ({n} ticked)</button>
+    {#if canDesignate}
+      <button type="button" data-order="designate-reserve" onclick={() => onorder({ "designate-reserve": { pieces: ticked } })}>Hold in reserve ({n})</button>
     {/if}
-    {#if release}
-      <button type="button" data-order="release-reserve" onclick={() => onorder({ "release-reserve": { pieces: ticked } })}>Release reserve ({n} ticked)</button>
+    {#if release && reserves.length}
+      <div class="initiative" data-testid="held-reserves">
+        <strong>{reserves.length} in reserve</strong>
+        <span>Select a reserve on the map, then release it before moving again.</span>
+        {#if locate}
+          <div class="roster">
+            {#each reserves as unit (unit.id)}
+              {#if typeof unit.location==="object" && "hex" in unit.location}
+                {@const at = unit.location.hex}
+                <button type="button" data-testid="find-reserve" data-unit={unit.id}
+                  aria-pressed={ticked.includes(unit.id)} onclick={()=>locate?.(at,unit.id)}>
+                  {label(unit).short} · {at} · Reserve {unit.reserve} ↗
+                </button>
+              {/if}
+            {/each}
+          </div>
+        {/if}
+      </div>
+      {#if selectedReserve}
+        <button type="button" data-order="release-reserve" onclick={() => onorder({ "release-reserve": { pieces: ticked } })}>Release {n===1?label(view.pieces[ticked[0]]).short:n+" units"}</button>
+      {/if}
     {/if}
     {#if organise}
       {#if !view.combined}
@@ -188,17 +219,25 @@
       {/each}
     {/each}
     {#if exits.end}
-      <button type="button" data-order="end-segment" onclick={() => onorder("end-segment")}>End segment</button>
+      <button type="button" data-order="end-segment" onclick={() => onorder("end-segment")}>{release?"Move again":"End segment"}</button>
     {/if}
     {#if exits.pass}
       <button type="button" data-order="pass" onclick={() => onorder("pass")}>
-        {organise ? "Finish organisation" : exits.label}
+        {release ? "Finish movement and combat" : designate ? "Finish reserves" : organise ? "Finish organisation" : exits.label}
       </button>
     {/if}
   </div>
 {/if}
 
 <style>
+  .roster {
+    display: grid;
+    gap: 4px;
+    max-height: 7rem;
+    overflow-y: auto;
+  }
+  .roster button { text-align:left; }
+  .roster button[aria-pressed=true] { border-color:#dbac5e; color:#ffdf9c; background:#183f52; }
   .initiative {
     flex: 1 0 100%;
     display: grid;

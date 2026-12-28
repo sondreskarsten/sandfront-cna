@@ -87,6 +87,7 @@ def launch(browser, custom):
         state = json.loads(original)
         command = json.loads(page.evaluate("localStorage.getItem('cna:local-command')"))
         assert command['id'] == hashlib.sha256(original.encode()).hexdigest()
+        assert command['finishAssaults'] is True
         assert not (state['pending'] or {}).get('set-up') and len(state['log']) >= 38
         assert state['scenario'] == scenario and state['rng']['seed'] == seed
         assert state['ruleset']['F136'] == (2 if custom else 1)

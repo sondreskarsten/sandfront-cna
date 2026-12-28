@@ -65,7 +65,7 @@ export function guide(v:View):[string,string,string]{
     'weather':['Weather','Check the conditions before planning movement or using supplies.','29.0'],
     'arrival':['Reinforcements','Review arriving units and replacements for this stage.','20.0'],
     'organisation':['Organise forces','Select a stack on the map to reorganise it. Finish when your formations are ready.','19.0'],
-    'reserve-designation':['Designate reserves','Select units to keep in reserve for later movement or pass to continue.','18.0'],
+    'reserve-designation':['Designate reserves','Select combat units or headquarters to hold for later movement. Finish to continue.','18.0'],
     'movement-combat':['Movement and combat','Review your formations before moving or committing to combat.','8.0'],
     'movement':['Move formations','Choose a stack and tick its units. Click a highlighted destination or Shift-click a route and press Enter.','8.0'],
     'breakdown':['Vehicle breakdowns','Check the log for vehicles that broke down during movement.','21.0'],
@@ -73,7 +73,7 @@ export function guide(v:View):[string,string,string]{
     'retreat-before-assault':['Before the assault','Review the stacks that can pull back before combat.','13.2'],
     'force-assignment':['Commit forces','Review the units available for anti-armour fire and close assault.','14.12'],
     'anti-armour':['Anti-armour fire','Review fire against committed armour and check the log for losses.','14.0'],
-    'reserve-release':['Release reserves','Release the units you need, then choose whether to continue movement and combat.','18.2'],
+    'reserve-release':['Continue movement?','Start another movement cycle with eligible units, or end movement and combat for your side.','18.2'],
     'barrage':['Barrage','Assign artillery fire against enemy positions.','12.0'],
     'close-assault':['Close assault',v.assaults_to_resolve?.length
       ? 'Choose a marked hex on the map or a target below to resolve that assault.'

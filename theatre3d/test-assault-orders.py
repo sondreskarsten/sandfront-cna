@@ -144,8 +144,8 @@ def trial(browser, name):
             inspect(test('assault-placement'))
             issue(finish, 1)
             expect(test('assault-placement')).to_have_count(0)
-            expect(finish).to_have_text('Pass')
-            expect(end).to_have_text('End segment')
+            expect(finish).to_have_text('Finish movement and combat')
+            expect(end).to_have_text('Move again')
         unchanged(len(expected) - 1)
         assert not errors, errors
         print('PASS', name, len(expected) - 1, 'individual orders matched native saves')
