@@ -145,7 +145,25 @@ impl GameState {
         let mut forced: Option<(u32, Vec<HexId>, RetreatReason)> = None;
         let (from, shift) = match purpose {
             // The railway is its own graph (8.7x); nothing below applies.
-            Purpose::Rail => return self.rail_reaches(data, pieces),
+            Purpose::Rail => {
+                let mut rides = self.rail_reaches(data, pieces)?;
+                // §32.1x applies where the selected supplies get off. Keep
+                // the whole line open for through trains and explicit stops.
+                // The acting player can count their own real and dummy units.
+                if self.modules.abstract_supply && !rides.is_empty() {
+                    let incoming = self.carried(pieces)?.iter()
+                        .filter(|id| self.pieces[*id].kind.is_supply()).count();
+                    if incoming > 0 {
+                        rides.retain(|r| {
+                            let Some(hex) = data.map.hex(&r.hex) else { return true };
+                            let here = self.pieces_at(&r.hex).iter()
+                                .filter(|p| p.side == side && p.kind.is_supply()).count();
+                            incoming + here <= Self::supply_ceiling(hex.terrain.name())
+                        });
+                    }
+                }
+                return Ok(rides);
+            }
             Purpose::Move => {
                 if let Some(e) = self.pending_refusal() {
                     return Err(e);
