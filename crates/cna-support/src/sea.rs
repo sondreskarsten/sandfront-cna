@@ -1242,6 +1242,10 @@ impl<'a> Run<'a> {
             // capacity, but no new GT1 orders may be added then.
             let first = s.scheduled.get_mut(&1).ok_or("Missing September manifest.")?;
             first.sealed = true;
+            // If GT2 already used its entire lift, the player has made
+            // any §42.53 replies. Otherwise leave it open for top-ups.
+            let next = s.scheduled.get_mut(&2).ok_or("Missing September manifest.")?;
+            next.sealed = next.left() == 0.;
             return Ok(());
         }
         if self.w.phase == "convoys" {
@@ -1291,13 +1295,10 @@ impl<'a> Run<'a> {
 
     fn convoy_planning(&self, s: &Sea, out: &mut Orders) {
         // A second opportunity to add to GT2 is not permission to erase
-        // September bookings. Skip an empty decision if that lift is full.
+        // September bookings. If the final top-up opens a new choice of
+        // lane-size report, keep it available even with zero lift left.
         let top_up = self.w.turn == 1. && s.stamps.contains_key("end-booking-axis");
-        if top_up {
-            if s.scheduled.get(&2).is_none_or(|p| p.left() <= 0.) && s.menu.is_none() {
-                return;
-            }
-        } else {
+        if !top_up {
             self.calendar(s, out);
         }
         let m = s.menu.as_ref();
@@ -2120,7 +2121,7 @@ pub fn validate_sea(s: &Sea) -> Res<()> {
         let closed = s.stamps.contains_key("end-booking-axis");
         check(s.sailing.is_empty() && s.scheduled.len() == 2
             && s.scheduled.get(&1).is_some_and(|p| p.sealed == closed)
-            && s.scheduled.get(&2).is_some_and(|p| !p.sealed)
+            && s.scheduled.get(&2).is_some_and(|p| p.sealed == (closed && p.left() == 0.))
             && s.scheduled.values().all(|p| p.left() >= 0. && p.orders.iter().all(|o| matches!(o.lane, 2 | 3 | 6))),
             "Invalid September bookings.")?;
     }
