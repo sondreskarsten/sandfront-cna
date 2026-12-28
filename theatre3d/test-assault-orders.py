@@ -100,7 +100,13 @@ def trial(browser, name):
         expect(page.locator('.sf3-perspective')).to_be_visible()
         if name == 'axis-multiple':
             resolved_only_by('C3020', 'C3320', 'C3922')
+            expect(test('sf3-answer')).to_have_text('Review targets →')
+            expect(test('assault-transit').locator('summary')).to_be_visible()
+            expect(test('off-map')).to_be_hidden()
             inspect(test('assault-panel'))
+            test('sf3-answer').click()
+            expect(test('assault-panel')).to_be_focused()
+            unchanged(0)
             issue(targets.first, 1)
             resolved_only_by('C3320', 'C3922')
             issue(targets.first, 2)

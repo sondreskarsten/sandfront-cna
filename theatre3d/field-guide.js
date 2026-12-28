@@ -36,7 +36,7 @@ export function refreshGuide(){
     button.type='button'
     button.dataset.testid='sf3-answer'
     button.className='sf-ochre'
-    const label=field.decision?.label||'Review prisoner movement'
+    const label=field.decision?.kind==='assault'?'Review targets':field.decision?.label||'Review prisoner movement'
     const hex=field.pending.length===1?field.pending[0].hex:null
     button.textContent=label+(hex?' · '+hex:'')+' →'
     button.onclick=()=>{

@@ -134,7 +134,9 @@ function convoy(g,v,options,crew){
   }
   if(options[0].order?.['detail-guards']){
     const escaped=trial(g,q=>issue(q,side,'pass')).map(e=>e['prisoners-escaped']).filter(Boolean)
-    assert.equal(escaped.reduce((n,e)=>n+e.rejoined,0),side==='axis'?4:31)
+    // C3922 charges four required points for the seven-point gun on new starts.
+    const axisPrisoners=v.modules.capture_by_damage?2:4
+    assert.equal(escaped.reduce((n,e)=>n+e.rejoined,0),side==='axis'?axisPrisoners:31)
   }
   if(side==='axis'&&v.clock.stage===3){
     assert.equal(v.prisoners?.axis,undefined)

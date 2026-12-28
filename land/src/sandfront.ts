@@ -75,7 +75,11 @@ export function guide(v:View):[string,string,string]{
     'anti-armour':['Anti-armour fire','Review fire against committed armour and check the log for losses.','14.0'],
     'reserve-release':['Release reserves','Release the units you need, then choose whether to continue movement and combat.','18.2'],
     'barrage':['Barrage','Assign artillery fire against enemy positions.','12.0'],
-    'close-assault':['Close assault','Resolve assigned assaults and review the field log for losses.','15.0'],
+    'close-assault':['Close assault',v.assaults_to_resolve?.length
+      ? 'Choose a marked hex on the map or a target below to resolve that assault.'
+      : v.anti_armour_releases?.length
+        ? 'No attacks are pending. You can commit unused fire or finish this phase.'
+        : 'All assaults are resolved. Check the field log before finishing.','15.0'],
     'truck-convoy':['Truck convoys','Move unattached transport and supply counters.','32.3'],
     'cw-fleet':['Mediterranean Fleet','Allocate ships to stations for this stage.','30.0'],
     'patrol':['Patrols','Choose a unit and a target, or finish patrols to continue.','16.0'],

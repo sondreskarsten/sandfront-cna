@@ -67,6 +67,11 @@ jobs:
           else
             failed=1
           fi
+          if ASSAULT_SAVES="$RUNNER_TEMP/assault" node --test tests/assault-order-handover.mjs; then
+            python -X utf8 -u theatre3d/test-assault-orders.py "$RUNNER_TEMP/assault" proof/assault || failed=1
+          else
+            failed=1
+          fi
           if node theatre3d/test-next-formation.mjs "$RUNNER_TEMP/movement.json"; then
             python -X utf8 -u theatre3d/test-next-formation.py "$RUNNER_TEMP/movement.json" proof/navigation || failed=1
           else
