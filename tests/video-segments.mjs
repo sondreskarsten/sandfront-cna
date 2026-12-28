@@ -74,13 +74,17 @@ test('3:01:12, 5:19:41 | a Cairo workshop and a lesson complete before the next 
   const project=kind=>'facility.'+kind+'.'+hex
   const stock=()=>g.state.logistics.cw
   const school=()=>g.state.training.roster?.[pupil]
+  // The five Cairo fields now participate in the initial distribution.
+  // Isolate the workshop return from the stores already in this dump.
+  const initial=structuredClone(stock().dumps[hex])
+  assert.deepEqual(initial,{ammo:7,fuel:8,stores:1,water:0})
   until(g,'training')
   for(const stage of [1,2,3]){
     assert.deepEqual(seen(g),['training','cw',1,stage])
     assert.deepEqual(stock().siteProjects??[],[])
     assert.deepEqual(stock().temporarySites??[],stage===2?[hex]:[])
     assert.equal(view(g).repair_sites?.cw?.[hex],stage===2?'temporary':undefined)
-    if(stage===3)assert.deepEqual(stock().dumps[hex],{ammo:0,fuel:25,stores:120,water:0})
+    if(stage===3)assert.deepEqual(stock().dumps[hex],{...initial,fuel:initial.fuel+25,stores:initial.stores+120})
     assert.deepEqual(school(),stage===1?undefined:{completed:stage-1})
     // The default opens training first. Defer the choice, then defer harbour
     // so that school follows the two sides' engineering orders directly.
