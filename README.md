@@ -8,8 +8,8 @@ Press **Play vs computer** to lead the Axis in **Graziani’s Offensive**. The c
 
 To follow this example, set the seed to **7**. In **Combined operations**, your staff handles the opening air and supply orders before your first field decision. In **Land game**, supply is abstract and the initiative decision comes straight after deployment.
 
-- **Axis** holds initiative in this opening. Choose which side moves first. **Axis is Player A** gives you the first movement opportunity.
-- **Commonwealth** starts at **Organise forces** after the computer chooses the first side. Select a stack to reorganise or choose **Pass**. Check **Objectives** for the scenario goals.
+- **Axis** holds initiative in this opening. Choose **Axis moves first** to lead the advance.
+- **Commonwealth** starts at **Organise forces** after the computer chooses the first side. Select a stack to reorganise or choose **Finish organisation**. Check **Objectives** for the scenario goals.
 
 In both solo modes, your staff assigns default combat losses when possible. In **Combined operations**, it also handles support orders and routine repairs. You choose moves, attacks and retreats. Open **Commanders** to change these settings or adjust the pace. During a computer turn, use **Pause**, then **Step** for one order, **Resume** to continue or **Take command** to play that side yourself.
 
@@ -23,8 +23,8 @@ In both solo modes, your staff assigns default combat losses when possible. In *
 
 ## Practise the ground controls
 
-1. Select **Land game**, **Graziani’s Offensive** and seed **7**. Choose **Play both sides**, then **Axis is Player A**. The top bar shows whose orders are due.
-2. Choose **Pass** once for Axis organisation, then once for Commonwealth organisation. At the Axis fleet decision, choose **Keep the strike**. Choose **Pass** at reserve designation.
+1. Select **Land game**, **Graziani’s Offensive** and seed **7**. Choose **Play both sides**, then **Axis moves first**. The top bar shows whose orders are due.
+2. Choose **Finish organisation** for the Axis and again for the Commonwealth. At the Axis fleet decision, choose **Keep the strike**. Choose **Pass** at reserve designation.
 3. Select **Fort Capuzzo** at C4020. Leave the 11 units selected. Click the highlighted **Sollum** hex at C4021. In 3D you can instead use **Preview move**, choose C4021 and select **Confirm move**.
 4. The column stops before entering Sollum. As the Commonwealth, leave **C3922 exerts a ZOC** checked and choose **Declare**. This declares a zone of control over the approach.
 5. Back as the Axis, choose **Show stopped formation** and order the move to C4021 again. The column enters Sollum. The log records one fuel point spent by the 1st Libyan Artillery Regiment.
