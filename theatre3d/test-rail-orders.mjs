@@ -57,6 +57,9 @@ test('Naval railway exposes both ends and actual freight capacity',t=>{
   const train=rows.find(r=>r.id===ride)
   assert.equal(train.rail.from,'D3603')
   assert.equal(train.rail.to,'D3605')
+  assert.equal(train.rail.cargo,'200th Pioneer Bn')
+  assert.equal(train.rail.count,1)
+  assert.match(railDetail(ammo),/Return capacity is separate/)
   for(const c of [ammo,train,truck]){
     assert.equal(railOrder({...c,hex:'D3606'},()=>true),null)
     assert.equal(railOrder(c,()=>false),null)
@@ -64,7 +67,10 @@ test('Naval railway exposes both ends and actual freight capacity',t=>{
   }
   play(g,{campaign:freight})
   capture(g,'sent')
-  assert.deepEqual(orders(g).map(r=>r.id),['train-'+id+'-D3602'])
+  const back=orders(g)
+  assert.deepEqual(back.filter(r=>r.rail.kind==='Troops').map(r=>r.id),['train-'+id+'-D3602'])
+  assert.ok(back.some(r=>r.id==='rail-D3603-D3602-ammo'))
+  assert.ok(!back.some(r=>r.id==='rail-D3602-D3603-fuel'))
 })
 
 test('Only the controller can open troop orders after a stock purchase',t=>{

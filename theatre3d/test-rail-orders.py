@@ -100,7 +100,8 @@ def exercise(browser, start):
         options.select_option('rail-D3602-D3603-ammo')
         issue('sent')
         plan()
-        expect(options.locator('option[value^="rail-"]')).to_have_count(0)
+        expect(options.locator('option[value="rail-D3603-D3602-ammo"]')).to_have_count(1)
+        expect(options.locator('option[value="rail-D3602-D3603-fuel"]')).to_have_count(0)
         expect(options.locator('option[value^="train-"]')).to_have_count(1)
         snap('return')
     else:
@@ -113,6 +114,8 @@ def exercise(browser, start):
         hit('D3605')
         expect(options).to_have_value(ride)
         expect(confirm).to_have_text('Send troops')
+        expect(draft).to_contain_text('200th Pioneer Bn')
+        expect(page.locator('.rail-delta')).to_have_text(['−1 unit','+1 unit'])
         snap('train')
         check('bought')
         issue('rode')

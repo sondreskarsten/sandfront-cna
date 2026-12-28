@@ -7,8 +7,9 @@ export function railOrder(c,valid){
   const arrow=' → '+to
   if(c.from&&valid(c.from)&&to!==c.from){
     const unit=c.title.split(' · ')[0]
-    if(c.title===unit+' · '+c.from+arrow&&c.id==='train-'+unit+'-'+to)
-      return {from:c.from,to,kind:'Troops',cargo:unit,action:'Send troops'}
+    const riders=c.riders||[unit]
+    if(riders.length&&c.title===unit+' · '+c.from+arrow&&c.id==='train-'+riders.join('+')+'-'+to)
+      return {from:c.from,to,kind:'Troops',cargo:unit,count:riders.length,action:'Send troops'}
   }
   const [route,cargo]=c.title.split(' · ')
   const from=route.slice(0,5)
@@ -25,9 +26,10 @@ export function railOrder(c,valid){
 export function railDetail(row){
   const {kind}=row.rail
   if(kind==='Rolling stock')return row.detail+'. Orders refresh after purchase.'
-  if(kind==='Freight')return row.detail+'. Ends freight and stock purchases this turn. Blocks trains in this direction.'
-  return '0 CP · 0 fuel. '+(kind==='Trucks'?'Trucks count as moved. ':'')+
-    'No other train or freight in this direction this turn.'
+  if(kind==='Freight')return row.detail+'. Only more '+row.rail.cargo.split(' ').at(-1)+' can follow in this direction. Return capacity is separate.'
+  const rest=row.rail.truckStage?'Riders miss this stage’s rest. ':'Riders can rest next stage. '
+  return '0 CP · 0 fuel. '+(kind==='Trucks'?'Trucks count as moved. ':rest)+
+    'Closes this direction for the '+(row.rail.truckStage?'stage.':'turn.')
 }
 
 export function railEnds(container,r,locate){
@@ -76,7 +78,7 @@ export function railLabels(board,selection){
     clear()
     const r=row?.rail
     if(!r)return
-    const load=r.kind==='Freight'?r.cargo:r.kind==='Trucks'?r.cargo.split(' · ')[1].split(' ')[0]+' trucks':'unit'
+    const load=r.kind==='Freight'?r.cargo:r.kind==='Trucks'?r.cargo.split(' · ')[1].split(' ')[0]+' trucks':r.count>1?r.count+' units':'1 unit'
     const amounts=r.from?['−'+load,'+'+load]:[row.detail.split(' · ')[0]]
     labels=amounts.map((amount,i)=>{
       const label=document.createElement('span')

@@ -21,11 +21,12 @@ function references(command){
   return [...new Set(ids.filter(facts))]
 }
 
-function choices({support,move,supply}){
+function choices({support,move,supply,side}){
   if(move)return [...move.targets].sort((a,b)=>a.cp-b.cp||a.path.length-b.path.length||a.hex.localeCompare(b.hex))
     .map(r=>({id:r.hex,sites:[r.hex],section:caution(r)||'No listed warnings',title:place(r.hex)+' · '+cost(r),route:r}))
   return support.commands.map(c=>{
-    const rail=support.phase==='axis-rail'?railOrder(c,facts):null
+    const rail=(support.phase==='axis-rail'||support.phase==='convoy'&&side==='Axis')?railOrder(c,facts):null
+    if(rail&&support.phase==='convoy')rail.truckStage=true
     if(rail)return {...c,rail,sites:rail.from?[rail.from,rail.to]:[rail.to]}
     const trip=supply&&support.phase==='convoy'?delivery(c,facts):null
     return {...c,trip,sites:trip?[trip.from,trip.to]:references(c)}
@@ -235,7 +236,7 @@ export function mapOrders(board,svg,refresh){
     for(const h of row?.sites||(focusSite?[focusSite]:[]))outline(h,selection)
     if(row?.trip||row?.rail?.from)selection.firstElementChild.classList.add('source')
     if(destination)selection.lastElementChild.classList.add('destination')
-    if(railway)labels.show(row)
+    labels.show(row)
     if(sites){
       for(const h of nearby)baseShapes.get(h)?.classList.remove('related')
       nearby.clear()
@@ -313,7 +314,7 @@ export function mapOrders(board,svg,refresh){
       all.hidden=!row
       all.textContent='Change'
     }
-    if(railway){
+    if(railway||row?.rail){
       hint.hidden=!!row
       railEnds(ends,row?.rail,h=>{if(!sending)frame(h)})
     }

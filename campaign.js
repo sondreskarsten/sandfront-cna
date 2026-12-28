@@ -259,7 +259,12 @@ function bind(Native,map){
       for(const from of new Set(this.trains.map(x=>x.from))){
         const runs=this.trains.filter(x=>x.from===from)
         const open=m.call(ctx,'land.railStops',[from,runs.map(x=>x.hex)])
-        opts.push(...runs.filter((x,i)=>open[i]))
+        for(const [i,run] of runs.entries()){
+          if(!open[i])continue
+          if(!run.riders){opts.push(run);continue}
+          const units=run.riders.map(id=>ctx.view.pieces[id]?.name||id).join(' + ')
+          opts.push({...run,title:units+' · '+from+' → '+run.hex})
+        }
       }
     }
     // Work may be stopped at any time (24.16), in a window that opens anyway.

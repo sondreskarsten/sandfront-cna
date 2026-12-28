@@ -8,9 +8,10 @@ inputs. Behavioural agreement requires separate tests for each function.
 ## Start a campaign
 
 Expand **Campaign rules**. Axis trains on captured track run once per turn
-during naval convoys by default. The alternate timing permits freight and
-truck trains during truck convoys and troops during the rail phase. A save
-from before this choice retains the older timing and its original format.
+during naval convoys by default. Riders can rest in the following operations
+stage. The alternate timing runs freight, trucks and troops during each
+truck convoy. Those riders cannot rest that stage. Saves made before this
+choice retain freight and trucks in the convoy and troops in phase J.
 The land-only game has no naval window. Its original record stays unchanged.
 
 | Native choice | R reference | Meaning |
