@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DEFAULT_SCENARIO, type Scenario } from "./engine";
+  import { DEFAULT_SCENARIO, type CampaignReadings, type Scenario } from "./engine";
   import { parseSeed, randomSeed } from "./saves";
   import { manual, period, plans, classic } from "./sandfront";
   import TurnSequence from "./TurnSequence.svelte";
@@ -7,10 +7,11 @@
   let { autosave, error, scenarios, oncontinue, onnew, onload, study }: {
     study:()=>void;
     autosave:string|null;error:string|null;scenarios:Scenario[];oncontinue:()=>void;
-    onnew:(scenario:string,seed:number,auto:boolean,combined:boolean,navalRail:boolean,side?:"axis"|"cw")=>void;onload:(file:File)=>void;
+    onnew:(scenario:string,seed:number,auto:boolean,combined:boolean,navalRail:boolean,side?:"axis"|"cw",readings?:CampaignReadings)=>void;onload:(file:File)=>void;
   }=$props();
   let combined=$state(true)
   let rail=$state("naval")
+  let readings=$state<CampaignReadings>({F136:false})
   let side=$state<"axis"|"cw">("axis")
   let seedText=$state(String(randomSeed()));
   const seed=$derived(parseSeed(seedText));
@@ -62,6 +63,15 @@
               </label>
               <p>{rail==="naval"?"Send trains before operations begin. The entire turn shares this rail window.":"Send freight, trucks and troops during each truck convoy. Troops that ride miss that stage’s rest."}</p>
             </div>
+            <div>
+              <label><small>Rommel’s return · §31.0</small>
+                <select aria-label="Rommel’s return" data-testid="rommel-return" bind:value={readings.F136}>
+                  <option value={false}>Return to his previous hex</option>
+                  <option value={true}>Allow a new destination</option>
+                </select>
+              </label>
+              <p>{readings.F136?"While Rommel is away, you can pick an Axis unit’s current hex. The destination stays there if the unit moves.":"Rommel automatically rejoins the army where he left it."}</p>
+            </div>
             <div class="record">SPI 1979 with September errata · Your save records these choices. <ReadingNotes naval={rail==="naval"} /></div>
           </details>
         {/if}
@@ -72,12 +82,12 @@
               <option value="cw">Commonwealth</option>
             </select>
           </label>
-          <button class="sf-ochre" disabled={seed===null} data-testid="play" onclick={()=>seed!==null&&onnew(scenario,seed,true,combined,rail==="naval",side)}>Play vs computer <span>→</span></button>
+          <button class="sf-ochre" disabled={seed===null} data-testid="play" onclick={()=>seed!==null&&onnew(scenario,seed,true,combined,rail==="naval",side,readings)}>Play vs computer <span>→</span></button>
         </div>
         <p class="staff-copy">{combined ? "Automatic deployment. Staff handles all support orders and routine repairs." : "Both sides deploy automatically."} Take control anytime in Commanders.</p>
         <div class="sf-choices">
-          <button class="sf-secondary" disabled={seed===null} data-testid="deploy" title="Auto-deploy both armies and choose every order" onclick={()=>seed!==null&&onnew(scenario,seed,true,combined,rail==="naval")}>Play both sides</button>
-          <button class="sf-secondary" disabled={seed===null} data-testid="new-game" onclick={()=>seed!==null&&onnew(scenario,seed,false,combined,rail==="naval")}>Deploy manually</button>
+          <button class="sf-secondary" disabled={seed===null} data-testid="deploy" title="Auto-deploy both armies and choose every order" onclick={()=>seed!==null&&onnew(scenario,seed,true,combined,rail==="naval",undefined,readings)}>Play both sides</button>
+          <button class="sf-secondary" disabled={seed===null} data-testid="new-game" onclick={()=>seed!==null&&onnew(scenario,seed,false,combined,rail==="naval",undefined,readings)}>Deploy manually</button>
           <label class="sf-file"><span>Load save</span><input type="file" accept="application/json,.json" aria-label="Load a save" onchange={onfile}/></label>
         </div>
         {#if seed===null}<p role="alert">Use a whole number between 0 and 9,007,199,254,740,991.</p>{/if}

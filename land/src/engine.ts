@@ -5,9 +5,13 @@
 // the UI reads `view()` whole after every accepted order.
 import init, { Game } from "./pkg/cna_web.js";
 import {geography} from "./map";
+export type CampaignReadings = Partial<Record<"F136", boolean>>;
+type CampaignClient = Omit<typeof Game, "combinedWithReadings"> & {
+  combinedWithReadings(slug: string, seed: bigint, naval: boolean, readings: CampaignReadings): Game;
+};
 declare global {
   interface Window {
-    SandCampaign: {bind:(engine:typeof Game,map:typeof geography)=>typeof Game}
+    SandCampaign: {bind:(engine:typeof Game,map:typeof geography)=>CampaignClient}
     sandfrontUnitView?: (view: View, report: () => Situation | null, coastal: () => Coastal | null, journeys?: () => unknown) => void
     sandfrontOrders?: (options: MapOrders | null) => ((hex: HexId) => boolean) | undefined;
     sandfrontEvents?: (result: ApplyResult) => void
@@ -82,8 +86,9 @@ export class LocalEngine implements Engine {
   private constructor(readonly game: LocalGame) {}
 
   /** A new game of `scenario` (a slug from `scenarios()`). */
-  static newGame(scenario: string, seed: number, combined=false, navalRail=true): LocalEngine {
-    return new LocalEngine(combined?client().combinedWithRail(scenario,BigInt(seed),navalRail):Game.newGame(scenario, BigInt(seed)));
+  static newGame(scenario: string, seed: number, combined=false, navalRail=true, readings: CampaignReadings={}): LocalEngine {
+    if (!combined) return new LocalEngine(Game.newGame(scenario, BigInt(seed)));
+    return new LocalEngine(client().combinedWithReadings(scenario, BigInt(seed), navalRail, readings));
   }
 
   /** The scenarios a new game can start. */

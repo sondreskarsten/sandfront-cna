@@ -98,6 +98,15 @@ pub enum R072 {
     NavalConvoy = 2,
 }
 
+/// F136 (§31.0). The Axis may optionally name another unit while Rommel is away.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum F136 {
+    #[default]
+    LeftHex = 1,
+    NamedUnit = 2,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Ruleset {
     pub r001: R001,
@@ -107,6 +116,7 @@ pub struct Ruleset {
     pub r015: R015,
     pub r018: R018,
     pub r072: R072,
+    pub f136: F136,
 }
 
 /// The switches as (ruling id, read, write), so the JSON form and the
@@ -125,9 +135,11 @@ macro_rules! switches {
         })+
 
         impl Ruleset {
-            /// Each switch as (ruling id, option number).
+            /// Preserve old saves by omitting F readings at their original option A.
             pub fn options(&self) -> Vec<(&'static str, u8)> {
-                vec![$(($id, self.$field as u8)),+].into_iter().filter(|&(_, n)| n != 0).collect()
+                vec![$(($id, self.$field as u8)),+].into_iter()
+                    .filter(|&(id, n)| n != 0 && !(id.starts_with('F') && n == 1))
+                    .collect()
             }
 
             /// Sets one switch by ruling id and option number.
@@ -150,6 +162,7 @@ switches! {
     "R-015" => r015: R015 [OwnHexBoth, PhasingOnly, HexAndHexsideBoth],
     "R-018" => r018: R018 [Text, Charts, CpChartsStoresText],
     "R-072" => r072: R072 [TruckConvoy, NavalConvoy],
+    "F136" => f136: F136 [LeftHex, NamedUnit],
 }
 
 impl Serialize for Ruleset {
@@ -242,6 +255,21 @@ mod serde_tests {
                 "{id}: default option {option} is not cna's Decision"
             );
         }
+    }
+
+    #[test]
+    fn f136_is_opt_in_and_round_trips() {
+        let mut rules = Ruleset::default();
+        let original = serde_json::to_string(&rules).unwrap();
+        assert!(!original.contains("F136"));
+        rules.set("F136", 2).unwrap();
+        assert_eq!(rules.f136, F136::NamedUnit);
+        let json = serde_json::to_string(&rules).unwrap();
+        assert!(json.contains(r#""F136":2"#));
+        assert_eq!(serde_json::from_str::<Ruleset>(&json).unwrap(), rules);
+        assert!(rules.set("F136", 3).is_err());
+        rules.set("F136", 1).unwrap();
+        assert_eq!(serde_json::to_string(&rules).unwrap(), original);
     }
 
     #[test]

@@ -55,6 +55,13 @@ function bind(Native,map){
     const raw=Native.combinedGame(scenario,seed)
     return new this(raw,{scenario,pins:[],ready:false})
   }
+  static combinedWithReadings(scenario,seed,naval,readings={}){
+    check(typeof naval==='boolean','Choose the Axis rail timing before deployment.')
+    check(readings && Object.getPrototypeOf(readings)===Object.prototype &&
+      Object.values(readings).every(value=>typeof value==='boolean'),'Choose true or false for each campaign reading.')
+    const raw=Native.combinedWithReadings(scenario,seed,naval,JSON.stringify(readings))
+    return new this(raw,{scenario,pins:[],ready:false})
+  }
   static combinedWithRail(scenario,seed,naval){
     check(typeof naval==='boolean','Choose the Axis rail timing before deployment.')
     const raw=Native.combinedWithRail(scenario,seed,naval)
