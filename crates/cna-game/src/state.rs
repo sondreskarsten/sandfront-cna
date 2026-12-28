@@ -799,7 +799,11 @@ impl GameState {
             sheet_notes: Default::default(),
             scenario: data.slug().to_owned(),
             rules_commit: data.rules_commit.clone(),
-            ruleset: Ruleset::default(),
+            // The land-only game has no naval window. Keep its original wire format.
+            ruleset: Ruleset {
+                r072: cna_rules::ruleset::R072::LegacyTruckConvoy,
+                ..Ruleset::default()
+            },
             modules,
             clock: Clock::opening(data.scenario.start),
             motorisation,

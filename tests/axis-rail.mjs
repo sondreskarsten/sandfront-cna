@@ -115,7 +115,8 @@ test('R-072 missing from a pre-switch save retains truck convoy timing',t=>{
   delete s.ruleset['R-072']
   const g=load(t,s)
   const migrated=JSON.parse(g.save())
-  assert.equal(migrated.ruleset['R-072'],1)
+  // A migrated save must remain byte-compatible with the historical format.
+  assert.deepEqual(migrated.ruleset,s.ruleset)
   assert.deepEqual(migrated.sandfront.actions,s.sandfront.actions)
   assert.deepEqual(migrated.log,s.log)
   const copy=load(t,g.save())
