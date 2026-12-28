@@ -8,6 +8,12 @@
   }=$props()
   let expanded=$state(false)
   let filter=$state(''),section=$state(''),limit=$state(10)
+  // Only the active commander's campaign production report offers VP.
+  const credit=$derived(phase.phase==='production' && phase.lines[0]?.includes('unused production points'))
+  function orderDetail(item:TheatreOrder){
+    if(!credit || !item.id.startsWith('buy-'))return item.detail
+    return item.detail?.replace(/(\d+) VP · (\d+) left/, '−$1 VP · $2 available')
+  }
   const marker=$derived(field?.markers.find(m=>m.hex===hex))
   const matches=$derived(phase.commands.filter(o=>!hex||o.hex===hex||o.title.includes(hex)||o.detail?.includes(hex)))
   const sections=$derived(Array.from(new Set(phase.commands.map(x=>x.section).filter(Boolean))))
@@ -31,8 +37,15 @@
   <div class="sf-status">
     <div class="sf-status-title"><small>{phase.key==='air'?'Air command':phase.key==='convoys'?'Naval command':phase.key==='production'?'Replacements':phase.key==='training'?'Training command':phase.key==='works'?'Engineer command':'Quartermaster'}</small>
       <span>{phase.commands.length} {phase.commands.length===1?'option':'options'}</span></div>
-    {#each phase.lines.slice(0,expanded?undefined:4) as line}
-      <p>{reportLine(line)}</p>
+    {#each phase.lines.slice(0,expanded?undefined:4) as line,i}
+      {#if credit && i===0}
+        <details class="credit" data-testid="production-credit">
+          <summary>{line} · §64.74</summary>
+          <p>At a points finish, each replacement point you order costs 1 VP from this total, even before delivery. Axis infantry counts. Commonwealth infantry, trucks and aircraft are exempt.</p>
+        </details>
+      {:else}
+        <p>{reportLine(line)}</p>
+      {/if}
     {/each}
     {#if phase.lines.length>4}
       <button class="sf-deselect" aria-expanded={expanded} onclick={()=>expanded=!expanded}>
@@ -68,7 +81,7 @@
     <div class="sf-command-row">
       <button class="sf-issue" data-campaign={item.id} onclick={()=>pick(item.id)}>
         <strong>{item.title}</strong>
-        {#if item.detail}<span>{item.detail}</span>{/if}
+        {#if item.detail}<span>{orderDetail(item)}</span>{/if}
         {#if risk}
           <span class="dry-warning" data-testid="dry-rebuild">
             <svg aria-hidden="true" viewBox="0 0 20 22" width="18" height="20" fill="none" stroke="currentColor" stroke-width="2">
@@ -96,6 +109,8 @@
 </section>
 
 <style>
+  .credit summary { cursor:pointer; font-weight:600; }
+  .credit summary:hover, .credit summary:focus-visible { text-decoration:underline; }
   .sf-issue .dry-warning {
     display:flex; align-items:center; gap:6px; margin-top:5px; padding:4px 6px;
     background:#ffe7bd; color:#632e11; font-weight:600; font-size:15px; line-height:1.25;
