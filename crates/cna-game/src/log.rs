@@ -107,6 +107,12 @@ impl GameState {
             );
         }
         let ids = Ids { state: self, data };
+        if let Some(hex) = &self.rommel_return_hex {
+            ids.hex("Rommel's return", hex)?;
+            if !self.may_name_rommel_return() {
+                bail!("Rommel has a destination without a recall under F136 B");
+            }
+        }
         for (key, p) in &self.pieces {
             if *key != p.id {
                 bail!("the piece filed under {key} says it is {}", p.id);
