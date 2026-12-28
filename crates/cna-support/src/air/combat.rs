@@ -1197,7 +1197,20 @@ impl<'a> Run<'a> {
     fn strike(&mut self, air: &mut Air, flights: &[Sortie], side: Side, h: &str, night: bool, works: &mut HashSet<String>) -> Res<()> {
         let enemy = side.other();
         let mut units = self.troops(enemy, h);
-        let own: Vec<&Sortie> = flights.iter().filter(|f| f.side == side).collect();
+        let mut own: Vec<&Sortie> = flights.iter().filter(|f| f.side == side).collect();
+        // §§39.2, 41.12. Bind both legs to the strafers' first infantry
+        // target before other missions reorder the stack. A recalled or
+        // lost flight cannot redirect ordinary bombing. With no eligible
+        // infantry, its combined attack cannot switch to a different class.
+        let dual = |f: &Sortie| f.strafe.as_deref() == Some("strafe-infantry");
+        let mut primary = None;
+        if own.iter().any(|f| dual(f) && f.survivors > 0.) {
+            primary = units.iter().copied().filter(|p| target_class(p) == "infantry")
+                .min_by(|a, b| b.toe.total_cmp(&a.toe)).map(|p| p.id.as_str());
+            if primary.is_none() {
+                own.retain(|f| !dual(f));
+            }
+        }
         let targets = crate::data::unique(own.iter().filter(|f| f.survivors != 0. && !f.patrol()).map(|f| f.mission.clone()));
         let fort = self.level(h);
         let d = charts();
@@ -1274,7 +1287,7 @@ impl<'a> Run<'a> {
             if kind == "infantry" {
                 // §40.8, §25.16. A fortification lowered to level 0 still shelters them, open ground does not.
                 let shelter = if fort >= 2. { 2. } else if fort == 1. || self.v.fortifications.contains_key(h) { 1. } else { 0. };
-                self.strafe_infantry(&group, &units, enemy, shelter, &task)?;
+                self.strafe_infantry(&group, &units, primary, enemy, shelter, &task)?;
                 continue;
             }
             let mut hits;
@@ -1306,7 +1319,7 @@ impl<'a> Run<'a> {
                     // §12.22. A headquarters without strength points is no target.
                     units.retain(|p| p.toe > 0.);
                     let order: Vec<&str> = aim.into_iter().flat_map(|x| x.split(',')).collect();
-                    units.sort_by_key(|p| (order.iter().position(|x| *x == target_class(p)).unwrap_or(order.len()), p.equivalent == "company"));
+                    units.sort_by_key(|p| (primary.is_some_and(|id| id != p.id.as_str()), order.iter().position(|x| *x == target_class(p)).unwrap_or(order.len()), p.equivalent == "company"));
                 }
             }
             match kind {
@@ -1408,16 +1421,19 @@ impl<'a> Run<'a> {
 
     /// §40.61. Each roll is for one battalion: all flights take one target,
     /// or each its own.
-    fn strafe_infantry(&mut self, group: &[&Sortie], units: &[&Piece], enemy: Side, shelter: f64, task: &str) -> Res<()> {
+    fn strafe_infantry(&mut self, group: &[&Sortie], units: &[&Piece], primary: Option<&str>, enemy: Side, shelter: f64, task: &str) -> Res<()> {
         let mut foot: Vec<&Piece> = units.iter().copied().filter(|p| target_class(p) == "infantry" && p.toe > 0.).collect();
         foot.sort_by(|a, b| b.toe.total_cmp(&a.toe));
+        if let Some(id) = primary {
+            foot.sort_by_key(|p| p.id.as_str() != id);
+        }
         if foot.is_empty() {
             return Ok(());
         }
         let spread = group.iter().any(|f| f.aim.as_deref() == Some("spread"));
         let mut power = vec![0.; foot.len()];
         for (i, f) in group.iter().enumerate() {
-            power[if spread { i % foot.len() } else { 0 }] += f.survivors * f.fit.tacair;
+            power[if spread && f.strafe.is_none() { i % foot.len() } else { 0 }] += f.survivors * f.fit.tacair;
         }
         let d = charts();
         let mut losses = 0.;

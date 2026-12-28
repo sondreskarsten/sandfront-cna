@@ -444,11 +444,21 @@ impl<'a> Run<'a> {
                 // §12.23, §41.31. The class of target is named, not the unit.
                 "pin" => {
                     let classes = [("infantry", "Infantry first"), ("armor", "Armor first"), ("gun", "Guns first")];
-                    aims.extend(classes.map(|(k, t)| (k.to_owned(), t.to_owned())));
+                    // A combined flight has already chosen infantry.
+                    // Ordinary bombers retain their priority for spare hits.
+                    let combined = a.orders.iter().any(|x| x.h == o.h && x.mission == "pin" && x.strafe.is_some());
+                    let ordinary = a.orders.iter().any(|x| x.h == o.h && x.mission == "pin" && x.strafe.is_none());
+                    aims.extend(classes.into_iter().filter(|(k, _)| ordinary || *k == "infantry")
+                        .map(|(k, t)| (k.to_owned(), t.to_owned())));
                     let first = o.aim.get().and_then(|x| x.split(',').next());
-                    if let Some(&(first, text)) = classes.iter().find(|c| Some(c.0) == first) {
+                    if let Some(&(first, text)) = classes.iter().find(|c| Some(c.0) == first && ordinary) {
                         aims.extend([("infantry", "infantry"), ("armor", "armor"), ("gun", "guns")].into_iter().filter(|c| c.0 != first)
                             .map(|(k, t)| (format!("{first},{k}"), format!("{text}, then {t}"))));
+                    }
+                    if combined && ordinary {
+                        for (_, label) in &mut aims {
+                            label.push_str(" after combined infantry target");
+                        }
                     }
                 }
                 "strafe-infantry" => aims.extend([("one", "All at one battalion"), ("spread", "Each flight at its own battalion")]
