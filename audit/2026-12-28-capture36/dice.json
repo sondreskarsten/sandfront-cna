@@ -1,0 +1,8 @@
+[
+  {"draws":334, "attack":62, "defence":31, "die":1, "pct":10},
+  {"draws":1,   "attack":61, "defence":32, "die":2, "pct":25},
+  {"draws":34,  "attack":53, "defence":31, "die":3, "pct":33},
+  {"draws":56,  "attack":53, "defence":32, "die":4, "pct":50},
+  {"draws":19,  "attack":44, "defence":32, "die":5, "pct":50},
+  {"draws":235, "attack":64, "defence":41, "die":6, "pct":75}
+]
