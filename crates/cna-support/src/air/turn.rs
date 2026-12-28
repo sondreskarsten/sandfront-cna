@@ -4,11 +4,51 @@ use crate::record::{Dict, num};
 use indexmap::IndexMap;
 
 impl<'a> Run<'a> {
+    /// §35.14, F162 A. The counter needs upkeep where it stands even
+    /// when the squadron has no planes or flew a strategic mission.
+    /// Two types can share one counter. Check the whole cost before
+    /// consuming anything, and keep failure local to this OpStage.
+    fn supply_ground_crews(&mut self, a: &mut Wing) -> Res<()> {
+        let (now, turn) = (self.clock(), self.w.turn);
+        let stores = if self.w.stage == 1. { 1. } else { 0. };
+        let cost = [(Kind::Fuel, 1.), (Kind::Water, 1.), (Kind::Stores, stores)];
+        let mut paid = IndexMap::new();
+        for q in &mut a.squadrons {
+            let Some(p) = self.crew(q).filter(|p| p.side == self.side && p.kind == "ground-support") else { continue };
+            let Some(h) = p.hex().filter(|h| battlefield(h)) else { continue };
+            let id = &p.id;
+            let supplied = if let Some(&ok) = paid.get(id) {
+                ok
+            } else {
+                let ids = std::slice::from_ref(id);
+                let ok = q.service.get() == Some(&now) || self.has_logistics()
+                    && cost.iter().all(|&(kind, n)| self.available(h, kind, ids) >= n);
+                if ok && q.service.get() != Some(&now) {
+                    for (kind, n) in cost {
+                        self.consume(h, kind, n, ids)?;
+                    }
+                }
+                paid.insert(id.clone(), ok);
+                ok
+            };
+            if supplied {
+                q.service.set(now);
+                if stores > 0. {
+                    q.served.set(turn);
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// §38. Service, refit, fuel and bombs at each field.
     pub fn refit(&mut self, air: &mut Air, side: Side, strategic: bool) -> Res<()> {
         let (now, turn) = (self.clock(), self.w.turn);
         if now == air.start {
             return Ok(());
+        }
+        if air.counted() && !strategic {
+            self.on(side, |r| r.supply_ground_crews(air.wing_mut(side)))?;
         }
         let single = air.single.yes();
         let (mut restored, mut pending) = (0., 0.);
@@ -54,7 +94,11 @@ impl<'a> Run<'a> {
             }
             let (waiting, dry) = (q.qty - q.ready, q.qty - q.fuelled);
             let q = &a.squadrons[crew];
-            if q.service.get() != Some(&now) {
+            // Under F162 A the separate strategic maintenance has no
+            // upkeep step. An unpaid tactical crew cannot repair planes,
+            // but fuel and ammunition are still purchased separately.
+            let can_repair = !air.counted() || strategic || !battlefield(&h) || q.service.get() == Some(&now);
+            if !air.counted() && q.service.get() != Some(&now) {
                 let stores = if q.served.get() == Some(&turn) { 0. } else { 1. };
                 if !self.bill(side, &h, &[(Kind::Stores, stores), (Kind::Fuel, 1.), (Kind::Water, 1.)])? {
                     let q = &air.wing(side).squadrons[i];
@@ -67,7 +111,7 @@ impl<'a> Run<'a> {
             }
             let before = self.aircraft_ready(air, &air.wing(side).squadrons[i]);
             let q = &mut air.wing_mut(side).squadrons[i];
-            let (mended, filled) = (waiting.min(mends), dry.min(fills));
+            let (mended, filled) = (if can_repair { waiting.min(mends) } else { 0. }, dry.min(fills));
             match done.iter_mut().find(|d| d.0 == crew) {
                 Some(d) => d.1 = [d.1[0] + mended, d.1[1] + filled],
                 None => done.push((crew, [mended, filled])),
