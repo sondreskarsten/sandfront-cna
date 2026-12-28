@@ -30,6 +30,13 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
     if let Some(h) = a.flak_menu.get() {
         ensure(h.is_empty() || map().raw(h).is_some(), "Invalid gun position")?;
     }
+    if a.mission_menu.is_some() {
+        ensure(a.mission_menu.yes() && !a.flak_menu.text().is_empty(), "Invalid gun mission menu")?;
+    }
+    if let Some(plans) = a.flak_missions.get() {
+        ensure(!plans.is_empty() && plans.iter().all(|(h, plan)| map().raw(h).is_some() && plan.valid()),
+            "Invalid flak mission order")?;
+    }
     if let Some(splits) = a.fighter_reserve.get() {
         ensure(splits.iter().all(|(h, &n)| map().raw(h).is_some() && quantity(n) && n.fract() == 0.),
             "Invalid anti-aircraft allocation")?;
