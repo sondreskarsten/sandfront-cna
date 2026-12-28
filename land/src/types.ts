@@ -8,6 +8,8 @@ export type HexId = string;
 export type StartingTrucks = { light: number; medium: number; heavy: number };
 export type TransportOrder = { "transfer-supply-transport": { piece: PieceId; convoy: number; points: number } };
 export type PieceId = string;
+export type TruckRelease = { piece: PieceId; convoy: number; trucks: StartingTrucks };
+export type ReleaseTrucksOrder = { "release-attached-trucks": TruckRelease };
 export type Nation = "it" | "cw" | "de";
 
 export type Phase =
@@ -211,6 +213,7 @@ export type Order =
   | { "create-starting-supply": { pool: number; hex: HexId } }
   | { "place-starting-trucks": { pool: number; hex: HexId; trucks: StartingTrucks } }
   | TransportOrder
+  | ReleaseTrucksOrder
   | { "load-starting-points": { piece: PieceId; ammo: number; fuel: number } }
   | { "upgrade-at-start": { piece: PieceId } }
   | { "declare-initiative": { player_a: Side } }
@@ -690,6 +693,9 @@ export interface LaneDistances {
 /** A port of the side to act below its printed efficiency (55.1). */
 export interface Harbour {name:string;hex:string;level:number;max:number;mined:boolean;blocked:boolean}
 export interface View {
+  modules?: { attached_trucks?: boolean };
+  attached_trucks?: Partial<Record<Side, Record<PieceId, StartingTrucks>>>;
+  truck_release_options?: (TruckRelease & { hex: HexId })[];
   combined?:boolean;
   support?:TheatrePhase;
   lanes?:LaneRow[];

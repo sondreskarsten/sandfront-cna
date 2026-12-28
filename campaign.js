@@ -51,6 +51,7 @@ function bind(Native,map){
  return class CampaignGame {
   constructor(raw,state){this.raw=raw;this.restore(state);this.refreshCommand();this._view=null;this.report=[];this.effects=[]}
   static newGame(...args){return Native.newGame(...args)}
+  static landWithAttachedTrucks(scenario,seed){return Native.landWithAttachedTrucks(scenario,seed)}
   static combinedGame(scenario,seed){
     const raw=Native.combinedGame(scenario,seed)
     return new this(raw,{scenario,pins:[],ready:false})

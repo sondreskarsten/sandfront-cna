@@ -279,9 +279,9 @@
     privacy=config.privacy
     pace=config.pace
   }
-  async function begin(scenario:string,seed:number,auto:boolean,combined:boolean,navalRail:boolean,side?:Side,readings?:CampaignReadings){
+  async function begin(scenario:string,seed:number,auto:boolean,combined:boolean,navalRail:boolean,side?:Side,readings?:CampaignReadings,attachedTrucks=false){
     try{
-      const e=LocalEngine.newGame(scenario,seed,combined,navalRail,readings)
+      const e=LocalEngine.newGame(scenario,seed,combined,navalRail,readings,!auto && attachedTrucks)
       configure(localCommand(side,combined))
       await start(e)
       if(auto)await deploy()

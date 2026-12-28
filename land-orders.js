@@ -371,6 +371,24 @@
       for(const {pool,area,remaining,cost,example,ammo,fuel} of pools)if(example&&remaining>=cost)
         add('supply-'+pool+'-'+example,'Form supply unit at '+example+' from '+area+' · '+ammo+' ammo + '+fuel+' fuel · '+cost+' of '+remaining+' medium points',
           {'create-starting-supply':{pool,hex:example}},-3);
+      // Manual Land HQ stock needs a paid receiving convoy. Offer the
+      // cheapest class at each site. No automatic deployment spends it.
+      if(!v.combined && v.modules?.attached_trucks){
+        const staged=new Set((v.supply_convoys?.[side]||[]).map(c=>c.hex));
+        for(const [piece,t] of Object.entries(v.attached_trucks?.[side]||{})){
+          const hq=v.pieces[piece],hex=at(hq);
+          if(!hex||hq.side!==side||hq.kind!=='hq'||staged.has(hex)||!t.medium&&!t.heavy)continue;
+          for(const {pool,remaining} of v.starting_truck_options||[]){
+            const kind=['light','medium','heavy'].find(k=>remaining[k]>0);
+            if(!kind)continue;
+            const order={'place-starting-trucks':{pool,hex,trucks:{light:0,medium:0,heavy:0,[kind]:1}}};
+            if(!valid(order))continue;
+            add('receive-'+piece,'Stage 1 '+kind+' truck at '+hex+' to receive trucks from '+label(hq),order,-4);
+            staged.add(hex);
+            break;
+          }
+        }
+      }
       // Optional only. Keep medium points available for §59.66 where possible.
       for(const {pool,example,remaining} of v.starting_truck_options||[]){
         if(!example || remaining.medium+remaining.heavy<=0) continue;
@@ -1012,6 +1030,21 @@
           check('parent-'+i,desc,next,ready?2:-1);
         }
         if(v.chariot_raid_plannable) add('chariot','Plan Alexandria raid','plan-chariot-raid',1);
+        // Pull just enough to cover one full supply, from an actual
+        // eligible HQ to an already-paid local convoy (§8.97).
+        if(!v.combined && v.modules?.attached_trucks){
+          for(const {piece,convoy,hex,trucks} of v.truck_release_options||[]){
+            const hq=v.pieces[piece],target=v.supply_convoys?.[side]?.[convoy-1];
+            if(hq?.side!==side||hq.kind!=='hq'||at(hq)!==hex||target?.hex!==hex||target.eliminated)continue;
+            const need=30-target.trucks.medium-target.trucks.heavy;
+            if(need<=0)continue;
+            const medium=Math.min(need,trucks.medium),heavy=Math.min(need-medium,trucks.heavy);
+            if(!medium&&!heavy)continue;
+            check('release-trucks-'+convoy+'-'+piece,'Release '+medium+' medium + '+heavy+' heavy from '+
+              label(hq)+' to convoy '+convoy+' at '+hex,
+              {'release-attached-trucks':{piece,convoy,trucks:{light:0,medium,heavy}}},-3);
+          }
+        }
         if(v.supply_convoys?.[side] && !v.combined){
           for(const p of own.filter(p=>at(p) && p.motorised && ['supply-unit','dummy-supply-unit'].includes(p.kind))){
             const gap=(p.kind==='supply-unit'?30:6)-p.motorised;

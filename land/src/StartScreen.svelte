@@ -4,12 +4,14 @@
   import { manual, period, plans, classic } from "./sandfront";
   import TurnSequence from "./TurnSequence.svelte";
   import ReadingNotes from "./ReadingNotes.svelte";
+  import { offersAttachedTrucks } from "./attached-trucks";
   let { autosave, error, scenarios, oncontinue, onnew, onload, study }: {
     study:()=>void;
     autosave:string|null;error:string|null;scenarios:Scenario[];oncontinue:()=>void;
-    onnew:(scenario:string,seed:number,auto:boolean,combined:boolean,navalRail:boolean,side?:"axis"|"cw",readings?:CampaignReadings)=>void;onload:(file:File)=>void;
+    onnew:(scenario:string,seed:number,auto:boolean,combined:boolean,navalRail:boolean,side?:"axis"|"cw",readings?:CampaignReadings,attachedTrucks?:boolean)=>void;onload:(file:File)=>void;
   }=$props();
   let combined=$state(true)
+  let attachedTrucks=$state(false)
   let rail=$state("naval")
   let readings=$state<CampaignReadings>({F118:false,F122:false,F136:false})
   const changes=$derived(Number(rail!=="naval")+Object.values(readings).filter(Boolean).length)
@@ -17,6 +19,7 @@
   let seedText=$state(String(randomSeed()));
   const seed=$derived(parseSeed(seedText));
   let scenario=$state(DEFAULT_SCENARIO);
+  const hqOption=$derived(offersAttachedTrucks(scenario,combined))
   const info=$derived(plans[scenario]);
   const options=$derived(Object.keys(plans).filter(id=>scenarios.some(x=>x.slug===id)));
   function onfile(e:Event){
@@ -117,10 +120,18 @@
               {#if changes}<button class="sf-link" onclick={()=>{rail="naval";readings={F118:false,F122:false,F136:false}}}>Restore defaults</button>{/if}
             </div>
           </details>
+        {:else if hqOption}
+          <div class="manual-transport">
+            <label><input type="checkbox" data-testid="attached-trucks" bind:checked={attachedTrucks} />
+              Keep trucks with HQs · manual deployment only</label>
+            {#if attachedTrucks}
+              <p>Optional Land setup · §59.63. Stage a convoy at an HQ to receive its trucks during organisation. Automatic deployment keeps the usual pools.</p>
+            {/if}
+          </div>
         {/if}
         <div class="sf-choices">
           <button class="sf-secondary" disabled={seed===null} data-testid="deploy" title="Auto-deploy both armies and choose every order" onclick={()=>seed!==null&&onnew(scenario,seed,true,combined,rail==="naval",undefined,readings)}>Play both sides</button>
-          <button class="sf-secondary" disabled={seed===null} data-testid="new-game" title="Place and command both armies yourself" onclick={()=>seed!==null&&onnew(scenario,seed,false,combined,rail==="naval",undefined,readings)}>Deploy manually</button>
+          <button class="sf-secondary" disabled={seed===null} data-testid="new-game" title="Place and command both armies yourself" onclick={()=>seed!==null&&onnew(scenario,seed,false,combined,rail==="naval",undefined,readings,hqOption && attachedTrucks)}>Deploy manually</button>
           <label class="sf-file"><span>Load save</span><input type="file" accept="application/json,.json" aria-label="Load a save" onchange={onfile}/></label>
         </div>
         {#if seed===null}<p role="alert" id="seed-error">Enter a seed as a whole number between 0 and 9,007,199,254,740,991.</p>{/if}
@@ -136,6 +147,9 @@
 </div>
 
 <style>
+  .manual-transport label {display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
+  .manual-transport input[type="checkbox"] {flex:none;width:17px;height:17px;margin:0;accent-color:#b89145}
+  .manual-transport p {font-size:13px;margin:4px 0 6px 25px}
   .match {
     display: flex;
     flex-wrap: wrap;
