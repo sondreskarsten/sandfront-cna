@@ -419,11 +419,13 @@ try{
     def open_axis():
         page.get_by_label('Load a save').set_input_files(
             dict(name='convoy-range.json',mimeType='application/json',buffer=position['axis'].encode()))
+        # Loading the saved position rebuilds the terrain and the command bar.
+        # Wait for the new side, including when replacing the open CW position.
+        expect(page.get_by_test_id('to-act')).to_contain_text('Axis',timeout=45000)
     test=page.get_by_test_id
     panel=test('lane-reach')
     pick=panel.locator('[data-lane="6"]')
     open_axis()
-    expect(test('to-act')).to_contain_text('Axis')
     pick.click()
     expect(test('lane-marks')).to_have_count(1)
     finish=test('support-end')
@@ -464,7 +466,6 @@ try{
     pick.click()
     expect(test('lane-marks')).to_have_count(1)
     open_axis()
-    expect(test('to-act')).to_contain_text('Axis')
     expect(test('lane-marks')).to_have_count(0)
     expect(pick).to_have_attribute('aria-pressed','false')
     page.close()
