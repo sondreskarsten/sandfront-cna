@@ -198,6 +198,11 @@ pub fn events_for(
             if !reveals && super::state::names_any(&v, &raiders) {
                 return None;
             }
+            if viewer != Some(Side::Axis)
+                && matches!(event, Event::TowedTripoli { .. } | Event::RepairedTripoli { .. })
+            {
+                return None;
+            }
             if open {
                 return Some(v);
             }

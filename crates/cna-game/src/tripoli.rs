@@ -270,3 +270,83 @@ impl GameState {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        breakdown::Wreck,
+        clock::Half,
+        view::{Aliases, events_for, view_for},
+    };
+    use cna_support::ledger::{Ledger, Stock};
+
+    #[test]
+    fn six_tows_private_stage_locks_and_direct_payment() {
+        let data = Data::load("grazianis-offensive").unwrap();
+        let mut game = GameState::combined_game(&data, 7).unwrap();
+        crate::state::test_support::auto_place(&data, &mut game);
+        game.command_mut().unwrap().queue.clear();
+        game.clock.phase = Phase::Repair;
+        game.clock.half = Some(Half::A);
+        game.player_a = Some(Side::Axis);
+        let aliases = Aliases::new([1; 32]);
+        let gate = GameState::western_exit();
+        game.broken_down.insert(gate.clone(), vec![Wreck {
+            weapon: "M13/40".into(), side: Side::Axis, points: 4, nation: Some(Nation::It),
+            this_stage: 0, towed: 0, unit: None,
+        }]);
+        let tow = |stage| Order::TowTripoli { stage, weapon: "M13/40".into(), points: 4 };
+        let repair = || Order::RepairTripoli { weapon: "M13/40".into() };
+        for stage in 0..ARRIVAL {
+            assert!(game.tripoli_to_try(&data));
+            let events = game.apply(&data, Side::Axis, tow(stage)).unwrap();
+            assert!(!game.broken_down.contains_key(&gate));
+            assert!(!game.tripoli_to_try(&data));
+            game.check_tripoli(&data).unwrap();
+            assert_eq!(game.tripoli.lots[0].stage, stage + 1);
+            for viewer in [Some(Side::Axis), Some(Side::Cw), None] {
+                let own = viewer == Some(Side::Axis);
+                let view = view_for(&game, &data, &aliases, viewer, false).unwrap();
+                assert_eq!(view.get("tripoli").is_some(), own);
+                for open in [false, true] {
+                    let out = events_for(&game, &aliases, &events, viewer, open);
+                    assert_eq!(out.iter().any(|e| e.get("towed-tripoli").is_some()), own);
+                }
+            }
+            let before = game.clone();
+            assert!(game.apply(&data, Side::Axis, tow(stage + 1)).is_err());
+            assert!(game.apply(&data, Side::Axis, repair()).is_err());
+            assert_eq!(game, before);
+            game.clock.game_turn += u8::from(game.clock.stage == 3);
+            game.clock.stage = game.clock.stage % 3 + 1;
+            game.start_stage();
+        }
+        let mut ledger = Ledger::default();
+        for (fuel, stores) in [(3., 4.), (4., 3.), (4., 4.)] {
+            ledger.axis.dumps.insert("Tripoli".into(), Stock { fuel, stores, ..Stock::default() });
+            game.command_mut().unwrap().support.ledger = Some(std::sync::Arc::new(ledger.clone()));
+            let before = game.clone();
+            let result = game.apply(&data, Side::Axis, repair());
+            if fuel < 4. || stores < 4. {
+                assert_eq!(result.unwrap_err().case, "22.13");
+                assert_eq!(game, before);
+                continue;
+            }
+            let events = result.unwrap();
+            let Event::RepairedTripoli { attempted, repaired, die, .. } = events[0] else {
+                panic!("missing Tripoli roll")
+            };
+            let pct = data.vehicle_repair.row(die).unwrap().major_facility_percent.unwrap();
+            assert_eq!(attempted, 4);
+            assert_eq!(repaired, (4 * pct).div_ceil(100));
+            let after = &game.command().unwrap().support.ledger.as_ref().unwrap().axis.dumps["Tripoli"];
+            assert_eq!((after.fuel, after.stores), (0., 0.));
+            assert_eq!(game.tripoli.repaired.get("M13/40").copied().unwrap_or(0), repaired);
+            assert_eq!(game.tripoli.lots.iter().map(|l| l.points).sum::<u32>(), 4 - repaired);
+            game.check_tripoli(&data).unwrap();
+            assert!(game.tripoli_offers(&data).1.is_empty());
+            assert!(game.apply(&data, Side::Axis, repair()).is_err());
+        }
+    }
+}
