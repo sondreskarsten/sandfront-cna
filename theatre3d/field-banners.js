@@ -310,6 +310,24 @@ export function fieldBanners(c,units,project,{figures,perspective,width,height,l
     const lift=Math.max(22,topRadius+15)
     if(!place(flag,x,y-lift))place(flag,x,y+lift)
   }
+  // A rail cut and supply mark can block both sides of a stack. Connect
+  // its whole report to the figure without displacing another unit's
+  // normal banner. Only an explicitly selected stack gets first refusal.
+  const deferred=[]
+  function diagonal({x,y,r},badge,reach,nudge){
+    const cy=y+r*.5
+    for(const sign of [-1,1]){
+      const cx=x+sign*(reach+nudge),end=cx-sign*badge.w/2
+      const l=Math.min(x,end),right=Math.max(x,end)
+      if(occupied.some(box=>right>box.l&&l<box.r&&cy>box.t&&y<box.b))continue
+      if(!place(badge,cx,cy))continue
+      occupied.push({l,t:y,r:right,b:cy})
+      c.save();c.beginPath();c.moveTo(end,cy);c.lineTo(x,y)
+      c.lineWidth=2.5;c.strokeStyle=edge;c.stroke()
+      c.lineWidth=1;c.strokeStyle=bright;c.stroke();c.restore()
+      return
+    }
+  }
   for(const u of [...units].sort((a,b)=>Number(b.selected)-Number(a.selected))){
     const p=project(u.hex)
     if(!p)continue
@@ -341,24 +359,14 @@ export function fieldBanners(c,units,project,{figures,perspective,width,height,l
       if(!u.outfitted&&[.32,.24,.18].some(offset=>place(badge,x,y+r*offset)))break
       if(place(badge,x,y-r*.77-badge.h/2))break
       if(place(badge,x-reach,y)||place(badge,x+reach,y))break
-      // Works and a supply mark can block both sides of a stack. Keep
-      // its count, state and warning together and connect them to the
-      // miniature. Never let the leader cross another report or marker.
       if(works.has(u.hex)&&u.count>1&&!panorama){
-        const cy=y+r*.5
-        for(const sign of [-1,1]){
-          const cx=x+sign*(reach+nudge),end=cx-sign*badge.w/2
-          const l=Math.min(x,end),right=Math.max(x,end)
-          if(occupied.some(box=>right>box.l&&l<box.r&&cy>box.t&&y<box.b))continue
-          if(!place(badge,cx,cy))continue
-          c.save();c.beginPath();c.moveTo(end,cy);c.lineTo(x,y)
-          c.lineWidth=2.5;c.strokeStyle=edge;c.stroke()
-          c.lineWidth=1;c.strokeStyle=bright;c.stroke();c.restore()
-          break
-        }
+        if(u.selected)diagonal(p,badge,reach,nudge)
+        else deferred.push(()=>diagonal(p,badge,reach,nudge))
+        break
       }
     }
   }
+  for(const draw of deferred)draw()
   // Offset place names can otherwise land over the neighboring town
   // (Fort Capuzzo and Sollum) or inside a white destination outline.
   // Reserve only the visible town cores, after laying out unit badges.
