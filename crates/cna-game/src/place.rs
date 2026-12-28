@@ -30,9 +30,16 @@ impl GameState {
         if self.pending != Some(Pending::SetUp { side: p.side }) || self.to_act() != Some(p.side) {
             return Vec::new();
         }
+        // An area can span several thousand hexes. Find the vacant ones
+        // once for this immutable query instead of scanning both armies
+        // for each candidate. Include everything counted by stacked_with.
+        let occupied: BTreeSet<&HexId> = self.pieces.values().filter_map(Piece::hex)
+            .chain(self.support.drafts.iter().map(|(_, at, _)| at))
+            .chain(self.repaired.values().flat_map(|by_hex| by_hex.keys()))
+            .collect();
         let mut v: Vec<HexId> = area(data, placement)
             .into_iter()
-            .filter(|hex| self.check_place(data, p.side, piece, hex).is_ok())
+            .filter(|hex| self.check_place(data, p.side, piece, hex, Some(&occupied)).is_ok())
             .collect();
         v.sort();
         v
@@ -175,7 +182,7 @@ impl GameState {
         piece: &PieceId,
         hex: &HexId,
     ) -> Result<Vec<Event>, Illegal> {
-        self.check_place(data, player, piece, hex)?;
+        self.check_place(data, player, piece, hex, None)?;
         let division = matches!(&self.pieces[piece].location, Location::Pending(p)
             if p.locators.contains(&Locator::StackedWith(StackedWith::ItalianInfantryDivision)))
         .then(|| self.italian_division_at(data, player, hex, None))
@@ -344,6 +351,7 @@ impl GameState {
         player: Side,
         piece: &PieceId,
         hex: &HexId,
+        occupied: Option<&BTreeSet<&HexId>>,
     ) -> Result<(), Illegal> {
         let p = self
             .pieces
@@ -367,7 +375,8 @@ impl GameState {
                 format!("{hex} is outside {piece}'s placement area"),
             ));
         }
-        if self.pieces.values().any(|q| {
+        let vacant = occupied.is_some_and(|sites| !sites.contains(hex));
+        if !vacant && self.pieces.values().any(|q| {
             q.side != player
                 && matches!(q.kind, PieceKind::Combat | PieceKind::Hq)
                 && q.hex() == Some(hex)
@@ -463,16 +472,16 @@ impl GameState {
                 format!("{hex} is {terrain}: no unit may be there"),
             ));
         };
-        if let Some(e) = self.supply_stack_refusal(data, p.kind, hex, 1) {
+        if !vacant && let Some(e) = self.supply_stack_refusal(data, p.kind, hex, 1) {
             return Err(e);
         }
-        let stacked = self.stacked(data, hex);
+        let stacked = if vacant { 0 } else { self.stacked(data, hex) };
         let sp = self.own_points(data, p);
         // Joining its own side in a hex, a piece may complete a formation
         // (9.2x): an HQ placed on its battalions makes them a division of
         // 5 SP. With `setup_stacking` on the hex is counted as it would
         // stand (R-189).
-        if self.modules.setup_stacking
+        if !vacant && self.modules.setup_stacking
             && self
                 .pieces
                 .values()
@@ -990,6 +999,32 @@ mod tests {
             .count();
         assert!(sea > 0);
         assert_eq!(area(&data, placement).len(), offered.len() + sea);
+    }
+
+    #[test]
+    fn vacant_setup_sites_include_loose_drafts_and_repaired_equipment_in_stacking() {
+        let data = data();
+        let mut state = after(&data, 36);
+        let piece = PieceId::supply(Side::Cw, 7);
+        let original = state.placements(&data, &piece);
+        let sites: Vec<_> = original.iter()
+            .filter(|h| state.pieces_at(h).is_empty())
+            .take(2).cloned().collect();
+        assert_eq!(sites.len(), 2);
+        state.support.drafts.push((Side::Cw, sites[0].clone(), 1000));
+        state.repaired.entry(Side::Cw).or_default().entry(sites[1].clone())
+            .or_default().insert("test".into(), 1000);
+        let remaining = state.placements(&data, &piece);
+        for hex in original {
+            let accepted = state.check_place(&data, Side::Cw, &piece, &hex, None).is_ok();
+            assert_eq!(accepted, !sites.contains(&hex), "{hex}");
+            assert_eq!(remaining.contains(&hex), accepted, "{hex}");
+        }
+        state.support.drafts.clear();
+        state.repaired.clear();
+        for hex in &sites {
+            assert!(state.placements(&data, &piece).contains(hex));
+        }
     }
 
     #[test]
