@@ -532,12 +532,28 @@
           strength.has(q.p.id) && (!q.short || fuel(q)>0) && !v.field?.pins?.includes(q.p.id));
         reserves.sort((a,b)=>Number(!!a.short)-Number(!!b.short) ||
           Number(b.p.kind==='hq')-Number(a.p.kind==='hq') || fuel(b)-fuel(a) || a.cost-b.cost);
+        // Use one of the four reserve probes to relieve a lone, silent
+        // front. A covered unit can then rotate to a depot to rearm.
+        if(v.combined && v.field?.units){
+          const positions=[...defenders].filter(([h,n])=>n===1 &&
+            !markers.some(m=>m.hex===h && m.ammo) && !v.prisoners?.[side]?.[h] &&
+            mine.some(p=>at(p)===h && counted.has(p.id) && empty.get(p.id)===strength.get(p.id)) &&
+            theirs.some(p=>p.kind==='combat' && !p.guard && p.unit_type!=='Infantry guard' &&
+              distance(h,at(p))===1)).map(([h])=>h);
+          const cover=positions.length && reserves.find(({p,h})=>p.kind==='combat' &&
+            !children.has(p.id) && !p.guard && !dry.has(p.id) && v.field.units[p.id]?.ammo>0 &&
+            v.field.units[p.id].fuel>0 && nearest(h,positions)<=3);
+          if(cover){
+            yield {...cover,cover:positions};
+            reserves.splice(reserves.indexOf(cover),1);
+          }
+        }
         for(const q of reserves){
           if(offered || asked>=11) return;
           yield q;
         }
       }
-      for(const {p,h,due,hold,short,rearm,sibling} of probes()){
+      for(const {p,h,due,hold,short,rearm,sibling,cover} of probes()){
         if((origins.has(h)&&!excess) || (withdraw && contact(h)>2)) continue;
         origins.add(h);
         if(offered>=2 || (march && checks>=6)) break;
@@ -557,6 +573,13 @@
             (!rearm || m.ammo>=strength.get(p.id)) && contact(m.hex)>1).map(m=>m.hex) : [];
         for(const r of options){
           if(!r.path.length || r.hex===h) continue;
+          if(cover){
+            if(cover.includes(r.hex) && !r.dp && !r.may_be_interrupted && r.cp<=3 &&
+                !r.carrier_fuel && (r.fuel||0)*2<=v.field.units[p.id].fuel){
+              ranked.push({r,rating:6-r.cp});
+            }
+            continue;
+          }
           // Late probes cannot justify a forced march, an exposed move by a
           // depleted formation, or a dash to the front in lieu of resupply.
           if(reserve && (r.dp || short && (contact(r.hex)<=1 || r.may_be_interrupted ||
