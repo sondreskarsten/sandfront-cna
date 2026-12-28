@@ -3,6 +3,8 @@
 // recommended list. Run with node --test tests/quiet-patrol.mjs on Node 24.
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {mkdirSync, writeFileSync} from 'node:fs'
+import {join} from 'node:path'
 import {Game, LandOrders} from '../land-runtime.mjs'
 import {emptyFieldOrder} from '../land/src/local-command.ts'
 import {issue, reopen, roundTrip, view} from './video-tools.mjs'
@@ -83,6 +85,13 @@ test('A patrol with no affordable routes still has legal land orders before turn
   roundTrip(chosen)
   issue(game,'axis','pass')
   assert.equal(view(game).clock.game_turn,58)
+  if(process.env.QUIET_PATROL_SAVES){
+    const dir=process.env.QUIET_PATROL_SAVES
+    mkdirSync(dir,{recursive:true})
+    for(const [name,save] of [['available',supplied.save()],['empty',before],['finished',game.save()]]){
+      writeFileSync(join(dir,name+'.json'),save)
+    }
+  }
   assert.notDeepEqual(JSON.parse(game.save()).pieces[piece].loss_order,weapons)
   assert.ok(JSON.parse(game.apply('axis',JSON.stringify(lossOrder))).illegal)
 })

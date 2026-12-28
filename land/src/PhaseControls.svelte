@@ -189,7 +189,11 @@
     {#if endSegment}
       <button type="button" data-order="end-segment" onclick={() => onorder("end-segment")}>End segment</button>
     {/if}
-    {#if !initiative}<button type="button" data-order="pass" onclick={() => onorder("pass")}>Pass</button>{/if}
+    {#if !initiative}
+      <button type="button" data-order="pass" onclick={() => onorder("pass")}>
+        {c.phase === "patrol" ? "Finish patrols" : "Pass"}
+      </button>
+    {/if}
   </div>
 {/if}
 
