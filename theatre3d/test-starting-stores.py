@@ -70,14 +70,7 @@ def exercise(browser, width, height):
     page.wait_for_timeout(900)
     scale = test('map').get_attribute('data-scale')
     assert scale
-    if not exposed():
-        capture('clipped')
-        assert height < 900, 'Place is clipped at desktop height'
-        print(f'{width}x{height} requires scrolling the order panel')
-        page.get_by_label('Transport pool').hover()
-        page.mouse.wheel(0, 185)
-        page.wait_for_timeout(450)
-    assert exposed(), 'Cannot reach the Place button'
+    assert exposed(), 'Place is clipped within the order panel'
 
     # C3922 contains 1 KRRC on the opposing side of the frontier.
     hit('C3922')
@@ -90,6 +83,20 @@ def exercise(browser, width, height):
     expect(commit).to_be_enabled()
     assert exposed() and saved() == before
     capture('ready')
+    # Open water northeast of Sollum in this view has no land hit target.
+    # A miss must disarm the prior preview before another order can be sent.
+    canvas = page.locator('canvas.sf3-surface').bounding_box()
+    x, y = canvas['x'] + canvas['width']*.79, canvas['y'] + canvas['height']*.36
+    assert not page.evaluate("([x,y]) => document.elementFromPoint(x,y)?.closest('[data-hex]')?.dataset.hex", [x,y])
+    page.mouse.click(x, y)
+    expect(card).to_be_visible()
+    expect(commit).to_be_disabled()
+    expect(card).not_to_contain_text('Ready at C4020')
+    assert saved() == before
+    capture('miss')
+    hit('C4020')
+    expect(commit).to_be_enabled()
+    assert exposed() and saved() == before
     commit.click()
     expect(card).to_be_hidden()
     expect(test('log-entries')).to_contain_text('Supply unit placed at C4020')
@@ -105,6 +112,35 @@ def exercise(browser, width, height):
     assert unit['location'] == {'hex': 'C4020'} and unit['motorised'] == 30
     assert unit['load'] == {'ammo': 40, 'fuel': 60} and unit['cp_spent'] == 0
 
+    # Neither input exceeds its individual maximum. Together the two
+    # amounts would need 26 spare points, one more than this stack has.
+    test('equip-unit').click()
+    carrier = 'unit:it:i-libyan-mtr-bn'
+    card.get_by_label('Unit to equip').select_option(carrier)
+    expect(card).to_contain_text('25 spare points at C3617')
+    ammo = card.get_by_label('Ammunition')
+    ammo.fill('25')
+    card.get_by_label('Fuel').fill('3')
+    expect(card).to_contain_text('fit the spare points')
+    expect(commit).to_be_disabled()
+    assert saved() == after
+    capture('over-capacity')
+    ammo.fill('1')
+    expect(card).to_contain_text('23 points remain at C3617')
+    expect(commit).to_be_enabled()
+    assert exposed() and saved() == after
+    capture('load')
+    commit.click()
+    expect(card).to_be_hidden()
+    expect(test('log-entries')).to_contain_text('I Libyan Mtr Bn takes 7 motorisation points')
+    after = saved()
+    loaded = json.loads(after)
+    assert paid['motorisation']['axis']['C3617'] == 30
+    assert loaded['motorisation']['axis']['C3617'] == 23
+    assert loaded['pieces'][carrier]['motorised'] == 7
+    assert loaded['pieces'][carrier]['cp_spent'] == 0
+    assert loaded['starting_loads'][carrier] == {'ammo': 1, 'fuel': 3}
+
     page.reload()
     page.get_by_role('button', name=re.compile('Continue campaign', re.I)).click()
     test('form-supply').click()
@@ -116,6 +152,7 @@ def exercise(browser, width, height):
     page.get_by_text('Auto-deploy remaining forces').click()
     expect(test('clock')).to_contain_text('initiative', timeout=60000)
     deployed = json.loads(saved())
+    assert deployed['starting_loads'][carrier] == {'ammo': 1, 'fuel': 3}
     assert deployed['pieces'][unit_id] == unit
     assert deployed['starting_pool_left'] == paid['starting_pool_left']
     assert not errors, errors
