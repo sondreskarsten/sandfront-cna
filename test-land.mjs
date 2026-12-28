@@ -48,6 +48,10 @@ test('All nine land scenarios initialize, with every shipped default switch on a
   assert.equal(script.rules_commit,Game.rulesCommit())
   assert.equal(Object.keys(script.modules).length,39)
   assert.ok(Object.values(script.modules).every(value=>value===true))
+  // The 596-order fixture predates the optional divisional transfers.
+  // Keep its exact switch set and require the new default in every opening.
+  assert.equal(Object.hasOwn(script.modules,'dated_division_assignments'),false)
+  const defaults={...script.modules,dated_division_assignments:true}
   for(const slug of slugs) {
     const g = Game.newGame(slug,7n)
     try {
@@ -57,7 +61,8 @@ test('All nine land scenarios initialize, with every shipped default switch on a
       assert.equal(v.to_act,'axis')
       assert.ok(v.pending['set-up'])
       assert.deepEqual([v.clock.game_turn,v.clock.stage,Object.keys(v.pieces).length],expected[slug],slug)
-      assert.deepEqual(v.modules,script.modules)
+      assert.deepEqual(v.modules,defaults)
+      assert.deepEqual(JSON.parse(g.save()).modules,defaults)
       assert.deepEqual(v.ruleset,script.ruleset)
       resume(g).free()
     } finally {g.free()}
