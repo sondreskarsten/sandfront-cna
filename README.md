@@ -4,11 +4,16 @@ Open **[Sandfront-3D.html](Sandfront-3D.html)** in a desktop browser. The game, 
 
 ## Start a combined campaign
 
-1. Leave **Combined operations** selected. For a short opening, pick **Graziani’s Offensive** with seed **7**. Choose **Your side** and press **Play vs computer**.
-2. Both armies deploy automatically. The computer plays the other army. Your staff handles support orders, including aircraft, shipping, supply, production, engineering and replacements. Staff handles routine repairs and continues existing tows when there are no workshop routes or new tows to decide.
-3. As the Axis, choose who goes first. As the Commonwealth, the first decision in this opening is organisation. Select **Objectives** to check what matters, then choose a formation to order on the map. A sealed step with no eligible guns or units can resolve on its own.
-4. Use **Pause** to watch the computer, **Step** to play one order or **Resume** to continue. **Take command** switches that seat to you. Use **Commanders** to change controllers, adjust the pace or switch off your staff for direct support orders.
-5. To play both armies, choose **Play both sides**. This deploys the forces and opens strategic air assignment with both seats under manual control. For custom placement, choose **Deploy manually**. During manual support, the gold button offers the same recommendation the computer would use.
+Press **Play vs computer** to lead the Axis in **Graziani’s Offensive**. The computer takes the Commonwealth and both armies deploy automatically. To change sides, choose **Your side** first. The scenario, mode, seed and rules below the button apply when you press Play.
+
+To follow this example, set the seed to **7**. In **Combined operations**, your staff handles the opening air and supply orders before your first field decision. In **Land game**, supply is abstract and the initiative decision comes straight after deployment.
+
+- **Axis** holds initiative in this opening. Choose which side moves first. **Axis is Player A** gives you the first movement opportunity.
+- **Commonwealth** starts at **Organise forces** after the computer chooses the first side. Select a stack to reorganise or choose **Pass**. Check **Objectives** for the scenario goals.
+
+In both solo modes, your staff assigns default combat losses when possible. In **Combined operations**, it also handles support orders and routine repairs. You choose moves, attacks and retreats. Open **Commanders** to change these settings or adjust the pace. During a computer turn, use **Pause**, then **Step** for one order, **Resume** to continue or **Take command** to play that side yourself.
+
+**Play both sides** deploys both armies under your control. In this combined opening your first decision is strategic air assignment. **Deploy manually** lets you place both armies yourself.
 
 [Combined operations](COMBINED.md) describes the turn sequence, available actions and known limits. For a shorter first battle, **Walk through a battle** demonstrates the Land Game.
 
@@ -18,11 +23,14 @@ Open **[Sandfront-3D.html](Sandfront-3D.html)** in a desktop browser. The game, 
 
 ## Practise the ground controls
 
-1. Select **Land game**. Choose **Graziani’s Offensive**, enter seed **7** and select **Play both sides**. Choose **Axis is Player A**. The top bar identifies who acts next, including during enemy reactions.
-2. Choose **Pass** three times to skip the opening organisation and reserve decisions. At movement, select **Fort Capuzzo** at C4020. Check the selected units in the right panel. Clicking a highlighted hex immediately issues a move by the cheapest route. Shift-click to plot individual steps, then press Enter.
-3. Move the formation one hex east into **Sollum** at C4021. Check the log for the fuel payment. The Commonwealth now has a reaction. Resolve it before continuing the advance.
-4. Use **Suggest orders** for a short list of possible actions. Clicking one issues it. At movement, **End segment** advances to the combat steps. **Pass** ends the movement and combat sequence when the engine permits it. Sealed decisions require both sides to answer.
-5. Check **Objectives** before advancing east. A tactical victory here requires several objectives and a supply route. Use **Rulebook** to search the supplied charts, formations, weapons, locations and amendments.
+1. Select **Land game**, **Graziani’s Offensive** and seed **7**. Choose **Play both sides**, then **Axis is Player A**. The top bar shows whose orders are due.
+2. Choose **Pass** once for Axis organisation, then once for Commonwealth organisation. At the Axis fleet decision, choose **Keep the strike**. Choose **Pass** at reserve designation.
+3. Select **Fort Capuzzo** at C4020. Leave the 11 units selected. Click the highlighted **Sollum** hex at C4021. In 3D you can instead use **Preview move**, choose C4021 and select **Confirm move**.
+4. The column stops before entering Sollum. As the Commonwealth, leave **C3922 exerts a ZOC** checked and choose **Declare**. This declares a zone of control over the approach.
+5. Back as the Axis, choose **Show stopped formation** and order the move to C4021 again. The column enters Sollum. The log records one fuel point spent by the 1st Libyan Artillery Regiment.
+6. The Commonwealth can now react with 4 RHA or 7 Medium. Choose **Stay in place · End reaction** to return to Axis movement.
+
+**Suggest orders** offers a short list of actions. Clicking one issues it. To plot your own route, Shift-click individual steps and press Enter. **End segment** advances from movement to combat. **Objectives** shows the victory conditions and **Rulebook** opens the reference.
 
 Drag to pan. Zoom with the wheel, pinch or the + and − buttons. **Fit** shows all 7,073 hexes, **Front** returns to the starting sector and **123** toggles coordinates. Enter a location such as C4131 in **go to hex**. The **?** button opens the map key.
 
