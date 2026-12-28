@@ -9,6 +9,9 @@ describe("local field command", () => {
       expect(config.seats[side]).toBe("human");
       expect(config.seats[side === "cw" ? "axis" : "cw"]).toBe("bot");
       expect(config.staff[side]).toBe(true);
+      expect(config.finishAssaults).toBe(true);
+      expect(localCommand(side).finishAssaults).toBe(false);
+      expect(localCommand(undefined,true).finishAssaults).toBe(false);
       expect(config.findFormation).toBe(true);
       expect(config.autoLoss[side]).toBe(true);
       expect(config.autoLoss[side === "cw" ? "axis" : "cw"]).toBe(false);
@@ -128,7 +131,8 @@ describe("local field command", () => {
       const [[key, value]] = data;
       data.set(key, JSON.stringify({ ...JSON.parse(value), findFormation: undefined }));
       expect((await resumeCommand("position")).findFormation).toBe(true);
-      data.set(key, JSON.stringify({ ...JSON.parse(value), autoLoss: undefined }));
+      data.set(key, JSON.stringify({ ...JSON.parse(value), autoLoss: undefined, finishAssaults: undefined }));
+      expect((await resumeCommand("position")).finishAssaults).toBe(false);
       expect((await resumeCommand("position")).autoLoss).toEqual({axis:false,cw:false});
       expect((await resumeCommand("elsewhere")).findFormation).toBe(false);
     } finally {

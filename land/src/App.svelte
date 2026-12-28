@@ -39,6 +39,7 @@
   import { localCommand, rememberCommand, resumeCommand, emptyFieldOrder, pendingPlacement, suggestedLosses } from "./local-command";
   import { movementOpening, interruptedMarch, hasMarch } from "./mobile-formations";
   import { emptyReaction } from "./empty-reaction";
+  import { quietAssaultEnd } from "./completed-assault";
   import Lobby from "./Lobby.svelte";
   import { type Account, SIGN_IN_URL, me } from "./lobby";
   import JoinScreen from "./JoinScreen.svelte";
@@ -107,6 +108,8 @@
   let autoLoss=$state({axis:false,cw:false});
   let findFormation = $state(false);
   let skipEmptyReactions = $state(true);
+  let finishAssaults = $state(false);
+  let planning = $state(false);
   let opening = false;
   let returnToMarch = false;
   let gestures = 0;
@@ -195,6 +198,15 @@
     busy=true;problem=''
     try{
       let pick:Candidate|undefined
+      if(assaultEnd){
+        const session=engine, position=view
+        const live=()=>token===version && engine===session && session.game===current && view===position &&
+          finishAssaults && !curtain && !editing && !deploying && !planning && chapter<0 && !paused && !privacy
+        const valid=()=>live() && quietAssaultEnd(session,position,{seats,staff,paused,privacy},live)==="pass"
+        if(!await queueOrder("pass",valid,sideName(who)+" staff closed completed assaults.") && live())
+          throw Error("Review the assault orders before continuing.")
+        return
+      }
       if(reactionAnswer){
         const session=engine, position=view
         const live=()=>token===version && engine===session && session.game===current && view===position &&
@@ -262,6 +274,7 @@
     autoLoss=config.autoLoss
     findFormation=config.findFormation
     skipEmptyReactions=config.skipEmptyReactions
+    finishAssaults=config.finishAssaults
     paused=config.paused
     privacy=config.privacy
     pace=config.pace
@@ -412,7 +425,10 @@
     }).catch(()=>{ /* The player can still choose the unit in the panel. */ });
     return () => { active = false; };
   });
-  const automatic=$derived(!!view?.to_act&&(seats[view.to_act]!=='human'||delegated||!!emptyAnswer||!!lossAnswer||!!reactionAnswer));
+  const assaultEnd=$derived(finishAssaults && engine instanceof LocalEngine && view?.clock.segment==="close-assault" &&
+    !curtain && !editing && !deploying && !planning && chapter<0 &&
+    quietAssaultEnd(engine,view,{seats,staff,paused,privacy}));
+  const automatic=$derived(!!view?.to_act&&(seats[view.to_act]!=='human'||delegated||!!emptyAnswer||!!lossAnswer||!!reactionAnswer||!!assaultEnd));
   // Pausing a computer seat is for watching. A human may still intervene
   // in their own delegated support while paused.
   const watching=$derived(!online && chapter<0 && !view?.over && !!view?.to_act && seats[view.to_act]!=='human');
@@ -793,7 +809,6 @@
   // Offer only the active local player's current choices. Discard a draft
   // whenever the view, checked units, payer or other path settings change.
   let pickTarget: ((hex: HexId) => boolean) | undefined;
-  let planning = $state(false);
   let pinned: HexId | null = $state(null);
   const previewOrder = $derived(myTurn && !curtain && !view?.support && chapter < 0
     ? engine?.preview.bind(engine) : undefined);
@@ -1089,7 +1104,7 @@
       await writeAutosave(json, () => { if (sequence === saveSequence) savePending = true; });
       if (sequence === saveSequence) {
         saveWarning = "";
-        void rememberCommand(json, {seats: {...seats}, staff: {...staff}, autoLoss: {...autoLoss}, paused, privacy, pace, findFormation, skipEmptyReactions}, () => sequence === saveSequence);
+        void rememberCommand(json, {seats: {...seats}, staff: {...staff}, autoLoss: {...autoLoss}, paused, privacy, pace, findFormation, skipEmptyReactions, finishAssaults}, () => sequence === saveSequence);
       }
     } catch {
       if (sequence === saveSequence) saveWarning = "Autosave unavailable. Use Save to export your position.";
@@ -1248,6 +1263,9 @@
       <label class="sf-seat">Time between orders<select data-testid="pace" bind:value={pace}><option value={1000}>1 second</option><option value={350}>Fast</option><option value={80}>Brisk</option><option value={10}>Maximum speed</option></select></label>
       {#if (seats.axis==="human" && seats.cw==="bot") || (seats.axis==="bot" && seats.cw==="human")}
         <label class="sf-staff"><input type="checkbox" data-testid="skip-reactions" bind:checked={skipEmptyReactions}/> Skip reactions when the only unit cannot move</label>
+        {#if view?.combined && staff[seats.axis==="human"?"axis":"cw"]}
+          <label class="sf-staff"><input type="checkbox" data-testid="finish-assaults" bind:checked={finishAssaults}/> Finish assaults when no combat choices remain</label>
+        {/if}
       {/if}
       <label class="sf-staff"><input type="checkbox" data-testid="find-formation" bind:checked={findFormation} disabled={privacy}/> {privacy ? "Automatic camera off during private handovers" : "Find mobile units, interrupted marches and lone responders"}</label>
       <label class="sf-staff"><input type="checkbox" bind:checked={privacy}/> Hide the board for hot-seat handover</label>
@@ -1282,7 +1300,8 @@
     <div class="body">
       <main class="board" data-watching={watching || undefined}
         data-field-order={fieldOpening || (purpose==="move" && view.clock.phase==="movement-combat" && onMap && ticked.length>0) ||
-          view.clock.segment === "close-assault" || (view.pending && ("losses" in view.pending || "reaction" in view.pending)) || undefined}
+          view.clock.segment === "close-assault" || view.clock.segment === "reserve-release" ||
+          (view.pending && ("losses" in view.pending || "reaction" in view.pending)) || undefined}
         bind:clientWidth={boardWidth} inert={deploying || busy || (automatic&&!paused)}>
         <Map game={view} onfront={()=>{if(view?.support)hex=null}}
           onempty={()=>{if(preparing&&!storesPanel?.selectAt(null))hex=null}}
@@ -1348,6 +1367,9 @@
                 <h2 data-testid="watch-phase">{view.pending ? 'Resolving orders' : view.support?.title ?? stageGuide[0]}</h2>
                 <p>{paused ? 'Step plays one order at a time.' :
                   spectator ? 'Both commanders are playing automatically.' : 'The game stops at your next decision.'}</p>
+              {:else if assaultEnd}
+                <h2>Assaults complete</h2>
+                <p>Staff will advance to your reserve decision.</p>
               {:else if reactionAnswer && !paused}
                 <h2>No reaction move</h2>
                 <p>The only eligible unit is immobilised. Staff will continue play.</p>
@@ -1464,7 +1486,7 @@
           {/if}
           {#if view.raids?.length&&(!automatic||paused)}
             {@const here = view.raids.filter(raid=>raid.hex===panelHex)}
-            <details class="sf-dispatch sf-raids" data-testid="raids" open={!displayPiece && view.clock.segment!=="close-assault"}>
+            <details class="sf-dispatch sf-raids" data-testid="raids" open={!displayPiece && view.clock.segment!=="close-assault" && view.clock.segment!=="reserve-release"}>
               <summary>Raids and fuel · {here.length?here.length+' here · ':''}{view.raids.length} total</summary>
               <button class="sf-link" onclick={()=>manual('27.5')}>Field reference §27.5 ↗</button>
               {#each [...here,...view.raids.filter(raid=>raid.hex!==panelHex)] as raid (raid.id)}
@@ -1515,7 +1537,7 @@
           {/if}
           {#if myTurn}
           <div class="sf-manual" inert={deploying||busy||(automatic&&!paused)}>
-          <PhaseControls {view} {ticked} {hex} {flying} onfly={(p) => (flying = p)} onorder={(o) => send(o)} />
+          <PhaseControls {view} {ticked} {hex} {flying} locate={locateFormation} onfly={(p) => (flying = p)} onorder={(o) => send(o)} />
           <MarchPanel preview={previewOrder}
             {view}
             {march}
@@ -1611,7 +1633,7 @@
             }
           }} />
           {#if chapter<0&&!view.support}
-            {#if fieldOpening || (view.clock.segment==="close-assault" && !view.pending)}
+            {#if fieldOpening || ((view.clock.segment==="close-assault" || view.clock.segment==="reserve-release") && !view.pending)}
               <details class="sf-dispatch" data-testid={fieldOpening?"opening-transit":"assault-transit"}>
                 <summary>In transit and off-map</summary>
                 <OffMap {view} {picked} {onpick} {ticked} {ontick} />

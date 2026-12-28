@@ -5,11 +5,11 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {Game,LandBatch,LandOrders} from '../land-runtime.mjs'
 import {localCommand,pendingPlacement} from '../land/src/local-command.ts'
-import {quietAssaultEnd} from '../land/src/quiet-turn37.ts'
+import {quietAssaultEnd} from '../land/src/completed-assault.ts'
 import {view,issue} from './video-tools.mjs'
 
 function capture(name,g) {
-  const dir=process.env.QUIET37_SAVES
+  const dir=process.env.COMPLETED_ASSAULT_SAVES
   if(!dir)return
   mkdirSync(dir,{recursive:true})
   writeFileSync(join(dir,name+'.json'),g.save(),{flag:'wx'})
