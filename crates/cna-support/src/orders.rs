@@ -596,6 +596,27 @@ impl<'a> Run<'a> {
         (after.0 - before.0, (after.1 - before.1).max(0.))
     }
 
+    // At contact an empty defence can surrender before the next issue.
+    // Require enough water for the next issue first, including any staged
+    // delivery. Only the opposing combat positions come from the other side.
+    fn front_ammo(&self, h: &str, pieces: &[&Piece], delivery: f64) -> bool {
+        let army = self.me();
+        let mut armed_by_delivery = false;
+        let mut need = 0.;
+        for &p in pieces {
+            if p.is_guard() || self.carried(p) { continue; }
+            need += self.water_need(p);
+            if p.kind != "combat" || p.toe <= 0. { continue; }
+            if !army.units.get(&p.id).is_some_and(|u| u.ammo == 0.) { return false; }
+            armed_by_delivery |= p.face.shot > 0. && delivery >= p.face.shot;
+        }
+        if !armed_by_delivery { return false; }
+        let office = self.office(h);
+        self.balance(&office, Kind::Ammo) == 0.
+            && self.balance(&office, Kind::Water) >= need * self.v.daily()
+            && self.v.side(self.side.other()).any(|p| p.kind == "combat" && distance(h, p.at()) == 1.)
+    }
+
     fn convoy_jobs(&self, list: &mut List) {
         let s = self.me();
         let groups = self.stacks();
@@ -687,6 +708,12 @@ impl<'a> Run<'a> {
             } else {
                 (priority, String::new())
             };
+            // Keep the original two offers per destination and commodity.
+            // Ordinary stores top out at 7, water starts above 7.5. A first
+            // delivery removes this priority when the bulk order recomputes.
+            let priority = if k == Kind::Ammo && self.front_ammo(&to, at(&to), job.n) {
+                7. + priority / 10.
+            } else { priority };
             list.push(Offer::new(format!("run-{}-{to}-{k}", t.id), format!("{} → {to} · {} {k}", job.from, num(job.n)),
                 format!("{} {} truck{} · {} CP · {} fuel · {} water{aboard}{relief}", num(job.count), t.class, plural(job.count), num(job.cp), num(job.cost), num(job.water)),
                 &to, priority, "Truck deliveries", move |r| r.dispatch(&id, &job).map(drop)));
