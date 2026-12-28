@@ -27,7 +27,7 @@ async function main(){
     return output(op==='rule'?SimLibrary.read(file):SimLibrary.search([file,...args].join(' '),12))
   }
   const params=args.filter(x=>!x.startsWith('--'))
-  const game=op==='new'?Game[args.includes('--land')?'newGame':'combinedGame'](params[0]||'grazianis-offensive',BigInt(params[1]||'7')):Game.load(await readFile(file,'utf8'))
+  const game=op==='new'?Game[args.includes('--land')?'landWithSupplyFuel':'combinedGame'](params[0]||'grazianis-offensive',BigInt(params[1]||'7')):Game.load(await readFile(file,'utf8'))
   const view=()=>JSON.parse(game.view())
   try{
     if(op==='new'||op==='deploy'){

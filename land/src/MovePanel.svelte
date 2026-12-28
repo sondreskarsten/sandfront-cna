@@ -7,7 +7,7 @@
   import { phaseReason } from "./clock";
   import MountedMoves from "./MountedMoves.svelte";
   import { attachmentOrder, cpLabel, OFF_MAP_PLACES } from "./moves";
-  import { fuelSummary, sourceLabel, routeFuelText } from "./supply";
+  import { fuelSummary, sourceLabel, routeFuelText, supplyFuelDue } from "./supply";
   import { aboardAt, toggleAtStop, waitingAt, type RailStop } from "./rail";
   import type { HexId, Illegal, OffMapPlace, Order, PieceId, Purpose, Reach, View } from "./types";
 
@@ -74,11 +74,12 @@
   const maybe = $derived(reaches.filter((r) => r.may_be_interrupted).length);
   const dearest = $derived(reaches.reduce((m, r) => Math.max(m, r.cp), 0));
   const fuel = $derived(fuelSummary(reaches));
+  const supplyDue = $derived(supplyFuelDue(view, purpose, ticked));
   // The engine offers no move whose fuel nothing in range can pay
   // (32.22), so an empty overlay under abstract supply (loads in the
   // view) with no source in range says why.
   const dry = $derived(
-    purpose === "move" &&
+    purpose === "move" && supplyDue === null &&
       reaches.length === 0 &&
       fuelSources.length === 0 &&
       Object.values(view.pieces).some((p) => p.load),
@@ -143,6 +144,15 @@
     {:else}
       <p class="count" data-testid="reach-count">{reaches.length} hex{reaches.length === 1 ? "" : "es"} reachable, up to {cpLabel(dearest)} CP. Click one to go there by the cheapest path.</p>
     {/if}
+    {#if supplyDue !== null}
+      <p class="fuel" data-testid="supply-move-fuel">
+        {#if supplyDue}
+          Supply transport · {supplyDue} fuel from this hex. Each supply unit pays once per stage (§32.24).
+        {:else}
+          Supply transport fuel paid for this stage.
+        {/if}
+      </p>
+    {/if}
     {#if view.combined && fuel}
       {#if under?.fuel_source}
         {@const source = under.fuel_source}
@@ -161,14 +171,16 @@
       <p class="refusal" data-testid="fuel-none">No supply unit in range has fuel: a move that owes some is refused.</p>
     {:else if fuel}
       <div class="fuel" data-testid="fuel">
-        <p>Fuel owed (32.22): <span data-testid="fuel-owed">{fuel}</span>{#if under}, <span data-testid="fuel-hovered">{under.fuel} to {under.hex}</span>{/if}.</p>
-        {#if fuelSources.length === 0}
+        <p>{supplyDue ? "Total with transport" : "Fuel owed (§32.22)"} · <span data-testid="fuel-owed">{fuel}</span>{#if under}, <span data-testid="fuel-hovered">{under.fuel} to {under.hex}</span>{/if}.</p>
+        {#if purpose === "react" || (supplyDue && !fuelSources.length)}
+          <span>Drawn automatically from eligible supplies.</span>
+        {:else if fuelSources.length === 0}
           <p class="refusal" data-testid="fuel-none">No supply unit in range has fuel: a move that owes some is refused.</p>
         {:else}
           <label>
             Paid by
             <select bind:value={fuelPick} data-testid="fuel-from">
-              <option value={null}>the nearest in range</option>
+              <option value={null}>{supplyDue ? "automatic" : "the nearest in range"}</option>
               {#each fuelSources as id (id)}
                 <option value={id}>{sourceLabel(view, id, nameOf)}</option>
               {/each}

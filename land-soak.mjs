@@ -7,7 +7,7 @@ const requested=process.argv.slice(2)
 for(const {slug} of JSON.parse(Game.scenarios()).sort((a,b)=>a.slug==='campaign-game'?-1:b.slug==='campaign-game'?1:0)){
   if(requested.length&&!requested.includes(slug))continue
   const resuming=process.env.LAND_RESUME_DIR
-  const g=resuming?Game.load(readFileSync(join(resuming,slug+'-checkpoint.json'),'utf8')):Game.newGame(slug,7n)
+  const g=resuming?Game.load(readFileSync(join(resuming,slug+'-checkpoint.json'),'utf8')):Game.landWithSupplyFuel(slug,7n)
   let {view,count}=resuming?{view:JSON.parse(g.view()),count:JSON.parse(g.save()).log.length}:LandOrders.deploy(g)
   if(view.scenario!==slug)throw Error('Wrong scenario in checkpoint.')
   console.log(slug,resuming?'restored':'deployed',count)

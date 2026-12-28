@@ -128,6 +128,8 @@ export interface Piece {
   breakdown_halves?: number;
   /** Motorisation points attached to a supply unit (32.31); absent for none. */
   motorised?: number;
+  /** True after this unit has paid its fuel once this stage. */
+  fuelled?: boolean;
   /** A supply unit's ammunition and fuel (32.1x); only on the side to act's own. */
   load?: { ammo: number; fuel: number };
   /** Added by `view()`: the characteristics chart's unit type, null off the chart. */
@@ -693,7 +695,7 @@ export interface LaneDistances {
 /** A port of the side to act below its printed efficiency (55.1). */
 export interface Harbour {name:string;hex:string;level:number;max:number;mined:boolean;blocked:boolean}
 export interface View {
-  modules?: { attached_trucks?: boolean };
+  modules?: { attached_trucks?: boolean; supply_move_fuel?: boolean };
   attached_trucks?: Partial<Record<Side, Record<PieceId, StartingTrucks>>>;
   truck_release_options?: (TruckRelease & { hex: HexId })[];
   combined?:boolean;

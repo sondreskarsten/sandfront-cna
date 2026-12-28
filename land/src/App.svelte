@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { sourceLabel, routeFuelText, missingFuelText } from "./supply";
+  import { sourceLabel, routeFuelText, missingFuelText, supplyFuelDue } from "./supply";
   import { clockLine, phaseReason, sideName } from "./clock";
   import Counters from "./Counters.svelte";
   import Camps from "./Camps.svelte";
@@ -76,7 +76,7 @@
     try{
       const end=tour[i][0]
       const from=[...frames.keys()].filter(x=>x<end).sort((a,b)=>b-a)[0]||0
-      const e=from?LocalEngine.load(frames.get(from)!):LocalEngine.newGame(sample.scenario,sample.seed)
+      const e=from?LocalEngine.load(frames.get(from)!):LocalEngine.recordedBattle(sample.scenario,sample.seed)
       const events:LogEntry[]=[]
       for(let j=from;j<end;j++){
         const {player,order}=sample.orders[j]
@@ -850,7 +850,8 @@
       purpose, from, pieces: ticked.map(id => label(v.pieces[id]).short),
       assault: purpose === "move" && assault, stops: railStops.length,
       fuel: v.combined ? "stack and local stocks" : fuelFrom
-        ? sourceLabel(v, fuelFrom, id => label(v.pieces[id]).short) : "nearest supply in range",
+        ? sourceLabel(v, fuelFrom, id => label(v.pieces[id]).short)
+        : supplyFuelDue(v, purpose, ticked) ? "automatic · supply units draw here" : "nearest supply in range",
       retreat: retreat ? { distance: retreat.hexes, stand, note: retreatException(retreat)?.note } : undefined,
       fuelShort: !reach.illegal ? reach.fuel_shortfall?.short : undefined,
       fuelNote: (source: RouteFuel) => routeFuelText(source, id =>

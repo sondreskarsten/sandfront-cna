@@ -88,8 +88,13 @@ export class LocalEngine implements Engine {
   /** A new game of `scenario` (a slug from `scenarios()`). */
   static newGame(scenario: string, seed: number, combined=false, navalRail=true, readings: CampaignReadings={}, attachedTrucks=false): LocalEngine {
     if (!combined && attachedTrucks) return new LocalEngine(Game.landWithAttachedTrucks(scenario, BigInt(seed)));
-    if (!combined) return new LocalEngine(Game.newGame(scenario, BigInt(seed)));
+    if (!combined) return new LocalEngine(Game.landWithSupplyFuel(scenario, BigInt(seed)));
     return new LocalEngine(client().combinedWithReadings(scenario, BigInt(seed), navalRail, readings));
+  }
+
+  /** The recorded battle predates the charge for supply movement in new Land games. */
+  static recordedBattle(scenario: string, seed: number): LocalEngine {
+    return new LocalEngine(Game.newGame(scenario, BigInt(seed)));
   }
 
   /** The scenarios a new game can start. */
