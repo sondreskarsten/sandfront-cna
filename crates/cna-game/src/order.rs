@@ -30,6 +30,14 @@ pub enum Order {
     /// Convert thirty medium truck points from one separately listed
     /// group 1 pool (one-based row on the acting side) at set-up, 59.66.
     CreateStartingSupply { pool: u32, hex: HexId },
+    /// Optional §59.44 convoy from the same general row as §59.66.
+    PlaceStartingTrucks {
+        pool: u32,
+        hex: HexId,
+        trucks: cna_data::scenario::Trucks,
+    },
+    /// §32.32: positive to attach, negative to return to the named convoy.
+    TransferSupplyTransport { piece: PieceId, convoy: u32, points: i32 },
     /// Optional abstract set-up (59.66). Attach points for the unit and
     /// its carried ammunition and fuel. Zero cargo only attaches transport.
     LoadStartingPoints { piece: PieceId, ammo: u32, fuel: u32 },

@@ -76,6 +76,7 @@ mod spot_try;
 pub mod start_upgrades;
 pub mod state;
 mod supply;
+pub mod supply_trucks;
 mod surrender;
 pub mod unattached;
 pub mod victory;
