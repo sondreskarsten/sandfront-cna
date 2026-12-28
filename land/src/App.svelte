@@ -623,6 +623,9 @@
   let fuelSources: PieceId[] = $state([]);
   $effect(() => {
     const e = engine, t = ticked;
+    // A payer belongs to the current move. Another supply unit at the
+    // same hex may have the same donors but should start on automatic.
+    fuelPick = null;
     fuelSources = [];
     if (!e || !view?.to_act || purpose !== "move" || !onMap || reaches.length === 0) return;
     return answer(e.fuelSources(view.to_act, t), (r) => (fuelSources = r));
