@@ -9,6 +9,7 @@
   let expanded=$state(false)
   let filter=$state(''),section=$state(''),limit=$state(10)
   // Only the active commander's campaign production report offers VP.
+  const gunPlan=$derived(phase.key==='air' && phase.commands.some(c=>c.id==='aa.done'||c.id==='aa.missions'||c.id.startsWith('aa.site.')))
   const credit=$derived(phase.phase==='production' && phase.lines[0]?.includes('unused production points'))
   function orderDetail(item:TheatreOrder){
     if(!credit || !item.id.startsWith('buy-'))return item.detail
@@ -19,7 +20,7 @@
   const sections=$derived(Array.from(new Set(phase.commands.map(x=>x.section).filter(Boolean))))
   const options=$derived((matches.length?matches:phase.commands).filter(o=>{
     if(section && sections.includes(section)&&o.section!==section)return false
-    const text=[o.hex,o.title,o.detail,o.section].join(' ').toLowerCase()
+    const text=[o.hex,o.title,o.detail,o.section,o.id==='aa.plan'?'plan anti-aircraft fire flak priority':''].join(' ').toLowerCase()
     return filter.toLowerCase().trim().split(/\s+/).every(part=>text.includes(part))
   }))
   // The air report lists at most six stations. Its headline covers the
@@ -34,6 +35,7 @@
   async function pick(id:string){if(await execute(id))clear()}
 </script>
 <section class="sf-dispatch" data-testid="support">
+  {#if !gunPlan}
   <div class="sf-status">
     <div class="sf-status-title"><small>{phase.key==='air'?'Air command':phase.key==='convoys'?'Naval command':phase.key==='production'?'Replacements':phase.key==='training'?'Training command':phase.key==='works'?'Engineer command':'Quartermaster'}</small>
       <span>{phase.commands.length} {phase.commands.length===1?'option':'options'}</span></div>
@@ -67,7 +69,8 @@
       {#if !matches.length}<p>No local orders. Showing all locations.</p>{/if}
     {/if}
   </div>
-  {#if phase.commands.length>6}
+  {/if}
+  {#if phase.commands.length>6 && !phase.commands.some(c=>c.id==='aa.done')}
     <input type="search" placeholder="Find order or hex…" aria-label="Find order or hex" bind:value={filter} oninput={()=>limit=10}/>
   {/if}
   {#if sections.length>1}
@@ -80,7 +83,7 @@
     {@const risk=phase.phase==='replacement' ? warning(item) : ''}
     <div class="sf-command-row">
       <button class="sf-issue" data-campaign={item.id} onclick={()=>pick(item.id)}>
-        <strong>{item.title}</strong>
+        <strong>{item.id==='aa.plan'?'Plan anti-aircraft fire':item.title}</strong>
         {#if item.detail}<span>{orderDetail(item)}</span>{/if}
         {#if risk}
           <span class="dry-warning" data-testid="dry-rebuild">

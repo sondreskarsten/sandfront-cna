@@ -1,0 +1,61 @@
+import type { Seats } from "./sandfront";
+import type { Side, Order, SealedOptions, SealedStep } from "./types";
+
+export type LocalCommand = {
+  seats: Seats;
+  staff: Record<Side, boolean>;
+  paused: boolean;
+  privacy: boolean;
+};
+
+export function localCommand(side?: Side, combined = false): LocalCommand {
+  return {
+    seats: { axis: side === "cw" ? "bot" : "human", cw: side === "axis" ? "bot" : "human" },
+    staff: { axis: combined && side === "axis", cw: combined && side === "cw" },
+    paused: false, privacy: false,
+  };
+}
+
+// The browser remembers who was playing this exact autosave. Files remain
+// portable and imports never assign a computer or contact a model.
+const KEY = "cna:local-command";
+async function identity(save: string) {
+  const bytes = new TextEncoder().encode(save);
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function rememberCommand(save: string, config: LocalCommand, current: () => boolean) {
+  try {
+    const id = await identity(save);
+    if (!current()) return;
+    if (Object.values(config.seats).includes("model")) localStorage.removeItem(KEY);
+    else localStorage.setItem(KEY, JSON.stringify({id, ...config}));
+  } catch { /* The state itself is still a valid autosave. */ }
+}
+
+export async function resumeCommand(save: string): Promise<LocalCommand> {
+  try {
+    const record = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    if (record?.id === await identity(save) && typeof record.paused === "boolean" &&
+        ["axis", "cw"].every(side => ["human", "bot"].includes(record.seats[side])
+          && typeof record.staff[side] === "boolean")) {
+      const {seats, staff, paused} = record;
+      return { seats, staff, privacy: record.privacy === true, paused: paused || (seats.axis === "bot" && seats.cw === "bot") };
+    }
+  } catch { /* Continue with manual control if preferences are unavailable. */ }
+  return localCommand();
+}
+
+// A recommendation list can omit legal moves. Only an authoritative
+// response with zero eligible counters proves a sealed answer is empty.
+export function emptyCombatOrder(step: SealedStep, options: SealedOptions | null): Order | null {
+  if (!options || !(step in options)) return null;
+  if (step === "gun-positions" && "gun-positions" in options && options[step].guns?.length === 0)
+    return { "gun-positions": { forward: [] } };
+  if (step === "barrage" && "barrage" in options && options.barrage.firers?.length === 0)
+    return { barrage: { fires: [] } };
+  if (step === "assign-forces" && "assign-forces" in options && options[step].units?.length === 0)
+    return { "assign-forces": { assignments: [] } };
+  return null;
+}

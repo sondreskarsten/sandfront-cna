@@ -10,6 +10,12 @@ use indexmap::IndexMap;
 use serde_json::Value;
 use std::collections::HashMap;
 
+// Staging names belong to the vehicle fuel ledger only. They are
+// neither map hexes nor depots from which a player may draw supplies.
+pub(crate) const TRIPOLI_TOW: [&str; 7] = [
+    "A2802", "Tripoli:1", "Tripoli:2", "Tripoli:3", "Tripoli:4", "Tripoli:5", "Tripoli",
+];
+
 type Plan = IndexMap<String, f64>;
 
 struct Attack {
@@ -375,8 +381,12 @@ impl<'a> Run<'a> {
         }
         let found = |key: &str| event.get(key).filter(|v| v.is_object());
         let capture = found("wrecks-captured");
-        let tow = found("towed").filter(|t| t["destroyed"] != true);
-        let repair = found("field-repaired").or_else(|| found("facility-repaired"));
+        // Preserve the same proportional withdrawal and rounding for
+        // partial tows whether a marker travels on or off the map.
+        let leg = found("towed-tripoli");
+        let workshop = found("repaired-tripoli");
+        let tow = leg.or_else(|| found("towed").filter(|t| t["destroyed"] != true));
+        let repair = workshop.or_else(|| found("field-repaired")).or_else(|| found("facility-repaired"));
         if capture.is_none() && tow.is_none() && repair.is_none() {
             return;
         }
@@ -386,7 +396,16 @@ impl<'a> Run<'a> {
             (None, Some(side)) => side,
             _ => self.side,
         };
-        let from = capture.map(|c| text(c, "hex")).or(tow.map(|t| text(t, "from"))).or(repair.map(|r| text(r, "hex"))).unwrap_or("");
+        let (from, destination) = if let Some(t) = leg {
+            let step = number(t, "stage") as usize;
+            if !(1..TRIPOLI_TOW.len()).contains(&step) { return; }
+            (TRIPOLI_TOW[step - 1], TRIPOLI_TOW[step])
+        } else if workshop.is_some() {
+            ("Tripoli", "Tripoli")
+        } else {
+            let from = capture.map(|c| text(c, "hex")).or(tow.map(|t| text(t, "from"))).or(repair.map(|r| text(r, "hex"))).unwrap_or("");
+            (from, tow.map(|t| text(t, "to")).filter(|h| !h.is_empty()).unwrap_or(from))
+        };
         let name = tow.map(|t| text(t, "weapon")).filter(|n| !n.is_empty()).or(repair.map(|r| text(r, "weapon"))).unwrap_or("");
         let mut left = capture.map(|c| number(c, "points")).or(tow.map(|t| number(t, "points")))
             .or(repair.map(|r| number(r, "repaired"))).unwrap_or(0.);
@@ -403,7 +422,7 @@ impl<'a> Run<'a> {
             x.points -= n;
             left -= n;
             let moved = VehicleFuel {
-                hex: tow.map(|t| text(t, "to")).filter(|h| !h.is_empty()).unwrap_or(from).into(),
+                hex: destination.into(),
                 weapon: x.weapon.clone(), points: n, fuel, origin: x.origin, ..VehicleFuel::default()
             };
             if fuel != 0. && (by.is_some() || tow.is_some()) {

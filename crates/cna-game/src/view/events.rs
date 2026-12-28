@@ -198,6 +198,11 @@ pub fn events_for(
             if !reveals && super::state::names_any(&v, &raiders) {
                 return None;
             }
+            if viewer != Some(Side::Axis)
+                && matches!(event, Event::TowedTripoli { .. } | Event::RepairedTripoli { .. })
+            {
+                return None;
+            }
             if open {
                 return Some(v);
             }
@@ -383,6 +388,7 @@ fn seen(state: &GameState, event: &Event) -> Seen {
         // 16.4: a dummy has no counter; only a fight shows it up.
         E::DummyTankPlaced { side, .. } | E::DummyTankLost { side, .. } => Own(Some(*side)),
         E::DummyTankExposed { .. } => Public,
+        E::TowedTripoli { .. } | E::RepairedTripoli { .. } => Own(Some(Side::Axis)),
         E::Towed { side, .. } => Own(Some(*side)),
         E::ReserveMoved { piece, .. } => Own(of(piece)),
         E::FieldRepaired { hex, weapon, .. } | E::FacilityRepaired { hex, weapon, .. } => {

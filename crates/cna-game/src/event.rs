@@ -406,6 +406,10 @@ pub enum Event {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fuel_from: Option<PieceId>,
     },
+    /// One stage of the Axis tow to the Tripoli box.
+    TowedTripoli { weapon: String, stage: u8, points: u32 },
+    /// Major facility roll in Tripoli.
+    RepairedTripoli { weapon: String, attempted: u32, die: u8, repaired: u32 },
     /// `side`'s broken-down `weapon` points towed from `from` to `to`
     /// (21.6x); they may not be repaired this phase (22.13).
     Towed {

@@ -295,6 +295,7 @@ impl GameState {
         self.note_construction_lost();
         let railed = std::mem::take(&mut self.railed);
         self.field_rolled.clear();
+        self.tripoli.start_stage();
         self.returned.clear();
         self.destroyed_rolled.clear();
         for w in self.broken_down.values_mut().flatten() {

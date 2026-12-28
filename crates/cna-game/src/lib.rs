@@ -28,6 +28,7 @@ mod determinism;
 pub mod dummy_tanks;
 pub mod event;
 mod facility;
+pub mod tripoli;
 pub mod fleet;
 mod fuel;
 pub mod gun_points;

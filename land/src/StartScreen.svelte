@@ -7,10 +7,11 @@
   let { autosave, error, scenarios, oncontinue, onnew, onload, study }: {
     study:()=>void;
     autosave:string|null;error:string|null;scenarios:Scenario[];oncontinue:()=>void;
-    onnew:(scenario:string,seed:number,auto:boolean,combined:boolean,navalRail:boolean)=>void;onload:(file:File)=>void;
+    onnew:(scenario:string,seed:number,auto:boolean,combined:boolean,navalRail:boolean,side?:"axis"|"cw")=>void;onload:(file:File)=>void;
   }=$props();
   let combined=$state(true)
   let rail=$state("naval")
+  let side=$state<"axis"|"cw">("axis")
   let seedText=$state(String(randomSeed()));
   const seed=$derived(parseSeed(seedText));
   let scenario=$state(DEFAULT_SCENARIO);
@@ -64,8 +65,18 @@
             <div class="record">SPI 1979 with September errata · Your save records these choices. <ReadingNotes naval={rail==="naval"} /></div>
           </details>
         {/if}
+        <div class="solo">
+          <label><small>Your side</small>
+            <select aria-label="Your side" data-testid="player-side" bind:value={side}>
+              <option value="axis">Axis</option>
+              <option value="cw">Commonwealth</option>
+            </select>
+          </label>
+          <button class="sf-ochre" disabled={seed===null} data-testid="play" onclick={()=>seed!==null&&onnew(scenario,seed,true,combined,rail==="naval",side)}>Play vs computer <span>→</span></button>
+        </div>
+        <p class="staff-copy">{combined ? "Automatic deployment. Staff handles all support orders and routine repairs." : "Both sides deploy automatically."} Take control anytime in Commanders.</p>
         <div class="sf-choices">
-          <button class="sf-ochre" disabled={seed===null} data-testid="deploy" onclick={()=>seed!==null&&onnew(scenario,seed,true,combined,rail==="naval")}>Auto-deploy &amp; play <span>→</span></button>
+          <button class="sf-secondary" disabled={seed===null} data-testid="deploy" title="Auto-deploy both armies and choose every order" onclick={()=>seed!==null&&onnew(scenario,seed,true,combined,rail==="naval")}>Play both sides</button>
           <button class="sf-secondary" disabled={seed===null} data-testid="new-game" onclick={()=>seed!==null&&onnew(scenario,seed,false,combined,rail==="naval")}>Deploy manually</button>
           <label class="sf-file"><span>Load save</span><input type="file" accept="application/json,.json" aria-label="Load a save" onchange={onfile}/></label>
         </div>
@@ -74,7 +85,7 @@
         <div class="sf-foot">
           <button class="sf-link" data-testid="demo" onclick={study}>Walk through a battle →</button>
           &nbsp; · &nbsp; <TurnSequence {combined}/><br/>
-          Play both sides or assign commanders in game. {combined?'Includes air missions, naval convoys and supply distribution.':'Plays with abstract supply.'}
+          Pick either local mode for full control.
         </div>
       </div>
     </div>

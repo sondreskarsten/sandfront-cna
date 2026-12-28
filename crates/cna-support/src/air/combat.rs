@@ -1,7 +1,7 @@
 //! Interception, anti-aircraft fire, bombing and landing (§§37, 39–46).
 use super::*;
 use crate::charts::{column, nation};
-use crate::fleet::{Fight, Freight, Repair, WorksHit};
+use crate::fleet::{Fight, FlakPlan, Freight, Repair, WorksHit};
 use crate::ledger::Effect;
 use crate::record::{Dict, num};
 use crate::view::Piece;
@@ -846,11 +846,20 @@ impl<'a> Run<'a> {
         let units = self.troops(enemy, h);
         let suppress = (own.iter().filter(|&&i| flights[i].mission == "suppress")
             .fold(0., |n, &i| n + flights[i].survivors) / 3.).floor();
+        let plan = def.flak_missions.at(h);
         let mut groups: Vec<(String, Vec<usize>)> = vec![];
         for &i in own.iter().filter(|&&i| flights[i].mission != "suppress") {
             let f = &flights[i];
+            // In a mission plan use the §46.25 grouping: diving on a
+            // bombing run is low flight, mining is not. Transfers are
+            // exempt. Keep old engagements unchanged without a plan.
+            if plan.is_some() && f.mission == "transfer" {
+                continue;
+            }
+            let diving = f.plane().dive && (plan.is_none() || FlakPlan::mission(&f.mission) == "bomb");
             let key = if f.patrol() { "fighter" }
-                else if f.strafe.is_some() || f.mission.starts_with("strafe") || f.plane().dive { "low" }
+                else if f.strafe.is_some() || f.mission.starts_with("strafe") || diving { "low" }
+                else if plan.is_some() { FlakPlan::mission(&f.mission) }
                 else if f.mission == "torpedo" { "fleet" } else { &f.mission };
             match groups.iter_mut().find(|g| g.0 == key) {
                 Some(g) => g.1.push(i),
@@ -868,6 +877,9 @@ impl<'a> Run<'a> {
                 None => groups.sort_by_key(|(key, _)| class(key) != *order),
             }
         }
+        if let Some(plan) = plan {
+            plan.rank(&mut groups);
+        }
         let split = def.fighter_reserve.at(h).copied().filter(|_| groups.len() > 1);
         let fighters = groups.iter().any(|(key, _)| key == "fighter");
         // Raid first is the divided-fire default. An explicit fighter
@@ -879,6 +891,11 @@ impl<'a> Run<'a> {
         let first_raid = groups.iter().position(|(key, _)| key != "fighter");
         let mut assigned: f64 = 0.;
         for (index, (key, group)) in groups.into_iter().enumerate() {
+            // Keep the split and the raid slot even when the owner declines
+            // this mission. No bill, dice, or extra guns for another class.
+            if plan.is_some_and(|p| p.skips(&key)) {
+                continue;
+            }
             if let Some(reserve) = split {
                 if (key == "fighter" && reserve == 0.) || (key != "fighter" && Some(index) != first_raid) {
                     continue;
@@ -1638,6 +1655,8 @@ impl<'a> Run<'a> {
             a.flak_menu.clear();
             a.concentrate.clear();
             a.flak_order.clear();
+            a.flak_missions.clear();
+            a.mission_menu.clear();
             a.double.clear();
             a.reply.clear();
             a.target = None;

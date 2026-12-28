@@ -98,7 +98,7 @@
   {/if}
   <h3>Off-map boxes</h3>
   {#each off.boxes as { box, pieces } (box)}
-    <h4>{BOX_NAMES[box]} <span class="n">{pieces.length}</span></h4>
+    <h4>{BOX_NAMES[box]} <span class="n">{pieces.length} {pieces.length === 1 ? "unit" : "units"}</span></h4>
     {#if pieces.length > 0}
       {@render counters(pieces, `box-${box}`)}
     {/if}

@@ -334,6 +334,14 @@ export function formatEvent(e: Event, name: Namer = plain, combined = false): st
     const d = e["field-repaired"];
     return `Field repair at ${d.hex}, ${d.weapon}: ${d.die} → ${d.repaired} of ${d.attempted} repaired.`;
   }
+  if ("towed-tripoli" in e) {
+    const d = e["towed-tripoli"];
+    return `${d.points} ${d.weapon} · ${d.stage === 6 ? "Arrived at Tripoli" : "Tow to Tripoli · Stage " + d.stage + " of 6"}.`;
+  }
+  if ("repaired-tripoli" in e) {
+    const d = e["repaired-tripoli"];
+    return `Tripoli · Repaired ${d.repaired} of ${d.attempted} ${d.weapon} · Used ${d.attempted} fuel and ${d.attempted} stores.`;
+  }
   if ("facility-repaired" in e) {
     const d = e["facility-repaired"];
     const kind = d.kind === "major" ? "Major" : "Temporary";

@@ -272,6 +272,17 @@ pub fn view_for(
     if matches!(state.pending, Some(Pending::Losses { .. })) {
         obj["pending"]["losses"].as_object_mut().context("losses")?.remove("held");
     }
+    if viewer == Some(Side::Axis) {
+        let (tows, repairs) = state.tripoli_offers(data);
+        if !tows.is_empty() {
+            obj.insert("tripoli_tows".into(), json!(tows));
+        }
+        if !repairs.is_empty() {
+            obj.insert("tripoli_repairs".into(), json!(repairs));
+        }
+    } else {
+        obj.remove("tripoli");
+    }
     obj.remove("log");
     obj.remove("rng");
     obj.insert("to_act".into(), json!(state.to_act()));

@@ -32,7 +32,9 @@
   import { readAutosave, writeAutosave } from "./autosave";
   import SetupPanel from "./SetupPanel.svelte";
   import StartingStores from "./StartingStores.svelte";
+  import Tripoli from "./Tripoli.svelte";
   import StartScreen from "./StartScreen.svelte";
+  import { localCommand, rememberCommand, resumeCommand, emptyCombatOrder } from "./local-command";
   import Lobby from "./Lobby.svelte";
   import { type Account, SIGN_IN_URL, me } from "./lobby";
   import JoinScreen from "./JoinScreen.svelte";
@@ -147,6 +149,7 @@
   }
   function resume(){
     editing=false;paused=false;problem='';commandDialog.close()
+    autosaveNow()
   }
   function fail(cause:unknown){
     problem=cause instanceof Error?cause.message:String(cause)
@@ -170,7 +173,8 @@
     busy=true;problem=''
     try{
       let pick:Candidate|undefined
-      if(seat==='model'&&!(view.support&&staff[who])){
+      if(emptyAnswer)pick={id:"empty",order:emptyAnswer,description:"No eligible units"}
+      else if(seat==='model'&&!delegated){
         const r=await fetch('/api/land',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({save:current.save()})})
         const reply=await r.json()
         if(token!==version||current!==(engine as LocalEngine).game)return
@@ -188,7 +192,7 @@
       }else pick=window.LandOrders.candidates(current,view)[0]
       if(!pick)throw Error('No automatic choice found. Select an order on the map.')
       if(!await send(pick.order))throw Error('Automatic order declined. Use the manual controls.')
-      message=who===view?.to_act?pick.description:''
+      message=who===view?.to_act&&automatic?pick.description:''
     }catch(e){if(token===version)fail(e)}
     finally{if(token===version)busy=false}
   }
@@ -209,9 +213,17 @@
     }catch(e){fail(e)}
     finally{deploying=false}
   }
-  async function begin(scenario:string,seed:number,auto:boolean,combined:boolean,navalRail:boolean){
+  function configure(config: ReturnType<typeof localCommand>) {
+    seats=config.seats
+    staff=config.staff
+    paused=config.paused
+    privacy=config.privacy
+    pace=seats.axis==='bot'||seats.cw==='bot'?80:350
+  }
+  async function begin(scenario:string,seed:number,auto:boolean,combined:boolean,navalRail:boolean,side?:Side){
     try{
       const e=LocalEngine.newGame(scenario,seed,combined,navalRail)
+      configure(localCommand(side,combined))
       await start(e)
       if(auto)await deploy()
 
@@ -294,7 +306,19 @@
   let curtain: Side | null = $state(null);
   /** The pieces an order moves: the stack panel's ticks (spec, *Moving*). UI-only state. */
   let ticked: PieceId[] = $state([]);
-  const automatic=$derived(!!view?.to_act&&(seats[view.to_act]!=='human'||!!view.support&&staff[view.to_act]));
+  const emptyAnswer = $derived.by(() => {
+    if (!(engine instanceof LocalEngine) || !view?.pending || !("sealed" in view.pending) ||
+        !view.to_act || seats[view.to_act] !== "human" || chapter >= 0 || view.support ||
+        !(staff[view.to_act] || seats[view.to_act === "cw" ? "axis" : "cw"] === "bot")) return null;
+    return emptyCombatOrder(view.pending.sealed.step, sealed?.ok ?? null);
+  });
+  // Starting a tow or moving a workshop changes its destination.
+  // These legal map orders may be absent from the staff shortlist.
+  const maintenance = $derived(view?.clock.phase === "repair" && !view.pending && !view.support &&
+    !view.tripoli_tows?.some(t => t.stage === 0) && !squadrons(view).length && !towable(view).length);
+  const delegated = $derived(!!view?.to_act && staff[view.to_act] && (!!view.support || maintenance));
+  const automatic=$derived(!!view?.to_act&&(seats[view.to_act]!=='human'||delegated||!!emptyAnswer));
+  const gunPlan=$derived(view?.support?.key==='air' && view.support.commands.some(c=>c.id==='aa.done'||c.id==='aa.missions'||c.id.startsWith('aa.site.')))
   const stageGuide=$derived(view ? guide(view) : null);
   function reviewDecision() {
     const panel = ordersPanel?.querySelector<HTMLElement>('[data-testid="pending"],[data-testid="setup"]');
@@ -928,7 +952,7 @@
     custom = [];
     log = [];
     placedNow=[];railStops=[];march=null;tow=null;stopping=false;
-    curtain = curtained && privacy ? curtainAfter(null, view.to_act) : null;
+    curtain = curtained && privacy && view.to_act && seats[view.to_act] === "human" ? curtainAfter(null, view.to_act) : null;
     reportOpen = true;
     illegal = null;
     autosaveNow();
@@ -942,7 +966,10 @@
       const json = await engine.save();
       if (sequence !== saveSequence) return;
       await writeAutosave(json, () => { if (sequence === saveSequence) savePending = true; });
-      if (sequence === saveSequence) saveWarning = "";
+      if (sequence === saveSequence) {
+        saveWarning = "";
+        void rememberCommand(json, {seats: {...seats}, staff: {...staff}, paused, privacy}, () => sequence === saveSequence);
+      }
     } catch {
       if (sequence === saveSequence) saveWarning = "Autosave unavailable. Use Save to export your position.";
     } finally {
@@ -955,9 +982,11 @@
    * any, is kept and the reason shown. A player's load opens behind the
    * curtain (`curtained`): whoever loads may be the side not to act.
    */
-  async function loadJson(json: string, curtained = true): Promise<boolean> {
+  async function loadJson(json: string, curtained = true, controls = {...localCommand(), privacy}): Promise<boolean> {
     try {
-      await start(LocalEngine.load(json), curtained);
+      const loaded = LocalEngine.load(json);
+      configure(controls);
+      await start(loaded, curtained);
       loadError = null;
       return true;
     } catch (e) {
@@ -994,7 +1023,10 @@
       const json = await readAutosave();
       if (sequence !== saveSequence || engine) return;
       if (json === null) loadError = "The saved position is no longer available.";
-      if (json === null || !(await loadJson(json))) autosave = null;
+      if (json === null) { autosave = null; return; }
+      const controls = await resumeCommand(json);
+      if (sequence !== saveSequence || engine) return;
+      if (!(await loadJson(json, true, controls))) autosave = null;
     } catch {
       loadError = "Could not read the autosave. Load a saved JSON file to continue.";
     }
@@ -1074,7 +1106,7 @@
 {/if}
 <div class="app" inert={!!curtain}>
   {#if deploying}<div class="sf-loading" role="status"><b>Deploying both armies…</b><p>Checking placements against the scenario.</p></div>{/if}
-  <dialog class="sf-commanders" bind:this={commandDialog} onclose={()=>{editing=false}}>
+  <dialog class="sf-commanders" bind:this={commandDialog} onclose={()=>{editing=false;autosaveNow()}}>
     <div class="sf-cap"><h2>Commanders</h2><button aria-label="Close" onclick={()=>commandDialog.close()}>×</button></div>
     <div class="sf-config">
       <p>Choose a controller for each side. Automatic play stops at a human decision.</p>
@@ -1086,10 +1118,10 @@
           </select>
         </label>
         {#if view?.combined&&seats[seat]!=='bot'}
-          <label class="sf-staff"><input type="checkbox" data-testid={'staff-'+seat} bind:checked={staff[seat]}/> Delegate {sideName(seat)} air, supply, shipping and replacements</label>
+          <label class="sf-staff"><input type="checkbox" data-testid={'staff-'+seat} bind:checked={staff[seat]}/> Delegate all {sideName(seat)} support orders and routine repairs</label>
         {/if}
       {/each}
-      <label class="sf-seat">Time between orders<select bind:value={pace}><option value={1000}>1 second</option><option value={350}>Fast</option><option value={10}>Maximum speed</option></select></label>
+      <label class="sf-seat">Time between orders<select bind:value={pace}><option value={1000}>1 second</option><option value={350}>Fast</option><option value={80}>Brisk</option><option value={10}>Maximum speed</option></select></label>
       <label><input type="checkbox" bind:checked={privacy}/> Hide the board for hot-seat handover</label>
       <p class="sf-explain">Play locally with open information. The handover screen keeps replies out of sight. Saves contain the complete position.</p>
       {#if !available.axis && !available.cw}<p class="sf-explain">For connected models, start the included Node server and configure one or both commanders. You can also copy orders to a model here.</p>{/if}
@@ -1179,16 +1211,21 @@
           {:else if savePending}<p role="status" data-testid="autosave-pending">Saving campaign…</p>{/if}
           {#if chapter<0 && !online && view.to_act && stageGuide && !preparing}
             <section class="sf-guide" class:cw={view.to_act==='cw'}>
-              <div class="sf-guide-title"><small>{sideName(view.to_act)} · {view.support&&staff[view.to_act]?'Staff':seats[view.to_act]==='model'?'LLM':seats[view.to_act]==='bot'?'Computer':automatic?'Staff':'Human'}</small>
+              <div class="sf-guide-title"><small>{sideName(view.to_act)} · {delegated?'Staff':seats[view.to_act]==='model'?'LLM':seats[view.to_act]==='bot'?'Computer':automatic?'Staff':'Human'}</small>
                 <button onclick={()=>manual(stageGuide![2])}>§ {stageGuide[2]} ↗</button></div>
-              <h2>{stageGuide[0]}</h2>
-              <p>{stageGuide[1]}</p>
+              {#if gunPlan}
+                <h2>Anti-aircraft fire</h2>
+                <p>Guns fire automatically. Set priorities for this position before raids are revealed.</p>
+              {:else}
+                <h2>{stageGuide[0]}</h2>
+                <p>{stageGuide[1]}</p>
+              {/if}
               {#if view.pending && 'set-up' in view.pending}
                 <button class="sf-ochre" disabled={busy||deploying||(automatic&&!paused)} onclick={deploy}>Auto-deploy remaining forces</button>
               {/if}
               {#if automatic}
                 <div class="sf-inline">
-                  <button onclick={()=>{paused=!paused;if(paused){version++;busy=false}}} data-testid="pause-auto">{paused?'Resume':'Pause'}</button>
+                  <button onclick={()=>{paused=!paused;if(paused){version++;busy=false}autosaveNow()}} data-testid="pause-auto">{paused?'Resume':'Pause'}</button>
                   {#if paused}<button onclick={step} disabled={busy}>Step</button>{/if}
                   <span>{busy?'Thinking…':paused?'Paused':'Running'}</span>
                 </div>
@@ -1197,7 +1234,7 @@
                 {#if (!automatic||paused)&&!deploying&&!view.support}
                   <button aria-expanded={advice!==null} disabled={busy} data-testid="suggest" onclick={suggest}>{advice?'Hide orders ↑':'Suggest orders ↓'}</button>
                 {/if}
-                {#if view.support&&(!automatic||paused)&&(hex||(staffOrder?.priority??0)>0)}
+                {#if view.support&&!gunPlan&&(!automatic||paused)&&(hex||(staffOrder?.priority??0)>0)}
                   <button disabled={busy||deploying} data-testid="support-end" onclick={()=>send({campaign:'end'})}>Finish phase →</button>
                 {/if}
                 {#if view.field&&(!automatic||paused)}
@@ -1219,7 +1256,7 @@
                   {/each}
                 </div>
               {/if}
-              {#if view.support&&(!automatic||paused)&&!hex}
+              {#if view.support&&!gunPlan&&(!automatic||paused)&&!hex}
                 {@const best=(staffOrder?.priority??0)>0 ? staffOrder : undefined}
                 <button class="sf-ochre" disabled={busy||deploying} data-testid="staff-pick"
                   onclick={()=>issueCampaign(best?.id??'end')}>{best?best.title:'End '+view.support.title.toLowerCase()} →</button>
@@ -1227,6 +1264,10 @@
               {#if message&&!advice}<p class="sf-result">{message}</p>{/if}
               {#if problem}<p role="alert">{problem}</p>{/if}
             </section>
+          {/if}
+          {#if view.clock.phase === "repair" && view.to_act === "axis" && previewOrder &&
+              (view.tripoli || view.tripoli_tows?.length || view.tripoli_repairs?.length) && (!automatic || paused)}
+            <Tripoli {view} preview={previewOrder} {send} {busy} />
           {/if}
           {#if view.parent_shifts?.length && previewOrder && (!automatic || paused)}
             <FormationChanges {view} preview={previewOrder} {send} {busy} locate={locateFormation} />

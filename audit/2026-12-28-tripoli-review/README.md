@@ -1,0 +1,18 @@
+# 5:19:41 · Tripoli tank repairs
+
+**Controlled** in the combined game. The supplied scenario defines a workshop and dump. The test starts with an independently staged wreck and makes no claim about the exact vehicles in the video.
+
+## Reproduction
+
+Run `node --test tests/video-tripoli-review.mjs` from the repository root. Set `SANDFRONT_RULES_135` to the supplied clean R checkout at `fb6ee2800846183cc8c0ea66e2fec4f9807ddc3c` to include the R check. Optionally set `RSCRIPT` to the Rscript executable. To produce four controlled setup files for a local browser run `node tests/video-tripoli-review.mjs --fixtures <directory>`.
+
+* [Graziani’s Offensive](../../vendor/cna/data/scenarios/grazianis-offensive.json) lists a major workshop in the Tripoli box at lines 886–892. The [land distance table](../../vendor/cna/data/tables/off-map-distances.json) gives 2, 2 and 6 stages from Nofilia to Tripoli. A towing allowance of 10 CP falls in the last band. Counting this journey as a tow is the supplied R inference F214 A in `data-raw/rulings.R` lines 59 and 236. F214 B refuses the trip.
+* Game revision `900af86` held a Tripoli supply dump but only accepted map hexes for wreck positions, towing and facility repair. Module `06f28652` adds separate Axis orders for towing to Tripoli and repair there, leaving the map orders unchanged. A control tow from A2802 to A2703 works. At the on-map temporary workshop in Benghazi (A4827) the independent die 4 test repairs one of four and charges four fuel and four stores.
+* The off-map control deploys seed 7, places four loose Italian M13/40 points with 16 fuel at A2802 in phase K and retains two distant units to avoid unrelated combat. The test advances with regular orders, reopens each tow and refuses a second move of those points in one stage. After the sixth tow, repair waits until GT3.1. A die of 4 repairs two points at the major site. Short fuel or stores refuses the order without changing the save. Subsequent rolls recover the last two. Seven attempts cost seven fuel and seven stores in total. Releasing 16 carried fuel into Tripoli changes fuel from 5,000 to 5,009 and stores from 250 to 243.
+* The R check uses `R/logistics.R` lines 1014–1123 with four M 13/40 points. A repeat tow fails §21.63, entry from A2703 fails §8.85 and immediate repair at arrival fails §22.13. The test clears the two timing flags between windows following `tests/testthat/test-x-register-gaps.R` lines 27–48. Die 1 repairs three of four at the major site, creates three replacement points there and leaves six of ten fuel and stores each. This is an independent die control.
+
+## Boundaries
+
+The optional state keeps Axis transit lots by model, nation and stage, plus Axis repaired points by model in the box. The campaign ledger pays the major facility before a roll. On the supplied scenario openings with a controlled Axis wreck at A2802, the menu offered the trip in Graziani, the Italian Campaign, Rommel’s Arrival, the full campaign and both campaign variants starting at GT26. The repair lists in Operation Crusader, The Last Chance and The Long Retreat exclude Tripoli under R-099.
+
+This covers combined Axis-owned loose tank points. Captured, destroyed, unit-bound and non-tank wrecks remain outside this route. Issuing or shipping repaired points from the box, directing map tows toward the exit and allowing abstract-supply play are separate tasks. Existing saves with no such order have no extra Tripoli record. Counts in transit and the combined balance of arrivals and replacements are checked against recorded tows on load. This checks accounting and does not authenticate edited saves.

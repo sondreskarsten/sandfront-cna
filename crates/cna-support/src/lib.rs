@@ -44,6 +44,22 @@ pub struct Support {
 pub const PARTS: [&str; 7] = ["logistics", "air", "convoys", "production", "training", "works", "raids"];
 
 impl Support {
+    /// Only the Axis depot at Tripoli can pay the off-map workshop.
+    /// Debit before rolling, on the same copy as the wrecks and die.
+    pub fn pay_tripoli_repair(&mut self, points: u32) -> bool {
+        let Some(ledger) = self.ledger.as_mut() else { return false };
+        let n = f64::from(points);
+        let Some(stock) = Arc::make_mut(ledger).axis.dumps.get_mut("Tripoli") else {
+            return false;
+        };
+        if points == 0 || !(stock.fuel >= n && stock.stores >= n) {
+            return false;
+        }
+        stock.fuel -= n;
+        stock.stores -= n;
+        true
+    }
+
     pub fn load(&mut self, part: &str, text: &str) -> Result<(), serde_json::Error> {
         if part != PARTS[0] {
             return self.extra.load(part, text);
