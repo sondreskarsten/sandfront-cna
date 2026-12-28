@@ -286,7 +286,8 @@ impl GameState {
             .ok_or_else(|| anyhow::anyhow!("Invalid troop train"))?;
         let ids: Vec<_> = id.split('+').map(|s| PieceId::from(s.to_owned())).collect();
         anyhow::ensure!(ids.len() <= 2 * RAIL_SP as usize && ids.windows(2).all(|w| w[0] < w[1])
-            && self.parting_from(&ids).is_empty(), "Invalid train formation");
+            && ids.iter().all(|id| self.parting_from(std::slice::from_ref(id)).is_empty()),
+            "Invalid train formation");
         let path = self.rail_reaches(data, &ids)?.into_iter().find(|r| r.hex.to_string() == dest)
             .ok_or_else(|| anyhow::anyhow!("Invalid rail destination"))?.path;
         Ok(self.rail(data, &ids, &path, &[])?)
