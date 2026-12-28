@@ -24,6 +24,7 @@
   import Pending from "./Pending.svelte";
   import { retreatException } from "./pending";
   import PhaseControls from "./PhaseControls.svelte";
+  import CloseAssault from "./CloseAssault.svelte";
   import Placements from "./Placements.svelte";
   import BuiltHexsides from "./BuiltHexsides.svelte";
   import Works from "./Works.svelte";
@@ -1276,7 +1277,7 @@
     <div class="body">
       <main class="board" data-watching={watching || undefined}
         data-field-order={(purpose==="move" && view.clock.phase==="movement-combat" && onMap && ticked.length>0) ||
-          (view.pending && ("losses" in view.pending || "reaction" in view.pending)) || undefined}
+          view.clock.segment === "close-assault" || (view.pending && ("losses" in view.pending || "reaction" in view.pending)) || undefined}
         bind:clientWidth={boardWidth} inert={deploying || busy || (automatic&&!paused)}>
         <Map game={view} onfront={()=>{if(view?.support)hex=null}}
           onempty={()=>{if(preparing&&!storesPanel?.selectAt(null))hex=null}}
@@ -1435,6 +1436,9 @@
               (view.tripoli || view.tripoli_tows?.length || view.tripoli_repairs?.length) && (!automatic || paused)}
             <Tripoli {view} preview={previewOrder} {send} {busy} />
           {/if}
+          {#if view.clock.segment === "close-assault" && previewOrder && (!automatic || paused) && !planning && !deploying}
+            <CloseAssault {view} preview={previewOrder} {send} {busy} />
+          {/if}
           {#if view.parent_shifts?.length && previewOrder && (!automatic || paused)}
             <FormationChanges {view} preview={previewOrder} {send} {busy} locate={locateFormation} />
           {/if}
@@ -1455,7 +1459,7 @@
           {/if}
           {#if view.raids?.length&&(!automatic||paused)}
             {@const here = view.raids.filter(raid=>raid.hex===panelHex)}
-            <details class="sf-dispatch sf-raids" data-testid="raids" open={!displayPiece}>
+            <details class="sf-dispatch sf-raids" data-testid="raids" open={!displayPiece && view.clock.segment!=="close-assault"}>
               <summary>Raids and fuel · {here.length?here.length+' here · ':''}{view.raids.length} total</summary>
               <button class="sf-link" onclick={()=>manual('27.5')}>Field reference §27.5 ↗</button>
               {#each [...here,...view.raids.filter(raid=>raid.hex!==panelHex)] as raid (raid.id)}
@@ -1502,26 +1506,6 @@
             <section class="panel over" data-testid="over">
               <h2>Game over</h2>
               <p>The engine takes no more orders (60.22). <button type="button" data-testid="show-report" onclick={() => (reportOpen = true)}>Show the victory report</button></p>
-            </section>
-          {/if}
-          {#if myTurn && (view.anti_armour_releases ?? []).length > 0}
-            <section class="panel assault" data-testid="release-panel">
-              <h2>No armour found</h2>
-              <p>Anti-armour fire found no armour: up to half the points aimed at the hex may join an assault on it (14.23).</p>
-              <ul class="releases">
-                {#each view.anti_armour_releases ?? [] as r (r.piece + r.target)}
-                  <li data-testid="release-anti-armour">
-                    {view.pieces[r.piece] ? label(view.pieces[r.piece]).long : r.piece} at {r.target}:
-                    <button type="button" onclick={() => send({ "release-anti-armour": { piece: r.piece, target: r.target, points: r.points } })}>Release {r.points} to assault</button>
-                  </li>
-                {/each}
-              </ul>
-            </section>
-          {/if}
-          {#if toAssault.length > 0}
-            <section class="panel assault" data-testid="assault-panel">
-              <h2>Close assault · {toAssault.length} to resolve</h2>
-              <p>Click an outlined hex to resolve the assault assigned against it: {toAssault.join(", ")}. Pass ends the step once every one is resolved (15.2x).</p>
             </section>
           {/if}
           {#if myTurn}
@@ -1621,7 +1605,16 @@
               picked = o.unplace.piece;
             }
           }} />
-          {#if chapter<0&&!view.support}<OffMap {view} {picked} {onpick} {ticked} {ontick} />{/if}
+          {#if chapter<0&&!view.support}
+            {#if view.clock.segment==="close-assault" && !view.pending}
+              <details class="sf-dispatch" data-testid="assault-transit">
+                <summary>In transit and off-map</summary>
+                <OffMap {view} {picked} {onpick} {ticked} {ontick} />
+              </details>
+            {:else}
+              <OffMap {view} {picked} {onpick} {ticked} {ontick} />
+            {/if}
+          {/if}
           </div>
           <div class="more" aria-hidden="true"><span>More below ▾</span></div>
           {/if}
@@ -1764,10 +1757,6 @@
   }
   .panel p {
     margin: 0;
-  }
-  .panel.assault {
-    background: #fbe3e1;
-    border: 1px solid #d9847d;
   }
   .panel.online {
     background: #e9e4d8;

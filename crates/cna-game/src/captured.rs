@@ -168,35 +168,52 @@ impl GameState {
             .collect()
     }
 
-    /// The captured share of close-assault losses (15.85, 15.86, 15.89):
-    /// `pct` of the raw points `lost` absorbed, rounded up, met by the
-    /// lost TOE points in the order they went. With captured equipment
-    /// (R-152) the infantry-type ones are prisoner points and the rest
-    /// the captor's replacement points; without it all are prisoners.
+    /// Allocate the captured share in the owner's loss order (§§15.85–15.86).
+    /// A final point can absorb more damage than the amount still due. The
+    /// readings-aware game caps each payment at its obligation and rounds
+    /// the cumulative quota only once. It assigns the increase to the guns.
     pub(crate) fn captured_share(
         &self,
         data: &Data,
         pct: u32,
-        lost: &[(PieceId, u32)],
+        ordinary_due: u32,
+        ordinary: &[(PieceId, u32)],
+        gun_due: u32,
+        guns: &[(PieceId, u32)],
     ) -> (u32, BTreeMap<&'static str, u32>) {
-        let raw: u32 = lost.iter().map(|(_, r)| r).sum();
-        let mut left = (pct * raw).div_ceil(100);
         let mut prisoners = 0;
         let mut spoils: BTreeMap<&'static str, u32> = BTreeMap::new();
-        for (id, r) in lost {
-            if left == 0 {
-                break;
+        let mut allocate = |lost: &[(PieceId, u32)], mut left: u32| {
+            for (id, rate) in lost {
+                if left == 0 {
+                    break;
+                }
+                left = left.saturating_sub(*rate);
+                match self
+                    .modules
+                    .captured_equipment
+                    .then(|| self.spoil_of(data, &self.pieces[id]))
+                    .flatten()
+                {
+                    Some((key, each)) => *spoils.entry(key).or_default() += each,
+                    None => prisoners += 1,
+                }
             }
-            left = left.saturating_sub(*r);
-            match self
-                .modules
-                .captured_equipment
-                .then(|| self.spoil_of(data, &self.pieces[id]))
-                .flatten()
-            {
-                Some((key, each)) => *spoils.entry(key).or_default() += each,
-                None => prisoners += 1,
-            }
+            left
+        };
+        let rated = |lost: &[(PieceId, u32)]| lost.iter().map(|(_, rate)| *rate).sum::<u32>();
+        let quota = |raw: u32| (pct * raw).div_ceil(100);
+        if self.modules.capture_by_damage {
+            let raw = ordinary_due.min(rated(ordinary));
+            let vulnerability = gun_due.min(rated(guns));
+            let first = quota(raw);
+            allocate(ordinary, first);
+            allocate(guns, quota(raw + vulnerability) - first);
+        } else {
+            // Original games pool all ratings and carry the unpaid balance
+            // across the boundary, even when restored mid-assault.
+            let left = allocate(ordinary, quota(rated(ordinary) + rated(guns)));
+            allocate(guns, left);
         }
         (prisoners, spoils)
     }
@@ -503,13 +520,67 @@ mod tests {
         // Two infantry points at 1 and two tanks at 4: ten raw points.
         let lost = [(foot.clone(), 1), (tanks.clone(), 4), (foot, 1), (tanks, 4)];
         assert_eq!(
-            state.captured_share(&data, 50, &lost),
+            state.captured_share(&data, 50, 10, &lost, 0, &[]),
             (1, BTreeMap::from([("captured tank", 1)]))
         );
-        assert_eq!(state.captured_share(&data, 10, &lost), (1, BTreeMap::new()));
-        assert_eq!(state.captured_share(&data, 0, &lost), (0, BTreeMap::new()));
+        assert_eq!(state.captured_share(&data, 10, 10, &lost, 0, &[]), (1, BTreeMap::new()));
+        assert_eq!(state.captured_share(&data, 0, 10, &lost, 0, &[]), (0, BTreeMap::new()));
         state.modules.captured_equipment = false;
-        assert_eq!(state.captured_share(&data, 50, &lost), (2, BTreeMap::new()));
+        assert_eq!(state.captured_share(&data, 50, 10, &lost, 0, &[]), (2, BTreeMap::new()));
+    }
+
+    #[test]
+    fn capture_caps_the_two_payments_and_rounds_the_running_total_once() {
+        let data = graziani();
+        let mut state = GameState::with_modules(&data, 23, Modules::ALL).unwrap();
+        auto_place(&data, &mut state);
+        let foot = vec![(pid("unit:cw:1-krrc"), 2); 3];
+        let artillery = BTreeMap::from([("captured artillery", 1)]);
+        for (unit, rate, previous) in [("unit:cw:4-rha", 5, 2), ("unit:cw:7-med", 7, 3)] {
+            let gun = [(pid(unit), rate)];
+            state.modules.capture_by_damage = false;
+            assert_eq!(
+                state.captured_share(&data, 33, 6, &foot, 3, &gun),
+                (previous, BTreeMap::new())
+            );
+            state.modules.capture_by_damage = true;
+            // 10% of six and of nine both round to one. Rounding each
+            // payment separately would also capture a gun.
+            assert_eq!(state.captured_share(&data, 10, 6, &foot, 3, &gun), (1, BTreeMap::new()));
+            for (pct, people) in [(25, 1), (33, 1), (50, 2), (75, 3)] {
+                assert_eq!(
+                    state.captured_share(&data, pct, 6, &foot, 3, &gun),
+                    (people, artillery.clone())
+                );
+            }
+            // F118 B reserves three of the original six for the guns.
+            // Two infantry at rate two cover the other three.
+            assert_eq!(
+                state.captured_share(&data, 33, 3, &foot[..2], 3, &gun),
+                (1, artillery.clone())
+            );
+            // The sole point belongs to the gun payment under F118 B.
+            assert_eq!(state.captured_share(&data, 10, 0, &[], 1, &gun), (0, artillery.clone()));
+        }
+    }
+
+    #[test]
+    fn capture_keeps_chosen_order_and_cannot_spend_absent_points() {
+        let data = graziani();
+        let mut state = GameState::with_modules(&data, 23, Modules::ALL).unwrap();
+        auto_place(&data, &mut state);
+        state.modules.capture_by_damage = true;
+        let mut chosen = [(pid("unit:cw:1-krrc"), 2), (pid("unit:cw:1-rtr"), 4)];
+        // The obligation is five, the final point overshoots by one.
+        // 33% of five requires two raw points from the first entry.
+        assert_eq!(state.captured_share(&data, 33, 5, &chosen, 3, &[]), (1, BTreeMap::new()));
+        chosen.reverse();
+        assert_eq!(
+            state.captured_share(&data, 33, 5, &chosen, 3, &[]),
+            (0, BTreeMap::from([("captured tank", 1)]))
+        );
+        // No gun obligation can create equipment if no gun was removed.
+        assert_eq!(state.captured_share(&data, 75, 5, &[], 3, &[]), (0, BTreeMap::new()));
     }
 
     #[test]

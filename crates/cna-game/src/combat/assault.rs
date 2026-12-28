@@ -1575,7 +1575,7 @@ impl GameState {
             ));
         }
         let a_toe = a_taken.len() as u32;
-        let mut d_taken = self.absorb_listed(
+        let d_taken = self.absorb_listed(
             data,
             &mut defender_shares,
             |_, p| p.per_point(Kind::Defence, paren_d),
@@ -1600,28 +1600,25 @@ impl GameState {
         );
         let a_toe = a_toe + a_gun.len() as u32;
         let d_toe = d_toe + d_gun.len() as u32;
-        a_taken.extend(a_gun);
-        d_taken.extend(d_gun);
 
-        // Prisoners (15.89).
-        // The captor holds them: the defender in the assaulted hex, the
-        // attacker with its stack (28.12).
-        // The share is of the raw points lost, the guns' vulnerability
-        // points included (15.85, 15.86). With captured equipment (R-152)
-        // it splits: infantry-type points are prisoners, guns and
-        // vehicles the captor's replacement points.
-        for (side, hit, taken, held_in) in [
-            (phasing, a_roll.captured, a_taken, target.clone()),
-            (other, d_roll.captured, d_taken, captor_hex.clone()),
+        // Keep ordinary and gun payments separate until the prisoner roll.
+        // F118 B has already reduced ordinary_a and ordinary_d. The second
+        // obligation is still measured from the original raw loss (§15.84).
+        // Roll exactly once for a captured result with any points removed.
+        for (side, hit, ordinary, paid, raw, guns, held_in) in [
+            (phasing, a_roll.captured, ordinary_a, a_taken, a_lost, a_gun, target.clone()),
+            (other, d_roll.captured, ordinary_d, d_taken, d_lost, d_gun, captor_hex.clone()),
         ] {
-            if hit && !taken.is_empty() {
+            if hit && (!paid.is_empty() || !guns.is_empty()) {
                 let die = self.rng.d6();
                 events.push(Event::DieRolled {
                     purpose: format!("prisoners from {side}"),
                     value: die,
                 });
                 let pct = data.prisoners.percent(die).unwrap_or(0);
-                let (points, taken) = self.captured_share(data, pct, &taken);
+                let (points, taken) = self.captured_share(
+                    data, pct, ordinary, &paid, raw.div_ceil(2), &guns,
+                );
                 events.push(Event::Prisoners { side, points });
                 self.capture_prisoners(data, side.other(), &held_in, points, &mut events);
                 let tanks = taken

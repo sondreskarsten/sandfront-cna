@@ -333,6 +333,11 @@ pub struct Modules {
     /// engine do.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub loss_choices: bool,
+    /// The readings-aware Combined launch uses the damage required for
+    /// each capture payment (§§15.85–15.86). Earlier saves omitted this
+    /// flag and continue to pool the full ratings of all points removed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub capture_by_damage: bool,
 }
 
 impl Modules {
@@ -345,7 +350,8 @@ impl Modules {
         ..Modules::ALL
     };
 
-    /// Every module on: what a new game of the app plays.
+    /// Baseline for the original constructors. A readings-aware launch
+    /// also enables capture_by_damage and carries it in saves and logs.
     pub const ALL: Modules = Modules {
         abstract_supply: true,
         breakdown: true,
@@ -387,6 +393,7 @@ impl Modules {
         setup_stacking: true,
         harbour_choices: true,
         loss_choices: true,
+        capture_by_damage: false,
     };
 
     pub(crate) fn is_default(&self) -> bool {
