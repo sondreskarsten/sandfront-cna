@@ -15,6 +15,8 @@ In both solo modes, your staff assigns default combat losses when possible. In *
 
 Your staff can finish a completed assault automatically when it verifies that the same choices remain available in reserve release. It waits for you if an attack, retreat or capture placement still needs a decision. To step through those transitions yourself, clear **Finish assaults when no combat choices remain** in **Commanders**.
 
+During movement, **Continue to combat** appears when contact requires combat. When the engine allows you to finish immediately, choose **Review reserves** to keep the opportunity to move again or **Finish movement and combat** to move on. Expand **Raids and fuel** for local alternatives. Closing the list keeps your orders available.
+
 In new Land games, moving a real supply unit draws one local fuel point on its first move of the stage. The preview shows the charge. Leave **Paid by** on automatic or choose a source for that move. Dummy supplies travel without fuel. Older saves keep their original costs. For the optional manual opening, see [trucks attached to headquarters](audit/2026-12-28-transport43/attached-ui.md) and [supply movement](audit/2026-12-28-transport43/supply-fuel.md).
 
 **Play both sides** deploys both armies under your control. In this combined opening your first decision is strategic air assignment. **Deploy manually** lets you place both armies yourself.

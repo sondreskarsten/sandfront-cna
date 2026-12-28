@@ -72,6 +72,16 @@ jobs:
           node audit/2026-12-28-transport43/automatic.mjs 53 > "$RUNNER_TEMP/opening"
           node audit/2026-12-28-transport43/automatic.mjs 53 --fresh > "$RUNNER_TEMP/fresh"
           diff -u "$RUNNER_TEMP/opening" "$RUNNER_TEMP/fresh"
+      - name: Verify legal exits, patrol decisions and truck returns
+        run: |
+          export SANDFRONT_MOUNT=1
+          export SOLO_FRICTION_SAVES="$RUNNER_TEMP/solo-friction"
+          export PATROL_HANDOVER_SAVES="$RUNNER_TEMP/patrol-handover"
+          node audit/2026-12-28-march40/results.mjs
+          node audit/2026-12-28-mounting/return-proof.mjs
+          node --test --test-concurrency=1 tests/mounting-staff.mjs tests/solo-friction.mjs tests/patrol-handover.mjs
+          python -X utf8 -u theatre3d/test-movement-exits.py "$SOLO_FRICTION_SAVES" proof/handovers/movement
+          python -X utf8 -u theatre3d/test-patrol-handover.py "$PATROL_HANDOVER_SAVES" Sandfront-3D.html proof/handovers/patrol
       - name: Save desktop evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
