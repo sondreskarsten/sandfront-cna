@@ -10,6 +10,7 @@
   import { repairedAt } from "./replacements";
   import { replacementName } from "./format";
   import { loadLabel, motorisationAt } from "./supply";
+  import { receiverAt } from "./supply-transport";
   import type { Order, PieceId, View } from "./types";
 
   let {
@@ -250,8 +251,12 @@
                 {#if p.breakdown_halves}
                   · <span data-testid="breakdown-points" title="Breakdown points this OpStage (21.2x)">BP {p.breakdown_halves / 2}</span>
                 {/if}
-              {:else if loadLabel(p)}
-                · <span data-testid="load">{loadLabel(p)}</span>
+              {:else}
+                {@const receiver = receiverAt(view, p.id)}
+                {#if loadLabel(p)} · <span data-testid="load">{loadLabel(p)}</span>{/if}
+                {#if receiver}
+                  · <strong data-testid="supply-transport-held" data-piece={p.id}>{receiver} transport</strong>
+                {/if}
               {/if}
               {#each markers(p, view) as m (m)}
                 <span class="marker {m}">{m.replace("-", " ")}</span>
