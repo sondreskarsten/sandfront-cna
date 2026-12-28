@@ -9,7 +9,7 @@
 //! The facilities are the scenario's (R-099); a side whose set-up lists
 //! none has 22.31's: Alexandria and Cairo for the Commonwealth, the
 //! Tripoli box for the Axis, Tobruk for whoever holds it. Wrecks stand
-//! only in map hexes, so the Tripoli box repairs nothing yet.
+//! in map hexes here. Combined Axis tows into the box use tripoli.rs.
 
 use crate::breakdown::Wreck;
 use crate::clock::Phase;
