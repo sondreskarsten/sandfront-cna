@@ -54,6 +54,7 @@ mod prisoners;
 mod raider_forming;
 mod raiders;
 mod rail;
+mod readings;
 pub mod reach;
 mod reaction;
 mod reassign;

@@ -97,6 +97,13 @@ impl Game {
         let data=data(slug)?;
         Ok(Game {state:GameState::combined_game(data,seed)?,data})
     }
+    /// Choose the rail window at creation. It cannot be edited mid-game.
+    pub fn combined_with_rail(slug: &str, seed: u64, naval: bool) -> Result<Self> {
+        let mut game = Self::combined(slug, seed)?;
+        game.state.ruleset.set("R-072", if naval { 2 } else { 1 })
+            .map_err(anyhow::Error::msg)?;
+        Ok(game)
+    }
     pub fn air_landable(&self,piece:&str,hex:&str,drop:bool)->Result<bool>{
         let id:PieceId=serde_json::from_value(Value::String(piece.to_owned()))?;
         Ok(self.state.air_landable(self.data,&id,&HexId::parse(hex)?,drop))
