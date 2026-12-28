@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { View, Order, HexId } from "./types";
+  import type { View, Order, HexId, StartingTrucks } from "./types";
+  import { convoyLoad, withinAllocation } from "./supply-transport";
   let { view, active = $bindable(false), hex, locate, check, send }: {
     view: View;
     active: boolean;
@@ -9,7 +10,9 @@
     send: (order: Order) => Promise<boolean>;
   } = $props();
 
-  let mode = $state<"ride" | "supply">("ride");
+  type Mode = "ride" | "supply" | "trucks";
+  let mode = $state<Mode>("ride");
+  let trucks = $state<StartingTrucks>({ light: 0, medium: 0, heavy: 0 });
   let rider = $state("");
   let pool = $state(0);
   let ammo = $state(0);
@@ -19,11 +22,15 @@
   const depots = $derived((view.starting_supply_options ?? []).filter(d => d.example && d.remaining >= d.cost));
   const unit = $derived(groups.find(x => x.piece === rider));
   const site = $derived(depots.find(x => x.pool === pool));
+  const allocations = $derived(view.starting_truck_options ?? []);
+  const allocation = $derived(allocations.find(x => x.pool === pool));
+  const legalLoad = $derived(allocation && withinAllocation(trucks, allocation.remaining));
   const cargo = $derived(ammo + Math.ceil(fuel / 3));
   const free = $derived((unit?.spare ?? 0) - cargo);
   const valid = $derived([ammo, fuel].every(x => Number.isSafeInteger(x) && x >= 0) && free >= 0);
   const order: Order | null = $derived(!active ? null : mode === "ride"
     ? unit && valid ? {"load-starting-points": { piece: unit.piece, ammo, fuel }} : null
+    : mode === "trucks" ? legalLoad && hex ? {"place-starting-trucks": { pool, hex, trucks: { ...trucks } }} : null
     : site && hex ? {"create-starting-supply": { pool: site.pool, hex }} : null);
   let checked = $state.raw<Order | null>(null);
   let refusal = $state<string | null>(null);
@@ -53,14 +60,15 @@
   }
   function selectPool(id: number) {
     pool = id;
-    const selected = depots.find(x => x.pool === id);
+    const selected = mode === "trucks" ? allocations.find(x => x.pool === id) : depots.find(x => x.pool === id);
+    if (mode === "trucks" && allocation) trucks = convoyLoad(allocation.remaining);
     if (selected?.example) locate(selected.example);
   }
-  function open(kind: "ride" | "supply") {
+  function open(kind: Mode) {
     mode = kind;
     active = true;
     if (kind === "ride") selectUnit((groups.find(x => x.hex === hex) ?? groups[0]).piece);
-    else selectPool(depots[0].pool);
+    else selectPool(kind === "trucks" ? allocations[0].pool : depots[0].pool);
   }
   async function confirm() {
     if (!order || order !== checked || refusal || pending) return;
@@ -78,10 +86,13 @@
     {#if depots.length}
       <button data-testid="form-supply" onclick={() => open("supply")}>Form supply unit <span>{depots.length} {depots.length === 1 ? "pool" : "pools"}</span></button>
     {/if}
+    {#if allocations.length}
+      <button data-testid="stage-trucks" onclick={() => open("trucks")}>Stage trucks <span>For existing supplies</span></button>
+    {/if}
   </div>
 {:else}
   <div class="kit" data-testid="starting-stores">
-    <div class="bar"><strong>{mode === "ride" ? "Assign transport" : "Form supply unit"}</strong>
+    <div class="bar"><strong>{mode === "ride" ? "Assign transport" : mode === "trucks" ? "Stage trucks" : "Form supply unit"}</strong>
       <button class="back" disabled={pending} onclick={() => active=false}>Cancel</button>
     </div>
     {#if mode === "ride" && unit}
@@ -105,6 +116,29 @@
       {:else}
         <p>The troops need every point. They can carry no extra supplies.</p>
       {/if}
+    {:else if mode === "trucks" && allocation}
+      <select aria-label="Truck allocation" value={String(pool)} onchange={e => selectPool(Number(e.currentTarget.value))}>
+        {#each allocations as a (a.pool)}
+          <option value={String(a.pool)}>{a.area} · {a.remaining.medium + a.remaining.heavy} usable points</option>
+        {/each}
+      </select>
+      <p>Place trucks at a supply unit. Assign them during organisation. A full unit needs 30 points and a dummy needs 6.</p>
+      <div class="cargo">
+        <label>Medium · {allocation.remaining.medium}<input type="number" min="0" max={allocation.remaining.medium} step="1" bind:value={trucks.medium} /></label>
+        <label>Heavy · {allocation.remaining.heavy}<input type="number" min="0" max={allocation.remaining.heavy} step="1" bind:value={trucks.heavy} /></label>
+      </div>
+      {#if allocation.remaining.light}
+        <details>
+          <summary>Light trucks · no carrying points</summary>
+          <label>Light · {allocation.remaining.light}<input type="number" min="0" max={allocation.remaining.light} step="1" bind:value={trucks.light} /></label>
+        </details>
+      {/if}
+      {#if legalLoad}
+        <p>{trucks.medium + trucks.heavy} transport points here. {allocation.remaining.medium - trucks.medium} medium points left for new supply units.</p>
+      {/if}
+      {#if allocation.example}
+        <button class="site" onclick={() => allocation?.example && locate(allocation.example)}>Return to suggested site · {allocation.example}</button>
+      {/if}
     {:else if mode === "supply" && site}
       <select aria-label="Transport pool" value={String(pool)} onchange={e => selectPool(Number(e.currentTarget.value))}>
         {#each depots as d (d.pool)}
@@ -118,6 +152,7 @@
     <div class="balance" aria-live="polite">
       {#if refusal}<span class="problem">{refusal}</span>
       {:else if mode==="ride" && !valid}<span class="problem">Use whole amounts that fit the spare points.</span>
+      {:else if mode==="trucks" && !legalLoad}<span class="problem">Choose at least one truck within this allocation.</span>
       {:else if !order}Choose a land hex.
       {:else if checked!==order}Checking order…
       {:else if mode==="ride"}{free} {free === 1 ? "point" : "points"} remain{free === 1 ? "s" : ""} at {unit?.hex}
