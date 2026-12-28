@@ -1191,6 +1191,19 @@ impl GameState {
             };
             return Err(Illegal::new("15.2x", reason));
         }
+        // A previous save or losses since assignment can leave only
+        // unrated points. Drop this target without paying ammunition,
+        // capturing the defence or satisfying the duty to attack (15.29).
+        if !attackers.iter().any(|c| {
+            c.points > 0 && self.has_assault_points(data, &self.pieces[&c.piece])
+        }) {
+            for a in self.combat.assignments.get_mut(&phasing).into_iter().flatten() {
+                a.close_assault.retain(|al| al.target.as_ref() != Some(target));
+            }
+            self.combat.probed.remove(target);
+            self.record_probing(phasing);
+            return Ok(Vec::new());
+        }
         let mut events = Vec::new();
         let attacker_ids: Vec<PieceId> = attackers.iter().map(|c| c.piece.clone()).collect();
         // Ammunition (32.21): each attacker pays double as phasing; an
