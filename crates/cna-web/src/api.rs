@@ -101,6 +101,9 @@ impl Game {
     pub fn combined_with_readings(slug: &str, seed: u64, naval: bool, readings: &str) -> Result<Self> {
         let choices: std::collections::BTreeMap<String, bool> = serde_json::from_str(readings)?;
         let mut game = Self::combined_with_rail(slug, seed, naval)?;
+        // The module travels with this game. Loading an earlier readings
+        // save must leave its held losses and recorded capture rule intact.
+        game.state.modules.capture_by_damage = true;
         game.state.ruleset.set("F75", 1).map_err(anyhow::Error::msg)?;
         for (id, alternate) in choices {
             anyhow::ensure!(id.starts_with('F'), "Expected an F reading, got {id}");
@@ -514,6 +517,32 @@ mod tests {
     fn setup_log() -> Log {
         let path = cna_data::repo_root().join("tests/games/setup.json");
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn capture_accounting_is_pinned_on_launch_and_survives_old_save_loading() {
+        let current = Game::combined_with_readings(SCENARIO, 23, true, "{}").unwrap();
+        assert!(current.state.modules.capture_by_damage);
+        assert!(current.state.to_log().modules.capture_by_damage);
+        let saved = current.save().unwrap();
+        assert!(Game::load(&saved).unwrap().state.modules.capture_by_damage);
+
+        // A readings-aware save predating the flag has the same F keys.
+        // The chosen readings alone must never upgrade its capture rule.
+        let mut old: Value = serde_json::from_str(&saved).unwrap();
+        old["modules"].as_object_mut().unwrap().remove("capture_by_damage");
+        let restored = Game::load(&old.to_string()).unwrap();
+        assert!(!restored.state.modules.capture_by_damage);
+        assert!(!restored.state.to_log().modules.capture_by_damage);
+        assert_eq!(serde_json::from_str::<Value>(&restored.save().unwrap()).unwrap(), old);
+
+        for legacy in [
+            Game::combined(SCENARIO, 23).unwrap(),
+            Game::combined_with_rail(SCENARIO, 23, true).unwrap(),
+        ] {
+            assert!(!legacy.state.modules.capture_by_damage);
+            assert!(!legacy.save().unwrap().contains("capture_by_damage"));
+        }
     }
 
     #[test]
