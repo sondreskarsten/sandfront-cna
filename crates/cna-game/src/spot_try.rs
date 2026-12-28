@@ -298,7 +298,7 @@ mod tests {
         assert!(gone < 20, "{gone}");
         s.pieces.get_mut(&r).unwrap().cp_spent = Cp::whole(50);
         let err = s.apply(&data, Side::Cw, Order::React { pieces: vec![r.clone()], path: near.path }).unwrap_err();
-        assert_eq!(err.case, "27.38");
+        assert_eq!(err.case, "27.37");
     }
 
     #[test]
