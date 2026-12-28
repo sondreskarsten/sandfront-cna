@@ -206,6 +206,7 @@ export type Order =
   | { unplace: { piece: PieceId } }
   | { "place-work": { item: WorkItem; hex: HexId } }
   | { "place-motorisation": { hex: HexId; points: number } }
+  | { "create-starting-supply": { pool: number; hex: HexId } }
   | { "load-starting-points": { piece: PieceId; ammo: number; fuel: number } }
   | { "upgrade-at-start": { piece: PieceId } }
   | { "declare-initiative": { player_a: Side } }
@@ -699,6 +700,10 @@ export interface View {
   starting_loads?: Record<PieceId, { ammo: number; fuel: number }>;
   /** Set-up: unattached motorisation points the viewer still places, each quota with the hexes it may go to (61.72, R-160). */
   motorisation_to_place?: Partial<Record<Side, { hexes: HexId[]; points: number }[]>>;
+  /** Remaining medium points in independently issued setup allocations (59.66). */
+  starting_pool_left?: Partial<Record<Side, Record<number, number>>>;
+  starting_supply_options?: { pool: number; area: string; initial: number; remaining: number;
+    cost: number; capacity: number; ammo: number; fuel: number; example: HexId | null }[];
   /** Breakdown: broken-down vehicles by hex (21.4x), both sides', in the open. */
   broken_down?: Record<HexId, Wreck[]>;
   /** Destroyed-tank markers by hex (14.5x): the viewer's own only. */
