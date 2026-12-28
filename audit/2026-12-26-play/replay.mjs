@@ -10,6 +10,28 @@ import {oldView,mounts} from './previous-view.mjs'
 const [mode,file,limit='48',option]=process.argv.slice(2)
 assert.ok(!option || mode==='check' && ['--mounted','--arrival-choice','--production','--headquarters','--order-of-play','--open-choices'].includes(option))
 const choices=option==='--open-choices'
+// R #108. In the old seed 7 positions on dc60bd1, these headquarters
+// offered 3–6 anti-tank points before GT75. Verify their absence today
+// before reconstructing the old view for the original byte-level check.
+const formerRooms=choices?JSON.parse(readFileSync(new URL('./prior-gun-rooms.json',import.meta.url))):{}
+let earlyViews=0
+function priorGunRooms(raw,v,slug,i){
+ const crusader=slug==='operation-crusader'
+ const first=crusader?13:15
+ if(!choices||!['campaign-game','grazianis-offensive','italian-campaign','operation-crusader'].includes(slug)
+    ||i<first||i>(crusader?23:26))return raw
+ assert.equal(v.clock.phase,'organisation')
+ assert.equal(v.clock.game_turn,crusader?57:1)
+ assert.deepEqual(v.gun_room,{})
+ const rooms={}
+ for(const id of formerRooms[v.clock.game_turn]){
+   const p=v.pieces[id]
+   assert.ok(p.kind==='hq'&&p.side==='axis'&&p.location?.hex,id)
+   rooms[id]={least:3,most:6}
+ }
+ earlyViews++
+ return raw.replace('"gun_room":{}','"gun_room":'+JSON.stringify(rooms))
+}
 const headquarters=option==='--headquarters'
 const reordered=option==='--order-of-play'
 const trucks=reordered?JSON.parse(readFileSync(new URL('./truck-views.json',import.meta.url))):{}
@@ -105,7 +127,7 @@ for(const scenario of readdirSync('vendor/cna/data/scenarios').filter(f=>f.endsW
   for(let i=0;i<=Number(limit);i++){
    const save=g.save(),raw=g.view(),v=JSON.parse(raw),before=old?.[slug][i]
    const at=slug+' '+i
-   const view=priorRecipients(raw,v,at)
+   const view=priorRecipients(priorGunRooms(raw,v,slug,i),v,at)
    const delta=display[at],prior=priorOffers(view,v,g)
    const row={save:sha(save),view:sha(viewBytes(production?view:prior))}
    // Paired run 52076150830 found a single additional Axis command.
@@ -197,6 +219,7 @@ for(const path of [...readdirSync('theatre3d').filter(f=>/^service-.*\.json$/.te
 if(!old)writeFileSync(file,JSON.stringify(trace))
 else assert.deepEqual(Object.keys(old),Object.keys(trace))
 console.log({orders,changed,digest:sha(JSON.stringify(trace))})
+if(choices&&Number(limit)===48)assert.equal(earlyViews,47,'early Axis anti-tank menus')
 if(headquarters&&Number(limit)===48)assert.equal(checkedReplies,1,'sealed convoy reply checks')
 if(reordered&&Number(limit)===48)assert.deepEqual([Object.keys(demolition.views).length,demolitionViews,demolitionQuotes],[80,80,672])
 if(reordered&&Number(limit)===48)assert.deepEqual([Object.keys(actors).length,handovers,combinedQuotes],[156,156,13])
