@@ -233,7 +233,9 @@ mod tests {
         assert_eq!(balance(&g), 35);
         let aliases = Aliases::new([7;32]);
         let enemy = view_for(&g, &data, &aliases, Some(CW), false).unwrap();
-        assert!(enemy.get("attached_trucks").is_none());
+        // The Commonwealth sees its own HQs but no Axis allocation.
+        assert!(enemy["attached_trucks"].get("axis").is_none());
+        assert!(enemy["attached_trucks"].get("cw").is_some());
         assert!(enemy.get("truck_release_options").is_none());
         assert_eq!(g.truck_release_options(AXIS).len(), 1);
         refuse(&mut g, &data, transfer(1), "32.32");
