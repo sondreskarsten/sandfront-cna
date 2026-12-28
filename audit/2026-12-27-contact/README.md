@@ -45,3 +45,20 @@ The only simulation input changed between runs was land-orders.js, from
 The extra contact was a Commonwealth attack. The Axis still made no assault
 or battery order. Fewer Axis counters ended dry, but the Axis also moved
 less. This checkpoint gives no evidence for a general improvement in balance.
+
+## Reproduce the Soluch shipments
+
+The Soluch examples use the 68 non-pass land decisions from a fresh run of
+the relay example with the commander in ad2149b. The two shipments share
+these decisions until their paths end. The rest of the game runs normally.
+Each fallback order checks the acting side, stage and segment before the
+engine accepts it. Both examples check that they used the entire relevant
+part of the sequence.
+
+The first diversion with the revised commander took Maletti to C3419
+instead of C3821. The ensuing reactions changed the dice used before
+the next logistics phase. A hot stage charges five percent separately on
+each stock. That leaves 228 of 240 aboard, 30 of 31 in the dump or 258
+of 271 at the relay. Those are legal outcomes in free play. The fixed
+journey still checks 240 on the truck and 31 at the destination before
+the garrison draws two.
