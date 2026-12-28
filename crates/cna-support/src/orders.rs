@@ -5,7 +5,7 @@ use crate::ledger::{Army, KINDS, Kind, Lot, Plot, SiteProject, Stock, TYPES, Tra
 use crate::map::{distance, map, on_map};
 use crate::record::{Dict, num};
 use crate::routes::road_info;
-use crate::run::{Res, Run, parts, plural};
+use crate::run::{Res, Run, parts, plural, unit_for};
 use crate::view::{Piece, anti};
 use cna_data::scenario::Side;
 use serde::{Serialize, Serializer, ser::SerializeMap};
@@ -121,6 +121,14 @@ impl Army {
 
 impl<'a> Run<'a> {
     pub fn spend(&mut self, id: &str, amount: f64) -> Res<()> {
+        // A reinforcement can act after phase D and before its first supply
+        // window. Register its first CP spend just as record_movement does.
+        // Keep planning read-only and preserve existing loads and CP.
+        if !self.me().units.contains_key(id)
+            && let Some(p) = self.v.piece(id).filter(|p| p.side == self.side && p.fights())
+        {
+            self.mine().units.insert(id.into(), unit_for(p));
+        }
         self.unit_mut(id)?.cp += amount;
         self.effect("cp", id, amount);
         Ok(())
