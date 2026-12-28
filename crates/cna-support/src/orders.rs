@@ -548,13 +548,15 @@ impl<'a> Run<'a> {
         let stack: Vec<_> = pieces.iter().copied().filter(|p| !p.is_guard() && !self.carried(p)).collect();
         let daily = self.v.daily();
         let infantry = stack.iter().filter(|p| p.face.infantry).count() as f64;
-        let stock = self.stocked(h, Kind::Ammo) + self.first_line_ammo(h).iter().map(|&i| s.trucks[i].cargo.ammo).sum::<f64>();
+        let trucks = self.first_line_cargo(h);
+        let stock = self.stocked(h, Kind::Ammo) + trucks.iter().map(|&i| s.trucks[i].cargo.ammo).sum::<f64>();
+        let petrol_stock = self.stocked(h, Kind::Fuel) + trucks.iter().map(|&i| s.trucks[i].cargo.fuel).sum::<f64>();
         let estimate = |mut water: f64| {
             // As in hydrate(), pay the foot component first, then entire
             // engine bills in order. HQs and wet units also consume water.
             let mut paid = infantry.min((water / daily).floor());
             water -= paid * daily;
-            let (mut ammo, mut fuel) = (stock, self.stocked(h, Kind::Fuel));
+            let (mut ammo, mut fuel) = (stock, petrol_stock);
             let (mut units, mut points) = (0., 0.);
             for &p in &stack {
                 let mut need = self.water_need(p);
@@ -575,11 +577,9 @@ impl<'a> Run<'a> {
                     continue;
                 }
                 // Cover a fresh movement block and one close-assault point.
-                // Only the owner's truck fuel is private. Budget shared loads
-                // once and use personally funded extra points to break ties.
-                let only = std::slice::from_ref(&p.id);
-                let private = self.available(h, Kind::Fuel, only) - self.stocked(h, Kind::Fuel);
-                let petrol = (p.face.fuel_rate - private).max(0.);
+                // Count shared first-line fuel only once. Each unit's
+                // internal tank is available to that unit alone.
+                let petrol = (p.face.fuel_rate - u.fuel).max(0.);
                 let rounds = (p.face.shot - u.ammo).max(0.);
                 if fuel < petrol || ammo < rounds {
                     continue;
@@ -907,7 +907,7 @@ impl<'a> Run<'a> {
     fn refill_jobs(&self, h: &str, pieces: &[&Piece], list: &mut List) {
         let s = self.me();
         for k in [Kind::Ammo, Kind::Fuel] {
-            let mut trucks = if k == Kind::Ammo { self.first_line_ammo(h) } else { vec![] };
+            let mut trucks = if k == Kind::Ammo { self.first_line_cargo(h) } else { vec![] };
             for (i, t) in s.trucks.iter().enumerate() {
                 if t.staged.yes() && t.parked() && t.hex == h && (k != Kind::Ammo || t.attached.is_none()) {
                     trucks.push(i);

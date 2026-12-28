@@ -1,0 +1,604 @@
+{
+  "pin": "3a7317f801a2e5466500f9679fcfa5083a1d14fc",
+  "full": {
+    "name": "Full campaign",
+    "opening": [2493, 958],
+    "rows": {
+      "de0": {
+        "item": "Infantry",
+        "available": 400
+      },
+      "de1": {
+        "item": "Armored recce",
+        "available": 25
+      },
+      "de2": {
+        "item": "Light AA",
+        "available": 40
+      },
+      "de3": {
+        "item": "Heavy AA",
+        "available": 10
+      },
+      "de4": {
+        "item": "7.5cm IG18",
+        "available": 20
+      },
+      "de5": {
+        "item": "10.5cm K18",
+        "available": 40
+      },
+      "de6": {
+        "item": "15cm sFH18",
+        "available": 10
+      },
+      "de7": {
+        "item": "15cm sIG33",
+        "available": 5
+      },
+      "de8": {
+        "item": "15cm K18",
+        "available": 18
+      },
+      "de9": {
+        "item": "17cm K18",
+        "available": 5
+      },
+      "de10": {
+        "item": "21cm Mrs18",
+        "available": 5
+      },
+      "de11": {
+        "item": "SP 10.5cm",
+        "available": 3
+      },
+      "de12": {
+        "item": "5cm Pak38",
+        "available": 25
+      },
+      "de13": {
+        "item": "2.8cm s.Pz.B.41 / 28/20 Pak",
+        "available": 15
+      },
+      "de14": {
+        "item": "7.62cm Pak(R)",
+        "available": 22
+      },
+      "de15": {
+        "item": "Marder III",
+        "available": 9
+      },
+      "de16": {
+        "item": "Pz II",
+        "available": 5
+      },
+      "de17": {
+        "item": "Pz III E",
+        "available": 38
+      },
+      "de18": {
+        "item": "Pz III H",
+        "available": 31
+      },
+      "de19": {
+        "item": "Pz III J Special",
+        "available": 17
+      },
+      "de20": {
+        "item": "Pz IV D",
+        "available": 18
+      },
+      "de21": {
+        "item": "Pz IV E",
+        "available": 15
+      },
+      "de22": {
+        "item": "Pz IV F2 Special",
+        "available": 7
+      },
+      "it0": {
+        "item": "Infantry",
+        "available": 1200
+      },
+      "it1": {
+        "item": "Armored recce/armored car (Autoblinda 41, ID code vv)",
+        "available": 25
+      },
+      "it2": {
+        "item": "Light AA",
+        "available": 60
+      },
+      "it3": {
+        "item": "Heavy AA (75/46)",
+        "available": 30
+      },
+      "it4": {
+        "item": "Heavy AA (90/53)",
+        "available": 10
+      },
+      "it5": {
+        "item": "47/32 Mod. 37",
+        "available": 33
+      },
+      "it6": {
+        "item": "65/17 gun",
+        "available": 20
+      },
+      "it7": {
+        "item": "75/27 gun",
+        "available": 38
+      },
+      "it8": {
+        "item": "75/18 howitzer",
+        "available": 11
+      },
+      "it9": {
+        "item": "100/17 howitzer",
+        "available": 32
+      },
+      "it10": {
+        "item": "105/28 gun",
+        "available": 9
+      },
+      "it11": {
+        "item": "Semovente 75/18 SP gun",
+        "available": 8
+      },
+      "it12": {
+        "item": "149/13 howitzer",
+        "available": 6
+      },
+      "it13": {
+        "item": "ParaArt",
+        "available": 4
+      },
+      "it14": {
+        "item": "149mm (Fr.)",
+        "available": 10
+      },
+      "it15": {
+        "item": "155mm Rimailho (Fr.)",
+        "available": 10
+      },
+      "it16": {
+        "item": "CV L.3 or CV 33/35",
+        "available": 68
+      },
+      "it17": {
+        "item": "CA L6/40",
+        "available": 26
+      },
+      "it18": {
+        "item": "CA M13/40",
+        "available": 49
+      },
+      "it19": {
+        "item": "CA M14/41",
+        "available": 61
+      },
+      "cw0": {
+        "item": "Armored recce/armored car",
+        "available": 90
+      },
+      "cw1": {
+        "item": "Light AA",
+        "available": 75
+      },
+      "cw2": {
+        "item": "Heavy AA",
+        "available": 15
+      },
+      "cw3": {
+        "item": "25-pounder",
+        "available": 250
+      },
+      "cw4": {
+        "item": "4.5\" gun",
+        "available": 25
+      },
+      "cw5": {
+        "item": "5.5\" howitzer",
+        "available": 12
+      },
+      "cw6": {
+        "item": "155mm howitzer",
+        "available": 6
+      },
+      "cw7": {
+        "item": "2-pounder",
+        "available": 60
+      },
+      "cw8": {
+        "item": "6-pounder",
+        "available": 80
+      },
+      "cw9": {
+        "item": "SP 6-pounder",
+        "available": 7
+      },
+      "cw10": {
+        "item": "17-pounder",
+        "available": 6
+      },
+      "cw11": {
+        "item": "Mark VI Light",
+        "available": 15
+      },
+      "cw12": {
+        "item": "A9 Cruiser",
+        "available": 8
+      },
+      "cw13": {
+        "item": "A10 Cruiser",
+        "available": 10
+      },
+      "cw14": {
+        "item": "A13 Cruiser",
+        "available": 8
+      },
+      "cw15": {
+        "item": "Crusader Mk I",
+        "available": 35
+      },
+      "cw16": {
+        "item": "Crusader Mk II",
+        "available": 30
+      },
+      "cw17": {
+        "item": "Crusader Mk III",
+        "available": 18
+      },
+      "cw18": {
+        "item": "Matilda",
+        "available": 25
+      },
+      "cw19": {
+        "item": "Valentine",
+        "available": 20
+      },
+      "cw20": {
+        "item": "Stuart",
+        "available": 44
+      },
+      "cw21": {
+        "item": "Grant",
+        "available": 56
+      },
+      "cw22": {
+        "item": "Sherman",
+        "available": 62
+      },
+      "cw23": {
+        "item": "Churchill",
+        "available": 1
+      }
+    },
+    "buys": [
+      {
+        "turn": 35,
+        "draw": [9, 44, 6, 13],
+        "exempt": [2493, 958],
+        "booked": ["it0", "it1", "it2", "it3", "it5", "it6", "it7", "it8", "it9", "it10", "it12", "it16", "it17", "it18", "cw0", "cw1", "cw2", "cw3", "cw7", "cw11", "cw12", "cw13", "cw14", "cw15", "cw18", "cw20"],
+        "after": [2479, 946]
+      },
+      {
+        "turn": 55,
+        "draw": [9, 44, 6, 28],
+        "exempt": [2493, 958],
+        "booked": ["de0", "de1", "de4", "de5", "de6", "de7", "de8", "de12", "de13", "de16", "de17", "de18", "it14", "it15", "cw6", "cw16", "cw19"],
+        "after": [2479, 955]
+      },
+      {
+        "turn": 103,
+        "draw": [9, 44, 6, 11],
+        "exempt": [2493, 958],
+        "booked": ["de2", "de3", "de9", "de10", "de11", "de14", "de15", "de19", "de20", "de21", "de22", "it4", "it11", "it13", "it19", "cw4", "cw5", "cw8", "cw9", "cw10", "cw17", "cw21", "cw22", "cw23"],
+        "after": [2478, 949]
+      }
+    ],
+    "crusader": [953, 948, 943, 940],
+    "preplay": {}
+  },
+  "short": {
+    "name": "Short campaign",
+    "opening": [2401, 878],
+    "rows": {
+      "de0": {
+        "item": "Infantry",
+        "available": 400
+      },
+      "de1": {
+        "item": "Armored recce",
+        "available": 25
+      },
+      "de2": {
+        "item": "Light AA",
+        "available": 40
+      },
+      "de3": {
+        "item": "Heavy AA",
+        "available": 10
+      },
+      "de4": {
+        "item": "7.5cm IG18",
+        "available": 20
+      },
+      "de5": {
+        "item": "10.5cm K18",
+        "available": 40
+      },
+      "de6": {
+        "item": "15cm sFH18",
+        "available": 10
+      },
+      "de7": {
+        "item": "15cm sIG33",
+        "available": 5
+      },
+      "de8": {
+        "item": "15cm K18",
+        "available": 18
+      },
+      "de9": {
+        "item": "17cm K18",
+        "available": 5
+      },
+      "de10": {
+        "item": "21cm Mrs18",
+        "available": 5
+      },
+      "de11": {
+        "item": "SP 10.5cm",
+        "available": 3
+      },
+      "de12": {
+        "item": "5cm Pak38",
+        "available": 25
+      },
+      "de13": {
+        "item": "2.8cm s.Pz.B.41 / 28/20 Pak",
+        "available": 15
+      },
+      "de14": {
+        "item": "7.62cm Pak(R)",
+        "available": 22
+      },
+      "de15": {
+        "item": "Marder III",
+        "available": 9
+      },
+      "de16": {
+        "item": "Pz II",
+        "available": 5
+      },
+      "de17": {
+        "item": "Pz III E",
+        "available": 38
+      },
+      "de18": {
+        "item": "Pz III H",
+        "available": 31
+      },
+      "de19": {
+        "item": "Pz III J Special",
+        "available": 17
+      },
+      "de20": {
+        "item": "Pz IV D",
+        "available": 18
+      },
+      "de21": {
+        "item": "Pz IV E",
+        "available": 15
+      },
+      "de22": {
+        "item": "Pz IV F2 Special",
+        "available": 7
+      },
+      "it0": {
+        "item": "Infantry",
+        "available": 1150
+      },
+      "it1": {
+        "item": "Armored recce/armored car (Autoblinda 41, ID code vv)",
+        "available": 25
+      },
+      "it2": {
+        "item": "Light AA",
+        "available": 52
+      },
+      "it3": {
+        "item": "Heavy AA (75/46)",
+        "available": 27
+      },
+      "it4": {
+        "item": "Heavy AA (90/53)",
+        "available": 10
+      },
+      "it5": {
+        "item": "47/32 Mod. 37",
+        "available": 29
+      },
+      "it6": {
+        "item": "65/17 gun",
+        "available": 17
+      },
+      "it7": {
+        "item": "75/27 gun",
+        "available": 32
+      },
+      "it8": {
+        "item": "75/18 howitzer",
+        "available": 8
+      },
+      "it9": {
+        "item": "100/17 howitzer",
+        "available": 27
+      },
+      "it10": {
+        "item": "105/28 gun",
+        "available": 7
+      },
+      "it11": {
+        "item": "Semovente 75/18 SP gun",
+        "available": 8
+      },
+      "it12": {
+        "item": "149/13 howitzer",
+        "available": 6
+      },
+      "it13": {
+        "item": "ParaArt",
+        "available": 4
+      },
+      "it14": {
+        "item": "149mm (Fr.)",
+        "available": 10
+      },
+      "it15": {
+        "item": "155mm Rimailho (Fr.)",
+        "available": 10
+      },
+      "it16": {
+        "item": "CV L.3 or CV 33/35",
+        "available": 60
+      },
+      "it17": {
+        "item": "CA L6/40",
+        "available": 26
+      },
+      "it18": {
+        "item": "CA M13/40",
+        "available": 49
+      },
+      "it19": {
+        "item": "CA M14/41",
+        "available": 61
+      },
+      "cw0": {
+        "item": "Armored recce/armored car",
+        "available": 75
+      },
+      "cw1": {
+        "item": "Light AA",
+        "available": 70
+      },
+      "cw2": {
+        "item": "Heavy AA",
+        "available": 15
+      },
+      "cw3": {
+        "item": "25-pounder",
+        "available": 230
+      },
+      "cw4": {
+        "item": "4.5\" gun",
+        "available": 25
+      },
+      "cw5": {
+        "item": "5.5\" howitzer",
+        "available": 12
+      },
+      "cw6": {
+        "item": "155mm howitzer",
+        "available": 6
+      },
+      "cw7": {
+        "item": "2-pounder",
+        "available": 50
+      },
+      "cw8": {
+        "item": "6-pounder",
+        "available": 80
+      },
+      "cw9": {
+        "item": "SP 6-pounder",
+        "available": 7
+      },
+      "cw10": {
+        "item": "17-pounder",
+        "available": 6
+      },
+      "cw11": {
+        "item": "Mark VI Light",
+        "available": 5
+      },
+      "cw12": {
+        "item": "A9 Cruiser",
+        "available": 3
+      },
+      "cw13": {
+        "item": "A10 Cruiser",
+        "available": 3
+      },
+      "cw14": {
+        "item": "A13 Cruiser",
+        "available": 5
+      },
+      "cw15": {
+        "item": "Crusader Mk I",
+        "available": 35
+      },
+      "cw16": {
+        "item": "Crusader Mk II",
+        "available": 30
+      },
+      "cw17": {
+        "item": "Crusader Mk III",
+        "available": 18
+      },
+      "cw18": {
+        "item": "Matilda",
+        "available": 20
+      },
+      "cw19": {
+        "item": "Valentine",
+        "available": 20
+      },
+      "cw20": {
+        "item": "Stuart",
+        "available": 44
+      },
+      "cw21": {
+        "item": "Grant",
+        "available": 56
+      },
+      "cw22": {
+        "item": "Sherman",
+        "available": 62
+      },
+      "cw23": {
+        "item": "Churchill",
+        "available": 1
+      }
+    },
+    "buys": [
+      {
+        "turn": 35,
+        "draw": [9, 44, 6, 13],
+        "exempt": [2401, 878],
+        "booked": ["it0", "it1", "it2", "it3", "it5", "it6", "it7", "it8", "it9", "it10", "it12", "it16", "it17", "it18", "cw0", "cw1", "cw2", "cw3", "cw7", "cw11", "cw12", "cw13", "cw14", "cw15", "cw18", "cw20"],
+        "after": [2387, 866]
+      },
+      {
+        "turn": 55,
+        "draw": [9, 44, 6, 28],
+        "exempt": [2401, 878],
+        "booked": ["de0", "de1", "de4", "de5", "de6", "de7", "de8", "de12", "de13", "de16", "de17", "de18", "it14", "it15", "cw6", "cw16", "cw19"],
+        "after": [2387, 875]
+      },
+      {
+        "turn": 103,
+        "draw": [9, 44, 6, 11],
+        "exempt": [2401, 878],
+        "booked": ["de2", "de3", "de9", "de10", "de11", "de14", "de15", "de19", "de20", "de21", "de22", "it4", "it11", "it13", "it19", "cw4", "cw5", "cw8", "cw9", "cw10", "cw17", "cw21", "cw22", "cw23"],
+        "after": [2386, 869]
+      }
+    ],
+    "crusader": [873, 868, 863, 860],
+    "preplay": [
+      [2396, 878],
+      [2371, 878]
+    ]
+  }
+}

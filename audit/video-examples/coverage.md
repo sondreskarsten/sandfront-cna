@@ -9,8 +9,8 @@ Each row below starts at the first cue of one related set of claims. The 202 ran
 | Native scenario | 36 | Native orders from a deployed start without editing the board or the dice position. |
 | Controlled | 379 | Actual orders, saved positions or production module calls with selected inputs. The linked test identifies setup changes. |
 | Table or calculation | 16 | Executable arithmetic or data checks. No full order sequence for this claim. |
-| Partial | 20 | Part of the example has executable evidence. The last column identifies outstanding scope. |
-| Open | 2 | No linked executable check yet. |
+| Partial | 22 | Part of the example has executable evidence. The last column identifies outstanding scope. |
+| Open | 0 | No linked executable check yet. |
 
 Follow the file link and count top-level tests in source order, starting at one. Air combat links use the test subject. Peterhead covers four runs combining each account with the full or divided flak rule. Run the linked JavaScript file with `node` from the repository root.
 
@@ -49,13 +49,13 @@ Air controls in `air/probes.rs`
 | [0:32:03](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=1923s) | Native scenario | [calendar 2](../../tests/video-calendar.mjs) | Crusader opens GT57 stage 3 and ends GT65 stage 1. The 23 stages span nine turn labels. |
 | [0:32:28](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=1948s) | Table or calculation | [calendar 1](../../tests/video-calendar.mjs) | Two group 2 scenario lengths. |
 | [0:32:57](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=1977s) | Table or calculation | [calendar 1](../../tests/video-calendar.mjs) | Graziani GT1–6 totals 18 stages. |
-| [0:34:07](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2047s) | Open | — | Brevity training setup is missing from this build. Reduced map, two stages at GT32, no air and assumed ample supplies. |
+| [0:34:07](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2047s) | Partial | [brevity 4](../../tests/video-brevity.mjs) | The three moves resume through GT32 stage 2 without air support. Campaign fuel, fleet decisions, reinforcements and stage 3 remain active. No reduced map, free supply or training victory conditions established. |
 | [0:37:21](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2241s) | Controlled | [initiative 1](../../tests/video-initiative.mjs) | First player depends on the holder’s choice. |
 | [0:38:27](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2307s) | Controlled | [initiative 1](../../tests/video-initiative.mjs) | Visible 6 vs 1 gives CW initiative. Axis +1 and +3 compared in a different controlled setup. |
 | [0:38:55](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2335s) | Controlled | [ground 1](../../tests/video-ground.mjs), [organisation 14](../../tests/video-organisation.mjs) | The 1 KRRC foot battalion and 1 RTR pay different mountain and city costs. The tank uses two Land Game fuel points per order. |
 | [0:39:08](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2348s) | Controlled | [brevity 1](../../tests/video-brevity.mjs) | The 39:22 log shows three CW moves. Tracks, unfinished road and clear terrain each give two CP per moving unit. Intermediate steps and available strength are controlled. |
 | [0:39:36](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2376s) | Partial | [brevity 2](../../tests/video-brevity.mjs) | The four readings at 39:45 have multiple possible barrage results. Fire assignments and actual damage remain unidentified. |
-| [0:40:11](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2411s) | Open | — | Unspecified Brevity morale treatment. |
+| [0:40:11](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2411s) | Partial | [brevity 3](../../tests/video-brevity.mjs) | Thirteen of the fourteen movers have printed basic morale. Movement preserves those ratings and triggers no morale roll. The exercise’s actual ratings and any special treatment remain unknown. |
 | [0:40:26](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2426s) | Partial | [initiative 1](../../tests/video-initiative.mjs), [brevity 1](../../tests/video-brevity.mjs) | Controlled initiative and movement reloads pass. Original training save unavailable. |
 | [0:41:51](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=2511s) | Controlled | [initiative 3](../../tests/video-initiative.mjs), [air 2](../../tests/video-air.mjs), [weather-movement 1](../../tests/video-weather-movement.mjs) | Rain on B–D affects tactical flights. Italian road cost rises from ½ to 1 CP and ½ to 2 BP. |
 | [0:55:46](https://www.youtube.com/watch?v=1FnyNfSdzEE&t=3346s) | Native scenario | [opening 3](../../tests/video-opening.mjs) | Deployed 1st Libyan Infantry Division. |

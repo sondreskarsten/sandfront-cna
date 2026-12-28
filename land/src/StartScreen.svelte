@@ -3,6 +3,7 @@
   import { parseSeed, randomSeed } from "./saves";
   import { manual, period, plans, classic } from "./sandfront";
   import TurnSequence from "./TurnSequence.svelte";
+  import ReadingNotes from "./ReadingNotes.svelte";
   let { autosave, error, scenarios, oncontinue, onnew, onload, study }: {
     study:()=>void;
     autosave:string|null;error:string|null;scenarios:Scenario[];oncontinue:()=>void;
@@ -60,7 +61,7 @@
               </label>
               <p>{rail==="naval"?"Send trains before operations begin. The entire turn shares this rail window.":"Send freight, trucks and troops during each truck convoy. Troops that ride miss that stage’s rest."}</p>
             </div>
-            <p>SPI 1979 with September errata · Sandfront readings F123 B and F124 B let anti-tank guns stay back and borrowed battalions use their host’s morale. The save records these choices and railway timing (F206 {rail==="naval"?"B":"A"}).</p>
+            <div class="record">SPI 1979 with September errata · Your save records these choices. <ReadingNotes naval={rail==="naval"} /></div>
           </details>
         {/if}
         <div class="sf-choices">

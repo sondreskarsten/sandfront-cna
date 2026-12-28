@@ -37,6 +37,12 @@ record. Changing an unmapped switch from its default suppresses the key.
 Neither the hash nor edited metadata controls play. Reload derives the
 reference from the native switches.
 
+## What the launcher compares
+
+Choose **Campaign rules → Review campaign rulings** to compare seven choices with the 1979 reference. The dialog shows the rule section, the result for the player, and the source or standing. The generator reads the standing and base choice from the same pinned checkout that produces the engine keys. Set the train window before opening the sheet to see the corresponding R comparison key. Both keys and all seven displayed choices are checked against newly saved games in [the desktop test](../../theatre3d/test-readings.py).
+
+The [edition tests](editions.md) separate the 2021 strength conversion from the weak-assault exception and show why a version name alone cannot establish parity.
+
 ## Verify
 
 Set `SANDFRONT_RULES` to a clean checkout of the pinned commit. At the game
