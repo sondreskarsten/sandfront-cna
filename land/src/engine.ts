@@ -80,8 +80,8 @@ export class LocalEngine implements Engine {
   private constructor(readonly game: LocalGame) {}
 
   /** A new game of `scenario` (a slug from `scenarios()`). */
-  static newGame(scenario: string, seed: number, combined=false): LocalEngine {
-    return new LocalEngine(combined?client().combinedGame(scenario,BigInt(seed)):Game.newGame(scenario, BigInt(seed)));
+  static newGame(scenario: string, seed: number, combined=false, navalRail=true): LocalEngine {
+    return new LocalEngine(combined?client().combinedWithRail(scenario,BigInt(seed),navalRail):Game.newGame(scenario, BigInt(seed)));
   }
 
   /** The scenarios a new game can start. */

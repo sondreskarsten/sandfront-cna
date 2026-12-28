@@ -250,6 +250,23 @@ export class Game {
         return Game.__wrap(ret[0]);
     }
     /**
+     * @param {string} slug
+     * @param {bigint} seed
+     * @param {boolean} naval
+     * @returns {Game}
+     */
+    static combinedWithRail(slug, seed, naval) {
+        const val2 = BigInt.asIntN(64, seed);
+        const val3 = +naval;
+        const ptr0 = passStringToWasm0(slug, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.game_combinedWithRail(ptr0, len0, val2, val3);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return Game.__wrap(ret[0]);
+    }
+    /**
      * @param {string} piece
      * @param {string} hex
      * @returns {number}

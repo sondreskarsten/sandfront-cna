@@ -55,6 +55,11 @@ function bind(Native,map){
     const raw=Native.combinedGame(scenario,seed)
     return new this(raw,{scenario,pins:[],ready:false})
   }
+  static combinedWithRail(scenario,seed,naval){
+    check(typeof naval==='boolean','Choose the Axis rail timing before deployment.')
+    const raw=Native.combinedWithRail(scenario,seed,naval)
+    return new this(raw,{scenario,pins:[],ready:false})
+  }
   static scenarios(){return Native.scenarios()}
   static turnSequence(logistics,air){return Native.turnSequence(logistics,air)}
   static rulesCommit(){return Native.rulesCommit()}

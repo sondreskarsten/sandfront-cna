@@ -125,10 +125,11 @@ test('44.11 | early scenario has five levels across the six Malta sites', t => {
   assert.equal(malta.reduce((total,id) => total+air.cw.bases[id].capacity,0),r.early.reduce((a,b) => a+b))
 })
 
-// Explicit audit mode. These comparisons can change as later fixes land.
-// A difference is printed with both vectors so it cannot certify parity.
-if (process.env.SANDFRONT_DELTAS) test('Compare Malta and flak setup with R', t => {
-  const report = (key,native) => t.diagnostic(JSON.stringify({key,native,R:r[key]}))
+test('Verify each Malta site and each off-map flak rating against R', t => {
+  const report = (key,native) => {
+    if(process.env.SANDFRONT_DELTAS) t.diagnostic(JSON.stringify({key,native,R:r[key]}))
+    assert.deepEqual(native,r[key],key)
+  }
   const setup = campaign(t,'grazianis-offensive').state.air
   report('early',malta.map(id => setup.cw.bases[id].capacity))
   const early = setup.axis.bases

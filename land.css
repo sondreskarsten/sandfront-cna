@@ -39,6 +39,24 @@ dialog::backdrop,.sf-loading{background:#101916ab;backdrop-filter:blur(3px)}
 .sf-plan :is(input,select),.sf-config :is(select,textarea){display:block;width:100%;border:1px solid #b8ac92;background:#fffcf2;padding:10px 12px;border-radius:4px;font-weight:500}
 .sf-plan select{font-size:18px;padding:8px 12px}
 .sf-plan p{margin:17px 0;line-height:1.45;font-size:17px}
+.sf-reading{margin:0 0 15px;border-block:1px solid color-mix(in srgb,currentColor 27%,transparent);color:inherit}
+.sf-reading summary{cursor:pointer;padding:10px 0;font:600 16px var(--heading)}
+.sf-reading summary span{font:500 15px var(--body);margin-left:12px}
+.sf-reading summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.sf-reading>div{display:flex;align-items:center;gap:20px}
+.sf-reading label{min-width:295px}
+.sf-reading select{font-size:16px;width:100%}
+.sf-reading p{font-size:15px;line-height:1.4;margin:8px 0 12px}
+.sf-reading>p{font-size:15px}
+.sf-attribution{background:var(--coal)}
+@media (min-width:960px) and (max-height:940px) {
+  .sf-opening .sf-hero{padding-block:18px}
+  .sf-opening .sf-cover{padding-block:clamp(28px,5vh,48px)}
+  .sf-opening:has(.sf-reading[open]) .sf-cover{padding-block:16px}
+  .sf-opening .sf-plan{padding-block:16px}
+  .sf-opening .sf-plan>p{margin-block:12px}
+  .sf-opening .sf-foot{padding-top:9px;margin-top:14px}
+}
 .sf-link{color:#79401d;font-weight:600;text-decoration:underline;text-underline-offset:3px;margin-left:6px}
 .sf-choices,.sf-resume{display:flex;align-items:center;gap:10px}
 .sf-file,.sf-secondary,.sf-ochre{display:flex;align-items:center;justify-content:center;font-weight:600;gap:14px;padding:12px 19px;border:1px solid #b5a884;border-radius:4px;cursor:pointer}

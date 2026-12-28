@@ -51,4 +51,8 @@ Rscript --vanilla audit/2026-12-28-functions/inventory.R /path/97 /path/100 /pat
 SANDFRONT_RULES=/path/28 SANDFRONT_DELTAS=1 node --test tests/rules-round21.mjs
 ~~~
 
-Without SANDFRONT_RULES the tests use recorded values. SANDFRONT_DELTAS adds diagnostic vectors for known differences. A successful diagnostic means the comparison ran. Read both vectors to determine agreement.
+Without SANDFRONT_RULES the tests use recorded values. SANDFRONT_DELTAS also prints the Malta and flak vectors. The integration tests now check all three exact vectors, including every facility.
+
+## Integration after the inventory
+
+The [combined engine](https://github.com/sondreskarsten/sandfront-cna/actions/runs/52198789973) passed 21 checks with the live R oracle, combat and rail tests. The initial findings above describe the starting state. All four #102 examples, the #98 purchase sequence, #108 facilities and gun date, and early and late Malta and off-map flak values agreed on this build. Axis rail now has a shared naval window under F206 B, with F206 A available for the original operations timing. See [rail orders](../../tests/axis-rail.mjs), [combat checks](../2026-12-28-combat/README.md) and [the reference catalogue](../2026-12-28-versions/README.md). A sampled decision cannot establish that all callers of a function agree.

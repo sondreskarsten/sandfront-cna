@@ -6,9 +6,10 @@
   let { autosave, error, scenarios, oncontinue, onnew, onload, study }: {
     study:()=>void;
     autosave:string|null;error:string|null;scenarios:Scenario[];oncontinue:()=>void;
-    onnew:(scenario:string,seed:number,auto:boolean,combined:boolean)=>void;onload:(file:File)=>void;
+    onnew:(scenario:string,seed:number,auto:boolean,combined:boolean,navalRail:boolean)=>void;onload:(file:File)=>void;
   }=$props();
   let combined=$state(true)
+  let rail=$state("naval")
   let seedText=$state(String(randomSeed()));
   const seed=$derived(parseSeed(seedText));
   let scenario=$state(DEFAULT_SCENARIO);
@@ -47,9 +48,24 @@
           <label><small>Seed</small><input type="text" inputmode="numeric" data-testid="seed" aria-label="Seed" bind:value={seedText}/></label>
         </div>
         <p>{info[5]} <button class="sf-link" onclick={()=>manual(info[4])}>Objectives §{info[4]}</button></p>
+        {#if combined}
+          <details class="sf-reading" data-testid="rules-reference">
+            <summary>Campaign rules <span>1979 reference · Axis trains {rail==="naval"?"once per turn":"each stage"}</span></summary>
+            <div>
+              <label><small>Captured railway · §54.43</small>
+                <select aria-label="Axis railway timing" data-testid="rail-timing" bind:value={rail}>
+                  <option value="naval">Naval convoys · once per turn</option>
+                  <option value="truck">Truck convoys · each stage</option>
+                </select>
+              </label>
+              <p>{rail==="naval"?"Send trains before operations begin. The entire turn shares this rail window.":"Use captured track during each operations stage. Units move in the rail phase."}</p>
+            </div>
+            <p>SPI 1979 with September errata · Sandfront readings F123 B and F124 B let anti-tank guns stay back and borrowed battalions use their host’s morale. The save records these choices and railway timing (F206 {rail==="naval"?"B":"A"}).</p>
+          </details>
+        {/if}
         <div class="sf-choices">
-          <button class="sf-ochre" disabled={seed===null} data-testid="deploy" onclick={()=>seed!==null&&onnew(scenario,seed,true,combined)}>Auto-deploy &amp; play <span>→</span></button>
-          <button class="sf-secondary" disabled={seed===null} data-testid="new-game" onclick={()=>seed!==null&&onnew(scenario,seed,false,combined)}>Deploy manually</button>
+          <button class="sf-ochre" disabled={seed===null} data-testid="deploy" onclick={()=>seed!==null&&onnew(scenario,seed,true,combined,rail==="naval")}>Auto-deploy &amp; play <span>→</span></button>
+          <button class="sf-secondary" disabled={seed===null} data-testid="new-game" onclick={()=>seed!==null&&onnew(scenario,seed,false,combined,rail==="naval")}>Deploy manually</button>
           <label class="sf-file"><span>Load save</span><input type="file" accept="application/json,.json" aria-label="Load a save" onchange={onfile}/></label>
         </div>
         {#if seed===null}<p role="alert">Use a whole number between 0 and 9,007,199,254,740,991.</p>{/if}

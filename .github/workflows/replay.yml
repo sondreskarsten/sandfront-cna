@@ -51,6 +51,8 @@ jobs:
         run: |
           node --test --test-concurrency=2 tests/rules-round20.mjs tests/recovery-round20.mjs tests/unit-availability.mjs audit/2026-12-27-functions/setup.mjs \
             theatre3d/test-contact-routes.mjs audit/2026-12-27-play/test-*.mjs
+      - name: Check captured trains, rule choices, combat and scenario facilities
+        run: node --test --test-concurrency=2 tests/axis-rail.mjs tests/rule-reference.mjs tests/rules-round21.mjs tests/rules-combat.mjs
       - name: Replay 432 recorded orders and reopen existing saves
         run: node audit/2026-12-26-play/replay.mjs check audit/2026-12-26-play/open-choices-frozen.json 48 --open-choices
       - name: Keep all earlier orders across the additional air battle decisions
