@@ -146,7 +146,8 @@ impl Game {
         let command = self.state.command()?;
         let mut status = command.status();
         status["navalRail"] = json!(self.state.naval_rail());
-        if command.queue.first().is_some_and(|w| w.phase == cna_game::command::Mission::AxisRail && w.started) {
+        if self.state.axis_train_window() {
+            status["trainWindow"] = json!(true);
             status["trains"] = json!(self.state.naval_train_orders(self.data));
         }
         if self.state.organised && !command.queue.is_empty() {
@@ -169,7 +170,15 @@ impl Game {
 
     pub fn campaign_window(&mut self, start: bool) -> Result<String> {
         let flown = !start && self.state.command()?.completes_missions();
+        let closing = !start && self.state.axis_train_window();
         self.state.command_mut()?.window(start)?;
+        if closing {
+            self.state.close_axis_trains();
+        } else if start && self.state.axis_train_window() {
+            // The preceding half's phase J can have used the same direction.
+            self.state.rail_runs.clear();
+            self.state.rail_supply_way = None;
+        }
         self.after_window(flown)
     }
 
@@ -187,13 +196,17 @@ impl Game {
     pub fn campaign_record(&mut self, side: &str, order: &str, raid: bool) -> Result<String> {
         let flown = !raid && order == "end" && self.state.command()?.completes_missions();
         if !raid && side == "axis" && order.starts_with("train-")
-            && self.state.command()?.queue.first().is_some_and(|w| w.phase == cna_game::command::Mission::AxisRail)
+            && self.state.axis_train_window()
         {
             let events = self.state.naval_train(self.data, order)?;
             self.state.record_command(Side::Axis, order, false)?;
             return Ok(serde_json::to_string(&events)?);
         }
+        let closing = !raid && order == "end" && self.state.axis_train_window();
         self.state.record_command(Self::side(side)?, order, raid)?;
+        if closing {
+            self.state.close_axis_trains();
+        }
         self.after_window(flown)
     }
 

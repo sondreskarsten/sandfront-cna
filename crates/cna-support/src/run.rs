@@ -866,6 +866,7 @@ impl<'a> Run<'a> {
             s.blown = Dict::new();
             s.hauled.set(0.);
             s.freight.set(String::new());
+            s.rail_loads.clear();
             s.troops.set(vec![]);
             s.builders.set(vec![]);
             s.wrecks.retain(|w| w.count > 0.);

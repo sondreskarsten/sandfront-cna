@@ -189,7 +189,7 @@ record!(Army {
     received as "received": Dict<Stock>, actions as "actions": Vec<String>, half as "half": Dict<bool>,
     stage as "stage": String, turn as "turn": f64, ;
     loose as "loose": Dict<bool>, prisoners as "prisoners": String, hauled as "hauled": f64,
-    freight as "freight": String, troops as "troops": Vec<String>, builders as "builders": Vec<String>,
+    freight as "freight": String, rail_loads as "railLoads": Dict<(String, f64)>, troops as "troops": Vec<String>, builders as "builders": Vec<String>,
     vehicle_fuel as "vehicleFuel": Vec<VehicleFuel>, site_hits as "siteHits": Dict<String>,
     site_projects as "siteProjects": Vec<SiteProject>, closed_sites as "closedSites": Vec<String>,
     site_kinds as "siteKinds": Dict<String>, temporary_sites as "temporarySites": Vec<String>,

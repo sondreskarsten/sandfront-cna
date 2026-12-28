@@ -208,20 +208,35 @@ impl GameState {
             .take(5).count() == 5
     }
 
-    fn naval_train_window(&self) -> bool {
-        self.naval_rail() && self.command.as_ref().and_then(|c| c.queue.first()).is_some_and(|w|
-            w.started && w.phase == crate::command::Mission::AxisRail && w.side == Side::Axis)
+    /// F206 A combines all Axis trains in the truck convoy window.
+    /// Only saves predating R-072 still move Axis units in phase J.
+    pub fn axis_train_window(&self) -> bool {
+        use crate::command::Mission;
+        use cna_rules::ruleset::R072;
+        self.command.as_ref().and_then(|c| c.queue.first()).is_some_and(|w|
+            w.started && w.side == Side::Axis && matches!((self.ruleset.r072, w.phase),
+                (R072::NavalConvoy, Mission::AxisRail) | (R072::TruckConvoy, Mission::Convoy)))
+    }
+
+    /// The naval ride expires before operations. Truck convoy rides count
+    /// against rest until the end of their operations stage (8.73, 54.43).
+    pub fn close_axis_trains(&mut self) {
+        if self.naval_rail() {
+            self.railed.retain(|id| self.pieces.get(id).is_some_and(|p| p.side != Side::Axis));
+        }
+        self.rail_runs.clear();
+        self.rail_supply_way = None;
     }
 
     fn rail_side(&self) -> Option<Side> {
-        if self.naval_train_window() { Some(Side::Axis) } else { self.phasing() }
+        if self.axis_train_window() { Some(Side::Axis) } else { self.phasing() }
     }
 
     /// The support clock suspends the land clock. Offer a counter and its
     /// attachments using the same routes, stacking and capacity as phase J.
     pub fn naval_train_orders(&self, data: &Data) -> Vec<serde_json::Value> {
         let mut orders = vec![];
-        if !self.naval_train_window() || self.support.axis_rails.is_empty() {
+        if !self.axis_train_window() || self.support.axis_rails.is_empty() {
             return orders;
         }
         for p in self.pieces.values().filter(|p| p.side == Side::Axis) {
@@ -242,7 +257,7 @@ impl GameState {
     }
 
     pub fn naval_train(&mut self, data: &Data, order: &str) -> anyhow::Result<Vec<Event>> {
-        anyhow::ensure!(self.naval_train_window(), "No Axis naval railway window");
+        anyhow::ensure!(self.axis_train_window(), "No Axis railway window");
         let (id, dest) = order.strip_prefix("train-").and_then(|s| s.rsplit_once('-'))
             .ok_or_else(|| anyhow::anyhow!("Invalid troop train"))?;
         let ids = [PieceId::from(id.to_owned())];
@@ -287,7 +302,7 @@ impl GameState {
     fn rail_open(&self) -> bool {
         match self.rail_side() {
             Some(Side::Cw) => self.modules.abstract_supply || self.combined,
-            Some(Side::Axis) => self.combined && (!self.naval_rail() || self.naval_train_window())
+            Some(Side::Axis) => self.combined && (self.ruleset.r072 == cna_rules::ruleset::R072::LegacyTruckConvoy || self.axis_train_window())
                 && !self.support.axis_rails.is_empty(),
             None => false,
         }
@@ -504,7 +519,7 @@ impl GameState {
         line: &[HexId],
         pieces: &[PieceId],
     ) -> Result<RailStack, Illegal> {
-        if !self.rail_open() || (self.clock.phase != Phase::Rail && !self.naval_train_window()) {
+        if !self.rail_open() || (self.clock.phase != Phase::Rail && !self.axis_train_window()) {
             return Err(Illegal::new(
                 "8.7x",
                 format!("no train runs for this side at {}", self.clock),
@@ -1504,6 +1519,8 @@ mod tests {
         state.support.axis_rails = vec![(held.clone(), 1)];
         assert!(!state.rail_to_move(&data)); // F206 B excludes operations phase J.
         state.ruleset.r072 = cna_rules::ruleset::R072::TruckConvoy;
+        assert!(!state.rail_to_move(&data));
+        state.ruleset.r072 = cna_rules::ruleset::R072::LegacyTruckConvoy;
         assert!(state.rail_to_move(&data));
         let to: BTreeSet<_> = state.rail_destinations(&data, std::slice::from_ref(&id)).into_iter().collect();
         assert_eq!(to, held.iter().filter(|h| **h != held[2]).cloned().collect());

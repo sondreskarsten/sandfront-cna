@@ -142,9 +142,9 @@ test('§54.43 no extra freight, truck or unit orders in stages one, two or three
     reject(g,{campaign:freight})
     reject(g,{campaign:ride})
     s.ruleset['R-072']=1
-    const legacy=load(t,s)
-    assert.ok(ids(legacy).includes(freight))
-    assert.ok(ids(legacy).some(x=>x.startsWith('rail-trucks-')))
+    const trucks=load(t,s)
+    assert.ok(ids(trucks).includes(freight))
+    assert.ok(ids(trucks).some(x=>x.startsWith('rail-trucks-')))
   }
 })
 
@@ -161,4 +161,99 @@ test('§54.43 wrong side and duplicate naval windows are rejected on reload',t=>
   assert.throws(()=>Game.load(JSON.stringify(duplicate)),/already closed/)
   q.push({...q[0],started:false})
   assert.throws(()=>Game.load(JSON.stringify(s)),/Invalid Axis railway/)
+})
+
+// Jump to the end of a zero-CP stage and let the ordinary native clock
+// settle rest. Keep the transport markers exactly as the window left them.
+function restAfterRail(t,closed,expected){
+  closed.sandfront.queue=[]
+  closed.player_a='cw'
+  Object.assign(closed.clock,{phase:'patrol',half:'B',segment:null})
+  Object.assign(closed.pieces[id].cohesion,{level:-6,dp_tally:6})
+  const g=load(t,closed)
+  play(g,'pass')
+  assert.equal(JSON.parse(g.save()).pieces[id].cohesion.level,expected)
+}
+
+test('F206 B clears the naval ride before operations on explicit and automatic close',t=>{
+  for(const auto of [false,true]){
+    const s=position(t)
+    if(auto){
+      const a=s.sandfront.logistics.axis
+      delete a.dumps.D3602
+      delete a.dumps.D3603
+    }
+    const g=nextConvoys(t,s)
+    play(g,{campaign:ride})
+    if(!auto){
+      assert.equal(g.current.phase,'axis-rail')
+      assert.ok(JSON.parse(g.save()).railed.includes(id))
+      play(g,{campaign:'end'})
+    }
+    assert.notEqual(g.current?.phase,'axis-rail')
+    const closed=JSON.parse(g.save())
+    assert.equal(closed.pieces[id].cp_spent,0)
+    assert.ok(!closed.railed?.includes(id))
+    assert.ok(!closed.rail_runs?.length)
+    assert.equal(load(t,g.save()).save()===g.save(),true)
+    restAfterRail(t,closed,-1)
+  }
+})
+
+test('F206 A runs troops with trucks and preserves the stage ride without reopening J',t=>{
+  const s=position(t)
+  s.ruleset['R-072']=1
+  s.sandfront.queue=[{phase:'convoy',turn:57,stage:3,side:'axis',lastSide:true,started:true}]
+  const a=s.sandfront.logistics.axis
+  a.stage='57.3'
+  a.applied['convoy/57.3']='opened'
+  const g=load(t,s)
+  assert.ok(ids(g).includes(ride))
+  assert.ok(ids(g).includes(freight))
+  play(g,{campaign:ride})
+  assert.ok(!ids(g).includes(freight))
+  reject(g,{campaign:ride})
+  const again=load(t,g.save())
+  assert.deepEqual(ids(again),ids(g))
+  play(again,{campaign:'end'})
+  assert.ok(JSON.parse(again.save()).railed.includes(id))
+  restAfterRail(t,JSON.parse(again.save()),-6)
+  play(again,'pass')
+  assert.notEqual(read(again).clock.phase,'rail')
+})
+
+test('§54.31–33 freight reserves its direction only and shares the remaining tonnage by commodity',t=>{
+  const s=position(t),a=s.sandfront.logistics.axis
+  a.dumps.D3603.stores=20
+  const truck=a.trucks.find(t=>!t.attached)
+  truck.hex='D3603'
+  const g=nextConvoys(t,s)
+  play(g,{campaign:freight})
+  const reverseTruck='rail-trucks-'+truck.id+'-D3602'
+  assert.ok(ids(g).includes(reverseTruck))
+  assert.ok(!ids(g).includes('rail-D3602-D3603-fuel'))
+  const back=load(t,g.save())
+  play(back,{campaign:reverseTruck})
+  assert.ok(!ids(back).includes('rail-D3603-D3602-stores'))
+  play(g,{campaign:'rail-D3603-D3602-stores'})
+  assert.ok(!ids(g).includes(reverseTruck))
+  const saved=JSON.parse(g.save())
+  assert.deepEqual(saved.sandfront.logistics.axis.railLoads,{east:['ammo',200],west:['stores',20]})
+  assert.equal(load(t,g.save()).save()===g.save(),true)
+})
+
+test('§54.32 a second same-kind shipment uses only remaining capacity after reload',t=>{
+  const s=position(t),a=s.sandfront.logistics.axis
+  a.rolling.D3604=300
+  a.dumps.D3605={fuel:0,ammo:0,stores:0,water:0}
+  a.dumps.D3603.ammo=45
+  const g=nextConvoys(t,s)
+  play(g,{campaign:freight})
+  const replay=load(t,g.save())
+  play(replay,{campaign:'rail-D3603-D3605-ammo'})
+  const b=replay.state.logistics.axis
+  assert.equal(b.dumps.D3605.ammo,25)
+  assert.equal(b.dumps.D3603.ammo,70)
+  assert.deepEqual(b.railLoads.east,['ammo',300])
+  assert.ok(!ids(replay).includes('rail-D3603-D3605-ammo'))
 })
