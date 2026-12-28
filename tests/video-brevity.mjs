@@ -102,3 +102,93 @@ test('39:36–40:05 | four logged d66 pairs cannot establish damage without targ
   })
   assert.deepEqual(partitions,[[26,7,3,0],[15,10,10,1],[1,9,14,12],[19,8,9,0]])
 })
+
+test('40:11 | roster morale for the fourteen movers and the limits of a movement-only example',t=>{
+  const initial=controlled(t)
+  const roster=new Map(data('oa/cw').formations.flatMap(f=>f.units.map(u=>[u.id,{
+    basic:u.morale??f.basic_morale,
+    untrained:u.untrained_morale??(u.morale==null?f.basic_morale_alt:null),
+    arrival:u.arrives
+  }])))
+  const ratings=routes.map(({units})=>units.map(name=>roster.get(cw(name)).basic))
+  assert.deepEqual(ratings,[[1,1,1,1,null],[2,1,1],[1,2,2,2,1,2]])
+  assert.equal(roster.get(cw('6-auscav')).untrained,-3)
+  const arrivals=routes.flatMap(({units})=>units.map(name=>roster.get(cw(name)).arrival))
+  assert.equal(arrivals.filter(a=>a==='deployed').length,10)
+  assert.deepEqual(arrivals.filter(a=>a!=='deployed'),[
+    {game_turn:29,opstage:2},null,{game_turn:29,opstage:3},{game_turn:2,opstage:3}
+  ])
+  assert.equal(roster.get(cw('22-gds')).arrival,null)
+  const g=reopen(t,JSON.stringify(initial))
+  for(const [i,{units,path}] of routes.entries()){
+    const pieces=units.map(cw)
+    const events=issue(g,'cw',{move:{pieces,path}})
+    assert.ok(!events.some(e=>e['die-rolled']?.purpose.includes('morale')))
+    const after=JSON.parse(g.save()).pieces
+    for(const state of [initial.pieces,after]){
+      assert.deepEqual(pieces.map(id=>state[id].morale),ratings[i])
+      assert.ok(pieces.every(id=>state[id].cohesion.level===0))
+    }
+    roundTrip(g)
+  }
+  // Ordinary §17.4 sensitivity only. No observed barrage die is assigned
+  // to morale, and none of these moves initiates an assault or probe.
+  const {modifier}=data('tables/morale-modifier').rows.find(row=>row.level===0)
+  const readings=Array.from({length:36},(_,i)=>11+10*Math.floor(i/6)+i%6)
+  const shifts=readings.map(n=>{
+    const cells=Object.entries(modifier).filter(([,r])=>r&&r.from<=n&&n<=r.to)
+    assert.equal(cells.length,1)
+    return Number(cells[0][0])
+  })
+  assert.deepEqual(shifts,[1,...Array(34).fill(0),-1])
+})
+
+test('34:07, 40:26 | resume the three moves through GT32 stage 2 and expose campaign-only behavior',t=>{
+  // Retain the existing exercise and its fuel. Do not add forces, alter
+  // the stage boundary or force a result to stand in for a training save.
+  const first=reopen(t,JSON.stringify(controlled(t)))
+  for(const {units,path} of routes)issue(first,'cw',{move:{pieces:units.map(cw),path}})
+  issue(first,'cw','end-segment')
+  const copy=reopen(t,first.save())
+  const arrival=cw('1-sa-laa')
+  const row=data('oa/cw').formations.flatMap(f=>f.units).find(u=>u.id===arrival)
+  assert.deepEqual(row.arrives,{game_turn:32,opstage:2})
+  const fuel=s=>routes.map(({from})=>Object.values(s.pieces).find(p=>p.kind==='supply-unit'&&p.location.hex===from).load.fuel)
+  const moved=JSON.parse(first.save())
+  assert.equal(moved.modules.abstract_supply,true)
+  assert.deepEqual(fuel(moved),[58,58,54])
+  assert.ok(!moved.pieces[arrival])
+  const phases=[]
+  for(let step=0;step<32;step++){
+    const v=view(first)
+    assert.equal(v.clock.game_turn,32)
+    assert.equal(v.support,undefined)
+    const {stage,phase,segment}=v.clock
+    if(stage===3)break
+    if(phase==='initiative-declaration'){
+      const reset=JSON.parse(first.save()).pieces
+      for(const {units} of routes)for(const id of units.map(cw))assert.equal(reset[id].cp_spent,0)
+    }
+    assert.ok(stage===1||stage===2)
+    if(phase==='cw-fleet')assert.equal(JSON.parse(first.save()).pieces[arrival].location.hex,'E1730')
+    if(segment==='movement'||phase==='cw-fleet'||phase==='initiative-declaration'){
+      phases.push([stage,segment??phase,v.to_act])
+    }
+    const order=phase==='initiative-declaration'?{'declare-initiative':{player_a:'cw'}}:'pass'
+    assert.deepEqual(issue(first,v.to_act,order),issue(copy,v.to_act,order))
+    assert.ok(first.save()===copy.save(),'resume diverged at '+phase)
+  }
+  assert.deepEqual(phases,[
+    [1,'movement','axis'],[2,'initiative-declaration','cw'],
+    [2,'cw-fleet','axis'],[2,'cw-fleet','cw'],[2,'movement','cw'],[2,'movement','axis']
+  ])
+  const next=JSON.parse(copy.save())
+  assert.deepEqual([next.clock.game_turn,next.clock.stage,next.clock.phase],[32,3,'initiative-declaration'])
+  assert.deepEqual(fuel(next),fuel(moved))
+  for(const {units,path} of routes)for(const id of units.map(cw)){
+    assert.equal(moved.pieces[id].cp_spent,2)
+    assert.equal(next.pieces[id].cp_spent,0)
+    assert.equal(next.pieces[id].location.hex,path.at(-1))
+  }
+  roundTrip(copy)
+})
