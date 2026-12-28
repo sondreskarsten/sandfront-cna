@@ -263,3 +263,10 @@
     filter:drop-shadow(0 0 1px #082631) drop-shadow(0 0 .8px #082631)
   }
 }
+
+#app .board .rail-delta{
+  position:absolute;z-index:2;pointer-events:none;transform:translate(-50%,calc(-100% - 4px));
+  font:600 14px/1.25 Plex,sans-serif;white-space:nowrap;color:#ffedbd;background:#092636;
+  border:1px solid #efc980;border-radius:4px;padding:4px 7px;box-shadow:0 2px 5px #06142188
+}
+#app .board .rail-delta:has(+.rail-delta){color:#b9ffeb;border-color:#8cebdc}
