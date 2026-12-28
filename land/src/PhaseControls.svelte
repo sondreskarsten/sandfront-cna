@@ -271,7 +271,9 @@
       {/each}
     {/each}
     {#if exits.end}
-      <button type="button" data-order="end-segment" onclick={() => onorder("end-segment")}>{release ? "Move again" : exit === "combat" ? "Continue to combat" : exit === "open" ? "Review reserves" : "End segment"}</button>
+      <button type="button" data-order="end-segment" class:continue-combat={exit === "combat"} onclick={() => onorder("end-segment")}>
+        {release ? "Move again" : exit === "combat" ? "Continue to combat" : exit === "open" ? "Review reserves" : "End segment"}
+      </button>
     {/if}
     {#if exits.pass && exit !== "combat"}
       <button type="button" data-order="pass" onclick={() => onorder("pass")}>
@@ -322,6 +324,15 @@
   }
   button:hover {
     background: #34434f;
+  }
+  button.continue-combat {
+    flex: 1 0 100%;
+    background: var(--gold, #f5bb55);
+    border-color: #ad7a2b;
+    color: #30291d;
+  }
+  button.continue-combat:hover {
+    background: #ffcf79;
   }
   button[data-order="pass"] {
     background: #f2efe6;
