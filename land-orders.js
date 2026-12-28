@@ -1114,6 +1114,19 @@
       }
     }
     entries.sort((a,b)=>b.priority-a.priority);
+    // F136 B snapshots a hex. Offer each destination once, after ordinary
+    // actions so a bot can always leave the automatic return unchanged.
+    if(entries.length && side==='axis' && !pending && v.rommel_return_options?.length){
+      const back=v.rommel_return_hex||at(own.find(p=>p.kind==='commander'));
+      meta.rommelReturn=back;
+      const offered=new Set([back]);
+      for(const piece of v.rommel_return_options){
+        const hex=at(v.pieces[piece]);
+        if(!hex || offered.has(hex))continue;
+        offered.add(hex);
+        add('rommel-'+hex,'Return Rommel to '+hex+' · '+name(piece),{'rommel-returns-to':{piece}});
+      }
+    }
     for(const e of entries) delete e.priority;
     return result;
   }
