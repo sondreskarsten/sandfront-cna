@@ -82,6 +82,11 @@ jobs:
           node --test --test-concurrency=1 tests/mounting-staff.mjs tests/solo-friction.mjs tests/patrol-handover.mjs
           python -X utf8 -u theatre3d/test-movement-exits.py "$SOLO_FRICTION_SAVES" proof/handovers/movement
           python -X utf8 -u theatre3d/test-patrol-handover.py "$PATROL_HANDOVER_SAVES" Sandfront-3D.html proof/handovers/patrol
+      - name: Check both automatic staffs, rail destinations and shared ammunition
+        run: |
+          node audit/2026-12-28-rules49/land.mjs
+          node audit/2026-12-28-rules49/rail-stops.mjs
+          node --test --test-concurrency=1 tests/assignment-retry.mjs tests/scripted-opening49.mjs tests/video-automation49.mjs
       - name: Save desktop evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

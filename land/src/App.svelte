@@ -115,6 +115,8 @@
   let gestures = 0;
   function cancelOpening() { opening = false; returnToMarch = false; gestures++; }
   let seats:Seats=$state({axis:'human',cw:'human'});
+  // This receipt belongs to a fresh solo start, never to the saved game.
+  let deployedFor=$state<Side|null>(null);
   let privacy=$state(false), paused=$state(false), deploying=$state(false), busy=$state(false);
   let editing=$state(false), pace=$state(350), problem=$state(''), message=$state(''), input=$state(''), prompt=$state('');
   let version=0;
@@ -170,6 +172,7 @@
     const side=view.to_act
     version++
     seats[side]='human'
+    deployedFor=null
     staff[side]=false
     autoLoss[side]=false
     paused=false
@@ -265,6 +268,7 @@
       const loaded=LocalEngine.load(result.save)
       await start(loaded)
       message='Deployed '+result.count+' set-up orders. Both forces ready.'
+      return true
     }catch(e){fail(e)}
     finally{deploying=false}
   }
@@ -284,7 +288,7 @@
       const e=LocalEngine.newGame(scenario,seed,combined,navalRail,readings,!auto && attachedTrucks)
       configure(localCommand(side,combined))
       await start(e)
-      if(auto)await deploy()
+      if(auto && await deploy() && side) deployedFor=side
 
     }catch(e){loadError=String(e)}
   }
@@ -680,8 +684,13 @@
    * log line. Orders go one at a time. A pending click belongs to the
    * game and commander that issued it, even with the board uncovered.
    */
-  function send(order: Order, current?: () => boolean): Promise<boolean> {
-    return queueOrder(order, () => !watching && (current ? current() : !planning));
+  async function send(order: Order, current?: () => boolean): Promise<boolean> {
+    const session = engine;
+    const accepted = await queueOrder(order, () => !watching && (current ? current() : !planning));
+    // Staff and computer orders use the queue directly. Leave the receipt
+    // in place until the human has given a successful order.
+    if (accepted && session === engine) deployedFor = null;
+    return accepted;
   }
   function queueOrder(order: Order, current: () => boolean, staffNote?: string): Promise<boolean> {
     // Recheck at dispatch. A previous click may hand over the keyboard
@@ -1083,6 +1092,7 @@
     version++;busy=false;problem='';message='';advice=null;
     engine = e;
     view = first;
+    deployedFor = null;
     cancelOpening();
     preparing = false;
     lane = null;
@@ -1256,7 +1266,7 @@
       <p>Choose a controller for each side. Automatic play stops at a human decision.</p>
       {#each ['axis','cw'] as const as seat}
         <label class="sf-seat"><strong>{sideName(seat)}</strong>
-          <select bind:value={seats[seat]} data-testid={'seat-'+seat}>
+          <select bind:value={seats[seat]} onchange={()=>deployedFor=null} data-testid={'seat-'+seat}>
             <option value="human">Human</option><option value="bot">Computer</option>
             <option value="model" disabled={!available[seat]}>LLM · {available[seat]||'server required'}</option>
           </select>
@@ -1461,7 +1471,9 @@
                 <button class="sf-ochre" disabled={busy||deploying} data-testid="staff-pick"
                   onclick={()=>issueCampaign(best?.id??'end')}>{best?best.title:'End '+view.support.title.toLowerCase()} →</button>
               {/if}
-              {#if message&&!advice}<p class="sf-result">{message}</p>{/if}
+              {#if deployedFor===view.to_act && !automatic && !privacy && !curtain && !online && !editing}
+                <p class="sf-result" data-deployed>Both armies deployed{staff[view.to_act]?' · Support delegated':''}</p>
+              {:else if message&&!advice}<p class="sf-result">{message}</p>{/if}
               {/if}
               {#if problem}<p role="alert">{problem}</p>{/if}
             </section>
