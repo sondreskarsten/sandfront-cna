@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Piece, Reach, View } from "./types";
-import { fieldLeads, fieldNavigator } from "./mobile-formations";
+import { fieldLeads, fieldNavigator, movementOpening } from "./mobile-formations";
 
 const unit = (id: string, hex: string, other: Partial<Piece> = {}) =>
   ({id, location: {hex}, side: "axis", kind: "combat", ...other}) as Piece;
@@ -27,6 +27,22 @@ const route = (hex:string) => ({hex,path:[hex]}) as Reach;
 const yes = () => true;
 
 describe("next mobile unit", () => {
+  it("recognises a new movement phase or cycle, never a march in progress", () => {
+    const next = { ...army(), moved: [] };
+    const reserve = { ...next, clock: { ...next.clock, segment: "reserve-release" as const } };
+    expect(movementOpening(reserve, next)).toBe(true);
+    expect(movementOpening(reserve, { ...next, cycle: 1 })).toBe(true);
+    expect(movementOpening(next, next)).toBe(false);
+    for (const block of [{ pending: {} }, { support: {} }, { over: {} }, { to_act: null }, { moved: ["hq"] }])
+      expect(movementOpening(reserve, { ...next, ...block } as View)).toBe(false);
+  });
+  it("waits for opening control declarations and leaves mid-move interruptions alone", () => {
+    const next = { ...army(), moved: [] };
+    for (const at_start of [true, false]) {
+      const pending = { "declare-zoc": { side: "cw" as const, hexes: ["C2103"], at_start } };
+      expect(movementOpening({ ...next, pending }, next)).toBe(at_start);
+    }
+  });
   it("groups local children and allows the separated battalion", () => {
     const view = army();
     expect(fieldLeads(view).map(p=>p.id)).toEqual(["hq","apart","tank","camp","moved"]);

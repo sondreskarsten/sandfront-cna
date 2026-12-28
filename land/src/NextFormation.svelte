@@ -4,9 +4,10 @@
   import type { HexId, PieceId, View } from "./types";
   import { fieldNavigator } from "./mobile-formations";
 
-  let { view, engine, selected, locate }: {
+  let { view, engine, selected, locate, onready }: {
     view: View; engine: Engine; selected: PieceId[];
     locate: (hex: HexId, id: PieceId) => Promise<void>;
+    onready: (hex: HexId, id: PieceId) => void;
   } = $props();
   const find = $derived(fieldNavigator(engine, view));
   let next = $state.raw<Awaited<ReturnType<ReturnType<typeof fieldNavigator>>>>(null);
@@ -20,7 +21,10 @@
     const timer = setTimeout(async () => {
       try {
         const result = await search(ids, () => current);
-        if (current) next = result;
+        if (current) {
+          next = result;
+          if (result) onready(result.hex, result.id);
+        }
       } catch {
         // A failed preview must never turn into an order.
         if (current) next = null;

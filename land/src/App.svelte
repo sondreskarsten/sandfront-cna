@@ -36,6 +36,7 @@
   import Tripoli from "./Tripoli.svelte";
   import StartScreen from "./StartScreen.svelte";
   import { localCommand, rememberCommand, resumeCommand, emptyFieldOrder, pendingPlacement } from "./local-command";
+  import { movementOpening } from "./mobile-formations";
   import Lobby from "./Lobby.svelte";
   import { type Account, SIGN_IN_URL, me } from "./lobby";
   import JoinScreen from "./JoinScreen.svelte";
@@ -101,6 +102,9 @@
   let ordersPanel=$state<HTMLDivElement>();
   let boardWidth=$state(0);
   let staff=$state({axis:false,cw:false});
+  let findFormation = $state(false);
+  let opening = false;
+  function cancelOpening() { opening = false; }
   let seats:Seats=$state({axis:'human',cw:'human'});
   let privacy=$state(false), paused=$state(false), deploying=$state(false), busy=$state(false);
   let editing=$state(false), pace=$state(350), problem=$state(''), message=$state(''), input=$state(''), prompt=$state('');
@@ -227,6 +231,7 @@
   function configure(config: ReturnType<typeof localCommand>) {
     seats=config.seats
     staff=config.staff
+    findFormation=config.findFormation
     paused=config.paused
     privacy=config.privacy
     pace=config.pace
@@ -636,6 +641,9 @@
     if (engine !== e) return false;
     // The inspected route belongs to one commander's convoy window.
     if (next.to_act !== before.to_act || next.support?.key !== 'convoys') lane = null;
+    opening = e instanceof LocalEngine && findFormation && next.to_act !== null &&
+      seats[next.to_act] === "human" && !paused && !editing && !privacy &&
+      !pendingPlacement(next) && movementOpening(before, next);
     view = next;
     // Online, the stream logs every order, this seat's own included.
     if (!(e instanceof NetworkEngine)) {
@@ -895,6 +903,14 @@
     ticked = view ? defaultTicked(view, h, view.to_act) : [];
   }
 
+  function showOpening(h: HexId, id: PieceId) {
+    if (!opening) return;
+    cancelOpening();
+    if (curtain || editing || paused || planning || busy || watching || ticked.length ||
+        document.querySelector("dialog[open],.sf3-planning")) return;
+    void locateFormation(h, id);
+  }
+
   async function locateFormation(h: HexId, id: PieceId) {
     const unit = view?.pieces[id];
     if (!unit || unit.side !== view?.to_act || typeof unit.location !== "object" ||
@@ -959,6 +975,7 @@
     version++;busy=false;problem='';message='';advice=null;
     engine = e;
     view = first;
+    cancelOpening();
     preparing = false;
     lane = null;
     hex = null;
@@ -987,7 +1004,7 @@
       await writeAutosave(json, () => { if (sequence === saveSequence) savePending = true; });
       if (sequence === saveSequence) {
         saveWarning = "";
-        void rememberCommand(json, {seats: {...seats}, staff: {...staff}, paused, privacy, pace}, () => sequence === saveSequence);
+        void rememberCommand(json, {seats: {...seats}, staff: {...staff}, paused, privacy, pace, findFormation}, () => sequence === saveSequence);
       }
     } catch {
       if (sequence === saveSequence) saveWarning = "Autosave unavailable. Use Save to export your position.";
@@ -1118,7 +1135,7 @@
     });
 </script>
 
-<svelte:window onkeydown={onkey} />
+<svelte:window onkeydown={onkey} onkeydowncapture={cancelOpening} onpointerdowncapture={cancelOpening} onwheelcapture={cancelOpening} />
 
 {#if curtain}
   <Curtain side={curtain} ondismiss={() => (curtain = null)} />
@@ -1141,6 +1158,7 @@
         {/if}
       {/each}
       <label class="sf-seat">Time between orders<select data-testid="pace" bind:value={pace}><option value={1000}>1 second</option><option value={350}>Fast</option><option value={80}>Brisk</option><option value={10}>Maximum speed</option></select></label>
+      <label><input type="checkbox" data-testid="find-formation" bind:checked={findFormation} disabled={privacy}/> Show a ready formation when movement begins</label>
       <label><input type="checkbox" bind:checked={privacy}/> Hide the board for hot-seat handover</label>
       <p class="sf-explain">Play locally with open information. The handover screen keeps replies out of sight. Saves contain the complete position.</p>
       {#if !available.axis && !available.cw}<p class="sf-explain">For connected models, start the included Node server and configure one or both commanders. You can also copy orders to a model here.</p>{/if}
@@ -1243,7 +1261,11 @@
                 <p>Guns fire automatically. Set priorities for this position before raids are revealed.</p>
               {:else}
                 <h2>{stageGuide[0]}</h2>
-                <p>{stageGuide[1]}</p>
+                {#if !view.pending && !view.support && purpose === "move" && from && ticked.length && !custom.length && !assault && !planning}
+                  <p>Selected at {from}. Click a highlighted destination to move{window.sandfrontOrders ? " or use Preview move to check the route first" : ""}.</p>
+                {:else}
+                  <p>{stageGuide[1]}</p>
+                {/if}
               {/if}
               {#if !watching && view.pending && 'set-up' in view.pending}
                 <button class="sf-ochre" disabled={busy||deploying||(automatic&&!paused)} onclick={deploy}>Auto-deploy remaining forces</button>
@@ -1275,7 +1297,7 @@
               {#if purpose==="move" && view.clock.phase==="movement-combat" && !view.pending && !view.support &&
                 engine instanceof LocalEngine && !automatic && !curtain && !deploying && !busy && !planning && !editing &&
                 !custom.length && !stopping && !march && !tow && !flying && !assault}
-                <NextFormation {view} {engine} selected={ticked} locate={locateFormation} />
+                <NextFormation {view} {engine} selected={ticked} locate={locateFormation} onready={showOpening} />
               {/if}
               {#if view.pending&&!view.support&&!window.sandfrontOrders&&(!automatic||paused)}
                 <button class="sf-ochre" disabled={busy||deploying} data-testid="review-decision" onclick={reviewDecision}>
