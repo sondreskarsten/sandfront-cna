@@ -24,6 +24,27 @@ out$surrender <- unlist(lapply(c(TRUE,FALSE),function(stock) {
   c(!active(fight(g,toe=0),"Foe"),!active(fight(g),"Foe"))
 }))
 out$noRating <- tryCatch({fight(duel("Scorpion",FALSE));"ok"},rule_violation=function(e)e$case)
+# 15.29 applies to the combined strength against one destination.
+mixed <- function(stock,ids) {
+  g <- duel(stock=stock) |>
+    r$add_custom_unit("Zero","Commonwealth","C2003",field("Scorpion",n=7),stacking=1)
+  g$clock$step <- match("assault",r$sequence_of_play(g$options$logistics,g$options$air)$key)
+  stopifnot(r$phasing_side(g)=="commonwealth")
+  a <- r$close_assault(g,ids,"C2004",attacker_roll=33,defender_roll=33,
+                         morale_rolls=c(33,33),retreat_path=character())
+  ammo <- function(s) sum(s$supplies$ammunition[s$supplies$side=="commonwealth"])
+  alt <- r$close_assault(r$set_rulings(g,F106="A"),ids,"C2004",attacker_roll=33,defender_roll=33,
+                         morale_rolls=c(33,33),retreat_path=character())
+  list(surrender="15.15" %in% r$game_log(a,Inf)$case,spent=ammo(g)-ammo(a),f106a=ammo(g)-ammo(alt))
+}
+out$mixed <- lapply(c(FALSE,TRUE),function(stock)
+  lapply(list("Inf",c("Inf","Zero"),c("Zero","Inf")),function(ids) mixed(stock,ids)))
+split <- duel(stock=FALSE) |>
+  r$add_custom_unit("Zero","Commonwealth","C2003",field("Scorpion",n=7),stacking=1) |>
+  r$add_custom_unit("Other","Italian","C2002",field("s","Italian"),stacking=1)
+taken <- fight(split)
+stopifnot(!active(taken,"Foe"),active(taken,"Other"))
+out$separate <- tryCatch({r$close_assault(taken,"Zero","C2002");"ok"},rule_violation=function(e)e$case)
 diff <- function(g) {
   lines <- r$game_log(g)
   as.numeric(sub(".*differential (-?[0-9]+),.*","\\1",lines$text[lines$case=="15.79"]))

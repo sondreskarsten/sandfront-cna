@@ -7,6 +7,11 @@ import {issue,view,roundTrip} from './video-tools.mjs'
 
 const r = {
   surrender:[false,false,false,true], noRating:'15.29',
+  mixed:[
+    [0,0,0].map(spent=>({surrender:true,spent,f106a:0})),
+    [1,2,2].map(spent=>({surrender:false,spent,f106a:2*spent}))
+  ],
+  separate:'15.29',
   morale:[1,-3,-3,1], mine:[1,1,0,0,0], back:[false,true], loss:[1,0]
 }
 const rules = process.env.SANDFRONT_RULES
@@ -182,4 +187,60 @@ test('17.1 | borrowed battalion follows F124 B in the current game', () => {
   const [assigned,borrowed,detached,other] = r.morale
   assert.deepEqual(relative(native),relative([assigned,other,detached]))
   assert.equal(borrowed-assigned,-4)
+})
+
+function joint(dry){
+  const s=setup({dry})
+  Object.assign(s.pieces[tank],{location:{hex:from},weapons:[{weapon:'Scorpion',points:7}]})
+  delete s.pieces[tank].attached_to
+  return s
+}
+function plot(pieces,other=target){
+  return assign(pieces.map(piece=>({piece,close_assault:[{
+    points:piece===tank?7:6,target:piece===tank?other:target
+  }]})))
+}
+test('15.29 | infantry alone and mixed with Scorpions in either order assault the same hex',()=>{
+  for(const [i,dry] of [true,false].entries()){
+    for(const [j,ids] of [[bn],[bn,tank],[tank,bn]].entries())play(joint(dry),g=>{
+      const ammo=()=>JSON.parse(g.save()).pieces['supply:cw:1'].load.ammo
+      const before=ammo()
+      exchange(g,plot(ids))
+      assert.equal(ammo(),before)
+      roundTrip(g)
+      const events=issue(g,'cw',assault)
+      const ref=r.mixed[i][j]
+      assert.equal(events.some(e=>e.surrendered),ref.surrender)
+      const charged=before-ammo()
+      if(dry){
+        // R returns before spending even with F106 A. The game charges
+        // before checking the defender's supply. Keep that difference visible.
+        assert.deepEqual([ref.spent,ref.f106a],[0,0])
+        assert.equal(charged,r.mixed[1][j].f106a)
+        assert.ok(!events.some(e=>e.assault || e['die-rolled']))
+      }else{
+        assert.equal(events.find(e=>e.assault).assault.attacker_raw,6)
+        assert.equal(charged,ref.f106a)
+        assert.equal(charged,2*ref.spent)
+      }
+    })
+  }
+})
+
+test('15.29 | a positive attack against a different hex cannot cover a zero attack',()=>{
+  for(const ids of [[bn,tank],[tank,bn]]){
+    const s=joint(true)
+    const other='C3825'
+    s.pieces[at].location={hex:other}
+    play(s,g=>{
+      const before=g.save()
+      const result=JSON.parse(g.apply('cw',JSON.stringify(plot(ids,other))))
+      assert.equal(result.illegal?.case,r.separate,JSON.stringify(result))
+      assert.ok(before===g.save())
+      // Control that both destinations can be attacked by the rated unit.
+      const options=JSON.parse(g.sealedOptions('cw')).ok['assign-forces'].units
+      const targets=options.find(row=>row.piece===bn).close_assault_targets
+      assert.ok(targets.includes(target)&&targets.includes(other))
+    })
+  }
 })
