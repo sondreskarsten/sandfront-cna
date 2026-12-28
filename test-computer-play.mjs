@@ -121,7 +121,7 @@ function countConvoy(c,v,id){
 
 // Exercise the first ranked order, including sealed responses and logistics.
 // Count actual movement events, since a move can stop short of its destination.
-function play(slug,stages,seed,dir,resume,staff=LandOrders,trial){
+function play(slug,stages,seed,dir,resume,staff=LandOrders,trial,march){
   const game=resume?Game.load(readFileSync(resume,'utf8')):Game.combinedGame(slug,BigInt(seed))
   if(dir) mkdirSync(dir,{recursive:true})
   const counts=()=>({moves:0,steps:0,cp:0,fuel:0,crossings:0,assaults:0,batteries:0,
@@ -159,10 +159,11 @@ function play(slug,stages,seed,dir,resume,staff=LandOrders,trial){
         }finally{copy.free()}
       }
       const advice=trial?.propose(game,v,pick.order)
-      const order=advice?{campaign:advice.id}:pick.order
-      if(order['assign-forces'] && !order['assign-forces'].assignments.length){
+      const order=advice?{campaign:advice.id}:march?march.choose(game,v,pick.order):pick.order
+      if(order['assign-forces'] && (march||!order['assign-forces'].assignments.length)){
         const opt=JSON.parse(game.sealedOptions(side)).ok['assign-forces']
-        if(opt.phasing){
+        march?.attack(side,opt)
+        if(opt.phasing&&!order['assign-forces'].assignments.length){
           if(opt.units.some(u=>u.close_assault_targets?.length || u.anti_armour_targets?.length))
             stats.declinedAttacks++
           else stats.noAssaultTargets++
@@ -188,6 +189,7 @@ function play(slug,stages,seed,dir,resume,staff=LandOrders,trial){
       const result=JSON.parse(game.apply(side,JSON.stringify(order)))
       assert.ok(result.ok,at+' '+(advice?.id??pick.id)+' '+JSON.stringify(result.illegal))
       if(advice)trial.accept(advice)
+      march?.accept(v,order,result.ok)
       // Loss decisions can cause an assault to resolve on the other
       // player's order. Attribute the event to its attackers.
       for(const {assault} of result.ok) if(assault){
@@ -258,7 +260,7 @@ function play(slug,stages,seed,dir,resume,staff=LandOrders,trial){
         if(dir && completed%3===0) writeFileSync(join(dir,'rotation.json'),game.save())
         if(completed===1) Object.assign(opening,structuredClone(totals))
         console.log(JSON.stringify({slug,seed,completed,decisions,totals,readiness,convoyChoices,
-          score:v.over?.points,adjudication:resultSummary(v.over),relay:trial?.report()}))
+          score:v.over?.points,adjudication:resultSummary(v.over),relay:trial?.report(),march:march?.report()}))
       }
     }
     if(v.over) assert.deepEqual(staff.candidates(game,v),[])
@@ -341,7 +343,10 @@ if(scenario==='--inspect'){
   const mode=scenario==='campaign-game' && process.env.SANDFRONT_RELAY
   assert.ok(!mode || mode==='control' || mode==='reserve','SANDFRONT_RELAY must be control or reserve')
   const trial=mode==='reserve'?(await import('./audit/2026-12-28-nofilia/relay.mjs')).reserveTrial():undefined
-  play(scenario,+stages,seed,directory,undefined,LandOrders,trial)
+  const arm=scenario==='campaign-game' && process.env.SANDFRONT_MARCH
+  assert.ok(!(arm&&mode),'Select one experiment at a time')
+  const march=arm?(await import('./audit/2026-12-28-march40/trial.mjs')).marchTrial(arm):undefined
+  play(scenario,+stages,seed,directory,undefined,LandOrders,trial,march)
 }else{
   test('Both sides manoeuvre, pay for movement and attack in the opening at El Alamein',()=>{
     const {opening}=play('the-last-chance',1,'7')
