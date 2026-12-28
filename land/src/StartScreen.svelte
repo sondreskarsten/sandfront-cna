@@ -61,7 +61,7 @@
               </label>
               <p>{rail==="naval"?"Send trains before operations begin. The entire turn shares this rail window.":"Send freight, trucks and troops during each truck convoy. Troops that ride miss that stage’s rest."}</p>
             </div>
-            <p>SPI 1979 with September errata · Sandfront records your rulings in the save. <ReadingNotes naval={rail==="naval"} /></p>
+            <div class="record">SPI 1979 with September errata · Your save records these choices. <ReadingNotes naval={rail==="naval"} /></div>
           </details>
         {/if}
         <div class="sf-choices">
