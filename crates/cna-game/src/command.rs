@@ -61,6 +61,10 @@ pub struct Command {
     /// A saved setup without this flag must retain its original queue.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     crusader_opening: bool,
+    /// §60.37. The September opening is a separate Axis planning window.
+    /// Legacy histories began with air orders, including old saves in setup.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    september_opening: bool,
     /// Organisation windows put off until the land game's reorganisation is
     /// done: the segments of phase C go in any order (48.0).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -104,9 +108,19 @@ impl Command {
             extension: Arc::new(r#"{"pins":[],"ready":false}"#.into()),
             replacements: !campaign(slug) && slug != "the-last-chance",
             crusader_opening: slug == "operation-crusader",
+            september_opening: false,
             aside: vec![],
             support: Support::default(),
         })
+    }
+
+    /// Called by the new Combined constructor before issuing setup orders.
+    pub fn enable_september_opening(&mut self) -> Result<()> {
+        if self.group == 1 {
+            ensure!(self.queue.is_empty() && self.actions.is_empty(), "The opening has already begun");
+            self.september_opening = true;
+        }
+        Ok(())
     }
 
     pub fn production(&self) -> bool {
@@ -164,6 +178,11 @@ impl Command {
                 self.push(Production, Clock { game_turn: 101, ..now }, &[Cw]);
             }
             if now.stage == 1 {
+                if before.is_none() && self.september_opening && now.game_turn == 1 {
+                    // An Axis-only convoy window (last_side) books both September
+                    // manifests. The normal two-sided window sails and searches.
+                    self.push(Convoys, now, &[Axis]);
+                }
                 self.push(AirPlan, now, both);
                 self.push(StrategicAir, now, both);
                 self.push(Convoys, now, both);
@@ -202,7 +221,7 @@ impl Command {
     /// One Axis railway window per naval convoy stage, including a
     /// scenario's opening schedule if it begins in operations stage three.
     pub(crate) fn schedule_axis_rail(&mut self) {
-        if let Some(i) = self.queue.iter().position(|w| w.phase == Mission::Convoys && w.last_side) {
+        if let Some(i) = self.queue.iter().position(|w| w.phase == Mission::Convoys && w.last_side && w.side == Side::Cw) {
             let clock = self.queue[i].clone();
             self.queue.insert(i + 1, Window { phase: Mission::AxisRail, side: Side::Axis, ..clock });
         }
@@ -265,7 +284,7 @@ impl Command {
         let mut body = extension.unwrap_or(&self.extension);
         // During deployment the JS extension can still contain native
         // replacement flags after loading. Never write those fields twice.
-        if self.replacements || !self.support.is_empty() {
+        if self.replacements || self.september_opening || !self.support.is_empty() {
             let records = PARTS.map(|part| self.support.json(part));
             filled = serde_json::from_str::<Extension>(body)?
                 .with(|key| records[PARTS.iter().position(|p| *p == key)?].as_deref());
@@ -343,6 +362,16 @@ impl GameState {
             ensure!((1..=111).contains(&w.turn) && (1..=3).contains(&w.stage)
                 && w.phase != Mission::Raid && (i == 0 || !w.started || w.phase.organises()), "Invalid campaign sequence");
         }
+        ensure!(!cmd.september_opening || cmd.group == 1, "Invalid September scenario");
+        for (i, w) in cmd.queue.iter().enumerate() {
+            if w.phase == Mission::Convoys && w.side == Side::Axis && w.last_side {
+                ensure!(cmd.september_opening && i == 0 && current == (1, 1)
+                    && (w.turn, w.stage) == current && self.clock.phase == Phase::InitiativeDeclaration
+                    && cmd.queue.get(1).is_some_and(|next| next.phase == Mission::AirPlan && next.side == Side::Axis)
+                    && cmd.actions.iter().all(|(_, side, phase, id)| *side == Side::Axis && *phase == Mission::Convoys && id != "end"),
+                    "Invalid September convoy window");
+            }
+        }
         let trains: Vec<_> = cmd.queue.iter().filter(|w| w.phase == Mission::AxisRail).collect();
         ensure!(trains.len() <= 1 && trains.iter().all(|w| self.naval_rail() && w.side == Side::Axis
             && (w.turn, w.stage) == current), "Invalid Axis railway window");
@@ -355,6 +384,13 @@ impl GameState {
         ensure!(body.ready == Some(!deploying), "Invalid deployment status");
         for (part, json) in body.fields.iter().filter(|(key, _)| PARTS.contains(&key.as_str())) {
             cmd.support.load(part, json).with_context(|| format!("Invalid {part} record"))?;
+        }
+        if let Some(sea) = cmd.support.extra.sea.as_deref() {
+            let booking = cmd.queue.first().filter(|w| w.phase == Mission::Convoys && w.side == Side::Axis && w.last_side);
+            let booked = sea.stamps.contains_key("booking-axis");
+            ensure!(booked == (cmd.september_opening && booking.is_none_or(|w| w.started))
+                && sea.stamps.contains_key("end-booking-axis") == (booked && booking.is_none()),
+                "September booking disagrees with campaign queue");
         }
         // A pending supply charge must refer to this side's actual sealed
         // order. Old saves have no source receipts and create no credits.
@@ -422,7 +458,7 @@ impl<'de> Deserialize<'de> for Extension<'de> {
                 let mut ready = None;
                 while let Some((key, value)) = map.next_entry::<String, &'de serde_json::value::RawValue>()? {
                     match key.as_str() {
-                        "version" | "scenario" | "group" | "rng" | "queue" | "actions" | "replacements" | "crusader_opening" | "aside" => continue,
+                        "version" | "scenario" | "group" | "rng" | "queue" | "actions" | "replacements" | "crusader_opening" | "september_opening" | "aside" => continue,
                         "ready" => ready = serde_json::from_str(value.get()).ok(),
                         _ => {}
                     }
@@ -438,6 +474,35 @@ impl<'de> Deserialize<'de> for Extension<'de> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn september_is_a_single_axis_booking_and_no_extra_rail_window() {
+        use Mission::*;
+        for slug in ["grazianis-offensive", "italian-campaign", "campaign-game"] {
+            let mut legacy = Command::new(slug, 7).unwrap();
+            let mut cmd = legacy.clone();
+            cmd.enable_september_opening().unwrap();
+            let saved = cmd.save(None).unwrap();
+            let echoed = r#"{"september_opening":true,"pins":[],"ready":false}"#;
+            assert_eq!(cmd.save(Some(echoed)).unwrap(), saved);
+            let mut restored: Command = serde_json::from_str(&saved).unwrap();
+            for c in [&mut legacy, &mut cmd, &mut restored] {
+                c.advance(None, Clock::start(1), None);
+                c.schedule_axis_rail();
+            }
+            assert_eq!(restored.queue, cmd.queue);
+            let first = cmd.queue.remove(0);
+            assert_eq!((first.phase, first.side, first.last_side), (Convoys, Side::Axis, true));
+            assert_eq!(cmd.queue, legacy.queue);
+            assert_eq!(cmd.queue[0].phase, AirPlan);
+            assert_eq!(cmd.queue[5].side, Side::Cw);
+            assert_eq!(cmd.queue[6].phase, AxisRail);
+        }
+        let mut later = Command::new("the-long-retreat", 7).unwrap();
+        let original = later.save(None).unwrap();
+        later.enable_september_opening().unwrap();
+        assert_eq!(later.save(None).unwrap(), original);
+    }
 
     #[test]
     fn opens_in_order_and_keeps_maintenance_on_previous_clock() {

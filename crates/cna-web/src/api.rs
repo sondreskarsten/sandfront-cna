@@ -113,6 +113,13 @@ impl Game {
         Ok(game)
     }
 
+    /// Fresh Combined games plan the September convoys before air orders.
+    pub fn combined_with_opening(slug: &str, seed: u64, naval: bool, readings: &str) -> Result<Self> {
+        let mut game = Self::combined_with_readings(slug, seed, naval, readings)?;
+        game.state.command_mut()?.enable_september_opening()?;
+        Ok(game)
+    }
+
     /// Choose the rail window at creation. It cannot be edited mid-game.
     pub fn combined_with_rail(slug: &str, seed: u64, naval: bool) -> Result<Self> {
         let mut game = Self::combined(slug, seed)?;
