@@ -1,6 +1,6 @@
 # Replaying the Italian opening
 
-**All nine R paths reach their destinations in one stage with matched artillery placement, carried fuel and the extra Halfaya supply unit.** The supplies at Halfaya require a custom starting position. The RNF route alone also works in an unedited new game. See [the native comparison](#carried-starting-supplies) below.
+**All nine R paths reach their destinations in one stage from a new game.** The same run includes all four supplied truck allocations, five measured artillery placements and carried fuel. Every change uses a native order. No save edits or fixed dice are needed. See [the native comparison](#carried-starting-supplies) below.
 
 **Automatic deployment control.** The first four Axis routes played in R all reached their destinations in Sandfront. Ending movement then failed under §9.14 at C3919 with 11 stacking points against a ceiling of six. The test retains the refusal and checks that it leaves the save unchanged. No correction, rerouting or die selection is applied.
 
@@ -40,7 +40,7 @@ The test compares the disjoint name sets against [the inventory](../2026-12-28-f
 
 | R evidence | Functions | Desktop coverage |
 | --- | --- | --- |
-| Opening | history_script, reenact_game, history_player, reenactment_journal, script_setup | Scenario deployment and ordinary turns work. No general importer for the R history folder or native conversion of the Halfaya truck pool was exercised. |
+| Opening | history_script, reenact_game, history_player, reenactment_journal, script_setup | Scenario deployment and ordinary turns work. The four opening truck allocations execute through setup orders. There is no general importer for the R history folder. |
 | Opening | ask_key, row_units, in_play, place_hex, script_stage, open_rows, supersede_moves, script_orders | Explicit identities, ordered paths and phase checks only. No general dependency, tolerance or supersession interpreter. Entry into supersede_moves need not supersede any row. |
 | Opening | way_towards, supply_follows, reenact_order, reenact_move, note_order | Native move acceptance, interruption, fuel and movement limits tested. No automatic escort, path planner equivalence or proof a supply order fired. |
 | Opening | dice_reader, dice_site, draw_dice, roll_d6, roll_d66 | Live native events and deterministic reload. No cross-engine random stream match. |
@@ -55,23 +55,45 @@ The separate R encounter uses a small custom map and relaxed scenario setup. The
 
 The first divergence comes before movement. Auto-deployment puts five optional artillery counters in C3919 with Aresca. The R setup leaves only one stacking point there and Maletti brings five. Replaying the five measured artillery placements via legal Place orders clears §9.14 and reaches Commonwealth movement. Both sides withhold at force assignment to avoid adding a discretionary assault. The two CW fuel refusals and RNF movement ceiling persist.
 
-In a second, explicitly custom setup, one additional fully loaded CW supply unit at Halfaya represents the 30 medium trucks allocated by the supplied R setup under §59.66. Ordinary Italian Campaign deployment has no equivalent placement for the extra unit. The native commander motorises three priority units and then RNF. The guns complete their routes and the supply unit has 57 fuel remaining in both engines. RNF now fails §32.22. Live R also sees no supply source in range, but RNF has three starting fuel on its own trucks and spends one. No stationary counter substitutes for this load. The native control reaches stage two with eight successful routes and the refusal recorded.
+In the second comparison, a native order converts 30 medium truck points from the flexible CW pool at Halfaya under §59.66. The native commander motorises three priority units and then RNF. The guns complete their routes and the supply unit has 57 fuel remaining in both engines. RNF now fails §32.22. Live R also sees no supply source in range, but RNF has three starting fuel on its own trucks and spends one. No stationary counter substitutes for this load. The native control reaches stage two with eight successful routes and the refusal recorded.
 
+
+## Starting supply units
+
+The Italian Campaign inherits the [Graziani setup](../../vendor/cna/data/scenarios/grazianis-offensive.json). Its separately listed truck rows were previously ignored in Land Game setup. In group 1 only medium trucks count under the scenario's §60.92 abstraction. R's generic conversion also admits heavy points, but the four supplied orders all request medium points only. The print omits letters after the Commonwealth's flexible area. Both the supplied scenario and R's truck_area interpret that row as maps A through E. The original printed extent remains uncertain.
+
+The order uses the one-based truck row for the acting side. This example creates the Halfaya supply unit before ordinary CW deployment finishes.
+
+~~~json
+{"create-starting-supply":{"pool":3,"hex":"C3922"}}
+~~~
+
+| Side and pool | Medium points | Supply units created | Points left |
+| --- | ---: | --- | ---: |
+| Axis 2, Libya | 100 | Two in C4020 and one in C3617 | 10 |
+| CW 1, Cairo | 40 | One in E1829 | 10 |
+| CW 3, maps A through E | 40 | One in C3922 | 10 |
+
+Each unit carries 40 ammunition and 60 fuel on its 30 motorisation points. It begins with zero CP spent and a 15 CP allowance. The separate transport pool for individual counters is untouched. The R reference captures the flexible pool before and after the script. Its 15 light and 5 heavy points pay for none of this order.
+
+The view exposes starting_supply_options to the acting side, including one legal example from combat positions when available. Placement still checks the pool area, terrain, occupancy and stacking through native preview. Empty land without a qualifying town, friendly combat unit or supply unit is refused. The tests cover enemy occupation, the sea at C4022, off-map C9999, exhausted stock, a full stack, Cairo-only stock outside Cairo and the air allocation. The 6,788 nonsea A through E hexes form one adjacency component from C3922 including sheet seams. That observation concerns map connectivity, not movement cost or route legality. No additional supply trace is required for initial placement.
+
+Scope is limited to on-map, general-use group 1 truck rows in the abstract Land Game. Off-map allocations, air-only trucks, other scenario groups and detailed logistics do not enter this conversion. No conversion runs automatically.
 
 ## Carried starting supplies
 
-The comparison used native commit 28f0a66 and WASM SHA256 7f06e3368609e18752e432f42f770805d5d9b686ccb2ea633b09f189165c6f7e. Setup now accepts this optional Land Game command during the owner's placement window.
+Carried loads first ran on native commit 28f0a66. The complete setup and route suite used 5f4b7d4 and WASM SHA256 30dbec41bd195712cce8b2642469891adf37c421c750d2486c4dae2c8601920c. Setup now accepts this optional Land Game command during the owner's placement window.
 
 ~~~json
 {"load-starting-points":{"piece":"unit:cw:1-rnf","ammo":1,"fuel":3}}
 ~~~
 
-In the Italian opening, issue the order first with both quantities zero for 1-fr-mtr-marine, 1-krrc and 2-rflbde (all unit:cw identifiers). These historically motorised units have priority under �32.54. Each zero-load order attaches transport. Then RNF can reserve the five points at C3721. Three carry its men. The remaining two carry the ammunition and fuel above, matching the live measurements from R. Repeating the command, exceeding the pool, detaching while loaded and using it in combined play are refused. Unused stock appears in the owner's starting_loads map. Saves contain both sides and must stay private.
+In the Italian opening, issue the order first with both quantities zero for 1-fr-mtr-marine, 1-krrc and 2-rflbde (all unit:cw identifiers). These historically motorised units have priority under §32.54. Each zero-load order attaches transport. Then RNF can reserve the five points at C3721. Three carry its men. The remaining two carry the ammunition and fuel above, matching the live measurements from R. Repeating the command, exceeding the pool, detaching while loaded and using it in combined play are refused. Unused stock appears in the owner's starting_loads map. Saves contain both sides and must stay private.
 
 | Setup | Observed RNF outcome |
 | --- | --- |
-| Motorised, 2 ammunition, 0 fuel | �32.22 refusal at C3721. The same five motorisation points are reserved. |
+| Motorised, 2 ammunition, 0 fuel | §32.22 refusal at C3721. The same five motorisation points are reserved. |
 | Motorised, 1 ammunition, 3 fuel | Reaches C3927 with 1 ammunition and 2 fuel left. No in-range supply source. The Halfaya unit retains 57 fuel. All nine routes completed and both movement segments ended. |
 | Same load and ordinary supply setup, Axis holds | The same RNF path is accepted, the single fuel debit identifies RNF as its own payer, and the position reloads without any custom save. |
 
-The carrying order covers individual troops and gun counters eligible for native �32.54 transport, with native point costs and priority. It does not implement R's wider truck and convoy placement system, loading an HQ and its dependants as a formation, or transferring loaded points to a sibling. Separate deployment choices still matter. No historical outcome or victory is implied.
+The carrying order covers individual troops and gun counters eligible for native §32.54 transport, with native point costs and priority. It does not implement R's wider truck and convoy placement system, loading an HQ and its dependants as a formation, or transferring loaded points to a sibling. Separate deployment choices still matter. No historical outcome or victory is implied.
