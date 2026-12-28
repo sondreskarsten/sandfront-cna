@@ -217,6 +217,10 @@
               {sideName(p.side)} · {p.unit_type ?? glyphFor(p.kind, p.unit_type)}
               {#if p.kind !== "supply-unit" && p.kind !== "dummy-supply-unit"}
                 · TOE {shown(p.toe)} · CPA {p.cpa ?? "–"}{#if p.rommel_cpa}{" "}<span data-testid="rommel-cpa" title="With Rommel since the OpStage began: CPA +{p.rommel_cpa} while it stays with him (31.0, R-137)">+{p.rommel_cpa}</span>{/if}{#if p.cp_spent} · <strong data-testid="spent">{p.cp_spent} CP spent</strong>{/if} · morale {shown(p.morale)} · cohesion {shown(p.cohesion?.level)}
+                {#if view.starting_loads?.[p.id]}
+                  {@const load = view.starting_loads[p.id]}
+                  <strong data-testid="carried-stock"> · On board · {load.ammo} ammo · {load.fuel} fuel</strong>
+                {/if}
                 {#if p.breakdown_halves}
                   · <span data-testid="breakdown-points" title="Breakdown points this OpStage (21.2x)">BP {p.breakdown_halves / 2}</span>
                 {/if}

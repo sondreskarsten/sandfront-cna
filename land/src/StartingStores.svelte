@@ -45,6 +45,12 @@
     const selected = groups.find(x => x.piece === piece);
     if (selected) locate(selected.hex);
   }
+  export function selectAt(h: HexId | null) {
+    if (mode !== "ride") return false;
+    const selected = groups.find(x => x.hex === h);
+    if (selected && unit?.hex !== h) selectUnit(selected.piece);
+    return true;
+  }
   function selectPool(id: number) {
     pool = id;
     const selected = depots.find(x => x.pool === id);
@@ -112,9 +118,9 @@
     <div class="balance" aria-live="polite">
       {#if refusal}<span class="problem">{refusal}</span>
       {:else if mode==="ride" && !valid}<span class="problem">Use whole amounts that fit the spare points.</span>
-      {:else if !order}Choose a location.
+      {:else if !order}Choose a land hex.
       {:else if checked!==order}Checking order…
-      {:else if mode==="ride"}{free} points remain at {unit?.hex}
+      {:else if mode==="ride"}{free} {free === 1 ? "point" : "points"} remain{free === 1 ? "s" : ""} at {unit?.hex}
       {:else}Ready at {hex}{/if}
     </div>
     <button class="sf-ochre" data-testid="commit-stores" disabled={pending || !order || checked!==order || !!refusal} onclick={confirm}>
