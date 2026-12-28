@@ -151,10 +151,10 @@ impl GameState {
                 .map(|p| p.motorised)
                 .sum();
             let pooled: u32 = self.motorisation.get(&side).map_or(0, |m| m.values().sum());
-            // §32.57 counts every unassigned truck class, including
-            // light trucks, though those cannot carry a supply unit.
+            // §§32.57, 59.63: count only actual motorisation points.
+            // The points already handed to supplies are in "attached".
             let convoys: u32 = self.supply_convoys.get(&side).into_iter().flatten()
-                .map(|c| c.total()).sum();
+                .map(|c| c.motorisation()).sum();
             let of = attached + pooled + convoys;
             let mut owed = of * percent / 100;
             if owed == 0 {
@@ -579,6 +579,41 @@ mod tests {
         }));
         assert_eq!(state.motorisation[&Side::Cw]["E3613"], 88);
         assert_eq!(state.motorisation[&Side::Cw]["D3714"], 100);
+    }
+
+    #[test]
+    fn light_trucks_neither_increase_nor_absorb_monthly_motorisation_losses() {
+        use crate::supply_trucks::SupplyConvoy;
+        use cna_data::scenario::Trucks;
+        let data = Data::load("italian-campaign").unwrap();
+        let mut state = at_turn(&data, 7);
+        state.motorisation.clear();
+        for p in state.pieces.values_mut() {
+            p.motorised = 0;
+        }
+        // The Commonwealth's third allocation on map E. 25 motorisation
+        // points lose one in October. Counting all 40 would lose two.
+        let side = Side::Cw;
+        state.supply_convoys.insert(side, vec![SupplyConvoy {
+            pool: 3, hex: cna_data::map::HexId::parse("E1730").unwrap(),
+            trucks: Trucks { light: 15, medium: 20, heavy: 5 }, eliminated: false,
+        }]);
+        let mut events = Vec::new();
+        state.motorisation_losses(&data, &mut events);
+        assert!(events.contains(&Event::MotorisationLost { side, percent: 6, of: 25, points: 1 }));
+        assert_eq!(state.supply_convoys[&side][0].trucks, Trucks { light: 15, medium: 19, heavy: 5 });
+
+        // A hundred points at the front leave six owed. The only stock
+        // at the rear is light, so no loss can be paid there.
+        state.supply_convoys.get_mut(&side).unwrap()[0].trucks = Trucks {
+            light: 15, medium: 0, heavy: 0,
+        };
+        state.motorisation.insert(side, BTreeMap::from([("D3714".to_string(), 100)]));
+        events.clear();
+        state.motorisation_losses(&data, &mut events);
+        assert!(events.contains(&Event::MotorisationLost { side, percent: 6, of: 100, points: 0 }));
+        assert_eq!(state.supply_convoys[&side][0].trucks.light, 15);
+        assert_eq!(state.motorisation[&side]["D3714"], 100);
     }
 
     #[test]
