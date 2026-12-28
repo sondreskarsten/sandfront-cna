@@ -371,6 +371,13 @@
       for(const {pool,area,remaining,cost,example,ammo,fuel} of pools)if(example&&remaining>=cost)
         add('supply-'+pool+'-'+example,'Form supply unit at '+example+' from '+area+' · '+ammo+' ammo + '+fuel+' fuel · '+cost+' of '+remaining+' medium points',
           {'create-starting-supply':{pool,hex:example}},-3);
+      // Optional only. Keep medium points available for §59.66 where possible.
+      for(const {pool,example,remaining} of v.starting_truck_options||[]){
+        if(!example || remaining.medium+remaining.heavy<=0) continue;
+        const heavy=Math.min(30,remaining.heavy),medium=Math.min(30-heavy,remaining.medium);
+        check('stage-trucks-'+pool,'Stage '+medium+' medium + '+heavy+' heavy truck points at '+example+
+          ' for supply transport',{'place-starting-trucks':{pool,hex:example,trucks:{light:0,medium,heavy}}},-4);
+      }
       for(const u of v.start_upgrades||[]) add('upgrade-'+u.piece,'Upgrade '+name(u.piece)+' · '+u.text,{'upgrade-at-start':{piece:u.piece}},11);
       for(const [ship,to] of v.start_berths||[]) add('berth-'+ship,'Start '+ship.split(':').at(-1)+' at '+(to==='valletta'?'Valletta':'Alexandria'),{transfer:{ship,to}},-2);
       if(w?.may_pass) pass('Finish setup without optional works',10);
@@ -1005,6 +1012,19 @@
           check('parent-'+i,desc,next,ready?2:-1);
         }
         if(v.chariot_raid_plannable) add('chariot','Plan Alexandria raid','plan-chariot-raid',1);
+        // Keep side-local numbers even when another row has been wiped out.
+        for(const [i,row] of (v.supply_convoys?.[side]||[]).entries()){
+          if(row.eliminated) continue;
+          const convoy=i+1, free=row.trucks.medium+row.trucks.heavy;
+          for(const p of own.filter(p=>at(p)===row.hex && ['supply-unit','dummy-supply-unit'].includes(p.kind))){
+            const held=p.motorised||0, need=p.kind==='supply-unit'?30:6;
+            const points=Math.min(free,need-held);
+            if(points>0) check('carry-'+convoy+'-'+p.id,'Assign '+points+' points from convoy '+convoy+
+              ' to '+label(p)+' at '+row.hex,{'transfer-supply-transport':{piece:p.id,convoy,points}},-3);
+            if(held) check('return-'+convoy+'-'+p.id,'Return '+held+' points from '+label(p)+
+              ' to convoy '+convoy+' at '+row.hex,{'transfer-supply-transport':{piece:p.id,convoy,points:-held}},-3);
+          }
+        }
         for(const [i,p] of mine.filter(p=>p.kind==='combat' && p.toe && p.toe>(p.motorised||0) &&
           (v.motorisation?.[side]?.[at(p)]||0)>=p.toe && parseInt(p.cpa)<=10).slice(0,2).entries())
           check('motor-'+i,'Motorise '+label(p)+' at '+at(p),{'attach-motorisation':{piece:p.id}},-1);

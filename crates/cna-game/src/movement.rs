@@ -148,7 +148,7 @@ impl GameState {
             return Some(crate::commando::SAS_CPA_WITH_LRDG);
         }
         if piece.kind.is_supply() {
-            return (self.modules.abstract_supply && piece.motorised > 0 && !piece.flown)
+            return (self.modules.abstract_supply && piece.motorised >= piece.supply_transport_needed() && !piece.flown)
                 .then_some(15);
         }
         let mut cpa = self.riding_cpa(piece)
@@ -408,7 +408,7 @@ impl GameState {
                         format!("{}: supply units are inert without abstract supply", p.id),
                     ));
                 }
-                if p.motorised == 0 {
+                if p.motorised < p.supply_transport_needed() {
                     return Err(Illegal::new(
                         "32.31",
                         format!(

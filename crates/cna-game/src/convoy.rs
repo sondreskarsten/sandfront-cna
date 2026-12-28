@@ -151,7 +151,11 @@ impl GameState {
                 .map(|p| p.motorised)
                 .sum();
             let pooled: u32 = self.motorisation.get(&side).map_or(0, |m| m.values().sum());
-            let of = attached + pooled;
+            // §32.57 counts every unassigned truck class, including
+            // light trucks, though those cannot carry a supply unit.
+            let convoys: u32 = self.supply_convoys.get(&side).into_iter().flatten()
+                .map(|c| c.total()).sum();
+            let of = attached + pooled + convoys;
             let mut owed = of * percent / 100;
             if owed == 0 {
                 continue;
@@ -169,6 +173,14 @@ impl GameState {
                     lost += n;
                 }
                 pools.retain(|_, p| *p > 0);
+            }
+            // Existing deployment rows precede optional setup convoys.
+            for convoy in self.supply_convoys.get_mut(&side).into_iter().flatten()
+                .filter(|c| rear(c.hex.as_str()))
+            {
+                let n = convoy.lose_monthly(owed);
+                owed -= n;
+                lost += n;
             }
             events.push(Event::MotorisationLost {
                 side,

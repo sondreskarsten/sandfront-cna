@@ -1578,7 +1578,7 @@
           />
           <FleetPanel {view} bind:picked={shipPick} transfer={(ship, to) => send({ transfer: { ship, to } })} embark={(piece, ship) => send({ embark: { piece, ship } })} />
           <WithdrawalPanel {view} onsend={send} />
-          {#if view.pending && "set-up" in view.pending && (view.starting_options?.length || view.starting_supply_options?.some(d => d.capacity && d.example))}
+          {#if view.pending && "set-up" in view.pending && (view.starting_options?.length || view.starting_supply_options?.some(d => d.capacity && d.example) || view.starting_truck_options?.length)}
             <StartingStores bind:this={storesPanel} {view} {hex} bind:active={preparing} {send}
               locate={h => {
                 picked=null; workItem=null; motorArmed=false; hex=h;

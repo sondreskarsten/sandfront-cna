@@ -256,7 +256,7 @@ impl GameState {
 
     /// The enemy's units in `hex` a patrol meets: combat units and HQs.
     /// Supply units and Rommel are neither described nor lose TOE here
-    /// (trucks among the losses are not simulated).
+    /// Truck rows are checked separately in trucks_at (§16.34).
     fn patrolled(&self, hex: &HexId, side: Side) -> Vec<PieceId> {
         self.pieces_at(hex)
             .into_iter()
@@ -840,8 +840,14 @@ impl GameState {
     fn patrol_target(&self, side: Side, hex: &HexId) -> bool {
         match self.holder(hex) {
             Some(holder) => holder == side.other(),
-            None => self.combined && self.trucks_at(side.other(), hex),
+            None => (self.combined && self.trucks_at(side.other(), hex))
+                || self.has_supply_convoy(side.other(), hex),
         }
+    }
+
+    fn has_supply_convoy(&self, side: Side, hex: &HexId) -> bool {
+        self.supply_convoys.get(&side).is_some_and(|rows|
+            rows.iter().any(|c| &c.hex == hex && c.total() > 0))
     }
 
     fn trucks_at(&self, side: Side, hex: &HexId) -> bool {
@@ -852,6 +858,7 @@ impl GameState {
             .get(&side)
             .and_then(|m| m.get(&hex.to_string()))
             .is_some_and(|n| *n > 0)
+            || self.has_supply_convoy(side, hex)
     }
 
     /// `Order::TakePatrolLoss`, or a pass: the first of the units.
@@ -901,6 +908,10 @@ impl GameState {
                 if *n == 0 {
                     m.remove(&report.target.to_string());
                 }
+            } else if let Some(convoy) = self.supply_convoys.get_mut(&enemy).and_then(|rows|
+                rows.iter_mut().find(|c| c.hex == report.target && c.total() > 0))
+            {
+                convoy.lose_to_patrol();
             }
         } else {
             report.objective_captured = report.objective_captured.min(taken);

@@ -17,6 +17,12 @@ use cna_rules::supply::Carrying;
 const REAL_POINTS: u32 = 30;
 const DUMMY_POINTS: u32 = 6;
 
+impl Piece {
+    pub(crate) fn supply_transport_needed(&self) -> u32 {
+        if self.kind == PieceKind::SupplyUnit { REAL_POINTS } else { DUMMY_POINTS }
+    }
+}
+
 /// What motorisation points would carry this combat unit (32.53, 32.54):
 /// foot infantry (printed CPA 1 to 10) or a gun printed 0+; none for a
 /// unit with its own transport.
@@ -228,7 +234,7 @@ impl GameState {
 
     /// The supply unit `player` may organise now, and its hex: phase C,
     /// the module on, its own, on the map.
-    fn organisable(
+    pub(crate) fn organisable(
         &self,
         player: Side,
         id: &PieceId,
@@ -266,7 +272,7 @@ impl GameState {
             && self.pieces.values().any(|p| {
                 p.side == side
                     && p.kind.is_supply()
-                    && p.motorised > 0
+                    && p.motorised >= p.supply_transport_needed()
                     && !p.escorted
                     && p.hex().is_some()
             })
@@ -387,11 +393,7 @@ impl GameState {
                 format!("{id} already has its motorisation points"),
             ));
         }
-        let need = if p.kind == PieceKind::SupplyUnit {
-            REAL_POINTS
-        } else {
-            DUMMY_POINTS
-        };
+        let need = p.supply_transport_needed();
         let have = self
             .motorisation
             .get(&player)
