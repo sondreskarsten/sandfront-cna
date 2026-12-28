@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { TransportOrder } from "./types";
-  import type { transportChoices } from "./supply-transport";
+  import { receiverLabel, type transportChoices } from "./supply-transport";
 
   let { row, onorder }: {
     row: ReturnType<typeof transportChoices>[number];
@@ -20,12 +20,18 @@
 <div class="convoy" data-testid="supply-transport" data-row={row.convoy}>
   <div class="line">
     <strong>Convoy {row.convoy} · {row.hex}</strong>
-    <span>{row.held >= row.need ? "Ready to move" : (row.need - row.held) + " short"} · {row.held}/{row.need}</span>
+    <span data-testid="transport-receiver" data-piece={row.id}>{receiverLabel(row.id, row.held, row.need)}</span>
+    <span>{row.held >= row.need ? "Transport ready" : (row.need - row.held) + " short"}</span>
   </div>
   <div class="meter" aria-hidden="true">
     <span style:width={Math.min(100, 100 * row.held / row.need) + "%"}></span>
-    {#if assigning}<i style:width={100 * amount / row.need + "%"}></i>{/if}
+    {#if assigning && row.held < row.need}
+      <i style:width={100 * Math.min(amount, row.need - row.held) / row.need + "%"}></i>
+    {/if}
   </div>
+  {#if row.held >= row.need}
+    <div>Move with a combat escort in movement, or independently in the truck convoy phase.</div>
+  {/if}
   <div class="line">
     <span>{row.trucks.medium} medium · {row.trucks.heavy} heavy available</span>
     {#if row.trucks.light}<span>{row.trucks.light} light excluded</span>{/if}

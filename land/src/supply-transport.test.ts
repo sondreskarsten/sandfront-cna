@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { render } from "svelte/server";
 import type { View } from "./types";
 import PhaseControls from "./PhaseControls.svelte";
+import StackPanel from "./StackPanel.svelte";
 import StartingStores from "./StartingStores.svelte";
 import { convoyLoad, withinAllocation, transportChoices } from "./supply-transport";
 
@@ -11,6 +12,7 @@ const row = { pool: 2, hex: "C4807", trucks, eliminated: false };
 function scene(held = 0, kind = "supply-unit") {
   return {
     clock: { phase: "organisation", stage: 1, game_turn: 1 }, to_act: "axis", pending: null,
+    moved: [], zoc: {}, continuing: [], shifted: [], combat: {}, assaults_to_resolve: [],
     pieces: { [id]: { kind, id, side: "axis", location: { hex: "C4807" }, motorised: held } },
     supply_convoys: { axis: [{ ...row, hex: "C4321" }, { ...row, eliminated: true }, row] },
   } as unknown as View;
@@ -42,6 +44,22 @@ describe("Land supply transport", () => {
     expect(controls(scene(29))).toContain("1 short");
     expect(controls(scene(30))).toContain("Returns add 30 medium");
     expect(transportChoices(scene(5, "dummy-supply-unit"), id)[0].take).toBe(1);
+  });
+
+  it("identifies the same receiver on the unit and convoy, only for its own seat", () => {
+    const stack = (view: View) => render(StackPanel, { props: { view, hex: row.hex } }).body;
+    for (const held of [0, 29, 30, 32]) {
+      const v = scene(held);
+      const label = "Supply 1 · " + held + "/30";
+      expect(controls(v)).toContain(label);
+      expect(stack(v)).toContain(label);
+      expect(stack({ ...v, to_act: "cw" })).not.toContain("supply-transport-held");
+    }
+    const loaded = controls(scene(32));
+    expect(loaded).toContain("Transport ready");
+    expect(loaded).toContain("combat escort");
+    expect(loaded).not.toContain("Ready to move");
+    expect(stack(scene(5, "dummy-supply-unit"))).toContain("Dummy 1 · 5/6");
   });
 
   it("never presents another side's trucks, unrelated phases or unusable rows", () => {
