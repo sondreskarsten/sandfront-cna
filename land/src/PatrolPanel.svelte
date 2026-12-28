@@ -68,7 +68,7 @@
 {#if options.length > 0}
   <section class="panel" data-testid="patrol-panel">
     <h2>Patrols · phase {phaseLetter("patrol", view.combined)} (16.x)</h2>
-    <p>Tick units and their points (at most 2 leave a hex, 3 go against a target), then click a marked hex. Pass ends the phase.</p>
+    <p>Choose units and points, then click a marked target. Up to 2 points can leave each hex and 3 can go against one target.</p>
     <ul>
       {#each options as o (o.piece)}
         <li data-unit={o.piece}>
