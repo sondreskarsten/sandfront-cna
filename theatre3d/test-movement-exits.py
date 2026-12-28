@@ -46,11 +46,31 @@ def exercise(browser, name, order):
             expect(finish).to_have_text("Continue to combat")
             expect(skip).to_have_count(0)
         button = skip if order == "pass" else finish
-        button.scroll_into_view_if_needed()
+        # This is the arrival frame. A hidden button far below a long list
+        # of demolition orders would still pass a normal Playwright click.
         expect(button).to_be_in_viewport(ratio=1)
+        expect(page.locator(".sf-guide-title")).to_be_in_viewport()
+        if name != "clear":
+            assert finish.evaluate("""el=>{
+                const [r,g,b] = getComputedStyle(el).backgroundColor.match(/[0-9]+/g).map(Number)
+                return r > 200 && r > g && g > b
+            }""")
         assert panel.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
         assert saved() == before
         capture(order)
+        raids = test("raids")
+        options = raids.locator("[data-raid]")
+        count = options.count()
+        assert count > 0
+        summary = raids.locator("summary")
+        expect(summary).to_contain_text(f"{count} total")
+        expect(options.first).to_be_hidden()
+        summary.click()
+        expect(options.first).to_be_visible()
+        expect(options).to_have_count(count)
+        summary.click()
+        expect(options.first).to_be_hidden()
+        assert saved() == before
         button.click()
         page.wait_for_function(
             """length=>JSON.parse(localStorage.getItem('cna:autosave')).log.length>length""",
