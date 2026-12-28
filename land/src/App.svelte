@@ -1494,7 +1494,7 @@
           {/if}
           {#if view.raids?.length&&(!automatic||paused)}
             {@const here = view.raids.filter(raid=>raid.hex===panelHex)}
-            <details class="sf-dispatch sf-raids" data-testid="raids" open={!displayPiece && view.clock.segment!=="close-assault" && view.clock.segment!=="reserve-release"}>
+            <details class="sf-dispatch sf-raids" data-testid="raids" open={!displayPiece && view.clock.segment!=="movement" && view.clock.segment!=="close-assault" && view.clock.segment!=="reserve-release"}>
               <summary>Raids and fuel · {here.length?here.length+' here · ':''}{view.raids.length} total</summary>
               <button class="sf-link" onclick={()=>manual('27.5')}>Field reference §27.5 ↗</button>
               {#each [...here,...view.raids.filter(raid=>raid.hex!==panelHex)] as raid (raid.id)}
@@ -1545,7 +1545,9 @@
           {/if}
           {#if myTurn}
           <div class="sf-manual" inert={deploying||busy||(automatic&&!paused)}>
-          <PhaseControls {view} {ticked} {hex} {flying} locate={locateFormation} onfly={(p) => (flying = p)} onorder={(o) => send(o)} />
+          <PhaseControls {view} {ticked} {hex} {flying}
+            preview={engine instanceof LocalEngine && (!automatic || paused) && !deploying && !planning ? previewOrder : undefined}
+            locate={locateFormation} onfly={(p) => (flying = p)} onorder={(o) => send(o)} />
           <MarchPanel preview={previewOrder}
             {view}
             {march}

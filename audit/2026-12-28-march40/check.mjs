@@ -2,11 +2,16 @@
 // Running the standard harness as the third input checks the neutral arm.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
 import {summarize} from '../2026-12-27-play/summarize.mjs'
 
 const [control,resume,original]=process.argv.slice(2)
 assert.ok(control&&resume,'Expected control.jsonl resume.jsonl [ordinary.jsonl]')
-const read=file=>readFileSync(file,'utf8').replace(/^\uFEFF/,'').trim().split(/\r?\n/).map(x=>JSON.parse(x))
+function read(file) {
+  const raw=readFileSync(file)
+  const data=file.endsWith('.gz')?gunzipSync(raw,{maxOutputLength:12000000}):raw
+  return data.toString('utf8').replace(/^\uFEFF/,'').trim().split(/\r?\n/).map(x=>JSON.parse(x))
+}
 const a=read(control),b=read(resume),seed=a[0].seed
 const sides=['axis','cw']
 const withoutTrial=({march,...rest})=>rest

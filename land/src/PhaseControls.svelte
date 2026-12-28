@@ -6,6 +6,7 @@
   // included, so the controls stand down.
   import { sideName } from "./clock";
   import { phaseExits } from "./assault-orders";
+  import { checkMovementExit, movementExit, type PassPreview } from "./movement-exit";
   import RommelReturn from "./RommelReturn.svelte";
   import { label } from "./counters";
   import { wreckOwners } from "./replacements";
@@ -19,6 +20,7 @@
 
   let {
     view,
+    preview,
     ticked,
     hex = null,
     flying = null,
@@ -27,6 +29,7 @@
     onorder,
   }: {
     view: View;
+    preview?: PassPreview;
     ticked: PieceId[];
     /** The selected hex, for orders about a whole hex. */
     hex?: HexId | null;
@@ -73,6 +76,15 @@
     return p?.side===view.to_act && !!p.reserve && p.reserve===view.pieces[ticked[0]]?.reserve;
   }));
   const exits = $derived(phaseExits(view));
+  let checkedExit = $state.raw<Awaited<ReturnType<typeof checkMovementExit>>>(null);
+  $effect(() => {
+    let live = true;
+    checkedExit = null;
+    if (preview && c.segment === "movement")
+      void checkMovementExit(view, preview).then(answer => { if (live) checkedExit = answer; });
+    return () => { live = false; };
+  });
+  const exit = $derived(movementExit(checkedExit, view, preview));
   const n = $derived(ticked.length);
   // Phase C under abstract supply: the first ticked supply unit takes or gives up its motorisation points (32.31).
   const organise = $derived(c.phase === "organisation");
@@ -259,11 +271,13 @@
       {/each}
     {/each}
     {#if exits.end}
-      <button type="button" data-order="end-segment" onclick={() => onorder("end-segment")}>{release?"Move again":"End segment"}</button>
+      <button type="button" data-order="end-segment" class:continue-combat={exit === "combat"} onclick={() => onorder("end-segment")}>
+        {release ? "Move again" : exit === "combat" ? "Continue to combat" : exit === "open" ? "Review reserves" : "End segment"}
+      </button>
     {/if}
-    {#if exits.pass}
+    {#if exits.pass && exit !== "combat"}
       <button type="button" data-order="pass" onclick={() => onorder("pass")}>
-        {release ? "Finish movement and combat" : designate ? "Finish reserves" : organise ? "Finish organisation" : exits.label}
+        {release || exit === "open" ? "Finish movement and combat" : designate ? "Finish reserves" : organise ? "Finish organisation" : exits.label}
       </button>
     {/if}
   </div>
@@ -310,6 +324,15 @@
   }
   button:hover {
     background: #34434f;
+  }
+  button.continue-combat {
+    flex: 1 0 100%;
+    background: var(--gold, #f5bb55);
+    border-color: #ad7a2b;
+    color: #30291d;
+  }
+  button.continue-combat:hover {
+    background: #ffcf79;
   }
   button[data-order="pass"] {
     background: #f2efe6;

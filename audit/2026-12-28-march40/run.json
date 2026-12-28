@@ -1,0 +1,74 @@
+{
+  "run": 52312075782,
+  "commit": "bf2604eea71fad6e14fe2b58605f479743ffc42e",
+  "node": "v24.22.3",
+  "sources": {
+    "test-computer-play.mjs": "b5ee9cc6a31355b5859d7ddf37583e0ea95596ee8fd493c28fc4f19c6f4bce6b",
+    "land-orders.js": "644876741b30dce5422e58b144a1450d82755dd531128d300d52e84ea544fda7",
+    "campaign.js": "3431e4ee84b79614cb15a069326ff9a37c6b908da9c7923574a818e3cb40de57",
+    "land/src/pkg/cna_web_bg.wasm": "ee3e20dd283f5527963cb6cad711898e0512f569e2045930867da626794eb465",
+    "audit/2026-12-28-march40/trial.mjs": "cca118195e1bcf13d5a805de0709b8f2e0317c160782e324a968e1092189fe26"
+  },
+  "artifacts": {
+    "campaign-control-7": {
+      "id": 18063642225,
+      "bytes": 59110,
+      "digest": "sha256:b7966126cccf3ddd7db33312faa35399c7bc7b613ec554530966219170254273",
+      "stagesSha256": "aba15561e87caaef39623832aecfc4e95d59d7484dac9281182fac7e2b319772"
+    },
+    "campaign-resume-7": {
+      "id": 18062950903,
+      "bytes": 59103,
+      "digest": "sha256:4a427d91803df169ee9a628cdf696cfccba0913464c81d542a3c6243c52709da",
+      "stagesSha256": "95bee0fdc978e027f5294ad6b1c3e9dd94b5ac103850fbed9104409fbb7819fc"
+    },
+    "campaign-control-19": {
+      "id": 18064095894,
+      "bytes": 61190,
+      "digest": "sha256:5453c3ad8f18ce63e34d7a53d68415f100bcd01148bb95678dbe6443d12f3b50",
+      "stagesSha256": "789d95e65ce2821265a39786af20260fcc726c9e983255190253d361f90410ab"
+    },
+    "campaign-resume-19": {
+      "id": 18066351106,
+      "bytes": 61179,
+      "digest": "sha256:f601325baf62adc2c393a988091724fca3b8f068ef7d936cd029172655da0054",
+      "stagesSha256": "c318be113192f27c6a586f298dedccb8954f228390226075245a3a704bbec3c8"
+    },
+    "campaign-control-23": {
+      "id": 18062276357,
+      "bytes": 60037,
+      "digest": "sha256:f618019924f08338b37f8f1b032974c3e986d9df7061a7735346e70543a0d64f",
+      "stagesSha256": "bf428bbf943a82711f62b40f3505d13e477d0ec73af47de3988fbbb3e742eeb5"
+    },
+    "campaign-resume-23": {
+      "id": 18062291818,
+      "bytes": 60024,
+      "digest": "sha256:fa5a0f6b9bbfb4988d296d227f4021637cc86f43479e34f2ca11edb5525de841",
+      "stagesSha256": "6a3c73fd1f5cbd2b7ea9dfe5fea69f5a350e90e3216debb8eb846d88b28a8509"
+    },
+    "campaign-control-41": {
+      "id": 18065487188,
+      "bytes": 60297,
+      "digest": "sha256:af1ed72eaf36240d583d7be663bc252eea1bc433f126376a643b12ac855e267d",
+      "stagesSha256": "b8e76279686ad91efea0c4b5f6ad020b38598249b757aa71fde6160d204f2b07"
+    },
+    "campaign-resume-41": {
+      "id": 18066815120,
+      "bytes": 60288,
+      "digest": "sha256:275ecdcb9d0723d1d6e19099958511e82a594bb15a0a89cc85f1281a382c3668",
+      "stagesSha256": "db7d218b2888341c22c101f4c2059cae361c37ca82077f18eeb07fd04b261c02"
+    },
+    "campaign-control-53": {
+      "id": 18061723125,
+      "bytes": 61333,
+      "digest": "sha256:259255c6b5813194625a1d66f642b7b01f5667f86aba0d2802a12c1c36b14e9d",
+      "stagesSha256": "6428c927fe53bfa483d2544a308e970a0cfb276b1cad4a2823e4649fa89e5508"
+    },
+    "campaign-resume-53": {
+      "id": 18064788256,
+      "bytes": 61440,
+      "digest": "sha256:d66204a67b771d7c72af344a90c1b2478406c8ce16d219ed07ee106fcd4d4248",
+      "stagesSha256": "e220e6227cc0f955bef7797c4dbeb4f5af40c4aa3048c21df476854df1a67f5a"
+    }
+  }
+}
