@@ -51,6 +51,15 @@ export function guide(v:View):[string,string,string]{
   if(v.pending)return pendingGuide(v.pending,v.clock.segment)
   if(v.combined&&v.clock.phase==='truck-convoy')return ['Transport complete','Review deliveries in the log. Assign guards or march prisoners if needed, then pass.','53.0']
   const c=v.clock
+  // The native view omits unavailable offers. An explicit empty array in
+  // combined play is the result of pricing the engine's nonempty list
+  // against accessible stocks, including shared supplies (16.16).
+  if(c.phase==='patrol' && v.to_act && !v.over && Array.isArray(v.patrol_options) && !v.patrol_options.length){
+    const review='Select a stack to review other orders before finishing.'
+    return v.combined
+      ? ['No patrols available','No unit can draw the 2 fuel and 1 ammo needed per patrol point. '+review,'16.16']
+      : ['No patrols available',review,'16.0']
+  }
   const systems:Record<Phase|Segment,[string,string,string]>={
     'initiative-declaration':['Choose the first side','Player A acts before Player B. Choose again at the next operations stage.','7.11'],
     'weather':['Weather','Check the conditions before planning movement or using supplies.','29.0'],
@@ -69,7 +78,7 @@ export function guide(v:View):[string,string,string]{
     'close-assault':['Close assault','Resolve assigned assaults and review the field log for losses.','15.0'],
     'truck-convoy':['Truck convoys','Move unattached transport and supply counters.','32.3'],
     'cw-fleet':['Mediterranean Fleet','Allocate ships to stations for this stage.','30.0'],
-    'patrol':['Send patrols','Assign eligible units to patrol or pass.','16.0'],
+    'patrol':['Patrols','Choose a unit and a target, or finish patrols to continue.','16.0'],
     'repair':['Vehicle repair','Review damaged vehicles and towing orders.','22.0'],
     'rail':['Rail movement','Select a stack and its destination on the rail network.','8.7']
   }

@@ -112,7 +112,7 @@ dialog::backdrop,.sf-loading{background:#101916ab;backdrop-filter:blur(3px)}
 #app .sf-guide .sf-resume-play{color:#281c0d;background:linear-gradient(#ffdf90,#dba448);border-color:#f6d180;font-weight:600}
 #app .sf-guide .sf-take-seat{margin-top:12px;padding:7px 0 0;border-top:1px solid #ffffff3d;width:100%;text-align:left;color:#ffda91;font:500 15px var(--body)}
 #app .sf-guide .sf-take-seat:hover{text-decoration:underline}
-#app .side .sf-piece{display:flex;align-items:center;padding:8px;border:1px solid #cbb999;background:linear-gradient(#f1e3bb,#e3c890);border-radius:4px;margin:0 0 10px;font-size:14px}
+#app .side .sf-piece{display:flex;align-items:center;padding:8px;border:1px solid #cbb999;background:linear-gradient(#f1e3bb,#e3c890);color:#242d28;border-radius:4px;margin:0 0 10px;font-size:14px}
 .sf-piece>div{flex:none;width:40%;padding-right:8px}
 .sf-piece svg{display:block;width:100%}
 .sf-piece strong{display:block;font:500 18px/1.2 var(--heading);margin:4px 0}
@@ -137,6 +137,9 @@ dialog::backdrop,.sf-loading{background:#101916ab;backdrop-filter:blur(3px)}
 .sf-advice-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
 #app .sf-advice-bar button{color:#ffcf79;font:600 14px var(--body);padding:4px 0}
 .sf-advice-bar button:hover{text-decoration:underline}
+.sf-raids summary{cursor:pointer;padding:9px 12px;border-bottom:1px solid #d2ae6d73;font:600 14px var(--body)}
+.sf-raids summary:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+.sf-raids>.sf-link{margin:6px 12px}
 .sf-advice{display:grid;gap:5px;margin:6px 0}
 #app .sf-advice button{border:1px solid #f7ecd458;border-radius:3px;text-align:left;font:500 15px/1.25 var(--body);padding:9px 11px;color:#fff6dc;overflow-wrap:anywhere}
 #app .sf-advice button:hover{background:#ffefc51e}

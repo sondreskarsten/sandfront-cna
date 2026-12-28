@@ -226,6 +226,7 @@
 .sf3-way strong{display:block;color:#7fe3d4;font-weight:700}
 .sf3-way p{margin:2px 0 0}
 .sf3-way[hidden]{display:none}
+#app main.board[data-field-move]:has([data-testid=sf3-transit]:not([hidden])[aria-pressed=false]) [data-testid=lane-strip]{display:none}
 
 /* Compare the routes in the current offer. Compact boards keep the
    single quick switch so the confirm button still fits on screen. */

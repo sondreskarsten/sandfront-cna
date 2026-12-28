@@ -18,6 +18,7 @@
   import Marks from "./Marks.svelte";
   import MovePanel from "./MovePanel.svelte";
   import { allOffMapCapable, allOnMap, defaultTicked, extendPath, toggle, toggleOffMap } from "./moves";
+  import NextFormation from "./NextFormation.svelte";
   import { addStop, stopsOn, type RailStop } from "./rail";
   import OffMap from "./OffMap.svelte";
   import Pending from "./Pending.svelte";
@@ -1170,7 +1171,9 @@
     {/if}
     <TopBar {planning} studying={chapter>=0} {view} hex={hover||hex} title={LocalEngine.scenarioName(view.scenario)} oncommand={commanders} />
     <div class="body">
-      <main class="board" data-watching={watching || undefined} bind:clientWidth={boardWidth} inert={deploying || busy || (automatic&&!paused)}>
+      <main class="board" data-watching={watching || undefined}
+        data-field-move={purpose==="move" && view.clock.phase==="movement-combat" && onMap && ticked.length>0 || undefined}
+        bind:clientWidth={boardWidth} inert={deploying || busy || (automatic&&!paused)}>
         <Map game={view} onfront={()=>{if(view?.support)hex=null}}
           onempty={()=>{if(preparing&&!storesPanel?.selectAt(null))hex=null}}
           scenario={view.scenario} bind:this={map} {onhex} onhover={(h) => (hover = h)} ongoto={(h) => { if (!locating) hex = h; }}>
@@ -1269,6 +1272,11 @@
                 {/if}
                 <button onclick={()=>manual(plans[view!.scenario][4])} data-testid="objectives">Objectives ↗</button>
               </div>
+              {#if purpose==="move" && view.clock.phase==="movement-combat" && !view.pending && !view.support &&
+                engine instanceof LocalEngine && !automatic && !curtain && !deploying && !busy && !planning && !editing &&
+                !custom.length && !stopping && !march && !tow && !flying && !assault}
+                <NextFormation {view} {engine} selected={ticked} locate={locateFormation} />
+              {/if}
               {#if view.pending&&!view.support&&!window.sandfrontOrders&&(!automatic||paused)}
                 <button class="sf-ochre" disabled={busy||deploying} data-testid="review-decision" onclick={reviewDecision}>
                   {'set-up' in view.pending ? 'Review deployment' : 'Review choices'} ↓
@@ -1317,9 +1325,11 @@
             <LaneReach lanes={distances} hex={panelHex} bind:lane/>
           {/if}
           {#if view.raids?.length&&(!automatic||paused)}
-            <section class="sf-dispatch" data-testid="raids">
-              <div class="sf-status"><div class="sf-status-title"><small>Raids and fuel</small><button onclick={()=>manual('27.5')}>§27.5 ↗</button></div></div>
-              {#each view.raids as raid (raid.id)}
+            {@const here = view.raids.filter(raid=>raid.hex===panelHex)}
+            <details class="sf-dispatch sf-raids" data-testid="raids" open={!displayPiece}>
+              <summary>Raids and fuel · {here.length?here.length+' here · ':''}{view.raids.length} total</summary>
+              <button class="sf-link" onclick={()=>manual('27.5')}>Field reference §27.5 ↗</button>
+              {#each [...here,...view.raids.filter(raid=>raid.hex!==panelHex)] as raid (raid.id)}
                 <div class="sf-command-row">
                   <button class="sf-issue" disabled={busy} data-raid={raid.id} onclick={()=>send({raid:raid.id})}>
                     <strong>{raid.title}</strong><span>{raid.detail}</span>
@@ -1327,7 +1337,7 @@
                   {#if raid.hex}<button class="sf-locate" onclick={()=>map?.goTo(raid.hex!)}>{raid.hex} ↗</button>{/if}
                 </div>
               {/each}
-            </section>
+            </details>
           {/if}
           {#if displayPiece}
             <div class="sf-piece">
