@@ -1108,7 +1108,11 @@ impl<'a> Run<'a> {
                 if kind == "scramble" && a.orders.iter().any(|o| o.id == q.id && o.mission == "scramble")
                     || q.base == "Crete" && bombs(kind) && (desk.held_for_suez || guarded)
                     || kind == "escort" && battlefield(&q.base) && crete_bombs
-                    || kind == "transfer" && (near || q.flying != 0. || h == q.base || !a.bases.contains_key(h)
+                    || kind == "transfer" && (near || h == q.base || !a.bases.contains_key(h)
+                        // §42.12. Another detachment may follow a transfer. Keep mixed
+                        // missions and the separate Malta accounting out of this case.
+                        || q.flying != 0. && (maltese(&q.base) || maltese(h)
+                            || a.orders.iter().any(|o| o.id == q.id && (o.mission != "transfer" || maltese(&o.h))))
                         || !a.may_post(i, h, self.w.group, self.w.turn) || !a.transfer_room(q, h))
                     || kind == "recon" && bombed || bombs(kind) && watched
                 {
@@ -1128,7 +1132,7 @@ impl<'a> Run<'a> {
                     let Some(fit) = loadout(q, kind, stretched(range, stay), night) else { continue };
                     // §37.17. Planes without ammunition may fly where nothing is bombed or strafed.
                     let most = if fights_ground(kind) { usable } else { most };
-                    let mut count = if kind == "transfer" { q.fuelled.min(q.qty) } else if usable != 0. { usable } else { most };
+                    let mut count = if kind == "transfer" { (q.fuelled.min(q.qty) - q.flying).max(0.) } else if usable != 0. { usable } else { most };
                     let mut extra = 0.;
                     if strategic && side == Side::Axis {
                         (count, extra) = malta_strength(a, q, count);
