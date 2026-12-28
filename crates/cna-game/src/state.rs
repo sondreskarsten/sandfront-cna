@@ -465,6 +465,10 @@ pub struct GameState {
     /// An absent row still has the amount printed in the scenario.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub starting_pool_left: BTreeMap<Side, BTreeMap<u32, u32>>,
+    /// Optional §59.44 truck rows, apart from the deployment pools.
+    /// One-based order of placement within a side. Never reindex a row.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub supply_convoys: BTreeMap<Side, Vec<crate::supply_trucks::SupplyConvoy>>,
     /// Own supplies on attached motorisation points (59.66). A carried
     /// load is never an independent supply counter or a source for allies.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -834,6 +838,7 @@ impl GameState {
             motorisation,
             pending_motorisation,
             starting_pool_left: BTreeMap::new(),
+            supply_convoys: BTreeMap::new(),
             starting_loads: BTreeMap::new(),
             withdrawn: BTreeMap::new(),
             gained: BTreeSet::new(),
@@ -1210,6 +1215,9 @@ impl GameState {
             (Some(Pending::SetUp { .. }), Order::PlaceWork { item, hex }) => {
                 self.place_work(data, player, *item, hex)
             }
+            (Some(Pending::SetUp { .. }), Order::PlaceStartingTrucks { pool, hex, trucks }) => {
+                self.place_starting_trucks(data, player, *pool, hex, *trucks)
+            }
             (Some(Pending::SetUp { .. }), Order::CreateStartingSupply { pool, hex }) => {
                 self.create_starting_supply(data, player, *pool, hex)
             }
@@ -1287,6 +1295,7 @@ impl GameState {
                 | Order::PlaceWork { .. }
                 | Order::PlaceMotorisation { .. }
                 | Order::CreateStartingSupply { .. }
+                | Order::PlaceStartingTrucks { .. }
                 | Order::LoadStartingPoints { .. }
                 | Order::UpgradeAtStart { .. },
             ) => Err(Illegal::new("59.2", "set-up is over; nothing is pending")),
@@ -1358,6 +1367,9 @@ impl GameState {
             }
             (None, Order::SwapBattalions { piece, with }) => {
                 self.swap_battalions(data, player, piece, with)
+            }
+            (None, Order::TransferSupplyTransport { piece, convoy, points }) => {
+                self.transfer_supply_transport(player, piece, *convoy, *points)
             }
             (None, Order::AttachMotorisation { piece }) => self.attach_motorisation(player, piece),
             (None, Order::DetachMotorisation { piece }) => self.detach_motorisation(player, piece),

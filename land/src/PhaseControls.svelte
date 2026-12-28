@@ -10,7 +10,9 @@
   import { label } from "./counters";
   import { wreckOwners } from "./replacements";
   import { LANE_PORTS, laneName, toggleLane } from "./supply";
-  import type { HexId, Location, PieceId, Side, View } from "./types";
+  import type { HexId, Location, PieceId, Side, View, TransportOrder } from "./types";
+  import SupplyTransport from "./SupplyTransport.svelte";
+  import { transportChoices } from "./supply-transport";
 
   let {
     view,
@@ -39,6 +41,7 @@
         | { "declare-initiative": { player_a: Side } }
         | { "designate-reserve": { pieces: PieceId[] } }
         | { "release-reserve": { pieces: PieceId[] } }
+        | TransportOrder
         | { "attach-motorisation": { piece: PieceId } }
         | { "detach-motorisation": { piece: PieceId } }
         | { "transfer-load": { from: PieceId; to: PieceId; ammo: number; fuel: number } }
@@ -71,6 +74,8 @@
   const organise = $derived(c.phase === "organisation");
   const supply = $derived(ticked.find((id) => view.pieces[id]?.kind === "supply-unit" || view.pieces[id]?.kind === "dummy-supply-unit") ?? null);
   const motorised = $derived(supply ? (view.pieces[supply].motorised ?? 0) > 0 : false);
+  const choices = $derived(transportChoices(view, supply));
+  const availableSites = $derived(choices.filter((c, i) => i === choices.findIndex(other => other.hex === c.hex)));
   // With no supply unit ticked, the first ticked combat unit: a foot unit takes a point per TOE point (32.54, R-123); the engine refuses the rest.
   const unit = $derived(supply === null ? (ticked.find((id) => view.pieces[id]?.kind === "combat") ?? null) : null);
   // Points short of its TOE (none, or a unit reinforced since) leave it walking: it may top up, and any it has it may give back.
@@ -144,6 +149,17 @@
     {/if}
     {#if organise}
       {#if !view.combined}
+        {#if supply}
+          {#each choices as row (row.id + "/" + row.convoy)}
+            <SupplyTransport {row} onorder={o => { onfly?.(null); onorder(o); }} />
+          {/each}
+        {:else if !unit && locate}
+          {#each availableSites as row (row.hex)}
+            <button type="button" data-testid="find-supply-transport" onclick={() => locate?.(row.hex, row.id)}>
+              Manage supply trucks · {row.hex} ↗
+            </button>
+          {/each}
+        {/if}
         {#if supply === null && unit !== null}
           {#if !riding && !view.pieces[unit].mount}
             <button type="button" data-order="attach-motorisation" onclick={() => onorder({ "attach-motorisation": { piece: unit } })}>Motorise {label(view.pieces[unit]).short}</button>
@@ -154,9 +170,11 @@
         {:else if supply === null}
           <span class="hint" data-testid="organise-hint">Tick a supply unit to attach or detach its motorisation points (32.31), or a foot unit to motorise it (32.54).</span>
         {:else if motorised}
-          <button type="button" data-order="detach-motorisation" onclick={() => onorder({ "detach-motorisation": { piece: supply } })}>Detach motorisation</button>
+          <button type="button" data-order="detach-motorisation" onclick={() => onorder({ "detach-motorisation": { piece: supply } })}>{choices.length ? "Detach all to hex" : "Detach motorisation"}</button>
         {:else}
-          <button type="button" data-order="attach-motorisation" onclick={() => onorder({ "attach-motorisation": { piece: supply } })}>Attach motorisation</button>
+          {#if !choices.length || (view.motorisation?.[view.to_act]?.[choices[0].hex] ?? 0) >= choices[0].need}
+            <button type="button" data-order="attach-motorisation" onclick={() => onorder({ "attach-motorisation": { piece: supply } })}>{choices.length ? "Attach from hex" : "Attach motorisation"}</button>
+          {/if}
           {#if flying === supply}
             <span class="hint" data-testid="fly-hint">Click the hex to fly {label(view.pieces[supply]).short} to (32.37).</span>
             {#if view.to_act === "axis"}

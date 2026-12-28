@@ -40,16 +40,23 @@ impl GameState {
 
     /// Only the on-map §60.33 and §60.43 general allocations apply.
     /// Air-facility trucks and transport on deployment rows are separate.
-    fn starting_pool(&self, data: &Data, player: Side, pool: u32)
+    pub(crate) fn starting_pool(&self, data: &Data, player: Side, pool: u32)
+        -> Option<(u32, u32, &'static str)>
+    {
+        if self.pending != Some(Pending::SetUp { side: player }) {
+            return None;
+        }
+        self.general_truck_pool(data, player, pool)
+    }
+
+    pub(crate) fn general_truck_pool(&self, data: &Data, player: Side, pool: u32)
         -> Option<(u32, u32, &'static str)>
     {
         // §64.4 and §64.6 use the opening scenario's setup. The full
         // campaign inherits Graziani's pools, the shorter one Rommel's.
         let graziani = data.scenario.group == 1
             || data.scenario.extends.as_deref() == Some("scenario:grazianis-offensive");
-        if !graziani || self.combined || !self.modules.abstract_supply
-            || self.pending != Some(Pending::SetUp { side: player })
-        {
+        if !graziani || self.combined || !self.modules.abstract_supply {
             return None;
         }
         let row = data.scenario.side(player).trucks.get(pool.checked_sub(1)? as usize)?;
@@ -70,7 +77,7 @@ impl GameState {
         Some((initial, remaining, area))
     }
 
-    fn starting_supply_left(&self, data: &Data, player: Side, pool: u32, hex: &HexId)
+    pub(crate) fn starting_truck_site(&self, data: &Data, player: Side, pool: u32, hex: &HexId)
         -> Result<u32, Illegal>
     {
         use cna_data::map::{Settlement, Terrain};
@@ -82,9 +89,6 @@ impl GameState {
             .filter(|h| h.terrain != Terrain::Sea && data.terrain.ceiling(h.terrain.name()).is_some())
             .filter(|_| allowed(data, &row.placement, hex))
             .ok_or_else(|| Illegal::new(case, "outside the on-map truck allocation area"))?;
-        let left = remaining.checked_sub(STARTING_COST).ok_or_else(|| {
-            Illegal::new("59.66", format!("pool {pool} has {remaining} medium points, needs {STARTING_COST}"))
-        })?;
         let mut supported = matches!(at.settlement,
             Some(Settlement::MajorCity | Settlement::Village | Settlement::Oasis));
         for p in self.pieces.values().filter(|p| p.hex() == Some(hex)) {
@@ -96,6 +100,16 @@ impl GameState {
         if !supported {
             return Err(Illegal::new("59.44", "requires a friendly combat unit, dump, city, village or oasis"));
         }
+        Ok(remaining)
+    }
+
+    fn starting_supply_left(&self, data: &Data, player: Side, pool: u32, hex: &HexId)
+        -> Result<u32, Illegal>
+    {
+        let remaining = self.starting_truck_site(data, player, pool, hex)?;
+        let left = remaining.checked_sub(STARTING_COST).ok_or_else(|| {
+            Illegal::new("59.66", format!("pool {pool} has {remaining} medium points, needs {STARTING_COST}"))
+        })?;
         if let Some(why) = self.supply_stack_refusal(data, PieceKind::SupplyUnit, hex, 1) {
             return Err(why);
         }
