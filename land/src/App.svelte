@@ -1545,7 +1545,9 @@
           {/if}
           {#if myTurn}
           <div class="sf-manual" inert={deploying||busy||(automatic&&!paused)}>
-          <PhaseControls {view} {ticked} {hex} {flying} locate={locateFormation} onfly={(p) => (flying = p)} onorder={(o) => send(o)} />
+          <PhaseControls {view} {ticked} {hex} {flying}
+            preview={engine instanceof LocalEngine && (!automatic || paused) && !deploying && !planning ? previewOrder : undefined}
+            locate={locateFormation} onfly={(p) => (flying = p)} onorder={(o) => send(o)} />
           <MarchPanel preview={previewOrder}
             {view}
             {march}
