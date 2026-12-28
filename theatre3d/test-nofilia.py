@@ -1,5 +1,6 @@
 """Inspect both legal dispatches and the enforced wait in a real offline campaign."""
 from pathlib import Path
+import json
 import sys
 from playwright.sync_api import sync_playwright, expect
 
@@ -31,7 +32,15 @@ with sync_playwright() as pw:
             page.screenshot(path=out/(name+'.png'))
 
     def open_orders(name):
-        load.set_input_files(saves/(name+'.json'))
+        path = saves/(name+'.json')
+        expected = json.loads(path.read_text(encoding='utf8'))
+        load.set_input_files(path)
+        # Adjacent saves can show the same Supply button. Wait for the new
+        # position before clicking it, even when the file load is slow.
+        page.wait_for_function("""([turn,stage,orders]) => {
+            const s=JSON.parse(localStorage.getItem('cna:autosave'))
+            return s?.clock.game_turn===turn && s.clock.stage===stage && s.log.length===orders
+        }""", arg=[expected['clock']['game_turn'], expected['clock']['stage'], len(expected['log'])])
         expect(test('sf3-plan')).to_contain_text('Supply', timeout=60000)
         test('sf3-plan').click()
         expect(draft).to_be_visible()
