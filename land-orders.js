@@ -184,6 +184,25 @@
     const depot=v.field.markers.find(m=>m.hex===x.hex);
     return !depot?.water && !depot?.stores;
   }
+  // A dated change can need several separate orders. Show only the next
+  // one. The engine checks every step, including CP, co-location and slots.
+  function formationChanges(v){
+    if(v.clock?.phase!=='organisation'||v.pending||v.support||!v.to_act)return [];
+    const plans=[];
+    for(const [i,shift] of (v.parent_shifts||[]).entries()){
+      const {piece,to}=shift,p=v.pieces[piece],hq=to?v.pieces[to]:null;
+      if(p?.side!==v.to_act||p.location==='eliminated'||
+         (to&&(hq?.side!==v.to_act||hq.location==='eliminated')))continue;
+      const join=to&&p.attached_to!==to;
+      const together=(at(p)&&at(p)===at(hq))||(p.location?.box&&p.location.box===hq?.location?.box);
+      const next=!join ? {'shift-parent':{piece,to}} : !together ? null :
+        p.attached_to ? {detach:{piece}} : {attach:{piece,to}};
+      const action=!join ? (to?'Transfer':'Make independent') :
+        !together ? 'Regroup' : p.attached_to?'Detach':'Attach';
+      plans.push({i,piece,to,next,action});
+    }
+    return plans;
+  }
   function rebuildWarning(v,x){
     return exposedRebuild(v,x)?'Already dry · No water or stores here':''
   }
@@ -903,8 +922,15 @@
         add('raid-'+raid.id,raid.title+' · '+raid.detail,{raid:raid.id},priority)
       if(phase==='organisation'){
         scouts();
-        for(const [i,o] of (v.parent_shifts||[]).slice(0,2).entries())
-          check('parent-'+i,'Reassign '+name(o.piece)+' to '+(o.to?name(o.to):'independent'),{'shift-parent':o},-1);
+        for(const {i,piece,to,next,action} of formationChanges(v)){
+          if(!next)continue;
+          const dest=to?(v.pieces[to].name||name(to)):'independent';
+          const desc=action==='Detach' ? 'Detach '+name(piece)+' before transfer to '+dest :
+            action==='Make independent' ? 'Make '+name(piece)+' independent' : action+' '+name(piece)+' to '+dest;
+          // Take the historical transfer if already attached. Leave other formations intact.
+          const ready=to==='unit:de:21-pz-div-hq' && action==='Transfer';
+          check('parent-'+i,desc,next,ready?2:-1);
+        }
         if(v.chariot_raid_plannable) add('chariot','Plan Alexandria raid','plan-chariot-raid',1);
         for(const [i,p] of mine.filter(p=>p.kind==='combat' && p.toe && p.toe>(p.motorised||0) &&
           (v.motorisation?.[side]?.[at(p)]||0)>=p.toe && parseInt(p.cpa)<=10).slice(0,2).entries())
@@ -1141,5 +1167,5 @@
     }
     return {view,count};
   }
-  globalThis.LandOrders=Object.freeze({brief,candidates,choose,deploy,rebuildWarning});
+  globalThis.LandOrders=Object.freeze({brief,candidates,choose,deploy,rebuildWarning,formationChanges});
 })();

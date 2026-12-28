@@ -13,6 +13,7 @@ declare global {
     FieldArt: {plate:(type:string, id?:string)=>string}
     SimLibrary: {open:(query?:string)=>void}
     LandOrders: {candidates:(game:Game,v?:View)=>Candidate[],brief:(game:Game,v?:View)=>unknown,
+      formationChanges:(v:View)=>{i:number,piece:string,to:string|null,next:Order|null,action:string}[],
       rebuildWarning:(v:View,order:TheatreOrder)=>string}
     LandBatch: {deploy:(game:Game)=>{save:string;count:number};validate:(game:Game,batch:unknown)=>Candidate[]}
   }
