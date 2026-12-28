@@ -24,3 +24,24 @@ The prior assault captured a guard at C3821. The revised run reached this guard 
 Run `node --test test-computer-contact.mjs test-computer-reserve.mjs test-computer-relief.mjs test-computer-nofilia.mjs` using the checked-in browser engine. The [native control](../../test-computer-contact.mjs) uses a reduced position with opening units and a guard detailed by the engine. It deliberately differs from the private campaign. It needs thirteen water for the tank and guns, checks the fallback at twelve, and lets both commanders play through the surrender. The other controls cover the cost ceilings, mixed stacks, guards, absence of a report, heat and rejected moves.
 
 For a local checkpoint run `node test-computer-play.mjs --resume <save> 10` with each policy on the same engine. The checkpoint is private. A fresh opening can be exercised with `node test-computer-play.mjs the-last-chance 1 19`. These are short policy comparisons. They do not measure campaign win rates.
+
+## Matched ten-stage check
+
+A fresh run on the corrected calendar used the same checkpoint for both
+commanders (SHA-256 72387c6ad32b74f29d444cca2bdac3e1a3b16fba922cb2e13c641d714ac43b72).
+The only simulation input changed between runs was land-orders.js, from
+08ff7c2 to 65bc713. All pairs below list Axis first and Commonwealth second.
+
+| Across ten stages | Prior | Revised |
+| --- | --- | --- |
+| Accepted decisions | 800 | 730 |
+| Moves | 20 / 50 | 13 / 50 |
+| Movement CP | 283.5 / 672 | 221.5 / 627 |
+| Assault orders producing surrender | 0 / 2 | 0 / 3 |
+| Assault rolls | 0 / 0 | 0 / 0 |
+| Battery orders | 0 / 2 | 0 / 2 |
+| Dry combat counters on the final movement report | 49 / 6 | 44 / 8 |
+
+The extra contact was a Commonwealth attack. The Axis still made no assault
+or battery order. Fewer Axis counters ended dry, but the Axis also moved
+less. This checkpoint gives no evidence for a general improvement in balance.
