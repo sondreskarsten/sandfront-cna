@@ -223,6 +223,12 @@ impl Game {
         api::Game::new(scenario, seed).map(Game).map_err(js)
     }
 
+    /// Land with first-line transport enabled from deployment.
+    #[wasm_bindgen(js_name = landWithAttachedTrucks)]
+    pub fn land_with_attached_trucks(scenario: &str, seed: u64) -> Result<Game, JsError> {
+        api::Game::land_with_attached_trucks(scenario, seed).map(Game).map_err(js)
+    }
+
     /// The scenarios a new game can start, as `[{slug, name}]` JSON.
     pub fn scenarios() -> Result<String, JsError> {
         let v: Vec<_> = cna_embed::scenarios()

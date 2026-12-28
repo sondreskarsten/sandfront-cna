@@ -280,6 +280,11 @@ impl Game {
         Game::with_modules(slug, seed, Modules::ALL)
     }
 
+    /// New Land rules, restricted to Graziani deployments with explicit owners.
+    pub fn land_with_attached_trucks(slug: &str, seed: u64) -> Result<Game> {
+        Self::with_modules(slug, seed, Modules { attached_trucks: true, ..Modules::ALL })
+    }
+
     /// `new` with the rules modules named.
     pub fn with_modules(slug: &str, seed: u64, modules: Modules) -> Result<Game> {
         let data = data(slug)?;
