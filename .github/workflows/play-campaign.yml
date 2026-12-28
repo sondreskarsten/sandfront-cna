@@ -10,14 +10,15 @@ permissions:
 
 jobs:
   campaign:
-    name: Campaign seed ${{ matrix.seed }}
+    name: Campaign ${{ matrix.arm }} seed ${{ matrix.seed }}
     runs-on: ubuntu-24.04
     timeout-minutes: 210
     strategy:
       fail-fast: false
       matrix:
-        # Three historical comparisons plus a fresh seed.
-        seed: [7, 23, 41, 19]
+        # Four frozen cases plus a fresh discovery seed on the same build.
+        seed: [53, 7, 19, 23, 41]
+        arm: [control, resume]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -31,11 +32,13 @@ jobs:
         run: |
           git rev-parse HEAD > provenance.txt
           node --version >> provenance.txt
-          sha256sum test-computer-play.mjs land-orders.js campaign.js land/src/pkg/cna_web_bg.wasm >> provenance.txt
+          echo "${{ matrix.arm }}" >> provenance.txt
+          sha256sum test-computer-play.mjs land-orders.js campaign.js land/src/pkg/cna_web_bg.wasm audit/2026-12-28-march40/trial.mjs >> provenance.txt
           cat provenance.txt
       - name: Run both sides until adjudication
         env:
           SANDFRONT_CONVOY_COUNTS: '1'
+          SANDFRONT_MARCH: ${{ matrix.arm }}
         shell: bash
         run: |
           node test-computer-play.mjs campaign-game 333 ${{ matrix.seed }} | tee stages.jsonl
@@ -44,7 +47,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: campaign-${{ matrix.seed }}
+          name: campaign-${{ matrix.arm }}-${{ matrix.seed }}
           path: |
             stages.jsonl
             outcome.json
