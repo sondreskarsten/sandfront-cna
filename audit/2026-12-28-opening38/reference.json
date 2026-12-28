@@ -1,0 +1,10 @@
+[
+  {"name":"Graziani's Offensive","group":1,"start":[1,0],"turns":[1,2],"active":true,"before":["ok","ok","56.21"],"after":["56.21","ok","56.21"]},
+  {"name":"The Italian Campaign","group":1,"start":[1,0],"turns":[1,2],"active":true,"before":["ok","ok","56.21"],"after":["56.21","ok","56.21"]},
+  {"name":"The Race for Tobruk","group":2,"start":[26,3],"turns":[27,28],"active":true,"before":["56.21","ok","ok"],"after":["56.21","ok","56.21"]},
+  {"name":"Operation Crusader","group":3,"start":[57,3],"turns":[58],"active":true,"before":["56.21","ok","56.21"],"after":["56.21","ok","56.21"]},
+  {"name":"The Last Chance","group":4,"start":[102,0],"turns":[],"active":true,"before":["56.21","56.21","56.21"],"after":["56.21","ok","56.21"]},
+  {"name":"The Long Retreat","group":4,"start":[102,0],"turns":[],"active":true,"before":["56.21","56.21","56.21"],"after":["56.21","ok","56.21"]},
+  {"name":"Full campaign","group":1,"start":[1,0],"turns":[1,2],"active":true,"before":["ok","ok","56.21"],"after":["56.21","ok","56.21"]},
+  {"name":"Short campaign","group":2,"start":[26,3],"turns":[27,28],"active":true,"before":["56.21","ok","ok"],"after":["56.21","ok","56.21"]}
+]
