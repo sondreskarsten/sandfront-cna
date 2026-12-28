@@ -25,12 +25,12 @@ fn stamp(s: &str) -> bool {
 pub fn validate(state: &Ledger) -> Res<()> {
     ensure(!state.missing && state.version == 1., "Unknown logistics version.")?;
     for side in [Side::Axis, Side::Cw] {
-        army(state.army(side))?;
+        army(state.army(side), side)?;
     }
     Ok(())
 }
 
-fn army(s: &Army) -> Res<()> {
+fn army(s: &Army, side: Side) -> Res<()> {
     ensure(!s.missing && quantity(s.serial) && quantity(s.turn), "Invalid quartermaster data.")?;
     for (id, b) in s.assault_bills.get().into_iter().flatten() {
         let rates = &data().ammo;
@@ -91,7 +91,11 @@ fn army(s: &Army) -> Res<()> {
     ensure(projects.iter().all(|p| !p.missing && on_map(&p.hex) && s.units.contains_key(&p.builder)
         && ["build", "rebuild", "dismantle"].contains(&p.kind.as_str()) && quantity(p.left) && p.left <= 3.)
         && distinct(projects.iter().map(|p| &p.builder)) && distinct(projects.iter().map(|p| &p.hex)), "Invalid repair construction.")?;
-    ensure(s.vehicle_fuel.list().iter().all(|x| valid(&x.hex) && x.origin.is_some() && quantity(x.fuel) && quantity(x.points)), "Invalid salvage fuel.")?;
+    ensure(s.vehicle_fuel.list().iter().all(|x| {
+        let transit = side == Side::Axis && x.origin == Some(side)
+            && crate::events::TRIPOLI_TOW[1..6].contains(&x.hex.as_str());
+        (valid(&x.hex) || transit) && x.origin.is_some() && quantity(x.fuel) && quantity(x.points)
+    }), "Invalid salvage fuel.")?;
     ensure(s.builders.list().iter().all(|id| s.units.contains_key(id)), "Invalid builder assignment.")?;
     ensure(s.protect_trucks.get().is_none_or(|k| k == "riders" || TYPES.contains(&k.as_str()) || Kind::parse(k).is_some()), "Invalid truck loss priority.")?;
     ensure(s.loose.get().into_iter().flatten().all(|(h, v)| on_map(h) && *v && s.dumps.get(h).is_some_and(stock)), "Invalid field stocks.")?;
