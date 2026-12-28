@@ -279,6 +279,55 @@ impl Command {
             && !self.support.extra.air.as_deref().is_some_and(|a| a.scrambling()))
     }
 
+    /// A naval stamp alone cannot determine whether a schedule is still
+    /// pending. Compare it to the ordinary (two-sided) window, excluding
+    /// the separate pre-play booking and the preceding turn's maintenance.
+    fn check_september_clock(&self, current: (u8, u8), deploying: bool) -> Result<()> {
+        let sea = self.support.extra.sea.as_deref();
+        if !self.september_opening {
+            ensure!(sea.is_none_or(|s| !s.stamps.contains_key("booking-axis") && !s.stamps.contains_key("end-booking-axis")),
+                "Unexpected September booking");
+            return Ok(());
+        }
+        if deploying {
+            ensure!(sea.is_none(), "September booking before deployment");
+            return Ok(());
+        }
+        let Some(sea) = sea else {
+            // A native deployment can be saved before the client starts
+            // the first support window and creates its naval record.
+            ensure!(self.queue.first().is_some_and(|w| w.phase == Mission::Convoys && w.side == Side::Axis
+                && w.last_side && !w.started), "Missing September booking");
+            return Ok(());
+        };
+        let booking = self.queue.first().filter(|w| w.phase == Mission::Convoys && w.side == Side::Axis && w.last_side);
+        let booked = sea.stamps.contains_key("booking-axis");
+        ensure!(booked == booking.is_none_or(|w| w.started)
+            && sea.stamps.contains_key("end-booking-axis") == (booked && booking.is_none()),
+            "September booking disagrees with campaign queue");
+        if !booked {
+            ensure!(sea.scheduled.is_empty() && sea.sailing.is_empty(), "Unstarted September booking has cargo");
+            return Ok(());
+        }
+        if current.0 <= 2 {
+            let mut ordinary = self.queue.iter().filter(|w| w.phase == Mission::Convoys && w.side == Side::Axis && !w.last_side);
+            let window = ordinary.next();
+            ensure!(ordinary.next().is_none() && window.is_none_or(|w| current == (w.turn, 1) && w.stage == 1),
+                "Invalid September schedule");
+            let stamp = |this_turn: bool| {
+                let turn = if this_turn { current.0 } else { current.0.saturating_sub(1) };
+                (turn > 0).then(|| 3. * f64::from(turn) + 1.)
+            };
+            ensure!(sea.stamps.get("convoys-axis").copied() == stamp(window.is_none_or(|w| w.started))
+                && sea.stamps.get("end-convoys-axis").copied() == stamp(window.is_none()),
+                "September sailing disagrees with campaign queue");
+        } else {
+            ensure!(!sea.scheduled.contains_key(&1) && !sea.scheduled.contains_key(&2),
+                "September manifest after sailing");
+        }
+        cna_support::sea::validate_september(sea).map_err(anyhow::Error::msg)
+    }
+
     pub fn save(&self, extension: Option<&str>) -> Result<String> {
         let filled;
         let mut body = extension.unwrap_or(&self.extension);
@@ -338,6 +387,8 @@ impl GameState {
         }
         let raw = serde_json::from_str::<Envelope>(json)?.sandfront;
         ensure!(self.combined == raw.is_some(), "Missing or unexpected campaign state");
+        ensure!(!self.modules.crusader_pass || self.combined && self.scenario == "operation-crusader",
+            "Invalid Crusader objective scenario");
         let Some(raw) = raw else { return Ok(()); };
         let mut cmd: Command = serde_json::from_str(raw.get()).context("Invalid campaign state")?;
         ensure!(cmd.version == 1 && cmd.scenario == self.scenario && cmd.group == group(&self.scenario)?
@@ -385,13 +436,7 @@ impl GameState {
         for (part, json) in body.fields.iter().filter(|(key, _)| PARTS.contains(&key.as_str())) {
             cmd.support.load(part, json).with_context(|| format!("Invalid {part} record"))?;
         }
-        if let Some(sea) = cmd.support.extra.sea.as_deref() {
-            let booking = cmd.queue.first().filter(|w| w.phase == Mission::Convoys && w.side == Side::Axis && w.last_side);
-            let booked = sea.stamps.contains_key("booking-axis");
-            ensure!(booked == (cmd.september_opening && booking.is_none_or(|w| w.started))
-                && sea.stamps.contains_key("end-booking-axis") == (booked && booking.is_none()),
-                "September booking disagrees with campaign queue");
-        }
+        cmd.check_september_clock(current, deploying)?;
         // A pending supply charge must refer to this side's actual sealed
         // order. Old saves have no source receipts and create no credits.
         if let Some(ledger) = cmd.support.ledger.as_deref() {

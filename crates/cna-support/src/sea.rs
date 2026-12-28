@@ -2048,6 +2048,40 @@ fn validate_replies(replies: Option<&Lanes<String>>, orders: &[Cargo]) -> Res<()
     })), "Invalid convoy size reply.")
 }
 
+/// Land and naval restores both check the September cargo. Before the
+/// first ordinary schedule the two plans are pending. Sailing consumes a
+/// plan, even if empty, and it must never reappear as a second allowance.
+pub fn validate_september(s: &Sea) -> Res<()> {
+    check(s.stamps.get("booking-axis") == Some(&4.)
+        && s.stamps.get("end-booking-axis").is_none_or(|&t| t == 4.), "Invalid September booking time.")?;
+    let closed = s.stamps.contains_key("end-booking-axis");
+    let sailed = s.stamps.get("convoys-axis").copied();
+    let finished = s.stamps.get("end-convoys-axis").copied();
+    let lane = |n| matches!(n, 2 | 3 | 6);
+    let valid = match sailed {
+        None => finished.is_none() && s.sailing.is_empty() && s.scheduled.len() == 2
+            && s.scheduled.get(&1).is_some_and(|p| p.sealed == closed)
+            && s.scheduled.get(&2).is_some_and(|p| p.sealed == (closed && p.left() == 0.)),
+        Some(t) if t == 4. => closed && s.scheduled.len() == 1
+            && s.scheduled.get(&2).is_some_and(|p| {
+                // The last top-up may leave a §42.53 size choice open.
+                if finished.is_none() { !p.sealed || p.left() == 0. }
+                else { finished == Some(4.) && p.sealed }
+            }),
+        Some(_) => closed && !s.scheduled.contains_key(&1) && !s.scheduled.contains_key(&2),
+    };
+    check(valid, "Invalid September bookings.")?;
+    if sailed.is_none() || sailed == Some(4.) {
+        check(s.scheduled.values().all(|p| p.left() >= 0. && p.orders.iter().all(|o| lane(o.lane)))
+            && s.menu.as_ref().and_then(|m| m.lane.get()).is_none_or(|&n| lane(n)),
+            "Invalid September lane or capacity.")?;
+    }
+    if sailed == Some(4.) || sailed == Some(7.) {
+        check(s.sailing.iter().all(|o| lane(o.lane)), "Invalid September sailing lane.")?;
+    }
+    Ok(())
+}
+
 pub fn validate_sea(s: &Sea) -> Res<()> {
     let d = charts();
     check(!s.missing, "Malformed naval state.")?;
@@ -2115,15 +2149,8 @@ pub fn validate_sea(s: &Sea) -> Res<()> {
             }
         }), "Invalid fighter assignment.")?;
     }
-    if s.stamps.contains_key("booking-axis") && !s.stamps.contains_key("convoys-axis") {
-        // Both manifests must survive an air order or reload, even if the
-        // player deliberately booked nothing. Never roll missing lift again.
-        let closed = s.stamps.contains_key("end-booking-axis");
-        check(s.sailing.is_empty() && s.scheduled.len() == 2
-            && s.scheduled.get(&1).is_some_and(|p| p.sealed == closed)
-            && s.scheduled.get(&2).is_some_and(|p| p.sealed == (closed && p.left() == 0.))
-            && s.scheduled.values().all(|p| p.left() >= 0. && p.orders.iter().all(|o| matches!(o.lane, 2 | 3 | 6))),
-            "Invalid September bookings.")?;
+    if s.stamps.contains_key("booking-axis") {
+        validate_september(s)?;
     }
     check(s.stamps.iter().all(|(k, &v)| {
         let (phase, side) = k.strip_prefix("end-").unwrap_or(k).split_once('-').unwrap_or(("", ""));
