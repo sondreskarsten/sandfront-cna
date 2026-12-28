@@ -117,6 +117,7 @@ impl Game {
     pub fn combined_with_opening(slug: &str, seed: u64, naval: bool, readings: &str) -> Result<Self> {
         let mut game = Self::combined_with_readings(slug, seed, naval, readings)?;
         game.state.command_mut()?.enable_september_opening()?;
+        game.state.modules.crusader_pass = slug == "operation-crusader";
         Ok(game)
     }
 
@@ -534,6 +535,20 @@ mod tests {
     fn setup_log() -> Log {
         let path = cna_data::repo_root().join("tests/games/setup.json");
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn the_crusader_pass_choice_survives_an_unfinished_deployment() {
+        let slug = "operation-crusader";
+        let legacy = Game::combined_with_readings(slug, 5, true, "{}").unwrap();
+        let current = Game::combined_with_opening(slug, 5, true, "{}").unwrap();
+        let old = legacy.save().unwrap();
+        assert!(!old.contains("crusader_pass"));
+        assert!(!Game::load(&old).unwrap().state.modules.crusader_pass);
+        let saved = current.save().unwrap();
+        let loaded = Game::load(&saved).unwrap();
+        assert!(loaded.state.modules.crusader_pass);
+        assert_eq!(loaded.save().unwrap(), saved);
     }
 
     #[test]

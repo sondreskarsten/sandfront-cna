@@ -345,6 +345,10 @@ pub struct Modules {
     /// §32.24 on fresh Land starts. An older log pays by its recorded rules.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub supply_move_fuel: bool,
+    /// §62.8. New Combined Crusader games count both hexes of Halfaya
+    /// Pass as one objective. Old reports used the single §60.81 hex.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub crusader_pass: bool,
 }
 
 impl Modules {
@@ -403,6 +407,7 @@ impl Modules {
         capture_by_damage: false,
         attached_trucks: false,
         supply_move_fuel: false,
+        crusader_pass: false,
     };
 
     pub(crate) fn is_default(&self) -> bool {
