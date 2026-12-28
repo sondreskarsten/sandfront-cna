@@ -532,7 +532,7 @@ impl<'a> Run<'a> {
         let (side, turn) = (self.side, self.w.turn);
         let a = air.wing(side);
         let island: Vec<&Base> = air.cw.island().collect();
-        let raids = |q: &Squadron| side == Side::Axis && q.base != "Crete" && island.iter().any(|b| {
+        let raids = |q: &Squadron| side == Side::Axis && self.w.scenario != "the-last-chance" && q.base != "Crete" && island.iter().any(|b| {
             let range = routed(&q.base, &b.hex, None);
             ["base", "cap", "suppress"].iter().any(|kind| loadout(q, kind, range, false).is_some())
         });
@@ -840,7 +840,8 @@ impl<'a> Run<'a> {
         }
         let island: Vec<&Base> = air.cw.island().collect();
         let committed = air.axis.commitment.as_ref().is_some_and(|c| c.row.is_some());
-        if strategic && (island.is_empty() || side == Side::Cw && !committed) {
+        // §63.46 bars the Axis raid, not Malta's facilities or aircraft.
+        if strategic && (self.w.scenario == "the-last-chance" || island.is_empty() || side == Side::Cw && !committed) {
             return Ok(vec![]);
         }
         let available: Vec<usize> = (0..a.squadrons.len())

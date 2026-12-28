@@ -8,6 +8,9 @@ use serde_json::Value;
 // §§24.77–24.78. Each Cairo city hex has an airfield without a counter.
 const CAIRO: [&str; 5] = ["E1730", "E1829", "E1830", "E1930", "E1931"];
 
+// §8.87. Printed AA in the four North African boxes on sheet A.
+pub(super) const BOX_AA: [(&str, f64); 4] = [("Tripolitania", 10.), ("Tripoli", 26.), ("Gabes", 10.), ("Tunis", 15.)];
+
 const ALIASES: [(&str, usize); 65] = [
     ("CR.42", 46), ("CR.32", 45), ("Ba.65", 53), ("Ba.88", 54), ("SM.79", 62), ("SM.81", 63), ("Ca.309", 56), ("Ro.37bis", 61),
     ("Z.501", 58), ("BR.20", 55), ("Z.1007bis", 60), ("Z.1007", 60), ("G.50", 50), ("MC.200", 48), ("MC.202", 49), ("Ju87D", 76),
@@ -192,10 +195,15 @@ impl Wing {
         let mut roster: Vec<usize> = (0..self.squadrons.len()).filter(|&i| self.squadrons[i].base == MALTA).collect();
         let total = pool.capacity;
         let boats = f64::from(u8::from(roster.iter().any(|&i| self.squadrons[i].boat())));
-        let sea = total.min(4.).min(boats.max((total / 7.).floor()));
+        // §§44.11–12. Use the reference setup order Luqa, Takali, Hal Far,
+        // Safi. Group 2 lists five Sunderlands on abstract Malta. The inset
+        // needs one real water level for those boats (§§34.4, 36.3).
+        let sea = total.min(4.).min(boats.max(total - 24.));
         let mut levels = [0., 0., 0., 0., sea.min(3.), (sea - 3.).max(0.)];
-        for i in 0..(total - sea) as usize {
-            levels[i % 4] += 1.;
+        let mut land = total - sea;
+        for i in [1, 0, 3, 2] {
+            levels[i] = land.min(6.);
+            land -= levels[i];
         }
         let guns = self.aa.num();
         let (mut allocated, mut before) = (0., 0.);
@@ -244,7 +252,7 @@ impl<'a> Run<'a> {
             }
         } else {
             base("Sicily basin", 999., true);
-            for port in ["Tripolitania", "Tripoli", "Gabes", "Tunis"] {
+            for (port, _) in BOX_AA {
                 base(port, 6., false);
             }
             for port in ["Italy", "Sicily", "Crete"] {
@@ -256,10 +264,12 @@ impl<'a> Run<'a> {
         if cw {
             let m = &g.commonwealth.malta;
             let level = m.capacity_sgsu.or(m.capacity_squadrons).unwrap_or(if m.capacity == "full" { 28. } else { m.capacity.as_f64().unwrap_or(0.) });
-            if self.w.scenario != "the-last-chance" {
-                a.add_base(MALTA, 28., false, level);
-            }
+            a.add_base(MALTA, 28., false, level);
             a.aa.set(m.aa_points);
+        } else {
+            for (port, aa) in BOX_AA {
+                a.bases[port].aa.set(aa);
+            }
         }
         let mut base = |h: &str, max: f64, water: bool| a.add_base(h, max, water, max);
         let own = if cw { &g.commonwealth } else { &g.axis };

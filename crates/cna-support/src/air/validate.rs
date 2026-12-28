@@ -38,6 +38,9 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
         && a.levels.len() == 4 && a.levels.iter().copied().all(quantity), "Invalid air accounting")?;
     for (h, root) in &a.bases {
         for b in root.sites() {
+            if !cw && let Some((_, max)) = setup::BOX_AA.iter().find(|(port, _)| *port == h.as_str()) {
+                ensure(b.aa.get().is_none_or(|n| quantity(*n) && n <= max), "Invalid box anti-aircraft points")?;
+            }
             ensure(!b.missing && b.hex == *h && quantity(b.capacity) && quantity(b.maximum) && b.capacity <= b.maximum
                 && b.offmap != battlefield(h), "Invalid airfield")?;
         }

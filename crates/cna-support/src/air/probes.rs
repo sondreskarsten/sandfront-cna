@@ -308,6 +308,23 @@ fn a_scramble_flies_round_enemy_fighters_on_its_way_40_33() {
 }
 
 #[test]
+fn sheet_a_box_flak_fires_8_87() {
+    for (port, points) in [("Tunis", 15), ("Gabes", 10), ("Tripoli", 26), ("Tripolitania", 10)] {
+        let mut s = Scene::new();
+        s.host.rest = Some(1.);
+        for armed in [true, false] {
+            if !armed {
+                s.air().axis.bases[port].aa.set(0.);
+            }
+            s.host.logs.clear();
+            let mut flights = [flight(JU88, 12., "pin", Side::Cw, &[])];
+            s.run(|r| r.with_air(|r, air| r.reaction_flak(air, &mut flights, &[0], port, Side::Cw, false))).unwrap();
+            assert_eq!(s.host.logs.iter().any(|x| x.starts_with(&format!("{port} · {points} AA vs"))), armed);
+        }
+    }
+}
+
+#[test]
 fn the_san_giorgio_fires_at_planes_until_it_is_removed_30_17() {
     for (afloat, troops, lines) in [(true, false, 1), (true, true, 1), (false, true, 0)] {
         let mut s = Scene::new();
