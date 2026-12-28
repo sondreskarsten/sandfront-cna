@@ -93,6 +93,9 @@ export function formatEvent(e: Event, name: Namer = plain, combined = false): st
   if (e === "set-up-complete") return "Set-up complete; play begins.";
   if (e === "rommel-recalled") return "Rommel is recalled to Germany for this Game-Turn.";
   if (e === "bizerta-opened") return "The Axis may now sail convoys to Bizerta (55.17).";
+  // The local field log is shared across hot-seat handovers.
+  if ("rommel-return-named" in e) return "The Axis updated Rommel’s return orders.";
+  if ("rommel-returned" in e) return `Rommel has returned to ${e["rommel-returned"].hex}.`;
   if ("campaign" in e) return e.campaign;
   if ("raider-spotted" in e) {
     const d = e["raider-spotted"];

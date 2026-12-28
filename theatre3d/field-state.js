@@ -44,6 +44,7 @@ export function readField(view){
   const pinned=new Set(view.combat?.pinned||[])
   for(const p of Object.values(view.pieces)){
     const hex=p.location?.hex
+    if(p.kind==='commander' && view.rommel_recalled){next.ids.delete(p.id);continue}
     if(!hex||p.kind==='ship'||p.kind==='blockship')continue
     at(hex).pieces.push({id:p.id,side:p.side,nation:p.nation,arm:armOf(p,view.over?null:view.to_act),
       toe:typeof p.toe==='number'?p.toe:null,toeMax:typeof p.toe_max==='number'?p.toe_max:null,

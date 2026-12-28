@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {Game} from '../land-runtime.mjs'
+import {unitStates} from './unit-state.js'
 import {readField,armOf,strengthBand,stockBand,airBand} from './field-state.js'
 import {traceFrom,lastTrace,clearTrace,turnRecord,viewed,ordering} from './field-overlay.js'
 
@@ -20,6 +21,15 @@ assert.equal(armOf({kind:'combat',unit_type:null,name:'III(M) Tank Bn'}),'armor'
 assert.deepEqual([0,3,20,64].map(airBand),[0,1,2,3])
 assert.deepEqual([strengthBand(6,6),strengthBand(4,6),strengthBand(2,6),strengthBand(1,6),strengthBand(undefined,6)],[3,2,1,0,null])
 assert.deepEqual([0,10,100,5000].map(stockBand),[0,1,2,3])
+const leader={id:'unit:de:rommel',side:'axis',kind:'commander',location:{hex:'C2004'}}
+const leave={pieces:{[leader.id]:leader},rommel_recalled:true}
+assert.equal(readField(leave).ids.has(leader.id),false)
+assert.equal(readField(leave).hexes.has('C2004'),false)
+assert.equal(unitStates(leave).has(leader.id),false)
+leader.location={hex:'C2006'}
+leave.rommel_recalled=false
+assert.equal(readField(leave).hexes.get('C2006').pieces[0].arm,'commander')
+assert.equal(unitStates(leave).get(leader.id).hex,'C2006')
 assert.equal(readField(null).hexes.size,0)
 
 const game=Game.load(await readFile(new URL('./units-example.json',import.meta.url),'utf8'))

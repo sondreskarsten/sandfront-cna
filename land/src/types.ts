@@ -251,6 +251,7 @@ export type Order =
   | { "detail-guards": { piece: PieceId; points: number } }
   | { "release-guards": { piece: PieceId; points: number } }
   | { "raid-rommel": { piece: PieceId } }
+  | { "rommel-returns-to": { piece: PieceId } }
   | { "pick-withdrawal": { fills: string; pieces: PieceId[] } }
   | { "substitute-withdrawal": { piece: PieceId; by?: PieceId } }
   | { surrender: { hex: HexId; to: HexId; destroy?: boolean } }
@@ -392,6 +393,8 @@ export type Event =
   | { unplaced: { piece: PieceId } }
   | "set-up-complete"
   | "rommel-recalled"
+  | { "rommel-return-named": { hex: HexId } }
+  | { "rommel-returned": { hex: HexId } }
   | { "raider-spotted": { piece: PieceId; hex: HexId; roll: number; eliminated: boolean } }
   /** Enemy combat units entered `hex`, where a raider of the other side stands (27.42); `pieces` may each try to spot it. */
   | { "raider-announced": { hex: HexId; pieces: PieceId[] } }
@@ -686,6 +689,10 @@ export interface View {
   scenario: string;
   rules_commit: string;
   ruleset: Record<string, number>;
+  /** The commander's saved location is his departure hex while away (§31.0). */
+  rommel_recalled?: boolean;
+  rommel_return_hex?: HexId;
+  rommel_return_options?: PieceId[];
   clock: Clock;
   initiative: Side | null;
   player_a: Side | null;
