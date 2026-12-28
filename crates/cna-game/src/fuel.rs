@@ -135,7 +135,12 @@ impl GameState {
         let mut payments = Vec::new();
         for id in pieces {
             let p = &self.pieces[id];
-            let (owed, _, _) = self.fuel_due(data, p, total);
+            let (total_due, _, _) = self.fuel_due(data, p, total);
+            let carried = self.starting_loads.get(id).map_or(0, |l| l.fuel.min(total_due));
+            if carried > 0 {
+                payments.push(Payment { piece: id.clone(), from: id.clone(), fuel: carried });
+            }
+            let owed = total_due - carried;
             if owed == 0 {
                 continue;
             }
@@ -201,15 +206,25 @@ impl GameState {
             let p = self.pieces.get_mut(&pay.piece).expect("checked");
             p.fuelled |= first;
             p.fuelled_over |= over;
-            let supply = self.pieces.get_mut(&pay.from).expect("checked");
-            let load = supply.load.as_mut().expect("a supply unit with a load");
-            load.fuel -= pay.fuel;
+            if pay.from == pay.piece {
+                let load = self.starting_loads.get_mut(&pay.piece).expect("planned starting fuel");
+                load.fuel -= pay.fuel;
+                if load.ammo == 0 && load.fuel == 0 {
+                    self.starting_loads.remove(&pay.piece);
+                }
+            } else {
+                let supply = self.pieces.get_mut(&pay.from).expect("checked");
+                let load = supply.load.as_mut().expect("a supply unit with a load");
+                load.fuel -= pay.fuel;
+            }
             events.push(Event::FuelSpent {
                 piece: pay.piece,
                 from: pay.from.clone(),
                 fuel: pay.fuel,
             });
-            self.retire_if_empty(&pay.from, events);
+            if pay.from != pay.piece {
+                self.retire_if_empty(&pay.from, events);
+            }
         }
     }
 
@@ -224,10 +239,17 @@ impl GameState {
         payments: Vec<Payment>,
         events: &mut Vec<Event>,
     ) {
+        // An interrupted march may owe only its first charge. Consume
+        // the plan in order, once per mover, starting with its own load.
+        let mut left = BTreeMap::new();
         let due: Vec<Payment> = payments
             .into_iter()
             .filter_map(|pay| {
-                let (fuel, _, _) = self.fuel_due(data, &self.pieces[&pay.piece], Cp::ZERO);
+                let remaining = left.entry(pay.piece.clone()).or_insert_with(|| {
+                    self.fuel_due(data, &self.pieces[&pay.piece], Cp::ZERO).0
+                });
+                let fuel = pay.fuel.min(*remaining);
+                *remaining -= fuel;
                 (fuel > 0).then_some(Payment { fuel, ..pay })
             })
             .collect();

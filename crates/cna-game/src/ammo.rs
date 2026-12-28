@@ -80,7 +80,12 @@ impl GameState {
             if p.kind != PieceKind::Combat {
                 continue;
             }
-            let owed = self.ammo_due(id, role, phasing, &mut companies);
+            let total_due = self.ammo_due(id, role, phasing, &mut companies);
+            let carried = self.starting_loads.get(id).map_or(0, |l| l.ammo.min(total_due));
+            let owed = total_due - carried;
+            if carried > 0 {
+                plan.payments.push(AmmoPayment { piece: id.clone(), from: id.clone(), ammo: carried });
+            }
             if owed == 0 {
                 continue;
             }
@@ -134,15 +139,25 @@ impl GameState {
     /// Debits what `plan_ammo` chose.
     pub(crate) fn spend_ammo(&mut self, payments: Vec<AmmoPayment>, events: &mut Vec<Event>) {
         for pay in payments {
-            let supply = self.pieces.get_mut(&pay.from).expect("checked");
-            let load = supply.load.as_mut().expect("a supply unit with a load");
-            load.ammo -= pay.ammo;
+            if pay.from == pay.piece {
+                let load = self.starting_loads.get_mut(&pay.piece).expect("planned starting ammunition");
+                load.ammo -= pay.ammo;
+                if load.ammo == 0 && load.fuel == 0 {
+                    self.starting_loads.remove(&pay.piece);
+                }
+            } else {
+                let supply = self.pieces.get_mut(&pay.from).expect("checked");
+                let load = supply.load.as_mut().expect("a supply unit with a load");
+                load.ammo -= pay.ammo;
+            }
             events.push(Event::AmmunitionSpent {
                 piece: pay.piece,
                 from: pay.from.clone(),
                 ammo: pay.ammo,
             });
-            self.retire_if_empty(&pay.from, events);
+            if pay.from != pay.piece {
+                self.retire_if_empty(&pay.from, events);
+            }
         }
     }
 }

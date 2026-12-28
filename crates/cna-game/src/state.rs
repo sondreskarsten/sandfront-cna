@@ -449,6 +449,10 @@ pub struct GameState {
     /// join `motorisation` in the hex that piece is placed in.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub pending_motorisation: BTreeMap<PieceId, u32>,
+    /// Own supplies on attached motorisation points (59.66). A carried
+    /// load is never an independent supply counter or a source for allies.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub starting_loads: BTreeMap<PieceId, crate::piece::Load>,
     /// Pieces withdrawn from the game (20.8x), kept as they left for a
     /// schedule row that brings them back.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -808,6 +812,7 @@ impl GameState {
             clock: Clock::opening(data.scenario.start),
             motorisation,
             pending_motorisation,
+            starting_loads: BTreeMap::new(),
             withdrawn: BTreeMap::new(),
             gained: BTreeSet::new(),
             transport_out: Vec::new(),
@@ -1179,6 +1184,9 @@ impl GameState {
             (Some(Pending::SetUp { .. }), Order::PlaceMotorisation { hex, points }) => {
                 self.place_motorisation(data, player, hex, *points)
             }
+            (Some(Pending::SetUp { .. }), Order::LoadStartingPoints { piece, ammo, fuel }) => {
+                self.load_starting_points(player, piece, *ammo, *fuel)
+            }
             (Some(Pending::SetUp { .. }), Order::UpgradeAtStart { piece }) => {
                 self.upgrade_at_start(data, player, piece)
             }
@@ -1246,6 +1254,7 @@ impl GameState {
                 | Order::Unplace { .. }
                 | Order::PlaceWork { .. }
                 | Order::PlaceMotorisation { .. }
+                | Order::LoadStartingPoints { .. }
                 | Order::UpgradeAtStart { .. },
             ) => Err(Illegal::new("59.2", "set-up is over; nothing is pending")),
             (Some(Pending::Sealed { step, .. }), order) if step.matches(order) => {
