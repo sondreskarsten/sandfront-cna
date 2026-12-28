@@ -232,24 +232,48 @@ impl GameState {
         if self.axis_train_window() { Some(Side::Axis) } else { self.phasing() }
     }
 
-    /// The support clock suspends the land clock. Offer a counter and its
-    /// attachments using the same routes, stacking and capacity as phase J.
+    /// Build independent stacks by station. Attachments board with their
+    /// parent. Each independent formation costs at least half a stacking point
+    /// (54.44), so even a fully equipped train needs at most four roots.
     pub fn naval_train_orders(&self, data: &Data) -> Vec<serde_json::Value> {
         let mut orders = vec![];
         if !self.axis_train_window() || self.support.axis_rails.is_empty() {
             return orders;
         }
+        let mut stations: BTreeMap<&HexId, Vec<PieceId>> = BTreeMap::new();
         for p in self.pieces.values().filter(|p| p.side == Side::Axis) {
             let Some(from) = p.hex().filter(|h| self.axis_rail(h).is_some()) else { continue };
-            let ids = std::slice::from_ref(&p.id);
-            let Ok(runs) = self.rail_reaches(data, ids) else { continue };
-            for run in runs {
-                if self.clone().rail(data, ids, &run.path, &[]).is_ok() {
-                    orders.push(serde_json::json!({
-                        "id": format!("train-{}-{}", p.id, run.hex), "from": from, "hex": run.hex,
-                        "title": format!("{} · {from} → {}", p.id, run.hex),
-                        "detail": "Troop train · §54.44", "section": "Railway", "priority": -1
-                    }));
+            if matches!(p.kind, PieceKind::Combat | PieceKind::Hq)
+                && self.parting_from(std::slice::from_ref(&p.id)).is_empty()
+            {
+                stations.entry(from).or_default().push(p.id.clone());
+            }
+        }
+        for (from, mut candidates) in stations {
+            let limit = 2 * self.rail_sp(from) as usize;
+            if limit == 0 { continue; }
+            candidates.sort();
+            let mut pending = vec![(Vec::new(), 0)];
+            while let Some((stack, start)) = pending.pop() {
+                for (i, id) in candidates.iter().enumerate().skip(start) {
+                    let mut ids = stack.clone();
+                    ids.push(id.clone());
+                    let Ok(runs) = self.rail_reaches(data, &ids) else { continue };
+                    if runs.is_empty() { continue; }
+                    if ids.len() < limit && i + 1 < candidates.len() {
+                        pending.push((ids.clone(), i + 1));
+                    }
+                    let key = ids.iter().map(ToString::to_string).collect::<Vec<_>>().join("+");
+                    for run in runs {
+                        // A station may be open, yet overstack on arrival.
+                        if self.clone().rail(data, &ids, &run.path, &[]).is_ok() {
+                            orders.push(serde_json::json!({
+                                "id": format!("train-{key}-{}", run.hex), "from": from, "hex": run.hex,
+                                "riders": ids, "title": format!("{key} · {from} → {}", run.hex),
+                                "detail": "Troop train · §54.44", "section": "Railway", "priority": -1
+                            }));
+                        }
+                    }
                 }
             }
         }
@@ -260,7 +284,9 @@ impl GameState {
         anyhow::ensure!(self.axis_train_window(), "No Axis railway window");
         let (id, dest) = order.strip_prefix("train-").and_then(|s| s.rsplit_once('-'))
             .ok_or_else(|| anyhow::anyhow!("Invalid troop train"))?;
-        let ids = [PieceId::from(id.to_owned())];
+        let ids: Vec<_> = id.split('+').map(|s| PieceId::from(s.to_owned())).collect();
+        anyhow::ensure!(ids.len() <= 2 * RAIL_SP as usize && ids.windows(2).all(|w| w[0] < w[1])
+            && self.parting_from(&ids).is_empty(), "Invalid train formation");
         let path = self.rail_reaches(data, &ids)?.into_iter().find(|r| r.hex.to_string() == dest)
             .ok_or_else(|| anyhow::anyhow!("Invalid rail destination"))?.path;
         Ok(self.rail(data, &ids, &path, &[])?)
