@@ -20,7 +20,9 @@ const ground=codeWords(heading.split('Rust controls use')[1].split('Air controls
 const air=codeWords(heading.split('Air controls in')[1])
 
 test('Video index | timestamps and group counts agree with the published summary',()=>{
-  const groups=new Map()
+  // Keep categories with zero observations in the comparison. Every row
+  // still needs the correct evidence link and every claimed count must match.
+  const groups=new Map(['Native scenario','Controlled','Table or calculation','Partial','Open'].map(kind=>[kind,0]))
   let previous=0
   for(const row of rows){
     const [link,kind,proof,description]=row.split(' | ')
