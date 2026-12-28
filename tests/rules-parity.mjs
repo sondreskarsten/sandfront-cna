@@ -64,15 +64,13 @@ paired('scenario_planes | both forces, including Malta',(x,c,same) => {
     const rows=x.planes.filter(p=>p.side===(side==='cw'?'commonwealth':side))
     const force=c.air[side].squadrons
     const sum=(a,k)=>a.reduce((n,p)=>n+p[k],0)
-    // 63.2 The Last Chance has a scenario-specific exclusion in air/setup.rs.
+    // §63.46 excludes the Axis raid, not the Commonwealth aircraft.
     const malta = rows.filter(p=>p.area==='Malta')
-    const excluded = side==='cw' && x.name==='The Last Chance'
-    if (excluded) {
+    if (side==='cw' && x.name==='The Last Chance') {
       assert.deepEqual([sum(malta,'count'),sum(malta,'refitted')],[118,80])
       assert.deepEqual([sum(rows,'count'),sum(rows,'refitted')],[925,887])
     }
-    const roster=excluded?rows.filter(p=>p.area!=='Malta'):rows
-    same(side,[sum(roster,'count'),sum(roster,'refitted')],[sum(force,'qty'),sum(force,'ready')])
+    same(side,[sum(rows,'count'),sum(rows,'refitted')],[sum(force,'qty'),sum(force,'ready')])
   }
 })
 paired('port_spec, starting_port_level | opening level and maximum',(x,c,same) => {
@@ -316,8 +314,7 @@ test('patrol_supplies | supply filter, refusal and price for one and two points'
 
 paired('plane_model | compare every model including the F201 proxies',(x,c,same)=>{
   for(const side of ['axis','cw']){
-    const roster=x.planes.filter(p=>p.side===(side==='cw'?'commonwealth':side)&&
-      !(x.name==='The Last Chance'&&p.area==='Malta'))
+    const roster=x.planes.filter(p=>p.side===(side==='cw'?'commonwealth':side))
     const force=c.air[side].squadrons
     const sum=(rows,model,key)=>rows.filter(p=>p.plane===model).reduce((n,p)=>n+p[key],0)
     for(const model of new Set([...roster,...force].map(p=>p.plane))) {
@@ -331,8 +328,7 @@ paired('pilots_listed | starting rating counts by nation and theatre',(x,c,same)
   for(const nation of ['Commonwealth','German','Italian'])for(const malta of [true,false]){
     const side=nation==='Commonwealth'?'cw':'axis'
     const code={Commonwealth:'cw',German:'de',Italian:'it'}[nation]
-    const roster=x.pilots.filter(p=>p.nation===nation&&p.malta===malta&&
-      !(x.name==='The Last Chance'&&malta))
+    const roster=x.pilots.filter(p=>p.nation===nation&&p.malta===malta)
     const pilots=c.air[side].squadrons.filter(p=>p.nation===code&&/^M[0-9]+$/.test(p.base)===malta)
       .flatMap(p=>p.pilots??[])
     if(x.group===2 && nation==='German' && !malta){

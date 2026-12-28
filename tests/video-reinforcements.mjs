@@ -86,7 +86,7 @@ test('1:08:47 | opening aircraft totals vary by scenario and side',()=>{
     ['grazianis-offensive', [36,394,127,28],[19,174,130,24]],
     ['rommels-arrival',     [31,325,245,30],[11,113,113,11]],
     ['operation-crusader',  [38,431,281,40],[51,702,530,51]],
-    ['the-last-chance',     [62,747,457,77],[44,807,807,59]],
+    ['the-last-chance',     [62,747,457,77],[56,925,887,70]],
     ['the-long-retreat',    [62,747,457,77],[56,925,887,70]]
   ]
   for(const [scenario,axis,cw] of openings){
