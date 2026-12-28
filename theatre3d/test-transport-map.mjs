@@ -18,6 +18,11 @@ test('The escort keeps its own arm, visible supply and convoy stay at their resp
   assert.equal(transportText(transport.get(away)),'Supply 6 · 30/30 transport')
   assert.equal(transportText(transport.get(home)),'Convoy 1 · 10 heavy parked')
   assert.equal(hexes.has(home),false,'parked trucks do not create a combat counter')
+  const foot={...supply,id:'supply:axis:7',motorised:0}
+  for(const pieces of [{foot,supply},{supply,foot}]){
+    const moved=readField({...position,pieces}).transport.get(away)
+    assert.equal(transportText(moved),'Supply 6 · 30/30 transport')
+  }
 })
 
 test('Depleted rows survive, lost rows disappear and remaining rows keep their order numbers',()=>{
@@ -46,7 +51,8 @@ test('Enemy sees the same supply arm for a dummy, never the capacity or exact co
   const {transport}=readField(position)
   for(const selector of ['data-watching','inert','online']){
     const matches=x=>x.includes(selector)
-    assert.equal(visibleTransport({closest:matches,parentElement:{querySelector:matches}},transport),null)
+    const board={closest:x=>x==='.body'?{querySelector:matches}:matches(x)}
+    assert.equal(visibleTransport(board,transport),null)
   }
   assert.equal(readField(null).transport.size,0)
 })

@@ -19,7 +19,7 @@ export function landTransport(view){
   for(const p of Object.values(view.pieces||{})){
     const hex=p.location?.hex
     if(!hex||p.side!==side||!['supply-unit','dummy-supply-unit'].includes(p.kind))continue
-    if(!p.motorised&&!byHex.has(hex))continue
+    if(!p.motorised&&!byHex.get(hex)?.parked.length)continue
     const short=p.kind==='dummy-supply-unit'
     const number=p.id.split(':').at(-1).replace(/^dummy-/,'')
     at(hex).loads.push({name:(short?'Dummy ':'Supply ')+number,held:p.motorised||0,need:short?6:30})
@@ -31,7 +31,7 @@ export function landTransport(view){
 // board, when screens are handed over or while a computer seat is acting.
 export function visibleTransport(board,byHex){
   if(!byHex?.size||board.closest('[data-watching],.app[inert]')||
-    board.parentElement?.querySelector('[data-testid=online]'))return null
+    board.closest('.body')?.querySelector('[data-testid=online]'))return null
   return byHex
 }
 

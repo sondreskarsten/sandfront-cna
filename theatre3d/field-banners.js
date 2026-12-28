@@ -249,7 +249,7 @@ function title(c,t,p,plaque){
   }}
 }
 
-// Private Land details come after ordinary banners and place names. An
+// Private Land details come after ordinary banners. An
 // empty row is a return location, not a parked truck or a zero-strength unit.
 function transportTag(c,site){
   const parked=site.parked.length>0,free=site.medium+site.heavy
@@ -411,12 +411,26 @@ export function fieldBanners(c,units,project,{figures,perspective,width,height,l
       captions.push({town,p})
     }
   }
+  // Keep an occupied town's name and transport on the same vertical.
+  // The label nearest the model is its truck status.
+  const tagTop=new Map()
+  if(transport&&!panorama&&!far)for(const [hex,site] of transport){
+    const p=project(hex)
+    if(!p||p.r<34)continue
+    const tag=transportTag(c,site)
+    const cy=p.y-Math.max(p.topRadius*.8+5,p.topRadius*.48+tag.h/2+4)
+    for(const dir of [0,1,-1])if(place(tag,p.x+dir*p.r*.44,cy)){
+      tagTop.set(hex,cy-tag.h/2-5)
+      break
+    }
+  }
   for(const {town,p} of captions){
     const {x,y,r}=p,held=garrison.has(town.hex)
     const plaque=major(town)&&r>=(held?74:36)
     const caption=title(c,town,p,plaque)
     // Keep large titles clear of the interactive SVG's selected-hex stroke.
-    const above=y-(r>=64||town.hex===endpoint?p.topRadius+6:r*(held?.78:.62))-caption.h/2
+    const ceiling=y-(r>=64||town.hex===endpoint?p.topRadius+6:r*(held?.78:.62))
+    const above=Math.min(ceiling,tagTop.get(town.hex)??ceiling)-caption.h/2
     if(place(caption,x,above))continue
     const reach=town.hex===endpoint?r+5:r>=64?r*.93:r*.67
     const sides=town.port?[1,-1]:[-1,1]
@@ -433,13 +447,6 @@ export function fieldBanners(c,units,project,{figures,perspective,width,height,l
     // side. Try the upper corners beyond that town's reserved half-radius,
     // retaining the full plaque, its leader and all placement checks.
     if(town.hex===endpoint)sides.some(dir=>beside(dir,above,reach+r*.5))
-  }
-  if(transport&&!panorama&&!far)for(const [hex,site] of transport){
-    const p=project(hex)
-    if(!p||p.r<34)continue
-    const tag=transportTag(c,site),cy=p.y-p.topRadius*.58
-    if(place(tag,p.x,cy))continue
-    for(const dir of [1,-1])if(place(tag,p.x+dir*p.r*.44,cy))break
   }
   c.restore()
 }

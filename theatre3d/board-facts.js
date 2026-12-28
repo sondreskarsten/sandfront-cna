@@ -47,7 +47,7 @@ export function boardFacts(board,svg){
     const scale=Number(svg.dataset.scale)
     const tier=scale>=6.5?4:scale>=4.5?3:scale>=3.45?2:0
     const transport=visibleTransport(board,field.transport)
-    const selected=!pointer&&transport?board.parentElement.querySelector('aside [data-testid=stack-panel] .hex')?.textContent?.trim():null
+    const selected=!pointer&&transport?board.closest('.body')?.querySelector('aside [data-testid=stack-panel] .hex')?.textContent?.trim():null
     const pinned=selected&&transport.has(selected)
     if((!tier&&!pinned&&(!pointer||(!transport&&!overlays.querySelector('[data-works-at]'))))||!board.classList.contains('sf3-active')){
       marks.style.display='none';panel.hidden=true;last='';return
