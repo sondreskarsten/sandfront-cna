@@ -596,6 +596,24 @@ function raider(p,c) {
   box(p,c,-.44,.34,0,.03,.12,.3)
   cyl(p,rubber,-.5,.36,0,.13,.08,10).rotation.z=half
 }
+// The same cargo silhouette for supplies and dummies. A stationary pile
+// never implies that a truck or a combat platoon came with the stores.
+function supplies(p,c){
+  for(const z of [-.21,.21])box(p,timber,0,.035,z,.98,.07,.08)
+  for(const x of [-.3,0,.3])crate(p,x,.07,-.14,.29)
+  for(const x of [-.3,0])crate(p,x,.07,.16,.29)
+  for(const x of [-.18,.12])crate(p,x,.36,-.1,.29)
+  cyl(p,iron,.31,.245,.17,.138,.35,12)
+  for(const y of [.1,.23,.38])cyl(p,straw,.31,y,.17,.145,.021,12)
+  box(p,c,0,.219,.315,.23,.108,.015)
+}
+// An exhausted convoy still has a return location, without a vehicle.
+function returnPost(p){
+  box(p,timber,0,.36,0,.066,.72,.066)
+  box(p,ink,0,.59,.04,.57,.35,.069)
+  box(p,straw,.01,.59,.081,.35,.043,.015)
+  for(const d of [-1,1])beam(p,straw,[-.18,.59,.09],[-.06,.59+.105*d,.09],.036)
+}
 // A supply column: the bed load and number of axles grow with the class.
 function lorry(p,c,size) {
   const len=[.78,.98,1.22][size],bed=[.34,.5,.72][size]
@@ -756,6 +774,7 @@ export function fieldwork(kind,n=0) {
   else if(kind==='workshop') workshop(g,!!n)
   else if(kind==='site') site(g)
   else if(kind==='lorry') lorry(g,0x476354,n)
+  else if(kind==='return-post') returnPost(g)
   else if(stockColor[kind]) stock(g,kind,n)
   else throw Error('Unknown fieldwork '+kind)
   return root
@@ -772,6 +791,8 @@ export function army(kind,color,showFlag=true) {
   else if(kind==='motorcycle-infantry'||kind==='motorcycle-recce') motorcycle(vehicle,color,kind==='motorcycle-recce')
   else if(kind==='scout') car(vehicle,color)
   else if(kind==='engineer') truck(vehicle,color)
+  else if(kind==='supply') supplies(vehicle,color)
+  else if(kind==='loaded-supply') lorry(vehicle,color,1)
   else if(kind==='infantry') squad(vehicle,color)
   else if(kind==='guns') gun(vehicle,color)
   else if(kind==='hq'||kind==='commander') staffCar(vehicle,color)

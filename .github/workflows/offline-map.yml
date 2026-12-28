@@ -52,8 +52,10 @@ jobs:
         run: python -X utf8 -u theatre3d/test-works-markers.py proof/handovers/markers
       - name: Stage trucks, assign and return transport, and check automatic command
         run: |
+          node --test theatre3d/test-field-state.mjs theatre3d/test-transport-map.mjs
           node --test --test-concurrency=1 tests/rules40-motorisation.mjs tests/rules40-formation.mjs
           python -X utf8 -u theatre3d/test-supply-transport.py proof/handovers/transport
+          python -X utf8 -u theatre3d/test-transport-map.py proof/handovers/transport-map
       - name: Save desktop evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

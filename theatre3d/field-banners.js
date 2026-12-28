@@ -17,6 +17,9 @@ const emblems={
   scorpion:'M-6 0H2L1 4H-4ZM-4 -1V-4H0V-1M0 -3H6V4M4 0V4',
   guns:'M-6 4L5 -4M-3 2a3 3 0 1 1 6 0a3 3 0 1 1 -6 0M3 -4L5 -2',
   engineer:'M-6 4V-3H6V4M-6 3Q0 -5 6 3M-3 -3V-5M3 -3V-5',
+  supply:'M-5 -4H5V5H-5ZM-5 -4L5 5M5 -4L-5 5',
+  lorry:'M-6 2V-4H1V2ZM1 -2H4L6 0V2H1M-3 2a1.5 1.5 0 1 0 .1 0M4 2a1.5 1.5 0 1 0 .1 0',
+  returns:'M-2 -5L-6 -1L-2 3M-6 -1H2Q5 -1 5 2T2 5H0',
   scout:'M-5 4L0 0L5 4M-5 -1L0 -5L5 -1',
   camel:'M-5 5V0Q-3 -6 0 -2L2 -1L4 -5H6M-5 1H2V5',
   'motorcycle-infantry':'M-4 -5L4 1M-4 1L4 -5M-6 4H6M-4 3V5M4 3V5',
@@ -47,6 +50,7 @@ function stateStrip(c,u,selected){
   c.font='700 9px Plex'
   const noteW=notes.map(n=>c.measureText(n).width+7)
   const bars=cell.band===null?0:29,flag=cell.nation?16:0
+  if(cell.arm==='supply'&&!bars&&!flag&&!flags.length&&!notes.length&&!tally)return null
   const w=bars+flag+flags.length*13+noteW.reduce((a,b)=>a+b+2,0)+4
   c.font='600 10px Plex'
   const tallyW=tally?c.measureText(tally).width+10:0
@@ -246,7 +250,30 @@ function title(c,t,p,plaque){
   }}
 }
 
-export function fieldBanners(c,units,project,{figures,perspective,width,height,left,top,board,far,serviceBounds=[],selectedPort}){
+// Private Land details come after ordinary banners. An
+// empty row is a return location, not a parked truck or a zero-strength unit.
+function transportTag(c,site){
+  const parked=site.parked.length>0,free=site.medium+site.heavy
+  const ready=site.loads.filter(p=>p.held>=p.need).length
+  const single=site.loads[0]
+  const text=parked?(free?free+' free':site.light?'Light':'Empty')
+    :site.loads.length===1?single.held+'/'+single.need:ready+'/'+site.loads.length+' full'
+  const icon=parked?free||site.light?'lorry':'returns':'supply'
+  const font='600 11px Plex'
+  c.font=font
+  const w=Math.ceil(c.measureText(text).width)+26
+  return {w,h:18,paint(x,y){
+    c.save();c.translate(x,y)
+    c.fillStyle=parked?'#172c39':ready===site.loads.length?'#174841':'#5d411d'
+    c.strokeStyle=brass;c.lineWidth=1.2
+    c.beginPath();c.roundRect(-w/2,-9,w,18,4);c.fill();c.stroke()
+    emblem(c,icon,10-w/2,0,15)
+    c.font=font;c.fillStyle=ivory;c.fillText(text,8,.3)
+    c.restore()
+  }}
+}
+
+export function fieldBanners(c,units,project,{figures,perspective,width,height,left,top,board,far,serviceBounds=[],selectedPort,transport}){
   c.save();c.textAlign='center';c.textBaseline='middle';c.lineJoin=c.lineCap='round'
   const panorama=!!board.closest('.sf3-expanded')
   const occupied=[...serviceBounds],garrison=new Set(units.map(u=>u.hex))
@@ -385,12 +412,26 @@ export function fieldBanners(c,units,project,{figures,perspective,width,height,l
       captions.push({town,p})
     }
   }
+  // Keep an occupied town's name and transport on the same vertical.
+  // The label nearest the model is its truck status.
+  const tagTop=new Map()
+  if(transport&&!panorama&&!far)for(const [hex,site] of transport){
+    const p=project(hex)
+    if(!p||p.r<34)continue
+    const tag=transportTag(c,site)
+    const cy=p.y-Math.max(p.topRadius*.8+5,p.topRadius*.48+tag.h/2+4)
+    for(const dir of [0,1,-1])if(place(tag,p.x+dir*p.r*.44,cy)){
+      tagTop.set(hex,cy-tag.h/2-5)
+      break
+    }
+  }
   for(const {town,p} of captions){
     const {x,y,r}=p,held=garrison.has(town.hex)
     const plaque=major(town)&&r>=(held?74:36)
     const caption=title(c,town,p,plaque)
     // Keep large titles clear of the interactive SVG's selected-hex stroke.
-    const above=y-(r>=64||town.hex===endpoint?p.topRadius+6:r*(held?.78:.62))-caption.h/2
+    const ceiling=y-(r>=64||town.hex===endpoint?p.topRadius+6:r*(held?.78:.62))
+    const above=Math.min(ceiling,tagTop.get(town.hex)??ceiling)-caption.h/2
     if(place(caption,x,above))continue
     const reach=town.hex===endpoint?r+5:r>=64?r*.93:r*.67
     const sides=town.port?[1,-1]:[-1,1]

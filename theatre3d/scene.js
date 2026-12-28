@@ -2,6 +2,7 @@ import {landscape} from './landscape.js'
 import * as T from 'three'
 import {army, town, deposit, scatter, fieldwork} from './miniatures.js'
 import * as FS from './field-state.js'
+import {visibleTransport} from './transport.js'
 import {fieldOverlay} from './field-overlay.js'
 import {interior} from './interiors.js'
 import {siteProp} from './site-props.js'
@@ -201,11 +202,13 @@ export function openScene(board,svg,canvas,labels){
     // The view names every piece in the hex. Let it choose the model
     // and carry the stack's state, where the counter showed one face.
     const state=FS.field.hexes
+    const transport=service.active?null:visibleTransport(board,FS.field.transport)
     for(const u of all){
       const cell=state.get(u.hex)
       if(!cell?.arm||(cell.side==='axis')!==(u.side==='Axis'))continue
       u.cell=cell
       u.kind=cell.arm==='engineer'?'sapper':cell.arm
+      if(u.kind==='supply')u.name='Supply'
     }
     dock.show(service.stack||all.find(u=>u.selected))
     const assets=service.mapRows(),hulls=[]
@@ -298,11 +301,28 @@ export function openScene(board,svg,canvas,labels){
           }
         }
       }
+      const site=transport?.get(t.hex)
+      const loaded=site?.loads.some(q=>q.held>=q.need)
+      if(figures&&r>=26&&site){
+        // The bearing truck goes with its escort. The parked row stays
+        // behind, even on an otherwise unoccupied hex.
+        if(site.parked.length){
+          const cls=site.heavy?2:site.medium?1:site.light?0:-1
+          const lot=cls<0?model('return-post',()=>fieldwork('return-post'))
+            :model('lorry'+cls,()=>fieldwork('lorry',cls))
+          put(lot,x+.49,z-.39,cls<0?.57:.46,.2,.006)
+          stocks++
+        }
+        if(loaded&&u?.kind!=='supply'){
+          put(model('lorry1',()=>fieldwork('lorry',1)),x-.47,z+.32,.47,2.8,.006)
+          stocks++
+        }
+      }
       if(!u||!figures&&u.kind!=='ship')continue
       // Keep the stack's shortages on its seal. Never combine supplies
       // from different people into an invented load beside the model.
       const member=u.active||(u.members?.length===1&&u.count===1?u.members[0]:null)
-      const kind=member?.model||u.kind
+      const kind=member?.model||(u.kind==='supply'&&loaded?'loaded-supply':u.kind)
       const outfit=member&&r>=82?loadout(levels(member).map(gearBand),kind):[]
       u.outfitted=!!outfit.length
       const size=(kind==='ship'?.88:place?.69:.8)*(perspective?.91:1)
@@ -365,7 +385,8 @@ export function openScene(board,svg,canvas,labels){
     canvas.dataset.journeys=ink2?ink2.under.links+','+ink2.under.plates+','+ink2.under.pipes:''
     service.draw(project,width,height)
     const selectedPort=service.active?.kind!=='air'?service.active?.hex:null
-    fieldBanners(ink,service.active?[]:all,project,{serviceBounds,selectedPort,figures,perspective,width,height,left,top,board,far:svg.classList.contains('far')})
+    fieldBanners(ink,service.active?[]:all,project,{serviceBounds,selectedPort,figures,perspective,width,height,left,top,board,far:svg.classList.contains('far'),
+      transport:!FS.field.decision&&!board.hasAttribute('data-field-order')?transport:null})
     canvas.dataset.models=String([...field.values()].filter(u=>visible(cells.get(u.hex))).length)
     canvas.dataset.support=String(supportCount)
     canvas.dataset.hexes=String(cells.size)
