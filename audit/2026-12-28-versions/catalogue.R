@@ -1,6 +1,9 @@
 # Reproduce the reference keys using the user's R checkout, including its NA
 # convention and final line feed. No switch text or manual is copied.
 source("audit/2026-12-26-functions/load.R")
+# R/rulebook.R sorts complete flag=value strings, including the equal
+# sign. Use the same byte ordering on every host for the pinned keys.
+stopifnot(identical(Sys.setlocale("LC_COLLATE","C"),"C"))
 path <- Sys.getenv("SANDFRONT_RULES")
 pin <- "d7b9bb404b18a072f49b5802066b9c3b06ebba65"
 git <- function(...) system2("git", c("-C", shQuote(path), ...), stdout=TRUE)

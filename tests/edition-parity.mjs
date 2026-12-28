@@ -5,15 +5,15 @@ import {fileURLToPath} from 'node:url'
 import {Game,LandOrders} from '../land-runtime.mjs'
 import {issue,roundTrip} from './video-tools.mjs'
 
-// R 3a7317f. Compare the unmodified game and the same six observed
+// R d7b9bb4. Compare the unmodified game and the same six observed
 // overrides as the native profile. These are separate inputs to rules_hash.
 const spi={
-  version:'spi-1979',points:116,played:90,changes:[],F130:'A',F206:'B',
-  hash:'1d6948c3cda758a82ed768febd4cc245',projected:'2b07ad8d746573ffcabffa9edb979fcf',
+  version:'spi-1979',points:117,played:98,changes:[],F130:'A',F206:'B',
+  hash:'99431f51dc252c9b768df55c5d50b086',projected:'e3db1fdad9de0f68323d506213568030',
   weapons:[8,48],fire:[1,0,5],actual:[0,0,1,1,1,1,1,1,2,9],basic:[0,1,1,1]
 }
 const vassal={...spi,version:'vassal-2.1.0',changes:['F130'],F130:'B',
-  hash:'71112c98fa3532b4f1685e28eec65f2e',projected:'9eb014c72e799fe51820bec291c719c8',
+  hash:'904ead70cb611e6edc8ec6dad490e5a6',projected:'9b6731a179a983e5ec7315fd13fc1cf6',
   fire:[80,23,480],actual:[0,0,50,60,90,100,120,140,150,850],basic:[70,1,1,1]}
 const video={...spi,version:'valefisk-video'}
 
@@ -21,11 +21,18 @@ test('R | named editions, active hashes, §11.32 conversion and §15.26 differen
   {skip:!process.env.SANDFRONT_RULES},()=>{
     const script=fileURLToPath(new URL('../audit/2026-12-28-versions/editions.R',import.meta.url))
     const out=execFileSync(process.env.RSCRIPT||'Rscript',['--vanilla',script],{encoding:'utf8'})
-    assert.deepEqual(JSON.parse(out),[spi,vassal,video])
+    const pin=execFileSync('git',['-C',process.env.SANDFRONT_RULES,'rev-parse','HEAD'],{encoding:'utf8'}).trim()
+    if(pin==='3a7317f801a2e5466500f9679fcfa5083a1d14fc'){
+      const archived={points:116,played:90,hash:'1d6948c3cda758a82ed768febd4cc245',
+        projected:'2b07ad8d746573ffcabffa9edb979fcf'}
+      assert.deepEqual(JSON.parse(out),[{...spi,...archived},{...vassal,...archived,
+        hash:'71112c98fa3532b4f1685e28eec65f2e',projected:'9eb014c72e799fe51820bec291c719c8'},
+        {...video,...archived}])
+    }else assert.deepEqual(JSON.parse(out),[spi,vassal,video])
   })
 
 test('Reference | relabelling a combined save does not select a different edition',()=>{
-  const g=Game.combinedGame('campaign-game',5n)
+  const g=Game.combinedWithReadings('campaign-game',5n,true,{})
   try{
     const s=JSON.parse(g.save()),original=s.rule_reference
     assert.equal(original.version,spi.version)
