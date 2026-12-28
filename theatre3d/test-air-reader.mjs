@@ -89,7 +89,11 @@ function replay(game,opening,archived){
       assert.deepEqual(airReader(current.view,report),[])
       assert.ok(current.rows.every(r=>r.side==='cw'&&r.id.startsWith('C')))
       assert.equal(current.rows.find(r=>r.id==='C8').variant,'twin')
-      assert.ok(current.rows.some(r=>r.hex==='M0604'))
+      // The old save distributes the four flights across three fields.
+      // In the corrected opening all four fly from Luqa.
+      const malta=current.rows.filter(r=>r.hex?.startsWith('M')).map(r=>[r.id,r.location]).sort()
+      const bases=archived?['Takali · M0802','Takali · M0802','Luqa · M0704','Safi · M0604']:Array(4).fill('Luqa · M0704')
+      assert.deepEqual(malta,bases.map((location,i)=>['C'+(16+i),location]))
     }
   }
 }
