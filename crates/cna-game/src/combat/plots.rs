@@ -416,6 +416,7 @@ impl GameState {
         Self::no_duplicates(assignments.iter().map(|a| &a.piece), "14.1x")?;
         let phasing = self.phasing() == Some(player);
         let probed = self.probed(assignments);
+        let mut assaults = BTreeMap::new();
         for a in assignments {
             let p = self.may_commit(data, player, &a.piece)?;
             let from = p.hex().expect("checked").clone();
@@ -483,7 +484,9 @@ impl GameState {
             }
             for al in &a.close_assault {
                 if let Some(h) = &al.target {
-                    self.assault_target(data, p, &from, h)?;
+                    self.check_target_hex(data, p, &from, h)?;
+                    self.check_assault_hexside(data, p, &from, h)?;
+                    *assaults.entry(h).or_insert(false) |= self.has_assault_points(data, p);
                 }
             }
             if phasing && !a.close_assault.is_empty() {
@@ -540,6 +543,14 @@ impl GameState {
                     }
                 }
             }
+        }
+        // 15.29 tests the assembled attack separately at each target. A
+        // zero-rated participant cannot supply the attack on its own.
+        if let Some((hex, _)) = assaults.iter().find(|(_, rated)| !**rated) {
+            return Err(Illegal::new(
+                "15.29",
+                format!("no offensive points committed against {hex}"),
+            ));
         }
         Ok(())
     }
