@@ -726,8 +726,9 @@
           }
         }
         for(const {r,rating,order} of choices){
+          const trucks=r.fuel_source?.trucks.map(t=>t.fuel+' from '+name(t.owner)+' '+t.id).join(', ');
           const desc=name(p.id)+' '+h+' → '+r.hex+' '+r.cp+' CP'+(r.dp?' +'+r.dp+' DP':'')+
-            (r.fuel?' '+r.fuel+' fuel':'')+(r.ends_in_zoc?' ZOC':'')+(r.may_be_interrupted?' interruptible':'');
+            (r.fuel?' '+r.fuel+' fuel':'')+(trucks?' ('+trucks+')':'')+(r.ends_in_zoc?' ZOC':'')+(r.may_be_interrupted?' interruptible':'');
           const advance=!hold && (purpose==='move' || rail) && rating>0 && (rearm || contact(h)>1 || leaving[p.id]);
           if(reliefPlans && advance && rearm && !r.may_be_interrupted && relief.includes(r.hex)) reliefPlans.add(order);
           add(purpose+'-'+asked+'-'+r.hex,desc,order,alone ? 5 : advance ? 4+rating/100 : -2);
