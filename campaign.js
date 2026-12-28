@@ -434,6 +434,16 @@ function bind(Native,map){
     }
     for(const [points,left] of v.prisoners_off_map?.[side]||[])
       list.push({kind:'prisoners',id:'prisoners',from:null,to:null,origin:null,port:null,left,count:points})
+    // Keep the replacement ID for grouping. Only send its public catalogue name.
+    const products=new Map()
+    for(const j of list)if(j.kind==='arrival'){
+      if(!products.has(j.id)){
+        const row=mod('production').product(j.id)
+        const nation=row?.nation==='it'?'Italian ':row?.nation==='de'?'German ':''
+        products.set(j.id,row?.name?nation+row.name:null)
+      }
+      if(products.get(j.id))j.product=products.get(j.id)
+    }
     return structuredClone({side,list,pipe:Object.keys(s.logistics[side].pipe||{}).filter(h=>s.logistics[side].pipe[h])})
   }
   // The convoy lanes as the acting side may know them (56.1, 41.6, 42.5).

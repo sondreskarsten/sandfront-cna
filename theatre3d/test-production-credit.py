@@ -66,6 +66,9 @@ def exercise(browser, scenario, width, height):
         expect(credit).to_contain_text('2396 unused production points')
         expect(rail).to_contain_text('5 scheduled')
         expect(test('log-entries')).to_contain_text('5 fewer unused replacement VP')
+        way = test('sf3-way')
+        expect(way).to_contain_text('5 × Italian CV L.3 or CV 33/35 arriving at Tripoli')
+        expect(way).not_to_contain_text('it16')
         assert saved() != before
         check('paid')
         test('staff-pick').click()
