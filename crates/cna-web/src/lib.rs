@@ -122,6 +122,10 @@ impl Game {
     pub fn combined_with_readings(slug: &str, seed: u64, naval: bool, readings: &str) -> Result<Game, JsError> {
         api::Game::combined_with_readings(slug, seed, naval, readings).map(Game).map_err(js)
     }
+    #[wasm_bindgen(js_name = combinedWithOpening)]
+    pub fn combined_with_opening(slug: &str, seed: u64, naval: bool, readings: &str) -> Result<Game, JsError> {
+        api::Game::combined_with_opening(slug, seed, naval, readings).map(Game).map_err(js)
+    }
     #[wasm_bindgen(js_name = combinedWithRail)]
     pub fn combined_with_rail(slug: &str, seed: u64, naval: bool) -> Result<Game, JsError> {
         api::Game::combined_with_rail(slug, seed, naval).map(Game).map_err(js)

@@ -1150,9 +1150,17 @@ impl<'a> Run<'a> {
         Ok(())
     }
 
+    // §60.37 uses a single-side window. In an ordinary convoy window the
+    // Commonwealth always follows the Axis, even with no search available.
+    fn september_booking(&self) -> bool {
+        self.w.phase == "convoys" && self.side == Side::Axis && self.w.last_side
+            && self.w.group == 1 && self.w.turn == 1. && self.w.stage == 1.
+    }
+
     fn stamped(&self, s: &mut Sea, lead: &str) -> bool {
         let now = self.sea_clock();
-        s.stamps.insert(format!("{lead}{}-{}", self.w.phase, self.side), now) == Some(now)
+        let phase = if self.september_booking() { "booking" } else { self.w.phase.as_str() };
+        s.stamps.insert(format!("{lead}{phase}-{}", self.side), now) == Some(now)
     }
 
     pub fn begin_sea(&mut self, s: &mut Sea) -> Res<()> {
@@ -1177,6 +1185,12 @@ impl<'a> Run<'a> {
             return Ok(());
         }
         let (turn, group) = (self.w.turn, self.w.group);
+        if self.september_booking() {
+            // Roll each manifest once. Do not sail or search until the
+            // normal convoy stage, after both sides' air decisions.
+            self.plan_turn(s, 1.)?;
+            return self.plan_turn(s, 2.);
+        }
         if self.w.phase == "convoys" {
             s.reports.clear();
             s.patrols.clear();
@@ -1223,6 +1237,13 @@ impl<'a> Run<'a> {
             return Ok(());
         }
         s.menu = None;
+        if self.september_booking() {
+            // §56.21: the ordinary GT1 schedule can use remaining GT2
+            // capacity, but no new GT1 orders may be added then.
+            let first = s.scheduled.get_mut(&1).ok_or("Missing September manifest.")?;
+            first.sealed = true;
+            return Ok(());
+        }
         if self.w.phase == "convoys" {
             if self.side == Side::Axis {
                 for plan in s.scheduled.values_mut() {
@@ -1269,7 +1290,16 @@ impl<'a> Run<'a> {
     }
 
     fn convoy_planning(&self, s: &Sea, out: &mut Orders) {
-        self.calendar(s, out);
+        // A second opportunity to add to GT2 is not permission to erase
+        // September bookings. Skip an empty decision if that lift is full.
+        let top_up = self.w.turn == 1. && s.stamps.contains_key("end-booking-axis");
+        if top_up {
+            if s.scheduled.get(&2).is_none_or(|p| p.left() <= 0.) && s.menu.is_none() {
+                return;
+            }
+        } else {
+            self.calendar(s, out);
+        }
         let m = s.menu.as_ref();
         if m.is_some_and(|m| m.calendar.yes()) {
             return;
@@ -1359,7 +1389,7 @@ impl<'a> Run<'a> {
                         Ok(())
                     }));
             }
-            if plan.orders.iter().any(|o| freight(&o.cargo) != 0.) {
+            if !top_up && plan.orders.iter().any(|o| freight(&o.cargo) != 0.) {
                 out.add(Order::new(format!("clear-{label}"), format!("Clear turn {label} supplies"), "Keep previously reserved trucks.", move |_, s| {
                     let plan = s.scheduled.get_mut(&key).ok_or("No shipping plan.")?;
                     for o in &mut plan.orders {
@@ -2084,9 +2114,21 @@ pub fn validate_sea(s: &Sea) -> Res<()> {
             }
         }), "Invalid fighter assignment.")?;
     }
+    if s.stamps.contains_key("booking-axis") && !s.stamps.contains_key("convoys-axis") {
+        // Both manifests must survive an air order or reload, even if the
+        // player deliberately booked nothing. Never roll missing lift again.
+        let closed = s.stamps.contains_key("end-booking-axis");
+        check(s.sailing.is_empty() && s.scheduled.len() == 2
+            && s.scheduled.get(&1).is_some_and(|p| p.sealed == closed)
+            && s.scheduled.get(&2).is_some_and(|p| !p.sealed)
+            && s.scheduled.values().all(|p| p.left() >= 0. && p.orders.iter().all(|o| matches!(o.lane, 2 | 3 | 6))),
+            "Invalid September bookings.")?;
+    }
     check(s.stamps.iter().all(|(k, &v)| {
         let (phase, side) = k.strip_prefix("end-").unwrap_or(k).split_once('-').unwrap_or(("", ""));
-        matches!(phase, "convoys" | "lanes" | "arrivals" | "harbour" | "coastal") && matches!(side, "axis" | "cw") && quantity(v) && v <= 336.
+        (matches!(phase, "convoys" | "lanes" | "arrivals" | "harbour" | "coastal")
+            || (phase == "booking" && side == "axis" && v == 4.))
+            && matches!(side, "axis" | "cw") && quantity(v) && v <= 336.
     }), "Invalid shipping phase.")?;
     if let Some(m) = &s.menu {
         if let Some(h) = m.port.get() {
