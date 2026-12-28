@@ -1211,7 +1211,7 @@
           {/if}
           {#if view.parent_shifts?.length && previewOrder && (!automatic || paused)}
             <FormationChanges {view} preview={previewOrder} {send} {busy}
-              locate={h => {select(h); map?.goTo(h)}} />
+              locate={(h, id) => {select(h); picked=id; ticked=[id]; map?.goTo(h)}} />
           {/if}
           {#if visibleLanes && boardWidth<820}
             <LaneStrip lanes={visibleLanes} inspected={laneShown?.lane} docked/>

@@ -7,7 +7,7 @@
     view: View;
     preview: (side: Side, order: Order) => Promise<PreviewResult>;
     send: (order: Order) => Promise<boolean>;
-    locate: (h: HexId) => void;
+    locate: (h: HexId, piece: string) => void;
     busy: boolean;
   } = $props();
 
@@ -43,19 +43,23 @@
           <p>Bring both units to the same location before attaching.</p>
         {:else if plan.action === "Detach"}
           <p>Detach from the current HQ before joining the new one.</p>
-        {:else if plan.action === "Attach"}
-          <p>Attach first. Confirm the transfer separately.</p>
+        {:else if plan.action === "Transfer"}
+          <p>Attached. Confirm to change the permanent assignment.</p>
         {/if}
         <div>
-          {#if here}<button onclick={() => locate(here)}>{here} ↗</button>{/if}
-          {#if there && there !== here}<button onclick={() => locate(there)}>HQ · {there} ↗</button>{/if}
+          {#if here}<button onclick={() => locate(here, plan.piece)}>{here} ↗</button>{/if}
+          {#if there && there !== here}<button onclick={() => locate(there, plan.target!.id)}>HQ · {there} ↗</button>{/if}
           {#if plan.next}
             {@const next = plan.next}
             {#await plan.check then reason}
               {#if reason}
-                <span>{reason}</span>
+                {#if reason.includes("Maximum Attachment Chart") && changes.some(c => c.to === plan.to && c.action === "Transfer")}
+                  <span>HQ at capacity. Confirm the other transfer to free a slot.</span>
+                {:else}
+                  <span>{reason}</span>
+                {/if}
               {:else}
-                <button data-step={plan.action} class="sf-ochre" disabled={busy} onclick={() => send(next)}>{plan.action} →</button>
+                <button data-step={plan.action} class="sf-ochre" disabled={busy} onclick={() => send(next)}>{plan.action}{plan.action === "Attach" ? " · 2 CP each" : plan.action === "Detach" ? " · 1 CP each" : ""} →</button>
               {/if}
             {:catch}
               <span>Order preview unavailable. Select the stack to inspect it.</span>
