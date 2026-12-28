@@ -52,10 +52,13 @@
     {@const guns = options.ok["gun-positions"].guns}
     {@const near = guns.filter((g) => g.next_to_enemy)}
     {@const far = guns.filter((g) => !g.next_to_enemy)}
-    <p>Tick the gun units to stand <strong>forward</strong> this segment; the rest stay back (12.1x). The other side will not see this until it has answered too.</p>
+    <p>Tick guns to put them <strong>forward</strong> this segment. Positions stay hidden until both sides answer.</p>
     {#if guns.length === 0}
       <p class="hint">None of your gun units can take a position.</p>
     {:else}
+      <p class="hint" data-testid="gun-exposure">{view.ruleset?.F118 === 2
+        ? "Forward guns share assault losses with other troops."
+        : "Forward guns can take extra losses in an assault."} Rear guns are exposed in an overrun.</p>
       {#if near.length === 0}
         <p class="hint">None of your guns is next to the enemy.</p>
       {/if}

@@ -449,7 +449,8 @@
       const opt=parse(game.sealedOptions(side)).ok[step];
       if(step==='gun-positions'){
         const forward=opt.guns.filter(g=>g.next_to_enemy).map(g=>g.piece);
-        if(forward.length) add('forward','Forward guns adjacent to enemy ('+forward.length+')',{[step]:{forward}},3);
+        const exposure=v.ruleset?.F118===2?'share assault losses':'risk extra assault losses';
+        if(forward.length) add('forward','Forward guns adjacent to enemy ('+forward.length+') · '+exposure,{[step]:{forward}},3);
         add('back','Keep all guns back',{[step]:{forward:[]}});
       } else if(step==='barrage'){
         const fires=[], targeted=new Set();
@@ -1195,6 +1196,10 @@
       pending:v.pending?.sealed?.step||Object.keys(v.pending||{})[0]||null};
     if(v.over) return {...result,over:{axis:v.over.axis,cw:v.over.cw,points:v.over.points},legal};
     if(v.combined)result.rules='combined'
+    if(v.ruleset?.F118 && !v.support && (phase==='movement-combat'||v.pending?.sealed))
+      result.gunLosses=v.ruleset.F118===2?'included in assault losses':'additional to assault losses'
+    if(v.ruleset?.F122 && ['stores','logistics','convoy'].includes(v.support?.phase))
+      result.hungerRounding=v.ruleset.F122===2?'per side and hex, largest remainders first':'per unit'
     if(v.field){
       const units=Object.values(v.field.units)
       result.readiness={dry:units.filter(x=>x.dry>0).length,short:units.filter(x=>x.short>0).length,

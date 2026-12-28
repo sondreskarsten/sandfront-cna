@@ -360,6 +360,16 @@ function bind(Native,map){
       for(const [hex,d] of Object.entries(log.dumps)){
         marker(hex,'dump',(d.ammo||0)+(d.water||0)+(d.fuel||0)+(d.stores||0))
         for(const k of ['ammo','water','fuel','stores'])marker(hex,k,d[k])
+        // Amber stock is part of the displayed total. The convoy reserve
+        // excludes fresh arrivals until the next logistics phase.
+        const site=markers.get(hex)
+        if(site&&result.support?.phase==='convoy'){
+          if(log.loose?.[hex])site.loose=true
+          for(const k of ['ammo','water','fuel','stores']){
+            const n=Math.min(d[k]||0,log.received?.[hex]?.[k]||0)
+            if(n>0)(site.received??={})[k]=n
+          }
+        }
       }
       for(const t of log.trucks||[])marker(t.hex,'truck',t.count)
       const ctx=this.ctx({side})

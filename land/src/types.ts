@@ -644,12 +644,18 @@ export type SealedOptions =
 export type SealedOptionsResult = { ok: SealedOptions } | { illegal: Illegal };
 
 /** `Game.view()`: the state minus `log` and `rng`, plus `to_act` and each piece's labels. */
-export interface TheatreOrder {id:string;title:string;detail?:string;hex?:string;priority?:number;section?:string}
+export interface TheatreOrder {
+  id:string;title:string;detail?:string;hex?:string;priority?:number;section?:string
+  haul?:{from:string;to:string;park:string;class:string;kind:string;count:number;amount:number;stages:number;fuel:number;extra:number;keep:boolean;dump:boolean}
+}
 export interface TheatrePhase {
   key:string;phase:string;title:string;hint:string;rule:string;lines:string[];
   turn:number;stage:number;commands:TheatreOrder[];target?:string|null;routes?:{from:string;to:string;mission:string}[]
 }
-export interface FieldMarker {hex:string;air?:number;truck?:number;dump?:number;ammo?:number;fuel?:number;water?:number;stores?:number}
+export interface FieldMarker {
+  hex:string;air?:number;truck?:number;dump?:number;ammo?:number;fuel?:number;water?:number;stores?:number
+  received?:Record<string,number>;loose?:boolean
+}
 export type SituationRow={hex:string;place?:string;id?:string;title:string;detail:string;label:string;alert:boolean}
 export type Situation={
   side:Side;turn:number;stage:number;trucks:number;aircraft:number;ready:number

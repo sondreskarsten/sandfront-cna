@@ -33,7 +33,7 @@
     const source = entry.standing === "print-inferred" ? "SPI interpretation"
       : entry.standing === "own-fill" ? "Sandfront choice"
       : entry.standing === "alternative" ? "Alternative" : "Open question";
-    const baseline = entry.base === null ? "Sandfront choice" : entry.base === entry.choice
+    const baseline = entry.standing === "own-fill" ? "Campaign default" : entry.base === null ? "Sandfront choice" : entry.base === entry.choice
       ? "Matches reference" : (comparison[entry.flag] ?? "Reference "+entry.base);
     return {...entry,title,effect,section,source,baseline};
   }));

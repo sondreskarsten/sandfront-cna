@@ -2,6 +2,8 @@ import {Game,LandOrders} from '../land-runtime.mjs'
 import {issue,roundTrip} from './video-tools.mjs'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {writeFileSync} from 'node:fs'
+import {join} from 'node:path'
 
 const hq='unit:cw:11-in-hq',bn='unit:cw:1-6-rajrf',at='unit:it:1st-libyan-anti-tank-coy',foe='unit:it:viii-libyan-bn'
 const target='C3823'
@@ -29,11 +31,19 @@ function fight(s,front){
   const g=Game.load(JSON.stringify(s))
   try{
     issue(g,'cw',{'gun-positions':{forward:[]}})
+    const included=s.ruleset.F118===2
+    const before=g.save(),brief=LandOrders.brief(g)
+    assert.equal(brief.gunLosses,included?'included in assault losses':'additional to assault losses')
+    assert.match(brief.legal.forward,included?/share assault losses/:/risk extra assault losses/)
+    assert.equal(before,g.save())
+    if(front&&process.env.SANDFRONT_GUN_SAVES)
+      writeFileSync(join(process.env.SANDFRONT_GUN_SAVES,included?'shared.json':'additional.json'),before)
     issue(g,'axis',{'gun-positions':{forward:front?[at]:[]}})
     issue(g,'axis','pass')
     const assign=assignments=>({'assign-forces':{assignments}})
     issue(g,'cw',assign([{piece:bn,close_assault:[{points:6,target}]}]))
     issue(g,'axis',assign([{piece:foe,close_assault:[{points:5}]}]))
+    assert.equal(LandOrders.brief(g).gunLosses,brief.gunLosses)
     const events=issue(g,'cw',{assault:{target}})
     const result=events.find(e=>e.assault)?.assault?.defender
     const after=JSON.parse(g.save())

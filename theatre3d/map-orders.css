@@ -104,6 +104,12 @@
 #app .sf3-orders .supply-orders [data-hint]{white-space:pre-line;font-variant-numeric:tabular-nums}
 #app .sf3-orders .supply-orders [data-testid=sf3-supply-site]{margin-top:6px;background:#164353;color:#fff5de}
 #app .sf3-orders .supply-orders [data-ends]:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#app .sf3-orders .supply-orders [data-ends].road:not([hidden]){grid-template-columns:1fr 1fr 1.4fr;text-align:center;align-items:center;margin:9px 0}
+#app .sf3-orders .road>span:first-child{font-weight:600;color:#b9ffeb}
+#app .sf3-orders .road small{display:block;font-size:11px;letter-spacing:.4px;color:#99c5c4}
+#app .sf3-orders .road .travel{font-size:13px;color:#f8d492;align-self:center}
+#app .sf3-orders .road .travel>span{display:flex;justify-content:space-around;background:linear-gradient(#ebbc71,#ebbc71) center / 100% 1px no-repeat;align-items:center;height:13px}
+#app .sf3-orders .road .travel i{width:5px;height:5px;background:#ebbc71;transform:rotate(45deg)}
 #app .sf3-orders .supply-orders [data-endpoint]{color:#fff1d4;padding:4px 6px}
 #app .sf3-orders .supply-orders [data-endpoint]:first-child{border-color:#8cebdc;color:#b9ffeb}
 #app .sf3-orders .supply-orders [data-endpoint] span{display:block;font-size:12px;font-weight:400}
@@ -115,7 +121,7 @@
 .sf3-orders-marks.focused > polygon.related{stroke-width:2.2}
 #app .sf3-orders .supply-orders b{font-size:14px;margin-top:6px}
 #app .sf3-orders .supply-orders [data-hint]{margin:6px 0}
-#app .sf3-orders [data-relief]:not([hidden]){display:flex;gap:4px;margin:6px 0}
+#app .sf3-orders [data-relief]:not([hidden]){display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
 #app .sf3-orders [data-relief] button{flex:1 1 auto;padding:4px;font-size:13px;min-width:44px;overflow-wrap:normal}
 #app .sf3-orders [data-relief] button[aria-pressed=true]{color:#fff0bf;border-color:#ffd27c;background:#624922}
 #app .sf3-orders [data-relief] button[data-kind=water]::before,

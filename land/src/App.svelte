@@ -1307,7 +1307,7 @@
           {#if view.support}
             <div inert={deploying||busy||(automatic&&!paused)}>
               {#key view.support.phase+view.to_act}
-                <SupportPanel phase={view.support} hex={panelHex} preview={!!pinned} field={view.field}
+                <SupportPanel phase={view.support} hex={panelHex} preview={!!pinned} field={view.field} hungerByHex={view.ruleset?.F122===2}
                   warning={item=>view ? window.LandOrders.rebuildWarning(view,item) : ''}
                   execute={issueCampaign} locate={h=>{hex=h;if(h)map?.goTo(h)}}/>
               {/key}

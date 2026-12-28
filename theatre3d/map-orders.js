@@ -1,5 +1,5 @@
 import {railOrder,railDetail,railEnds,railLabels} from './rail-orders.js'
-import {delivery,supplySites,describeSite,fillSites,optionLabel,showEnds,reliefOrders} from './supply-orders.js'
+import {delivery,roadDelivery,roadArrival,supplySites,describeSite,fillSites,optionLabel,showEnds,reliefOrders} from './supply-orders.js'
 import {centre,polygonPoints} from '../land/src/geom.ts'
 import {facts} from './hex-facts.js'
 import {fuelCost,caution,compareRoutes,routeWarnings} from './route-comparison.js'
@@ -28,6 +28,8 @@ function choices({support,move,supply,side}){
     const rail=(support.phase==='axis-rail'||support.phase==='convoy'&&side==='Axis')?railOrder(c,facts):null
     if(rail&&support.phase==='convoy')rail.truckStage=true
     if(rail)return {...c,rail,sites:rail.from?[rail.from,rail.to]:[rail.to]}
+    const road=supply&&support.phase==='convoy'?roadDelivery(c,facts):null
+    if(road)return {...c,road,sites:[road.to]}
     const trip=supply&&support.phase==='convoy'?delivery(c,facts):null
     return {...c,trip,sites:trip?[trip.from,trip.to]:references(c)}
   })
@@ -70,7 +72,7 @@ export function mapOrders(board,svg,refresh){
       <header><div><small></small><strong></strong></div><button type="button" data-testid="sf3-cancel">Cancel</button></header>
       <select data-testid="sf3-supply-site" aria-label="Supply site" hidden></select>
       <p data-hint></p>
-      <div role="group" aria-label="Filter deliveries by reported shortage" data-relief hidden></div>
+      <div role="group" aria-label="Filter deliveries" data-relief hidden></div>
       <select data-testid="sf3-choice"></select>
       <div role="status" aria-live="polite" aria-atomic="true">
         <b></b><p data-detail></p><p data-warning></p>
@@ -93,12 +95,16 @@ export function mapOrders(board,svg,refresh){
   const siteSelect=q('[data-testid=sf3-supply-site]'),ends=q('[data-ends]')
   const relief=q('[data-relief]')
   let filter='',matching=[],canFilter=false
-  for(const [kind,label] of [['','All'],['water','Water for dry units'],['stores','Stores for short units']]){
+  for(const [kind,label] of [['','All'],['water','Water for dry units'],['stores','Stores for short units'],['road','Off-map loads to Nofilia']]){
     const button=document.createElement('button')
     button.type='button'
     button.dataset.kind=kind
     button.setAttribute('aria-label',label)
-    button.onclick=()=>{if(!sending)list(focusSite,kind)}
+    button.onclick=()=>{
+      if(sending)return
+      list(focusSite,kind)
+      if(kind==='road'&&matching[0]?.road)frame(matching[0].road.to)
+    }
     relief.append(button)
   }
   let railway=false,sites=null,focusSite=null
@@ -232,7 +238,7 @@ export function mapOrders(board,svg,refresh){
   }
   function mark(row){
     const previous=selection.querySelector('.destination')?.dataset.site
-    const destination=row?.route?.hex??row?.trip?.to??row?.rail?.to
+    const destination=row?.route?.hex??row?.trip?.to??row?.rail?.to??row?.road?.to
     selection.replaceChildren()
     for(const h of row?.sites||(focusSite?[focusSite]:[]))outline(h,selection)
     if(row?.trip||row?.rail?.from)selection.firstElementChild.classList.add('source')
@@ -244,6 +250,7 @@ export function mapOrders(board,svg,refresh){
       const selected=sites.get(focusSite)
       if(!row&&(selected||filter)){
         for(const r of matching){
+          if(r.road)nearby.add(r.road.to)
           if(!r.trip)continue
           if(r.trip.from===focusSite)nearby.add(r.trip.to)
           else if(r.trip.to===focusSite)nearby.add(r.trip.from)
@@ -251,7 +258,7 @@ export function mapOrders(board,svg,refresh){
         }
         for(const h of nearby)baseShapes.get(h)?.classList.add('related')
       }
-      marks.classList.toggle('focused',!!row?.trip||nearby.size>0)
+      marks.classList.toggle('focused',!!row?.trip||!!row?.road||nearby.size>0)
     }
     price.remove()
     // A single referenced base can be inspected without committing the
@@ -305,13 +312,14 @@ export function mapOrders(board,svg,refresh){
       }
     }
     if(sites){
-      q('strong').textContent=row?.trip?'Send '+row.trip.cargo+' · '+row.trip.park:
+      q('strong').textContent=row?.road?'Send '+row.road.amount+' '+row.road.kind+' · '+row.road.park:
+        row?.trip?'Send '+row.trip.cargo+' · '+row.trip.park:
         row?'Preview order':focusSite?place(focusSite):'Select a supply site'
-      showEnds(ends,row?.trip,sites,h=>{if(!sending)frame(h)})
+      showEnds(ends,row?.trip,sites,h=>{if(!sending)frame(h)},row?.road)
       siteSelect.hidden=!!row
       relief.hidden=!!row||!canFilter
       hint.hidden=!!row
-      select.hidden=!select.options.length||select.disabled||!!row?.trip
+      select.hidden=!select.options.length||select.disabled||!!row?.trip||!!row?.road
       all.hidden=!row
       all.textContent='Change'
     }
@@ -333,6 +341,11 @@ export function mapOrders(board,svg,refresh){
       q('b').textContent=r.cargo||row.title
       detail.textContent=railDetail(row)
       action=r.action
+    }else if(row.road){
+      const r=row.road
+      q('b').textContent=r.count+' '+r.class+(r.count===1?' truck':' trucks')+' · '+r.fuel+' travel fuel'
+      detail.textContent=(r.fuel-r.extra)+' aboard · '+r.extra+' from '+r.from+'. Travel starts next stage. '+roadArrival(r)
+      action='Dispatch to Nofilia'
     }else if(row.trip){
       q('b').textContent='Units draw cargo separately.'
       detail.textContent='Trip · '+row.detail.replace(/^1 (\w+) trucks/,'1 $1 truck')
@@ -374,14 +387,15 @@ export function mapOrders(board,svg,refresh){
     const trips=sites&&offer.support.phase==='convoy'
     const water=trips?reliefOrders(available,sites,'water'):[]
     const stores=trips?reliefOrders(available,sites,'stores'):[]
-    const groups={'':available,water,stores}
+    const road=trips?available.filter(row=>row.road):[]
+    const groups={'':available,water,stores,road}
     filter=groups[kind].length?kind:''
     const items=matching=groups[filter]
-    canFilter=[water,stores].some(group=>group.length>0&&group.length<available.length)
+    canFilter=[water,stores,road].some(group=>group.length>0&&group.length<available.length)
     for(const btn of relief.children){
       const key=btn.dataset.kind,n=groups[key].length
       btn.hidden=!n||!!key&&n===available.length
-      btn.textContent=key?(key==='water'?'Water':'Stores')+' · '+n+(n===1?' run':' runs'):'All'
+      btn.textContent=key==='road'?'Nofilia · '+n:key?(key==='water'?'Water':'Stores')+' · '+n+(n===1?' run':' runs'):'All'
       btn.setAttribute('aria-pressed',String(filter===key))
     }
     all.hidden=!site||items.length===rows.length
@@ -396,7 +410,8 @@ export function mapOrders(board,svg,refresh){
       hint.textContent=site
         ?describeSite(sites.get(site),offer.support.phase)||'Orders at '+place(site)
         :'Select a depot or stack. Dashed red edges mark reported shortages.'
-      if(filter)hint.textContent=(filter==='water'?'Water for dry units':'Stores for units reporting shortages')+
+      if(filter==='road')hint.textContent='Load off-map for Nofilia. Travel starts next stage. Choose a load to check unloading.'
+      else if(filter)hint.textContent=(filter==='water'?'Water for dry units':'Stores for units reporting shortages')+
         ' · most affected units first. Issue supplies separately.'
     }
     if(railway)hint.textContent=(site?place(site)+' · ':'')+count(items.length,'order')+
@@ -406,7 +421,7 @@ export function mapOrders(board,svg,refresh){
     select.replaceChildren(new Option(title+' · '+items.length,''))
     const sections=new Map()
     for(const row of items){
-      const need=filter?sites.get(row.trip.to)[filter]+(filter==='water'?' dry':' short')+' · ':''
+      const need=filter&&row.trip?sites.get(row.trip.to)[filter]+(filter==='water'?' dry':' short')+' · ':''
       const label=row.rail?.kind==='Trucks'?row.rail.from+' → '+row.rail.to+' · '+row.rail.cargo:need+(optionLabel(row,site)||((!m&&row.hex&&!row.title.includes(row.hex)?row.hex+' · ':'')+row.title))
       const section=row.rail?.kind||(row.trip&&site?row.trip.from===site?'Send from '+site:'Deliver to '+site:row.section)
       const option=new Option(label,row.id)
