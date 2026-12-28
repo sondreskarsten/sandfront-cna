@@ -43,6 +43,10 @@ function routeDetail(m,r){
   if(r.break_off_cp)notes.push(r.break_off_cp+' CP to break contact · '+(r.cp-r.break_off_cp)+' CP moving.')
   if(r.carrier_fuel)notes.push('Fuel · '+r.fuel+' for units + '+r.carrier_fuel+' for carriers.')
   else if(r.fuel_source && m.fuelNote)notes.push('Fuel · '+m.fuelNote(r.fuel_source)+'.')
+  else if(r.fuel && m.autoSupplyFuel){
+    const amount=r.fuel===m.autoSupplyFuel?r.fuel:m.autoSupplyFuel+' of '+r.fuel
+    notes.push('Draw '+amount+' fuel automatically at '+m.from+'.')
+  }
   else if(r.fuel)notes.push('Fuel from '+m.fuel+'.')
   if(r.dp)notes.push('Up to '+r.dp+' DP can lower cohesion.')
   if(r.ends_in_zoc)notes.push('Enemy control stops the move here.')

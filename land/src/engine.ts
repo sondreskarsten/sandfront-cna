@@ -31,6 +31,7 @@ export interface MapOrders {
   move: {purpose: Purpose; from: HexId; pieces: string[]; assault: boolean; fuel: string;
     retreat?: { distance: number; stand?: number; note?: string };
     fuelShort?: number;
+    autoSupplyFuel?: number;
     fuelNote?: (source: import("./types").RouteFuel) => string;
     stops: number; targets: import("./types").Reach[]; refusal?: string} | null;
   locate: (hex: HexId, offset?: { x: number; y: number }) => void | (() => void);
@@ -86,9 +87,15 @@ export class LocalEngine implements Engine {
   private constructor(readonly game: LocalGame) {}
 
   /** A new game of `scenario` (a slug from `scenarios()`). */
-  static newGame(scenario: string, seed: number, combined=false, navalRail=true, readings: CampaignReadings={}): LocalEngine {
-    if (!combined) return new LocalEngine(Game.newGame(scenario, BigInt(seed)));
+  static newGame(scenario: string, seed: number, combined=false, navalRail=true, readings: CampaignReadings={}, attachedTrucks=false): LocalEngine {
+    if (!combined && attachedTrucks) return new LocalEngine(Game.landWithAttachedTrucks(scenario, BigInt(seed)));
+    if (!combined) return new LocalEngine(Game.landWithSupplyFuel(scenario, BigInt(seed)));
     return new LocalEngine(client().combinedWithReadings(scenario, BigInt(seed), navalRail, readings));
+  }
+
+  /** The recorded battle predates the charge for supply movement in new Land games. */
+  static recordedBattle(scenario: string, seed: number): LocalEngine {
+    return new LocalEngine(Game.newGame(scenario, BigInt(seed)));
   }
 
   /** The scenarios a new game can start. */

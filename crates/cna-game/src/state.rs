@@ -338,6 +338,13 @@ pub struct Modules {
     /// flag and continue to pool the full ratings of all points removed.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub capture_by_damage: bool,
+    /// Opt-in Land ownership of explicit single-HQ deployment trucks.
+    /// Historical logs and the Combined game retain their own ledgers.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub attached_trucks: bool,
+    /// §32.24 on fresh Land starts. An older log pays by its recorded rules.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub supply_move_fuel: bool,
 }
 
 impl Modules {
@@ -394,6 +401,8 @@ impl Modules {
         harbour_choices: true,
         loss_choices: true,
         capture_by_damage: false,
+        attached_trucks: false,
+        supply_move_fuel: false,
     };
 
     pub(crate) fn is_default(&self) -> bool {
@@ -469,6 +478,9 @@ pub struct GameState {
     /// One-based order of placement within a side. Never reindex a row.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub supply_convoys: BTreeMap<Side, Vec<crate::supply_trucks::SupplyConvoy>>,
+    /// §59.42 first-line stocks, distinct from the points carrying a rider.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub attached_trucks: BTreeMap<Side, BTreeMap<PieceId, cna_data::scenario::Trucks>>,
     /// Own supplies on attached motorisation points (59.66). A carried
     /// load is never an independent supply counter or a source for allies.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -800,6 +812,11 @@ impl GameState {
         }
         let mut motorisation: BTreeMap<Side, BTreeMap<String, u32>> = BTreeMap::new();
         let mut pending_motorisation = BTreeMap::new();
+        let mut attached_trucks = BTreeMap::<Side, BTreeMap<PieceId, _>>::new();
+        for (side, id, trucks) in setup.attached_trucks {
+            anyhow::ensure!(attached_trucks.entry(side).or_default().insert(id, trucks).is_none(),
+                "duplicate first-line truck owner");
+        }
         for m in setup.motorisation {
             match (m.location.key(), m.pieces.into_iter().next()) {
                 (Some(key), _) => {
@@ -839,6 +856,7 @@ impl GameState {
             pending_motorisation,
             starting_pool_left: BTreeMap::new(),
             supply_convoys: BTreeMap::new(),
+            attached_trucks,
             starting_loads: BTreeMap::new(),
             withdrawn: BTreeMap::new(),
             gained: BTreeSet::new(),
@@ -1020,6 +1038,7 @@ impl GameState {
         self.probe_exit.retain(|id, at| {
             self.pieces.get(id).and_then(Piece::hex) == Some(&*at)
         });
+        self.retire_attached_trucks();
         self.log.push(LoggedOrder { player, order });
         Ok(events)
     }
@@ -1367,6 +1386,9 @@ impl GameState {
             }
             (None, Order::SwapBattalions { piece, with }) => {
                 self.swap_battalions(data, player, piece, with)
+            }
+            (None, Order::ReleaseAttachedTrucks { piece, convoy, trucks }) => {
+                self.release_attached_trucks(player, piece, *convoy, *trucks)
             }
             (None, Order::TransferSupplyTransport { piece, convoy, points }) => {
                 self.transfer_supply_transport(player, piece, *convoy, *points)

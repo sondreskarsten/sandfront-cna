@@ -50,7 +50,11 @@ function bind(Native,map){
  globalThis.SandLogistics.bind(Native)
  return class CampaignGame {
   constructor(raw,state){this.raw=raw;this.restore(state);this.refreshCommand();this._view=null;this.report=[];this.effects=[]}
+  // Historical orders and samples replay through newGame. Fresh Land
+  // campaigns opt into the supply movement charge before deployment.
   static newGame(...args){return Native.newGame(...args)}
+  static landWithSupplyFuel(scenario,seed){return Native.landWithSupplyFuel(scenario,seed)}
+  static landWithAttachedTrucks(scenario,seed){return Native.landWithAttachedTrucks(scenario,seed)}
   static combinedGame(scenario,seed){
     const raw=Native.combinedGame(scenario,seed)
     return new this(raw,{scenario,pins:[],ready:false})

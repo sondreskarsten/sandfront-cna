@@ -11,6 +11,7 @@
   import { replacementName } from "./format";
   import { loadLabel, motorisationAt } from "./supply";
   import { receiverAt } from "./supply-transport";
+  import { attachedStock } from "./attached-trucks";
   import type { Order, PieceId, View } from "./types";
 
   let {
@@ -244,6 +245,10 @@
               {sideName(p.side)} · {p.unit_type ?? glyphFor(p.kind, p.unit_type)}
               {#if p.kind !== "supply-unit" && p.kind !== "dummy-supply-unit"}
                 · TOE {shown(p.toe)} · CPA {p.cpa ?? "–"}{#if p.rommel_cpa}{" "}<span data-testid="rommel-cpa" title="With Rommel since the OpStage began: CPA +{p.rommel_cpa} while it stays with him (31.0, R-137)">+{p.rommel_cpa}</span>{/if}{#if p.cp_spent} · <strong data-testid="spent">{p.cp_spent} CP spent</strong>{/if} · morale {shown(p.morale)} · cohesion {shown(p.cohesion?.level)}
+                {@const attached = attachedStock(view, p.id)}
+                {#if attached}
+                  · <strong data-testid="hq-truck-stock" data-piece={p.id}>HQ trucks · {attached.light} light · {attached.medium} medium · {attached.heavy} heavy</strong>
+                {/if}
                 {#if view.starting_loads?.[p.id]}
                   {@const load = view.starting_loads[p.id]}
                   <strong data-testid="carried-stock"> · On board · {load.ammo} ammo · {load.fuel} fuel</strong>

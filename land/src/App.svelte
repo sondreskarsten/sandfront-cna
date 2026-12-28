@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { sourceLabel, routeFuelText, missingFuelText } from "./supply";
+  import { sourceLabel, routeFuelText, missingFuelText, supplyFuelDue } from "./supply";
   import { clockLine, phaseReason, sideName } from "./clock";
   import Counters from "./Counters.svelte";
   import Camps from "./Camps.svelte";
@@ -76,7 +76,7 @@
     try{
       const end=tour[i][0]
       const from=[...frames.keys()].filter(x=>x<end).sort((a,b)=>b-a)[0]||0
-      const e=from?LocalEngine.load(frames.get(from)!):LocalEngine.newGame(sample.scenario,sample.seed)
+      const e=from?LocalEngine.load(frames.get(from)!):LocalEngine.recordedBattle(sample.scenario,sample.seed)
       const events:LogEntry[]=[]
       for(let j=from;j<end;j++){
         const {player,order}=sample.orders[j]
@@ -202,7 +202,7 @@
         const session=engine, position=view
         const live=()=>token===version && engine===session && session.game===current && view===position &&
           finishAssaults && !curtain && !editing && !deploying && !planning && chapter<0 && !paused && !privacy
-        const valid=()=>live() && quietAssaultEnd(session,position,{seats,staff,paused,privacy},live)==="pass"
+        const valid=()=>live() && quietAssaultEnd(session,position,{seats,staff,paused,privacy,finishAssaults},live)==="pass"
         if(!await queueOrder("pass",valid,sideName(who)+" staff closed completed assaults.") && live())
           throw Error("Review the assault orders before continuing.")
         return
@@ -279,9 +279,9 @@
     privacy=config.privacy
     pace=config.pace
   }
-  async function begin(scenario:string,seed:number,auto:boolean,combined:boolean,navalRail:boolean,side?:Side,readings?:CampaignReadings){
+  async function begin(scenario:string,seed:number,auto:boolean,combined:boolean,navalRail:boolean,side?:Side,readings?:CampaignReadings,attachedTrucks=false){
     try{
-      const e=LocalEngine.newGame(scenario,seed,combined,navalRail,readings)
+      const e=LocalEngine.newGame(scenario,seed,combined,navalRail,readings,!auto && attachedTrucks)
       configure(localCommand(side,combined))
       await start(e)
       if(auto)await deploy()
@@ -429,7 +429,7 @@
   // Check again with the live pause flag at dispatch.
   const canFinishAssaults=$derived(finishAssaults && engine instanceof LocalEngine && view?.clock.segment==="close-assault" &&
     !curtain && !editing && !deploying && !planning && chapter<0 &&
-    quietAssaultEnd(engine,view,{seats,staff,paused:false,privacy}));
+    quietAssaultEnd(engine,view,{seats,staff,paused:false,privacy,finishAssaults}));
   const assaultEnd=$derived(!paused && canFinishAssaults);
   const automatic=$derived(!!view?.to_act&&(seats[view.to_act]!=='human'||delegated||!!emptyAnswer||!!lossAnswer||!!reactionAnswer||!!assaultEnd));
   // Pausing a computer seat is for watching. A human may still intervene
@@ -623,6 +623,9 @@
   let fuelSources: PieceId[] = $state([]);
   $effect(() => {
     const e = engine, t = ticked;
+    // A payer belongs to the current move. Another supply unit at the
+    // same hex may have the same donors but should start on automatic.
+    fuelPick = null;
     fuelSources = [];
     if (!e || !view?.to_act || purpose !== "move" || !onMap || reaches.length === 0) return;
     return answer(e.fuelSources(view.to_act, t), (r) => (fuelSources = r));
@@ -850,7 +853,9 @@
       purpose, from, pieces: ticked.map(id => label(v.pieces[id]).short),
       assault: purpose === "move" && assault, stops: railStops.length,
       fuel: v.combined ? "stack and local stocks" : fuelFrom
-        ? sourceLabel(v, fuelFrom, id => label(v.pieces[id]).short) : "nearest supply in range",
+        ? sourceLabel(v, fuelFrom, id => label(v.pieces[id]).short)
+        : "nearest supply in range",
+      autoSupplyFuel: fuelFrom ? undefined : supplyFuelDue(v, purpose, ticked) || undefined,
       retreat: retreat ? { distance: retreat.hexes, stand, note: retreatException(retreat)?.note } : undefined,
       fuelShort: !reach.illegal ? reach.fuel_shortfall?.short : undefined,
       fuelNote: (source: RouteFuel) => routeFuelText(source, id =>
@@ -1266,7 +1271,7 @@
       <label class="sf-seat">Time between orders<select data-testid="pace" bind:value={pace}><option value={1000}>1 second</option><option value={350}>Fast</option><option value={80}>Brisk</option><option value={10}>Maximum speed</option></select></label>
       {#if (seats.axis==="human" && seats.cw==="bot") || (seats.axis==="bot" && seats.cw==="human")}
         <label class="sf-staff"><input type="checkbox" data-testid="skip-reactions" bind:checked={skipEmptyReactions}/> Skip reactions when the only unit cannot move</label>
-        {#if view?.combined && staff[seats.axis==="human"?"axis":"cw"]}
+        {#if view && (!view.combined || staff[seats.axis==="human"?"axis":"cw"])}
           <label class="sf-staff"><input type="checkbox" data-testid="finish-assaults" bind:checked={finishAssaults}/> Finish assaults when no combat choices remain</label>
         {/if}
       {/if}

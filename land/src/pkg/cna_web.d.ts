@@ -38,6 +38,14 @@ export class Game {
      * The order held back while its loser chooses, `null` if none.
      */
     heldOrder(): string;
+    /**
+     * Land with first-line transport enabled from deployment.
+     */
+    static landWithAttachedTrucks(scenario: string, seed: bigint): Game;
+    /**
+     * Fresh Land game with the once-per-stage fuel charge for real supply units.
+     */
+    static landWithSupplyFuel(scenario: string, seed: bigint): Game;
     ledger(raw: string): void;
     /**
      * A game from the JSON `save()` wrote; throws if its scenario is not
@@ -147,6 +155,8 @@ export interface InitOutput {
     readonly game_fuelSources: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly game_hasSupplyView: (a: number) => number;
     readonly game_heldOrder: (a: number) => [number, number, number, number];
+    readonly game_landWithAttachedTrucks: (a: number, b: number, c: bigint) => [number, number, number];
+    readonly game_landWithSupplyFuel: (a: number, b: number, c: bigint) => [number, number, number];
     readonly game_ledger: (a: number, b: number, c: number) => [number, number];
     readonly game_load: (a: number, b: number) => [number, number, number];
     readonly game_logSize: (a: number) => number;

@@ -38,6 +38,8 @@ pub enum Order {
     },
     /// §32.32: positive to attach, negative to return to the named convoy.
     TransferSupplyTransport { piece: PieceId, convoy: u32, points: i32 },
+    /// §§8.96–8.97: release a first-line allocation to a friendly convoy.
+    ReleaseAttachedTrucks { piece: PieceId, convoy: u32, trucks: cna_data::scenario::Trucks },
     /// Optional abstract set-up (59.66). Attach points for the unit and
     /// its carried ammunition and fuel. Zero cargo only attaches transport.
     LoadStartingPoints { piece: PieceId, ammo: u32, fuel: u32 },

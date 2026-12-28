@@ -11,8 +11,24 @@ const slugs=readdirSync('vendor/cna/data/scenarios').filter(s=>s.endsWith('.json
 assert.equal(slugs.length,9)
 const sha=s=>createHash('sha256').update(s).digest('hex')
 const seed=BigInt(process.argv[2]??53)
+// With --fresh run the same setup from the current desktop Land constructor.
+// Preserve the default path for comparison with older checkouts. Only the
+// explicit movement rule may differ in the opening and after the first order.
+const fresh=process.argv.includes('--fresh')
 for(const slug of slugs)for(const mode of ['land','combined']){
-  const start=mode==='land'?Game.newGame(slug,seed):Game.combinedWithReadings(slug,seed,true,
+  const land=fresh&&mode==='land'
+  const digest=save=>{
+    if(!land)return sha(save)
+    const state=JSON.parse(save)
+    assert.equal(state.modules.supply_move_fuel,true,slug+' supply charge not active')
+    delete state.modules.supply_move_fuel
+    // Keep the writer's original whitespace and number formats for an
+    // exact comparison with the previously archived deployment hashes.
+    const old=save.replace(/,\s*"supply_move_fuel":\s*true/,'')
+    assert.deepEqual(JSON.parse(old),state)
+    return sha(old)
+  }
+  const start=land?Game.landWithSupplyFuel(slug,seed):mode==='land'?Game.newGame(slug,seed):Game.combinedWithReadings(slug,seed,true,
     {F118:false,F122:false,F136:false})
   let opened
   try{
@@ -31,7 +47,7 @@ for(const slug of slugs)for(const mode of ['land','combined']){
     const order=LandOrders.candidates(copy,v)[0].order
     const result=JSON.parse(copy.apply(v.to_act,JSON.stringify(order)))
     assert.ok(result.ok,JSON.stringify(result.illegal))
-    console.log(JSON.stringify({seed:String(seed),slug,mode,count,seat:v.to_act,setup:sha(save),
-      order,after:sha(copy.save())}))
+    console.log(JSON.stringify({seed:String(seed),slug,mode,count,seat:v.to_act,setup:digest(save),
+      order,after:digest(copy.save())}))
   }finally{copy.free()}
 }

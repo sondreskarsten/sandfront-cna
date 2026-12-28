@@ -1,0 +1,5 @@
+hex,hq,r_id,light,medium,heavy,attached,pooled,can_place,piece,step
+C4218,1st CCNN Div HQ,795,10,25,10,35,25,1,unit:it:1st-ccnn-div-hq,C4118
+C4507,4th CCNN Div HQ,829,10,25,10,35,25,1,unit:it:4th-ccnn-div-hq,C4406
+C4707,64th Catanzaro Div HQ,619,0,30,5,35,30,1,unit:it:64th-catanzaro-div-hq,C4607
+C4120,63rd Cirene Div HQ,878,0,45,5,50,45,0,unit:it:63rd-cirene-div-hq,C4019

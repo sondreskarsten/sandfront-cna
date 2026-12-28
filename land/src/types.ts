@@ -8,6 +8,8 @@ export type HexId = string;
 export type StartingTrucks = { light: number; medium: number; heavy: number };
 export type TransportOrder = { "transfer-supply-transport": { piece: PieceId; convoy: number; points: number } };
 export type PieceId = string;
+export type TruckRelease = { piece: PieceId; convoy: number; trucks: StartingTrucks };
+export type ReleaseTrucksOrder = { "release-attached-trucks": TruckRelease };
 export type Nation = "it" | "cw" | "de";
 
 export type Phase =
@@ -126,6 +128,8 @@ export interface Piece {
   breakdown_halves?: number;
   /** Motorisation points attached to a supply unit (32.31); absent for none. */
   motorised?: number;
+  /** True after this unit has paid its fuel once this stage. */
+  fuelled?: boolean;
   /** A supply unit's ammunition and fuel (32.1x); only on the side to act's own. */
   load?: { ammo: number; fuel: number };
   /** Added by `view()`: the characteristics chart's unit type, null off the chart. */
@@ -211,6 +215,7 @@ export type Order =
   | { "create-starting-supply": { pool: number; hex: HexId } }
   | { "place-starting-trucks": { pool: number; hex: HexId; trucks: StartingTrucks } }
   | TransportOrder
+  | ReleaseTrucksOrder
   | { "load-starting-points": { piece: PieceId; ammo: number; fuel: number } }
   | { "upgrade-at-start": { piece: PieceId } }
   | { "declare-initiative": { player_a: Side } }
@@ -690,6 +695,9 @@ export interface LaneDistances {
 /** A port of the side to act below its printed efficiency (55.1). */
 export interface Harbour {name:string;hex:string;level:number;max:number;mined:boolean;blocked:boolean}
 export interface View {
+  modules?: { attached_trucks?: boolean; supply_move_fuel?: boolean };
+  attached_trucks?: Partial<Record<Side, Record<PieceId, StartingTrucks>>>;
+  truck_release_options?: (TruckRelease & { hex: HexId })[];
   combined?:boolean;
   support?:TheatrePhase;
   lanes?:LaneRow[];

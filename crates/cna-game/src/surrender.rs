@@ -129,13 +129,17 @@ impl GameState {
                 left -= self.take_loss(&id, left.min(toe), &mut events);
             }
             if !self.combined {
-                let riding: u32 = units.iter().map(|id| self.pieces[id].motorised).sum();
+                // §17.56: aggregate once, without counting released points again.
+                let riding: u32 = units.iter().map(|id| {
+                    self.pieces[id].motorised + self.attached_points(id)
+                }).sum();
                 let mut left = wrecked(riding, trucks, 2);
                 for id in &units {
                     let p = self.pieces.get_mut(id).expect("listed");
                     let n = left.min(p.motorised);
                     p.motorised -= n;
                     left -= n;
+                    left -= self.destroy_attached(id, left);
                 }
             }
         }
@@ -183,6 +187,7 @@ impl GameState {
         for id in units {
             let p = self.pieces.get_mut(id).expect("listed");
             points += std::mem::take(&mut p.motorised);
+            points += self.take_attached_points(id);
         }
         if points == 0 {
             return;
@@ -333,6 +338,33 @@ mod tests {
         }
         assert_eq!(tired.surrender_terms(&data, Side::Axis, &from, &to).unwrap_err().case, "17.54");
         assert_eq!(state.surrender_terms(&data, Side::Axis, &from, &hex("E3613")).unwrap_err().case, "17.52");
+    }
+
+    #[test]
+    fn first_line_transport_shares_the_surrender_roll_with_riders() {
+        let data = Data::load("grazianis-offensive").unwrap();
+        for destroy in [true, false] {
+            let (mut s, from, to) = parley(&data);
+            s.modules.abstract_supply = true;
+            s.modules.attached_trucks = true;
+            let hq = pid("unit:it:1st-ccnn-div-hq");
+            s.pieces.get_mut(&hq).unwrap().location = Location::Hex(from.clone());
+            s.pieces.get_mut(&pid(TANKS)).unwrap().motorised = 3;
+            s.attached_trucks.entry(Side::Axis).or_default().insert(
+                hq.clone(), cna_data::scenario::Trucks { light: 10, medium: 2, heavy: 5 });
+            let pool = |s: &GameState| s.motorisation.get(&Side::Cw)
+                .and_then(|m| m.get(to.as_str())).copied().unwrap_or(0);
+            let before = pool(&s);
+            let events = s.apply(&data, Side::Axis, surrender(&from, &to, destroy)).unwrap();
+            let die = events.iter().find_map(|e| match e {
+                Event::SurrenderAccepted { trucks, .. } => *trucks,
+                _ => None,
+            });
+            assert_eq!(die.is_some(), destroy);
+            assert_eq!(pool(&s), before + 10 - die.map_or(0, |d| wrecked(10, d, 2)));
+            assert_eq!(s.attached_points(&hq), 0);
+            assert_eq!(s.pieces[&pid(TANKS)].motorised, 0);
+        }
     }
 
     #[test]

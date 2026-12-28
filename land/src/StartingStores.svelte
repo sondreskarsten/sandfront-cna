@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { View, Order, HexId, StartingTrucks } from "./types";
   import { convoyLoad, withinAllocation } from "./supply-transport";
+  import { hqSites, receivingConvoy } from "./attached-trucks";
+  import { label } from "./counters";
   let { view, active = $bindable(false), hex, locate, check, send }: {
     view: View;
     active: boolean;
@@ -25,6 +27,8 @@
   const allocations = $derived(view.starting_truck_options ?? []);
   const allocation = $derived(allocations.find(x => x.pool === pool));
   const legalLoad = $derived(allocation && withinAllocation(trucks, allocation.remaining));
+  const hqs = $derived(hqSites(view));
+  const selectedHQ = $derived(hqs.find(h => h.hex === hex));
   const cargo = $derived(ammo + Math.ceil(fuel / 3));
   const free = $derived((unit?.spare ?? 0) - cargo);
   const valid = $derived([ammo, fuel].every(x => Number.isSafeInteger(x) && x >= 0) && free >= 0);
@@ -64,6 +68,11 @@
     if (mode === "trucks" && allocation) trucks = convoyLoad(allocation.remaining);
     if (selected?.example) locate(selected.example);
   }
+  function atHQ(site: HexId) {
+    if (!allocation) return;
+    trucks = receivingConvoy(allocation.remaining);
+    locate(site);
+  }
   function open(kind: Mode) {
     mode = kind;
     active = true;
@@ -87,7 +96,7 @@
       <button data-testid="form-supply" onclick={() => open("supply")}>Form supply unit <span>{depots.length} {depots.length === 1 ? "pool" : "pools"}</span></button>
     {/if}
     {#if allocations.length}
-      <button data-testid="stage-trucks" onclick={() => open("trucks")}>Stage trucks <span>For existing supplies</span></button>
+      <button data-testid="stage-trucks" onclick={() => open("trucks")}>Stage trucks <span>{hqs.length ? "HQ transfers or supply" : "For existing supplies"}</span></button>
     {/if}
   </div>
 {:else}
@@ -122,14 +131,27 @@
           <option value={String(a.pool)}>{a.area} · {a.remaining.medium + a.remaining.heavy} usable points</option>
         {/each}
       </select>
-      <p>Place trucks at a supply unit. Assign them during organisation. A full unit needs 30 points and a dummy needs 6.</p>
+      {#if hqs.length}
+        <p>Stage one truck at an HQ to receive its trucks during organisation. Place a supply unit there to use them.</p>
+        <div class="hq-sites">
+          {#each hqs as h (h.hex)}
+            <button type="button" class="site" data-testid="stage-at-hq" data-hex={h.hex} aria-pressed={h.hex === hex}
+              onclick={() => atHQ(h.hex)}>{label(view.pieces[h.piece]).short} · {h.hex} ↗</button>
+          {/each}
+        </div>
+        {#if selectedHQ}
+          <p>{label(view.pieces[selectedHQ.piece]).long} holds {selectedHQ.trucks.medium} medium and {selectedHQ.trucks.heavy} heavy trucks. Release is a separate order.</p>
+        {/if}
+      {:else}
+        <p>Place trucks at a supply unit. Assign them during organisation. A full unit needs 30 points and a dummy needs 6.</p>
+      {/if}
       <div class="cargo">
         <label>Medium · {allocation.remaining.medium}<input type="number" min="0" max={allocation.remaining.medium} step="1" bind:value={trucks.medium} /></label>
         <label>Heavy · {allocation.remaining.heavy}<input type="number" min="0" max={allocation.remaining.heavy} step="1" bind:value={trucks.heavy} /></label>
       </div>
       {#if allocation.remaining.light}
         <details>
-          <summary>Light trucks · no carrying points</summary>
+          <summary>Light trucks · {trucks.light || 0} staged · no carrying points</summary>
           <label>Light · {allocation.remaining.light}<input type="number" min="0" max={allocation.remaining.light} step="1" bind:value={trucks.light} /></label>
         </details>
       {/if}
@@ -173,6 +195,8 @@
   .bar {display:flex;align-items:center;justify-content:space-between;gap:8px}
   .bar span,.kit p {font-size:14px;line-height:1.36;margin:0}
   .kit .back,.kit .site {color:#fcf1cf;text-decoration:underline;text-underline-offset:3px;padding:4px}
+  .hq-sites {display:flex;flex-wrap:wrap;gap:4px;max-height:8rem;overflow:auto}
+  .hq-sites .site[aria-pressed="true"] {outline:1px solid #efb94e;outline-offset:-1px}
   .cargo {display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .cargo label:first-child {color:#ffcf7b}
   .cargo label:last-child {color:#9be3e2}

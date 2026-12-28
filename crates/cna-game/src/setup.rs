@@ -39,6 +39,8 @@ pub struct Setup {
     /// Motorisation points where each deployment's medium trucks start
     /// (32.5x, 60.92); empty with the module off.
     pub motorisation: Vec<Motorisation>,
+    /// Rows allocated here must never enter the ordinary or pending hex pool.
+    pub attached_trucks: Vec<(Side, PieceId, Trucks)>,
 }
 
 /// A deployment's motorisation points. Where the deployment is still
@@ -69,6 +71,11 @@ pub fn expand(
     map: &Map,
     modules: Modules,
 ) -> Result<Setup> {
+    if modules.attached_trucks {
+        anyhow::ensure!(modules.abstract_supply && (scenario.group == 1
+            || scenario.extends.as_deref() == Some("scenario:grazianis-offensive")),
+            "attached transport requires Graziani's Land setup");
+    }
     let scenario = scenario.land_only();
     // 32.5, 59.63: which truck classes give motorisation points, as the
     // scenario's abstraction types them; none named, none given.
@@ -76,6 +83,7 @@ pub fn expand(
         pieces: Vec::new(),
         unchecked: Vec::new(),
         motorisation: Vec::new(),
+        attached_trucks: Vec::new(),
     };
     let mut placed = BTreeSet::new();
     // `apart` blocks so far, numbering each one's entries (R-136).
@@ -135,7 +143,19 @@ pub fn expand(
             }
             // Each truck point of a motorising class is one point.
             let points = motorising_points(&scenario, d.trucks);
-            if modules.abstract_supply && points > 0 {
+            // A fixed, explicitly named HQ is a unique first-line owner.
+            // Leave formations, shared and pending rows on their old path.
+            // §59.63 here is independent of §60.92 reinforcement rates.
+            if modules.attached_trucks && matches!(location, Location::Hex(_))
+                && let [entry] = d.units.as_slice()
+                && let Subject::Unit(unit) = &entry.subject
+                && let Some(t) = d.trucks
+                && t != Trucks::default()
+                && let Some(id) = ids.iter().find(|id| id.as_str() == unit.as_str())
+                && setup.pieces.iter().any(|p| &p.id == id && p.kind == PieceKind::Hq)
+            {
+                setup.attached_trucks.push((side, id.clone(), t));
+            } else if modules.abstract_supply && points > 0 {
                 setup.motorisation.push(Motorisation {
                     side,
                     location: location.clone(),

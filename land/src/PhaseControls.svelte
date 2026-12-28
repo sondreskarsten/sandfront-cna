@@ -12,6 +12,9 @@
   import { LANE_PORTS, laneName, toggleLane } from "./supply";
   import type { HexId, Location, PieceId, Side, View, TransportOrder } from "./types";
   import SupplyTransport from "./SupplyTransport.svelte";
+  import HqTruckRelease from "./HqTruckRelease.svelte";
+  import { releases, releaseSites } from "./attached-trucks";
+  import type { ReleaseTrucksOrder } from "./types";
   import { transportChoices, topUp } from "./supply-transport";
 
   let {
@@ -42,6 +45,7 @@
         | { "designate-reserve": { pieces: PieceId[] } }
         | { "release-reserve": { pieces: PieceId[] } }
         | TransportOrder
+        | ReleaseTrucksOrder
         | { "attach-motorisation": { piece: PieceId } }
         | { "detach-motorisation": { piece: PieceId } }
         | { "transfer-load": { from: PieceId; to: PieceId; ammo: number; fuel: number } }
@@ -75,6 +79,7 @@
   const supply = $derived(ticked.find((id) => view.pieces[id]?.kind === "supply-unit" || view.pieces[id]?.kind === "dummy-supply-unit") ?? null);
   const motorised = $derived(supply ? (view.pieces[supply].motorised ?? 0) > 0 : false);
   const choices = $derived(transportChoices(view, supply));
+  const activeReleases = $derived(releases(view).filter(r => ticked.includes(r.piece) || r.hex === hex && !supply));
   const topUpPoints = $derived(topUp(view, supply));
   const availableSites = $derived(choices.filter((c, i) => i === choices.findIndex(other => other.hex === c.hex)));
   // With no supply unit ticked, the first ticked combat unit: a foot unit takes a point per TOE point (32.54, R-123); the engine refuses the rest.
@@ -150,6 +155,17 @@
     {/if}
     {#if organise}
       {#if !view.combined}
+        {#if activeReleases.length}
+          {#each activeReleases as r (r.piece + "/" + r.convoy + "/" + r.trucks.light + "/" + r.trucks.medium + "/" + r.trucks.heavy)}
+            <HqTruckRelease row={r} name={label(view.pieces[r.piece]).long} {onorder} />
+          {/each}
+        {:else if !unit && !supply && locate}
+          {#each releaseSites(view) as [at, piece] (at)}
+            <button type="button" data-testid="find-hq-trucks" data-unit={piece} onclick={() => locate?.(at, piece)}>
+              Release HQ trucks · {at} ↗
+            </button>
+          {/each}
+        {/if}
         {#if supply}
           {#each choices as row (row.id + "/" + row.convoy)}
             <SupplyTransport {row} onorder={o => { onfly?.(null); onorder(o); }} />

@@ -155,7 +155,7 @@ impl GameState {
             // The points already handed to supplies are in "attached".
             let convoys: u32 = self.supply_convoys.get(&side).into_iter().flatten()
                 .map(|c| c.motorisation()).sum();
-            let of = attached + pooled + convoys;
+            let of = attached + pooled + convoys + self.first_line_points(side);
             let mut owed = of * percent / 100;
             if owed == 0 {
                 continue;
@@ -546,6 +546,24 @@ mod tests {
         crate::state::test_support::auto_place(data, &mut state);
         state.clock = Clock::start(game_turn);
         state
+    }
+
+    #[test]
+    fn november_counts_owner_stock_once_and_ignores_light_trucks() {
+        let data = Data::load("campaign-game").unwrap();
+        let mut s = GameState::with_modules(&data, 53, Modules {
+            attached_trucks: true, ..Modules::ALL
+        }).unwrap();
+        crate::state::test_support::auto_place(&data, &mut s);
+        s.clock = Clock::start(7);
+        let expected = s.motorisation[&Side::Axis].values().sum::<u32>()
+            + s.attached_trucks[&Side::Axis].values().map(|t| t.medium + t.heavy).sum::<u32>()
+            + s.pieces.values().filter(|p| p.side == Side::Axis && p.hex().is_some())
+                .map(|p| p.motorised).sum::<u32>();
+        let mut events = Vec::new();
+        s.motorisation_losses(&data, &mut events);
+        assert!(events.iter().any(|e| matches!(e,
+            Event::MotorisationLost { side: Side::Axis, of, .. } if *of == expected)));
     }
 
     #[test]
