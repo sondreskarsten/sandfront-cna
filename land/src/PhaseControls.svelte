@@ -1,10 +1,11 @@
 <script lang="ts">
   // The phase controls (spec, *Phase controls*): the orders a phase
-  // takes as buttons, shown by the clock alone and never pre-filtered
-  // by the rules: an illegal click is the engine's refusal in a toast.
+  // takes as buttons. Close assault has one exit after all assigned
+  // targets are settled. Other phases keep their usual controls.
   // While something is pending its own panel holds the answers, Pass
   // included, so the controls stand down.
   import { sideName } from "./clock";
+  import { phaseExits } from "./assault-orders";
   import RommelReturn from "./RommelReturn.svelte";
   import { label } from "./counters";
   import { wreckOwners } from "./replacements";
@@ -52,7 +53,7 @@
   const initiative = $derived(c.phase === "initiative-declaration");
   const designate = $derived(c.phase === "reserve-designation");
   const release = $derived(c.phase === "movement-combat" && c.segment === "reserve-release");
-  const endSegment = $derived(c.phase === "movement-combat" && (c.segment === "movement" || c.segment === "close-assault" || c.segment === "reserve-release"));
+  const exits = $derived(phaseExits(view));
   const n = $derived(ticked.length);
   // Phase C under abstract supply: the first ticked supply unit takes or gives up its motorisation points (32.31).
   const organise = $derived(c.phase === "organisation");
@@ -186,12 +187,12 @@
         <button type="button" data-order="repair" data-weapon={weapon} data-unit={unit} title="Repaired points go back to this unit's wreck first (61.38)" onclick={() => hex && onorder({ repair: { hex, weapon, unit } })}>Repair {weapon} at {hex}, {ownerName(unit)}'s first</button>
       {/each}
     {/each}
-    {#if endSegment}
+    {#if exits.end}
       <button type="button" data-order="end-segment" onclick={() => onorder("end-segment")}>End segment</button>
     {/if}
-    {#if !initiative}
+    {#if exits.pass}
       <button type="button" data-order="pass" onclick={() => onorder("pass")}>
-        {c.phase === "patrol" ? "Finish patrols" : "Pass"}
+        {exits.label}
       </button>
     {/if}
   </div>
