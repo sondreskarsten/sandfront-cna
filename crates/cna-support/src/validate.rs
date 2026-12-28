@@ -75,6 +75,9 @@ fn army(s: &Army) -> Res<()> {
     ensure(s.loose.get().into_iter().flatten().all(|(h, v)| on_map(h) && *v && s.dumps.get(h).is_some_and(stock)), "Invalid field stocks.")?;
     let way = |d: &str| d == "east" || d == "west";
     ensure(s.freight.text().is_empty() || way(s.freight.text()), "Invalid freight direction.")?;
+    ensure(s.rail_loads.get().into_iter().flatten().all(|(d, (k, tons))| way(d)
+        && matches!(k.as_str(), "ammo" | "stores" | "fuel") && *tons > 0. && tons.is_finite()),
+        "Invalid rail load.")?;
     ensure(s.troops.list().iter().all(|d| way(d)), "Invalid troop rail directions.")?;
     for w in &s.wrecks {
         ensure(!w.missing && valid(&w.hex) && TYPES.contains(&w.class.as_str()) && quantity(w.count)
