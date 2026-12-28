@@ -297,6 +297,11 @@ impl GameState {
         let text = serde_json::to_string(self).expect("a game is saved as JSON");
         let text = text.replace(&format!("\"{old}\""), &format!("\"{new}\""));
         let mut next: GameState = serde_json::from_str(&text).expect("a saved game loads");
+        // A command in the replay still names the counter available
+        // when it was given. Only live references follow the replacement.
+        if self.modules.dated_division_assignments {
+            next.log = std::mem::take(&mut self.log);
+        }
         next.command = self.command.take();
         next.support = std::mem::take(&mut self.support);
         *self = next;
@@ -478,6 +483,7 @@ mod tests {
         assert!(state.pieces.contains_key(&old) && !state.pieces.contains_key(&new));
         assert_eq!(state.pieces[&pid("unit:de:5-pz-regt-hq")].parent, hq.unit());
         state.clock.phase = Phase::Organisation;
+        state.player_a = Some(Side::Axis);
         let at = Location::Hex(hex("B1010"));
         for id in [&hq, &infantry, &artillery] {
             state.put(id, at.clone());
@@ -508,6 +514,9 @@ mod tests {
         assert!(foot.pieces.contains_key(&old) && !foot.pieces.contains_key(&new));
         assert!(shift(&mut foot, &infantry).is_err());
 
+        state.put(&old, at);
+        let attach = Order::Attach { piece: old.clone(), to: hq.clone() };
+        state.apply(&data, Side::Axis, attach.clone()).unwrap();
         let mut lost = state.clone();
         lost.put(&old, Location::Eliminated);
         lost.reassign(&data, Side::Axis, &artillery).unwrap();
@@ -519,6 +528,8 @@ mod tests {
         assert_eq!(state.pieces[&artillery].parent, hq.unit());
         assert_eq!(state.pieces[&new].parent, artillery.unit());
         assert_eq!(state.pieces[&new].toe, strength);
+        assert_eq!(state.pieces[&new].attached_to, hq.unit());
+        assert_eq!(state.log.last().unwrap().order, attach);
         assert_eq!(state.pieces[&infantry].parent, prior);
         assert!(!state.pieces.contains_key(&old));
         assert!(shift(&mut state, &artillery).is_err());
