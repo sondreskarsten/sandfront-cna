@@ -41,6 +41,26 @@
         {#if autosave}
           <div class="sf-resume"><button class="sf-ochre" data-testid="continue" onclick={oncontinue}>Continue campaign →</button><span>{autosave}</span></div>
         {/if}
+        <div class="solo">
+          <label><small>Your side</small>
+            <select aria-label="Your side" data-testid="player-side" bind:value={side}>
+              <option value="axis">Axis</option>
+              <option value="cw">Commonwealth</option>
+            </select>
+          </label>
+          <div class="solo-play">
+            <div id="solo-match" class="match" role="status">
+              <small data-testid="solo-opponent">Computer · {side==="axis"?"Commonwealth":"Axis"}</small>
+              <span>Play uses the settings below</span>
+            </div>
+            <button class="sf-ochre" disabled={seed===null} data-testid="play" aria-describedby="solo-match solo-staff"
+              onclick={()=>seed!==null&&onnew(scenario,seed,true,combined,rail==="naval",side,readings)}>Play vs computer <span aria-hidden="true">→</span></button>
+          </div>
+        </div>
+        <p class="staff-copy" id="solo-staff" data-testid="solo-staff">
+          <span><strong>Both armies deploy automatically.</strong><br/>You choose moves, attacks and retreats.</span>
+          <span>Staff handles {combined ? "support, routine repairs and default combat losses" : "default combat losses"}.<br/>Adjust in Commanders.</span>
+        </p>
         <div class="sf-modes" role="group" aria-label="Campaign rules">
           <button aria-pressed={combined} data-testid="combined" onclick={()=>combined=true}>Combined operations <span>Land · Air · Logistics</span></button>
           <button aria-pressed={!combined} data-testid="land-only" onclick={()=>combined=false}>Land game <span>Abstract supply</span></button>
@@ -49,7 +69,7 @@
           <label><small>Scenario</small><select data-testid="scenario" aria-label="Scenario" bind:value={scenario}>
             {#each options as slug}<option value={slug}>{plans[slug][0]}</option>{/each}
           </select></label>
-          <label><small>Seed</small><input type="text" inputmode="numeric" data-testid="seed" aria-label="Seed" bind:value={seedText}/></label>
+          <label><small>Seed</small><input type="text" inputmode="numeric" data-testid="seed" aria-label="Seed" aria-invalid={seed===null} aria-describedby={seed===null?"seed-error":undefined} bind:value={seedText}/></label>
         </div>
         <p>{info[5]} <button class="sf-link" onclick={()=>manual(info[4])}>Objectives §{info[4]}</button></p>
         {#if combined}
@@ -98,30 +118,38 @@
             </div>
           </details>
         {/if}
-        <div class="solo">
-          <label><small>Your side</small>
-            <select aria-label="Your side" data-testid="player-side" bind:value={side}>
-              <option value="axis">Axis</option>
-              <option value="cw">Commonwealth</option>
-            </select>
-          </label>
-          <button class="sf-ochre" disabled={seed===null} data-testid="play" onclick={()=>seed!==null&&onnew(scenario,seed,true,combined,rail==="naval",side,readings)}>Play vs computer <span>→</span></button>
-        </div>
-        <p class="staff-copy">Both armies deploy automatically. Staff handles {combined ? "support, routine repairs and default combat losses" : "default combat losses"}. Adjust in Commanders.</p>
         <div class="sf-choices">
           <button class="sf-secondary" disabled={seed===null} data-testid="deploy" title="Auto-deploy both armies and choose every order" onclick={()=>seed!==null&&onnew(scenario,seed,true,combined,rail==="naval",undefined,readings)}>Play both sides</button>
-          <button class="sf-secondary" disabled={seed===null} data-testid="new-game" onclick={()=>seed!==null&&onnew(scenario,seed,false,combined,rail==="naval",undefined,readings)}>Deploy manually</button>
+          <button class="sf-secondary" disabled={seed===null} data-testid="new-game" title="Place and command both armies yourself" onclick={()=>seed!==null&&onnew(scenario,seed,false,combined,rail==="naval",undefined,readings)}>Deploy manually</button>
           <label class="sf-file"><span>Load save</span><input type="file" accept="application/json,.json" aria-label="Load a save" onchange={onfile}/></label>
         </div>
-        {#if seed===null}<p role="alert">Use a whole number between 0 and 9,007,199,254,740,991.</p>{/if}
+        {#if seed===null}<p role="alert" id="seed-error">Enter a seed as a whole number between 0 and 9,007,199,254,740,991.</p>{/if}
         {#if error}<p data-testid="load-error" role="alert">{error}</p>{/if}
         <div class="sf-foot">
           <button class="sf-link" data-testid="demo" onclick={study}>Walk through a battle →</button>
-          &nbsp; · &nbsp; <TurnSequence {combined}/><br/>
-          Pick either local mode for full control.
+          &nbsp; · &nbsp; <TurnSequence {combined}/>
         </div>
       </div>
     </div>
   </div>
   <div class="sf-attribution"><span>Sandfront &nbsp; / &nbsp; {combined?'Combined operations':'Land operations'}</span><span>Powered by <a href="https://github.com/basmith7/cna-engine" target="_blank" rel="noreferrer">cna-engine</a> and <a href="https://basmith.net/cna/tables/" target="_blank" rel="noreferrer">CNA Living Rules</a></span></div>
 </div>
+
+<style>
+  .match {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 8px;
+    margin-bottom: 5px;
+    font-size: 14px;
+  }
+  .match small { color: inherit; }
+  .solo-play button { width: 100%; }
+  .staff-copy {
+    display: grid;
+    grid-template-columns: minmax(11rem,.85fr) 1.15fr;
+    gap: 10px;
+  }
+</style>

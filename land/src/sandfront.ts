@@ -61,10 +61,10 @@ export function guide(v:View):[string,string,string]{
       : ['No patrols available',review,'16.0']
   }
   const systems:Record<Phase|Segment,[string,string,string]>={
-    'initiative-declaration':['Choose the first side','Player A acts before Player B. Choose again at the next operations stage.','7.11'],
+    'initiative-declaration':['Who moves first?','Decide the order of movement and combat for this stage.','7.11'],
     'weather':['Weather','Check the conditions before planning movement or using supplies.','29.0'],
     'arrival':['Reinforcements','Review arriving units and replacements for this stage.','20.0'],
-    'organisation':['Organise forces','Select a stack to reorganise it. Pass when preparations are complete.','19.0'],
+    'organisation':['Organise forces','Select a stack on the map to reorganise it. Finish when your formations are ready.','19.0'],
     'reserve-designation':['Designate reserves','Select units to keep in reserve for later movement or pass to continue.','18.0'],
     'movement-combat':['Movement and combat','Review your formations before moving or committing to combat.','8.0'],
     'movement':['Move formations','Choose a stack and tick its units. Click a highlighted destination or Shift-click a route and press Enter.','8.0'],

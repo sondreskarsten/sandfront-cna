@@ -83,12 +83,14 @@ jobs:
             failed=1
           fi
           node audit/2026-12-28-functions/update138.mjs || failed=1
+          node audit/2026-12-28-setup37/deploy.mjs --all || failed=1
           node --test tests/rule-reference.mjs tests/rules-round31-readings.mjs || failed=1
           if ROMMEL_SAVES="$RUNNER_TEMP/rommel" node --test tests/rommel-return.mjs; then
             python -X utf8 -u theatre3d/test-rommel-return.py "$RUNNER_TEMP/rommel" Sandfront-3D.html proof/rommel || failed=1
           else
             failed=1
           fi
+          python -X utf8 -u theatre3d/test-solo-launch.py proof/launch || failed=1
           python -X utf8 -u theatre3d/test-field-command.py proof/field || failed=1
           python -X utf8 -u theatre3d/test-staff-choice.py || failed=1
           python -X utf8 -u theatre3d/test-tripoli.py "$RUNNER_TEMP/maint" proof/maint || failed=1

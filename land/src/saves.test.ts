@@ -30,6 +30,12 @@ describe("randomSeed", () => {
 });
 
 describe("describeSave", () => {
+  it("labels Continue with the saved scenario, independently of new game settings", () => {
+    const save = JSON.stringify({scenario:"italian-campaign", clock:{game_turn:1,stage:1,phase:"organisation"}});
+    expect(describeSave(save, id=>id==="italian-campaign"?"The Italian Campaign":undefined))
+      .toBe("The Italian Campaign · "+describeSave(save));
+    expect(describeSave(save, ()=>undefined)).toBe(describeSave(save));
+  });
   it("reads the clock line of a save and nothing from anything else", () => {
     expect(describeSave(JSON.stringify({ clock: { game_turn: 2, stage: 3, phase: "reserve-designation", half: "A", segment: null }, pending: null }))).toBe(
       "Game-Turn 2 · OpStage 3 · F · reserve designation · Player A",

@@ -197,11 +197,6 @@ pub struct Source {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct Adjust {
-    pub axis_trucks: Trucks,
-}
-
-#[derive(Debug, Clone, Deserialize)]
 pub struct Group {
     pub axis: Source,
     pub commonwealth: Source,
@@ -221,7 +216,6 @@ pub struct Data {
     pub places: Dict<String>,
     pub bases: Vec<String>,
     pub groups: Vec<Group>,
-    pub short_trucks: Trucks,
     pub cp_step: f64,
     pub siphon_cp: f64,
     pub village: [f64; 4],
@@ -422,11 +416,6 @@ impl Data {
         }
         let scenarios: Scenarios = serde_json::from_str(SCENARIOS).unwrap();
         let groups = scenarios.groups[..4].iter().map(|g| serde_json::from_str(g.get()).unwrap()).collect();
-        #[derive(Deserialize)]
-        struct Campaigns {
-            short_campaign_adjustments: Adjust,
-        }
-        let campaigns: Campaigns = serde_json::from_str(scenarios.groups[4].get()).unwrap();
         let rules: Value = serde_json::from_str(file!("sandfront_rules_48-58")).unwrap();
         let rule = |id: &str| &rules["rules"].as_array().unwrap().iter().find(|r| r["id"] == id).unwrap()["params"];
 
@@ -453,7 +442,6 @@ impl Data {
             places,
             bases,
             groups,
-            short_trucks: campaigns.short_campaign_adjustments.axis_trucks,
             cp_step: number(&rule("49.13")["cp_per_step"]),
             siphon_cp: number(&rule("49.17")["cp"]),
             village: four(&chart("54.12")["rows"]["village"]),

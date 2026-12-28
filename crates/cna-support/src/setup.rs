@@ -226,12 +226,9 @@ impl<'a> Run<'a> {
                 }
             }
         }
-        if self.w.scenario == "short-campaign-game" && axis {
-            for class in TYPES {
-                let actual = self.me().trucks.iter().filter(|t| t.class == class).fold(0., |n, t| n + t.count);
-                self.park("Tripoli", class, (d.short_trucks.get(class) - actual).max(0.), None)?;
-            }
-        }
+        // The Short campaign uses the same opening trucks as Rommel's
+        // Arrival (64.3). Only future orders use the 64.53 production
+        // limits, tracked separately by sea::truck_orders.
         // §59.45 permits extra starting cargo. Allocate starter rations and
         // water within the printed lift of the first-line vehicles.
         for (h, list) in &units {
