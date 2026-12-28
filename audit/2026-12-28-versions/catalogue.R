@@ -2,7 +2,7 @@
 # convention and final line feed. No switch text or manual is copied.
 source("audit/2026-12-26-functions/load.R")
 path <- Sys.getenv("SANDFRONT_RULES")
-pin <- "3a7317f801a2e5466500f9679fcfa5083a1d14fc"
+pin <- "d7b9bb404b18a072f49b5802066b9c3b06ebba65"
 git <- function(...) system2("git", c("-C", shQuote(path), ...), stdout=TRUE)
 stopifnot(nzchar(path), identical(git("rev-parse", "HEAD"), pin),
           length(git("status","--porcelain","--","R","data","NAMESPACE","inst/variants")) == 0L)
@@ -12,25 +12,32 @@ read <- function(file) read.csv(file.path(path,"inst","variants",paste0(file,".c
 points <- read("points")
 versions <- read("versions")
 holders <- read("holders")
-flags <- c("F20","F204","F206")
+axes <- c("F204","F206","F75","F118","F122","F136")
+flags <- c("F20",axes)
 choices <- setNames(points$default,points$flag)
 base <- "spi-1979"
-stopifnot(base %in% versions$version, all(choices[flags] == c("A","A","B")),
-          all(flags %in% holders$flag[holders$source==base]))
+stopifnot(base %in% versions$version, all(choices[flags] == c("A","A","B",rep("A",4))),
+          all(c("F20","F204","F206","F118") %in% holders$flag[holders$source==base]),
+          all(c("F75","F122","F136") %in% holders$flag[holders$source=="sandfront"]))
 # Only combinations with a crosswalk can carry a reference fingerprint.
 # See audit/2026-12-28-combat and audit/2026-12-27-functions for the
 # paired observations. Unresolved points without observations stay NA.
 observed <- c(F123="B", F124="B", F147="A", F154="A", F155="A", F218="A")
 fingerprints <- list()
-for (fire in c("A","B")) for (rail in c("A","B")) {
-  inputs <- c(r$version_rulings(base),as.list(observed),list(F204=fire,F206=rail))
+# Generate the R fingerprints even for readings the game rejects at setup.
+grid <- expand.grid(setNames(rep(list(c("A","B")),length(axes)),rev(axes)),
+                    stringsAsFactors=FALSE)[axes]
+for (i in seq_len(nrow(grid))) {
+  combination <- as.list(grid[i, ])
+  inputs <- c(r$version_rulings(base),as.list(observed),combination)
   resolved <- r$resolved_rulings(list(rulings=inputs), played=TRUE)
   check <- choices[points$effect=="code"]
   check[names(observed)] <- observed
-  check[c("F204","F206")] <- c(fire,rail)
+  check[axes] <- unlist(combination)
   stopifnot(identical(check[sort(names(check))],resolved[sort(names(resolved))]))
-  fingerprints[[paste0(fire,rail)]] <- r$rules_hash(resolved)
+  fingerprints[[paste0(unlist(combination),collapse="")]] <- r$rules_hash(resolved)
 }
+stopifnot(length(unique(unlist(fingerprints))) == 2^length(axes))
 out <- list(catalogue_commit=pin, version=base, reference_points=length(resolved),
             rulings=as.list(observed), reference_hashes=fingerprints)
 target <- "crates/cna-game/src/reading-profiles.json"
@@ -52,8 +59,8 @@ notes <- function(flag, choice) {
 }
 explain <- lapply(names(observed), function(flag) notes(flag, observed[[flag]]))
 launch <- list(commit=pin, version=base, count=length(resolved), fixed=explain,
-               naval=list(rail=notes("F206","B"), hash=fingerprints$AB),
-               truck=list(rail=notes("F206","A"), hash=fingerprints$AA))
+               naval=list(rail=notes("F206","B"), hash=fingerprints$ABAAAA),
+               truck=list(rail=notes("F206","A"), hash=fingerprints$AAAAAA))
 labels <- paste0(jsonlite::toJSON(launch,auto_unbox=TRUE,pretty=TRUE,na="null"),"\n")
 target <- "land/src/reading-notes.json"
 if ("--write" %in% commandArgs(trailingOnly=TRUE)) {
