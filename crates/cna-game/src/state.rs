@@ -567,6 +567,11 @@ pub struct GameState {
     /// What each tank delivery or recovery squadron has done (22.6, 22.7).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub workshops: BTreeMap<PieceId, crate::workshop::Workshop>,
+    /// The OpStage in which each road or railroad construction unit was
+    /// eliminated: it returns as a reinforcement in the sixth after (key f
+    /// of chart 20.3).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub construction_lost: BTreeMap<PieceId, cna_data::time::GameTime>,
     /// Repaired TOE points by side, hex and weapon system: replacement
     /// points waiting where they were repaired for a unit to absorb them
     /// (22.5, 20.41). A save from before they stood in a hex loses them.
@@ -832,6 +837,7 @@ impl GameState {
             destroyed_tanks: BTreeMap::new(),
             destroyed_rolled: BTreeSet::new(),
             workshops: BTreeMap::new(),
+            construction_lost: BTreeMap::new(),
             repaired: BTreeMap::new(),
             railed: BTreeSet::new(),
             prisoners: BTreeMap::new(),

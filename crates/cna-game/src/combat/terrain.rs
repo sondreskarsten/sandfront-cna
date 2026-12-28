@@ -57,11 +57,14 @@ impl GameState {
 
     /// The in-hex shift for fire of `kind` into `hex` (12.33, 14.3x,
     /// 15.3x): the better of its terrain's and its fortification's, never
-    /// their sum; armour targets take a fortification's only in a major
-    /// city (TEC footnote 12). None where the terrain prohibits the fire.
+    /// their sum. Against barrage, armour targets take a fortification's
+    /// only in a major city: TEC footnote 12 is printed on the barrage
+    /// shifts of the three fortification rows alone, so anti-armour fire
+    /// and close assault take the fortification's shift in any hex. None
+    /// where the terrain prohibits the fire.
     pub fn in_hex_shift(&self, data: &Data, hex: &HexId, kind: Kind, armour: bool) -> Option<i32> {
         let terrain = hex_shift(data, hex, kind)?;
-        if armour && city_level(data, hex) == 0 {
+        if kind == Kind::Barrage && armour && city_level(data, hex) == 0 {
             return Some(terrain);
         }
         let fort = fortification_shift(data, self.fortification_level(data, hex), kind);
@@ -297,12 +300,25 @@ mod tests {
             state.in_hex_shift(&data, &clear, Kind::Defence, false),
             Some(-2)
         );
-        // Armour outside a major city gets no fortification benefit
-        // (TEC footnote 12), in barrage or anti-armour fire.
+        // Armour outside a major city gets no fortification benefit against
+        // barrage: TEC footnote 12 stands on the barrage shifts alone (8.37,
+        // scan n69). Anti-armour fire takes the fortification's own shift.
         assert_eq!(
             state.in_hex_shift(&data, &clear, Kind::AntiArmour, true),
-            Some(0)
+            Some(-1)
         );
+        for (level, shift) in [(2, -2), (3, -2)] {
+            state.fortifications.insert(clear.clone(), level);
+            assert_eq!(
+                state.in_hex_shift(&data, &clear, Kind::AntiArmour, true),
+                Some(shift)
+            );
+            assert_eq!(
+                state.in_hex_shift(&data, &clear, Kind::Barrage, true),
+                Some(0)
+            );
+        }
+        state.fortifications.insert(clear.clone(), 1);
         assert_eq!(
             state.in_hex_shift(&data, &clear, Kind::Barrage, true),
             Some(0)

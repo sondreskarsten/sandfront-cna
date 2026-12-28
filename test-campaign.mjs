@@ -222,8 +222,17 @@ test('§§34.82, 35.12 ground support units are counters that follow their plane
   const g=setup(t),onMap=h=>/^[A-E]\d{4}$/.test(h),counters=v=>Object.values(v.pieces).filter(p=>p.kind==='ground-support')
   const crews=air=>['axis','cw'].flatMap(s=>air[s].squadrons.map(q=>({s,...q})))
   const based=crews(g.state.air).filter(q=>q.qty&&onMap(q.base)),v=read(g)
-  assert.equal(counters(v).length,based.length)
-  for(const q of based)assert.equal(v.pieces[q.crew].location.hex,q.base)
+  // Graziani (§§60.32, 60.42) has 39 Axis and 14 Commonwealth crews available.
+  // The fifteenth Commonwealth squadron keeps its aircraft without a counter.
+  assert.deepEqual(based.filter(q=>!q.crew).map(q=>[q.s,q.id,q.base,q.qty]),[['cw','C15','D3416',3]])
+  const assigned=based.filter(q=>q.crew)
+  for(const [side,n] of [['axis',36],['cw',14]])assert.equal(assigned.filter(q=>q.s===side).length,n)
+  assert.equal(new Set(assigned.map(q=>q.crew)).size,assigned.length)
+  assert.equal(counters(v).length,assigned.length)
+  for(const q of assigned){
+    const p=v.pieces[q.crew]
+    assert.deepEqual([p.kind,p.side,p.location.hex],['ground-support',q.s,q.base])
+  }
   assert.ok(crews(g.state.air).every(q=>onMap(q.base)||!q.crew))
   restored(g)
 

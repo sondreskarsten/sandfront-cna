@@ -292,6 +292,7 @@ impl GameState {
     /// rail (8.73, 1979 errata), reserve ends (18.2x), and
     /// engaged markers come off (15.81).
     pub(crate) fn start_stage(&mut self) {
+        self.note_construction_lost();
         let railed = std::mem::take(&mut self.railed);
         self.field_rolled.clear();
         self.returned.clear();
