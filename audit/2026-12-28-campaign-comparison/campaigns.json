@@ -1,0 +1,366 @@
+[
+  {
+    "seed": 7,
+    "standard": {
+      "axis": {
+        "moves": 219,
+        "cp": 2692,
+        "resolvedAssaults": 16,
+        "deliveries": 37,
+        "declinedAttacks": 0,
+        "noAssaultTargets": 239,
+        "purchases": 141,
+        "objectives": 95,
+        "unused": 2272,
+        "score": 2367,
+        "last": 60,
+        "late": 0,
+        "result": "strategic"
+      },
+      "cw": {
+        "moves": 982,
+        "cp": 12786,
+        "resolvedAssaults": 16,
+        "deliveries": 445,
+        "declinedAttacks": 0,
+        "noAssaultTargets": 238,
+        "purchases": 71,
+        "objectives": 0,
+        "unused": 830,
+        "score": 830,
+        "last": 77,
+        "late": 0,
+        "result": null
+      },
+      "hashes": {
+        "test-computer-play.mjs": "2e728c8cea3648233280a95f64bd7b7d2598750cac4774b3fce9b967807f54c1",
+        "land-orders.js": "644876741b30dce5422e58b144a1450d82755dd531128d300d52e84ea544fda7",
+        "campaign.js": "3431e4ee84b79614cb15a069326ff9a37c6b908da9c7923574a818e3cb40de57",
+        "land/src/pkg/cna_web_bg.wasm": "26dc826433a52591614919b0549b6b661163bf22cdec4669645c76b6641687e7"
+      },
+      "relay": null
+    },
+    "reserve": {
+      "axis": {
+        "moves": 485,
+        "cp": 5874,
+        "resolvedAssaults": 15,
+        "deliveries": 198,
+        "declinedAttacks": 0,
+        "noAssaultTargets": 308,
+        "purchases": 187,
+        "objectives": 95,
+        "unused": 2178,
+        "score": 2273,
+        "last": 277,
+        "late": 1,
+        "result": "strategic"
+      },
+      "cw": {
+        "moves": 955,
+        "cp": 11982,
+        "resolvedAssaults": 18,
+        "deliveries": 360,
+        "declinedAttacks": 0,
+        "noAssaultTargets": 304,
+        "purchases": 88,
+        "objectives": 0,
+        "unused": 784,
+        "score": 784,
+        "last": 154,
+        "late": 0,
+        "result": null
+      },
+      "hashes": {
+        "test-computer-play.mjs": "ff772aefbe2a20c5e8497045a38bdf594b620e500fb941dd598e95424b34db75",
+        "land-orders.js": "644876741b30dce5422e58b144a1450d82755dd531128d300d52e84ea544fda7",
+        "campaign.js": "3431e4ee84b79614cb15a069326ff9a37c6b908da9c7923574a818e3cb40de57",
+        "land/src/pkg/cna_web_bg.wasm": "26dc826433a52591614919b0549b6b661163bf22cdec4669645c76b6641687e7",
+        "audit/2026-12-28-nofilia/relay.mjs": "e785c37a35d66326e96e716c4eb9e409b05340d8407fd4c3fae1ab495eff6885"
+      },
+      "relay": {
+        "mode": "reserve",
+        "depots": 1,
+        "stores": 16,
+        "fuel": 13,
+        "water": 28,
+        "drafts": 22,
+        "held": 271
+      }
+    },
+    "firstDifference": 5
+  },
+  {
+    "seed": 19,
+    "standard": {
+      "axis": {
+        "moves": 192,
+        "cp": 2328.5,
+        "resolvedAssaults": 12,
+        "deliveries": 18,
+        "declinedAttacks": 0,
+        "noAssaultTargets": 318,
+        "purchases": 164,
+        "objectives": 95,
+        "unused": 2175,
+        "score": 2270,
+        "last": 179,
+        "late": 0,
+        "result": "strategic"
+      },
+      "cw": {
+        "moves": 1261,
+        "cp": 15643.5,
+        "resolvedAssaults": 10,
+        "deliveries": 336,
+        "declinedAttacks": 0,
+        "noAssaultTargets": 321,
+        "purchases": 97,
+        "objectives": 0,
+        "unused": 787,
+        "score": 787,
+        "last": 91,
+        "late": 0,
+        "result": null
+      },
+      "hashes": {
+        "test-computer-play.mjs": "2e728c8cea3648233280a95f64bd7b7d2598750cac4774b3fce9b967807f54c1",
+        "land-orders.js": "644876741b30dce5422e58b144a1450d82755dd531128d300d52e84ea544fda7",
+        "campaign.js": "3431e4ee84b79614cb15a069326ff9a37c6b908da9c7923574a818e3cb40de57",
+        "land/src/pkg/cna_web_bg.wasm": "26dc826433a52591614919b0549b6b661163bf22cdec4669645c76b6641687e7"
+      },
+      "relay": null
+    },
+    "reserve": {
+      "axis": {
+        "moves": 393,
+        "cp": 5002,
+        "resolvedAssaults": 9,
+        "deliveries": 210,
+        "declinedAttacks": 0,
+        "noAssaultTargets": 322,
+        "purchases": 213,
+        "objectives": 95,
+        "unused": 2073,
+        "score": 2168,
+        "last": 183,
+        "late": 0,
+        "result": "strategic"
+      },
+      "cw": {
+        "moves": 939,
+        "cp": 12567,
+        "resolvedAssaults": 8,
+        "deliveries": 289,
+        "declinedAttacks": 0,
+        "noAssaultTargets": 323,
+        "purchases": 84,
+        "objectives": 0,
+        "unused": 810,
+        "score": 810,
+        "last": 174,
+        "late": 0,
+        "result": null
+      },
+      "hashes": {
+        "test-computer-play.mjs": "ff772aefbe2a20c5e8497045a38bdf594b620e500fb941dd598e95424b34db75",
+        "land-orders.js": "644876741b30dce5422e58b144a1450d82755dd531128d300d52e84ea544fda7",
+        "campaign.js": "3431e4ee84b79614cb15a069326ff9a37c6b908da9c7923574a818e3cb40de57",
+        "land/src/pkg/cna_web_bg.wasm": "26dc826433a52591614919b0549b6b661163bf22cdec4669645c76b6641687e7",
+        "audit/2026-12-28-nofilia/relay.mjs": "e785c37a35d66326e96e716c4eb9e409b05340d8407fd4c3fae1ab495eff6885"
+      },
+      "relay": {
+        "mode": "reserve",
+        "depots": 1,
+        "stores": 25,
+        "fuel": 15,
+        "water": 34,
+        "drafts": 9,
+        "held": 259
+      }
+    },
+    "firstDifference": 5
+  },
+  {
+    "seed": 23,
+    "standard": {
+      "axis": {
+        "moves": 270,
+        "cp": 2822,
+        "resolvedAssaults": 23,
+        "deliveries": 40,
+        "declinedAttacks": 0,
+        "noAssaultTargets": 273,
+        "purchases": 167,
+        "objectives": 95,
+        "unused": 2222,
+        "score": 2317,
+        "last": 75,
+        "late": 0,
+        "result": "strategic"
+      },
+      "cw": {
+        "moves": 1057,
+        "cp": 13818,
+        "resolvedAssaults": 13,
+        "deliveries": 226,
+        "declinedAttacks": 0,
+        "noAssaultTargets": 286,
+        "purchases": 101,
+        "objectives": 10,
+        "unused": 766,
+        "score": 776,
+        "last": 174,
+        "late": 0,
+        "result": null
+      },
+      "hashes": {
+        "test-computer-play.mjs": "2e728c8cea3648233280a95f64bd7b7d2598750cac4774b3fce9b967807f54c1",
+        "land-orders.js": "644876741b30dce5422e58b144a1450d82755dd531128d300d52e84ea544fda7",
+        "campaign.js": "3431e4ee84b79614cb15a069326ff9a37c6b908da9c7923574a818e3cb40de57",
+        "land/src/pkg/cna_web_bg.wasm": "26dc826433a52591614919b0549b6b661163bf22cdec4669645c76b6641687e7"
+      },
+      "relay": null
+    },
+    "reserve": {
+      "axis": {
+        "moves": 442,
+        "cp": 5307,
+        "resolvedAssaults": 27,
+        "deliveries": 210,
+        "declinedAttacks": 0,
+        "noAssaultTargets": 302,
+        "purchases": 206,
+        "objectives": 295,
+        "unused": 2166,
+        "score": 2461,
+        "last": 151,
+        "late": 0,
+        "result": "strategic"
+      },
+      "cw": {
+        "moves": 831,
+        "cp": 11205.5,
+        "resolvedAssaults": 11,
+        "deliveries": 255,
+        "declinedAttacks": 0,
+        "noAssaultTargets": 318,
+        "purchases": 87,
+        "objectives": 0,
+        "unused": 807,
+        "score": 807,
+        "last": 101,
+        "late": 0,
+        "result": null
+      },
+      "hashes": {
+        "test-computer-play.mjs": "ff772aefbe2a20c5e8497045a38bdf594b620e500fb941dd598e95424b34db75",
+        "land-orders.js": "644876741b30dce5422e58b144a1450d82755dd531128d300d52e84ea544fda7",
+        "campaign.js": "3431e4ee84b79614cb15a069326ff9a37c6b908da9c7923574a818e3cb40de57",
+        "land/src/pkg/cna_web_bg.wasm": "26dc826433a52591614919b0549b6b661163bf22cdec4669645c76b6641687e7",
+        "audit/2026-12-28-nofilia/relay.mjs": "e785c37a35d66326e96e716c4eb9e409b05340d8407fd4c3fae1ab495eff6885"
+      },
+      "relay": {
+        "mode": "reserve",
+        "depots": 1,
+        "stores": 14,
+        "fuel": 14,
+        "water": 28,
+        "drafts": 8,
+        "held": 265
+      }
+    },
+    "firstDifference": 5
+  },
+  {
+    "seed": 41,
+    "standard": {
+      "axis": {
+        "moves": 213,
+        "cp": 2469,
+        "resolvedAssaults": 15,
+        "deliveries": 33,
+        "declinedAttacks": 0,
+        "noAssaultTargets": 317,
+        "purchases": 159,
+        "objectives": 95,
+        "unused": 2238,
+        "score": 2333,
+        "last": 31,
+        "late": 0,
+        "result": "strategic"
+      },
+      "cw": {
+        "moves": 1063,
+        "cp": 13052.5,
+        "resolvedAssaults": 16,
+        "deliveries": 257,
+        "declinedAttacks": 0,
+        "noAssaultTargets": 313,
+        "purchases": 97,
+        "objectives": 0,
+        "unused": 775,
+        "score": 775,
+        "last": 252,
+        "late": 1,
+        "result": null
+      },
+      "hashes": {
+        "test-computer-play.mjs": "2e728c8cea3648233280a95f64bd7b7d2598750cac4774b3fce9b967807f54c1",
+        "land-orders.js": "644876741b30dce5422e58b144a1450d82755dd531128d300d52e84ea544fda7",
+        "campaign.js": "3431e4ee84b79614cb15a069326ff9a37c6b908da9c7923574a818e3cb40de57",
+        "land/src/pkg/cna_web_bg.wasm": "26dc826433a52591614919b0549b6b661163bf22cdec4669645c76b6641687e7"
+      },
+      "relay": null
+    },
+    "reserve": {
+      "axis": {
+        "moves": 390,
+        "cp": 4609.5,
+        "resolvedAssaults": 17,
+        "deliveries": 168,
+        "declinedAttacks": 0,
+        "noAssaultTargets": 313,
+        "purchases": 178,
+        "objectives": 75,
+        "unused": 2205,
+        "score": 2280,
+        "last": 176,
+        "late": 0,
+        "result": "strategic"
+      },
+      "cw": {
+        "moves": 1175,
+        "cp": 14362.5,
+        "resolvedAssaults": 14,
+        "deliveries": 294,
+        "declinedAttacks": 0,
+        "noAssaultTargets": 311,
+        "purchases": 87,
+        "objectives": 0,
+        "unused": 803,
+        "score": 803,
+        "last": 252,
+        "late": 1,
+        "result": null
+      },
+      "hashes": {
+        "test-computer-play.mjs": "ff772aefbe2a20c5e8497045a38bdf594b620e500fb941dd598e95424b34db75",
+        "land-orders.js": "644876741b30dce5422e58b144a1450d82755dd531128d300d52e84ea544fda7",
+        "campaign.js": "3431e4ee84b79614cb15a069326ff9a37c6b908da9c7923574a818e3cb40de57",
+        "land/src/pkg/cna_web_bg.wasm": "26dc826433a52591614919b0549b6b661163bf22cdec4669645c76b6641687e7",
+        "audit/2026-12-28-nofilia/relay.mjs": "e785c37a35d66326e96e716c4eb9e409b05340d8407fd4c3fae1ab495eff6885"
+      },
+      "relay": {
+        "mode": "reserve",
+        "depots": 1,
+        "stores": 11,
+        "fuel": 11,
+        "water": 19,
+        "drafts": 11,
+        "held": 150
+      }
+    },
+    "firstDifference": 5
+  }
+]
