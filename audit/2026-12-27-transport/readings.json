@@ -1,0 +1,87 @@
+{
+  "A": {
+    "track": [1, 2],
+    "slope": [2, 3],
+    "unfinished": [1, 2],
+    "wadi": [4, 8],
+    "road": [0.5, 0.5],
+    "rain": [2, 3],
+    "destroyed": [2, 3],
+    "country": [2, 5],
+    "marsh": [2, 7],
+    "desert": null,
+    "journey": [10, 20, 0, 0]
+  },
+  "B": {
+    "track": [1, 3],
+    "slope": [2, 5],
+    "unfinished": [1, 3],
+    "wadi": [4, 10],
+    "road": [0.5, 0.5],
+    "rain": [2, 3],
+    "destroyed": [2, 5],
+    "country": [2, 5],
+    "marsh": [2, 7],
+    "desert": null,
+    "journey": [10, 25, 4, 3]
+  },
+  "other": {
+    "track": [1, 2],
+    "slope": [2, 3],
+    "unfinished": [1, 2],
+    "wadi": [4, 8],
+    "road": [0.5, 0.5],
+    "rain": [2, 3],
+    "destroyed": [2, 3],
+    "country": [2, 4],
+    "marsh": null,
+    "desert": [4, 24],
+    "journey": [10, 20, 0, 0]
+  },
+  "mixed": {
+    "A": {
+      "bp": [20, 20, 20],
+      "left": [10, 10, 10]
+    },
+    "B": {
+      "bp": [30, 25, 25],
+      "left": [6, 7, 7]
+    }
+  },
+  "loads": {
+    "light": {
+      "cpa": 40,
+      "infantry": 25,
+      "guns": null,
+      "riders": 8,
+      "ammo": 2,
+      "fuel": 50,
+      "stores": 6,
+      "water": 40
+    },
+    "medium": {
+      "cpa": 30,
+      "infantry": 20,
+      "guns": 15,
+      "riders": 4,
+      "ammo": 4,
+      "fuel": 120,
+      "stores": 15,
+      "water": 100
+    },
+    "heavy": {
+      "cpa": 30,
+      "infantry": 20,
+      "guns": 15,
+      "riders": 2,
+      "ammo": 8,
+      "fuel": 250,
+      "stores": 30,
+      "water": 200
+    }
+  },
+  "short": [70, 275, 60],
+  "adjusted": [800, 2400, 500],
+  "crusader": [150, 480, 170],
+  "axis": [130, 260, 50]
+}
