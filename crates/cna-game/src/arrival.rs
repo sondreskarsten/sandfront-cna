@@ -485,8 +485,11 @@ mod tests {
         for id in [&infantry, &artillery] {
             assert!(state.parent_shifts(&data, Side::Axis).contains(&(id.clone(), Some(hq.clone()))));
             assert!(shift(&mut state, id).is_err());
-            state.attach(&data, Side::Axis, id, &hq).unwrap();
         }
+        // Under 19.5 only one extra brigade may attach at a time.
+        let mut foot = state.clone();
+        foot.attach(&data, Side::Axis, &infantry, &hq).unwrap();
+        state.attach(&data, Side::Axis, &artillery, &hq).unwrap();
         for turn in [54, 59] {
             let mut missed = state.clone();
             missed.clock.game_turn = turn;
@@ -499,12 +502,17 @@ mod tests {
             assert_eq!(serde_json::to_string(&missed).unwrap(), before);
         }
 
-        let mut foot = state.clone();
         shift(&mut foot, &infantry).unwrap();
         assert_eq!(foot.pieces[&infantry].parent, hq.unit());
         assert!(foot.pieces[&artillery].parent.is_none());
         assert!(foot.pieces.contains_key(&old) && !foot.pieces.contains_key(&new));
         assert!(shift(&mut foot, &infantry).is_err());
+
+        let mut lost = state.clone();
+        lost.put(&old, Location::Eliminated);
+        lost.reassign(&data, Side::Axis, &artillery).unwrap();
+        assert_eq!(lost.pieces[&artillery].parent, hq.unit());
+        assert!(!lost.pieces.contains_key(&new));
 
         let events = shift(&mut state, &artillery).unwrap();
         assert!(events.contains(&Event::Replaced { piece: new.clone(), was: old.clone() }));
@@ -514,6 +522,7 @@ mod tests {
         assert_eq!(state.pieces[&infantry].parent, prior);
         assert!(!state.pieces.contains_key(&old));
         assert!(shift(&mut state, &artillery).is_err());
+        state.attach(&data, Side::Axis, &infantry, &hq).unwrap();
         shift(&mut state, &infantry).unwrap();
         assert_eq!(state.pieces[&infantry].parent, hq.unit());
     }
