@@ -41,7 +41,9 @@
   {#each field.damage||[] as damage (damage.hex)}
     {#if isHex(damage.hex)}
       {@const [x,y]=centre(damage.hex)}
-      <g data-testid="works-marker" transform={`translate(${x-8} ${y-9}) scale(${Math.min(1.35,Math.max(.85,2.2/scale))})`}>
+      <g data-testid="works-marker" data-works-at={damage.hex} role="img"
+        aria-label={[damage.closed && 'Workshop closed',damage.rail && 'Rail line cut',damage.road && 'Road reduced to track',damage.work && 'Engineering in progress'].filter(Boolean).join(' · ')}
+        transform={`translate(${x-8} ${y-9}) scale(${Math.min(1.35,Math.max(.85,2.2/scale))})`}>
         <circle r="5.7" fill={damage.work?'#5d411d':'#9d392a'} stroke="#fff1c4" stroke-width=".65"/>
         {#if damage.work}
           <path d="M-2.7 3.2 1.5-1.4M-1-2.8Q2-3.5 3 1" stroke-linecap="round" stroke-width="1.6" fill="none" stroke="#ffdb76"/>
