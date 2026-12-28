@@ -129,7 +129,9 @@ function compare(g,withReserve=false){
 }
 
 test('Land solo passes only completed assaults and retains the same commander’s choices',t=>{
-  const g=Game.newGame('grazianis-offensive',53n)
+  // Match the fresh Land entry point on builds with versioned supply movement.
+  const scenario='grazianis-offensive'
+  const g=Game.landWithSupplyFuel?.(scenario,53n) ?? Game.newGame(scenario,53n)
   let held
   t.after(()=>{held?.free();g.free()})
   LandOrders.deploy(g)
