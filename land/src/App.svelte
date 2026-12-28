@@ -118,7 +118,6 @@
   }
   // Use the same replacement recommendation as the computer commander.
   // The full list stays available for manual orders, including a risky rebuild.
-  const gunPlan=$derived(view?.support?.key==='air' && view.support.commands.some(c=>c.id==='aa.done'||c.id==='aa.missions'||c.id.startsWith('aa.site.')))
   const staffOrder=$derived.by(()=>{
     const phase=view?.support
     if(!phase)return
@@ -313,11 +312,13 @@
         !(staff[view.to_act] || seats[view.to_act === "cw" ? "axis" : "cw"] === "bot")) return null;
     return emptyCombatOrder(view.pending.sealed.step, sealed?.ok ?? null);
   });
-  // A tow off the map is a commitment. Keep its first leg with the player.
-  const maintenance = $derived(view?.clock.phase === "repair" && !view.pending &&
-    !view.tripoli_tows?.some(t => t.stage === 0));
+  // Starting a tow or moving a workshop changes its destination.
+  // These legal map orders may be absent from the staff shortlist.
+  const maintenance = $derived(view?.clock.phase === "repair" && !view.pending && !view.support &&
+    !view.tripoli_tows?.some(t => t.stage === 0) && !squadrons(view).length && !towable(view).length);
   const delegated = $derived(!!view?.to_act && staff[view.to_act] && (!!view.support || maintenance));
   const automatic=$derived(!!view?.to_act&&(seats[view.to_act]!=='human'||delegated||!!emptyAnswer));
+  const gunPlan=$derived(view?.support?.key==='air' && view.support.commands.some(c=>c.id==='aa.done'||c.id==='aa.missions'||c.id.startsWith('aa.site.')))
   const stageGuide=$derived(view ? guide(view) : null);
   function reviewDecision() {
     const panel = ordersPanel?.querySelector<HTMLElement>('[data-testid="pending"],[data-testid="setup"]');
@@ -951,7 +952,7 @@
     custom = [];
     log = [];
     placedNow=[];railStops=[];march=null;tow=null;stopping=false;
-    curtain = curtained && privacy ? curtainAfter(null, view.to_act) : null;
+    curtain = curtained && privacy && view.to_act && seats[view.to_act] === "human" ? curtainAfter(null, view.to_act) : null;
     reportOpen = true;
     illegal = null;
     autosaveNow();
@@ -981,7 +982,7 @@
    * any, is kept and the reason shown. A player's load opens behind the
    * curtain (`curtained`): whoever loads may be the side not to act.
    */
-  async function loadJson(json: string, curtained = true, controls = localCommand()): Promise<boolean> {
+  async function loadJson(json: string, curtained = true, controls = {...localCommand(), privacy}): Promise<boolean> {
     try {
       const loaded = LocalEngine.load(json);
       configure(controls);
