@@ -1046,6 +1046,47 @@ mod tests {
     }
 
     #[test]
+    fn a_crowded_supply_stop_does_not_close_the_line_32_1x() {
+        use crate::reach::Purpose;
+        let data = graziani();
+        let (mut state, ids) = at_rail(&data, "E3613");
+        let original = state.reachable(&data, Side::Cw, &ids, Purpose::Rail).unwrap();
+        let to = original.iter().find(|r| {
+            r.path.len() > 1
+                && state.supply_units_at(&r.hex) == 0
+                && state.supply_units_at(&r.path[r.path.len() - 2]) < 3
+                && data.map.hex(&r.hex).unwrap().terrain.name() == "clear"
+                && original.iter().any(|next| next.path.len() > r.path.len() && next.path.starts_with(&r.path))
+        }).unwrap();
+        let previous = to.path[to.path.len() - 2].clone();
+        let through = original.iter().find(|r| r.path.len() > to.path.len() && r.path.starts_with(&to.path)).unwrap();
+        let others: Vec<_> = state.pieces.values()
+            .filter(|p| p.side == Side::Cw && p.kind.is_supply() && !ids.contains(&p.id)
+                && !original.iter().any(|r| p.hex() == Some(&r.hex)))
+            .take(2).map(|p| p.id.clone()).collect();
+        assert_eq!(others.len(), 2);
+        for id in others {
+            state.put(&id, Location::Hex(to.hex.clone()));
+        }
+        let one = state.reachable(&data, Side::Cw, &ids[..1], Purpose::Rail).unwrap();
+        assert!(one.iter().any(|r| r.hex == to.hex));
+        let both = state.reachable(&data, Side::Cw, &ids, Purpose::Rail).unwrap();
+        assert_eq!(both, original.iter().filter(|r| r.hex != to.hex).cloned().collect::<Vec<_>>());
+        let err = state.clone().apply(&data, Side::Cw, run(&ids, &to.path)).unwrap_err();
+        assert_eq!(err.case, "32.1x");
+        state.clone().apply(&data, Side::Cw, run(&ids, &through.path)).unwrap();
+        // One passenger gets off earlier. The other now fits at the end.
+        let order = Order::Rail {
+            pieces: ids.clone(),
+            path: to.path.clone(),
+            stops: vec![RailStop { at: previous.clone(), off: ids[..1].to_vec(), on: vec![] }],
+        };
+        state.apply(&data, Side::Cw, order).unwrap();
+        assert_eq!(state.pieces[&ids[0]].hex(), Some(&previous));
+        assert_eq!(state.pieces[&ids[1]].hex(), Some(&to.hex));
+    }
+
+    #[test]
     fn a_rail_run_follows_the_line_one_way_32_3x() {
         let data = graziani();
         let line = railway(&data);
