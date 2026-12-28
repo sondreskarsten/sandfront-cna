@@ -141,6 +141,22 @@ test('5:19:41 | six Axis tows, a separate repair window and one paid major roll'
   const replay=reopen(t,ready)
   assert.deepEqual(issue(replay,'axis',maintain),events)
   assert.ok(replay.save()===g.save())
+
+  // Subsequent windows can repair the remaining points. All released fuel
+  // reaches the box, and nothing is duplicated in map replacement pools.
+  const mapPool=JSON.parse(g.save()).repaired
+  for(const attempted of [2,1]){
+    const next=nextRepair(g)
+    assert.deepEqual(next.tripoli_repairs,[{weapon,points:attempted}])
+    const roll=issue(g,'axis',maintain).find(e=>e['repaired-tripoli'])['repaired-tripoli']
+    assert.equal(roll.repaired,1)
+    roundTrip(g)
+  }
+  assert.deepEqual(view(g).tripoli.repaired,{[weapon]:4})
+  assert.deepEqual(view(g).tripoli.lots,[])
+  assert.deepEqual(JSON.parse(g.save()).repaired,mapPool)
+  assert.deepEqual(g.state.logistics.axis.vehicleFuel??[],[])
+  assert.deepEqual(g.state.logistics.axis.dumps.Tripoli,{...stock,stores:243,fuel:5009})
 })
 
 test('5:19:41 | only eligible Axis tanks at the western exit leave the map',t=>{
