@@ -100,7 +100,7 @@ def exercise(browser, start):
         options.select_option('rail-D3602-D3603-ammo')
         issue('sent')
         plan()
-        expect(options.locator('option[value="rail-D3603-D3602-ammo"]')).to_have_count(1)
+        expect(options.locator('option[value="rail-D3603-D3602-stores"]')).to_have_count(1)
         expect(options.locator('option[value="rail-D3602-D3603-fuel"]')).to_have_count(0)
         expect(options.locator('option[value^="train-"]')).to_have_count(1)
         snap('return')

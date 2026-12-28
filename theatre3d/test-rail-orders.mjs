@@ -29,7 +29,7 @@ function windowAt(t,tons){
   const a=s.sandfront.logistics.axis
   Object.assign(a,{rail:Object.fromEntries(line.map(h=>[h,true])),rolling:{D3604:tons}})
   a.dumps.D3602={fuel:250,ammo:50,stores:250,water:0}
-  a.dumps.D3603={fuel:0,ammo:0,stores:0,water:0}
+  a.dumps.D3603={fuel:0,ammo:0,stores:20,water:0}
   a.trucks.find(t=>!t.attached).hex='D3602'
   const g=Game.load(JSON.stringify(s))
   t.after(()=>g.free())
@@ -69,7 +69,7 @@ test('Naval railway exposes both ends and actual freight capacity',t=>{
   capture(g,'sent')
   const back=orders(g)
   assert.deepEqual(back.filter(r=>r.rail.kind==='Troops').map(r=>r.id),['train-'+id+'-D3602'])
-  assert.ok(back.some(r=>r.id==='rail-D3603-D3602-ammo'))
+  assert.ok(back.some(r=>r.id==='rail-D3603-D3602-stores'))
   assert.ok(!back.some(r=>r.id==='rail-D3602-D3603-fuel'))
 })
 
