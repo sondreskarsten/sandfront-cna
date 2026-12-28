@@ -851,7 +851,8 @@
       assault: purpose === "move" && assault, stops: railStops.length,
       fuel: v.combined ? "stack and local stocks" : fuelFrom
         ? sourceLabel(v, fuelFrom, id => label(v.pieces[id]).short)
-        : supplyFuelDue(v, purpose, ticked) ? "automatic · supply units draw here" : "nearest supply in range",
+        : "nearest supply in range",
+      autoSupplyFuel: fuelFrom ? undefined : supplyFuelDue(v, purpose, ticked) || undefined,
       retreat: retreat ? { distance: retreat.hexes, stand, note: retreatException(retreat)?.note } : undefined,
       fuelShort: !reach.illegal ? reach.fuel_shortfall?.short : undefined,
       fuelNote: (source: RouteFuel) => routeFuelText(source, id =>
