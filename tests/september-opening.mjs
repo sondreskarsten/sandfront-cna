@@ -50,6 +50,8 @@ test('§60.37 | Group 1 books before either air plan. Other opening schedules st
       assert.ok(g.save()===start.save())
       LandOrders.deploy(g)
       assert.deepEqual(step(g),['axis','convoys'])
+      assert.equal(view(g).support.rule,'60.37')
+      assert.match(view(g).support.hint,/turns 1 and 2/)
       assert.deepEqual(dieTable(g),[[1,2,10000,false],[2,5,15000,false]])
       assert.equal(view(g).player_a,null)
       const s=save(g)

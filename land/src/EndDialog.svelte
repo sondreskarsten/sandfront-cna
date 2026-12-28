@@ -83,7 +83,14 @@
         <tbody>
           {#each report.scored ?? [] as s, i (i)}
             <tr>
-              <td class="obj">{placeName(s.objective)}</td>
+              <td class="obj">
+                {#if s.hexes?.length === 2 && s.hexes.includes("C3922") && s.hexes.includes("C3821")}
+                  Halfaya Pass
+                  <small>Both C3922 and C3821 must be held and supplied.</small>
+                {:else}
+                  {placeName(s.objective)}
+                {/if}
+              </td>
               <td class="held" data-label="Held by">{s.holder ? sideName(s.holder) : "–"}</td>
               <td class="met" data-label="Points">{s.points}</td>
               <td class="unsup" class:none={!s.unsupplied?.length} data-label="Out of supply">

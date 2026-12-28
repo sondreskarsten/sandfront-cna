@@ -341,6 +341,10 @@ function bind(Native,map){
       result.to_act=item.side
       result.support={phase:item.phase,turn:item.turn,stage:item.stage,key,title,rule,hint,
         lines:mod(key).summary(ctx),commands}
+      if(item.phase==='convoys'&&item.side==='axis'&&item.lastSide){
+        result.support.rule='60.37'
+        result.support.hint='Book cargo for turns 1 and 2 before assigning aircraft. Finishing locks the turn 1 cargo.'
+      }
       if(key==='air'){
         const a=ctx.air[ctx.side]
         result.support.target=a.target

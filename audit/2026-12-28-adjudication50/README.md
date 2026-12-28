@@ -57,5 +57,5 @@ Run from the game root with R 4.6 and Node 24. Supply a local clean checkout at 
 Rscript --vanilla audit/2026-12-28-adjudication50/reference.R <rules-checkout>
 Rscript --vanilla audit/2026-12-28-adjudication50/halfaya.R <rules-checkout>
 node audit/2026-12-28-adjudication50/halfaya.mjs
-node --test --test-concurrency=1 tests/september-opening.mjs tests/convoy-opening38.mjs tests/video-victory.mjs tests/unused-points.mjs
+node --test --test-concurrency=1 tests/september-opening.mjs tests/september-imports.mjs tests/convoy-opening38.mjs tests/crusader-pass.mjs tests/video-victory.mjs tests/unused-points.mjs
 ```
