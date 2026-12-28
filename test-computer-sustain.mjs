@@ -288,6 +288,40 @@ test('Avoid long speculative returns and let an idle empty park serve the depot 
  }
 })
 
+test('One local return covers the park even when a second ammo depot is in reach',t=>{
+ const other='C3325'
+ for(const mode of ['pair','noAmmo','lessFuel','ordinary','water','fuel','ammo']){
+   const s=stranded({water:mode==='water'?1:100}),a=s.sandfront.logistics.axis
+   const first=a.trucks[0],second={...structuredClone(first),id:'T'+(++a.serial)}
+   a.trucks.push(second)
+   Object.assign(a.dumps[park],{water:2,fuel:4})
+   a.dumps[other]={...a.dumps[base]}
+   if(mode!=='pair')Object.assign(second,{hex:base,moved:true})
+   if(mode==='noAmmo')a.dumps[base].ammo=0
+   if(mode==='lessFuel')a.dumps[base].fuel=1
+   if(mode==='ordinary')a.dumps[park].fuel=1
+   if(mode==='water')a.dumps[park].water=100
+   if(mode==='fuel')a.units[tank].fuel=0
+   if(mode==='ammo')a.dumps[park].ammo=4
+   const g=reopen(t,JSON.stringify(s))
+   if(mode==='pair'){
+     assert.equal(pick(g).campaign,'empty-'+first.id+'-'+base)
+     issue(g,'axis',pick(g))
+     const saved=reopen(t,g.save())
+     for(const game of [g,saved]){
+       assert.ok(view(game).support.commands.some(x=>x.id==='empty-'+second.id+'-'+other))
+       assert.equal(pick(game).campaign,'end')
+       const idle=game.state.logistics.axis.trucks.find(x=>x.id===second.id)
+       assert.deepEqual([idle.hex,idle.moved,idle.fuel],[park,false,6])
+     }
+   }else if(['water','fuel','ammo'].includes(mode)){
+     assert.equal(pick(g).campaign,'run-'+first.id+'-'+front+'-'+mode)
+   }else{
+     assert.equal(pick(g).campaign,'empty-'+first.id+'-'+other,mode)
+   }
+ }
+})
+
 test('Sufficient transport issues fuel, water and ammo at the next distribution',t=>{
  const s=position({n:3,dryEnemy:true}),axis=s.sandfront.logistics.axis
  axis.units[tank].fuel=0
