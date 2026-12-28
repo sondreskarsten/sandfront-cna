@@ -365,17 +365,20 @@ export function fieldBanners(c,units,project,{figures,perspective,width,height,l
     const above=y-(r>=64||town.hex===endpoint?p.topRadius+6:r*(held?.78:.62))-caption.h/2
     if(place(caption,x,above))continue
     const reach=town.hex===endpoint?r+5:r>=64?r*.93:r*.67
-    const gap=reach+caption.w/2
-    const sides=town.port?[gap,-gap]:[-gap,gap]
-    for(const dx of sides){
-      const cy=[y-r*.27,y].find(y0=>place(caption,x+dx,y0))
-      if(cy===undefined)continue
-      c.beginPath();c.moveTo(x+Math.sign(dx)*r*.15,y-r*.12)
-      c.lineTo(x+Math.sign(dx)*reach,cy)
+    const sides=town.port?[1,-1]:[-1,1]
+    function beside(dir,cy,offset){
+      if(!place(caption,x+dir*(offset+caption.w/2),cy))return false
+      c.beginPath();c.moveTo(x+dir*r*.15,y-r*.12)
+      c.lineTo(x+dir*offset,cy)
       c.strokeStyle=edge;c.lineWidth=2.7;c.stroke()
       c.strokeStyle=bright;c.lineWidth=1.1;c.stroke()
-      break
+      return true
     }
+    if(sides.some(dir=>beside(dir,y-r*.27,reach)||beside(dir,y,reach)))continue
+    // A nearby town can block the top and the order card can block the
+    // side. Try the upper corners beyond that town's reserved half-radius,
+    // retaining the full plaque, its leader and all placement checks.
+    if(town.hex===endpoint)sides.some(dir=>beside(dir,above,reach+r*.5))
   }
   c.restore()
 }

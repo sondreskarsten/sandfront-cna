@@ -88,7 +88,7 @@ function play(slug,stages,seed,dir,resume,staff=LandOrders){
   const counts=()=>({moves:0,steps:0,cp:0,fuel:0,crossings:0,assaults:0,batteries:0,
     supply:0,convoy:0,purchases:0,deliveries:0,returns:0,raiders:0,decoys:0,raids:0,
     roadStores:0,roadFuel:0,draftsToNofilia:0,draftsOnward:0,rebuilds:0,
-    unitsRaised:0,repeatRaises:0,
+    unitsRaised:0,repeatRaises:0,assaultOrdersWithSurrender:0,
     noAssaultTargets:0,declinedAttacks:0,siteOnlyHolds:0,rearmed:0,resolvedAssaults:0})
   const raised={axis:new Set(),cw:new Set()}
   const totals={axis:counts(),cw:counts()}, opening={}, seen=new Set()
@@ -164,7 +164,12 @@ function play(slug,stages,seed,dir,resume,staff=LandOrders){
           if(bill) stats.fuel+=Number(bill[1])
         }
       }
-      if(order.assault) stats.assaults++
+      if(order.assault){
+        stats.assaults++
+        // A defender may surrender before a roll. Surrender and a rolled
+        // result can also coexist, so these counts cannot be added.
+        if(result.ok.some(e=>e.surrendered?.pieces?.length)) stats.assaultOrdersWithSurrender++
+      }
       if(order.barrage) stats.batteries+=order.barrage.fires.length
       if(order.campaign==='auto-logistics') stats.supply++
       if(order.campaign==='auto-convoy') stats.convoy++

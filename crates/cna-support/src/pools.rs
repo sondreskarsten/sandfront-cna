@@ -189,7 +189,9 @@ fn allowance(scenario: &str, orders: Option<&Lanes<f64>>, r: &Product, t: f64) -
     }
     let same = |u: f64| match p.max_per.as_deref() {
         Some("month") => month(u) == month(t),
-        Some("two_weeks") => u == t || u == t - 1.,
+        // §§20.66, 20.78C: GT1 is week three. Pair weeks 1–2 and 3–4
+        // of each month by planning date, irrespective of the delivery delay.
+        Some("two_weeks") => ((u + 1.) / 2.).floor() == ((t + 1.) / 2.).floor(),
         _ => u == t,
     };
     let booked = orders.map_or(0., |o| o.iter().filter(|(u, _)| same(f64::from(**u))).fold(0., |n, (_, v)| n + v));
@@ -1940,4 +1942,25 @@ pub fn validate_pools(s: &Pools) -> Res<()> {
         }, "Invalid production selection.")?
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn two_week_orders_share_only_their_half_of_the_month() {
+        // GT47–50 are weeks 1–4. Both halves and the next month have fresh caps.
+        let row = product("de1").unwrap();
+        let room = |orders, turn| allowance("campaign-game", Some(orders), row, turn);
+        let orders = Lanes::from([(47, 1.), (48, 1.), (49, 1.)]);
+        assert_eq!(room(&orders, 48.), 0.);
+        assert_eq!(room(&orders, 49.), 1.);
+        assert_eq!(room(&orders, 50.), 1.);
+        assert_eq!(room(&orders, 51.), 2.);
+        // A half-month reset cannot replenish the 18-point campaign quota.
+        let cw = product("cw17").unwrap();
+        let spent = Lanes::from([(88, 6.), (89, 6.), (91, 6.)]);
+        assert_eq!(allowance("campaign-game", Some(&spent), cw, 93.), 0.);
+    }
 }

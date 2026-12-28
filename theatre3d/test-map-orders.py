@@ -55,6 +55,8 @@ def exercise(browser, width, height, support):
         expect(page.locator('polygon.reach, .sf3-orders-marks polygon')).to_have_count(0)
         expect(test('hover-path')).to_have_count(0)
         expect(test('route-quote')).to_have_count(0)
+        expect(test('sf3-route-trace')).to_have_count(0)
+        expect(page.locator('#sf3-routes button')).to_have_count(0)
         expect(test('field-stocks')).to_have_count(0)  # standalone Land Game
 
     test('seed').fill('7')
@@ -140,11 +142,76 @@ def exercise(browser, width, height, support):
     expect(page.locator(f'.sf3-orders-marks .chosen[data-site="{target}"]')).to_have_count(1)
     assert before == saved()
     snap('assignment' if support else 'route')
+    routes = draft.locator('#sf3-routes')
+    if support or phone:
+        expect(test('sf3-routes')).to_be_hidden()
+    else:
+        press('routes')
+        expect(routes).to_be_visible()
+        expect(test('sf3-routes')).to_have_attribute('aria-expanded','true')
+        expect(test('sf3-compare')).to_be_hidden()
+        # One step east could be interrupted. The other one-CP choice
+        # carries no listed warning. Continuing past Sollum costs two CP more.
+        data = routes.locator('button').evaluate_all("""rows=>rows.map(row=>[
+          row.dataset.route,...Array.from(row.children).slice(1).map(s=>s.textContent)
+        ])""")
+        assert data == [
+            ['C4021','1','1','1','clear · May stop early'],
+            ['C3920','1','1','1','clear · No listed warning'],
+            ['C4121','3','1','2','clear · May stop early']
+        ], data
+        expect(routes.locator('[aria-pressed=true]')).to_have_attribute('data-route',target)
+        trace = test('sf3-route-trace')
+        expect(trace).to_have_count(0)
+        snap('compare')
+        pinned = test('hover-path').get_attribute('points')
+        expect(trace).to_have_count(0)
+        routes.locator('[data-route="C4121"]').hover()
+        expect(trace).to_have_attribute('data-site','C4121')
+        expect(draft.locator('[data-trace-hint]')).to_have_text('Tracing C4121')
+        via = trace.locator('polyline').get_attribute('points')
+        assert len(via.split()) == 3 and via.startswith(pinned+' '), (via,pinned)
+        expect(test('sf3-choice')).to_have_value(target)
+        expect(test('hover-path')).to_have_attribute('points',pinned)
+        expect(page.locator('.sf3-orders-marks .destination')).to_have_attribute('data-site',target)
+        assert saved() == before
+        snap('trace')
+        page.mouse.move(5,5)
+        expect(trace).to_have_count(0)
+        routes.locator('[data-route="C3920"]').focus()
+        expect(trace).to_have_attribute('data-site','C3920')
+        expect(draft.locator('[data-trace-hint]')).to_have_text('Tracing C3920')
+        across = trace.locator('polyline').get_attribute('points')
+        assert len(across.split()) == 2 and across != pinned
+        expect(test('sf3-choice')).to_have_value(target)
+        expect(test('hover-path')).to_have_attribute('points',pinned)
+        expect(test('sf3-confirm')).to_be_enabled()
+        snap('focus')
+        page.keyboard.press('Tab')
+        expect(trace).to_have_attribute('data-site','C4121')
+        for hex_id in ['C4121','C3920',target]:
+            row = routes.locator(f'[data-route="{hex_id}"]')
+            if hex_id == target:
+                row.press('Enter')
+            else:
+                row.click()
+            expect(row).to_be_focused()
+            expect(trace).to_have_count(0)
+            expect(test('hover-path')).to_have_attribute('points',{'C4121':via,'C3920':across,target:pinned}[hex_id])
+            expect(routes.locator('[aria-pressed=true]')).to_have_attribute('data-route',hex_id)
+            expect(test('sf3-choice')).to_have_value(hex_id)
+            expect(page.locator('.sf3-orders-marks .destination')).to_have_attribute('data-site',hex_id)
+            expect(test('sf3-confirm')).to_be_enabled()
+            assert saved() == before
+        press('routes')
+        expect(routes).to_be_hidden()
+        expect(test('sf3-compare')).to_be_visible()
     if phone:
         press('cancel')
     else:
         page.keyboard.press('Escape')
     expect(draft).to_be_hidden()
+    expect(routes.locator('button')).to_have_count(0)
     expect(page.locator('.sf3-orders-marks polygon')).to_have_count(0)
     if support:
         expect(test('support-preview')).to_have_count(0)
@@ -158,6 +225,15 @@ def exercise(browser, width, height, support):
         test('sf3-choice').select_option('C3921')
         expect(test('sf3-compare')).to_be_hidden()
         test('sf3-choice').select_option(target)
+        if not phone:
+            press('routes')
+            routes.locator('[data-route="C3921"]').click()
+            expect(test('sf3-choice')).to_have_value('C3921')
+            routes.locator('[data-route="C4021"]').click()
+            expect(test('sf3-choice')).to_have_value(target)
+            routes.locator('[data-route="C3921"]').focus()
+            expect(test('sf3-route-trace')).to_have_attribute('data-site','C3921')
+            expect(test('sf3-choice')).to_have_value(target)
         selected_scale = test('map').get_attribute('data-scale')
     expect(test('sf3-confirm')).to_be_enabled(timeout=20000)
     assert before == saved()
@@ -343,11 +419,13 @@ try{
     def open_axis():
         page.get_by_label('Load a save').set_input_files(
             dict(name='convoy-range.json',mimeType='application/json',buffer=position['axis'].encode()))
+        # Loading the saved position rebuilds the terrain and the command bar.
+        # Wait for the new side, including when replacing the open CW position.
+        expect(page.get_by_test_id('to-act')).to_contain_text('Axis',timeout=45000)
     test=page.get_by_test_id
     panel=test('lane-reach')
     pick=panel.locator('[data-lane="6"]')
     open_axis()
-    expect(test('to-act')).to_contain_text('Axis')
     pick.click()
     expect(test('lane-marks')).to_have_count(1)
     finish=test('support-end')
@@ -388,7 +466,6 @@ try{
     pick.click()
     expect(test('lane-marks')).to_have_count(1)
     open_axis()
-    expect(test('to-act')).to_contain_text('Axis')
     expect(test('lane-marks')).to_have_count(0)
     expect(pick).to_have_attribute('aria-pressed','false')
     page.close()
@@ -400,6 +477,9 @@ with sync_playwright() as pw:
     for width,height in [(320,680),(390,844),(1340,800)]:
         for support in (False,True):
             exercise(browser,width,height,support)
+    # At this width the draft blocks the lateral Sollum plaque while the
+    # town immediately above blocks its original top position.
+    exercise(browser,1280,720,False)
     support_sites(browser)
     convoy_distances(browser)
     browser.close()

@@ -1,0 +1,51 @@
+name: Full campaign diagnostics
+
+on:
+  push:
+    branches: ['compare/play-**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  campaign:
+    name: Campaign seed ${{ matrix.seed }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 210
+    strategy:
+      fail-fast: false
+      matrix:
+        # Three historical comparisons plus a fresh seed.
+        seed: [7, 23, 41, 19]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Record the exact engine and commander
+        shell: bash
+        run: |
+          git rev-parse HEAD > provenance.txt
+          node --version >> provenance.txt
+          sha256sum test-computer-play.mjs land-orders.js campaign.js land/src/pkg/cna_web_bg.wasm >> provenance.txt
+          cat provenance.txt
+      - name: Run both sides until adjudication
+        shell: bash
+        run: |
+          node test-computer-play.mjs campaign-game 333 ${{ matrix.seed }} | tee stages.jsonl
+          node audit/2026-12-27-play/summarize.mjs stages.jsonl ${{ matrix.seed }} | tee outcome.json
+      - name: Keep the stage reports including any failing prefix
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: campaign-${{ matrix.seed }}
+          path: |
+            stages.jsonl
+            outcome.json
+            provenance.txt
+          if-no-files-found: error
+          retention-days: 7
