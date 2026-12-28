@@ -266,10 +266,15 @@ def exercise(browser, width, height, support):
         check.uncheck()
         pending.locator('[data-order="declare-zoc"]').click()
         expect(pending).to_be_hidden()
-        expect(page.get_by_text('Select the stopped stack', exact=False)).to_be_visible()
+        # The verified handover now names the actual stack location and
+        # offers a shortcut. Re-select it on the map to test both paths.
+        expect(guide.locator('h2')).to_have_text('March interrupted · C4020', timeout=30000)
+        expect(test('interrupted-march')).to_be_enabled()
+        stopped=saved()
         page.evaluate('window.scrollTo(0,0)')
         hit('C4020')
         expect(plan).to_be_visible()
+        assert saved()==stopped, 'Selecting a halted formation sent an order'
         press('plan')
         test('sf3-choice').select_option(target)
         expect(test('sf3-compare')).to_be_hidden()
