@@ -579,7 +579,29 @@ function bind(Native,map){
         if(result.illegal)return json(result)
       }finally{copy.free()}
     }
-    return this.raw.preview(side,raw)
+    const forecast=this.raw.preview(side,raw)
+    if(this.state.ready&&(order?.move||order?.react||order?.['retreat-before-assault'])){
+      // Only price steps the raw preview disclosed. A sealed answer or
+      // hidden dice result stays hidden. Contact CP does not burn fuel.
+      const steps=parse(forecast).ok?.map(e=>e.moved).filter(Boolean)
+      if(steps?.length){
+        const {pieces,from}=steps[0]
+        const route={path:steps.map(m=>m.to),cp:steps.reduce((sum,m)=>sum+m.cost,0)}
+        const quote=mod('logistics').call(this.ctx({side}),'land.affordable',[pieces,[route],false])
+        if(!quote.length){
+          if(!pieces.some(id=>this.state.logistics[side].units[id]?.carrier))
+            return bad('§49.16 '+from+' has too little fuel for every unit of the stack.','49.16')
+          // A carrier can also be blocked by its route or water supply.
+          // Preserve that more specific refusal without exposing events.
+          const copy=this.fork()
+          try{
+            const result=parse(copy.apply(side,raw))
+            if(result.illegal)return json(result)
+          }finally{copy.free()}
+        }
+      }
+    }
+    return forecast
   }
   apply(side,raw){
     const order=parse(raw), item=this.current
