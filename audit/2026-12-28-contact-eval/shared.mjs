@@ -59,12 +59,11 @@ for(const side of ['axis','cw'])test('Two independent close assaults for '+side,
         }
         return targets
       }
-      // The historical policy retries only a prefix. Report the running
-      // selection too, so later improvements can replay the same example.
+      // The historical policy retried only a prefix despite an independent attack.
       assert.deepEqual(resolve(order([0])),['C3427'])
       assert.deepEqual(resolve(order([0,2])),['C3427','C3727'])
-      console.log(JSON.stringify({side,close,
-        chosen:pick['assign-forces'].assignments.filter(a=>a.close_assault?.length).length,resolved:resolve(pick)}))
+      assert.deepEqual(pick,order([0,2]))
+      assert.deepEqual(resolve(pick),['C3427','C3727'])
       return
     }
     issue(g,v.to_act,pick)
