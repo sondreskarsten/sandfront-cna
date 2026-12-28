@@ -160,6 +160,60 @@
       !stock.get(at(p))?.ammo && stock.get(at(p))?.water && nearest(at(p),enemies)===1).map(at);
     return nearby.find(x=>!served.has(x.hex) && nearest(x.hex,exposed)===1);
   }
+  // Price a single load from Tripoli only when a truck can also deliver it
+  // from Nofilia to a unit at contact. The ordinary dispatches come first.
+  function nofiliaAmmo(game,v,commands){
+    if(v.to_act!=='axis' || v.scenario!=='campaign-game' || v.support.phase!=='convoy' ||
+      !globalThis.SandLogistics?.options || 3*(111-v.clock.game_turn)+3-v.clock.stage<4) return;
+    const depot=v.field.markers.find(m=>m.hex==='A2703');
+    if(!depot?.water || !depot.fuel || depot.ammo || depot.truck) return;
+    const job=commands.find(x=>{
+      const park=/^road-(T\d+)-ammo$/.exec(x.id)?.[1];
+      if(!park || x.priority!==-1) return false;
+      const q=x.haul;
+      if(q!==undefined) return q?.from==='Tripoli' && q.to===depot.hex && q.park===park &&
+        q.kind==='ammo' && q.amount===4 && q.class==='medium' && q.count===1 &&
+        q.stages===2 && q.fuel===12 && q.dump===true && q.keep===false;
+      // Earlier engines expose the journey only as text. Ammo can land
+      // loose. A matching fuel quote confirms that reloading is possible.
+      return x.title==='Tripoli → Nofilia · 4 ammo' &&
+        x.detail==='1 medium trucks · load now, travel 2 stages · 12 fuel' &&
+        commands.some(y=>y.id==='road-'+park+'-fuel' && y.priority===-1);
+    });
+    if(!job) return;
+    const trips=game.journeys?.();
+    if(trips?.side!=='axis' || !Array.isArray(trips.list) ||
+      trips.list.some(x=>x.kind==='trucks' && x.to===depot.hex)) return;
+
+    // A read-only quote on the acting side's visible board. Price only the
+    // incoming park, leaving every local truck out of this projection. Budget
+    // for four intervening issues and spoilage by offering just one fifth
+    // of the water and half the fuel. Recheck actual orders on arrival.
+    const dumps={};
+    for(const m of v.field.markers){
+      if(m.dump) dumps[m.hex]={water:Math.floor((m.water||0)/5),fuel:Math.floor((m.fuel||0)/2),
+        ammo:m.ammo,stores:m.stores};
+    }
+    if(!dumps[depot.hex]) return;
+    dumps[depot.hex].ammo=4;
+    const truck={id:job.id.split('-')[1],type:'medium',count:1,hex:depot.hex};
+    const axis={dumps,units:v.field.units,trucks:[truck]};
+    const quote={view:v,scenario:v.scenario,side:v.to_act,phase:'convoy',
+      turn:v.clock.game_turn,stage:v.clock.stage,logistics:{axis}};
+    const offers=globalThis.SandLogistics.options(quote);
+    // The native front_ammo tier checks water, firing cost, empty combat
+    // units, visible enemy adjacency and available ammunition at destination.
+    const next=offers.find(x=>x.id.startsWith('run-'));
+    if(!(next?.priority>7 && next.priority<=7.5 && next.id.endsWith('-ammo'))) return;
+    const front=v.field.markers.find(m=>m.hex===next.hex);
+    if(!front?.stores || front.truck || front.ammo) return;
+    if(Object.values(v.pieces).some(p=>at(p)===next.hex && p.side===v.to_act &&
+      (v.field.units[p.id]?.dry || v.field.units[p.id]?.short))) return;
+    // A short last leg costs one fuel and keeps a fresh park below the
+    // first breakdown check. Later weather or enemy movement can change it.
+    const leg=globalThis.SandLogistics.route(quote,depot.hex,next.hex,truck.type);
+    if(leg && leg.cp<=5 && leg.bp<=3 && !leg.storm) return job;
+  }
   // Food and fuel at Nofilia also open §20.46 onward routes for trained
   // drafts. The native quartermaster leaves off-map dispatch to the player.
   function nofiliaRelief(game,v,commands){
@@ -241,11 +295,11 @@
       }
       const optional=[]
       if((phase==='convoy'||phase==='logistics') && v.field){
-        const job=phase==='convoy' && convoyChoice(v,commands,positive)
+        const job=phase==='convoy' && (convoyChoice(v,commands,positive) ||
+          (!positive.length && nofiliaAmmo(game,v,commands)))
         if(job) positive.unshift(job)
-        // Three paired campaigns left every arriving draft at Nofilia.
-        // Preserve a manual route in the shortlist without committing
-        // trucks, fuel or construction points on the commander's behalf.
+        // Three paired campaigns left arriving drafts at Nofilia.
+        // Keep general road relief and depot construction manual.
         if(!positive.length){
           const relief=nofiliaRelief(game,v,commands)
           if(relief) optional.push(relief)
