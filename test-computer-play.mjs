@@ -80,6 +80,45 @@ function resultSummary(report){
     withdrawalHalves:report.withdrawal_halves,levels:{axis:report.axis,cw:report.cw}}
 }
 
+// Cumulative observations of actual menus. Offers can recur, and absence
+// of direct trips says nothing about custom plots, trains or auto-convoy.
+const convoyCounts=()=>({decisions:0,noRunRoadOrEmpty:0,
+  runOffers:0,withRun:0,runChosen:0,endedWithRun:0,
+  roadOffers:0,withRoad:0,roadChosen:0,endedWithRoad:0,
+  emptyOffers:0,withEmpty:0,emptyChosen:0,endedWithEmpty:0,
+  stockedEmptyOffers:0,withStockedEmpty:0,stockedEmptyChosen:0,endedWithStockedEmpty:0})
+
+function countConvoy(c,v,id){
+  // Only the acting side's dump markers. Empty orders quote a destination
+  // at the end of the id (orders.rs). Positive water, fuel and either ammo
+  // or stores are visible stock, not a guarantee of another trip.
+  const stocked=new Set(v.field.markers.filter(m=>m.water>0 && m.fuel>0 &&
+    (m.ammo>0 || m.stores>0)).map(m=>m.hex))
+  let run=0,road=0,empty=0,supplied=0
+  for(const offer of v.support.commands){
+    if(offer.id.startsWith('run-'))run++
+    if(offer.id.startsWith('road-'))road++
+    if(offer.id.startsWith('empty-')){
+      empty++
+      if(stocked.has(offer.id.slice(-5)))supplied++
+    }
+  }
+  c.decisions++
+  if(!run && !road && !empty)c.noRunRoadOrEmpty++
+  function observe(key,kind,n,chosen){
+    if(chosen)assert.ok(n>0,'Selected truck trip missing from the active menu')
+    if(!n)return
+    c[key+'Offers']+=n
+    c['with'+kind]++
+    if(chosen)c[key+'Chosen']++
+    if(id==='end')c['endedWith'+kind]++
+  }
+  observe('run','Run',run,id.startsWith('run-'))
+  observe('road','Road',road,id.startsWith('road-'))
+  observe('empty','Empty',empty,id.startsWith('empty-'))
+  observe('stockedEmpty','StockedEmpty',supplied,id.startsWith('empty-') && stocked.has(id.slice(-5)))
+}
+
 // Exercise the first ranked order, including sealed responses and logistics.
 // Count actual movement events, since a move can stop short of its destination.
 function play(slug,stages,seed,dir,resume,staff=LandOrders){
@@ -90,6 +129,8 @@ function play(slug,stages,seed,dir,resume,staff=LandOrders){
     roadStores:0,roadFuel:0,draftsToNofilia:0,draftsOnward:0,rebuilds:0,
     unitsRaised:0,repeatRaises:0,assaultOrdersWithSurrender:0,
     noAssaultTargets:0,declinedAttacks:0,siteOnlyHolds:0,rearmed:0,resolvedAssaults:0})
+  const convoyChoices=process.env.SANDFRONT_CONVOY_COUNTS==='1'
+    ? {axis:convoyCounts(),cw:convoyCounts()} : undefined
   const raised={axis:new Set(),cw:new Set()}
   const totals={axis:counts(),cw:counts()}, opening={}, seen=new Set()
   const readiness={},empty={axis:new Set(),cw:new Set()}
@@ -173,6 +214,7 @@ function play(slug,stages,seed,dir,resume,staff=LandOrders){
       if(order.barrage) stats.batteries+=order.barrage.fires.length
       if(order.campaign==='auto-logistics') stats.supply++
       if(order.campaign==='auto-convoy') stats.convoy++
+      if(convoyChoices && v.support?.phase==='convoy')countConvoy(convoyChoices[side],v,order.campaign)
       if(v.support?.phase==='convoy' && order.campaign?.startsWith('run-')) stats.deliveries++
       if(v.support?.phase==='convoy' && order.campaign?.startsWith('empty-')) stats.returns++
       // Count accepted orders, separately from truck arrivals and combat.
@@ -213,7 +255,7 @@ function play(slug,stages,seed,dir,resume,staff=LandOrders){
         completed++
         if(dir && completed%3===0) writeFileSync(join(dir,'rotation.json'),game.save())
         if(completed===1) Object.assign(opening,structuredClone(totals))
-        console.log(JSON.stringify({slug,seed,completed,decisions,totals,readiness,
+        console.log(JSON.stringify({slug,seed,completed,decisions,totals,readiness,convoyChoices,
           score:v.over?.points,adjudication:resultSummary(v.over)}))
       }
     }
