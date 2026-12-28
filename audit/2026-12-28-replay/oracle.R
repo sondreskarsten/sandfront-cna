@@ -25,6 +25,9 @@ body(f) <- substitute({
       stock <- supply_units(state,"commonwealth")
       paths$local <- stock[stock$hex=="C3922",c("hex","motorization","ammunition","fuel")]
       paths$rnf <- c(unit_cpa(state,id),nrow(supply_in_range(state,id)),get_mark(state,id,"starting fuel"))
+      me <- unit_of(state,id)
+      paths$capacity <- list(points=motorization_points(me$light,me$medium,me$heavy),spare=empty_points(state,id),
+                             ammo=get_mark(state,id,"starting ammunition"),fuel=get_mark(state,id,"starting fuel"))
     }
     paths[[unit_of(state,id)$name]] <- list(hexes=order$arguments[[2]],aside=as.list(order$arguments$off_road))
   }
@@ -40,7 +43,7 @@ moves <- lapply(seq_len(nrow(p$orders)), function(i) {
 })
 after <- p$run$game
 rnf <- r$find_unit(after,"1st RNF MG Bn")
-setup <- list(gunners=r$paths$gunners,sp=r$paths$sp,local=r$paths$local,rnf=r$paths$rnf,
+setup <- list(capacity=r$paths$capacity,gunners=r$paths$gunners,sp=r$paths$sp,local=r$paths$local,rnf=r$paths$rnf,
               remaining=r$get_mark(after,rnf,"starting fuel"),loads=p$setup[,c("hex","supply_units")])
 opening <- names[names %in% ls(r$observed)]
 # Independent live encounter. No search, fixed dice or campaign save edits.

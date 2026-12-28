@@ -1,5 +1,11 @@
 {
   "setup": {
+    "capacity": {
+      "points": 5,
+      "spare": 2,
+      "ammo": 1,
+      "fuel": 3
+    },
     "gunners": ["B3410", "A0817", "A0719", "B5425", "A0923"],
     "sp": [1, 5],
     "local": [

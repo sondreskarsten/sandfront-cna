@@ -206,6 +206,7 @@ export type Order =
   | { unplace: { piece: PieceId } }
   | { "place-work": { item: WorkItem; hex: HexId } }
   | { "place-motorisation": { hex: HexId; points: number } }
+  | { "load-starting-points": { piece: PieceId; ammo: number; fuel: number } }
   | { "upgrade-at-start": { piece: PieceId } }
   | { "declare-initiative": { player_a: Side } }
   | { move: { pieces: PieceId[]; path: HexId[]; assault?: boolean; fuel_from?: PieceId } }
@@ -694,6 +695,8 @@ export interface View {
   over: VictoryReport | null;
   /** Abstract supply: motorisation points by hex id (or box), the side to act's own only. */
   motorisation?: Partial<Record<Side, Record<string, number>>>;
+  /** Starting supplies carried on attached motorisation, visible to their owner (59.66). */
+  starting_loads?: Record<PieceId, { ammo: number; fuel: number }>;
   /** Set-up: unattached motorisation points the viewer still places, each quota with the hexes it may go to (61.72, R-160). */
   motorisation_to_place?: Partial<Record<Side, { hexes: HexId[]; points: number }[]>>;
   /** Breakdown: broken-down vehicles by hex (21.4x), both sides', in the open. */
