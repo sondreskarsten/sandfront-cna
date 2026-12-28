@@ -90,14 +90,15 @@ function bind(Native,map){
         check(game.production===!!data.production,'Invalid production record.')
         if(game.production)check(mod('production').validate(data.production)!==false,'Invalid production record.')
         game.sync()
-        if(game.current?.phase==='axis-rail')game.refreshCommand()
+        if(game.trainWindow)game.refreshCommand()
         game.presentation()
       }
       return game
     }catch(e){raw.free();throw e}
   }
   refreshCommand(){
-    const {queue,group,production,reorganised,navalRail,trains}=parse(this.raw.campaignStatus())
+    const {queue,group,production,reorganised,navalRail,trains,trainWindow}=parse(this.raw.campaignStatus())
+    this.trainWindow=trainWindow??(queue[0]?.phase==='axis-rail'&&queue[0].started)
     this.navalRail=!!navalRail
     this.trains=trains||[]
     this.reorganised=!!reorganised
@@ -251,7 +252,8 @@ function bind(Native,map){
     if(!this.current)return []
     const ctx=this.ctx(), m=mod(phases[ctx.phase][0])
     const opts=m.options(ctx)||[]
-    if(ctx.phase==='axis-rail'){
+    if(this.trainWindow && (ctx.phase==='axis-rail' || (!ctx.logistics.axis.plot &&
+       ctx.logistics.axis.applied?.['convoy/'+ctx.turn+'.'+ctx.stage]!=='done'))){
       // Land checks stacking and the path. The ledger also knows which
       // direction freight and trucks took in this same naval window.
       for(const from of new Set(this.trains.map(x=>x.from))){
@@ -288,7 +290,7 @@ function bind(Native,map){
         m.begin?.(this.ctx());this.raw.campaignWindow(true);this.refreshCommand();this.flush()
       }
       // A purchase can enable troop trains immediately.
-      if(item.phase==='axis-rail'){this.sync();this.refreshCommand()}
+      if(this.trainWindow){this.sync();this.refreshCommand()}
       if(this.choices().length)break
       m.finish?.(this.ctx());this.flush()
       const before=this.beforeArrivals()
@@ -596,7 +598,7 @@ function bind(Native,map){
     try{
       if(item){
         const m=mod(phases[item.phase][0]),ctx=this.ctx()
-        const train=item.phase==='axis-rail'&&order.campaign.startsWith('train-')
+        const train=this.trainWindow&&order.campaign.startsWith('train-')
         if(order.campaign==='end'){
           m.finish?.(ctx)
           // Apply all effects of C before the native clock opens D.
