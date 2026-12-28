@@ -1,5 +1,5 @@
-// Report the native side of update127.R, including any assignment mismatch.
-// A recorded difference is not a requirement to preserve it in later builds.
+// Compare the four listed assignment rows with the R setup probe.
+// The original 26d differences are recorded in update127.md.
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
@@ -22,11 +22,12 @@ for(const [slug,expected] of Object.entries(rows)){
     LandOrders.deploy(game)
     const s=JSON.parse(game.save())
     for(const [id,r] of Object.entries(expected)){
-      const native=s.pieces[id].parent
-      assert.equal(first.pieces[id].parent,native)
-      console.log(slug,id,{native,r,match:native===r})
+      assert.equal(first.pieces[id].parent,r,slug+' before deployment '+id)
+      assert.equal(s.pieces[id].parent,r,slug+' after deployment '+id)
+      console.log(slug,id,'parent',r??'independent')
     }
     if(slug==='operation-crusader'){
+      assert.deepEqual([s.clock.game_turn,s.clock.stage],[57,3])
       assert.equal(s.pieces['unit:cw:2-sa-div-hq'].location.hex,'C3532')
     }else if(slug==='the-last-chance'){
       const p=s.pieces['unit:de:288-pzjg-bn']
