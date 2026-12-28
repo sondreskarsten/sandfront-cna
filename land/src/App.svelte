@@ -34,7 +34,7 @@
   import StartingStores from "./StartingStores.svelte";
   import Tripoli from "./Tripoli.svelte";
   import StartScreen from "./StartScreen.svelte";
-  import { localCommand, rememberCommand, resumeCommand, emptyCombatOrder } from "./local-command";
+  import { localCommand, rememberCommand, resumeCommand, emptyFieldOrder, pendingPlacement } from "./local-command";
   import Lobby from "./Lobby.svelte";
   import { type Account, SIGN_IN_URL, me } from "./lobby";
   import JoinScreen from "./JoinScreen.svelte";
@@ -116,17 +116,17 @@
     }
     return ''
   }
-  // Use the same replacement recommendation as the computer commander.
-  // The full list stays available for manual orders, including a risky rebuild.
+  // The commander ranks options using the current position. Its first
+  // recommendation may be a specific shipment or an intentional finish.
   const staffOrder=$derived.by(()=>{
     const phase=view?.support
     if(!phase)return
-    if(phase.phase==='replacement' && engine instanceof LocalEngine && view){
+    if(engine instanceof LocalEngine && view){
       const order=window.LandOrders.candidates(engine.game,view)[0]?.order
       if(order && typeof order==='object' && 'campaign' in order)
         return phase.commands.find(c=>c.id===order.campaign)
     }
-    return phase.commands[0]
+    return phase.commands.find(c=>(c.priority??0)>0)
   })
   let advice=$state.raw<Candidate[]|null>(null)
   function suggest(){
@@ -149,6 +149,16 @@
   }
   function resume(){
     editing=false;paused=false;problem='';commandDialog.close()
+    autosaveNow()
+  }
+  function takeSeat(){
+    if(!watching || !paused || busy || !view?.to_act)return
+    const side=view.to_act
+    version++
+    seats[side]='human'
+    staff[side]=false
+    paused=false
+    message='';problem='';advice=null;hex=null
     autosaveNow()
   }
   function fail(cause:unknown){
@@ -180,18 +190,18 @@
         if(token!==version||current!==(engine as LocalEngine).game)return
         if(!r.ok)throw Error(reply.error||'Model unavailable.')
         const approved=window.LandBatch.validate(current,reply)
-        if(approved.length>1){
+        if(approved.length>1&&!paused){
           for(const order of approved){
             if(token!==version||current!==(engine as LocalEngine).game)return
-            if(!await send(order.order))throw Error('Batch interrupted. Review the field log.')
+            if(!await queueOrder(order.order,()=>token===version))throw Error('Batch interrupted. Review the field log.')
           }
           if(who===view?.to_act)message=approved.length+' orders carried out.'
           return
         }
         pick=approved[0]
       }else pick=window.LandOrders.candidates(current,view)[0]
-      if(!pick)throw Error('No automatic choice found. Select an order on the map.')
-      if(!await send(pick.order))throw Error('Automatic order declined. Use the manual controls.')
+      if(!pick)throw Error('No automatic choice found. Check your commander settings.')
+      if(!await queueOrder(pick.order,()=>token===version))throw Error('Automatic order declined. Review the field log.')
       message=who===view?.to_act&&automatic?pick.description:''
     }catch(e){if(token===version)fail(e)}
     finally{if(token===version)busy=false}
@@ -307,17 +317,21 @@
   /** The pieces an order moves: the stack panel's ticks (spec, *Moving*). UI-only state. */
   let ticked: PieceId[] = $state([]);
   const emptyAnswer = $derived.by(() => {
-    if (!(engine instanceof LocalEngine) || !view?.pending || !("sealed" in view.pending) ||
+    if (!(engine instanceof LocalEngine) || !view?.pending ||
         !view.to_act || seats[view.to_act] !== "human" || chapter >= 0 || view.support ||
         !(staff[view.to_act] || seats[view.to_act === "cw" ? "axis" : "cw"] === "bot")) return null;
-    return emptyCombatOrder(view.pending.sealed.step, sealed?.ok ?? null);
+    return emptyFieldOrder(view, sealed?.ok ?? null);
   });
   // Starting a tow or moving a workshop changes its destination.
   // These legal map orders may be absent from the staff shortlist.
   const maintenance = $derived(view?.clock.phase === "repair" && !view.pending && !view.support &&
-    !view.tripoli_tows?.some(t => t.stage === 0) && !squadrons(view).length && !towable(view).length);
-  const delegated = $derived(!!view?.to_act && staff[view.to_act] && (!!view.support || maintenance));
+    !pendingPlacement(view) && !view.tripoli_tows?.some(t => t.stage === 0) && !squadrons(view).length && !towable(view).length);
+  const delegated = $derived(!!view?.to_act && seats[view.to_act] !== "bot" && staff[view.to_act] && (!!view.support || maintenance));
   const automatic=$derived(!!view?.to_act&&(seats[view.to_act]!=='human'||delegated||!!emptyAnswer));
+  // Pausing a computer seat is for watching. A human may still intervene
+  // in their own delegated support while paused.
+  const watching=$derived(!online && chapter<0 && !view?.over && !!view?.to_act && seats[view.to_act]!=='human');
+  const spectator=$derived(seats.axis!=='human' && seats.cw!=='human');
   const gunPlan=$derived(view?.support?.key==='air' && view.support.commands.some(c=>c.id==='aa.done'||c.id==='aa.missions'||c.id.startsWith('aa.site.')))
   const stageGuide=$derived(view ? guide(view) : null);
   function reviewDecision() {
@@ -555,14 +569,17 @@
    * game and commander that issued it, even with the board uncovered.
    */
   function send(order: Order, current?: () => boolean): Promise<boolean> {
+    return queueOrder(order, () => !watching && (current ? current() : !planning));
+  }
+  function queueOrder(order: Order, current: () => boolean): Promise<boolean> {
     // Recheck at dispatch. A previous click may hand over the keyboard
     // before this queued command runs. Only a live map confirmation has
     // a current-offer check while a draft is open.
     const session = engine, actor = view?.to_act;
-    if (curtain || (planning && !current)) return Promise.resolve(false);
+    if (curtain || !current()) return Promise.resolve(false);
     const run = orders.then(() => {
       if (curtain || session !== engine || actor !== view?.to_act) return false;
-      if (current ? !current() : planning) return false;
+      if (!current()) return false;
       return sendNow(order);
     });
     orders = run.catch(() => false);
@@ -708,7 +725,7 @@
     if (!publish) return;
     const e = engine, v = view, actor = v?.to_act;
     if (!(e instanceof LocalEngine) || !v || !actor || v.over || curtain || deploying ||
-        busy || (automatic && !paused) || chapter >= 0 || custom.length || stopping || flying || march || tow) return;
+        busy || watching || (automatic && !paused) || chapter >= 0 || custom.length || stopping || flying || march || tow) return;
     // A forced retreat can offer a real alternative to moving. Only report
     // damage that the engine explicitly says this side would have to absorb.
     const retreat = v.pending && "forced-retreat" in v.pending ? v.pending["forced-retreat"] : null;
@@ -777,7 +794,7 @@
 
   async function onhex(h: HexId, shift = false) {
     if (pickTarget?.(h)) return;
-    if(chapter>=0||busy||(automatic&&!paused)||view?.support){hex=h;return}
+    if(chapter>=0||busy||watching||(automatic&&!paused)||view?.support){hex=h;return}
     if (!view) return;
     if (preparing) {
       if (!storesPanel?.selectAt(h)) hex = h;
@@ -915,6 +932,7 @@
   function onkey(e: KeyboardEvent) {
     if(editing||document.querySelector('dialog[open]')||curtain||planning||deploying)return;
     if(e.key==='?'){manual();return}
+    if(watching)return
     if(e.key==='Escape'&&preparing){preparing=false;return}
     if ((e.target as HTMLElement | null)?.tagName === "INPUT") return;
     if (e.key === "Enter" && custom.length > 0) {
@@ -1121,11 +1139,11 @@
           <label class="sf-staff"><input type="checkbox" data-testid={'staff-'+seat} bind:checked={staff[seat]}/> Delegate all {sideName(seat)} support orders and routine repairs</label>
         {/if}
       {/each}
-      <label class="sf-seat">Time between orders<select bind:value={pace}><option value={1000}>1 second</option><option value={350}>Fast</option><option value={80}>Brisk</option><option value={10}>Maximum speed</option></select></label>
+      <label class="sf-seat">Time between orders<select data-testid="pace" bind:value={pace}><option value={1000}>1 second</option><option value={350}>Fast</option><option value={80}>Brisk</option><option value={10}>Maximum speed</option></select></label>
       <label><input type="checkbox" bind:checked={privacy}/> Hide the board for hot-seat handover</label>
       <p class="sf-explain">Play locally with open information. The handover screen keeps replies out of sight. Saves contain the complete position.</p>
       {#if !available.axis && !available.cw}<p class="sf-explain">For connected models, start the included Node server and configure one or both commanders. You can also copy orders to a model here.</p>{/if}
-      {#if !view?.over}
+      {#if !view?.over && !watching}
         <details><summary>Agent brief &amp; orders</summary>
           <button class="sf-secondary" onclick={()=>{prompt=brief()}}>Generate brief</button>
           {#if prompt}<textarea readonly value={prompt} aria-label="Agent brief" onclick={e=>e.currentTarget.select()}></textarea>{/if}
@@ -1152,7 +1170,7 @@
     {/if}
     <TopBar {planning} studying={chapter>=0} {view} hex={hover||hex} title={LocalEngine.scenarioName(view.scenario)} oncommand={commanders} />
     <div class="body">
-      <main class="board" bind:clientWidth={boardWidth} inert={deploying || busy || (automatic&&!paused)}>
+      <main class="board" class:watching bind:clientWidth={boardWidth} inert={deploying || busy || (automatic&&!paused)}>
         <Map game={view} onfront={()=>{if(view?.support)hex=null}}
           onempty={()=>{if(preparing&&!storesPanel?.selectAt(null))hex=null}}
           scenario={view.scenario} bind:this={map} {onhex} onhover={(h) => (hover = h)} ongoto={(h) => { if (!locating) hex = h; }}>
@@ -1177,7 +1195,7 @@
             <Reachable {reaches} {from} hovered={pinned ?? hover} {custom} {occupied} part="labels" />
           {/snippet}
         </Map>
-        {#if visibleLanes && boardWidth>=820}
+        {#if !watching && visibleLanes && boardWidth>=820}
           <LaneStrip lanes={visibleLanes} inspected={laneShown?.lane}/>
         {/if}
       </main>
@@ -1213,28 +1231,37 @@
             <section class="sf-guide" class:cw={view.to_act==='cw'}>
               <div class="sf-guide-title"><small>{sideName(view.to_act)} · {delegated?'Staff':seats[view.to_act]==='model'?'LLM':seats[view.to_act]==='bot'?'Computer':automatic?'Staff':'Human'}</small>
                 <button onclick={()=>manual(stageGuide![2])}>§ {stageGuide[2]} ↗</button></div>
-              {#if gunPlan}
+              {#if watching}
+                <h2 data-testid="watch-phase">{view.support?.title ?? stageGuide[0]}</h2>
+                <p>{paused ? 'Step plays one order at a time.' :
+                  spectator ? 'Both commanders are playing automatically.' : 'The game stops at your next decision.'}</p>
+              {:else if gunPlan}
                 <h2>Anti-aircraft fire</h2>
                 <p>Guns fire automatically. Set priorities for this position before raids are revealed.</p>
               {:else}
                 <h2>{stageGuide[0]}</h2>
                 <p>{stageGuide[1]}</p>
               {/if}
-              {#if view.pending && 'set-up' in view.pending}
+              {#if !watching && view.pending && 'set-up' in view.pending}
                 <button class="sf-ochre" disabled={busy||deploying||(automatic&&!paused)} onclick={deploy}>Auto-deploy remaining forces</button>
               {/if}
               {#if automatic}
                 <div class="sf-inline">
-                  <button onclick={()=>{paused=!paused;if(paused){version++;busy=false}autosaveNow()}} data-testid="pause-auto">{paused?'Resume':'Pause'}</button>
-                  {#if paused}<button onclick={step} disabled={busy}>Step</button>{/if}
+                  <button class:sf-resume-play={paused} onclick={()=>{paused=!paused;if(paused){version++;busy=false}autosaveNow()}} data-testid="pause-auto">{paused?'Resume':'Pause'}</button>
+                  {#if paused}<button data-testid="step-auto" onclick={step} disabled={busy}>Step</button>{/if}
                   <span>{busy?'Thinking…':paused?'Paused':'Running'}</span>
                 </div>
               {/if}
+              {#if watching}
+                {#if paused}
+                  <button class="sf-take-seat" data-testid="take-seat" onclick={takeSeat} disabled={busy}>Take command of the {sideName(view.to_act)}</button>
+                {/if}
+              {:else}
               <div class="sf-advice-bar">
                 {#if (!automatic||paused)&&!deploying&&!view.support}
                   <button aria-expanded={advice!==null} disabled={busy} data-testid="suggest" onclick={suggest}>{advice?'Hide orders ↑':'Suggest orders ↓'}</button>
                 {/if}
-                {#if view.support&&!gunPlan&&(!automatic||paused)&&(hex||(staffOrder?.priority??0)>0)}
+                {#if view.support&&!gunPlan&&(!automatic||paused)&&(hex||staffOrder)}
                   <button disabled={busy||deploying} data-testid="support-end" onclick={()=>send({campaign:'end'})}>Finish phase →</button>
                 {/if}
                 {#if view.field&&(!automatic||paused)}
@@ -1257,14 +1284,16 @@
                 </div>
               {/if}
               {#if view.support&&!gunPlan&&(!automatic||paused)&&!hex}
-                {@const best=(staffOrder?.priority??0)>0 ? staffOrder : undefined}
+                {@const best=staffOrder}
                 <button class="sf-ochre" disabled={busy||deploying} data-testid="staff-pick"
                   onclick={()=>issueCampaign(best?.id??'end')}>{best?best.title:'End '+view.support.title.toLowerCase()} →</button>
               {/if}
               {#if message&&!advice}<p class="sf-result">{message}</p>{/if}
+              {/if}
               {#if problem}<p role="alert">{problem}</p>{/if}
             </section>
           {/if}
+          {#if !watching}
           {#if view.clock.phase === "repair" && view.to_act === "axis" && previewOrder &&
               (view.tripoli || view.tripoli_tows?.length || view.tripoli_repairs?.length) && (!automatic || paused)}
             <Tripoli {view} preview={previewOrder} {send} {busy} />
@@ -1456,6 +1485,7 @@
           {#if chapter<0&&!view.support}<OffMap {view} {picked} {onpick} {ticked} {ontick} />{/if}
           </div>
           <div class="more" aria-hidden="true"><span>More below ▾</span></div>
+          {/if}
         </div>
         <LogPanel entries={log} />
       </aside>

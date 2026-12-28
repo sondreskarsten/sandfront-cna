@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { emptyCombatOrder, localCommand, rememberCommand, resumeCommand } from "./local-command";
-import type { SealedOptions } from "./types";
+import { emptyCombatOrder, emptyFieldOrder, localCommand, rememberCommand, resumeCommand } from "./local-command";
+import type { SealedOptions, View } from "./types";
 
 describe("local field command", () => {
   it("deploys a computer opponent with support staff for either player", () => {
@@ -24,6 +24,30 @@ describe("local field command", () => {
     expect(emptyCombatOrder("barrage", { "gun-positions": { guns: [] } })).toBeNull();
     expect(emptyCombatOrder("barrage", { barrage: { firers: [{}] } } as SealedOptions)).toBeNull();
     expect(emptyCombatOrder("gun-positions", { "gun-positions": { guns: [{}] } } as SealedOptions)).toBeNull();
+  });
+
+  it("answers only a patrol that cannot demand any report or dummy", () => {
+    const patrol = { to_act: "cw", pending: { "patrol-report": { side: "cw" } },
+      patrol_question: { units: [], least: 0, most: 0 } } as unknown as View;
+    expect(emptyFieldOrder(patrol, null)).toEqual({ "describe-to-patrol": { units: [] } });
+    expect(emptyFieldOrder({ ...patrol, to_act: "axis" }, null)).toBeNull();
+    expect(emptyFieldOrder({ ...patrol, patrol_question: undefined }, null)).toBeNull();
+    expect(emptyFieldOrder({ ...patrol, patrol_question: {
+      units: [], least: 0, most: 1, dummy_names: ["battalion"],
+    } }, null)).toBeNull();
+  });
+
+  it("leaves time to place captives, wrecks or tanks before an otherwise empty answer", () => {
+    const view = { to_act: "axis", pending: { sealed: { step: "barrage" } } } as View;
+    const options = { barrage: { firers: [] } };
+    expect(emptyFieldOrder(view, options)).toEqual({ barrage: { fires: [] } });
+    for (const fresh of [
+      {fresh_prisoners: {axis: {C3921: 4}}},
+      {fresh_wrecks: {axis: {C3921: {truck: 1}}}},
+      {fresh_tanks: {axis: {C3921: {tank: 1}}}},
+    ]) expect(emptyFieldOrder({ ...view, ...fresh }, options)).toBeNull();
+    expect(emptyFieldOrder({ ...view, fresh_tanks: {cw: {C3921: {tank: 1}}} }, options))
+      .toEqual({ barrage: { fires: [] } });
   });
 
   function storage() {

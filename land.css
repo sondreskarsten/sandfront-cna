@@ -107,6 +107,9 @@ dialog::backdrop,.sf-loading{background:#101916ab;backdrop-filter:blur(3px)}
 .sf-inline{margin-top:10px}
 .sf-inline button{padding:5px 10px}
 .sf-inline span{color:#ebd6a5;font-size:14px}
+#app .sf-guide .sf-resume-play{color:#281c0d;background:linear-gradient(#ffdf90,#dba448);border-color:#f6d180;font-weight:600}
+#app .sf-guide .sf-take-seat{margin-top:12px;padding:7px 0 0;border-top:1px solid #ffffff3d;width:100%;text-align:left;color:#ffda91;font:500 15px var(--body)}
+#app .sf-guide .sf-take-seat:hover{text-decoration:underline}
 #app .side .sf-piece{display:flex;align-items:center;padding:8px;border:1px solid #cbb999;background:linear-gradient(#f1e3bb,#e3c890);border-radius:4px;margin:0 0 10px;font-size:14px}
 .sf-piece>div{flex:none;width:40%;padding-right:8px}
 .sf-piece svg{display:block;width:100%}

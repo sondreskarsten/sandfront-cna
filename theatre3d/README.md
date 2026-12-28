@@ -1,6 +1,6 @@
 # Sandfront in 3D
 
-Open [Sandfront-3D.html](../Sandfront-3D.html) offline. **Combined operations** remains the main game. Pick **Full campaign** for the 111-turn game discussed in the [caption review](../audit.html), or leave Graziani’s Offensive selected for a shorter start. Use seed 7 and **Auto-deploy & play** to reproduce the opening used in the review.
+Open [Sandfront-3D.html](../Sandfront-3D.html) offline. **Combined operations** remains the main game. Pick **Full campaign** for the 111-turn game discussed in the [caption review](../audit.html), or leave Graziani’s Offensive selected for a shorter start. Choose **Play vs computer** to deploy both armies and delegate support. The examples below use seed 7 and **Play both sides** to keep both armies under manual control.
 
 ## Preview orders on the map
 

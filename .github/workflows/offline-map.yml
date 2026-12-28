@@ -47,7 +47,9 @@ jobs:
           node tests/video-tripoli-review.mjs --fixtures "$RUNNER_TEMP/maint"
           node tests/video-flak-review.mjs --fixtures "$RUNNER_TEMP/fire"
           failed=0
+          node theatre3d/test-opening-matrix.mjs || failed=1
           python -X utf8 -u theatre3d/test-field-command.py proof/field || failed=1
+          python -X utf8 -u theatre3d/test-staff-choice.py || failed=1
           python -X utf8 -u theatre3d/test-tripoli.py "$RUNNER_TEMP/maint" proof/maint || failed=1
           python -X utf8 -u theatre3d/test-flak-priority.py "$RUNNER_TEMP/fire" proof/fire || failed=1
           exit "$failed"
