@@ -1217,7 +1217,7 @@ impl GameState {
             .collect();
         let plan = self.plan_ammo(data, &payers, Role::Assault, true);
         plan.refuse()?;
-        self.spend_ammo(plan.payments, &mut events);
+        let attack_payments = plan.payments;
         // 16.44: a dummy dies as soon as its formation is close-assaulted.
         self.expose_dummy_tank(other, target, &mut events);
         // 12.24: units that met in a close assault are identified to
@@ -1267,12 +1267,22 @@ impl GameState {
         let payers: Vec<PieceId> = defenders.iter().map(|c| c.piece.clone()).collect();
         let plan = self.plan_ammo(data, &payers, Role::Assault, false);
         let paid_any = !plan.payments.is_empty();
+        // §15.15: a whole garrison short of ammunition surrenders before
+        // the attack fires. Keep the affordability check above. In every
+        // other case preserve the original payment and event order.
+        let dry_surrender = !plan.short.is_empty() && !paid_any;
+        if !dry_surrender && !attack_payments.is_empty() {
+            let mut fired = Vec::new();
+            self.spend_ammo(attack_payments, &mut fired);
+            fired.append(&mut events);
+            events = fired;
+        }
         self.spend_ammo(plan.payments, &mut events);
         let out: BTreeSet<PieceId> = plan.short.iter().map(|(p, _)| p.clone()).collect();
         for (piece, _) in plan.short {
             events.push(Event::AmmunitionShort { piece });
         }
-        if !out.is_empty() && !paid_any {
+        if dry_surrender {
             let all = self.garrison(target, other);
             self.surrender_all(data, all, phasing, &captor_hex, &mut events);
             defenders.clear();
