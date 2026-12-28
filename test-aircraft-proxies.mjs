@@ -44,6 +44,13 @@ for(const slug of ['the-last-chance','the-long-retreat']){
       // Check every adjusted load before undoing the two independent changes.
       // No version of the save reader supplies these values on load.
       const air=structuredClone(g.state.air)
+      // The archived openings had only E1730 in Cairo. Verify every added
+      // field and the absence of new occupants before projecting the old save.
+      for(const hex of ['E1829','E1830','E1930','E1931']){
+        assert.deepEqual(air.cw.bases[hex],{hex,capacity:6,maximum:6,offmap:false,water:false})
+        assert.ok(!crew.some(q=>q.base===hex))
+        delete air.cw.bases[hex]
+      }
       for(const [id,model] of legacy)air.cw.squadrons.find(q=>q.id===id).model=model
       g.state.air=air
       const logistics=structuredClone(g.state.logistics)
