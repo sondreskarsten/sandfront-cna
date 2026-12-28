@@ -117,7 +117,7 @@ function orders(view,marks){
       return {...action('Check retreat costs'),cost}
     }
     case 'declare-zoc':mark(q.hexes,'Declare zone');return action('Choose control zones')
-    case 'reaction':mark(positions(q.eligible),'React');return action('Choose units or pass')
+    case 'reaction':mark(positions(q.eligible),'React');return action(q.eligible.length===1?'Move or stay':'Choose responders')
     case 'losses':
       mark(positions(q.ask.options?.map(o=>o.piece)),'Assign losses')
       return action('Choose losses · absorb '+q.ask.needed)

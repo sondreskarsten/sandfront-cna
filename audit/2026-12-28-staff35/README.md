@@ -1,6 +1,6 @@
 # Empty reaction checks
 
-The [helper](../../land/src/empty-reaction.ts) returns the literal order `pass` or `null`. It never applies orders or reads saves. This change adds no UI wiring.
+The [helper](../../land/src/empty-reaction.ts) returns the literal order `pass` or `null`. It never applies orders or reads saves. The [local desktop client](../../land/src/App.svelte) rechecks the active position before applying an answer. Use Commanders to turn the setting off or back on.
 
 ## Conditions
 

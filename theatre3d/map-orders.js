@@ -526,7 +526,7 @@ export function mapOrders(board,svg,refresh){
     if(sites)for(const hex of sites.keys())if(!bySite.has(hex))bySite.set(hex,[])
     const m=offer?.move,n=bySite.get(offer?.hex)?.length||0
     const only=rows.length===1&&rows[0].sites.length===1?rows[0].sites[0]:null
-    start.textContent=!offer?'':m?'Preview '+verb(m).toLowerCase()+' · '+m.from
+    start.textContent=!offer?'':m?'Preview '+(m.purpose==='react'?'reaction':verb(m).toLowerCase())+' · '+m.from
       :only?'Order · '+only:n?'Orders · '+n+' here':'Orders · '+rows.length+' total'
     if(sites)start.textContent=sites.has(offer.hex)?'Supply · '+offer.hex:'Supply · '+sites.size+' sites'
     if(railway)start.textContent='Rail · '+count(rows.length,'order')

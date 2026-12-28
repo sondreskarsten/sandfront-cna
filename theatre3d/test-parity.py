@@ -179,7 +179,7 @@ def exercise(browser, path, errors, perspective=False):
             assert 'reaction' in json.loads(history[-1])['pending']
             assert 'fuel' in pg.get_by_test_id('log').inner_text()
             result['reaction'] = overlay(pg)
-            pg.get_by_role('button', name='Pass: no (more) reaction').click()
+            pg.get_by_test_id('pending').locator('[data-order="pass"]').click()
             history.append(saved(pg))
             assert 'reaction' not in (json.loads(history[-1]).get('pending') or {})
         assert all(a != b for a, b in zip(history, history[1:])), 'An order did not advance the save'
