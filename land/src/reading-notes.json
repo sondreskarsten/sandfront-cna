@@ -1,0 +1,61 @@
+{
+  "commit": "3a7317f801a2e5466500f9679fcfa5083a1d14fc",
+  "version": "spi-1979",
+  "count": 90,
+  "fixed": [
+    {
+      "flag": "F123",
+      "choice": "B",
+      "standing": "alternative",
+      "base": "A"
+    },
+    {
+      "flag": "F124",
+      "choice": "B",
+      "standing": "print-open",
+      "base": "A"
+    },
+    {
+      "flag": "F147",
+      "choice": "A",
+      "standing": "print-open",
+      "base": null
+    },
+    {
+      "flag": "F154",
+      "choice": "A",
+      "standing": "print-open",
+      "base": null
+    },
+    {
+      "flag": "F155",
+      "choice": "A",
+      "standing": "print-open",
+      "base": null
+    },
+    {
+      "flag": "F218",
+      "choice": "A",
+      "standing": "print-inferred",
+      "base": "A"
+    }
+  ],
+  "naval": {
+    "rail": {
+      "flag": "F206",
+      "choice": "B",
+      "standing": "print-inferred",
+      "base": "B"
+    },
+    "hash": "2b07ad8d746573ffcabffa9edb979fcf"
+  },
+  "truck": {
+    "rail": {
+      "flag": "F206",
+      "choice": "A",
+      "standing": "alternative",
+      "base": "B"
+    },
+    "hash": "5d9a5394942d302db77befc823f1e240"
+  }
+}

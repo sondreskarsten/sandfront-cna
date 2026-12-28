@@ -41,3 +41,23 @@ if ("--write" %in% commandArgs(trailingOnly=TRUE)) {
   stopifnot(identical(raw,rawToChar(readBin(target,"raw",file.info(target)$size))))
 }
 cat(raw)
+
+# The launcher explains only explicitly mapped readings. Get their standing,
+# base and key from the same checkout as the engine, including open questions.
+readings <- read("readings")
+notes <- function(flag, choice) {
+  hit <- readings[readings$flag==flag & readings$reading==choice, ]
+  stopifnot(nrow(hit)==1L)
+  list(flag=flag, choice=choice, standing=hit$standing, base=unname(choices[flag]))
+}
+explain <- lapply(names(observed), function(flag) notes(flag, observed[[flag]]))
+launch <- list(commit=pin, version=base, count=length(resolved), fixed=explain,
+               naval=list(rail=notes("F206","B"), hash=fingerprints$AB),
+               truck=list(rail=notes("F206","A"), hash=fingerprints$AA))
+labels <- paste0(jsonlite::toJSON(launch,auto_unbox=TRUE,pretty=TRUE,na="null"),"\n")
+target <- "land/src/reading-notes.json"
+if ("--write" %in% commandArgs(trailingOnly=TRUE)) {
+  writeBin(charToRaw(labels),target)
+} else {
+  stopifnot(identical(labels,rawToChar(readBin(target,"raw",file.info(target)$size))))
+}
