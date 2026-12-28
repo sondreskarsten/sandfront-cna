@@ -11,6 +11,9 @@ use cna_data::oa::{Nation, UnitId};
 use cna_data::scenario::{Locator, Placement, Share, Side, StackedWith};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// 59.66, 32.31: one full supply unit rides on thirty motorisation points.
+const STARTING_COST: u32 = 30;
+
 impl GameState {
     /// The hexes `place` would accept for `piece` now, in id order: its
     /// placement area, less the hexes stacking or `not_within` refuse.
@@ -33,6 +36,118 @@ impl GameState {
             .collect();
         v.sort();
         v
+    }
+
+    /// Only the on-map §60.33 and §60.43 general allocations apply.
+    /// Air-facility trucks and transport on deployment rows are separate.
+    fn starting_pool(&self, data: &Data, player: Side, pool: u32)
+        -> Option<(u32, u32, &'static str)>
+    {
+        if data.scenario.group != 1 || self.combined || !self.modules.abstract_supply
+            || self.pending != Some(Pending::SetUp { side: player })
+        {
+            return None;
+        }
+        let row = data.scenario.side(player).trucks.get(pool.checked_sub(1)? as usize)?;
+        if row.usage != "any" || row.placement.constraint.is_some() {
+            return None;
+        }
+        let area = match row.placement.locators.as_slice() {
+            [Locator::Sheets(s)] if s.as_slice() == ['A', 'B', 'C', 'D', 'E'] => "Maps A–E",
+            [Locator::Region(cna_data::map::Country::Libya)] => "Libya",
+            [Locator::Place(p)] if p.len() == 1 && p[0] == "cairo" => "Cairo",
+            [Locator::Hexes(_)] => "Alexandria",
+            _ => return None,
+        };
+        // Only medium points count for this scenario's land-only rule.
+        let initial = row.trucks.medium;
+        let remaining = self.starting_pool_left.get(&player)
+            .and_then(|pools| pools.get(&pool)).copied().unwrap_or(initial);
+        Some((initial, remaining, area))
+    }
+
+    fn starting_supply_left(&self, data: &Data, player: Side, pool: u32, hex: &HexId)
+        -> Result<u32, Illegal>
+    {
+        use cna_data::map::{Settlement, Terrain};
+        let (_, remaining, _) = self.starting_pool(data, player, pool)
+            .ok_or_else(|| Illegal::new("59.66", "requires an on-map group 1 truck pool at abstract setup"))?;
+        let row = &data.scenario.side(player).trucks[(pool - 1) as usize];
+        let case = if player == Side::Axis { "60.33" } else { "60.43" };
+        let at = data.map.hex(hex)
+            .filter(|h| h.terrain != Terrain::Sea && data.terrain.ceiling(h.terrain.name()).is_some())
+            .filter(|_| allowed(data, &row.placement, hex))
+            .ok_or_else(|| Illegal::new(case, "outside the on-map truck allocation area"))?;
+        let left = remaining.checked_sub(STARTING_COST).ok_or_else(|| {
+            Illegal::new("59.66", format!("pool {pool} has {remaining} medium points, needs {STARTING_COST}"))
+        })?;
+        let mut supported = matches!(at.settlement,
+            Some(Settlement::MajorCity | Settlement::Village | Settlement::Oasis));
+        for p in self.pieces.values().filter(|p| p.hex() == Some(hex)) {
+            if p.side != player {
+                return Err(Illegal::new("8.13", "an enemy holds the site"));
+            }
+            supported |= matches!(p.kind, PieceKind::Combat | PieceKind::SupplyUnit);
+        }
+        if !supported {
+            return Err(Illegal::new("59.44", "requires a friendly combat unit, dump, city, village or oasis"));
+        }
+        if let Some(why) = self.supply_stack_refusal(data, PieceKind::SupplyUnit, hex, 1) {
+            return Err(why);
+        }
+        Ok(left)
+    }
+
+    /// One example per pool from friendly combat positions. The player
+    /// can also request another eligible site through the same validator.
+    pub(crate) fn starting_supply_options(&self, data: &Data, player: Side) -> Vec<serde_json::Value> {
+        use crate::piece::{MAX_AMMO, MAX_FUEL};
+        if self.pending != Some(Pending::SetUp { side: player }) {
+            return Vec::new();
+        }
+        let mut sites = BTreeMap::<HexId, usize>::new();
+        for p in self.pieces.values().filter(|p| p.side == player && p.kind == PieceKind::Combat) {
+            if let Some(h) = p.hex() {
+                *sites.entry(h.clone()).or_default() += 1;
+            }
+        }
+        let mut ranked: Vec<_> = sites.into_iter().collect();
+        ranked.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+        (1..=data.scenario.side(player).trucks.len() as u32).filter_map(|pool| {
+            let (initial, remaining, area) = self.starting_pool(data, player, pool)?;
+            if initial < STARTING_COST {
+                return None;
+            }
+            let capacity = remaining / STARTING_COST;
+            let example = ranked.iter().find(|(h, _)| {
+                capacity > 0 && self.starting_supply_left(data, player, pool, h).is_ok()
+            }).map(|(h, _)| h);
+            Some(serde_json::json!({
+                "pool": pool, "area": area, "initial": initial, "remaining": remaining,
+                "cost": STARTING_COST, "capacity": capacity, "ammo": MAX_AMMO, "fuel": MAX_FUEL,
+                "example": example
+            }))
+        }).collect()
+    }
+
+    pub(crate) fn create_starting_supply(
+        &mut self, data: &Data, player: Side, pool: u32, hex: &HexId,
+    ) -> Result<Vec<Event>, Illegal> {
+        use crate::piece::{Load, MAX_AMMO, MAX_FUEL};
+        let left = self.starting_supply_left(data, player, pool, hex)?;
+        let id = (1..).map(|n| PieceId::supply(player, n))
+            .find(|id| !self.pieces.contains_key(id)).expect("a free supply number");
+        let mut piece = crate::setup::supply_piece(
+            player, PieceKind::SupplyUnit, id.clone(), Location::Hex(hex.clone()),
+            Some(Load { ammo: MAX_AMMO, fuel: MAX_FUEL }),
+        );
+        piece.motorised = STARTING_COST;
+        self.starting_pool_left.entry(player).or_default().insert(pool, left);
+        self.pieces.insert(id.clone(), piece);
+        Ok(vec![
+            Event::Placed { piece: id.clone(), hex: hex.clone() },
+            Event::MotorisationAttached { piece: id, points: STARTING_COST },
+        ])
     }
 
     pub(crate) fn place(
@@ -647,6 +762,31 @@ mod tests {
             .apply(&data, Side::Cw, Order::Place { piece, hex })
             .unwrap_err();
         assert_eq!(err.case, "8.13");
+    }
+
+    #[test]
+    fn initial_convoys_debit_only_the_printed_truck_row_and_keep_cp() {
+        let data = data();
+        let mut state = GameState::with_modules(&data, 1, crate::state::Modules::ALL).unwrap();
+        let pool = state.motorisation.clone();
+        let create = || Order::CreateStartingSupply {
+            pool: 2,
+            hex: HexId::parse("C3617").unwrap(),
+        };
+        for left in [70, 40, 10] {
+            let before = state.pieces.len();
+            state.apply(&data, Side::Axis, create()).unwrap();
+            assert_eq!(state.starting_pool_left[&Side::Axis][&2], left);
+            assert_eq!(state.pieces.len(), before + 1);
+            assert_eq!(state.motorisation, pool);
+        }
+        let before = state.pieces.clone();
+        assert_eq!(state.apply(&data, Side::Axis, create()).unwrap_err().case, "59.66");
+        assert_eq!(state.pieces, before);
+        let id = PieceId::supply(Side::Axis, 23);
+        assert_eq!(state.pieces[&id].motorised, 30);
+        assert_eq!(state.pieces[&id].cp_spent, cna_data::cp::Cp::ZERO);
+        assert_eq!(state.cpa(&state.pieces[&id]), Some(15));
     }
 
     fn supply_game(data: &Data) -> GameState {

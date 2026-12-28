@@ -462,10 +462,21 @@ pub struct RepairBlock {
     pub kind: FacilityKind,
 }
 
-/// One side's set-up. The air and truck blocks are not read: the
-/// engine plays the Land Game only.
+/// A separately placed truck allocation, independent of the trucks
+/// already listed on a deployment row.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TruckPool {
+    pub placement: Placement,
+    pub trucks: Trucks,
+    #[serde(rename = "use")]
+    pub usage: String,
+}
+
+/// One side's set-up.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SideSetup {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trucks: Vec<TruckPool>,
     #[serde(default)]
     pub deployments: Vec<Deployment>,
     #[serde(default)]
@@ -1098,6 +1109,7 @@ impl Scenario {
     /// A side's set-up, empty if the file gives none.
     pub fn side(&self, side: Side) -> &SideSetup {
         static EMPTY: SideSetup = SideSetup {
+            trucks: Vec::new(),
             deployments: Vec::new(),
             supply: Vec::new(),
             repair: Vec::new(),
