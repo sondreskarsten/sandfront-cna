@@ -5,7 +5,7 @@ After a 3D build, run python theatre3d/test-works-markers.py [capture-dir] [buil
 from pathlib import Path
 import sys
 
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeout, expect, sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,9 +38,43 @@ OBSERVE = """() => {
 }"""
 
 
+# Canvas labels can be painted before the SVG's rail cuts reach their final
+# projection. Sample the actual count, warning, pointer targets and camera
+# together over three animation frames. The board stops repainting at rest.
+FRAME = """() => {
+  const map=document.querySelector('[data-testid=map]')
+  const cuts=Array.from(document.querySelectorAll('[data-testid=works-marker] circle'), el=>{
+    const {left,top,right,bottom}=el.getBoundingClientRect()
+    const x=(left+right)/2, y=(top+bottom)/2
+    const site=document.elementFromPoint(x,y)?.closest('[data-hex]')?.dataset.hex
+    return {site,x,y,left,right,top,bottom}
+  })
+  const reports=window.reports
+  const stack=reports.find(r=>r.text==='×18')
+  if (!map || document.fonts.status!=='loaded' || cuts.length!==3 ||
+      !cuts.every(m=>m.site && m.right>m.left && m.bottom>m.top) || !stack ||
+      !reports.some(r=>r.text.startsWith('!') && Math.abs(r.left-stack.right)<5 &&
+                       Math.abs(r.top-stack.top)<15)) {
+    window.cameraSample=null
+    return false
+  }
+  const key=JSON.stringify([map.dataset.scale,map.getAttribute('viewBox'),cuts,reports])
+  const frames=window.cameraSample?.key===key ? window.cameraSample.frames+1 : 1
+  window.cameraSample={key,frames}
+  return frames>=3 && {cuts,reports}
+}"""
+
+
 def check(page, zoom):
-    page.wait_for_function("() => window.reports.some(r=>r.text==='×18')", timeout=20000)
-    reports = page.evaluate("window.reports")
+    page.evaluate("window.cameraSample=null")
+    try:
+        sample = page.wait_for_function(FRAME, polling='raf', timeout=20000).json_value()
+    except PlaywrightTimeout as error:
+        if OUT:
+            OUT.mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=OUT / f'works-{SEED}-{zoom}-unsettled.png')
+        raise AssertionError((zoom, 'No stable ×18 and warning', page.evaluate('window.reports'))) from error
+    reports, cuts = sample['reports'], sample['cuts']
     if OUT:
         OUT.mkdir(parents=True, exist_ok=True)
         page.screenshot(path=OUT / f'works-{SEED}-{zoom}.png')
@@ -50,12 +84,6 @@ def check(page, zoom):
     stack, = [r for r in reports if r['text'] == '×18']
     assert any(r['text'].startswith('!') and abs(r['left']-stack['right']) < 5
                and abs(r['top']-stack['top']) < 15 for r in reports), reports
-    cuts = page.get_by_test_id('works-marker').locator('circle').evaluate_all("""markers => markers.map(el=>{
-      const {left,top,right,bottom}=el.getBoundingClientRect()
-      const x=(left+right)/2, y=(top+bottom)/2
-      const site=document.elementFromPoint(x,y)?.closest('[data-hex]')?.dataset.hex
-      return {site,x,y,left,right,top,bottom}
-    })""")
     assert {m['site'] for m in cuts} == {'D3133', 'E3001', 'E3101'}, cuts
     for cut in cuts:
         for r in reports:
