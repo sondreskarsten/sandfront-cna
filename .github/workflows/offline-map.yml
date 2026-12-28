@@ -69,6 +69,12 @@ jobs:
           else
             failed=1
           fi
+          mkdir -p proof/rail "$RUNNER_TEMP/rail"
+          if RAIL_SAVES="$RUNNER_TEMP/rail" node --test theatre3d/test-rail-orders.mjs; then
+            python -X utf8 -u theatre3d/test-rail-orders.py "$RUNNER_TEMP/rail" Sandfront-3D.html proof/rail --freight-only || failed=1
+          else
+            failed=1
+          fi
           mkdir -p proof/arrivals
           if node theatre3d/test-arrival-orders.mjs "$RUNNER_TEMP/arrivals"; then
             python -X utf8 -u theatre3d/test-arrival-orders.py "$RUNNER_TEMP/arrivals" proof/arrivals || failed=1
