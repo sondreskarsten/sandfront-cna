@@ -442,7 +442,10 @@
       }
       const leaving=v.withdrawals_due||{};
       const march=purpose==='move' && !excess;
-      if(march && (v.cycle || mine.filter(p=>moved.has(p.id)&&!parent(p)).length>=5)) return;
+      if(march && v.cycle) return;
+      // The five leaders can all be distant arrivals from the boxes.
+      // At the limit, check only direct fire support for an empty line.
+      const full=march && mine.filter(p=>moved.has(p.id)&&!parent(p)).length>=5;
       // A defended city is not an invitation to march away from the front.
       // In The Last Chance the Commonwealth counterattacks across the seam.
       const alamein=march && v.scenario.endsWith('the-last-chance');
@@ -474,7 +477,9 @@
       }
       const pool=react ? pending.reaction.eligible.map(id=>v.pieces[id]).filter(Boolean) : mine;
       // The native reaction list already checks the §5.2 C.3 exception.
-      const available=pool.filter(p=>at(p) && !(leaving[p.id] && rear.includes(at(p)) && !excess) && selectable(p) && (!p.garrison_of || excess) && (react || p.status!=='in-training')
+      const antiTank=p=>p.kind==='combat' && /^Anti-tank /.test(p.unit_type);
+      const available=full ? [] : pool.filter(p=>at(p) && !(leaving[p.id] && rear.includes(at(p)) && !excess) && selectable(p)
+        && (!p.garrison_of || excess || march && antiTank(p) && p.garrison_of!==at(p)) && (react || p.status!=='in-training')
         && (p.kind!=='hq' || children.has(p.id)) && !(rail && v.working?.includes(p.id))
         && (purpose!=='move' || (excess ? at(p)===excess : !moved.has(p.id) && (!v.cycle || continuing.has(p.id)))))
         .map(p=>{
@@ -521,6 +526,31 @@
       let asked=0, offered=0, checks=0, checkedExtra=false;
       const origins=new Set();
       let alternative;
+      // Garrison guns stack free at home (9.16). Movement and release
+      // still need engine approval. Reinforce an existing combat stack
+      // only when every reported fighter there has run out of ammunition.
+      function battery(){
+        if(!v.combined || !v.field?.units || entries.some(e=>e.priority>0) ||
+            mine.some(q=>q.garrison_of && moved.has(q.id))) return;
+        const tanks=theirs.filter(q=>q.kind==='combat' && /^Tank /.test(q.unit_type)).map(at);
+        if(!tanks.length) return;
+        const troops=mine.filter(q=>q.kind==='combat' && q.toe && !q.guard && q.unit_type!=='Infantry guard');
+        const armed=q=>v.field.units[q.id]?.ammo>0 && v.field.units[q.id].dry===0 &&
+          !leaving[q.id] && !leaving[lead(q).id] && q.status!=='in-training';
+        const guns=troops.filter(q=>q.garrison_of===at(q) && !parent(q) && antiTank(q) &&
+          parseInt(q.cpa)>0 && armed(q) && !v.field.pins?.includes(q.id) && contact(at(q))>1 &&
+          !troops.some(x=>x.garrison_of===at(q) && at(x)!==at(q)) &&
+          troops.some(x=>at(x)===at(q) && lead(x)!==q && armed(x)));
+        if(!guns.length) return;
+        const front=[...new Set(troops.map(at))].filter(h=>nearest(h,tanks)===1 &&
+          !markers.some(m=>m.hex===h && m.ammo) &&
+          troops.every(q=>at(q)!==h || !q.garrison_of && v.field.units[q.id]?.ammo===0));
+        if(!front.length) return;
+        guns.sort((a,b)=>nearest(at(a),front)-nearest(at(b),front) || b.toe-a.toe);
+        // Skip distant posts even at two road hexes per CP.
+        const p=guns.find(q=>nearest(at(q),front)<=2*parseInt(q.cpa));
+        if(p) return {p,h:at(p),front};
+      }
       // Only extend a failed march search. A stalled lead column can use
       // every route query while a mobile reserve waits farther back.
       function* probes(){
@@ -532,12 +562,16 @@
           strength.has(q.p.id) && (!q.short || fuel(q)>0) && !v.field?.pins?.includes(q.p.id));
         reserves.sort((a,b)=>Number(!!a.short)-Number(!!b.short) ||
           Number(b.p.kind==='hq')-Number(a.p.kind==='hq') || fuel(b)-fuel(a) || a.cost-b.cost);
+        // Within the existing eleven probes reserve at most the last
+        // one for a covered battery. After five moves this is the only probe.
+        const support=battery();
         for(const q of reserves){
-          if(offered || asked>=11) return;
+          if(offered || asked>=(support?10:11)) break;
           yield q;
         }
+        if(support && !offered && asked<11) yield support;
       }
-      for(const {p,h,due,hold,short,rearm,sibling} of probes()){
+      for(const {p,h,due,hold,short,rearm,sibling,front} of probes()){
         if((origins.has(h)&&!excess) || (withdraw && contact(h)>2)) continue;
         origins.add(h);
         if(offered>=2 || (march && checks>=6)) break;
@@ -557,6 +591,11 @@
             (!rearm || m.ammo>=strength.get(p.id)) && contact(m.hex)>1).map(m=>m.hex) : [];
         for(const r of options){
           if(!r.path.length || r.hex===h) continue;
+          if(front){
+            if(!r.dp && !r.may_be_interrupted && front.includes(r.hex))
+              ranked.push({r,rating:1/(1+r.cp)});
+            continue;
+          }
           // Late probes cannot justify a forced march, an exposed move by a
           // depleted formation, or a dash to the front in lieu of resupply.
           if(reserve && (r.dp || short && (contact(r.hex)<=1 || r.may_be_interrupted ||
@@ -597,14 +636,14 @@
           if(!reserve && ranked.length && !alternative) alternative={p,h,ids,ranked,asked};
           continue;
         }
-        const compare=march && v.combined && markers.length && v.field.units && !due && !rearm && !relief.length;
+        const compare=march && !front && v.combined && markers.length && v.field.units && !due && !rearm && !relief.length;
         if(offer(p,h,ids,ranked,asked,alone,false,rearm,relief,compare)) offered++;
         else if(march) origins.delete(h);
       }
       // A sole division can have several combat regiments but no ammunition.
       // Before ending a quiet segment, try ONE split on a disposable game.
       // The engine charges the detachment and halts the part left behind.
-      if(march && !reliefPlans && !offered && v.combined && depots.length &&
+      if(march && !full && !reliefPlans && !offered && v.combined && depots.length &&
           !entries.some(e=>e.priority>0)){
         const stranded=available.find(({p,h,hold,due})=>hold && !due && p.kind==='hq' &&
           goals.includes(h) && contact(h)===1 && defenders.get(h)===1 && counted.has(p.id) &&
