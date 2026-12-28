@@ -50,6 +50,7 @@ function stateStrip(c,u,selected){
   c.font='700 9px Plex'
   const noteW=notes.map(n=>c.measureText(n).width+7)
   const bars=cell.band===null?0:29,flag=cell.nation?16:0
+  if(cell.arm==='supply'&&!bars&&!flag&&!flags.length&&!notes.length&&!tally)return null
   const w=bars+flag+flags.length*13+noteW.reduce((a,b)=>a+b+2,0)+4
   c.font='600 10px Plex'
   const tallyW=tally?c.measureText(tally).width+10:0

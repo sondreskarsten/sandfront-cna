@@ -42,6 +42,12 @@ export function boardFacts(board,svg){
     return document.elementsFromPoint(r.left+r.width/2,r.top+r.height/2).find(el=>el.dataset.hex&&svg.contains(el))?.dataset.hex
   }
   let pointer=null,last='',frame=0
+  function hide(){
+    panel.hidden=true
+    // No previous commander's loadout should remain in a hidden report.
+    delete panel.dataset.hex
+    for(const node of panel.children)node.textContent=''
+  }
   function show(){
     frame=0
     const scale=Number(svg.dataset.scale)
@@ -50,7 +56,7 @@ export function boardFacts(board,svg){
     const selected=!pointer&&transport?board.closest('.body')?.querySelector('aside [data-testid=stack-panel] .hex')?.textContent?.trim():null
     const pinned=selected&&transport.has(selected)
     if((!tier&&!pinned&&(!pointer||(!transport&&!overlays.querySelector('[data-works-at]'))))||!board.classList.contains('sf3-active')){
-      marks.style.display='none';panel.hidden=true;last='';return
+      marks.style.display='none';hide();last='';return
     }
     const r=board.getBoundingClientRect()
     const [x,y]=pointer||[r.left+r.width/2,r.top+r.height/2]
@@ -67,8 +73,8 @@ export function boardFacts(board,svg){
     if(last===key)return
     if(tier===4&&id)mark(id)
     last=key
-    panel.hidden=!id||(!tier&&!works&&!logistics)
-    if(panel.hidden)return
+    if(!id||(!tier&&!works&&!logistics)){hide();return}
+    panel.hidden=false
     panel.dataset.hex=id
     panel.dataset.tier=tier
     panel.firstChild.textContent=(pointer||pinned?'':'Centre   ·   ')+id+(names.has(id)?'   /   '+names.get(id):'')
