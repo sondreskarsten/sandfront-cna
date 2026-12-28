@@ -12,7 +12,7 @@
   import { LANE_PORTS, laneName, toggleLane } from "./supply";
   import type { HexId, Location, PieceId, Side, View, TransportOrder } from "./types";
   import SupplyTransport from "./SupplyTransport.svelte";
-  import { transportChoices } from "./supply-transport";
+  import { transportChoices, topUp } from "./supply-transport";
 
   let {
     view,
@@ -75,6 +75,7 @@
   const supply = $derived(ticked.find((id) => view.pieces[id]?.kind === "supply-unit" || view.pieces[id]?.kind === "dummy-supply-unit") ?? null);
   const motorised = $derived(supply ? (view.pieces[supply].motorised ?? 0) > 0 : false);
   const choices = $derived(transportChoices(view, supply));
+  const topUpPoints = $derived(topUp(view, supply));
   const availableSites = $derived(choices.filter((c, i) => i === choices.findIndex(other => other.hex === c.hex)));
   // With no supply unit ticked, the first ticked combat unit: a foot unit takes a point per TOE point (32.54, R-123); the engine refuses the rest.
   const unit = $derived(supply === null ? (ticked.find((id) => view.pieces[id]?.kind === "combat") ?? null) : null);
@@ -170,6 +171,11 @@
         {:else if supply === null}
           <span class="hint" data-testid="organise-hint">Tick a supply unit to attach or detach its motorisation points (32.31), or a foot unit to motorise it (32.54).</span>
         {:else if motorised}
+          {#if topUpPoints}
+            <button type="button" data-order="attach-motorisation" onclick={() => onorder({ "attach-motorisation": { piece: supply } })}>
+              Complete transport · {topUpPoints} from hex
+            </button>
+          {/if}
           <button type="button" data-order="detach-motorisation" onclick={() => onorder({ "detach-motorisation": { piece: supply } })}>{choices.length ? "Detach all to hex" : "Detach motorisation"}</button>
         {:else}
           {#if !choices.length || (view.motorisation?.[view.to_act]?.[choices[0].hex] ?? 0) >= choices[0].need}

@@ -32,6 +32,17 @@ export function receiverAt(view: View, id: PieceId): string | null {
   return receiverLabel(id, p.motorised ?? 0, p.kind === "supply-unit" ? 30 : 6);
 }
 
+/** The ordinary hex pool can complete a partial load in a single order. */
+export function topUp(view: View, id: PieceId | null) {
+  if (!id || !view.to_act || view.combined || view.pending || view.clock.phase !== "organisation") return 0;
+  const p = view.pieces[id];
+  if (!p?.motorised || p.side !== view.to_act || typeof p.location !== "object"
+    || !("hex" in p.location) || !["supply-unit", "dummy-supply-unit"].includes(p.kind)) return 0;
+  const gap = (p.kind === "supply-unit" ? 30 : 6) - p.motorised;
+  const available = view.motorisation?.[view.to_act]?.[p.location.hex] ?? 0;
+  return gap > 0 && gap <= available ? gap : 0;
+}
+
 // Keep the owner's original row numbers. An eliminated or remote convoy
 // must never change which row an order names.
 export function transportChoices(view: View, selected: PieceId | null) {
