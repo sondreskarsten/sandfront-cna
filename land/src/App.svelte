@@ -218,7 +218,7 @@
     staff=config.staff
     paused=config.paused
     privacy=config.privacy
-    pace=seats.axis==='bot'||seats.cw==='bot'?80:350
+    pace=config.pace
   }
   async function begin(scenario:string,seed:number,auto:boolean,combined:boolean,navalRail:boolean,side?:Side){
     try{
@@ -968,7 +968,7 @@
       await writeAutosave(json, () => { if (sequence === saveSequence) savePending = true; });
       if (sequence === saveSequence) {
         saveWarning = "";
-        void rememberCommand(json, {seats: {...seats}, staff: {...staff}, paused, privacy}, () => sequence === saveSequence);
+        void rememberCommand(json, {seats: {...seats}, staff: {...staff}, paused, privacy, pace}, () => sequence === saveSequence);
       }
     } catch {
       if (sequence === saveSequence) saveWarning = "Autosave unavailable. Use Save to export your position.";

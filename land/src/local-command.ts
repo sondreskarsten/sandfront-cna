@@ -6,13 +6,14 @@ export type LocalCommand = {
   staff: Record<Side, boolean>;
   paused: boolean;
   privacy: boolean;
+  pace: number;
 };
 
 export function localCommand(side?: Side, combined = false): LocalCommand {
   return {
     seats: { axis: side === "cw" ? "bot" : "human", cw: side === "axis" ? "bot" : "human" },
     staff: { axis: combined && side === "axis", cw: combined && side === "cw" },
-    paused: false, privacy: false,
+    paused: false, privacy: false, pace: side ? 80 : 350,
   };
 }
 
@@ -41,7 +42,10 @@ export async function resumeCommand(save: string): Promise<LocalCommand> {
         ["axis", "cw"].every(side => ["human", "bot"].includes(record.seats[side])
           && typeof record.staff[side] === "boolean")) {
       const {seats, staff, paused} = record;
-      return { seats, staff, privacy: record.privacy === true, paused: paused || (seats.axis === "bot" && seats.cw === "bot") };
+      // Older records used the launch default for the saved controllers.
+      const fallback = seats.axis === "bot" || seats.cw === "bot" ? 80 : 350;
+      const pace = [1000, 350, 80, 10].includes(record.pace) ? record.pace : fallback;
+      return { seats, staff, pace, privacy: record.privacy === true, paused: paused || (seats.axis === "bot" && seats.cw === "bot") };
     }
   } catch { /* Continue with manual control if preferences are unavailable. */ }
   return localCommand();
