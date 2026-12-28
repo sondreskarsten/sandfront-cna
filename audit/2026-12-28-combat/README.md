@@ -8,9 +8,17 @@ In [R #105](https://github.com/sondreskarsten/sandfront-rules/pull/105), declini
 
 The exception was a tank battalion equipped only with Scorpions. The weapon carries seven armour protection and zero offensive rating. R refused it under 15.29. The old game offered C3823, accepted all seven points and took the dry defenders prisoner. The compatibility case also spent two ammunition points on the attacker. Its A9 counterpart was a valid assault.
 
-The shared target check now asks whether the piece has any offensive points. The check runs for the sealed menu, the typed order and a release from anti-armour fire. A parenthesised value can still be committed. If no attacker retains an offensive point by resolution, the game clears the target without recording an attack, drawing dice, taking prisoners or spending ammunition. This preserves the separate duty to attack. The change does not settle the allocation order of mixed weapon rows or dry-defender behaviour under anti-armour fire.
+The first revision of the shared target check asked whether the piece has any offensive points. That check ran for the sealed menu, the typed order and a release from anti-armour fire. A parenthesised value can still be committed. If no attacker retains an offensive point by resolution, the game clears the target without recording an attack, drawing dice, taking prisoners or spending ammunition. This preserves the separate duty to attack. The change does not settle the allocation order of mixed weapon rows or dry-defender behaviour under anti-armour fire.
 
 The rebuilt WASM (SHA256 242ca84f3b0cb0caed97fcf0ffee525dc0135df2f4c18422ed5130ffe40a73cb) passed all seven tests with the live R reference. The typed Scorpion order was refused under 15.29 and absent from the target list. The saved assignment produced no events, kept the defence, attacker stock and dice unchanged, reopened successfully and allowed the segment to end. The A9 still forced surrender.
+
+## Mixed attackers and ammunition
+
+R/battle.R sums the offensive points committed to a single destination before applying 15.29. The infantry battalion alone and both orderings of the same battalion with a Scorpion unit forced a dry defence to surrender. The Scorpions alone could not force a second dry hex to surrender. R resolved the two destinations successively. Native code validates both in one sealed order, so the test requires refusal without changing the save when only one target has a rated attacker. The original per-piece check also refused mixed assignments against one destination on build 0654656.
+
+The new tests distinguish abstract ammunition charges from surrender eligibility. Against a stocked defence R charged one point for infantry alone and two for both attackers under the default reading. F106 A charged two and four respectively. R/battle.R returns on dry surrender before either charge. The game pays before testing the defender’s supply in combat/assault.rs, so it charges two and four even on dry surrender. This remains a difference. These comparisons concern abstract supply, with no claim about detailed logistics.
+
+On the integrated build with per-target checks (WASM SHA256 7F4EBA1397C3521E550C4CA7111FD803434539599D9D992B2E84DECFDD772DA5), all nine combat tests passed with live R. Both mixed orderings surrendered the dry defence and produced six raw attack points against the stocked defence. Both two-target orderings failed under 15.29 with the save unchanged.
 
 ## Other readings sampled
 
