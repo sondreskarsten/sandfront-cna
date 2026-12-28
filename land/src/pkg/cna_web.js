@@ -391,6 +391,38 @@ export class Game {
         }
     }
     /**
+     * Land with first-line transport enabled from deployment.
+     * @param {string} scenario
+     * @param {bigint} seed
+     * @returns {Game}
+     */
+    static landWithAttachedTrucks(scenario, seed) {
+        const val2 = BigInt.asIntN(64, seed);
+        const ptr0 = passStringToWasm0(scenario, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.game_landWithAttachedTrucks(ptr0, len0, val2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return Game.__wrap(ret[0]);
+    }
+    /**
+     * Fresh Land game with the once-per-stage fuel charge for real supply units.
+     * @param {string} scenario
+     * @param {bigint} seed
+     * @returns {Game}
+     */
+    static landWithSupplyFuel(scenario, seed) {
+        const val2 = BigInt.asIntN(64, seed);
+        const ptr0 = passStringToWasm0(scenario, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.game_landWithSupplyFuel(ptr0, len0, val2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return Game.__wrap(ret[0]);
+    }
+    /**
      * @param {string} raw
      */
     ledger(raw) {

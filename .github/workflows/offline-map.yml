@@ -27,7 +27,7 @@ concurrency:
 jobs:
   reserves:
     runs-on: ubuntu-24.04
-    timeout-minutes: 17
+    timeout-minutes: 24
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -56,6 +56,22 @@ jobs:
           node --test --test-concurrency=1 tests/rules40-motorisation.mjs tests/rules40-formation.mjs
           python -X utf8 -u theatre3d/test-supply-transport.py proof/handovers/transport
           python -X utf8 -u theatre3d/test-transport-map.py proof/handovers/transport-map
+      - name: Keep HQ trucks with their owner and charge real Land supply moves once per stage
+        run: |
+          node --test --test-concurrency=1 tests/attached-trucks.mjs tests/attached-transport-land.mjs tests/supply-move-fuel.mjs tests/rules45-hq-transport.mjs
+          python -X utf8 -u theatre3d/test-attached-trucks.py proof/handovers/hq
+      - name: Check automatic fuel and solo handover through the desktop client
+        run: |
+          export LAND_ASSAULT_SAVES="$RUNNER_TEMP/land-assaults"
+          export SANDFRONT_FUEL_SAVES="$RUNNER_TEMP/land-fuel"
+          node --test --test-concurrency=1 tests/completed-assault-land.mjs tests/rules46-land-supply.mjs
+          python -X utf8 -u theatre3d/test-completed-assault-land.py "$LAND_ASSAULT_SAVES" proof/handovers/land
+          python -X utf8 -u theatre3d/test-supply-fuel.py "$SANDFRONT_FUEL_SAVES" proof/handovers/fuel
+      - name: Compare auto-deployment and first orders across all scenarios
+        run: |
+          node audit/2026-12-28-transport43/automatic.mjs 53 > "$RUNNER_TEMP/opening"
+          node audit/2026-12-28-transport43/automatic.mjs 53 --fresh > "$RUNNER_TEMP/fresh"
+          diff -u "$RUNNER_TEMP/opening" "$RUNNER_TEMP/fresh"
       - name: Save desktop evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
