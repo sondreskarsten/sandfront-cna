@@ -1,7 +1,7 @@
 {
-  "commit": "3a7317f801a2e5466500f9679fcfa5083a1d14fc",
+  "commit": "d7b9bb404b18a072f49b5802066b9c3b06ebba65",
   "version": "spi-1979",
-  "count": 90,
+  "count": 98,
   "fixed": [
     {
       "flag": "F123",
@@ -47,7 +47,7 @@
       "standing": "print-inferred",
       "base": "B"
     },
-    "hash": "2b07ad8d746573ffcabffa9edb979fcf"
+    "hash": "e3db1fdad9de0f68323d506213568030"
   },
   "truck": {
     "rail": {
@@ -56,6 +56,6 @@
       "standing": "alternative",
       "base": "B"
     },
-    "hash": "5d9a5394942d302db77befc823f1e240"
+    "hash": "3421ef4a4a06f2ecfcecea810fdd17cd"
   }
 }
