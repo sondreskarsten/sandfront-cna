@@ -270,7 +270,11 @@ test('§54.44 one SP carries two half-point companies together or either alone',
   atStation(s,[...companies,battalion])
   const g=nextConvoys(t,s)
   const pair=train(one,two),commands=read(g).support.commands
-  assert.deepEqual(commands.find(c=>c.id===pair)?.riders,[one,two])
+  const offer=commands.find(c=>c.id===pair)
+  assert.deepEqual(offer?.riders,[one,two])
+  const names=offer.riders.map(root=>read(g).pieces[root].name)
+  assert.ok(names.every(Boolean))
+  assert.equal(offer.title,names.join(' + ')+' · D3603 → D3605')
   assert.equal(commands.filter(c=>c.id===pair).length,1)
   for(const root of [...companies,battalion])assert.ok(ids(g).includes(train(root)))
   for(const bad of [train(two,one),train(one,one),train(one,two,three),train(one,battalion)]){
@@ -313,7 +317,13 @@ test('§19.4 a grouped train carries a local attachment exactly once',t=>{
   const g=nextConvoys(t,s),group=train(company,hq)
   assert.deepEqual(read(g).support.commands.find(c=>c.id===group)?.riders,[company,hq])
   reject(g,{campaign:train(attached)})
-  reject(g,{campaign:train(...[company,hq,attached].sort())})
+  const redundant=train(...[company,hq,attached].sort())
+  reject(g,{campaign:redundant})
+  // Bypass the controller shortlist to check the native guard itself.
+  const before=g.save()
+  for(const invalid of [redundant,train(hq,hq),train(hq,company)])
+    assert.throws(()=>g.raw.campaignRecord('axis',invalid,false),/Invalid train formation/)
+  assert.equal(g.save()===before,true)
   const events=play(g,{campaign:group})
   assert.deepEqual(events.find(e=>e.railed).railed.pieces.sort(),[company,hq,attached].sort())
   const v=read(g)
