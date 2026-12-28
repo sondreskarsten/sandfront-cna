@@ -3,6 +3,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import {LandOrders} from '../land-runtime.mjs'
+import {soluchOrder,checkedStages} from './soluch-orders.mjs'
 import {campaign,fixture,issue,reopen,roundTrip,view} from './video-tools.mjs'
 
 const schedule=globalThis.SimData.scenarios.groups[0]
@@ -55,7 +56,7 @@ function seek(g,side,phase,stage,turn){
     const act=o=>JSON.parse(g.apply(v.to_act,JSON.stringify(o)))
     const first=act(order)
     if(first.ok)continue
-    const [choice]=LandOrders.candidates(g,v)
+    const choice=v.scenario===slug ? {order:soluchOrder(g,v)} : LandOrders.candidates(g,v)[0]
     assert.ok(choice,JSON.stringify(first.illegal))
     const result=act(choice.order)
     assert.ok(result.ok,JSON.stringify(result.illegal))
@@ -132,6 +133,7 @@ test('1:14:41, 1:32:10, 1:42:15 | sea lift, port and truck to a named unit, then
   assert.equal(sent.cargo.fuel,240)
   assert.deepEqual(army.dumps.A4130,l.dumps.A4130)
   seek(g,'axis','logistics',2)
+  checkedStages(g,1)
   const id='unit:it:soluch-garrison-arty-regt'
   assert.equal(view(g).pieces[id].location.hex,'A4130')
   const before=g.state.logistics.axis
