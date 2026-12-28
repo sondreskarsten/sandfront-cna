@@ -18,6 +18,7 @@ def exercise(browser, scenario):
     test = page.get_by_test_id
     page.goto(html.resolve().as_uri())
     page.get_by_label('Load a save').set_input_files(saves/(scenario+'.json'))
+    expect(page.locator('.sf3-perspective')).to_be_visible()
     finish = test('phase-controls').get_by_role('button', name='Finish patrols', exact=True)
     expect(finish).to_be_enabled()
     guide = page.locator('.sf-guide')

@@ -202,7 +202,15 @@ function attach(svg){
   hexes.onclick=()=>{grid=!grid;show(true)}
   lines.onclick=()=>{frontLine=!frontLine;schedule()}
   legend.onclick=()=>{keyOpen=!keyOpen;show(true)}
-  routes.onclick=()=>{transitOn=!transitOn;schedule()}
+  // Temporarily fold the transport overlay while a formation is selected.
+  const fieldMove=()=>board.closest('main.board').hasAttribute('data-field-move')
+  let fieldTransit=false
+  const transitVisible=()=>fieldMove()?fieldTransit:transitOn
+  routes.onclick=()=>{
+    if(fieldMove())fieldTransit=!fieldTransit
+    else transitOn=!transitOn
+    schedule()
+  }
   study.onclick=()=>{if(selected&&inspect)inspect(dock.unit||selected)}
   function fail(message){
     unavailable=true;on=false;toggle.disabled=true;info.textContent=message;info.hidden=false
@@ -224,8 +232,10 @@ function attach(svg){
     camera.setAttribute('aria-pressed',String(perspective))
     hexes.setAttribute('aria-pressed',String(grid))
     lines.setAttribute('aria-pressed',String(frontLine))
-    routes.setAttribute('aria-pressed',String(transitOn));routes.hidden=!active
-    way.hidden=!active||!transitOn||!!service.active||!way.childElementCount
+    if(!fieldMove())fieldTransit=false
+    const showTransit=transitVisible()
+    routes.setAttribute('aria-pressed',String(showTransit));routes.hidden=!active
+    way.hidden=!active||!showTransit||!!service.active||!way.childElementCount
     legend.setAttribute('aria-pressed',String(keyOpen));legend.hidden=!active;key.hidden=!active||!keyOpen
     brief.hidden=!active||!layout.classList.contains('sf3-expanded')||!brief.textContent
     angle.hidden=style.hidden=camera.hidden=hexes.hidden=lines.hidden=!active;study.hidden=!active||!selected||!inspect
@@ -248,7 +258,7 @@ function attach(svg){
       scene??=openScene(board,svg,canvas,tags)
       report()
       underWay()
-      selected=scene.draw(pitch,figures,perspective,dock,service,frontLine,transitOn)
+      selected=scene.draw(pitch,figures,perspective,dock,service,frontLine,transitVisible())
       show(true)
     }catch(e){console.warn('Sandfront 3D view',e);fail('3D unavailable · using map')}
   }
@@ -266,7 +276,7 @@ function attach(svg){
     if(!records.every(own))schedule()
     else orders.quote()
   })
-  ob.observe(board.closest('main.board'),{attributes:true,attributeFilter:['data-watching']})
+  ob.observe(board.closest('main.board'),{attributes:true,attributeFilter:['data-watching','data-field-move']})
   ob.observe(svg,{attributes:true,attributeFilter:['viewBox','data-scale','class']})
   ob.observe(svg.querySelector('.overlays'),{childList:true,subtree:true,characterData:true,attributes:true})
   const size=new ResizeObserver(schedule);size.observe(svg)

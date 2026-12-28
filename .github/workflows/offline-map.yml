@@ -48,6 +48,16 @@ jobs:
           node tests/video-flak-review.mjs --fixtures "$RUNNER_TEMP/fire"
           failed=0
           node theatre3d/test-opening-matrix.mjs || failed=1
+          if node theatre3d/test-next-formation.mjs "$RUNNER_TEMP/movement.json"; then
+            python -X utf8 -u theatre3d/test-next-formation.py "$RUNNER_TEMP/movement.json" proof/navigation || failed=1
+          else
+            failed=1
+          fi
+          if QUIET_PATROL_SAVES="$RUNNER_TEMP/patrol" node --test tests/quiet-patrol.mjs; then
+            python -X utf8 -u theatre3d/test-quiet-patrol.py "$RUNNER_TEMP/patrol" Sandfront-3D.html proof/patrol || failed=1
+          else
+            failed=1
+          fi
           node audit/2026-12-28-functions/update138.mjs || failed=1
           node --test tests/rule-reference.mjs tests/rules-round31-readings.mjs || failed=1
           if ROMMEL_SAVES="$RUNNER_TEMP/rommel" node --test tests/rommel-return.mjs; then
