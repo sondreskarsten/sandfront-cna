@@ -1,32 +1,48 @@
-# 4:16:56 · Who chooses the first flak target?
+# 4:16:56 · Choosing which bomber mission the guns engage first
 
-Keep **Partial**. The firing player can prioritize or restrict fire to a
-class. The same player cannot independently select the first of two
-different bomber missions in that class.
+The firing player can now rank missions at an AA site without knowing
+the opponent's flight orders. Open the gun position in the air assignment
+menu, select **Set bomber mission priority**, then add missions in order.
+The list applies immediately. By default other bomber missions follow in
+encounter order. **Fire only at listed bomber missions** withholds fire
+even against a lone unlisted mission. It does not restrict fighters or
+low-flying groups. Existing class and fighter reserve controls still apply.
 
-The [test](../../tests/video-flak-review.mjs) opens Operation Crusader,
-seed 7, in the combined game at 900af86. Two Axis squadrons send twelve
-Ju 88Ds each to Tobruk. A15 bombs the port and A16 mines the harbour.
-Reversing just the Axis orders reverses which group takes the first shot.
-With Commonwealth bomber-only fire, the first group loses two planes
-and aborts three. The second loses one and aborts one. Two attacks cost
-80 ammunition. Two port-bombing squadrons instead face one attack costing
-40. Low-only fire spends zero. Dividing fire with zero reserved for
-fighters spends 40 against whichever raid the Axis assigned first.
+This is a sealed standing order for the current air window. The choices
+are the same with or without incoming raids. No additional decision
+interrupts automatic play. Without a mission list the previous grouping,
+dice sequence and fire orders remain unchanged. With a list the guns group
+bomb aims together and distinguish harbour mining, reconnaissance, transport
+and airdrops. A diving bomber on a bombing run stays in the low group.
+Transfers are exempt under this grouping. Day and night resolve separately.
 
-In cna-support/src/air, orders.rs offers class priorities and fighter
-reserves. combat.rs groups these missions separately and retains encounter
-order within each class. The comparison with R fb6ee28 uses the same
-aircraft types and mission pair on an example map with different guns.
-R/sorties.R fire_flak accepts either group alone or both in either order
-with the attacking orders fixed, consistent with 46.0#11–12 and 46.27.
-This establishes a choice gap independently of F114 allocation. The test
-compares order control. It makes no claim about matching dice or recreating
-the filmed engagement.
+## Reproduction
 
-Set SANDFRONT_RULES_135 to the clean R checkout and RSCRIPT to the Rscript
-executable if needed. Without the checkout only the R comparison skips.
+Set SANDFRONT_RULES_135 to clean R fb6ee28 and RSCRIPT to the Rscript
+executable if needed. Without that checkout only the R comparison skips.
 
 ~~~sh
 node --test tests/video-flak-review.mjs tests/video-air-combat.mjs
 ~~~
+
+For a desktop check, run `node tests/video-flak-review.mjs --fixtures DIR`.
+Open `DIR/flak.json` at the Commonwealth air window. Select C4807 in
+the gun menu, pick harbour mining first and finish the window. The mining
+raid now takes the first shot. Reloading the same opening and finishing
+without assigning priority puts port bombing first.
+
+The [test](../../tests/video-flak-review.mjs) opens Operation Crusader,
+seed 7. At Tobruk, A15 bombs the port and A16 mines the harbour with
+twelve Ju 88Ds each. Before the change (900af86), only reversing the
+Axis assignment order reversed the first shot. With the same incoming
+orders the Commonwealth can now choose either group, or both in either
+order, as in R fire_flak (46.0#11–12, 46.27). The R example uses a
+different map and gun strength to compare group selection. It does not
+compare dice or reproduce the filmed engagement.
+
+In this position each engagement costs 40 ammunition. A second bombing
+aim joins the first for one bill. Suppression reduces the 26 AA to 23.
+A five-point fighter reserve leaves 21 for the first raid. Withholding
+that raid does not increase the fighter allocation. The tests also check
+editing across reload, per-site reset, sealed menus and the original
+automatic single-target response.
