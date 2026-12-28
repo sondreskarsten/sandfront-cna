@@ -40,6 +40,23 @@ test('§60.37 | Group 1 books before either air plan. Other opening schedules st
         delete state.modules.crusader_pass
         assert.ok(isDeepStrictEqual(state,save(b)),slug)
       }else assert.ok(a.save()===b.save(),slug)
+      // Exercise the same batch deployment and restore used by the client.
+      // Earlier launch comparisons use the historical constructor.
+      const freshStart=LandBatch.deploy(a),priorStart=LandBatch.deploy(b)
+      assert.ok(freshStart.count>0)
+      assert.equal(freshStart.count,priorStart.count,slug)
+      const firstOrder=({save})=>{
+        const restored=Game.load(save)
+        try{
+          assert.ok(restored.save()===save,slug+' deployment reload')
+          const v=view(restored)
+          assert.ok(v.to_act&&!v.pending?.['set-up'],slug)
+          const order=LandOrders.candidates(restored,v)[0].order
+          issue(restored,v.to_act,order)
+          return [v.to_act,v.support?.phase??v.clock.phase,order,step(restored)]
+        }finally{restored.free()}
+      }
+      assert.deepEqual(firstOrder(freshStart),firstOrder(priorStart),slug)
     }finally{a.free();b.free()}
   }
   for(const slug of september){

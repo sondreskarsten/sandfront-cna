@@ -9,6 +9,7 @@ on:
       - 'theatre3d/*.js'
       - 'theatre3d/*.css'
       - 'theatre3d/test-*.py'
+      - 'theatre3d/test_september.py'
       - 'theatre3d/test-*.mjs'
       - 'land-orders.js'
       - 'land.css'
