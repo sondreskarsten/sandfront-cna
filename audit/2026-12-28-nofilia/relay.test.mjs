@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Game,LandOrders} from '../../land-runtime.mjs'
 import {issue,view} from '../../tests/video-tools.mjs'
 import {position,baseline} from '../../tests/convoy-fixture.mjs'
-import {relay} from './relay.mjs'
+import {relay,reserveTrial} from './relay.mjs'
 const site='A2703',front='A2405',id='unit:it:1st-libyan-artillery-regt'
 function make(){
  const s=position({source:'Tripoli',targetHex:front,rivalHex:'A2406',n:40})
@@ -39,6 +39,24 @@ test('One legal construction load, no duplicate on reload',t=>{
  assert.deepEqual([trip.count,trip.left],[2,2])
  assert.equal(after.state.logistics.axis.dumps.Tripoli.stores,550)
  assert.equal(relay(after,view(after),ordinary,JSON.parse(JSON.stringify(memory))),undefined)
+})
+
+test('The campaign diagnostic counts only accepted orders and isolates each trial',t=>{
+ const g=make()
+ t.after(()=>g.free())
+ const trial=reserveTrial(),v=view(g),before=g.save()
+ const ordinary=LandOrders.candidates(g,v)[0].order
+ const choice=trial.propose(g,v,ordinary)
+ assert.equal(choice.id,'road-T26-stores')
+ assert.equal(trial.propose(g,{...v,to_act:'cw'},ordinary),undefined)
+ assert.equal(trial.propose(g,{...v,support:null},ordinary),undefined)
+ assert.equal(trial.report().stores,0)
+ assert.ok(before===g.save())
+ issue(g,'axis',{campaign:choice.id})
+ trial.accept(choice)
+ assert.deepEqual(trial.report(),{mode:'reserve',depots:0,stores:1,fuel:0,water:0,drafts:0,held:0})
+ assert.equal(trial.propose(g,view(g),ordinary),undefined)
+ assert.equal(reserveTrial().report().stores,0)
 })
 
 test('Ordinary jobs, insufficient time and blocked corridors defer the road',t=>{

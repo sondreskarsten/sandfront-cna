@@ -43,9 +43,23 @@ The [recorded stage counts and order events](observed.jsonl) show that more Axis
 | Metered | 56 | 55 | 58 | 57 | 8 |
 | Reserve | 56 | 55 | 58 | 57 | 5 |
 
-## Reproduction
+## Fresh campaign diagnostics
 
-The [five local checks](relay.test.mjs) need only the repo. The comparisons require the private GT30.2 save (SHA-256 begins `62851cd2fd364d4f`). Tested on controller `4b5f16a` with the structured road quote browser engine (WASM SHA-256 begins `26dc826433a52591`). The readiness comparison also gave identical counts on the earlier engine with text quotes.
+Run the standard computer player with `SANDFRONT_RELAY=reserve` to activate this trial in fresh `campaign-game` runs. Leave it unset or use `control` for the ordinary staff. Other scenarios and the inspection, comparison and resume commands keep their existing behaviour. The trial tracks dispatch history for one uninterrupted run. A saved board alone cannot restore that history.
+
+```powershell
+$env:SANDFRONT_CONVOY_COUNTS = "1"
+$env:SANDFRONT_RELAY = "control"
+node test-computer-play.mjs campaign-game 1 7
+$env:SANDFRONT_RELAY = "reserve"
+node test-computer-play.mjs campaign-game 1 7
+```
+
+For full runs use 333 stages and seeds 7, 19, 23 and 41, keeping each run's output separate. The trial adds only a top-level `relay` object to the ordinary JSON stage reports. Its cumulative counts cover depot construction, stores, fuel and water road orders, metered incoming drafts and held draft windows. These track accepted recommendations, including drafts that ordinary staff also favoured. A road order is counted at departure. Use the ordinary readiness, movement, draft, contact and adjudication fields to evaluate the result.
+
+## Checkpoint reproduction
+
+The [local checks](relay.test.mjs) need only the repo. The comparisons require the private GT30.2 save (SHA-256 begins `62851cd2fd364d4f`). Tested on controller `4b5f16a` with the structured road quote browser engine (WASM SHA-256 begins `26dc826433a52591`). The readiness comparison also gave identical counts on the earlier engine with text quotes.
 
 ```powershell
 $probe = "audit/2026-12-28-nofilia"

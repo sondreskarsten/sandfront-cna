@@ -121,3 +121,23 @@ export function relay(game,v,ordinary,mem,mode='metered'){
    if(candidate)return recommend(candidate.id,'replenish '+kind,{batch:now,[kind]:now})
  }
 }
+
+// Used only by a fresh, explicitly opted-in campaign diagnostic. Count
+// accepted recommendations, including a draft that staff also favoured.
+export function reserveTrial(){
+ const history={}
+ const counts={mode:'reserve',depots:0,stores:0,fuel:0,water:0,drafts:0,held:0}
+ return {
+   propose(game,v,ordinary){
+     if(v.to_act==='axis' && v.support)return relay(game,v,ordinary,history,'reserve')
+   },
+   accept({id,remember}){
+     Object.assign(history,remember)
+     if(id==='depot-'+site)counts.depots++
+     else if(id.startsWith('road-'))counts[id.split('-').at(-1)]++
+     else if(id==='end')counts.held++
+     else if(remember.intake!==undefined)counts.drafts++
+   },
+   report:()=>({...counts})
+ }
+}
