@@ -43,7 +43,11 @@ impl GameState {
     fn starting_pool(&self, data: &Data, player: Side, pool: u32)
         -> Option<(u32, u32, &'static str)>
     {
-        if data.scenario.group != 1 || self.combined || !self.modules.abstract_supply
+        // §64.4 and §64.6 use the opening scenario's setup. The full
+        // campaign inherits Graziani's pools, the shorter one Rommel's.
+        let graziani = data.scenario.group == 1
+            || data.scenario.extends.as_deref() == Some("scenario:grazianis-offensive");
+        if !graziani || self.combined || !self.modules.abstract_supply
             || self.pending != Some(Pending::SetUp { side: player })
         {
             return None;
@@ -787,6 +791,34 @@ mod tests {
         assert_eq!(state.pieces[&id].motorised, 30);
         assert_eq!(state.pieces[&id].cp_spent, cna_data::cp::Cp::ZERO);
         assert_eq!(state.cpa(&state.pieces[&id]), Some(15));
+    }
+
+    #[test]
+    fn campaign_starting_trucks_follow_the_opening_scenario_64_6() {
+        let parent = data();
+        let full = Data::load("campaign-game").unwrap();
+        let mut state = supply_game(&full);
+        for side in [Side::Axis, Side::Cw] {
+            assert_eq!(full.scenario.side(side).trucks, parent.scenario.side(side).trucks);
+        }
+        assert_eq!(state.starting_pool(&full, Side::Axis, 2), Some((100, 100, "Libya")));
+        let pools = state.motorisation.clone();
+        let order = || Order::CreateStartingSupply {
+            pool: 2,
+            hex: HexId::parse("C3617").unwrap(),
+        };
+        state.apply(&full, Side::Axis, order()).unwrap();
+        let first = &state.pieces[&PieceId::supply(Side::Axis, 23)];
+        assert_eq!(first.load, Some(crate::piece::Load { ammo: 40, fuel: 60 }));
+        assert_eq!(first.motorised, 30);
+        assert_eq!(state.motorisation, pools);
+        assert_eq!(state.starting_pool(&full, Side::Axis, 2), Some((100, 70, "Libya")));
+
+        let short = Data::load("short-campaign-game").unwrap();
+        let mut later = supply_game(&short);
+        assert!(later.starting_supply_options(&short, Side::Axis).is_empty());
+        assert_eq!(later.apply(&short, Side::Axis, order()).unwrap_err().case, "59.66");
+        assert!(later.starting_pool_left.is_empty());
     }
 
     fn supply_game(data: &Data) -> GameState {
