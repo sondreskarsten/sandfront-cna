@@ -207,6 +207,7 @@ jobs:
           mkdir -p proof
           failed=0
           node theatre3d/test-facts.mjs || failed=1
+          node --test theatre3d/test-scene-still.mjs || failed=1
           node --test theatre3d/test-scorpion.mjs || failed=1
           for test in initiative map-orders field-guide escort mounted scorpion unit-icons unit-controls starting-stores readings deployment-map production-credit; do
             mkdir -p "proof/$test"

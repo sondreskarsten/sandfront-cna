@@ -261,15 +261,24 @@
   })
   async function deploy(){
     if(!(engine instanceof LocalEngine)||!view?.pending||!('set-up' in view.pending)||deploying)return
+    await deployFrom(engine, false)
+  }
+  async function deployFrom(source:LocalEngine, fresh:boolean){
     deploying=true;problem='';curtain=null
     try{
       await new Promise<void>(resolve=>setTimeout(resolve,60))
-      const result=window.LandBatch.deploy(engine.game)
+      const result=window.LandBatch.deploy(source.game)
       const loaded=LocalEngine.load(result.save)
       await start(loaded)
+      // start disposes the running game. A fresh source never ran.
+      if(fresh) source.game.free()
       message='Deployed '+result.count+' set-up orders. Both forces ready.'
       return true
-    }catch(e){fail(e)}
+    }catch(e){
+      // A refused placement must still be reviewable on the original board.
+      if(fresh) await start(source)
+      fail(e)
+    }
     finally{deploying=false}
   }
   function configure(config: ReturnType<typeof localCommand>) {
@@ -284,16 +293,20 @@
     pace=config.pace
   }
   async function begin(scenario:string,seed:number,auto:boolean,combined:boolean,navalRail:boolean,side?:Side,readings?:CampaignReadings,attachedTrucks=false){
+    if(deploying)return
     try{
       const e=LocalEngine.newGame(scenario,seed,combined,navalRail,readings,!auto && attachedTrucks)
       configure(localCommand(side,combined))
-      await start(e)
-      if(auto && await deploy() && side) deployedFor=side
-
+      // Do not mount, render and autosave a manual setup tray behind the
+      // deployment screen. The first visible board is the deployed game.
+      if(!auto)await start(e)
+      else if(await deployFrom(e,true) && side) deployedFor=side
     }catch(e){loadError=String(e)}
   }
   let engine: Engine | undefined = $state();
-  let view: View | undefined = $state();
+  // Engine views are whole snapshots. An accepted order replaces this
+  // reference, never individual pieces in the previous snapshot.
+  let view: View | undefined = $state.raw();
   // Count the actual map width, excluding the orders column.
   const visibleLanes=$derived(view?.lanes?.length && (view.support?.key==='convoys' ||
     view.lanes.some(r=>r.sailing?.length||r.planned?.length||r.searched||r.cover||r.attacked))
@@ -1683,9 +1696,9 @@
     <JoinScreen {account} id={route.id} invite={route.invite} />
   {:else if loaded && inLobby && account}
     <Lobby {account} onback={() => { inLobby = false; me().then((a) => (account = a), () => (account = null)); }} />
-  {:else if loaded}
+  {:else if loaded && !deploying}
     <StartScreen study={()=>study(0)} {autosave} error={loadError} oncontinue={continueAutosave} scenarios={LocalEngine.scenarios()} onnew={begin} onload={loadFile} />
-  {:else}
+  {:else if !deploying}
     <p class="status">Loading the engine…</p>
   {/if}
 </div>

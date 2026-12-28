@@ -57,6 +57,12 @@ def launch(browser, custom):
         if OUT:
             OUT.mkdir(exist_ok=True, parents=True)
             page.screenshot(path=OUT / f'solo-{side}.png')
+        page.evaluate("""() => {
+            window.setupMounted = false
+            new MutationObserver(() => {
+                if (document.querySelector('[data-testid=setup]')) window.setupMounted = true
+            }).observe(document.getElementById('app'), {subtree:true, childList:true})
+        }""")
         ui('play').click()
         page.wait_for_function("""side => {
             const command = JSON.parse(localStorage.getItem('cna:local-command'))
@@ -66,6 +72,7 @@ def launch(browser, custom):
         guide = page.locator('.sf-guide-title small')
         leader = 'Commonwealth' if custom else 'Axis'
         expect(guide).to_have_text(leader + ' · Human', timeout=150000)
+        assert not page.evaluate('window.setupMounted'), 'fresh solo launch mounted the placement tray'
         expect(ui('pause-auto')).to_have_count(0)
         expect(ui('clock')).to_contain_text('organisation' if custom else 'initiative')
         deployed = page.locator('.sf-guide [data-deployed]')
