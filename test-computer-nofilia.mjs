@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,LandOrders} from './land-runtime.mjs'
+import {mkdirSync,writeFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {tank,enemy,position} from './tests/convoy-fixture.mjs'
 
 const hex='A2703'
 const read=g=>JSON.parse(g.view())
@@ -225,6 +228,196 @@ test('Nofilia | load a real stores convoy only after the local quartermaster, th
     assert.equal(resumed.state.logistics.axis.dumps[hex].stores,stage===2?0:150)
     L.finish(c)
   }
+})
+
+const front='A2405',road='road-T26-ammo',onward='run-T26-A2405-ammo'
+function prepare(){
+ const s=position({source:'Tripoli',targetHex:front,rivalHex:'A2406',n:1,water:500}),a=s.sandfront.logistics.axis
+ a.dumps[hex]={ammo:0,fuel:80,water:100,stores:0}
+ a.dumps[front].stores=150
+ a.dumps.Tripoli={water:0,stores:0,fuel:150,ammo:8}
+ Object.assign(a.units[tank],{dry:0,short:0})
+ // Keep a second legal load available even after the first truck leaves.
+ a.trucks.push({...structuredClone(a.trucks[0]),id:'T'+(++a.serial)})
+ s.sandfront.logistics.cw.dumps.A2406={water:500,fuel:100,ammo:100,stores:150}
+ return s
+}
+
+// Hold both lines until CW can attack in GT2 stage 2. Only the Axis road
+// decision differs. Let the native queue advance, including the turn boundary.
+function hold(g,v,stage){
+ if(v.clock.segment==='force-assignment' && (stage<5 || stage===5 && v.clock.half==='A'))
+   return {'assign-forces':{assignments:[]}}
+ const options=LandOrders.candidates(g,v)
+ return (options.find(c=>c.order?.['declare-initiative']?.player_a==='axis') ??
+   options.find(c=>['back','hold','decline','end','pass'].includes(c.id)) ?? options[0]).order
+}
+
+// A quote on departure cannot reserve next turn's stock. If the driver
+// supplies disappear after landing, the second movement must be refused.
+function interruptDelivery(saved){
+ for(const kind of ['water','fuel']){
+   const s=JSON.parse(saved)
+   s.sandfront.logistics.axis.dumps[hex][kind]=0
+   const g=Game.load(JSON.stringify(s))
+   try{
+     const v=read(g),before=g.save()
+     assert.ok(v.support.commands.some(c=>c.id==='road-T44-ammo'))
+     assert.ok(!v.support.commands.some(c=>c.id===onward))
+     assert.equal(order(g,v),'end')
+     assert.ok(apply(g,v,{campaign:onward}).illegal)
+     assert.ok(before===g.save())
+   }finally{g.free()}
+ }
+}
+
+function deliver(saved,send){
+ let g=Game.load(saved)
+ const jobs=[],combat=[],seen=new Set()
+ function snapshot(name){
+   if(!send || seen.has(name))return
+   seen.add(name)
+   const dir=process.env.SANDFRONT_NOFILIA_SAVES
+   if(!dir)return
+   mkdirSync(dir,{recursive:true})
+   writeFileSync(join(dir,name+'.json'),g.save())
+ }
+ try{
+   for(let i=0;i<500;i++){
+     const v=read(g),phase=v.support?.phase,stage=3*(v.clock.game_turn-1)+v.clock.stage
+     const axis=v.to_act==='axis',convoy=phase==='convoy'&&axis
+     if(stage===6 && axis && v.clock.segment==='movement'){
+       if(send)assert.deepEqual([...seen],['road','transit','arrival','onward','issue'])
+       return {jobs,combat,toe:v.pieces[tank].toe}
+     }
+     const staff=axis && (convoy || phase==='logistics')
+     const before=staff && g.save()
+     const pick=staff && order(g,v)
+     if(staff)assert.ok(before===g.save(),'advice changed the save')
+     const a=g.state.logistics.axis,truck=a.trucks[0]
+     if(convoy && !i){
+       assert.equal(pick,road)
+       snapshot('road')
+     }
+     if(send && convoy){
+       assert.ok(v.support.commands.some(c=>c.id==='road-T44-ammo'))
+       if(stage===2){
+         assert.equal(truck.transit.left,1)
+         assert.equal(a.dumps[hex].ammo,0)
+         snapshot('transit')
+       }
+       if(stage===3){
+         assert.equal(truck.hex,hex)
+         assert.ok(truck.moved)
+         assert.equal(a.dumps[hex].ammo,4)
+         assert.ok(!v.support.commands.some(c=>c.id===onward))
+         snapshot('arrival')
+       }
+       if(stage===4 && !truck.moved){
+         assert.ok(v.support.commands.some(c=>c.id===onward && c.priority>7))
+         interruptDelivery(before)
+         snapshot('onward')
+       }
+     }
+     if(pick==='fill-ammo-A2405')snapshot('issue')
+     const decline=!send && pick===road
+     const choice=phase?{campaign:staff && !decline?pick:'end'}:hold(g,v,stage)
+     const {ok,illegal}=apply(g,v,choice)
+     assert.ok(ok,JSON.stringify({stage,phase,choice,illegal}))
+     if(staff && choice.campaign!=='end'){
+       jobs.push([stage,choice.campaign])
+       const b=g.state.logistics.axis
+       if(choice.campaign===road){
+         assert.deepEqual([b.dumps.Tripoli.ammo,b.dumps.Tripoli.fuel],[4,144])
+         assert.deepEqual([b.trucks[0].cargo.ammo,b.trucks[0].transit.left],[4,2])
+       }else if(convoy){
+         assert.match(ok[0].campaign,/A2703 → A2405 .*4 ammo, 6 CP, 1 fuel, 1 water/)
+         assert.deepEqual([b.dumps[hex].ammo,b.dumps[front].ammo,b.units[tank].ammo],[0,4,0])
+       }else assert.deepEqual([b.dumps[front].ammo,b.units[tank].ammo],[0,4])
+     }
+     for(const e of ok){
+       if(e.surrendered)combat.push([stage,'surrender',...e.surrendered.pieces])
+       if(e.assault)combat.push([stage,e.assault.target,e.assault.attacker_raw,e.assault.defender_raw])
+       if(e['retreat-bought-out'])combat.push([stage,'hold',...e['retreat-bought-out'].pieces])
+     }
+     if(convoy){
+       const saved=g.save(),view=g.view()
+       g.free()
+       g=Game.load(saved)
+       assert.ok(g.save()===saved && g.view()===view,'convoy changed on reload')
+     }
+   }
+   assert.fail('Expected GT2 stage 3 movement')
+ }finally{g.free()}
+}
+
+test('Nofilia | paired front delivery survives reload and prevents surrender',()=>{
+ const saved=JSON.stringify(prepare())
+ assert.deepEqual(deliver(saved,false),{jobs:[],combat:[[5,'surrender',tank]],toe:0})
+ assert.deepEqual(deliver(saved,true),{
+   jobs:[[1,road],[4,'auto-convoy'],[5,'fill-ammo-A2405']],combat:[[5,front,21,4],[5,'hold',tank]],toe:7
+ })
+})
+
+test('Nofilia | hold the road load without a ready route, demand and crew supply',()=>{
+ for(const mode of ['loose','low fuel','driver','water','food','hidden','away','dry','short','armed',
+                     'local ammo','park','served','partial','large','local run','late','zone']){
+   const s=prepare(),a=s.sandfront.logistics.axis
+   if(mode==='loose')a.loose[hex]=true
+   if(mode==='low fuel')a.dumps[hex].fuel=1
+   if(mode==='driver')a.dumps[hex].water=1
+   if(mode==='water')a.dumps[front].water=100
+   if(mode==='food')a.dumps[front].stores=0
+   if(mode==='hidden')s.pieces[enemy].hidden=true
+   if(mode==='away')s.pieces[enemy].location.hex='A2704'
+   if(mode==='dry'||mode==='short')a.units[tank][mode]=1
+   if(mode==='armed')a.units[tank].ammo=1
+   if(mode==='local ammo')a.dumps[front].ammo=1
+   if(mode==='park'||mode==='served')Object.assign(a.trucks[1],{hex:mode==='park'?hex:front,moved:true})
+   if(mode==='partial')a.dumps.Tripoli.ammo=3
+   if(mode==='large')for(const t of a.trucks)Object.assign(t,{count:2,fuel:12})
+   if(mode==='local run'){
+     a.trucks[1].hex=hex
+     a.dumps[hex].ammo=4
+   }
+   const g=Game.load(JSON.stringify(s))
+   try{
+     const v=read(g),before=g.save()
+     if(mode==='late')Object.assign(v.clock,{game_turn:110,stage:3})
+     if(mode==='zone')v.campaign_zoc.axis=[front]
+     assert.ok(v.support.commands.some(x=>x.id===road),mode)
+     assert.equal(order(g,v),mode==='local run'?'run-T44-A2405-ammo':'end',mode)
+     assert.ok(g.save()===before,mode)
+   }finally{g.free()}
+ }
+})
+
+test('Nofilia | use the current quote and require exact evidence on legacy engines',t=>{
+ const g=Game.load(JSON.stringify(prepare()))
+ t.after(()=>g.free())
+ const haul={from:'Tripoli',to:hex,park:'T26',kind:'ammo',amount:4,class:'medium',count:1,
+   stages:2,fuel:12,extra:6,dump:true,keep:false}
+ function decide(change,legacy=false){
+   const v=read(g),job=v.support.commands.find(c=>c.id===road)
+   v.support.commands=v.support.commands.filter(c=>!c.id.startsWith('road-T44-'))
+   if(legacy){
+     delete job.haul
+     Object.assign(job,change)
+   }else{
+     job.haul={...haul,...change}
+     job.title=job.detail='translated'
+   }
+   const before=structuredClone(v)
+   const first=order(g,v)
+   assert.deepEqual(v,before)
+   return first
+ }
+ assert.equal(decide({}),road)
+ assert.equal(decide({},true),road)
+ assert.equal(decide({detail:'unknown'},true),'end')
+ for(const change of [{amount:3},{count:2},{park:'T44'},{to:front},{from:'Tunis'},
+   {stages:4},{class:'light'},{fuel:24},{kind:'water'},{dump:false},{keep:true}])
+   assert.equal(decide(change),'end',JSON.stringify(change))
 })
 
 // Optional comparison, e.g. node test-computer-nofilia.mjs --compare prior.mjs stall-axis.json
