@@ -156,14 +156,43 @@ fn p1_crusader_opening_rosters_pilots_and_squadron_sizes() {
         out.extend((1..=6).map(|k| own.iter().flat_map(|q| &q.pilots).filter(|&&p| p == f64::from(k)).count() as f64));
         out
     };
-    assert_eq!(stats(&air.cw, &|q| !q.base.starts_with('M')), [628., 20., 15., 5., 1., 0., 0.]);
-    assert_eq!(stats(&air.cw, &|_| true)[0], 702.);
+    assert_eq!(stats(&air.cw, &|q| !q.base.starts_with('M')), [576., 20., 15., 5., 1., 0., 0.]);
+    let pending: f64 = air.cw.waiting.iter().map(|w| w.qty).sum();
+    assert_eq!(pending, 52.);
+    assert_eq!(stats(&air.cw, &|_| true)[0] + pending, 702.);
     assert_eq!(stats(&air.axis, &|q| q.nation == "de"), [286., 12., 6., 3., 2., 0., 1.]);
     assert_eq!(stats(&air.axis, &|q| q.nation == "it"), [145., 11., 5., 0., 0., 0., 0.]);
     assert!(!air.axis.squadrons.iter().any(|q| q.model == CR32 as f64));
     for (nation, turn, ready, total) in [("it", 57., 9., 12.), ("de", 57., 12., 16.), ("cw", 62., 12., 16.), ("cw", 63., 18., 24.)] {
         assert_eq!(limits(nation, turn), [ready, total]);
     }
+}
+
+#[test]
+fn crusader_unplaced_flights_use_one_free_land_slot_each_62_33() {
+    let mut s = Scene::new();
+    let mut air = s.air().clone();
+    validate::validate_air(&air).unwrap();
+    let cw = &mut air.cw;
+    let total = |a: &Wing| a.squadrons.iter().map(|q| q.qty).sum::<f64>() + a.waiting.iter().map(|w| w.qty).sum::<f64>();
+    assert_eq!(cw.waiting.len(), 4);
+    cw.retry_waiting(3, 58.).unwrap();
+    assert_eq!(cw.waiting.len(), 4, "the empty basin cannot house land planes");
+    assert_eq!(total(cw), 702.);
+    // Simulate a squadron leaving. No other slots open.
+    let i = cw.squadrons.iter().position(|q| q.base == "Fayid").unwrap();
+    let departed = cw.squadrons.remove(i);
+    cw.retry_waiting(3, 59.).unwrap();
+    assert_eq!(cw.slots("Fayid"), 1.);
+    assert_eq!(cw.waiting.len(), 3);
+    let flight = cw.squadrons.last().unwrap();
+    assert_eq!((flight.base.as_str(), flight.qty, flight.ready), ("Fayid", 16., 16.));
+    assert_eq!(total(cw) + departed.qty, 702.);
+    cw.retry_waiting(3, 60.).unwrap();
+    assert_eq!(cw.waiting.len(), 3);
+    assert_eq!(total(cw) + departed.qty, 702.);
+    cw.waiting[0].setup_ready.set(99.);
+    assert!(validate::validate_air(&air).is_err());
 }
 
 #[test]

@@ -161,6 +161,11 @@ fn wing(a: &Wing, side: Side) -> Res<()> {
     }
     for x in &a.waiting {
         ensure(quantity(x.qty) && setup::model_of(&x.name).is_ok(), "Invalid arrivals")?;
+        if let Some(&ready) = x.setup_ready.get() {
+            ensure(cw && x.nation == "cw" && matches!(x.name.as_str(), "Boston" | "Maryland")
+                && x.qty > 0. && x.qty <= limits("cw", 57.)[1] && quantity(ready) && ready <= x.qty,
+                "Invalid unplaced Crusader flight")?;
+        }
     }
     Ok(())
 }

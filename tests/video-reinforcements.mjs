@@ -94,7 +94,9 @@ test('1:08:47 | opening aircraft totals vary by scenario and side',()=>{
     try{
       LandOrders.deploy(g)
       for(const [side,expected] of [['axis',axis],['cw',cw]]){
-        const units=g.state.air[side].squadrons
+        const {squadrons,waiting}=g.state.air[side]
+        const units=[...squadrons,...waiting.map(w=>({qty:w.qty,ready:w.setupReady,pilots:[]}))]
+        assert.equal(waiting.length,scenario==='operation-crusader'&&side==='cw'?4:0)
         const sum=f=>units.reduce((n,q)=>n+f(q),0)
         assert.deepEqual([units.length,sum(q=>q.qty),sum(q=>q.ready),sum(q=>q.pilots.length)],expected,scenario+' '+side)
         assert.ok(units.every(q=>q.ready<=q.qty))

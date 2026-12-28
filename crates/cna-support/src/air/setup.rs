@@ -146,9 +146,20 @@ impl Wing {
             };
             let Some(h) = base else {
                 if !d.reinforcement {
+                    // The automatic §62.33 deployment runs out of land slots.
+                    // Keep the unplaced setup flights off the mission roster.
+                    if group == 3 && d.nation == "cw" && d.prefer.is_none() && !boat {
+                        let qty = remaining.min(largest);
+                        let mut held = Held { name: d.name.into(), nation: d.nation.into(), qty, ..Held::default() };
+                        held.setup_ready.set(fit.min(qty));
+                        self.waiting.push(held);
+                        remaining -= qty;
+                        fit -= fit.min(qty);
+                        continue;
+                    }
                     return Err(format!("No air base for {}", d.name));
                 }
-                match self.waiting.iter_mut().find(|w| w.name == d.name && w.nation == d.nation) {
+                match self.waiting.iter_mut().find(|w| w.setup_ready.is_none() && w.name == d.name && w.nation == d.nation) {
                     Some(held) => held.qty += remaining,
                     None => self.waiting.push(Held { name: d.name.into(), nation: d.nation.into(), qty: remaining, ..Held::default() }),
                 }
@@ -224,7 +235,15 @@ impl<'a> Run<'a> {
         let mut base = |h: &str, max: f64, water: bool| a.add_base(h, max, water, max);
         if cw {
             for row in d.off_map.iter().filter(|r| r.name != "Ethiopia" || turn >= 35.) {
-                base(row.name.split(" (").next().unwrap_or(""), row.maximum, row.name.starts_with("Port Said"));
+                let h = row.name.split(" (").next().unwrap_or("");
+                // §62.33, F218 A. Only the four named off-map sites open.
+                let max = match (group, h) {
+                    (3, "Abu Seier" | "Fayid") => 1.,
+                    (3, "Port Said" | "Kabrit") => row.maximum,
+                    (3, _) => continue,
+                    _ => row.maximum,
+                };
+                base(h, max, row.name.starts_with("Port Said"));
             }
         } else {
             base("Sicily basin", 999., true);
@@ -388,9 +407,7 @@ impl<'a> Run<'a> {
             a.intake.set(Intake { month, stage: self.clock(), quota: (total / 10.).floor(), sent, ..Intake::default() });
         }
         let (mut added, mut withdrawn) = (0., 0.);
-        for w in std::mem::take(&mut a.waiting) {
-            a.add_aircraft(group, turn, Delivery { nation: &w.nation, name: &w.name, total: w.qty, fit: 0., prefer: None, reinforcement: true })?;
-        }
+        a.retry_waiting(group, turn)?;
         if let Some(row) = schedule {
             let [from, to] = row.turns;
             let weeks = 1. + to - from;
@@ -426,6 +443,24 @@ impl<'a> Run<'a> {
 }
 
 impl Wing {
+    pub(super) fn retry_waiting(&mut self, group: usize, turn: f64) -> Res<()> {
+        for w in std::mem::take(&mut self.waiting) {
+            if let Some(&fit) = w.setup_ready.get() {
+                // Retry before new arrivals. Only an open rear land slot may
+                // receive an unplaced flight. It is not a new Malta intake.
+                let site = ["Abu Seier", "Fayid", "Kabrit"].into_iter().find(|h| self.bases.get(*h).is_some_and(|b| b.offmap && !b.water) && self.free_slot(h));
+                if let Some(h) = site {
+                    self.add_aircraft(group, turn, Delivery { nation: &w.nation, name: &w.name, total: w.qty, fit, prefer: Some(h), reinforcement: false })?;
+                } else {
+                    self.waiting.push(w);
+                }
+            } else {
+                self.add_aircraft(group, turn, Delivery { nation: &w.nation, name: &w.name, total: w.qty, fit: 0., prefer: None, reinforcement: true })?;
+            }
+        }
+        Ok(())
+    }
+
     fn withdraw_squadrons(&mut self, order: &Withdrawal) -> f64 {
         let prefer = |q: &Squadron| if order.condition.contains("Beaufighter") {
             q.label().contains("Beaufighter") && q.qty >= 12.

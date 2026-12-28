@@ -51,8 +51,8 @@ test('Air strength is derived from each of the four scenario groups, including M
   for(const [i,[a,cw,ar,cr]] of [[394,174,127,130],[325,113,245,113],[431,702,281,530],[747,925,457,887]].entries()){
     const c=game(i+1,'the-long-retreat')
     for(const [x,n,m] of [[c.air.axis,a,ar],[c.air.cw,cw,cr]]){
-      assert.equal(total(x.squadrons,'qty'),n)
-      assert.equal(total(x.squadrons,'ready'),m)
+      assert.equal(total(x.squadrons,'qty')+total(x.waiting,'qty'),n)
+      assert.equal(total(x.squadrons,'ready')+total(x.waiting,'setupReady'),m)
       for(const q of x.squadrons)assert.ok(x.bases[q.base])
       for(const b of Object.values(x.bases))assert.ok(x.squadrons.filter(q=>q.base===b.hex).length<=b.capacity)
     }

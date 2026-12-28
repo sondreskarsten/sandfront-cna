@@ -65,7 +65,9 @@ impl Flight {
 record!(Fight { h as "h": String, night as "night": bool, ; double as "double": String, reply as "reply": String, spare as "spare": String, });
 
 record!(Repair { id as "id": String, plane as "plane": bool, pilot as "pilot": f64, due as "due": f64, ; crash as "crash": bool, });
-record!(Held { name as "name": String, nation as "nation": String, qty as "qty": f64, ; });
+// setupReady distinguishes a refitted opening flight (including zero ready)
+// from replacements awaiting delivery in existing saves.
+record!(Held { name as "name": String, nation as "nation": String, qty as "qty": f64, ; setup_ready as "setupReady": f64, });
 record!(Freight { good as "good": String, h as "h": String, amount as "amount": f64, ; });
 record!(Commitment { level as "level": f64, roll as "roll": f64, row as "row": Option<Vec<f64>>, ; });
 record!(Suez { month as "month": f64, used as "used": f64, ; decision as "decision": f64, reserve as "reserve": bool, });

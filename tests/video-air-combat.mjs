@@ -468,9 +468,21 @@ test('4:05:44–4:07:31, 4:12:16 | the group 3 Commonwealth comparison excludes 
     ],[0,0,0])
   }
   const onMalta=q=>q.base.startsWith('M')
-  assert.deepEqual(totals(cw.squadrons.filter(q=>!onMalta(q))),[628,464,41])
+  // F218 A. The basin takes flying boats. Eleven land slots remain off-map.
+  for(const [name,n] of [['Port Said',3],['Kabrit',9],['Abu Seier',1],['Fayid',1]]){
+    const b=cw.bases[name]
+    assert.deepEqual([b.capacity,b.maximum,b.water],[n,n,name==='Port Said'])
+    assert.equal(cw.squadrons.filter(q=>q.base===name).length,b.water?0:n)
+  }
+  for(const h of ['Ethiopia','Ismailia','Deversoir'])assert.equal(cw.bases[h],undefined)
+  assert.deepEqual(cw.waiting.map(w=>[w.name,w.qty,w.setupReady]),[
+    ['Boston',16,16],['Boston',4,0],['Maryland',16,12],['Maryland',16,0]
+  ])
+  const pending=cw.waiting.map(w=>({qty:w.qty,ready:w.setupReady,pilots:[]}))
+  assert.deepEqual(totals(cw.squadrons),[650,502,51])
+  assert.deepEqual(totals([...cw.squadrons.filter(q=>!onMalta(q)),...pending]),[628,464,41])
   assert.deepEqual(totals(cw.squadrons.filter(onMalta)),[74,66,10])
-  assert.deepEqual(totals(cw.squadrons),[702,530,51])
+  assert.deepEqual(totals([...cw.squadrons,...pending]),[702,530,51])
   assert.equal(axis.squadrons.filter(q=>q.nation==='de').flatMap(q=>q.pilots).filter(p=>p===6).length,1)
   assert.deepEqual([5,6,7,8,9].map(id=>plane(id).tacair),[4,4,6,8,8])
 })
