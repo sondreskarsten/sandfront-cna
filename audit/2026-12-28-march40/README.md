@@ -32,3 +32,21 @@ node audit/2026-12-28-march40/check.mjs control.jsonl resume.jsonl ordinary.json
 ```
 
 The third file is optional. A prefix can demonstrate a changed decision but cannot establish the final outcome. Comparing scores alone cannot establish better use of movement or more combat.
+
+## Completed comparison
+
+Keep automatic continuation out of normal play. In [ten complete campaigns](https://github.com/sondreskarsten/sandfront-cna/actions/runs/52312075782), only one interruption qualified. It allowed Commonwealth 4 RHA to enter C3922 from C3822 on the last step of its opening march. It spent 2 CP with a quote of 5 fuel. No Axis formation qualified. The other four pairs produced identical stage records after removing the mode label.
+
+| Seed | Control assaults, Axis / CW | Continue assaults, Axis / CW | Control score, Axis / CW | Continue score, Axis / CW |
+| --- | --- | --- | --- | --- |
+| 7 | 16 / 16 | 16 / 16 | 2367 / 830 | 2367 / 830 |
+| 19 | 12 / 10 | 12 / 10 | 2270 / 787 | 2270 / 787 |
+| 23 | 23 / 13 | 23 / 13 | 2317 / 776 | 2317 / 776 |
+| 41 | 15 / 16 | 15 / 16 | 2333 / 775 | 2333 / 775 |
+| 53 | 13 / 9 | 13 / 7 | 2339 / 797 | 2327 / 773 |
+
+The five control games recorded 1,090 Axis moves costing 12,638 CP and 5,523 Commonwealth moves costing 69,190.5 CP. The Axis won all ten games. Only one assault occurred after stage 222 in each set of five games, both by the Commonwealth. The point totals explain why the victory verdict is a poor stand-in for field activity. Unspent production accounted for 11,151 of 11,626 Axis points in the controls.
+
+Axis units recorded zero CP expenditure in 256,935 of 261,324 end-of-movement observations, including 233,868 with ammunition. Repeated observations of idle units do not measure legal movement. A separate [mounting experiment](../2026-12-28-mounting/README.md) tests whether assigned trucks change the actual order, its destination and its cost.
+
+Run `node audit/2026-12-28-march40/results.mjs` to verify the ten compressed stage logs against [the run manifest](run.json), recheck both arms through all 333 stages and print the totals. The manifest records the historical engine, controller and Node version. These results describe the pinned build. The full runs predate subsequent Land fuel and handover changes.
