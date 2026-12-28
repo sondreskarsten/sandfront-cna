@@ -602,6 +602,82 @@ impl<'a> Run<'a> {
         }
         Ok(out)
     }
+
+    /// Explain the active side's ordinary moves without touching the live ledger.
+    /// Forced retreats, hidden previews and carrier bills have separate semantics.
+    pub fn route_quotes(&mut self, pieces: &[String], moves: &[Value]) -> Res<Value> {
+        let routes = self.affordable(pieces, moves, false)?;
+        let mut result = json!({"routes": routes});
+        let Some(origin) = pieces.first().and_then(|id| self.v.piece(id)).and_then(Piece::hex) else {
+            return Ok(result);
+        };
+        let h = crate::map::norm(origin).to_owned();
+        if self.v.to_act != Some(self.side) || self.unlimited(&h, Kind::Fuel)
+            || pieces.iter().any(|id| !self.v.piece(id).is_some_and(|p| p.side == self.side && p.hex() == Some(h.as_str()))
+                || self.me().carrier(id).is_some()) {
+            return Ok(result);
+        }
+        let cost = |m: &Value| (amount(&m["cp"]) - amount(&m["break_off_cp"])).max(0.);
+        if routes.is_empty() {
+            // Each unit's bill is nondecreasing in step CP. If even the
+            // cheapest raw legal route cannot be funded, none can.
+            if let Some(cp) = moves.iter().map(cost).min_by(f64::total_cmp) {
+                let bills = self.fuel_bills(pieces, cp)?;
+                let need: f64 = bills.iter().map(|(_, n)| *n).sum();
+                let available: f64 = self.fuel_paid(&h, &bills, pieces).iter().map(|(_, t, n)| t + n).sum();
+                if need > available + 1e-9 {
+                    result["fuel_shortfall"] = json!({"need":need,"available":available,"short":need - available});
+                }
+            }
+            return Ok(result);
+        }
+
+        let trucks = self.first_line_cargo(&h);
+        if !trucks.iter().any(|&i| self.me().trucks[i].cargo.fuel > 0.) {
+            return Ok(result);
+        }
+        // Replay the real burn order once per distinct bill on a private
+        // copy of this hex. Equal totals imply equal per-unit bills here.
+        let mut seen = std::collections::BTreeSet::new();
+        let mut sources = vec![];
+        for &(i, fuel, _) in &routes {
+            if fuel <= 0. || !seen.insert(fuel.to_bits()) { continue; }
+            let bills = self.fuel_bills(pieces, cost(&moves[i]))?;
+            let mut ledger = crate::ledger::Ledger::default();
+            let scratch = ledger.army_mut(self.side);
+            scratch.trucks = trucks.iter().map(|&i| self.me().trucks[i].clone()).collect();
+            if let Some(d) = self.me().dumps.get(&h) {
+                scratch.dumps.insert(h.clone(), d.clone());
+            }
+            for id in pieces {
+                if let Some(u) = self.me().units.get(id) {
+                    scratch.units.insert(id.clone(), u.clone());
+                }
+            }
+            let mut copy = Run {
+                w: self.w, v: self.v, side: self.side, ledger: &mut ledger,
+                x: &mut *self.x, host: &mut *self.host, quiet: true,
+            };
+            copy.burn(&h, &bills, pieces);
+            let dump = self.held(&h, Kind::Fuel) - copy.held(&h, Kind::Fuel);
+            let after = ledger.army(self.side);
+            let mut tank = fuel - dump;
+            let mut loads = vec![];
+            for (&idx, t) in trucks.iter().zip(&after.trucks) {
+                let before = &self.me().trucks[idx];
+                let drawn = before.cargo.fuel - t.cargo.fuel;
+                if drawn > 0. {
+                    tank -= drawn;
+                    loads.push(json!({"id":before.id,"owner":before.attached,"fuel":drawn}));
+                }
+            }
+            if !loads.is_empty() {
+                sources.push((fuel, json!({"tank":tank,"dump":dump,"trucks":loads})));
+            }
+        }
+        if !sources.is_empty() { result["sources"] = json!(sources); }
+        Ok(result)
+    }
     pub fn rail_stops(&self, from: &str, stops: &[String]) -> Vec<bool> {
         stops.iter().map(|h| self.rail_allowed(from, h)).collect()
     }
