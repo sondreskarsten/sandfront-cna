@@ -20,7 +20,30 @@ use cna_data::scenario::Side;
 use cna_data::time::GameTime;
 use std::collections::BTreeSet;
 
+const PANZER_21: &str = "unit:de:21-pz-div-hq";
+const ARTILLERY_155: &str = "unit:de:155-arty-regt-hq";
+const NOVEMBER_1941: &str = "1941-11";
+
 impl GameState {
+    pub(crate) fn dated_division(&self, head: &UnitId) -> bool {
+        self.modules.dated_division_assignments
+            && self.modules.parent_shifts
+            && self.modules.reassignment
+            && head.as_str() == PANZER_21
+    }
+
+    /// The German sheet records these shifts on the receiving division
+    /// (assigns), not the regiments (shifts). An orphaned 104th can also
+    /// be assigned normally under 19.22. The 155th starts independent.
+    fn division_candidate(&self, data: &Data, p: &Piece, to: &UnitId) -> bool {
+        self.dated_division(to)
+            && p.parent.as_ref() != Some(to)
+            && (p.parent.is_some() || p.id.as_str() == ARTILLERY_155)
+            && data.oa.unit(to).is_some_and(|hq| {
+                hq.assigns.iter().any(|id| id.as_str() == p.id.as_str())
+            })
+    }
+
     /// After every order: a unit whose parent has been eliminated is
     /// independent from then on (19.2x).
     pub(crate) fn unassign_orphans(&mut self, events: &mut Vec<Event>) {
@@ -248,6 +271,10 @@ impl GameState {
         }
         let unit = piece.unit().expect("a combat unit or HQ has a sheet id");
         let sheet = data.oa.unit(&unit).expect("a piece's unit is on a sheet");
+        // Ordinary Reassign must not bypass the 155th's dated change.
+        if self.division_candidate(data, p, &to) {
+            return self.shift_parent(data, player, piece, Some(&PieceId::from(&to)));
+        }
         if data.oa.formation_of(&unit).reassignment_restricted() {
             return Err(Illegal::new(
                 "19.27",
@@ -312,8 +339,17 @@ impl GameState {
         };
         let now = now.month_key();
         let mut out = Vec::new();
+        let division = (now == NOVEMBER_1941 && player == Side::Axis && self.modules.dated_division_assignments)
+            .then(|| UnitId::parse(PANZER_21).expect("division id"))
+            .filter(|id| self.pieces.get(&PieceId::from(id)).is_some_and(|hq| hq.location != Location::Eliminated));
         for p in self.pieces.values() {
-            if p.side != player || p.location == Location::Eliminated || p.parent.is_none() {
+            if p.side != player || p.location == Location::Eliminated {
+                continue;
+            }
+            if let Some(head) = division.as_ref().filter(|id| self.division_candidate(data, p, id)) {
+                out.push((p.id.clone(), Some(PieceId::from(head))));
+            }
+            if p.parent.is_none() {
                 continue;
             }
             let Some(sheet) = p.id.unit().and_then(|u| data.oa.unit(&u)) else {
@@ -354,39 +390,45 @@ impl GameState {
         };
         let unit = piece.unit().expect("a combat unit or HQ has a sheet id");
         let sheet = data.oa.unit(&unit).expect("a piece's unit is on a sheet");
-        let Some(from) = p.parent.clone() else {
-            return Err(Illegal::new(
-                "19.24",
-                format!("{piece} is independent: it is assigned by Reassign, in any month"),
-            ));
-        };
-        let named = |t: &Option<UnitId>| t.as_ref().map_or("no parent".into(), |u| u.to_string());
-        let Some(shift) = sheet
-            .shifts
-            .iter()
-            .find(|s| s.from.as_ref() == Some(&from) && s.to == to)
-        else {
-            return Err(Illegal::new(
-                "19.24",
-                format!(
-                    "{piece}'s O/A notes list no shift from {from} to {}",
-                    named(&to)
-                ),
-            ));
-        };
-        let Some(month) = &shift.month else {
-            return Err(Illegal::new(
-                "19.24",
-                format!(
-                    "{piece}'s O/A note gives no month for its shift: it may not be made (R-176)"
-                ),
-            ));
+        let division = to.as_ref().is_some_and(|id| self.division_candidate(data, p, id));
+        let month = if division {
+            NOVEMBER_1941
+        } else {
+            let Some(from) = p.parent.clone() else {
+                return Err(Illegal::new(
+                    "19.24",
+                    format!("{piece} is independent: it is assigned by Reassign, in any month"),
+                ));
+            };
+            let named = |t: &Option<UnitId>| t.as_ref().map_or("no parent".into(), |u| u.to_string());
+            let Some(shift) = sheet
+                .shifts
+                .iter()
+                .find(|s| s.from.as_ref() == Some(&from) && s.to == to)
+            else {
+                return Err(Illegal::new(
+                    "19.24",
+                    format!(
+                        "{piece}'s O/A notes list no shift from {from} to {}",
+                        named(&to)
+                    ),
+                ));
+            };
+            let Some(month) = &shift.month else {
+                return Err(Illegal::new(
+                    "19.24",
+                    format!(
+                        "{piece}'s O/A note gives no month for its shift: it may not be made (R-176)"
+                    ),
+                ));
+            };
+            month.as_str()
         };
         let now = data
             .calendar
             .week(u32::from(self.clock.game_turn))
             .map(|w| w.month_key());
-        if now.as_deref() != Some(month.as_str()) {
+        if now.as_deref() != Some(month) {
             return Err(Illegal::new(
                 "19.24",
                 format!(
@@ -415,7 +457,11 @@ impl GameState {
             // Where the chart has no row for `to`, its O/A notes govern,
             // and the note that dates this shift is one of them.
             let mut holders = self.slot_holders(data, to);
-            if let Some(before) = self.filled(data, to, &holders) {
+            // The sheet specifically authorises this artillery group.
+            // The chart's artillery-unit slots are for the battalions.
+            if let Some(before) = self.filled(data, to, &holders)
+                .filter(|_| !(division && unit.as_str() == ARTILLERY_155))
+            {
                 let joining = 1 + self.brigade_guns(data, to, &[sheet]).len() as u32;
                 holders.push(sheet);
                 if self.filled(data, to, &holders) < Some(before + joining) {
@@ -429,25 +475,30 @@ impl GameState {
         // Leaving for no parent, a unit attached to the parent it leaves
         // stays attached as a non-assigned unit only where 19.5's caps
         // allow; otherwise it detaches, at no CP.
-        let old = PieceId::from(&from);
-        let detach = to.is_none()
-            && p.attached_to.as_ref() == Some(&from)
-            && (!self.pieces.contains_key(&old)
-                || self.attachment_cap_refusal(data, piece, &old).is_some());
+        let old = p.parent.as_ref().map(PieceId::from);
+        let detach = old.as_ref().filter(|id| {
+            to.is_none()
+                && p.attached_to == p.parent
+                && (!self.pieces.contains_key(*id)
+                    || self.attachment_cap_refusal(data, piece, id).is_some())
+        });
         let p = self.pieces.get_mut(piece).expect("checked");
         p.parent = to.clone();
         p.substitute = false;
         let mut events = vec![Event::Reassigned {
             piece: piece.clone(),
             to: to.as_ref().map(PieceId::from),
-            from: Some(old.clone()),
+            from: old.clone(),
         }];
-        if detach {
+        if let Some(from) = detach {
             p.attached_to = None;
             events.push(Event::Detached {
                 piece: piece.clone(),
-                from: old,
+                from: from.clone(),
             });
+        }
+        if division && unit.as_str() == ARTILLERY_155 {
+            self.replace_subordinates(data, &unit, &mut events);
         }
         Ok(events)
     }
