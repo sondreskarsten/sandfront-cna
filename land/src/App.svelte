@@ -43,6 +43,7 @@
   import PatrolPanel from "./PatrolPanel.svelte";
   import FleetPanel from "./FleetPanel.svelte";
   import WithdrawalPanel from "./WithdrawalPanel.svelte";
+  import FormationChanges from "./FormationChanges.svelte";
   import Ships from "./Ships.svelte";
   import { marchable } from "./prisoners";
   import LaneStrip from "./LaneStrip.svelte";
@@ -1207,6 +1208,10 @@
               {#if message&&!advice}<p class="sf-result">{message}</p>{/if}
               {#if problem}<p role="alert">{problem}</p>{/if}
             </section>
+          {/if}
+          {#if view.parent_shifts?.length && previewOrder && (!automatic || paused)}
+            <FormationChanges {view} preview={previewOrder} {send} {busy}
+              locate={(h, id) => {select(h); picked=id; ticked=[id]; map?.goTo(h)}} />
           {/if}
           {#if visibleLanes && boardWidth<820}
             <LaneStrip lanes={visibleLanes} inspected={laneShown?.lane} docked/>

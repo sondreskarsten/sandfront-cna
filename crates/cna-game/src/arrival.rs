@@ -297,6 +297,11 @@ impl GameState {
         let text = serde_json::to_string(self).expect("a game is saved as JSON");
         let text = text.replace(&format!("\"{old}\""), &format!("\"{new}\""));
         let mut next: GameState = serde_json::from_str(&text).expect("a saved game loads");
+        // A command in the replay still names the counter available
+        // when it was given. Only live references follow the replacement.
+        if self.modules.dated_division_assignments {
+            next.log = std::mem::take(&mut self.log);
+        }
         next.command = self.command.take();
         next.support = std::mem::take(&mut self.support);
         *self = next;
@@ -304,6 +309,11 @@ impl GameState {
         let sheet = data.oa.unit(new).expect("the OA sheet names it");
         let p = self.pieces.get_mut(&piece).expect("renamed");
         p.id_code = sheet.id_code.clone();
+        // Basic morale comes from the new formation, unlike the surviving
+        // gun points, CP and cohesion carried by the same battalion.
+        if self.modules.dated_division_assignments && new.as_str() == "unit:de:ii-155-arty-bn" {
+            p.morale = data.oa.morale(new);
+        }
         if sheet.parent.is_some() {
             p.parent = sheet.parent.clone();
         }
@@ -315,6 +325,11 @@ impl GameState {
     /// counter that changes with them (the II/155 for the I/75).
     fn join_division(&mut self, data: &Data, formed: &[UnitId], events: &mut Vec<Event>) {
         for head in formed {
+            // The scheduled HQ change and its existing subordinates stand.
+            // In new games the two cross-sheet transfers await phase C.
+            if self.dated_division(head) {
+                continue;
+            }
             if !self.pieces.contains_key(&PieceId::from(head)) {
                 continue;
             }
@@ -329,11 +344,17 @@ impl GameState {
                     to: Some(PieceId::from(head)),
                     from: from.as_ref().map(PieceId::from),
                 });
-                for unit in data.oa.units().filter(|u| u.parent.as_ref() == Some(id) && u.arrives.is_none()) {
-                    if let Some(old) = &unit.replaces {
-                        self.replace_counter(data, old, &unit.id, events);
-                    }
-                }
+                self.replace_subordinates(data, id, events);
+            }
+        }
+    }
+
+    /// Only an actual transfer of the 155th exchanges I/75 for II/155.
+    /// The counter swap keeps strength and references, never creates guns.
+    pub(crate) fn replace_subordinates(&mut self, data: &Data, id: &UnitId, events: &mut Vec<Event>) {
+        for unit in data.oa.units().filter(|u| u.parent.as_ref() == Some(id) && u.arrives.is_none()) {
+            if let Some(old) = &unit.replaces {
+                self.replace_counter(data, old, &unit.id, events);
             }
         }
     }
@@ -423,6 +444,104 @@ mod tests {
         land(&mut lost, 58, 2);
         assert_eq!(lost.pieces[&new].location, Location::Box(OffMapBox::Tripoli));
         assert_eq!(lost.pieces[&pid("unit:de:155-arty-regt-hq")].parent, new.unit());
+    }
+
+    #[test]
+    fn november_regiments_join_separately_by_choice_after_the_hq_arrives() {
+        use crate::clock::Phase;
+        use crate::state::Modules;
+
+        let data = Data::load("rommels-arrival").unwrap();
+        let mut state = set_up(&data, 7);
+        let hq = pid("unit:de:21-pz-div-hq");
+        let infantry = pid("unit:de:104-schutzen-regt-hq");
+        let artillery = pid("unit:de:155-arty-regt-hq");
+        let old = pid("unit:de:i-75-arty-bn");
+        let new = pid("unit:de:ii-155-arty-bn");
+        let shift = |s: &mut GameState, id: &PieceId| s.shift_parent(&data, Side::Axis, id, Some(&hq));
+        let land = |s: &mut GameState, turn, stage| {
+            s.clock.game_turn = turn;
+            s.clock.stage = stage;
+            s.arrive(&data, &mut Vec::new());
+        };
+        state.modules.parent_shifts = true;
+        state.modules.reassignment = true;
+        land(&mut state, 28, 1);
+        land(&mut state, 35, 3);
+        let prior = state.pieces[&infantry].parent.clone();
+        assert!(prior.is_some());
+        assert!(state.pieces[&artillery].parent.is_none());
+        let strength = state.pieces[&old].toe;
+        let save = serde_json::to_string(&state).unwrap();
+        assert!(!save.contains("dated_division_assignments"));
+        let mut legacy: GameState = serde_json::from_str(&save).unwrap();
+        land(&mut legacy, 58, 2);
+        assert_eq!(legacy.pieces[&infantry].parent, hq.unit());
+        assert!(legacy.pieces.contains_key(&new));
+
+        assert!(Modules::ALL.dated_division_assignments);
+        state.modules.dated_division_assignments = true;
+        let mut state: GameState = serde_json::from_str(&serde_json::to_string(&state).unwrap()).unwrap();
+        land(&mut state, 58, 2);
+        assert_eq!(state.pieces[&infantry].parent, prior);
+        assert!(state.pieces[&artillery].parent.is_none());
+        assert!(state.pieces.contains_key(&old) && !state.pieces.contains_key(&new));
+        assert_eq!(state.pieces[&pid("unit:de:5-pz-regt-hq")].parent, hq.unit());
+        state.clock.phase = Phase::Organisation;
+        state.player_a = Some(Side::Axis);
+        let at = Location::Hex(hex("B1010"));
+        for id in [&hq, &infantry, &artillery] {
+            state.put(id, at.clone());
+        }
+        for id in [&infantry, &artillery] {
+            assert!(state.parent_shifts(&data, Side::Axis).contains(&(id.clone(), Some(hq.clone()))));
+            assert!(shift(&mut state, id).is_err());
+        }
+        // Under 19.5 only one extra brigade may attach at a time.
+        let mut foot = state.clone();
+        foot.attach(&data, Side::Axis, &infantry, &hq).unwrap();
+        state.attach(&data, Side::Axis, &artillery, &hq).unwrap();
+        for turn in [54, 59] {
+            let mut missed = state.clone();
+            missed.clock.game_turn = turn;
+            let before = serde_json::to_string(&missed).unwrap();
+            for id in [&infantry, &artillery] {
+                assert!(shift(&mut missed, id).is_err());
+                assert!(!missed.parent_shifts(&data, Side::Axis).contains(&(id.clone(), Some(hq.clone()))));
+            }
+            assert!(missed.reassign(&data, Side::Axis, &artillery).is_err());
+            assert_eq!(serde_json::to_string(&missed).unwrap(), before);
+        }
+
+        shift(&mut foot, &infantry).unwrap();
+        assert_eq!(foot.pieces[&infantry].parent, hq.unit());
+        assert!(foot.pieces[&artillery].parent.is_none());
+        assert!(foot.pieces.contains_key(&old) && !foot.pieces.contains_key(&new));
+        assert!(shift(&mut foot, &infantry).is_err());
+
+        state.put(&old, at);
+        let attach = Order::Attach { piece: old.clone(), to: hq.clone() };
+        state.apply(&data, Side::Axis, attach.clone()).unwrap();
+        let mut lost = state.clone();
+        lost.put(&old, Location::Eliminated);
+        lost.reassign(&data, Side::Axis, &artillery).unwrap();
+        assert_eq!(lost.pieces[&artillery].parent, hq.unit());
+        assert!(!lost.pieces.contains_key(&new));
+
+        let events = shift(&mut state, &artillery).unwrap();
+        assert!(events.contains(&Event::Replaced { piece: new.clone(), was: old.clone() }));
+        assert_eq!(state.pieces[&artillery].parent, hq.unit());
+        assert_eq!(state.pieces[&new].parent, artillery.unit());
+        assert_eq!(state.pieces[&new].toe, strength);
+        assert_eq!(state.pieces[&new].attached_to, hq.unit());
+        assert_eq!(state.pieces[&new].morale, Some(1));
+        assert_eq!(state.log.last().unwrap().order, attach);
+        assert_eq!(state.pieces[&infantry].parent, prior);
+        assert!(!state.pieces.contains_key(&old));
+        assert!(shift(&mut state, &artillery).is_err());
+        state.attach(&data, Side::Axis, &infantry, &hq).unwrap();
+        shift(&mut state, &infantry).unwrap();
+        assert_eq!(state.pieces[&infantry].parent, hq.unit());
     }
 
     #[test]

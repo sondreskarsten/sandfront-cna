@@ -1446,7 +1446,10 @@ mod tests {
         // hex it is offered: Rommel with a German unit (R-135), lending
         // the units in his hex +5 CPA (R-137).
         let crusader = data("operation-crusader").unwrap();
-        let mut crusader_set_up = GameState::with_modules(crusader, 7, Modules::ALL).unwrap();
+        // These three saved positions exercise pre-19.24 saves in the
+        // browser. Preserve their original switches and byte-for-byte checks.
+        let original = Modules { dated_division_assignments: false, ..Modules::ALL };
+        let mut crusader_set_up = GameState::with_modules(crusader, 7, original).unwrap();
         while let Some(Pending::SetUp { side }) = crusader_set_up.pending.clone() {
             let (piece, hex) = crusader_set_up
                 .pieces
@@ -1471,7 +1474,7 @@ mod tests {
         // battalion at full TOE moved into Cairo: it may withdraw
         // voluntarily (20.9, 64.75).
         let campaign = data("campaign-game").unwrap();
-        let mut voluntary = GameState::with_modules(campaign, 7, Modules::ALL).unwrap();
+        let mut voluntary = GameState::with_modules(campaign, 7, original).unwrap();
         while let Some(Pending::SetUp { side }) = voluntary.pending.clone() {
             let (piece, hex) = voluntary
                 .pieces
@@ -1531,7 +1534,7 @@ mod tests {
         // each row's first hex, only its four Tobruk forts (61.6,
         // `placed_works`) do.
         let rommel = data("rommels-arrival").unwrap();
-        let mut rommel_works = GameState::with_modules(rommel, 7, Modules::ALL).unwrap();
+        let mut rommel_works = GameState::with_modules(rommel, 7, original).unwrap();
         let mut rommel_motorisation = None;
         while let Some(Pending::SetUp { side }) = rommel_works.pending.clone() {
             let piece = rommel_works
@@ -1940,6 +1943,19 @@ mod tests {
     /// and end at states pinned by hash; regenerate all of them with
     /// `cargo test -p cna-web -- --ignored regenerate_e2e_fixtures` after
     /// a deliberate change to the rules or the golden game.
+    #[test]
+    fn new_games_offer_dated_assignments_and_older_saves_keep_their_original_setting() {
+        let current = GameState::with_modules(data("operation-crusader").unwrap(), 7, Modules::ALL).unwrap();
+        assert!(current.modules.dated_division_assignments);
+        let encoded = current.to_json().unwrap();
+        let restored: GameState = serde_json::from_str(&encoded).unwrap();
+        assert!(restored.modules.dated_division_assignments);
+        let old = std::fs::read_to_string(fixtures_dir().join("crusader-set-up.json")).unwrap();
+        let saved: GameState = serde_json::from_str(&old).unwrap();
+        assert!(!saved.modules.dated_division_assignments);
+        assert_eq!(old, saved.to_json().unwrap());
+    }
+
     #[test]
     fn the_e2e_fixtures_are_current() {
         for (name, state) in e2e_fixtures() {

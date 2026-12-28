@@ -202,6 +202,23 @@ pub fn expand(
         }
     }
     reparent_replaced(&mut setup, oa);
+    // §62.31 lists the 4th as independent and the 22nd under 7th
+    // Armoured. These are starting assignments, not attachments or a
+    // player transfer in phase C. Old logs start with the sheet parents.
+    if modules.dated_division_assignments
+        && scenario.id == "scenario:operation-crusader"
+        && scenario.start == GameTime::new(57, 3)
+    {
+        for p in &mut setup.pieces {
+            match p.id.as_str() {
+                "unit:cw:4th-armored-bde-hq" => p.parent = None,
+                "unit:cw:22-armd-bde-hq" => {
+                    p.parent = Some(UnitId::parse("unit:cw:7th-armored-div-hq")?);
+                }
+                _ => {}
+            }
+        }
+    }
     Ok(setup)
 }
 
@@ -974,6 +991,33 @@ mod tests {
         let chars = Characteristics::load().unwrap();
         let map = Map::load().unwrap();
         expand(&scenario, &oa, &chars, &map, Modules::default())
+    }
+
+    #[test]
+    fn crusader_starts_with_the_two_listed_brigade_assignments() {
+        let scenario = Scenario::load("operation-crusader").unwrap();
+        assert_eq!(scenario.start, GameTime::new(57, 3));
+        let oa = Oa::load_all().unwrap();
+        let chars = Characteristics::load().unwrap();
+        let map = Map::load().unwrap();
+        let fourth = PieceId::from(uid("unit:cw:4th-armored-bde-hq"));
+        let twenty_second = PieceId::from(uid("unit:cw:22-armd-bde-hq"));
+        let seventh = uid("unit:cw:7th-armored-div-hq");
+        // Land and combined deployment start with exactly the same
+        // counters, positions and subordinate units as their legacy forms.
+        for abstract_supply in [true, false] {
+            let current = Modules { abstract_supply, ..Modules::ALL };
+            let legacy = Modules { dated_division_assignments: false, ..current };
+            let mut before = expand(&scenario, &oa, &chars, &map, legacy).unwrap().pieces;
+            let after = expand(&scenario, &oa, &chars, &map, current).unwrap().pieces;
+            let left = before.iter_mut().find(|p| p.id == fourth).unwrap();
+            assert_eq!(left.parent.as_ref(), Some(&seventh));
+            left.parent = None;
+            let right = before.iter_mut().find(|p| p.id == twenty_second).unwrap();
+            assert_eq!(right.parent, None);
+            right.parent = Some(seventh.clone());
+            assert_eq!(before, after);
+        }
     }
 
     #[test]

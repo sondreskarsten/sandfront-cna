@@ -68,6 +68,11 @@ jobs:
           else
             failed=1
           fi
+          if node tests/dated-transfers.mjs --fixtures "$RUNNER_TEMP/dated-transfers"; then
+            python -X utf8 -u theatre3d/test-formation-changes.py "$RUNNER_TEMP/dated-transfers" proof/dated-transfers || failed=1
+          else
+            failed=1
+          fi
           mkdir -p proof/supply
           if node theatre3d/test-supply-orders.mjs "$RUNNER_TEMP/convoy.json"; then
             python -X utf8 -u theatre3d/test-supply-orders.py "$RUNNER_TEMP/convoy.json" proof/supply || failed=1
