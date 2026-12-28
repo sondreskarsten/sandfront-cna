@@ -28,10 +28,15 @@ impl SupplyConvoy {
         self.trucks.light + self.trucks.medium + self.trucks.heavy
     }
 
-    /// Abstract monthly losses take light, medium, then heavy (§32.57).
+    /// §§32.57, 59.63: light trucks are physical patrol targets, but
+    /// neither motorisation points nor substitutes for a monthly loss.
+    pub(crate) fn motorisation(&self) -> u32 {
+        self.trucks.medium + self.trucks.heavy
+    }
+
     pub(crate) fn lose_monthly(&mut self, owed: u32) -> u32 {
         let mut left = owed;
-        for n in [&mut self.trucks.light, &mut self.trucks.medium, &mut self.trucks.heavy] {
+        for n in [&mut self.trucks.medium, &mut self.trucks.heavy] {
             let take = left.min(*n);
             *n -= take;
             left -= take;
@@ -357,7 +362,7 @@ mod tests {
         mixed.supply_convoys.get_mut(&AXIS).unwrap()[0].lose_to_patrol();
         assert_eq!(mixed.supply_convoys[&AXIS][0].trucks, trucks(5, 9, 2));
         mixed.supply_convoys.get_mut(&AXIS).unwrap()[0].lose_monthly(6);
-        assert_eq!(mixed.supply_convoys[&AXIS][0].trucks, trucks(0, 8, 2));
+        assert_eq!(mixed.supply_convoys[&AXIS][0].trucks, trucks(5, 3, 2));
         GameState::from_json(&mixed.to_json().unwrap(), &data).unwrap();
         mixed.pieces.get_mut(&id).unwrap().load = Some(crate::piece::Load { ammo: 0, fuel: 0 });
         mixed.retire_if_empty(&id, &mut Vec::new());
@@ -450,10 +455,13 @@ mod tests {
         row.lose_to_patrol();
         assert_eq!(row.trucks, trucks(5, 19, 12));
         assert_eq!(row.lose_monthly(25), 25);
-        assert_eq!(row.trucks, trucks(0, 0, 11));
-        assert_eq!(row.lose_monthly(50), 11);
-        assert_eq!(row.total(), 0);
-        row.trucks.heavy = 1;
+        assert_eq!(row.trucks, trucks(5, 0, 6));
+        assert_eq!(row.lose_monthly(50), 6);
+        assert_eq!(row.motorisation(), 0);
+        assert_eq!(row.total(), 5);
+        row.lose_to_patrol();
+        assert_eq!(row.trucks, trucks(4, 0, 0));
+        row.trucks = trucks(0, 0, 1);
         row.lose_to_patrol();
         assert!(row.eliminated);
     }
