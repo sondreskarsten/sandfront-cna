@@ -446,25 +446,40 @@
     // Preview deliberately conceals even refusals while replies are sealed.
     // Multiple firers can draw on the same ammunition. Validate only that
     // joint payment using an opaque copy. Never expose its events or rolls.
-    function affordable(kind,key,rows,paid,quotes) {
+    function affordable(kind,key,rows,paid,quotes,alternatives=null) {
       const make=xs=>({[kind]:{[key]:xs}});
       if(paid<2) return make(rows);
       if(!game.constructor.load || !game.save) return make(rows.slice(0,1));
       const saved=game.fork?null:game.save();
-      let trial=rows;
-      for(let i=0;i<3 && trial.length>1;i++){
+      let trial=rows, cuts=0, repairs=0;
+      while((cuts<3 && trial.length>1) || (repairs>0 && trial.length===1)){
         const copy=game.fork?game.fork():game.constructor.load(saved);
         try {
           const {illegal}=parse(copy.apply(side,encode(make(trial))));
           if(!illegal) return make(trial);
-          if(i===0 && v.combined && v.field?.units){
+          if(trial.length===1) return make([]);
+          // §32.21 reports the first attacker whose own assault share
+          // cannot be paid. Preserve other rows and their company order.
+          // Only try an anti-armour assignment the engine already offered.
+          // Bound the extra forks even if several stores are exhausted.
+          if(alternatives && repairs<4 && illegal.case==='32.21' && typeof illegal.reason==='string'){
+            const piece=/^(\S+) owes [1-9]\d* ammunition and no supply unit in range can pay it$/.exec(illegal.reason)?.[1];
+            const row=piece && trial.find(x=>x.piece===piece && x.close_assault?.length);
+            if(row && v.pieces[piece]?.side===side){
+              const gun=alternatives.find(x=>x.piece===piece);
+              trial=gun ? trial.map(x=>x===row?gun:x) : trial.filter(x=>x!==row);
+              repairs++;
+              continue;
+            }
+          }
+          if(cuts++===0 && v.combined && v.field?.units){
             const independent=separate(rows,quotes);
             if(independent.length<rows.length){
               trial=independent;
               continue;
             }
           }
-          trial=trial.slice(0,Math.ceil(trial.length/2));
+          trial=trial.slice(0,cuts===3 ? 1 : Math.ceil(trial.length/2));
         } finally { copy.free?.(); }
       }
       return make(trial.slice(0,1));
@@ -555,10 +570,16 @@
           if(armour) anti.push(atGun);
         }
         if(assignments.length){
-          const order=affordable(step,'assignments',assignments,paid,opt.units);
+          // Only the first, attacking Land reply. Never seek information
+          // about a hidden opposing order from the resolution of a pair.
+          const waiting=pending.sealed.waiting;
+          const repair=phasing===true && !v.combined && v.modules?.abstract_supply===true &&
+            Array.isArray(waiting) && waiting.length===2 && waiting[0]===side &&
+            waiting[1]===(side==='axis'?'cw':'axis');
+          const order=affordable(step,'assignments',assignments,paid,opt.units,repair?anti:null);
           const a=order[step].assignments;
           const hexes=a.map(x=>x.close_assault?.[0]?.target||x.anti_armour?.[0]?.target).filter(Boolean);
-          add('commit',(phasing?'Attack '+list(hexes):'Defend')+' with '+a.length+' units',order,3);
+          if(a.length) add('commit',(phasing?'Attack '+list(hexes):'Defend')+' with '+a.length+' units',order,3);
         }
         if(anti.length) add('armour','Anti-armour fire only, '+anti.length+' units',affordable(step,'assignments',anti,v.combined?anti.length:0,opt.units),1);
         add('withhold','Withhold forces, risking retreat',{[step]:{assignments:[]}});

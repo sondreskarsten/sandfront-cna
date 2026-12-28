@@ -20,6 +20,10 @@ Compared the clean source trees `0311d0d0121504ce8ebb7a83788c0328b8b4078b` and `
 
 The packaged engine on the audit base allowed both orders under Graziani, seed 53, when the first-ranked advice was pass. One fork actually moves Axis supply 9 from Tripoli to C4218. Supply 10 pays 12 fuel. A second lift fails §32.37. In the other arm, Commonwealth supply 10 and 12 can travel west 39 steps by rail from E3613 to D3715. Further supply is barred that stage. The original quote also offered D3714, but both preview and apply refused it under §32.1x. Five local supply units already occupy the hex. The pilot validates the real order and checks atomic refusal separately from the route list. An attack, lift or march can be legal without being a sensible recommendation.
 
+The corrected map excludes a destination when the incoming supply units and friendly supplies already there exceed the ceiling. It counts real and dummy supply units. Both the three-unit limit and the five-unit major-city limit use the same threshold as order validation. The full railway graph remains available for travel through that hex and for unloading earlier. The acting side's quote uses only its own counters. Order validation remains authoritative.
+
+The check against the previous build (`561404b`) preserved all 79 open routes. Separate fixtures adjust two garrisons to exercise the last available space. A train carrying two units can unload one earlier, stop with the other or pass through. The saved positions from the accepted orders match the previous engine byte for byte.
+
 ## Reproduction
 
 Use R 4.6.1 and Node 24 from the repository root, pointing the two variables at the clean pinned checkouts in order. The R script resolves package data and history from the checkouts. It writes only the small census in this directory.
@@ -28,9 +32,10 @@ Use R 4.6.1 and Node 24 from the repository root, pointing the two variables at 
 Rscript --vanilla audit/2026-12-28-rules49/check.R $rules40 $rules49
 Rscript --vanilla audit/2026-12-28-rules49/check.R $rules40 $rules49 full
 node --test --test-concurrency=1 tests/rules40-formation.mjs tests/rules40-motorisation.mjs
-node audit/2026-12-28-rules49/land.mjs --prior
+node audit/2026-12-28-rules49/land.mjs
+node audit/2026-12-28-rules49/rail-stops.mjs
 ```
 
-The last command checks the old packaged quote. Omit `--prior` after filtering the crowded endpoint. The two existing suites passed 11 tests in about 30 seconds. The live Land trace took about six seconds.
+Use `--prior` on the last two commands only when running with the earlier bindings. The two existing suites passed 11 tests in about 30 seconds. The live Land trace took about six seconds.
 
 The default R run took 16 seconds including the census and three focused probes. For inventory alone, specify `census`. The full run took 175 seconds including the ten new source example bodies and 84 checks. The supplied package's testthat runner was unavailable here. The script evaluates those parsed bodies in isolated environments with base R comparisons for all six assertion forms, including typed errors. Four examples invoke a real campaign start with zero stages and took 29–41 seconds each. A custom position is sufficient for the quick probes. No full reenactment or complete R suite was run.

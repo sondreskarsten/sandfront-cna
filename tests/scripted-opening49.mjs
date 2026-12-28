@@ -98,7 +98,8 @@ function play(g,baseline){
     const before=first?g.save():null
     const candidates=LandOrders.candidates(g,v),order=candidates[0].order
     if(first){
-      assert.deepEqual(LandOrders.candidates(g,v),candidates)
+      // A new view bypasses the cached ranking and exercises another fork.
+      assert.deepEqual(LandOrders.candidates(g,view(g)),candidates)
       assert.ok(g.save()===before,'Ranking changed the live position')
       rows=checkQuote(g,v,candidates,baseline)
     }
