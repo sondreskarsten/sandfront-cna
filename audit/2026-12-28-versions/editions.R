@@ -1,5 +1,4 @@
-# Compare every named edition at the catalogue revisions and at the following
-# formation update. That revision changed game functions but no variant data.
+# The formation and reenactment updates leave the variant data unchanged.
 source("audit/2026-12-26-functions/load.R")
 # R/rulebook.R sorts complete flag=value strings, including the equal
 # sign. Use the same byte ordering on every host for the pinned keys.
@@ -8,7 +7,8 @@ path <- Sys.getenv("SANDFRONT_RULES")
 git <- function(...) system2("git", c("-C", shQuote(path), ...), stdout = TRUE)
 stopifnot(nzchar(path))
 revision <- git("rev-parse", "HEAD")
-pin <- if (identical(revision, "0311d0d0121504ce8ebb7a83788c0328b8b4078b"))
+pin <- if (revision %in% c("0311d0d0121504ce8ebb7a83788c0328b8b4078b",
+                         "3f63afc7269c91f9be59c247e828d5851f3bb624"))
   "d7b9bb404b18a072f49b5802066b9c3b06ebba65" else revision
 archived <- identical(pin, "3a7317f801a2e5466500f9679fcfa5083a1d14fc")
 stopifnot(archived || identical(pin, "d7b9bb404b18a072f49b5802066b9c3b06ebba65"),

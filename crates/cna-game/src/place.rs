@@ -515,7 +515,7 @@ impl GameState {
         }
         let n = adding + self.supply_units_at(hex);
         let terrain = data.map.hex(hex)?.terrain;
-        let cap = if terrain.name() == "major-city" { 5 } else { 3 };
+        let cap = Self::supply_ceiling(terrain.name());
         (n > cap).then(|| {
             Illegal::new(
                 "32.1x",
@@ -525,6 +525,10 @@ impl GameState {
                 ),
             )
         })
+    }
+
+    pub(crate) fn supply_ceiling(terrain: &str) -> usize {
+        if terrain == "major-city" { 5 } else { 3 }
     }
 
     /// The supply units, real or dummy, on a hex.

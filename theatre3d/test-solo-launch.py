@@ -68,6 +68,11 @@ def launch(browser, custom):
         expect(guide).to_have_text(leader + ' · Human', timeout=150000)
         expect(ui('pause-auto')).to_have_count(0)
         expect(ui('clock')).to_contain_text('organisation' if custom else 'initiative')
+        deployed = page.locator('.sf-guide [data-deployed]')
+        expect(deployed).to_contain_text('Both armies deployed')
+        expect(deployed).to_contain_text('Support delegated')
+        expect(deployed).to_be_in_viewport(ratio=1)
+        expect(ui('phase-controls').locator('button').first).to_be_in_viewport(ratio=1)
         expect(ui('opening-transit').locator('summary')).to_be_visible()
         expect(ui('off-map')).to_be_hidden()
         expect(ui('lane-strip')).to_be_hidden()
@@ -95,6 +100,14 @@ def launch(browser, custom):
         assert command['seats'] == {side: 'human', enemy: 'bot'} and command['autoLoss'][side]
         if OUT:
             page.screenshot(path=OUT / f'orders-{side}.png')
+        if custom:
+            # A controller change ends the initial briefing, even if reversed.
+            ui('commanders').click()
+            ui('seat-axis').select_option('human')
+            ui('seat-axis').select_option('bot')
+            ui('run').click()
+            expect(page.locator('.sf-commanders')).to_be_hidden()
+            expect(deployed).to_have_count(0)
         page.reload()
         expect(ui('continue')).to_be_visible()
         expect(page.locator('.sf-resume')).to_contain_text('The Italian Campaign' if custom else 'Graziani’s Offensive')
@@ -105,6 +118,19 @@ def launch(browser, custom):
         expect(ui('pause-auto')).to_have_count(0)
         expect(ui('clock')).to_contain_text('organisation' if custom else 'initiative')
         assert original == page.evaluate("localStorage.getItem('cna:autosave')")
+        expect(deployed).to_have_count(0)
+        if not custom:
+            # Keep both Continue checks above at the original decision. Switch to
+            # a fresh Land game to verify dismissal on an actual human order.
+            page.get_by_title('Campaign selection').click()
+            ui('land-only').click()
+            ui('play').click()
+            expect(guide).to_have_text('Axis · Human')
+            expect(deployed).to_contain_text('Both armies deployed')
+            expect(deployed).not_to_contain_text('Support delegated')
+            ui('phase-controls').locator('[data-order="declare-initiative"][data-side="axis"]').click()
+            expect(ui('clock')).to_contain_text('organisation')
+            expect(deployed).to_have_count(0)
         assert not errors, errors
         print('PASS', scenario, side, seed, 'auto-deployed, computer assigned, support complete and first decision restored')
     except Exception:

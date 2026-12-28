@@ -11,7 +11,8 @@ stopifnot(nzchar(path))
 revision <- git("rev-parse", "HEAD")
 # A later rules release can reproduce the catalogue without being its source.
 # Regeneration remains restricted to the exact source used in saved games.
-verify_only <- identical(revision, "0311d0d0121504ce8ebb7a83788c0328b8b4078b") &&
+verify_only <- revision %in% c("0311d0d0121504ce8ebb7a83788c0328b8b4078b",
+                               "3f63afc7269c91f9be59c247e828d5851f3bb624") &&
   !"--write" %in% commandArgs(trailingOnly=TRUE)
 stopifnot(identical(revision, pin) || verify_only,
           length(git("status","--porcelain","--","R","data","NAMESPACE","inst/variants")) == 0L)
