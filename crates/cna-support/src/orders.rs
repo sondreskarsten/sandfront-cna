@@ -729,11 +729,16 @@ impl<'a> Run<'a> {
         if self.has_dump(h) || self.v.rain(h) || self.v.sand(h) || !self.site_open(h) {
             return;
         }
-        let Some(p) = pieces.iter().find(|p| p.toe != 0. && self.builder_free(p) && self.left(p) >= 2.) else { return };
+        // §24.17. A builder able to place a dummy need not be the first
+        // one able to pay for the real dump in the same stack.
+        let builder = |cost: f64| {
+            pieces.iter().copied().find(|p| p.toe >= 1. && self.builder_free(p) && self.left(p) >= cost)
+        };
+        let Some(p) = builder(2.) else { return };
         let s = self.me();
         let here = |t: &Truck| t.hex == h && t.parked();
         let stores = self.held(h, Kind::Stores) + s.trucks.iter().filter(|t| here(t)).fold(0., |n, t| n + t.cargo.stores);
-        if stores >= 10. && self.left(p) >= 3. {
+        if let Some(p) = builder(3.).filter(|_| stores >= 10.) {
             let (id, at) = (p.id.clone(), h.to_owned());
             list.push(Offer::new(format!("depot-{h}"), format!("{h} · construct supply dump"),
                 format!("{} · 3 CP and 10 stores · §24.17", p.name), h, -1., "Construction", move |r| {
