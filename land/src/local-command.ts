@@ -1,9 +1,10 @@
 import type { Seats } from "./sandfront";
-import type { Side, Order, SealedOptions, SealedStep, View } from "./types";
+import type { Side, Order, SealedOptions, SealedStep, View, LossTake } from "./types";
 
 export type LocalCommand = {
   seats: Seats;
   staff: Record<Side, boolean>;
+  autoLoss: Record<Side, boolean>;
   paused: boolean;
   privacy: boolean;
   findFormation: boolean;
@@ -14,6 +15,7 @@ export function localCommand(side?: Side, combined = false): LocalCommand {
   return {
     seats: { axis: side === "cw" ? "bot" : "human", cw: side === "axis" ? "bot" : "human" },
     staff: { axis: combined && side === "axis", cw: combined && side === "cw" },
+    autoLoss: { axis: side === "axis", cw: side === "cw" },
     paused: false, privacy: false, findFormation: !!side, pace: side ? 80 : 350,
   };
 }
@@ -48,7 +50,9 @@ export async function resumeCommand(save: string): Promise<LocalCommand> {
       const pace = [1000, 350, 80, 10].includes(record.pace) ? record.pace : fallback;
       const findFormation = typeof record.findFormation === "boolean" ? record.findFormation :
         (seats.axis === "bot") !== (seats.cw === "bot");
-      return { seats, staff, pace, findFormation, privacy: record.privacy === true, paused: paused || (seats.axis === "bot" && seats.cw === "bot") };
+      // An older campaign never silently gives up a casualty decision.
+      const autoLoss = { axis: record.autoLoss?.axis === true, cw: record.autoLoss?.cw === true };
+      return { seats, staff, pace, findFormation, autoLoss, privacy: record.privacy === true, paused: paused || (seats.axis === "bot" && seats.cw === "bot") };
     }
   } catch { /* Continue with manual control if preferences are unavailable. */ }
   return localCommand();
@@ -73,6 +77,19 @@ export function pendingPlacement(view: View): boolean {
   const side = view.to_act;
   return !!side && [view.fresh_prisoners, view.fresh_wrecks, view.fresh_tanks]
     .some(held => Object.keys(held?.[side] ?? {}).length > 0);
+}
+
+// Only a visible combat allocation qualifies. The caller previews the exact
+// proposed shares against the native caps before accepting the normal default.
+export function suggestedLosses(view: View): LossTake[] | null {
+  const pending = view.pending;
+  if (!view.to_act || view.over || view.support || !pending || !("losses" in pending) ||
+      pendingPlacement(view)) return null;
+  const {side, options, usual, needed} = pending.losses.ask;
+  if (side !== view.to_act || !options?.length || !usual?.length || !(needed > 0)) return null;
+  if (usual.some(t => !(Number.isInteger(t.points) && t.points > 0 && t.rate > 0) ||
+      !options.some(o => o.piece === t.piece && o.rate === t.rate && o.weapon === t.weapon && o.points >= t.points))) return null;
+  return usual.reduce((sum, t) => sum + t.points * t.rate, 0) >= needed ? usual : null;
 }
 
 export function emptyFieldOrder(view: View, options: SealedOptions | null): Order | null {

@@ -107,7 +107,7 @@
           </label>
           <button class="sf-ochre" disabled={seed===null} data-testid="play" onclick={()=>seed!==null&&onnew(scenario,seed,true,combined,rail==="naval",side,readings)}>Play vs computer <span>→</span></button>
         </div>
-        <p class="staff-copy">{combined ? "Automatic deployment. Staff handles all support orders and routine repairs." : "Both sides deploy automatically."} Take control anytime in Commanders.</p>
+        <p class="staff-copy">Both armies deploy automatically. Staff handles {combined ? "support, routine repairs and default combat losses" : "default combat losses"}. Adjust in Commanders.</p>
         <div class="sf-choices">
           <button class="sf-secondary" disabled={seed===null} data-testid="deploy" title="Auto-deploy both armies and choose every order" onclick={()=>seed!==null&&onnew(scenario,seed,true,combined,rail==="naval",undefined,readings)}>Play both sides</button>
           <button class="sf-secondary" disabled={seed===null} data-testid="new-game" onclick={()=>seed!==null&&onnew(scenario,seed,false,combined,rail==="naval",undefined,readings)}>Deploy manually</button>

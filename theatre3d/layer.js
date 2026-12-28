@@ -202,8 +202,8 @@ function attach(svg){
   hexes.onclick=()=>{grid=!grid;show(true)}
   lines.onclick=()=>{frontLine=!frontLine;schedule()}
   legend.onclick=()=>{keyOpen=!keyOpen;show(true)}
-  // Temporarily fold the transport overlay while a formation is selected.
-  const fieldMove=()=>board.closest('main.board').hasAttribute('data-field-move')
+  // Keep route and casualty decisions clear of the transport overlay.
+  const fieldMove=()=>board.closest('main.board').hasAttribute('data-field-order')
   let fieldTransit=false
   const transitVisible=()=>fieldMove()?fieldTransit:transitOn
   routes.onclick=()=>{
@@ -276,7 +276,7 @@ function attach(svg){
     if(!records.every(own))schedule()
     else orders.quote()
   })
-  ob.observe(board.closest('main.board'),{attributes:true,attributeFilter:['data-watching','data-field-move']})
+  ob.observe(board.closest('main.board'),{attributes:true,attributeFilter:['data-watching','data-field-order']})
   ob.observe(svg,{attributes:true,attributeFilter:['viewBox','data-scale','class']})
   ob.observe(svg.querySelector('.overlays'),{childList:true,subtree:true,characterData:true,attributes:true})
   const size=new ResizeObserver(schedule);size.observe(svg)

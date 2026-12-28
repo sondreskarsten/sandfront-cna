@@ -2,6 +2,7 @@
 // selected hex are ticked, how a CP figure reads, and the custom path
 // shift-clicks build. Pure functions; the engine prices every step.
 import { WESTERN_EXIT } from "./map";
+import { pendingPlacement } from "./local-command";
 import type { HexId, OffMapPlace, Order, Piece, PieceId, Reach, Side, View } from "./types";
 
 /** The 8.89 chart's places, as `move-off-map` names them; the engine says which it can hold a unit at. */
@@ -101,12 +102,15 @@ export function reassignOrder(view: View, p: Piece): Extract<Order, { reassign: 
 
 /** The weapon entries of the side to act's `p`, in the order the owner
  * would have them lost: its standing loss order first, then the rest as
- * listed; null when it has fewer than two entries with points or the
- * side may not give orders now (12.45, 14.4x, 15.83). */
+ * listed. A single weapon still competes with unlisted points in
+ * the same stack (12.45, 14.4x, 15.83). */
 export function lossOrderDraft(view: View, p: Piece): string[] | null {
-  if (view.pending || p.side !== view.to_act || p.location === "eliminated") return null;
+  // An administrative order also stops a paused march (§21.24) and
+  // closes the free placement window for captures.
+  if (view.pending || view.over || view.support || view.paused || pendingPlacement(view) ||
+      p.side !== view.to_act || p.location === "eliminated") return null;
   const entries = (p.weapons ?? []).filter((w) => w.points > 0).map((w) => w.weapon);
-  if (entries.length < 2) return null;
+  if (!entries.length) return null;
   const set = (p.loss_order ?? []).filter((w) => entries.includes(w));
   return [...set, ...entries.filter((w) => !set.includes(w))];
 }

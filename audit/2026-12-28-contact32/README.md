@@ -43,3 +43,39 @@ node "$probe/check.mjs" "$env:TEMP/contact32.jsonl"
 ```
 
 Pass `control`, `stop`, `resume` or `cover` after the save path to inspect one case. The checker expects all four in that order. A change in route availability or ordinary choices can invalidate the paired result.
+
+## Optional commander experiment
+
+[The trial policy](policy.mjs) runs only when a Node harness imports it. Give each side its own instance for the life of a game, call it once per decision, then apply the returned order normally. The ordinary controller and all game files are unchanged.
+
+```js
+import {LandOrders} from './land-runtime.mjs'
+import {createContactPolicy} from './audit/2026-12-28-contact32/policy.mjs'
+
+const choose = createContactPolicy({side: 'axis'})
+// Repeat this block for each decision.
+const v = game.presentation()
+const first = LandOrders.candidates(game, v)[0]
+const selected = choose(game, v, first)
+const result = JSON.parse(game.apply(v.to_act, JSON.stringify(selected.order)))
+if (result.illegal) throw Error(result.illegal.reason)
+```
+
+Once the ordinary staff chooses Finish, the trial examines up to two independent headquarters whose local attached units are all tank battalions. It skips later cycles, contact at the origin and posts within two hexes of opposition. At an objective or dump it requires independent armed cover. It may check one detachment on a disposable game. Only the detachment is applied there. The policy uses the acting side's presentation, public objective list, movement quotes, legal previews and ammunition table. It never samples future movement, enemy stores, dice or combat outcomes.
+
+The trial counts a battalion as armed if its carried ammunition covers a full assault at reported strength. At least half the moving force must qualify. The default rejects a destination beside more than one enemy combat hex or more visible combat strength than the armed attackers. It prefers weaker opposition and lower fuel and CP bills. Each quote must leave at least a quarter of the battalions' combined carried fuel by this estimate. Dry or pinned units and routes with additional disorganisation are excluded. The water screen requires a local reserve or carried water equal to one point per moving combat strength point, doubled in heat. These are conservative search heuristics. They cannot guarantee a later delivery, actual combat odds, enough fuel on each vehicle, or adequate stores.
+
+Each route query checks at most two previews. Following a real split, a fresh query can change the chosen approach. Only a pause immediately before the destination qualifies. After the reply, the original target must still be present with acceptable odds and the destination must still be reachable in a single uninterrupted step. If cover, price or the route fails these checks the staff resumes ordinary play. The policy makes no second attempt that segment. A reload discards the pending intention.
+
+### What the trial actually chose
+
+In [the full checkpoint replay](policy-observed.jsonl) the ordinary and conservative runs both took 90 decisions and produced byte-identical final saves. **The conservative policy held C4021.** It could see five armed strength points after detachment facing 26. A separate stress comparison allowed up to six times the attackers' visible strength. That deliberately risky setting reproduced the original two assaults in 120 decisions with three changed orders. This is evidence that the mechanism works, with no demonstrated campaign advantage from the conservative setting.
+
+[Reduced engine tests](../../tests/contact-policy.mjs) use full-strength opening counters at C4021 and C4321 with 18 armed points moving against 17. In both, the conservative policy retained a defender, the opponent declared control, and the ordinary combat staff subsequently assaulted. The fresh one-CP step cost zero fuel at C4029 and 19 at C3426. Tests also cover an independent garrison, an alternative weaker target, inadequate resources, poor odds and an expired quote.
+
+```powershell
+node --test --test-concurrency=1 tests/contact-policy.mjs test-computer-stalls.mjs
+node audit/2026-12-28-contact32/policy-replay.mjs $env:SAVE
+```
+
+The first command needs only the repository. The second uses the same private checkpoint and engine described above.

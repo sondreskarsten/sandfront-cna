@@ -18,10 +18,28 @@ function at(piece?: Piece) {
   return location && typeof location === "object" && "hex" in location ? location.hex : undefined;
 }
 
+// Restore only the stack that paused. Other units may be at the same
+// hex. Their inclusion could make this a new move instead of a continuation.
+export function interruptedMarch(v: View) {
+  const ids = v.paused?.pieces;
+  if (!ids?.length || v.pending || v.support || v.over || !v.to_act ||
+      v.clock.phase !== "movement-combat" || v.clock.segment !== "movement") return null;
+  const hex = at(v.pieces[ids[0]]);
+  if (!hex || ids.some(id => v.pieces[id]?.side !== v.to_act || at(v.pieces[id]) !== hex)) return null;
+  const members = new Set(ids);
+  const leads = ids.filter(id => {
+    const parent = v.pieces[id].attached_to;
+    return !parent || !members.has(parent);
+  });
+  return leads.length ? {hex, leads} : null;
+}
+
 // Offer field formations only. A detached element at a different hex can
 // move independently. A headquarters can move the local chain as one.
 export function fieldLeads(v: View): Lead[] {
-  if (v.over || !v.to_act || v.pending || v.support ||
+  // Other formations end a paused march. Their previews may all require
+  // hidden breakdown rolls. Offer the actual continuation separately.
+  if (v.over || !v.to_act || v.pending || v.support || v.paused ||
       v.clock.phase !== "movement-combat" || v.clock.segment !== "movement") return [];
   const moved = new Set(v.moved), continuing = new Set(v.continuing);
   const own = Object.values(v.pieces).filter(p => p.side === v.to_act && at(p));
@@ -38,6 +56,24 @@ export function fieldLeads(v: View): Lead[] {
     .map(p => ({ id: p.id, hex: at(p)! }));
 }
 
+// A paused stack can also be pinned by the zone it just entered. Ask
+// about the specific group and accept only a route the engine previews.
+export async function hasMarch(engine: Reader, v: View, group: {hex: HexId; leads: PieceId[]}, current: () => boolean) {
+  if (!v.to_act || !current()) return false;
+  const result = await engine.reachable(v.to_act, group.leads, "move");
+  if (!current() || !("ok" in result)) return false;
+  let attempts = 0;
+  for (const r of result.ok) {
+    if (r.hex === group.hex || !r.path.length) continue;
+    if (!current()) return false;
+    const preview = await engine.preview(v.to_act, { move: { pieces: group.leads, path: r.path } });
+    if (!current()) return false;
+    if ("ok" in preview) return true;
+    if (++attempts % 4 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  return false;
+}
+
 // This list is navigation only. It never closes a phase or infers that
 // the player is out of choices. A new view invalidates even negative results.
 export function fieldNavigator(engine: Reader, v: View) {
@@ -45,24 +81,9 @@ export function fieldNavigator(engine: Reader, v: View) {
   const checked = new Map<PieceId, boolean>();
   async function canMarch({ id, hex }: Lead, current: () => boolean) {
     if (checked.has(id)) return checked.get(id)!;
-    const result = await engine.reachable(v.to_act!, [id], "move");
-    if (!current()) return false;
-    const paths = "ok" in result ? result.ok.filter(r => r.hex !== hex && r.path.length) : [];
-    let attempts = 0;
-    for (const r of paths) {
-      const preview = await engine.preview(v.to_act!, { move: { pieces: [id], path: r.path } });
-      if (!current()) return false;
-      if ("ok" in preview) {
-        checked.set(id, true);
-        return true;
-      }
-      if (++attempts % 4 === 0) {
-        await new Promise(resolve => setTimeout(resolve, 0));
-        if (!current()) return false;
-      }
-    }
-    checked.set(id, false);
-    return false;
+    const possible = await hasMarch(engine, v, {hex, leads:[id]}, current);
+    if (current()) checked.set(id, possible);
+    return possible;
   }
   return async (selected: PieceId[], current: () => boolean): Promise<Lead | null> => {
     const start = leads.findIndex(p => selected.includes(p.id));

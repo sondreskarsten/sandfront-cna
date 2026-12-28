@@ -287,7 +287,18 @@
                 <button type="button" class="attach" data-order="shift-parent" data-to={to ?? ""} title="The change of parent its O/A notes date to this month, now or never; attached to the new parent, with a free slot (19.24)" onclick={() => onorder(s)}>{to ? `Shift to ${view.pieces[to] ? label(view.pieces[to]).short : to}` : "Shift to independent"}</button>
               {/each}
               {@const lossOrder = lossOrderDraft(view, p)}
-              {#if lossOrder}
+              {#if lossOrder?.length === 1}
+                {@const weapon = lossOrder[0]}
+                {@const set = p.loss_order?.includes(weapon)}
+                <span class="loss-order" data-testid="loss-order">
+                  <button type="button" aria-pressed={!!set} data-order={set ? "clear-loss-order" : "set-loss-order"}
+                    title="Staff can take losses here before unlisted points elsewhere in this stack. Click again to clear."
+                    onclick={() => {
+                      delete lossDrafts[p.id];
+                      onorder({ "set-loss-order": { piece: p.id, weapons: set ? [] : [weapon] } });
+                    }}>{set ? "✓ Lose first" : "Lose first"} · {weapon}</button>
+                </span>
+              {:else if lossOrder}
                 {@const draft = lossDrafts[p.id] ?? lossOrder}
                 <span class="loss-order" data-testid="loss-order" title="Which weapon points go first when the unit loses TOE points; past the list the engine picks (12.45, 14.4x, 15.83)">
                   Losses first:
@@ -296,7 +307,7 @@
                   {/each}
                   <button type="button" data-order="set-loss-order" onclick={() => onorder({ "set-loss-order": { piece: p.id, weapons: draft } })}>Set</button>
                   {#if (p.loss_order ?? []).length > 0}
-                    <button type="button" data-order="clear-loss-order" title="Leave the choice to the engine: the largest entry first" onclick={() => { delete lossDrafts[p.id]; onorder({ "set-loss-order": { piece: p.id, weapons: [] } }); }}>Clear</button>
+                    <button type="button" data-order="clear-loss-order" title="Return to the standard loss allocation" onclick={() => { delete lossDrafts[p.id]; onorder({ "set-loss-order": { piece: p.id, weapons: [] } }); }}>Clear</button>
                   {/if}
                 </span>
               {/if}
