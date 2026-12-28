@@ -29,10 +29,18 @@ function dieTable(g){
   return Object.values(cargo(g).scheduled).map(p=>[p.turn,p.die,p.tons,p.sealed])
 }
 
-test('§60.37 | Group 1 books before either air plan. Other starts are byte identical',()=>{
+test('§60.37 | Group 1 books before either air plan. Other opening schedules stay identical',()=>{
   for(const slug of later){
     const a=fresh(slug),b=Game.combinedWithReadings(slug,7n,true,{})
-    try{assert.ok(a.save()===b.save(),slug)}finally{a.free();b.free()}
+    try{
+      if(slug==='operation-crusader'){
+        // Only the end-of-game objective changes here.
+        const state=save(a)
+        assert.equal(state.modules.crusader_pass,true)
+        delete state.modules.crusader_pass
+        assert.ok(isDeepStrictEqual(state,save(b)),slug)
+      }else assert.ok(a.save()===b.save(),slug)
+    }finally{a.free();b.free()}
   }
   for(const slug of september){
     const start=fresh(slug)
