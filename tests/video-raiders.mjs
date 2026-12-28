@@ -109,7 +109,7 @@ test('6:45–6:48 | raid chart 27.92, guarded totals 2–12, unguarded exception
   assert.equal(outcome.lrdg_eliminated,false)
   for(const spent of [40,41]){
     const g=raidCopy(t,startGame,4,s=>{s.pieces[lrdg].cp_spent=spent})
-    if(spent===41)rejected(g,raid,'27.38')
+    if(spent===41)rejected(g,raid,'27.37')
     else{
       issue(g,'cw',raid)
       assert.equal(JSON.parse(g.save()).pieces[lrdg].location,'eliminated')

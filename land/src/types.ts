@@ -64,7 +64,7 @@ export interface Placement {
   west_of?: HexId;
   air_facility?: boolean;
   /** A hex holding a unit of this kind once the rest is placed (R-135, Rommel). */
-  stacked_with?: "german-unit";
+  stacked_with?: "german-unit" | "italian-infantry-division";
   not_within?: { of: string; hexes: number } | null;
   /** The whole block goes into one hex. */
   together?: boolean;
@@ -789,6 +789,7 @@ export interface View {
   /** Set-up: the hexes open to each of the viewer's set-up works, how many required ones are left, and whether a pass ends its set-up (59.12). */
   work_options?: WorkOptions;
   /** Abstract set-up only (59.66). Riders cost points, each spare point carries one ammo or three fuel. */
+  setup_placed?: PieceId[];
   starting_options?: { piece: PieceId; hex: HexId; points: number; spare: number }[];
   start_upgrades?: { piece: PieceId; text: string }[];
   /** Set-up: the ships that may start at the other port (note of chart 30.6). */

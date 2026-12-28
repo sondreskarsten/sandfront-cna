@@ -106,7 +106,17 @@ export function supplyDock(board,refresh,inspect,service){
     })
     announcement.textContent=''
   }
+  // A transfer locator selects one member, once. Resolve it only from
+  // this viewer's current stack. Normal roster navigation then takes over.
+  let request=null
+  function focusMember(e){
+    if(!e.detail?.id||!e.detail?.hex)return
+    request=e.detail
+    refresh()
+  }
+  document.addEventListener('sf3-locate-member',focusMember)
   function reset(){
+    request=null
     clear()
     hex=null;dismissed=null;restoring=false;reopen.hidden=true
   }
@@ -143,9 +153,13 @@ export function supplyDock(board,refresh,inspect,service){
   })
   observer.observe(board)
   return {
-    get focus(){return restoring?dismissed:current?.id},
+    get focus(){return request?.id??(restoring?dismissed:current?.id)},
     get unit(){return stack&&current?target():null},
     show(u){
+      const wanted=request&&u?.hex===request.hex&&!u.service?
+        u.members?.find(row=>row.id===request.id):null
+      request=null
+      if(wanted){dismissed=null;open(false)}
       if(u?.hex!==hex||!u?.members?.length){
         if(hex!==null)reset()
         if(!u?.members?.length)return
@@ -154,7 +168,7 @@ export function supplyDock(board,refresh,inspect,service){
       if(dismissed!==null&&!restoring)return
       const rows=u.members
       stack=u
-      current=u.service?u.active:rows.find(t=>t.id===(dismissed??current?.id))||rows[0]
+      current=u.service?u.active:wanted||rows.find(t=>t.id===(dismissed??current?.id))||rows[0]
       dismissed=null
       reopen.hidden=true
       const key=[revision,u.hex,current.id].join('/')
@@ -205,6 +219,7 @@ export function supplyDock(board,refresh,inspect,service){
     },
     close(){
       observer.disconnect()
+      document.removeEventListener('sf3-locate-member',focusMember)
       document.removeEventListener('sf3-unit-report',reset)
       reset();panel.remove();reopen.remove()
     }

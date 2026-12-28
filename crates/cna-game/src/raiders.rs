@@ -52,7 +52,7 @@ pub(crate) fn raid_cap(data: &Data) -> u32 {
 }
 
 impl GameState {
-    /// A raider never goes past its CPA of 50 (27.38), and moves only
+    /// A raider never goes past its CPA of 50 (27.37), and moves only
     /// with other raiders or the SAS on foot (27.88): its owner moves it in
     /// secret (27.31), which a stack seen on the map cannot share.
     pub(crate) fn raider_cap(&self, pieces: &[PieceId], cost: Cp) -> Result<(), Illegal> {
@@ -70,7 +70,7 @@ impl GameState {
             let p = &self.pieces[id];
             if p.kind == PieceKind::Raider && p.cp_own_half() + cost > Cp::whole(RAIDER_CPA) {
                 return Err(Illegal::new(
-                    "27.38",
+                    "27.37",
                     format!(
                         "{id} has spent {} and the path costs {cost}: a raider never exceeds its CPA of {RAIDER_CPA}",
                         p.cp_own_half()
@@ -564,7 +564,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_raider_s_reach_stops_at_cpa_fifty_27_38() {
+    fn a_raider_s_reach_stops_at_cpa_fifty_27_37() {
         let data = graziani();
         let mut state = moving(&data, 3, Side::Cw);
         let (far, _) = approach(&data, &state);
@@ -621,7 +621,7 @@ pub(crate) mod tests {
         let err = state
             .apply(&data, Side::Cw, mv(&[id.as_str()], &[&far.to_string()]))
             .unwrap_err();
-        assert_eq!(err.case, "27.38");
+        assert_eq!(err.case, "27.37");
     }
 
     /// A Rommel stand-in at an Axis combat unit's hex (or alone in an
@@ -1206,7 +1206,7 @@ pub(crate) mod tests {
         state.pieces.get_mut(&id).unwrap().cp_spent = Cp::whole(46);
         assert_eq!(
             raid_dump(&mut state, &data, &id, &target).unwrap_err().case,
-            "27.38"
+            "27.37"
         );
         // Only a raider raids, and only an enemy supply unit.
         state.pieces.get_mut(&id).unwrap().cp_spent = Cp::ZERO;

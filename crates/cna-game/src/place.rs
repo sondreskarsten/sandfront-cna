@@ -164,7 +164,7 @@ impl GameState {
         self.check_place(data, player, piece, hex)?;
         let division = matches!(&self.pieces[piece].location, Location::Pending(p)
             if p.locators.contains(&Locator::StackedWith(StackedWith::ItalianInfantryDivision)))
-        .then(|| self.italian_division_at(data, player, hex))
+        .then(|| self.italian_division_at(data, player, hex, None))
         .flatten();
         let p = self.pieces.get_mut(piece).expect("checked");
         p.location = Location::Hex(hex.clone());
@@ -220,8 +220,33 @@ impl GameState {
             return refuse("motorisation points already committed at setup");
         }
         let unit = piece.unit();
+        // 62.41 still applies after taking back a division. A tank may
+        // stay with another eligible HQ here, or go back to setup first.
+        // Legacy logs retain their original unplace behavior.
+        let dated = self.modules.dated_division_assignments;
+        let needs_host = |q: &Piece| {
+            dated && unit.is_some()
+                && q.host == unit && q.hex() == Some(&hex)
+                && matches!(fresh.pieces.get(&q.id).map(|p| &p.location),
+                    Some(Location::Pending(a)) if a.locators.contains(
+                        &Locator::StackedWith(StackedWith::ItalianInfantryDivision)))
+        };
+        let alternate = if let Some(tank) = self.pieces.values().find(|q| needs_host(q)) {
+            let Some(other) = self.italian_division_at(data, player, &hex, Some(piece)) else {
+                return Err(Illegal::new("62.41", format!(
+                    "Return {} to setup before removing its last Italian infantry division at {hex}",
+                    tank.id
+                )));
+            };
+            Some(other)
+        } else {
+            None
+        };
         for q in self.pieces.values_mut() {
-            if unit.is_some() && q.attached_to == unit {
+            if alternate.is_some() && needs_host(q) {
+                q.host = alternate.clone();
+                q.attached_to = alternate.clone();
+            } else if unit.is_some() && q.attached_to == unit {
                 q.attached_to = None;
             }
         }
@@ -245,9 +270,12 @@ impl GameState {
     }
 
     /// The HQ of an Italian infantry division on `hex` (62.41).
-    fn italian_division_at(&self, data: &Data, player: Side, hex: &HexId) -> Option<UnitId> {
+    fn italian_division_at(
+        &self, data: &Data, player: Side, hex: &HexId, except: Option<&PieceId>,
+    ) -> Option<UnitId> {
         self.pieces
             .values()
+            .filter(|q| Some(&q.id) != except)
             .filter(|q| q.side == player && q.kind == PieceKind::Hq && q.hex() == Some(hex))
             .filter_map(|q| q.id.unit())
             .find(|u| {
@@ -350,7 +378,7 @@ impl GameState {
         if placement
             .locators
             .contains(&Locator::StackedWith(StackedWith::ItalianInfantryDivision))
-            && self.italian_division_at(data, player, hex).is_none()
+            && self.italian_division_at(data, player, hex, None).is_none()
         {
             return Err(Illegal::new(
                 "62.41",
@@ -1062,6 +1090,55 @@ mod tests {
             .expect("a Pavia unit");
         assert!(state.placements(&data, &own).contains(&at));
         place(&mut state, &bologna, &two).unwrap();
+    }
+
+    #[test]
+    fn crusader_tanks_keep_an_infantry_host_when_undoing_setup() {
+        use crate::state::Modules;
+        let data = Data::load("operation-crusader").unwrap();
+        let id = |s: &str| PieceId::from(s.to_owned());
+        let trieste = id("unit:it:101st-trieste-div-hq");
+        let pavia = id("unit:it:17th-pavia-div-hq");
+        let tank = id("unit:it:iiim-tank-bn");
+        let other = id("unit:it:liim-tank-bn");
+        let place = |p: &PieceId, h: &str| Order::Place {
+            piece: p.clone(), hex: HexId::parse(h).unwrap(),
+        };
+        let undo = |p: &PieceId| Order::Unplace { piece: p.clone() };
+        for abstract_supply in [true, false] {
+            let modules = Modules { abstract_supply, ..Modules::ALL };
+            let mut s = GameState::with_modules(&data, 7, modules).unwrap();
+            for p in [&tank, &other] {
+                let err = s.apply(&data, Side::Axis, place(p, "C4108")).unwrap_err();
+                assert_eq!(err.case, "62.41");
+            }
+            for p in [&trieste, &tank, &other] {
+                s.apply(&data, Side::Axis, place(p, "B4432")).unwrap();
+            }
+            let mut legacy = s.clone();
+            legacy.modules.dated_division_assignments = false;
+            legacy.apply(&data, Side::Axis, undo(&trieste)).unwrap();
+            assert!(legacy.pieces[&tank].attached_to.is_none());
+
+            // Controlled co-location checks the alternate-host branch.
+            let mut two = s.clone();
+            two.put(&pavia, Location::Hex(HexId::parse("B4432").unwrap()));
+            two.apply(&data, Side::Axis, undo(&trieste)).unwrap();
+            for p in [&tank, &other] {
+                assert_eq!(two.pieces[p].attached_to, pavia.unit());
+                assert_eq!(two.pieces[p].host, pavia.unit());
+                assert!(two.pieces[p].parent.is_none());
+                let before = s.to_json().unwrap();
+                let err = s.apply(&data, Side::Axis, undo(&trieste)).unwrap_err();
+                assert_eq!(err.case, "62.41");
+                assert_eq!(s.to_json().unwrap(), before);
+                s.apply(&data, Side::Axis, undo(p)).unwrap();
+            }
+            s.apply(&data, Side::Axis, undo(&trieste)).unwrap();
+            s.apply(&data, Side::Axis, place(&trieste, "C4303")).unwrap();
+            s.apply(&data, Side::Axis, place(&tank, "C4303")).unwrap();
+            assert_eq!(s.pieces[&tank].attached_to, trieste.unit());
+        }
     }
 
     /// 59.2: a side setting up may take back a piece it placed, which

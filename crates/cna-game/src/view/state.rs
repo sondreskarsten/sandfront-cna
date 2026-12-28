@@ -415,6 +415,18 @@ pub fn view_for(
         obj.insert("work_options".into(), o);
     }
     if let Some(side) = viewer {
+        // Recover the player's own deployments on reload, without exposing
+        // the order log or offering to take back fixed scenario counters.
+        if !state.works_reopened && state.pending == Some(Pending::SetUp { side }) {
+            let placed: BTreeSet<_> = state.log.iter().filter_map(|entry| {
+                let crate::order::Order::Place { piece, hex } = &entry.order else {
+                    return None;
+                };
+                let p = state.pieces.get(piece)?;
+                (entry.player == side && p.side == side && p.hex() == Some(hex)).then_some(piece)
+            }).collect();
+            obj.insert("setup_placed".into(), json!(placed));
+        }
         let loads = state.starting_options(side);
         if !loads.is_empty() {
             obj.insert("starting_options".into(), Value::Array(loads));
@@ -909,6 +921,29 @@ mod tests {
 
     fn a() -> Aliases {
         Aliases::new([9; 32])
+    }
+
+    #[test]
+    fn setup_placements_survive_reload_for_the_active_player_only() {
+        let data = data();
+        let mut s = GameState::from_json(&golden(&data, 1).to_json().unwrap(), &data).unwrap();
+        let crate::order::Order::Place { piece, .. } = s.log[0].order.clone() else {
+            panic!("expected a deployment");
+        };
+        for open in [false, true] {
+            let own = view_for(&s, &data, &a(), Some(Side::Axis), open).unwrap();
+            assert_eq!(own["setup_placed"], json!([piece]));
+            for viewer in [None, Some(Side::Cw)] {
+                let other = view_for(&s, &data, &a(), viewer, open).unwrap();
+                assert!(other.get("setup_placed").is_none());
+            }
+        }
+        s.apply(&data, Side::Axis, crate::order::Order::Unplace { piece }).unwrap();
+        let own = view_for(&s, &data, &a(), Some(Side::Axis), false).unwrap();
+        assert_eq!(own["setup_placed"], json!([]));
+        s.works_reopened = true;
+        let works = view_for(&s, &data, &a(), Some(Side::Axis), false).unwrap();
+        assert!(works.get("setup_placed").is_none());
     }
 
     #[test]
