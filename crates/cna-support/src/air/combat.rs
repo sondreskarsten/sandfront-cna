@@ -850,8 +850,15 @@ impl<'a> Run<'a> {
         let mut groups: Vec<(String, Vec<usize>)> = vec![];
         for &i in own.iter().filter(|&&i| flights[i].mission != "suppress") {
             let f = &flights[i];
+            // In a mission plan use the §46.25 grouping: diving on a
+            // bombing run is low flight, mining is not. Transfers are
+            // exempt. Keep old engagements unchanged without a plan.
+            if plan.is_some() && f.mission == "transfer" {
+                continue;
+            }
+            let diving = f.plane().dive && (plan.is_none() || FlakPlan::mission(&f.mission) == "bomb");
             let key = if f.patrol() { "fighter" }
-                else if f.strafe.is_some() || f.mission.starts_with("strafe") || f.plane().dive { "low" }
+                else if f.strafe.is_some() || f.mission.starts_with("strafe") || diving { "low" }
                 else if plan.is_some() { FlakPlan::mission(&f.mission) }
                 else if f.mission == "torpedo" { "fleet" } else { &f.mission };
             match groups.iter_mut().find(|g| g.0 == key) {
