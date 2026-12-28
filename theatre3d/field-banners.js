@@ -252,13 +252,17 @@ export function fieldBanners(c,units,project,{figures,perspective,width,height,l
   const occupied=[...serviceBounds],garrison=new Set(units.map(u=>u.hex))
   // Support marks sit on the interactive SVG above this canvas. Their
   // projected bounds include the current pitch and the symbol's CSS scale.
-  for(const el of board.querySelectorAll('.sf3-services,.sf3-pins button,.sf3-tools,.sf3-orders > *,.sf3-supply,.sf3-roster,[data-reopen],.sf3-focus,.inset,.locator,.sf3-facts,form.controls,.key,.overlays g[transform] > circle[r="5.1"]')){
+  const works=new Set()
+  for(const el of board.querySelectorAll('.sf3-services,.sf3-pins button,.sf3-tools,.sf3-orders > *,.sf3-supply,.sf3-roster,[data-reopen],.sf3-focus,.inset,.locator,.sf3-facts,form.controls,.key,.overlays g[transform] > circle[r="5.1"],.overlays [data-works-at] > circle')){
     const box=el.getBoundingClientRect()
     // A symbol behind the perspective camera can project across the
     // horizon. It cannot cover the board or suppress foreground labels.
     if(el.localName==='circle'&&(box.width>=width*.5||box.height>=height*.5))continue
     if(box.right<=left||box.bottom<=top||box.left>=left+width||box.top>=top+height)continue
-    if(box.width&&box.height)occupied.push({l:box.left-left,t:box.top-top,r:box.right-left,b:box.bottom-top})
+    if(!box.width||!box.height)continue
+    occupied.push({l:box.left-left,t:box.top-top,r:box.right-left,b:box.bottom-top})
+    const site=el.parentElement?.dataset.worksAt
+    if(site)works.add(site)
   }
   // The gold outline is SVG ink above us. Use its actual projected
   // extremities, allowing space for a badge inside the lower sloping edges.
@@ -306,6 +310,24 @@ export function fieldBanners(c,units,project,{figures,perspective,width,height,l
     const lift=Math.max(22,topRadius+15)
     if(!place(flag,x,y-lift))place(flag,x,y+lift)
   }
+  // A rail cut and supply mark can block both sides of a stack. Connect
+  // its whole report to the figure without displacing another unit's
+  // normal banner. Only an explicitly selected stack gets first refusal.
+  const deferred=[]
+  function diagonal({x,y,r},badge,reach,nudge){
+    const cy=y+r*.5
+    for(const sign of [-1,1]){
+      const cx=x+sign*(reach+nudge),end=cx-sign*badge.w/2
+      const l=Math.min(x,end),right=Math.max(x,end)
+      if(occupied.some(box=>right>box.l&&l<box.r&&cy>box.t&&y<box.b))continue
+      if(!place(badge,cx,cy))continue
+      occupied.push({l,t:y,r:right,b:cy})
+      c.save();c.beginPath();c.moveTo(end,cy);c.lineTo(x,y)
+      c.lineWidth=2.5;c.strokeStyle=edge;c.stroke()
+      c.lineWidth=1;c.strokeStyle=bright;c.stroke();c.restore()
+      return
+    }
+  }
   for(const u of [...units].sort((a,b)=>Number(b.selected)-Number(a.selected))){
     const p=project(u.hex)
     if(!p)continue
@@ -337,8 +359,14 @@ export function fieldBanners(c,units,project,{figures,perspective,width,height,l
       if(!u.outfitted&&[.32,.24,.18].some(offset=>place(badge,x,y+r*offset)))break
       if(place(badge,x,y-r*.77-badge.h/2))break
       if(place(badge,x-reach,y)||place(badge,x+reach,y))break
+      if(works.has(u.hex)&&u.count>1&&!panorama){
+        if(u.selected)diagonal(p,badge,reach,nudge)
+        else deferred.push(()=>diagonal(p,badge,reach,nudge))
+        break
+      }
     }
   }
+  for(const draw of deferred)draw()
   // Offset place names can otherwise land over the neighboring town
   // (Fort Capuzzo and Sollum) or inside a white destination outline.
   // Reserve only the visible town cores, after laying out unit badges.

@@ -6,6 +6,7 @@ const names=new Map(places.places.map(p=>[p.hex,p.name]))
 // Ask the game's own projected SVG for the hex. Pointer capture during a drag
 // can report the map itself, so refresh the hit after camera or pitch changes.
 export function boardFacts(board,svg){
+  const overlays=svg.querySelector('.overlays')
   const panel=document.createElement('div')
   panel.className='sf3-facts'
   panel.hidden=true
@@ -43,14 +44,15 @@ export function boardFacts(board,svg){
     frame=0
     const scale=Number(svg.dataset.scale)
     const tier=scale>=6.5?4:scale>=4.5?3:scale>=3.45?2:0
-    if(!tier||!board.classList.contains('sf3-active')){
+    if((!tier&&(!pointer||!overlays.querySelector('[data-works-at]')))||!board.classList.contains('sf3-active')){
       marks.style.display='none';panel.hidden=true;last='';return
     }
     const r=board.getBoundingClientRect()
     const [x,y]=pointer||[r.left+r.width/2,r.top+r.height/2]
     const hit=document.elementsFromPoint(x,y).find(el=>el.dataset.hex&&svg.contains(el))
     const id=hit?.dataset.hex
-    const key=id?String(tier)+id+!!pointer:''
+    const works=id&&overlays.querySelector(`[data-works-at="${id}"]`)?.getAttribute('aria-label')
+    const key=id?String(tier)+id+!!pointer+(works||''):''
     marks.style.display=id&&tier===4?'block':'none'
     if(tier===4){
       marks.setAttribute('viewBox',svg.getAttribute('viewBox'))
@@ -59,15 +61,15 @@ export function boardFacts(board,svg){
     if(last===key)return
     if(tier===4&&id)mark(id)
     last=key
-    panel.hidden=!id
-    if(!id)return
+    panel.hidden=!id||(!tier&&!works)
+    if(panel.hidden)return
     panel.dataset.hex=id
     panel.dataset.tier=tier
     panel.firstChild.textContent=(pointer?'':'Centre   ·   ')+id+(names.has(id)?'   /   '+names.get(id):'')
-    const text=describe(id,tier)
+    const text=tier?describe(id,tier):''
     const count=text.match(/(?:^| · )(\d+ marked sides?)$/)
     panel.children[1].textContent=count?.[1]||''
-    panel.lastChild.textContent=count?text.slice(0,count.index):text
+    panel.lastChild.textContent=[works,count?text.slice(0,count.index):text].filter(Boolean).join(' · ')
   }
   function schedule(){if(!frame)frame=requestAnimationFrame(show)}
   function move(e){
