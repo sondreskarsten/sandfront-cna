@@ -7,6 +7,7 @@ import {join} from 'node:path'
 import {Game,LandBatch,LandOrders} from '../land-runtime.mjs'
 import {localCommand,pendingPlacement,suggestedLosses,emptyFieldOrder} from '../land/src/local-command.ts'
 import {quietAssaultEnd} from '../land/src/completed-assault.ts'
+import {checkMovementExit,movementExit} from '../land/src/movement-exit.ts'
 import {emptyReaction} from '../land/src/empty-reaction.ts'
 import {view} from './video-tools.mjs'
 
@@ -113,7 +114,7 @@ function omitted(v){
 
 const bump=(counts,key)=>{counts[key]=(counts[key]??0)+1}
 
-test('Both Combined seats | movement has one legal exit but the field still offers real orders',t=>{
+test('Both Combined seats | movement has one legal exit but the field still offers real orders',async t=>{
   const start=launch()
   assert.equal(start.count,38)
   const g=Game.load(start.save)
@@ -150,6 +151,8 @@ test('Both Combined seats | movement has one legal exit but the field still offe
       }), 'No distinct field result at decision '+decisions)
       if(!v.pending&&v.clock.segment==='movement'){
         bump(movement,seat)
+        const preview=async(s,o)=>JSON.parse(g.preview(s,JSON.stringify(o)))
+        assert.equal(movementExit(await checkMovementExit(v,preview),v,preview),'combat')
         const refused=JSON.parse(g.preview(side,'"pass"'))
         const finish=JSON.parse(g.preview(side,'"end-segment"'))
         assert.equal(refused.illegal?.case,'11.0')
@@ -176,7 +179,7 @@ test('Both Combined seats | movement has one legal exit but the field still offe
   t.diagnostic(JSON.stringify({decisions,auto,manual,movement,onlyPass,dice,placements}))
 })
 
-test('Rommel’s Arrival | no contact leaves two different movement exits',t=>{
+test('Rommel’s Arrival | no contact leaves two different movement exits',async t=>{
   const g=Game.load(launch('rommels-arrival').save)
   t.after(()=>g.free())
   for(let i=0;i<70;i++){
@@ -184,6 +187,8 @@ test('Rommel’s Arrival | no contact leaves two different movement exits',t=>{
     if(!v.pending&&!v.support&&v.clock.segment==='movement'){
       assert.equal(side,'axis')
       assert.ok(JSON.parse(g.preview(side,'"pass"')).ok)
+      const preview=async(s,o)=>JSON.parse(g.preview(s,JSON.stringify(o)))
+      assert.equal(movementExit(await checkMovementExit(v,preview),v,preview),'open')
       capture(g,'clear')
       const pass=branch(g,v,'pass'),finish=branch(g,v,'end-segment')
       assert.equal(pass.clock.phase,'truck-convoy')
