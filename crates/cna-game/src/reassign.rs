@@ -391,6 +391,7 @@ impl GameState {
         let unit = piece.unit().expect("a combat unit or HQ has a sheet id");
         let sheet = data.oa.unit(&unit).expect("a piece's unit is on a sheet");
         let division = to.as_ref().is_some_and(|id| self.division_candidate(data, p, id));
+        let named = |t: &Option<UnitId>| t.as_ref().map_or("no parent".into(), |u| u.to_string());
         let month = if division {
             NOVEMBER_1941
         } else {
@@ -400,7 +401,6 @@ impl GameState {
                     format!("{piece} is independent: it is assigned by Reassign, in any month"),
                 ));
             };
-            let named = |t: &Option<UnitId>| t.as_ref().map_or("no parent".into(), |u| u.to_string());
             let Some(shift) = sheet
                 .shifts
                 .iter()
