@@ -1049,7 +1049,10 @@ impl<'a> Run<'a> {
                 continue;
             }
             if let Some(t) = s.carrier(&p.id) {
-                if p.cohesion.level > -5. && !s.did(&format!("mount-{}-{}", p.id, t.id)) {
+                // §§8.92, 8.97, 53.23. A rider may give up its lift in this
+                // window whether split() kept the original truck ID or not.
+                // The rider's dismount order below still prevents remount loops.
+                if p.cohesion.level > -5. {
                     let id = t.id.clone();
                     list.push(Offer::new(format!("dismount-{}", p.id), format!("{h} · dismount {}", p.name),
                         format!("{} {} trucks return to the first line", num(t.count), t.class), h, -2., "Motorisation",
