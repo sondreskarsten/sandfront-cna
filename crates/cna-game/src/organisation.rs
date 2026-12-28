@@ -387,13 +387,15 @@ impl GameState {
         }
         let hex = self.organisable(player, id, "32.31")?;
         let p = &self.pieces[id];
-        if p.motorised > 0 {
+        let required = p.supply_transport_needed();
+        if p.motorised >= required || (self.combined && p.motorised > 0) {
             return Err(Illegal::new(
                 "32.31",
                 format!("{id} already has its motorisation points"),
             ));
         }
-        let need = p.supply_transport_needed();
+        // A §32.32 convoy may have contributed part of the load.
+        let need = required - p.motorised;
         let have = self
             .motorisation
             .get(&player)
@@ -412,7 +414,7 @@ impl GameState {
         } else {
             pool.insert(hex, have - need);
         }
-        self.pieces.get_mut(id).expect("checked").motorised = need;
+        self.pieces.get_mut(id).expect("checked").motorised = required;
         Ok(vec![Event::MotorisationAttached {
             piece: id.clone(),
             points: need,
