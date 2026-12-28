@@ -8,26 +8,19 @@ impl<'a> Run<'a> {
     /// when the squadron has no planes or flew a strategic mission.
     /// Two types can share one counter. Check the whole cost before
     /// consuming anything, and keep failure local to this OpStage.
-    fn supply_ground_crews(&mut self, a: &mut Wing) -> Res<()> {
+    fn supply_ground_crews(&mut self, a: &mut Wing, side: Side) -> Res<()> {
         let (now, turn) = (self.clock(), self.w.turn);
         let stores = if self.w.stage == 1. { 1. } else { 0. };
         let cost = [(Kind::Fuel, 1.), (Kind::Water, 1.), (Kind::Stores, stores)];
         let mut paid = IndexMap::new();
-        for q in &mut a.squadrons {
-            let Some(p) = self.crew(q).filter(|p| p.side == self.side && p.kind == "ground-support") else { continue };
+        for q in a.squadrons.iter_mut().filter(|q| !q.captured()) {
+            let Some(p) = self.crew(q).filter(|p| p.side == side && p.kind == "ground-support") else { continue };
             let Some(h) = p.hex().filter(|h| battlefield(h)) else { continue };
             let id = &p.id;
             let supplied = if let Some(&ok) = paid.get(id) {
                 ok
             } else {
-                let ids = std::slice::from_ref(id);
-                let ok = q.service.get() == Some(&now) || self.has_logistics()
-                    && cost.iter().all(|&(kind, n)| self.available(h, kind, ids) >= n);
-                if ok && q.service.get() != Some(&now) {
-                    for (kind, n) in cost {
-                        self.consume(h, kind, n, ids)?;
-                    }
-                }
+                let ok = q.service.get() == Some(&now) || self.bill(side, h, &cost)?;
                 paid.insert(id.clone(), ok);
                 ok
             };
@@ -48,7 +41,7 @@ impl<'a> Run<'a> {
             return Ok(());
         }
         if air.counted() && !strategic {
-            self.on(side, |r| r.supply_ground_crews(air.wing_mut(side)))?;
+            self.supply_ground_crews(air.wing_mut(side), side)?;
         }
         let single = air.single.yes();
         let (mut restored, mut pending) = (0., 0.);
