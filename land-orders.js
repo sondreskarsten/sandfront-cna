@@ -302,10 +302,35 @@
       }
       if(!entries.some(e=>e.priority>=0)) check('pass','Complete setup','pass');
     }
+    // §50.15–17. Individual quotes can spend the same dump twice.
+    // Keep personal loads and independent origins, then favour the
+    // strongest shots drawing on each shared stock. Preserve row order.
+    function separate(rows,quotes){
+      const bills=new Map(quotes.map(q=>[q.piece,q.ammo]));
+      const pool=new Map((v.field.markers||[]).map(m=>[m.hex,m.ammo||0]));
+      const anti=globalThis.SimData?.tables_01?.tables?.find(t=>t.id==='50.2')?.logistics_played?.['anti-armor'];
+      const claims=[];
+      for(const row of rows){
+        const h=at(v.pieces[row.piece]);
+        const points=row.points??row.close_assault?.[0]?.points??row.anti_armour?.[0]?.points;
+        const bill=row.anti_armour ? points*anti : bills.get(row.piece);
+        const need=bill-(v.field.units[row.piece]?.ammo||0);
+        if(!h || !(need>0))continue;
+        claims.push({row,h,points,need});
+        // An individually offered order may also have a local truck.
+        pool.set(h,Math.max(pool.get(h)||0,need));
+      }
+      const skip=new Set();
+      for(const {row,h,need} of claims.sort((a,b)=>b.points-a.points||a.need-b.need)){
+        if(need>pool.get(h))skip.add(row);
+        else pool.set(h,pool.get(h)-need);
+      }
+      return rows.filter(r=>!skip.has(r));
+    }
     // Preview deliberately conceals even refusals while replies are sealed.
     // Multiple firers can draw on the same ammunition. Validate only that
     // joint payment using an opaque copy. Never expose its events or rolls.
-    function affordable(kind,key,rows,paid) {
+    function affordable(kind,key,rows,paid,quotes) {
       const make=xs=>({[kind]:{[key]:xs}});
       if(paid<2) return make(rows);
       if(!game.constructor.load || !game.save) return make(rows.slice(0,1));
@@ -316,6 +341,13 @@
         try {
           const {illegal}=parse(copy.apply(side,encode(make(trial))));
           if(!illegal) return make(trial);
+          if(i===0 && v.combined && v.field?.units){
+            const independent=separate(rows,quotes);
+            if(independent.length<rows.length){
+              trial=independent;
+              continue;
+            }
+          }
           trial=trial.slice(0,Math.ceil(trial.length/2));
         } finally { copy.free?.(); }
       }
@@ -347,7 +379,7 @@
           if(f.ammo) paid++;
         }
         if(fires.length){
-          const order=affordable(step,'fires',fires,paid);
+          const order=affordable(step,'fires',fires,paid,opt.firers);
           const used=order[step].fires;
           add('fire','Fire '+used.length+(used.length===1?' battery':' batteries')+' at '+list(used.map(f=>aim(f.target))),order,3);
           if(used.length>1) add('first','Fire only '+name(fires[0].piece)+' at '+aim(fires[0].target),{barrage:{fires:fires.slice(0,1)}},1);
@@ -406,12 +438,12 @@
           if(armour) anti.push(atGun);
         }
         if(assignments.length){
-          const order=affordable(step,'assignments',assignments,paid);
+          const order=affordable(step,'assignments',assignments,paid,opt.units);
           const a=order[step].assignments;
           const hexes=a.map(x=>x.close_assault?.[0]?.target||x.anti_armour?.[0]?.target).filter(Boolean);
           add('commit',(phasing?'Attack '+list(hexes):'Defend')+' with '+a.length+' units',order,3);
         }
-        if(anti.length) add('armour','Anti-armour fire only, '+anti.length+' units',affordable(step,'assignments',anti,v.combined?anti.length:0),1);
+        if(anti.length) add('armour','Anti-armour fire only, '+anti.length+' units',affordable(step,'assignments',anti,v.combined?anti.length:0,opt.units),1);
         add('withhold','Withhold forces, risking retreat',{[step]:{assignments:[]}});
       }
     }
