@@ -1,0 +1,341 @@
+{
+  "common": {
+    "node": "v24.22.3",
+    "test-computer-play.mjs": "7fa80ed1d577dcc1f11a40dcabc04f3a8c7c330267770e145a259c20c43227f8",
+    "campaign.js": "1b792efffe8b39cd0290e076117cb8b5afe6317391d3a486dfe57169c767dbc7",
+    "land/src/pkg/cna_web_bg.wasm": "40872deabe04d07e105155f165a20ecd3d8a431a17df465edb6f7f0418261ce6"
+  },
+  "builds": {
+    "policy": {
+      "commit": "65bc71356d6a25881d626982086533564364f31d",
+      "land-orders.js": "4311f532e9a7ddfa3db57172ed90521e93cba9a8f6aaec802ae22d6757ddc5bb"
+    },
+    "stall": {
+      "commit": "4cdf06fa6a6789e8e522f7e72962dfc613bd5368",
+      "land-orders.js": "684ba6ea426034cac920fecd24d36301d822351e204a4b8b3e495cd4c4efc10d"
+    }
+  },
+  "stagesPerRun": 333,
+  "samples": [
+    {
+      "seed": 7,
+      "firstDifferentReport": null,
+      "policy": {
+        "stageSha256": "e9a535733747cd6ee94290f5318a4c3166dd9afbb45505c09dacd19898e65593",
+        "decisions": 26355,
+        "axis": {
+          "orders": 26,
+          "withSurrender": 12,
+          "resolved": 15,
+          "stagesWithOrders": 21,
+          "stagesWithResults": 13,
+          "longestGap": 298,
+          "closingGap": 298,
+          "moves": 235,
+          "movementFuel": 3324,
+          "batteries": 45,
+          "score": 2322,
+          "objectives": 75,
+          "unused": 2247,
+          "unsupplied": 5,
+          "level": "strategic"
+        },
+        "cw": {
+          "orders": 18,
+          "withSurrender": 10,
+          "resolved": 9,
+          "stagesWithOrders": 16,
+          "stagesWithResults": 8,
+          "longestGap": 170,
+          "closingGap": 170,
+          "moves": 1256,
+          "movementFuel": 19808,
+          "batteries": 14,
+          "score": 783,
+          "objectives": 0,
+          "unused": 783,
+          "unsupplied": 2,
+          "level": null
+        }
+      },
+      "stall": {
+        "stageSha256": "e9a535733747cd6ee94290f5318a4c3166dd9afbb45505c09dacd19898e65593",
+        "decisions": 26355,
+        "axis": {
+          "orders": 26,
+          "withSurrender": 12,
+          "resolved": 15,
+          "stagesWithOrders": 21,
+          "stagesWithResults": 13,
+          "longestGap": 298,
+          "closingGap": 298,
+          "moves": 235,
+          "movementFuel": 3324,
+          "batteries": 45,
+          "score": 2322,
+          "objectives": 75,
+          "unused": 2247,
+          "unsupplied": 5,
+          "level": "strategic"
+        },
+        "cw": {
+          "orders": 18,
+          "withSurrender": 10,
+          "resolved": 9,
+          "stagesWithOrders": 16,
+          "stagesWithResults": 8,
+          "longestGap": 170,
+          "closingGap": 170,
+          "moves": 1256,
+          "movementFuel": 19808,
+          "batteries": 14,
+          "score": 783,
+          "objectives": 0,
+          "unused": 783,
+          "unsupplied": 2,
+          "level": null
+        }
+      }
+    },
+    {
+      "seed": 19,
+      "firstDifferentReport": 14,
+      "policy": {
+        "stageSha256": "6bfc284fbc18f23883429336f1f9187be6deb049e0118a48e5ec8e2e296a14a7",
+        "decisions": 25679,
+        "axis": {
+          "orders": 29,
+          "withSurrender": 13,
+          "resolved": 11,
+          "stagesWithOrders": 26,
+          "stagesWithResults": 10,
+          "longestGap": 197,
+          "closingGap": 197,
+          "moves": 237,
+          "movementFuel": 3259,
+          "batteries": 37,
+          "score": 2276,
+          "objectives": 75,
+          "unused": 2201,
+          "unsupplied": 5,
+          "level": "strategic"
+        },
+        "cw": {
+          "orders": 40,
+          "withSurrender": 12,
+          "resolved": 7,
+          "stagesWithOrders": 38,
+          "stagesWithResults": 6,
+          "longestGap": 302,
+          "closingGap": 302,
+          "moves": 918,
+          "movementFuel": 18358,
+          "batteries": 120,
+          "score": 798,
+          "objectives": 10,
+          "unused": 788,
+          "unsupplied": 1,
+          "level": null
+        }
+      },
+      "stall": {
+        "stageSha256": "b9aec01db49d6e86f39252abc20afd0094e7b33a9dc76c7a60eb2c79ff3a0ab3",
+        "decisions": 26018,
+        "axis": {
+          "orders": 32,
+          "withSurrender": 13,
+          "resolved": 13,
+          "stagesWithOrders": 28,
+          "stagesWithResults": 11,
+          "longestGap": 228,
+          "closingGap": 228,
+          "moves": 222,
+          "movementFuel": 3562,
+          "batteries": 32,
+          "score": 2282,
+          "objectives": 75,
+          "unused": 2207,
+          "unsupplied": 5,
+          "level": "strategic"
+        },
+        "cw": {
+          "orders": 31,
+          "withSurrender": 13,
+          "resolved": 9,
+          "stagesWithOrders": 28,
+          "stagesWithResults": 8,
+          "longestGap": 186,
+          "closingGap": 186,
+          "moves": 1309,
+          "movementFuel": 21120,
+          "batteries": 28,
+          "score": 760,
+          "objectives": 10,
+          "unused": 750,
+          "unsupplied": 1,
+          "level": null
+        }
+      }
+    },
+    {
+      "seed": 23,
+      "firstDifferentReport": 51,
+      "policy": {
+        "stageSha256": "a5810d41044d9fbdcb7a1e15a26f236b9b386be0c68de5d2b70f8f572a36343b",
+        "decisions": 22126,
+        "axis": {
+          "orders": 34,
+          "withSurrender": 10,
+          "resolved": 13,
+          "stagesWithOrders": 32,
+          "stagesWithResults": 12,
+          "longestGap": 183,
+          "closingGap": 183,
+          "moves": 300,
+          "movementFuel": 3652,
+          "batteries": 66,
+          "score": 2315,
+          "objectives": 75,
+          "unused": 2240,
+          "unsupplied": 6,
+          "level": "strategic"
+        },
+        "cw": {
+          "orders": 19,
+          "withSurrender": 8,
+          "resolved": 11,
+          "stagesWithOrders": 18,
+          "stagesWithResults": 10,
+          "longestGap": 191,
+          "closingGap": 191,
+          "moves": 747,
+          "movementFuel": 14599,
+          "batteries": 61,
+          "score": 826,
+          "objectives": 10,
+          "unused": 816,
+          "unsupplied": 1,
+          "level": null
+        }
+      },
+      "stall": {
+        "stageSha256": "8b099b6eed2fbeadc4ffe438aae7933cd9f09f0edf02a4fef45c2223f545299f",
+        "decisions": 24507,
+        "axis": {
+          "orders": 39,
+          "withSurrender": 11,
+          "resolved": 17,
+          "stagesWithOrders": 37,
+          "stagesWithResults": 16,
+          "longestGap": 149,
+          "closingGap": 81,
+          "moves": 317,
+          "movementFuel": 3691,
+          "batteries": 70,
+          "score": 2305,
+          "objectives": 75,
+          "unused": 2230,
+          "unsupplied": 6,
+          "level": "strategic"
+        },
+        "cw": {
+          "orders": 19,
+          "withSurrender": 3,
+          "resolved": 16,
+          "stagesWithOrders": 17,
+          "stagesWithResults": 15,
+          "longestGap": 183,
+          "closingGap": 183,
+          "moves": 775,
+          "movementFuel": 15610,
+          "batteries": 52,
+          "score": 825,
+          "objectives": 10,
+          "unused": 815,
+          "unsupplied": 1,
+          "level": null
+        }
+      }
+    },
+    {
+      "seed": 41,
+      "firstDifferentReport": null,
+      "policy": {
+        "stageSha256": "98bad9b7e973120edd4e57a0241f95f970a276b068a183c79703324756884a6f",
+        "decisions": 25747,
+        "axis": {
+          "orders": 20,
+          "withSurrender": 11,
+          "resolved": 13,
+          "stagesWithOrders": 14,
+          "stagesWithResults": 10,
+          "longestGap": 314,
+          "closingGap": 314,
+          "moves": 213,
+          "movementFuel": 3677,
+          "batteries": 42,
+          "score": 2303,
+          "objectives": 95,
+          "unused": 2208,
+          "unsupplied": 5,
+          "level": "strategic"
+        },
+        "cw": {
+          "orders": 10,
+          "withSurrender": 7,
+          "resolved": 3,
+          "stagesWithOrders": 8,
+          "stagesWithResults": 3,
+          "longestGap": 175,
+          "closingGap": 175,
+          "moves": 996,
+          "movementFuel": 19219,
+          "batteries": 16,
+          "score": 806,
+          "objectives": 10,
+          "unused": 796,
+          "unsupplied": 1,
+          "level": null
+        }
+      },
+      "stall": {
+        "stageSha256": "98bad9b7e973120edd4e57a0241f95f970a276b068a183c79703324756884a6f",
+        "decisions": 25747,
+        "axis": {
+          "orders": 20,
+          "withSurrender": 11,
+          "resolved": 13,
+          "stagesWithOrders": 14,
+          "stagesWithResults": 10,
+          "longestGap": 314,
+          "closingGap": 314,
+          "moves": 213,
+          "movementFuel": 3677,
+          "batteries": 42,
+          "score": 2303,
+          "objectives": 95,
+          "unused": 2208,
+          "unsupplied": 5,
+          "level": "strategic"
+        },
+        "cw": {
+          "orders": 10,
+          "withSurrender": 7,
+          "resolved": 3,
+          "stagesWithOrders": 8,
+          "stagesWithResults": 3,
+          "longestGap": 175,
+          "closingGap": 175,
+          "moves": 996,
+          "movementFuel": 19219,
+          "batteries": 16,
+          "score": 806,
+          "objectives": 10,
+          "unused": 796,
+          "unsupplied": 1,
+          "level": null
+        }
+      }
+    }
+  ]
+}
