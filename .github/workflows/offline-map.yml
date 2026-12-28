@@ -25,6 +25,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  command:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Exercise the checked-in offline desktop game
+        shell: bash
+        run: |
+          python -m pip install playwright==1.66.1
+          command -v google-chrome || python -m playwright install --with-deps chrome
+          node tests/video-tripoli-review.mjs --fixtures "$RUNNER_TEMP/maint"
+          node tests/video-flak-review.mjs --fixtures "$RUNNER_TEMP/fire"
+          failed=0
+          python -X utf8 -u theatre3d/test-field-command.py proof/field || failed=1
+          python -X utf8 -u theatre3d/test-tripoli.py "$RUNNER_TEMP/maint" proof/maint || failed=1
+          python -X utf8 -u theatre3d/test-flak-priority.py "$RUNNER_TEMP/fire" proof/fire || failed=1
+          exit "$failed"
+      - name: Save desktop evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: desktop-command
+          path: proof/**/*.png
+          if-no-files-found: warn
+          retention-days: 2
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 35

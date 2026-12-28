@@ -977,6 +977,11 @@
       }
       if(phase==='repair'){
         let i=0;
+        for(const {weapon,points} of v.tripoli_repairs||[])
+          check('tripoli-repair-'+i++,'Repair '+points+' '+weapon+' at Tripoli',{'repair-tripoli':{weapon}},3);
+        for(const {weapon,stage,points} of v.tripoli_tows||[])
+          check('tripoli-tow-'+i++,'Tow '+points+' '+weapon+' toward Tripoli · '+(stage+1)+'/6',
+            {'tow-tripoli':{weapon,stage,points}},stage>0?3:-1);
         for(const {hex,weapon} of (v.facility_repairs||[]).slice(0,2))
           check('facility-'+i++,'Repair '+weapon+' at '+hex,{'facility-repair':{hex,weapon}},2);
         for(const {hex,weapon,points} of (v.destroyed_tank_repairs||[]).slice(0,2))

@@ -238,6 +238,8 @@ export type Order =
   | { "air-lift": { piece: PieceId; to: Location; fuel_from?: PieceId } }
   | { "convoy-lanes": { lanes: number[] } }
   | { repair: { hex: HexId; weapon: string; fuel_from?: PieceId; unit?: PieceId } }
+  | { "tow-tripoli": { weapon: string; stage: number; points: number } }
+  | { "repair-tripoli": { weapon: string } }
   | { "facility-repair": { hex: HexId; weapon: string; fuel_from?: PieceId; unit?: PieceId } }
   | { tow: { hex: HexId; weapon: string; points: number; path: HexId[]; destroyed?: boolean } }
   /** Phase K: a tank delivery or recovery squadron moves, with what it tows and holds in reserve (22.6, 22.7). */
@@ -501,6 +503,8 @@ export type Event =
   | { railed: { pieces: PieceId[]; from: HexId; to: HexId } }
   | { "air-lifted": { piece: PieceId; from: Location; to: Location; fuel_from?: PieceId } }
   | { "field-repaired": { hex: HexId; weapon: string; attempted: number; die: number; repaired: number; fuel_from?: PieceId } }
+  | { "towed-tripoli": { weapon: string; stage: number; points: number } }
+  | { "repaired-tripoli": { weapon: string; attempted: number; die: number; repaired: number } }
   | { "facility-repaired": { hex: HexId; weapon: string; kind: FacilityKind; attempted: number; die: number; repaired: number; fuel_from?: PieceId } }
   | { towed: { side: Side; from: HexId; to: HexId; weapon: string; points: number; destroyed?: boolean } }
   | { "reserve-moved": { piece: PieceId; from: HexId; to: HexId; weapon: string; points: number } }
@@ -798,6 +802,13 @@ export interface View {
   /** The scenario's roads and railroads finished at set-up, which the base map draws unfinished (`roads_built`). */
   built_hexsides?: { roads: [HexId, HexId][]; railroads: [HexId, HexId][] };
   /** Phase K: the facility rolls the phasing viewer may make (22.3x). */
+  tripoli?: {
+    lots: { weapon: string; stage: number; points: number; towed: number }[];
+    repaired: Record<string,number>;
+    rolled: string[];
+  };
+  tripoli_tows?: { weapon: string; stage: number; points: number }[];
+  tripoli_repairs?: { weapon: string; points: number }[];
   facility_repairs?: FacilityOffer[];
   /** Phase K: the destroyed tanks the phasing viewer may attempt (22.4x). */
   destroyed_tank_repairs?: DestroyedTankOffer[];
