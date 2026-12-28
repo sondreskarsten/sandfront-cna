@@ -151,7 +151,7 @@ impl GameState {
                 load.ammo -= pay.ammo;
             }
             events.push(Event::AmmunitionSpent {
-                piece: pay.piece,
+                piece: pay.piece.clone(),
                 from: pay.from.clone(),
                 ammo: pay.ammo,
             });

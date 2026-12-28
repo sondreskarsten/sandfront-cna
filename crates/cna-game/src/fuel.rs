@@ -218,7 +218,7 @@ impl GameState {
                 load.fuel -= pay.fuel;
             }
             events.push(Event::FuelSpent {
-                piece: pay.piece,
+                piece: pay.piece.clone(),
                 from: pay.from.clone(),
                 fuel: pay.fuel,
             });
