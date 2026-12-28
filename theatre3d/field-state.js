@@ -1,3 +1,5 @@
+import {landTransport} from './transport.js'
+
 // What the acting commander's own view says about each hex, by piece.
 // Only the fields named here leave the view. A value the view withholds
 // stays withheld: an absent strength is never estimated, and nothing
@@ -7,6 +9,7 @@ const arms=[
   [/artillery/i,'guns'],[/tank|armou?r/i,'armor'],[/recce|reconnaissance/i,'scout'],[/engineer/i,'engineer']
 ]
 export function armOf(p,viewer){
+  if(p.kind==='supply-unit'||p.kind==='dummy-supply-unit')return 'supply'
   if(p.kind==='hq')return 'hq'
   if(p.kind==='commander')return 'commander'
   if(p.kind==='raider')return 'raider'
@@ -27,7 +30,7 @@ export function strengthBand(toe,max){
   const share=toe/max
   return share>=.999?3:share>=.6?2:share>=.3?1:0
 }
-const order=['scorpion','armor','infantry','motorcycle-infantry','guns','antitank','flak-heavy','flak-light','scout','motorcycle-recce','camel','engineer','raider','hq','commander']
+const order=['scorpion','armor','infantry','motorcycle-infantry','guns','antitank','flak-heavy','flak-light','scout','motorcycle-recce','camel','engineer','raider','hq','commander','supply']
 const empty=()=>({pieces:[],fort:0,mine:null,wrecks:0,broken:0,repair:null,project:false,dump:null,trucks:0,air:0,cut:null,prisoners:0,harbour:null})
 const other=side=>side==='axis'?'cw':'axis'
 // Aircraft on a field in three sizes, never a count.
@@ -40,6 +43,7 @@ export function readField(view){
   }
   const next={rev:field.rev+1,hexes,zoc:new Map(),weather:view?.weather??null,side:view?.to_act??null,stage:view?.clock?view.clock.game_turn+':'+view.clock.stage:null,pending:[],ids:new Set(Object.keys(view?.pieces||{}))}
   next.decision=null
+  next.transport=landTransport(view)
   if(!view?.pieces){field=next;return field}
   const pinned=new Set(view.combat?.pinned||[])
   for(const p of Object.values(view.pieces)){
@@ -136,10 +140,10 @@ function summarise(cell){
   const tally=new Map()
   for(const p of list)tally.set(p.arm,(tally.get(p.arm)||0)+1)
   // The predominant fighting arm leads. A lone HQ or commander still shows.
-  const fighting=[...tally].filter(([arm])=>arm!=='hq'&&arm!=='commander')
+  const fighting=[...tally].filter(([arm])=>arm!=='hq'&&arm!=='commander'&&arm!=='supply')
   const pick=(fighting.length?fighting:[...tally]).sort((a,b)=>b[1]-a[1]||order.indexOf(a[0])-order.indexOf(b[0]))[0][0]
   // A headquarters has no strength of its own and does not void its stack.
-  const rated=list.filter(p=>p.toeMax!==0)
+  const rated=list.filter(p=>p.arm!=='supply'&&p.toeMax!==0)
   const known=rated.filter(p=>p.toe!==null&&p.toeMax)
   const nations=new Map()
   for(const p of list)if(p.nation)nations.set(p.nation,(nations.get(p.nation)||0)+1)

@@ -17,6 +17,9 @@ const emblems={
   scorpion:'M-6 0H2L1 4H-4ZM-4 -1V-4H0V-1M0 -3H6V4M4 0V4',
   guns:'M-6 4L5 -4M-3 2a3 3 0 1 1 6 0a3 3 0 1 1 -6 0M3 -4L5 -2',
   engineer:'M-6 4V-3H6V4M-6 3Q0 -5 6 3M-3 -3V-5M3 -3V-5',
+  supply:'M-5 -4H5V5H-5ZM-5 -4L5 5M5 -4L-5 5',
+  lorry:'M-6 2V-4H1V2ZM1 -2H4L6 0V2H1M-3 2a1.5 1.5 0 1 0 .1 0M4 2a1.5 1.5 0 1 0 .1 0',
+  returns:'M-2 -5L-6 -1L-2 3M-6 -1H2Q5 -1 5 2T2 5H0',
   scout:'M-5 4L0 0L5 4M-5 -1L0 -5L5 -1',
   camel:'M-5 5V0Q-3 -6 0 -2L2 -1L4 -5H6M-5 1H2V5',
   'motorcycle-infantry':'M-4 -5L4 1M-4 1L4 -5M-6 4H6M-4 3V5M4 3V5',
@@ -246,7 +249,30 @@ function title(c,t,p,plaque){
   }}
 }
 
-export function fieldBanners(c,units,project,{figures,perspective,width,height,left,top,board,far,serviceBounds=[],selectedPort}){
+// Private Land details come after ordinary banners and place names. An
+// empty row is a return location, not a parked truck or a zero-strength unit.
+function transportTag(c,site){
+  const parked=site.parked.length>0,free=site.medium+site.heavy
+  const ready=site.loads.filter(p=>p.held>=p.need).length
+  const single=site.loads[0]
+  const text=parked?(free?free+' free':site.light?'Light':'Empty')
+    :site.loads.length===1?single.held+'/'+single.need:ready+'/'+site.loads.length+' full'
+  const icon=parked?free||site.light?'lorry':'returns':'supply'
+  const font='600 11px Plex'
+  c.font=font
+  const w=Math.ceil(c.measureText(text).width)+26
+  return {w,h:18,paint(x,y){
+    c.save();c.translate(x,y)
+    c.fillStyle=parked?'#172c39':ready===site.loads.length?'#174841':'#5d411d'
+    c.strokeStyle=brass;c.lineWidth=1.2
+    c.beginPath();c.roundRect(-w/2,-9,w,18,4);c.fill();c.stroke()
+    emblem(c,icon,10-w/2,0,15)
+    c.font=font;c.fillStyle=ivory;c.fillText(text,8,.3)
+    c.restore()
+  }}
+}
+
+export function fieldBanners(c,units,project,{figures,perspective,width,height,left,top,board,far,serviceBounds=[],selectedPort,transport}){
   c.save();c.textAlign='center';c.textBaseline='middle';c.lineJoin=c.lineCap='round'
   const panorama=!!board.closest('.sf3-expanded')
   const occupied=[...serviceBounds],garrison=new Set(units.map(u=>u.hex))
@@ -407,6 +433,13 @@ export function fieldBanners(c,units,project,{figures,perspective,width,height,l
     // side. Try the upper corners beyond that town's reserved half-radius,
     // retaining the full plaque, its leader and all placement checks.
     if(town.hex===endpoint)sides.some(dir=>beside(dir,above,reach+r*.5))
+  }
+  if(transport&&!panorama&&!far)for(const [hex,site] of transport){
+    const p=project(hex)
+    if(!p||p.r<34)continue
+    const tag=transportTag(c,site),cy=p.y-p.topRadius*.58
+    if(place(tag,p.x,cy))continue
+    for(const dir of [1,-1])if(place(tag,p.x+dir*p.r*.44,cy))break
   }
   c.restore()
 }

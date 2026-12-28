@@ -277,6 +277,8 @@ function attach(svg){
     else orders.quote()
   })
   ob.observe(board.closest('main.board'),{attributes:true,attributeFilter:['data-watching','data-field-order']})
+  const app=board.closest('.app')
+  if(app)ob.observe(app,{attributes:true,attributeFilter:['inert']})
   ob.observe(svg,{attributes:true,attributeFilter:['viewBox','data-scale','class']})
   ob.observe(svg.querySelector('.overlays'),{childList:true,subtree:true,characterData:true,attributes:true})
   const size=new ResizeObserver(schedule);size.observe(svg)

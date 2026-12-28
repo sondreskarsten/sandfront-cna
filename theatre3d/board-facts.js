@@ -1,5 +1,7 @@
 import {centre} from '../land/src/geom.ts'
 import {describe,directions} from './hex-facts.js'
+import {field} from './field-state.js'
+import {visibleTransport,transportText} from './transport.js'
 import places from '../vendor/cna/data/map/places.json'
 const names=new Map(places.places.map(p=>[p.hex,p.name]))
 
@@ -44,15 +46,19 @@ export function boardFacts(board,svg){
     frame=0
     const scale=Number(svg.dataset.scale)
     const tier=scale>=6.5?4:scale>=4.5?3:scale>=3.45?2:0
-    if((!tier&&(!pointer||!overlays.querySelector('[data-works-at]')))||!board.classList.contains('sf3-active')){
+    const transport=visibleTransport(board,field.transport)
+    const selected=!pointer&&transport?board.parentElement.querySelector('aside [data-testid=stack-panel] .hex')?.textContent?.trim():null
+    const pinned=selected&&transport.has(selected)
+    if((!tier&&!pinned&&(!pointer||(!transport&&!overlays.querySelector('[data-works-at]'))))||!board.classList.contains('sf3-active')){
       marks.style.display='none';panel.hidden=true;last='';return
     }
     const r=board.getBoundingClientRect()
     const [x,y]=pointer||[r.left+r.width/2,r.top+r.height/2]
     const hit=document.elementsFromPoint(x,y).find(el=>el.dataset.hex&&svg.contains(el))
-    const id=hit?.dataset.hex
+    const id=pinned?selected:hit?.dataset.hex
     const works=id&&overlays.querySelector(`[data-works-at="${id}"]`)?.getAttribute('aria-label')
-    const key=id?String(tier)+id+!!pointer+(works||''):''
+    const logistics=transportText(transport?.get(id))
+    const key=id?String(tier)+id+!!pointer+!!pinned+(works||'')+logistics:''
     marks.style.display=id&&tier===4?'block':'none'
     if(tier===4){
       marks.setAttribute('viewBox',svg.getAttribute('viewBox'))
@@ -61,15 +67,15 @@ export function boardFacts(board,svg){
     if(last===key)return
     if(tier===4&&id)mark(id)
     last=key
-    panel.hidden=!id||(!tier&&!works)
+    panel.hidden=!id||(!tier&&!works&&!logistics)
     if(panel.hidden)return
     panel.dataset.hex=id
     panel.dataset.tier=tier
-    panel.firstChild.textContent=(pointer?'':'Centre   ·   ')+id+(names.has(id)?'   /   '+names.get(id):'')
+    panel.firstChild.textContent=(pointer||pinned?'':'Centre   ·   ')+id+(names.has(id)?'   /   '+names.get(id):'')
     const text=tier?describe(id,tier):''
     const count=text.match(/(?:^| · )(\d+ marked sides?)$/)
     panel.children[1].textContent=count?.[1]||''
-    panel.lastChild.textContent=[works,count?text.slice(0,count.index):text].filter(Boolean).join(' · ')
+    panel.lastChild.textContent=[logistics,works,count?text.slice(0,count.index):text].filter(Boolean).join(' · ')
   }
   function schedule(){if(!frame)frame=requestAnimationFrame(show)}
   function move(e){
@@ -78,6 +84,7 @@ export function boardFacts(board,svg){
   }
   function leave(){pointer=null;schedule()}
   svg.addEventListener('pointermove',move)
+  svg.addEventListener('click',schedule)
   svg.addEventListener('pointerleave',leave)
-  return {center,schedule,dispose(){marks.remove();cancelAnimationFrame(frame);svg.removeEventListener('pointermove',move);svg.removeEventListener('pointerleave',leave);panel.remove()}}
+  return {center,schedule,dispose(){marks.remove();cancelAnimationFrame(frame);svg.removeEventListener('click',schedule);svg.removeEventListener('pointermove',move);svg.removeEventListener('pointerleave',leave);panel.remove()}}
 }
