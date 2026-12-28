@@ -59,6 +59,7 @@ try{
   production[side].stocks.push({uid:9001,id:'infantry',n:3,hex:'A2703',ready,recipient:null,transit:true,fed:0,drills:0})
   production[side].stocks.push({uid:9002,id:'infantry',n:2,hex:'A2703',ready:ready-2,recipient:null,transit:true,fed:0,drills:0})
   production[side].returning=[{id:'escapees',n:4,due:clock.game_turn+4,stage:clock.stage}]
+  production[side].stocks.push({uid:9003,id:'it16',n:5,hex:'A2703',ready,recipient:null,transit:true,fed:0,drills:0})
   made.state.production=production
   const ledger=structuredClone(made.state.logistics)
   ledger[side].wrecks.push({...structuredClone(ledger[side].wrecks[0]||{}),hex:'A2703',type:'medium',count:2,towRoad:{left:5}})
@@ -66,6 +67,10 @@ try{
   const sent=made.journeys().list.filter(j=>j.kind==='arrival'&&j.to==='A2703'&&j.id==='infantry')
   assert.equal(sent.length,1)
   assert.deepEqual([sent[0].count,(sent[0].turn-1)*3+sent[0].stage],[3,ready])
+  const named=readJourneys(made.journeys()).list.find(j=>j.id==='it16')
+  assert.equal(named.product,'Italian CV L.3 or CV 33/35')
+  assert.match(describe(named),/^5 × Italian CV L\.3 or CV 33\/35 arriving at A2703/)
+  assert.match(plate(named),/^5 × Italian CV L\.3 or CV 33\/35 GT /)
   const all=made.journeys().list
   assert.ok(all.some(j=>j.kind==='arrival'&&j.to===null&&j.count===4&&j.turn===clock.game_turn+4))
   assert.ok(all.some(j=>j.kind==='tow'&&j.count===2&&j.left===6&&j.port==='Tripoli'))

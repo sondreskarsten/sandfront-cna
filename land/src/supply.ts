@@ -1,7 +1,20 @@
 // Abstract supply's facts for the panels (§32): a supply unit's load and
 // a hex's motorisation points. The view already hides both from the side
 // not to act (3.61), so these only read what is there.
-import type { Piece, PieceId, Reach, View } from "./types";
+import type { Piece, PieceId, Reach, View, RouteFuel, FuelShortfall } from "./types";
+
+export function routeFuelText(source: RouteFuel, name: (id: PieceId) => string): string {
+  const parts = [];
+  if (source.tank) parts.push(source.tank + " on board");
+  if (source.dump) parts.push(source.dump + " from the depot");
+  for (const t of source.trucks) parts.push(t.fuel + " from " + name(t.owner) + " · " + t.id);
+  return parts.join(" + ");
+}
+
+export function missingFuelText(cost: FuelShortfall): string {
+  return "Short by " + cost.short + " fuel. The cheapest route needs " + cost.need +
+    " and the stack can draw " + cost.available + ". Unload convoy fuel here or bring up first-line trucks.";
+}
 
 /** "ammo n · fuel n", or null when the view carries no load. */
 export function loadLabel(p: Pick<Piece, "load">): string | null {

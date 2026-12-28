@@ -559,12 +559,21 @@ export type PreviewResult = ApplyResult | { hidden: "dice" | "sealed" };
 /** What a legal-move query is for: the order the path will be sent as (`cna_game::reach::Purpose`). */
 export type Purpose = "move" | "react" | "retreat-before-assault" | "forced-retreat" | "rail";
 
+/** Friendly supplies charged for one full movement route. Carriers are separate. */
+export type RouteFuel = {
+  tank: number;
+  dump: number;
+  trucks: {id: string; owner: PieceId; fuel: number}[];
+};
+export type FuelShortfall = {need: number; available: number; short: number};
+
 /** A hex a stack can end in (`cna_game::reach::Reach`). */
 export interface Reach {
   /** Included in CP, excluded from the driven distance. */
   break_off_cp?: number;
   /** Additional fuel for the trucks carrying these units. */
   carrier_fuel?: number;
+  fuel_source?: RouteFuel;
   /** The fuel the move owes under abstract supply, the whole stack's (32.22); 0 with the module off. */
   fuel: number;
   hex: HexId;
@@ -582,7 +591,7 @@ export interface Reach {
   short: number;
 }
 
-export type ReachResult = { ok: Reach[] } | { illegal: Illegal };
+export type ReachResult = { ok: Reach[]; fuel_shortfall?: FuelShortfall } | { illegal: Illegal };
 
 /** A gun-class unit that may take a position (`cna_game::combat::options::Gun`). */
 export interface Gun {

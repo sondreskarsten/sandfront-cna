@@ -434,6 +434,16 @@ function bind(Native,map){
     }
     for(const [points,left] of v.prisoners_off_map?.[side]||[])
       list.push({kind:'prisoners',id:'prisoners',from:null,to:null,origin:null,port:null,left,count:points})
+    // Keep the replacement ID for grouping. Only send its public catalogue name.
+    const products=new Map()
+    for(const j of list)if(j.kind==='arrival'){
+      if(!products.has(j.id)){
+        const row=mod('production').product(j.id)
+        const nation=row?.nation==='it'?'Italian ':row?.nation==='de'?'German ':''
+        products.set(j.id,row?.name?nation+row.name:null)
+      }
+      if(products.get(j.id))j.product=products.get(j.id)
+    }
     return structuredClone({side,list,pipe:Object.keys(s.logistics[side].pipe||{}).filter(h=>s.logistics[side].pipe[h])})
   }
   // The convoy lanes as the acting side may know them (56.1, 41.6, 42.5).
@@ -532,6 +542,11 @@ function bind(Native,map){
   view(){return json(this.presentation())}
   placements(piece){return this.raw.placements(piece)}
   fuelSources(){return '[]'}
+  routeQuotes(side,pieces,moves,forced){
+    const details=this.state.ready&&!forced&&side===this.board.to_act
+    const data=mod('logistics').call(this.ctx({side}),'land.affordable',[pieces,moves,forced,details])
+    return Array.isArray(data)?{routes:data}:data
+  }
   reachable(side,ids,purpose){
     if(this.current)return json({ok:[]})
     const options=parse(this.raw.reachable(side,ids,purpose))
@@ -545,8 +560,13 @@ function bind(Native,map){
     if(!options.ok?.length||!forced&&!['move','react','retreat-before-assault'].includes(purpose))return json(options)
     // The retreat already specifies the entire ordered stack, in debit order.
     const pieces=forced?this.board.pending['forced-retreat'].pieces.filter(id=>at(this.board.pieces[id])):units(this.board,parse(ids))
-    options.ok=mod('logistics').call(this.ctx({side}),'land.affordable',[pieces,options.ok,forced])
-      .map(([i,fuel,carrier_fuel])=>({...options.ok[i],fuel,...(carrier_fuel?{carrier_fuel}:{})}))
+    const quote=this.routeQuotes(side,pieces,options.ok,forced)
+    const sources=new Map(quote.sources)
+    options.ok=quote.routes.map(([i,fuel,carrier_fuel])=>({
+      ...options.ok[i],fuel,...(carrier_fuel?{carrier_fuel}:{}),
+      ...(sources.has(fuel)?{fuel_source:sources.get(fuel)}:{})
+    }))
+    if(quote.fuel_shortfall)options.fuel_shortfall=quote.fuel_shortfall
     return json(options)
   }
   sealedOptions(side){
@@ -587,8 +607,9 @@ function bind(Native,map){
       if(steps?.length){
         const {pieces,from}=steps[0]
         const route={path:steps.map(m=>m.to),cp:steps.reduce((sum,m)=>sum+m.cost,0)}
-        const quote=mod('logistics').call(this.ctx({side}),'land.affordable',[pieces,[route],false])
-        if(!quote.length){
+        const quote=this.routeQuotes(side,pieces,[route],false)
+        if(quote.sources?.length)return json({...parse(forecast),fuel_source:quote.sources[0][1]})
+        if(!quote.routes.length){
           if(!pieces.some(id=>this.state.logistics[side].units[id]?.carrier))
             return bad('§49.16 '+from+' has too little fuel for every unit of the stack.','49.16')
           // A carrier can also be blocked by its route or water supply.

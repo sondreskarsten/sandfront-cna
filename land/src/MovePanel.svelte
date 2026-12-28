@@ -7,7 +7,7 @@
   import { phaseReason } from "./clock";
   import MountedMoves from "./MountedMoves.svelte";
   import { attachmentOrder, cpLabel, OFF_MAP_PLACES } from "./moves";
-  import { fuelSummary, sourceLabel } from "./supply";
+  import { fuelSummary, sourceLabel, routeFuelText } from "./supply";
   import { aboardAt, toggleAtStop, waitingAt, type RailStop } from "./rail";
   import type { HexId, Illegal, OffMapPlace, Order, PieceId, Purpose, Reach, View } from "./types";
 
@@ -16,6 +16,7 @@
     purpose,
     ticked,
     reaches,
+    fuelGap,
     fuelSources = [],
     fuelPick = $bindable(null),
     hovered = null,
@@ -37,6 +38,7 @@
     purpose: Purpose;
     ticked: PieceId[];
     reaches: Reach[];
+    fuelGap?: string;
     /** Abstract supply: the supply units that could pay the stack's fuel (32.17). */
     fuelSources?: PieceId[];
     /** The one the player picked to pay; null lets the engine take the nearest. */
@@ -105,6 +107,8 @@
     <p class="hint">{purpose === "react" ? "Tick the pieces to react with." : purpose === "retreat-before-assault" ? "Click one of your stacks and tick the pieces to pull back." : "Click one of your stacks and tick the pieces to move."}</p>
   {:else if refusal}
     <p class="refusal" data-testid="move-refusal">Cannot move ({refusal.case}): {phaseReason(refusal.reason, view.combined)}</p>
+  {:else if view.combined && fuelGap && !reaches.length}
+    <p class="refusal" data-testid="fuel-gap">{fuelGap}</p>
   {:else if !onMap && !offMap}
     <p class="refusal" data-testid="move-refusal">The ticked pieces are not all in one place.</p>
   {:else if onMap}
@@ -140,7 +144,19 @@
       <p class="count" data-testid="reach-count">{reaches.length} hex{reaches.length === 1 ? "" : "es"} reachable, up to {cpLabel(dearest)} CP. Click one to go there by the cheapest path.</p>
     {/if}
     {#if view.combined && fuel}
-      <p class="fuel">Fuel needed (§49.13) · {fuel}{#if under} · {under.fuel}{#if under.carrier_fuel} + {under.carrier_fuel} for carriers{/if} to {under.hex}{/if}. Drawn from the stack and local stocks.</p>
+      {#if under?.fuel_source}
+        {@const source = under.fuel_source}
+        <div class="fuel quote" data-testid="move-fuel-source">
+          <strong>{under.hex} · {under.fuel} fuel</strong>
+          <div class="sources" aria-hidden="true">
+            <i style:flex-grow={source.tank}></i><i style:flex-grow={source.dump}></i>
+            {#each source.trucks as truck}<i style:flex-grow={truck.fuel}></i>{/each}
+          </div>
+          {routeFuelText(source, id => view.pieces[id]?.side === view.to_act ? label(view.pieces[id]).long : "first-line trucks")}
+        </div>
+      {:else}
+        <p class="fuel">Fuel needed (§49.13) · {fuel}{#if under} · {under.fuel}{#if under.carrier_fuel} + {under.carrier_fuel} for carriers{/if} to {under.hex}{/if}. Drawn from the stack and local stocks.</p>
+      {/if}
     {:else if dry && !view.combined}
       <p class="refusal" data-testid="fuel-none">No supply unit in range has fuel: a move that owes some is refused.</p>
     {:else if fuel}
@@ -266,6 +282,11 @@
   .refusal {
     color: #a4161a;
   }
+  .quote {line-height:1.4}
+  .sources {display:flex;height:6px;border-radius:3px;overflow:hidden;margin:5px 0}
+  .sources i {background:#b46323}
+  .sources i:first-child {background:#136969}
+  .sources i:nth-child(2) {background:#3b6183}
   .fuel {
     margin: 0.2rem 0 0.3rem;
   }

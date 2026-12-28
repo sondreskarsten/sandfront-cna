@@ -91,6 +91,9 @@
   border-color:#d9b365;box-shadow:inset 3px 0 #101c26,inset 4px 0 #816943,-3px 0 15px #0b161d52;color:#f2e5c6
 }
 #app .side:has(.sf-dispatch) .panels{scrollbar-color:#a2895a #081720}
+#app .side:has(.sf-dispatch) .offmap,#app .side:has(.sf-dispatch) .offmap h4{color:#f8f1d9}
+#app .side:has(.sf-dispatch) .offmap h3{color:#ebcc8c}
+#app .side:has(.sf-dispatch) .offmap .n{color:#c4d0d4}
 #app .side:has(.sf-dispatch) .game .buttons :is(button,.file){background:var(--sf-enamel);color:#fbe3ac;border-color:#90815f}
 #app .side:has(.sf-dispatch) .game .hint{color:#c4d0d4}
 #app .side:has(.sf-dispatch) .sf-guide{

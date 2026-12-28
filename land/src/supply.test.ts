@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { ammoNote, fuelSummary, laneName, loadLabel, motorisationAt, sourceLabel, toggleLane } from "./supply";
+import { ammoNote, fuelSummary, routeFuelText, missingFuelText, laneName, loadLabel, motorisationAt, sourceLabel, toggleLane } from "./supply";
 import type { Reach, View } from "./types";
+
+describe("the engine's movement quote", () => {
+  it("shows the friendly trucks alongside personal and local fuel", () => {
+    const text = routeFuelText({tank: 2, dump: 3, trucks: [
+      {id: "T15", owner: "hq", fuel: 4}, {id: "T17", owner: "gun", fuel: 1}
+    ]}, (id) => id === "hq" ? "4th HQ" : "3 RHA");
+    expect(text).toBe("2 on board + 3 from the depot + 4 from 4th HQ · T15 + 1 from 3 RHA · T17");
+  });
+
+  it("quotes the actual shortage for the cheapest legal path", () => {
+    const note = missingFuelText({need: 10, available: 6, short: 4});
+    expect(note).toContain("Short by 4 fuel.");
+    expect(note).toContain("needs 10 and the stack can draw 6");
+  });
+});
 
 describe("a supply unit's load", () => {
   it("reads ammunition then fuel", () => {

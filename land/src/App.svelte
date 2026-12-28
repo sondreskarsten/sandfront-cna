@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { sourceLabel } from "./supply";
+  import { sourceLabel, routeFuelText, missingFuelText } from "./supply";
   import { clockLine, phaseReason, sideName } from "./clock";
   import Counters from "./Counters.svelte";
   import Camps from "./Camps.svelte";
@@ -54,7 +54,7 @@
   import FieldBook from "./FieldBook.svelte"
   import TopBar from "./TopBar.svelte";
   import { SIZE, centre } from "./geom";
-  import type { WorkItem, PreviewResult, HexId, Illegal, OffMapPlace, Order, Piece, PieceId, Purpose, Reach, SealedOptions, Side, View } from "./types";
+  import type { WorkItem, PreviewResult, HexId, Illegal, OffMapPlace, Order, Piece, PieceId, Purpose, Reach, FuelShortfall, RouteFuel, SealedOptions, Side, View } from "./types";
 
   import { manual,guide,plate,plans,type Seats,type Candidate } from "./sandfront";
   import { tick } from 'svelte'
@@ -462,14 +462,15 @@
   const onMap = $derived(view ? allOnMap(view, ticked) : false);
   const offMap = $derived(view ? allOffMapCapable(view, ticked) : false);
   /** The engine's answer for the ticked stack: the hexes, or why it cannot move. */
-  let reach: { ok: Reach[]; illegal: null } | { ok: []; illegal: Illegal } = $state({ ok: [], illegal: null });
+  let reach: { ok: Reach[]; illegal: null; fuel_shortfall?: FuelShortfall } | { ok: []; illegal: Illegal } = $state({ ok: [], illegal: null });
   $effect(() => {
     const e = engine, p = purpose, t = ticked;
     reach = { ok: [], illegal: null };
     if (!e || !view || !view.to_act || !p || !onMap) return;
-    return answer(e.reachable(view.to_act, t, p), (r) => (reach = "ok" in r ? { ok: r.ok, illegal: null } : { ok: [], illegal: r.illegal }));
+    return answer(e.reachable(view.to_act, t, p), (r) => (reach = "ok" in r ? { ok: r.ok, illegal: null, fuel_shortfall: r.fuel_shortfall } : { ok: [], illegal: r.illegal }));
   });
   const reaches = $derived(reach.ok);
+  const fuelGap = $derived(!reach.illegal && reach.fuel_shortfall ? missingFuelText(reach.fuel_shortfall) : undefined);
   /** Who could pay the ticked stack's fuel (32.17), and the player's pick; none picked lets the engine take the nearest. */
   let fuelSources: PieceId[] = $state([]);
   $effect(() => {
@@ -691,7 +692,10 @@
       fuel: v.combined ? "stack and local stocks" : fuelFrom
         ? sourceLabel(v, fuelFrom, id => label(v.pieces[id]).short) : "nearest supply in range",
       retreat: retreat ? { distance: retreat.hexes, stand, note: retreatException(retreat)?.note } : undefined,
-      targets: reaches, refusal: reach.illegal ? phaseReason(reach.illegal.reason, v.combined) : undefined,
+      fuelShort: !reach.illegal ? reach.fuel_shortfall?.short : undefined,
+      fuelNote: (source: RouteFuel) => routeFuelText(source, id =>
+        v.pieces[id]?.side === actor ? label(v.pieces[id]).long : "first-line trucks"),
+      targets: reaches, refusal: reach.illegal ? phaseReason(reach.illegal.reason, v.combined) : fuelGap,
     } : null;
     if (!move && !v.support) return;
     let live = true;
@@ -1375,7 +1379,7 @@
           </div>
           {/if}
           {#if purpose}
-            <MovePanel {view} {purpose} {ticked} {reaches} {fuelSources} bind:fuelPick hovered={hover} refusal={reach.illegal} bind:assault {custom} {onMap} {offMap} {raid} {dumps} onsend={() => sendPath(custom)} onclear={() => (custom = [])} {onoffmap} onorder={(o) => send(o)} bind:railStops bind:stopping />
+            <MovePanel {view} {purpose} {ticked} {reaches} {fuelGap} {fuelSources} bind:fuelPick hovered={hover} refusal={reach.illegal} bind:assault {custom} {onMap} {offMap} {raid} {dumps} onsend={() => sendPath(custom)} onclear={() => (custom = [])} {onoffmap} onorder={(o) => send(o)} bind:railStops bind:stopping />
           {/if}
           {/if}
           <div inert={chapter>=0||busy||(automatic&&!paused)||!!view.support}>

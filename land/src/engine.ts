@@ -26,6 +26,8 @@ export interface MapOrders {
   };
   move: {purpose: Purpose; from: HexId; pieces: string[]; assault: boolean; fuel: string;
     retreat?: { distance: number; stand?: number; note?: string };
+    fuelShort?: number;
+    fuelNote?: (source: import("./types").RouteFuel) => string;
     stops: number; targets: import("./types").Reach[]; refusal?: string} | null;
   locate: (hex: HexId, offset?: { x: number; y: number }) => void | (() => void);
   planning: (open: boolean) => void;

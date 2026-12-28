@@ -40,6 +40,7 @@ function routeDetail(m,r){
     (m.retreat.stand!==undefined?' Standing costs '+m.retreat.stand+' damage.':''))
   if(r.break_off_cp)notes.push(r.break_off_cp+' CP to break contact · '+(r.cp-r.break_off_cp)+' CP moving.')
   if(r.carrier_fuel)notes.push('Fuel · '+r.fuel+' for units + '+r.carrier_fuel+' for carriers.')
+  else if(r.fuel_source && m.fuelNote)notes.push('Fuel · '+m.fuelNote(r.fuel_source)+'.')
   else if(r.fuel)notes.push('Fuel from '+m.fuel+'.')
   if(r.dp)notes.push('Up to '+r.dp+' DP can lower cohesion.')
   if(r.ends_in_zoc)notes.push('Enemy control stops the move here.')
@@ -421,8 +422,11 @@ export function mapOrders(board,svg,refresh){
       }
     }
     select.disabled=!items.length
-    select.hidden=!m&&!sites&&items.length===1
-    if(select.hidden&&!railway)hint.textContent=offer.support.hint
+    const blocked=!!m?.fuelShort&&!items.length
+    select.hidden=blocked || !m&&!sites&&items.length===1
+    confirm.hidden=blocked
+    cancel.textContent=blocked?'Back to stack':'Cancel'
+    if(select.hidden&&!railway&&!m)hint.textContent=offer.support.hint
     choose(!sites&&items.length===1?items[0]:null, !site)
     if(!items.length&&sites){
       if(!hint.textContent.includes('No truck delivery'))hint.textContent+='\nNo local order listed now.'
@@ -512,6 +516,10 @@ export function mapOrders(board,svg,refresh){
     if(sites)start.textContent=sites.has(offer.hex)?'Supply · '+offer.hex:'Supply · '+sites.size+' sites'
     if(railway)start.textContent='Rail · '+count(rows.length,'order')
     start.title=m?'Preview a route before committing. Direct map clicks still move immediately.':'Find and preview support orders across the theatre'
+    if(m?.fuelShort && !rows.length){
+      start.textContent='Need '+m.fuelShort+' more fuel · '+m.from
+      start.title=m.refusal
+    }
     if(!m&&!rows.length&&!sites?.size)root.hidden=true
   }
   function dismiss(){
