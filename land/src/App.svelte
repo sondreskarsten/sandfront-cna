@@ -419,6 +419,11 @@
   const spectator=$derived(seats.axis!=='human' && seats.cw!=='human');
   const gunPlan=$derived(view?.support?.key==='air' && view.support.commands.some(c=>c.id==='aa.done'||c.id==='aa.missions'||c.id.startsWith('aa.site.')))
   const stageGuide=$derived(view ? guide(view) : null);
+  // Keep shipping under Under way and the setup trays visible during deployment.
+  const fieldOpening=$derived(!online && chapter<0 && !automatic && !!view?.to_act &&
+    seats[view.to_act]==="human" && seats[view.to_act==="axis"?"cw":"axis"]==="bot" &&
+    !view.pending && !view.support && !view.over &&
+    (view.clock.phase==="initiative-declaration" || view.clock.phase==="organisation"));
   function reviewDecision() {
     const panel = ordersPanel?.querySelector<HTMLElement>('[data-testid="pending"],[data-testid="setup"]');
     if (!panel || panel.closest("[inert]")) return;
@@ -1188,7 +1193,7 @@
       loaded = true;
       if (route.page === "game") openOnline(route.id);
       readAutosave().then(stored => {
-        if (!engine) autosave = stored === null ? null : describeSave(stored);
+        if (!engine) autosave = stored === null ? null : describeSave(stored, id=>plans[id]?.[0]);
       }).catch(() => {
         if (!engine) loadError = "Storage unavailable. Export saves manually.";
       });
@@ -1276,7 +1281,7 @@
     <TopBar {planning} studying={chapter>=0} {view} hex={hover||hex} title={LocalEngine.scenarioName(view.scenario)} oncommand={commanders} />
     <div class="body">
       <main class="board" data-watching={watching || undefined}
-        data-field-order={(purpose==="move" && view.clock.phase==="movement-combat" && onMap && ticked.length>0) ||
+        data-field-order={fieldOpening || (purpose==="move" && view.clock.phase==="movement-combat" && onMap && ticked.length>0) ||
           view.clock.segment === "close-assault" || (view.pending && ("losses" in view.pending || "reaction" in view.pending)) || undefined}
         bind:clientWidth={boardWidth} inert={deploying || busy || (automatic&&!paused)}>
         <Map game={view} onfront={()=>{if(view?.support)hex=null}}
@@ -1606,8 +1611,8 @@
             }
           }} />
           {#if chapter<0&&!view.support}
-            {#if view.clock.segment==="close-assault" && !view.pending}
-              <details class="sf-dispatch" data-testid="assault-transit">
+            {#if fieldOpening || (view.clock.segment==="close-assault" && !view.pending)}
+              <details class="sf-dispatch" data-testid={fieldOpening?"opening-transit":"assault-transit"}>
                 <summary>In transit and off-map</summary>
                 <OffMap {view} {picked} {onpick} {ticked} {ontick} />
               </details>

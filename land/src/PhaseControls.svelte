@@ -99,10 +99,10 @@
     {#if initiative}
       <div class="initiative" data-testid="initiative-choice">
         <strong>{sideName(view.initiative ?? view.to_act)} holds initiative</strong>
-        <span>You can move first or let the other side advance and then respond.</span>
+        <span>Move first to take ground, or let the other side move and respond to their advance.</span>
       </div>
       {#each ["axis", "cw"] as const as side (side)}
-        <button type="button" data-order="declare-initiative" data-side={side} onclick={() => onorder({ "declare-initiative": { player_a: side } })}>{sideName(side)} is Player A</button>
+        <button type="button" data-order="declare-initiative" data-side={side} onclick={() => onorder({ "declare-initiative": { player_a: side } })}>{sideName(side)} moves first</button>
       {/each}
     {/if}
     {#if designate}
@@ -112,31 +112,31 @@
       <button type="button" data-order="release-reserve" onclick={() => onorder({ "release-reserve": { pieces: ticked } })}>Release reserve ({n} ticked)</button>
     {/if}
     {#if organise}
-      {#if view.combined}
-        <span class="hint">Field organisation · Select a stack to reorganise or pass to continue.</span>
-      {:else if supply === null && unit !== null}
-        {#if !riding && !view.pieces[unit].mount}
-          <button type="button" data-order="attach-motorisation" onclick={() => onorder({ "attach-motorisation": { piece: unit } })}>Motorise {label(view.pieces[unit]).short}</button>
-        {/if}
-        {#if unitPoints > 0}
-          <button type="button" data-order="detach-motorisation" onclick={() => onorder({ "detach-motorisation": { piece: unit } })}>Dismount {label(view.pieces[unit]).short}</button>
-        {/if}
-      {:else if supply === null}
-        <span class="hint" data-testid="organise-hint">Tick a supply unit to attach or detach its motorisation points (32.31), or a foot unit to motorise it (32.54).</span>
-      {:else if motorised}
-        <button type="button" data-order="detach-motorisation" onclick={() => onorder({ "detach-motorisation": { piece: supply } })}>Detach motorisation</button>
-      {:else}
-        <button type="button" data-order="attach-motorisation" onclick={() => onorder({ "attach-motorisation": { piece: supply } })}>Attach motorisation</button>
-        {#if flying === supply}
-          <span class="hint" data-testid="fly-hint">Click the hex to fly {label(view.pieces[supply]).short} to (32.37).</span>
-          {#if view.to_act === "axis"}
-            {#each ["tripoli", "tunisia"] as const as box (box)}
-              <button type="button" data-order="air-lift-box" data-box={box} onclick={() => { onfly?.(null); onorder({ "air-lift": { piece: supply, to: { box } } }); }}>Fly to the {box} box</button>
-            {/each}
+      {#if !view.combined}
+        {#if supply === null && unit !== null}
+          {#if !riding && !view.pieces[unit].mount}
+            <button type="button" data-order="attach-motorisation" onclick={() => onorder({ "attach-motorisation": { piece: unit } })}>Motorise {label(view.pieces[unit]).short}</button>
           {/if}
-          <button type="button" data-order="air-lift-cancel" onclick={() => onfly?.(null)}>Cancel flight</button>
+          {#if unitPoints > 0}
+            <button type="button" data-order="detach-motorisation" onclick={() => onorder({ "detach-motorisation": { piece: unit } })}>Dismount {label(view.pieces[unit]).short}</button>
+          {/if}
+        {:else if supply === null}
+          <span class="hint" data-testid="organise-hint">Tick a supply unit to attach or detach its motorisation points (32.31), or a foot unit to motorise it (32.54).</span>
+        {:else if motorised}
+          <button type="button" data-order="detach-motorisation" onclick={() => onorder({ "detach-motorisation": { piece: supply } })}>Detach motorisation</button>
         {:else}
-          <button type="button" data-order="air-lift" onclick={() => onfly?.(supply)}>Fly…</button>
+          <button type="button" data-order="attach-motorisation" onclick={() => onorder({ "attach-motorisation": { piece: supply } })}>Attach motorisation</button>
+          {#if flying === supply}
+            <span class="hint" data-testid="fly-hint">Click the hex to fly {label(view.pieces[supply]).short} to (32.37).</span>
+            {#if view.to_act === "axis"}
+              {#each ["tripoli", "tunisia"] as const as box (box)}
+                <button type="button" data-order="air-lift-box" data-box={box} onclick={() => { onfly?.(null); onorder({ "air-lift": { piece: supply, to: { box } } }); }}>Fly to the {box} box</button>
+              {/each}
+            {/if}
+            <button type="button" data-order="air-lift-cancel" onclick={() => onfly?.(null)}>Cancel flight</button>
+          {:else}
+            <button type="button" data-order="air-lift" onclick={() => onfly?.(supply)}>Fly…</button>
+          {/if}
         {/if}
       {/if}
       {#if view.to_act === "axis" && !view.combined}
@@ -192,7 +192,7 @@
     {/if}
     {#if exits.pass}
       <button type="button" data-order="pass" onclick={() => onorder("pass")}>
-        {exits.label}
+        {organise ? "Finish organisation" : exits.label}
       </button>
     {/if}
   </div>

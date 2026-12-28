@@ -34,15 +34,17 @@ export function parseSeed(text: string): number | null {
  * The clock line of a save, for the Continue button, or null when the
  * text is not a save at all; the engine judges the rest when it loads.
  */
-export function describeSave(json: string): string | null {
+export function describeSave(json: string, title?: (id:string)=>string | undefined): string | null {
   try {
     const v = JSON.parse(json) as Partial<View>;
     if (!v || typeof v !== "object" || !v.clock || typeof v.clock.game_turn !== "number") return null;
     const info = (v as {sandfront?:{queue?:{turn:number;stage:number;phase:string;side:string}[]}}).sandfront
     const active=info?.queue?.[0]
-    if(active)return "Combined · GT "+active.turn+" · "+windowTitle(active.phase,active.phase.replaceAll('-',' '))+" · "+(active.side==="cw"?"Commonwealth":"Axis")
+    const name = typeof v.scenario === "string" ? title?.(v.scenario) : undefined;
+    const prefix = name ? name + " · " : "";
+    if(active)return prefix+"Combined · GT "+active.turn+" · "+windowTitle(active.phase,active.phase.replaceAll('-',' '))+" · "+(active.side==="cw"?"Commonwealth":"Axis")
     const combined=!!info || !!v.combined;
-    return (combined?"Combined · ":"")+clockLine({ combined, clock: v.clock, pending: v.pending ?? null, over: v.over ?? null } as View);
+    return prefix+(combined?"Combined · ":"")+clockLine({ combined, clock: v.clock, pending: v.pending ?? null, over: v.over ?? null } as View);
   } catch {
     return null;
   }

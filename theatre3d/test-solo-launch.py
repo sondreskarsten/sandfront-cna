@@ -1,4 +1,5 @@
 """Exercise the untouched solo launch and a changed scenario on a desktop."""
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -62,15 +63,53 @@ def launch(browser, custom):
             const game = JSON.parse(localStorage.getItem('cna:autosave'))
             return command?.staff[side] && game?.sandfront?.actions.length > 0
         }""", arg=side)
-        state = json.loads(page.evaluate("localStorage.getItem('cna:autosave')"))
+        guide = page.locator('.sf-guide-title small')
+        leader = 'Commonwealth' if custom else 'Axis'
+        expect(guide).to_have_text(leader + ' · Human', timeout=150000)
+        expect(ui('pause-auto')).to_have_count(0)
+        expect(ui('clock')).to_contain_text('organisation' if custom else 'initiative')
+        expect(ui('opening-transit').locator('summary')).to_be_visible()
+        expect(ui('off-map')).to_be_hidden()
+        expect(ui('lane-strip')).to_be_hidden()
+        if custom:
+            expect(ui('phase-controls').locator('[data-order="pass"]')).to_have_text('Finish organisation')
+        else:
+            expect(ui('phase-controls').locator('[data-order="declare-initiative"]')).to_have_text(
+                ['Axis moves first', 'Commonwealth moves first'])
+        # Wait for both the final order and its matching controller record.
+        page.wait_for_function("""async () => {
+            const json = localStorage.getItem('cna:autosave')
+            const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(json))
+            const hex = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2,'0')).join('')
+            return JSON.parse(localStorage.getItem('cna:local-command'))?.id === hex
+        }""")
+        original = page.evaluate("localStorage.getItem('cna:autosave')")
+        state = json.loads(original)
         command = json.loads(page.evaluate("localStorage.getItem('cna:local-command')"))
+        assert command['id'] == hashlib.sha256(original.encode()).hexdigest()
         assert not (state['pending'] or {}).get('set-up') and len(state['log']) >= 38
         assert state['scenario'] == scenario and state['rng']['seed'] == seed
         assert state['ruleset']['F136'] == (2 if custom else 1)
         assert state['ruleset']['R-072'] == (1 if custom else 2)
         assert command['seats'] == {side: 'human', enemy: 'bot'} and command['autoLoss'][side]
+        if OUT:
+            page.screenshot(path=OUT / f'orders-{side}.png')
+        page.reload()
+        expect(ui('continue')).to_be_visible()
+        expect(page.locator('.sf-resume')).to_contain_text('The Italian Campaign' if custom else 'Graziani’s Offensive')
+        if OUT:
+            page.screenshot(path=OUT / f'continue-{side}.png')
+        ui('continue').click()
+        expect(guide).to_have_text(leader + ' · Human')
+        expect(ui('pause-auto')).to_have_count(0)
+        expect(ui('clock')).to_contain_text('organisation' if custom else 'initiative')
+        assert original == page.evaluate("localStorage.getItem('cna:autosave')")
         assert not errors, errors
-        print('PASS', scenario, side, seed, 'auto-deployed, computer assigned and support underway')
+        print('PASS', scenario, side, seed, 'auto-deployed, computer assigned, support complete and first decision restored')
+    except Exception:
+        if OUT:
+            page.screenshot(path=OUT / f'failed-{side}.png')
+        raise
     finally:
         page.close()
 
