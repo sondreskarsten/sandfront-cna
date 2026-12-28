@@ -152,19 +152,26 @@ test('Desktop model run | interruptible route pauses at C3921 for a CW decision'
   roundTrip(g)
 })
 
+const convert=(pool,hex)=>({'create-starting-supply':{pool,hex}})
 const rnf='unit:cw:1-rnf'
 const supply='supply:cw:16'
 const guns=['2nd-bn-1-arty-rgppmnto','3rd-bn-1-arty-rgppmnto','4th-bn-1-arty-rgppmnto',
   'xxi-corps-artillery-regt','xxvi-corps-artillery-regt']
 
-function aligned(t,{supplyUnit=false,mount=false,starting=null}={}){
-  let g=Game.newGame('italian-campaign',1n)
-  const original=g
-  t.after(()=>original.free())
+function aligned(t,{supplyUnit=false,mount=false,starting=null,allPools=false}={}){
+  const g=Game.newGame('italian-campaign',1n)
+  t.after(()=>g.free())
   for(const [i,k] of guns.entries())
     direct(g,{place:{piece:'unit:it:'+k,hex:sample.setup.gunners[i]}})
+  if(allPools){
+    const [,fort,maletti]=sample.setup.loads
+    for(const row of [fort,maletti]){
+      for(let i=0;i<row.supply_units;i++)direct(g,convert(2,row.hex))
+    }
+    assert.equal(view(g).starting_pool_left.axis[2],10)
+  }
+  if(starting||supplyUnit)LandOrders.deploy(g,view(g),null,'axis')
   if(starting){
-    LandOrders.deploy(g,view(g),null,'axis')
     assert.equal(view(g).to_act,'cw')
     const load=(piece,ammo=0,fuel=0)=>direct(g,{'load-starting-points':{piece,ammo,fuel}})
     const before=g.save()
@@ -180,29 +187,45 @@ function aligned(t,{supplyUnit=false,mount=false,starting=null}={}){
     assert.equal(view(g).motorisation.cw.C3721,undefined)
     roundTrip(g)
   }
+  if(supplyUnit){
+    const [base]=sample.setup.initial,[pool]=sample.setup.pool
+    const before=g.save(), state=JSON.parse(before)
+    assert.ok(!state.pieces[supply])
+    const option=view(g).starting_supply_options.find(o=>o.pool===3)
+    assert.deepEqual([option.initial,option.remaining,option.cost,option.capacity],
+      [pool.medium,pool.medium,base.motorization,1])
+    const order=convert(3,base.hex)
+    const forecast=JSON.parse(g.preview('cw',JSON.stringify(order)))
+    assert.ok(g.save()===before)
+    assert.deepEqual(direct(g,order),forecast.ok)
+    const next=JSON.parse(g.save()), truck=next.pieces[supply]
+    assert.equal(truck.location.hex,base.hex)
+    assert.deepEqual(truck.load,{ammo:base.ammunition,fuel:base.fuel})
+    assert.equal(truck.cp_spent,0)
+    assert.equal(truck.motorised,base.motorization)
+    assert.equal(next.starting_pool_left.cw[3],pool.remaining)
+    assert.equal(next.starting_pool_left.cw[3]+truck.motorised,pool.medium)
+    assert.deepEqual(next.motorisation,state.motorisation)
+    assert.deepEqual(next.rng,state.rng)
+    assert.deepEqual(next.clock,state.clock)
+    const used=view(g).starting_supply_options.find(o=>o.pool===3)
+    assert.deepEqual([used.remaining,used.capacity,used.example],[10,0,null])
+    const saved=g.save()
+    assert.throws(()=>direct(g,order),/§59\.66 .*10 medium points/)
+    assert.ok(g.save()===saved)
+    roundTrip(g)
+  }
+  if(allPools){
+    const cairo=sample.setup.loads[3]
+    direct(g,convert(1,cairo.hex))
+    assert.deepEqual(view(g).starting_pool_left,{cw:{1:10,3:10}})
+  }
   LandOrders.deploy(g)
-  if(starting){
+  if(starting||supplyUnit){
     assert.equal(view(g).to_act,'axis')
     assert.equal(view(g).starting_loads,undefined)
-  }
-  if(supplyUnit){
-    // Isolate R's extra starting supply at Halfaya. This is custom setup
-    // before initiative. No movement, result, clock or die is altered.
-    const raw=g.save(), state=JSON.parse(raw)
-    const [base]=sample.setup.local
-    assert.deepEqual(sample.setup.loads[0],{hex:base.hex,supply_units:1})
-    assert.ok(!state.pieces[supply])
-    const full=state.pieces['supply:cw:6']
-    assert.deepEqual(full.load,{ammo:40,fuel:60})
-    state.pieces[supply]={...full,id:supply,location:{hex:base.hex},motorised:base.motorization}
-    const entry=JSON.stringify({[supply]:state.pieces[supply]}).slice(1,-1)
-    const source=/"supply:cw:6":\s*\{/
-    assert.equal(raw.split(source).length,2)
-    const custom=Game.load(raw.replace(source,entry+',$&'))
-    assert.deepEqual(JSON.parse(custom.save()).pieces[supply],state.pieces[supply])
-    assert.deepEqual(JSON.parse(custom.save()).rng,state.rng)
-    t.after(()=>custom.free())
-    g=custom
+    assert.deepEqual(view(g).starting_pool_left,allPools?{axis:{2:10}}:undefined)
+    assert.equal(view(g).starting_supply_options,undefined)
   }
   direct(g,{'declare-initiative':{player_a:'axis'}})
   direct(g,'pass')
@@ -331,5 +354,76 @@ test('§59.66 | the same RNF march needs no custom supply setup or edited save',
   assert.deepEqual(events.filter(e=>e['fuel-spent']),[{'fuel-spent':{from:rnf,piece:rnf,fuel:1}}])
   assert.equal(JSON.parse(g.save()).pieces[rnf].location.hex,'C3927')
   assert.deepEqual(JSON.parse(g.save()).starting_loads[rnf],{ammo:1,fuel:2})
+  roundTrip(g)
+})
+
+test('§59.44 and §59.66 | placement, separate stocks, opposing seat and unrelated setups',t=>{
+  const g=Game.newGame('italian-campaign',1n)
+  t.after(()=>g.free())
+  const [axis]=view(g).starting_supply_options
+  assert.deepEqual([axis.pool,axis.initial,axis.cost,axis.capacity,axis.area],[2,100,30,3,'Libya'])
+  assert.ok(JSON.parse(g.preview('axis',JSON.stringify(convert(axis.pool,axis.example)))).ok)
+  const reject=(game,order,rule)=>{
+    const before=game.save(),{to_act}=view(game)
+    const result=JSON.parse(game.preview(to_act,JSON.stringify(order)))
+    assert.equal(result.illegal?.case,rule,JSON.stringify({order,result}))
+    assert.deepEqual(JSON.parse(game.apply(to_act,JSON.stringify(order))),result)
+    assert.ok(before===game.save())
+  }
+  reject(g,convert(2,'C3922'),'60.33')
+  reject(g,convert(1,'C3617'),'59.66')
+  const initial=JSON.parse(g.save())
+  for(const [hex,left] of [['C4020',70],['C4020',40],['C3617',10]]){
+    direct(g,convert(2,hex))
+    assert.equal(view(g).starting_pool_left.axis[2],left)
+  }
+  reject(g,convert(2,'C3617'),'59.66')
+  const paid=JSON.parse(g.save())
+  assert.deepEqual(initial.motorisation,paid.motorisation)
+  assert.equal(Object.keys(paid.pieces).length,Object.keys(initial.pieces).length+3)
+  assert.equal(['23','24','25'].reduce((n,k)=>n+paid.pieces['supply:axis:'+k].motorised,0),90)
+  LandOrders.deploy(g,view(g),null,'axis')
+  const cw=view(g)
+  assert.equal(cw.to_act,'cw')
+  assert.equal(cw.starting_pool_left,undefined)
+  assert.deepEqual(cw.starting_supply_options.map(o=>[o.pool,o.initial]),[[1,40],[3,40]])
+  for(const o of cw.starting_supply_options){
+    assert.ok(o.example)
+    assert.ok(JSON.parse(g.preview('cw',JSON.stringify(convert(o.pool,o.example)))).ok)
+  }
+  reject(g,convert(0,'C3922'),'59.66')
+  reject(g,convert(4,'C3922'),'59.66')
+  reject(g,convert(1,'C3922'),'60.43')
+  reject(g,convert(2,'E3613'),'59.66')
+  reject(g,convert(3,'C4022'),'60.43')
+  reject(g,convert(3,'C9999'),'60.43')
+  reject(g,convert(3,'C4020'),'8.13')
+  reject(g,convert(3,'C3824'),'59.44')
+  reject(g,convert(3,'D3714'),'32.1x')
+  direct(g,convert(1,'E1829'))
+  direct(g,convert(3,'C3922'))
+  assert.deepEqual(view(g).starting_pool_left,{cw:{1:10,3:10}})
+  LandOrders.deploy(g)
+  reject(g,convert(2,'C4020'),'59.2')
+  roundTrip(g)
+  for(const other of [Game.combinedGame('italian-campaign',1n),Game.newGame('operation-crusader',1n)]){
+    t.after(()=>other.free())
+    assert.equal(view(other).starting_supply_options,undefined)
+    reject(other,convert(2,'C4020'),'59.66')
+  }
+})
+
+
+test('Italian opening | all four R truck allocations, nine routes and the stage boundary via orders',t=>{
+  const {ammo,fuel}=sample.setup.capacity
+  const g=aligned(t,{supplyUnit:true,starting:{ammo,fuel},allPools:true})
+  const before=JSON.parse(g.save())
+  assert.deepEqual(before.starting_pool_left,{axis:{2:10},cw:{1:10,3:10}})
+  assert.deepEqual(replay(g,'axis'),['none','arrived','arrived','arrived','arrived'])
+  hold(g)
+  assert.deepEqual(replay(g,'cw'),['arrived','arrived','arrived','arrived','arrived','none'])
+  hold(g)
+  assert.equal(view(g).clock.stage,2)
+  assert.equal(JSON.parse(g.save()).starting_loads[rnf].fuel,2)
   roundTrip(g)
 })

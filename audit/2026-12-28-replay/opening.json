@@ -1,5 +1,22 @@
 {
   "setup": {
+    "pool": [
+      {
+        "area": "anywhere on maps A to E",
+        "light": 15,
+        "medium": 40,
+        "heavy": 5,
+        "remaining": 10
+      }
+    ],
+    "initial": [
+      {
+        "hex": "C3922",
+        "motorization": 30,
+        "ammunition": 40,
+        "fuel": 60
+      }
+    ],
     "capacity": {
       "points": 5,
       "spare": 2,

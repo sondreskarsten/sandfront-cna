@@ -34,6 +34,20 @@ body(f) <- substitute({
   original
 },list(original=body(f)))
 r$carry_out <- f
+# Capture the separate flexible truck allocation before and after all
+# four historical setup orders, before the generic player uses leftovers.
+f <- r$script_setup
+body(f) <- substitute({
+  row <- pool_of(state,"commonwealth",script$setup$pool[1])
+  paths$pool <- state$setup_pools[row,c("area","light","medium","heavy")]
+  on.exit({
+    paths$pool$remaining <- state$setup_pools$medium[row]
+    stock <- supply_units(state,"commonwealth")
+    paths$initial <- stock[stock$hex=="C3922",c("hex","motorization","ammunition","fuel")]
+  })
+  original
+},list(original=body(f)))
+r$script_setup <- f
 s <- r$history_script(file.path(path,"inst/history/italian-campaign"))
 p <- r$reenact_game(s,dice="live",stages=1,moves=20)
 stopifnot(is.null(p$stall),p$run$ok,p$run$stages==1,nrow(p$overrides)==0,!any(p$rolls$scripted))
@@ -43,7 +57,7 @@ moves <- lapply(seq_len(nrow(p$orders)), function(i) {
 })
 after <- p$run$game
 rnf <- r$find_unit(after,"1st RNF MG Bn")
-setup <- list(capacity=r$paths$capacity,gunners=r$paths$gunners,sp=r$paths$sp,local=r$paths$local,rnf=r$paths$rnf,
+setup <- list(pool=r$paths$pool,initial=r$paths$initial,capacity=r$paths$capacity,gunners=r$paths$gunners,sp=r$paths$sp,local=r$paths$local,rnf=r$paths$rnf,
               remaining=r$get_mark(after,rnf,"starting fuel"),loads=p$setup[,c("hex","supply_units")])
 opening <- names[names %in% ls(r$observed)]
 # Independent live encounter. No search, fixed dice or campaign save edits.
