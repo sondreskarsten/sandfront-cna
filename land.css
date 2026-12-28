@@ -44,7 +44,9 @@ dialog::backdrop,.sf-loading{background:#101916ab;backdrop-filter:blur(3px)}
 .sf-reading summary span{font:500 15px var(--body);margin-left:12px}
 .sf-reading summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .sf-reading>div{display:flex;align-items:center;gap:20px}
-.sf-reading label{min-width:295px}
+.sf-reading .rulings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:6px 20px}
+.sf-reading .rulings label{display:block;min-width:0}
+.sf-reading .record button:last-child{margin-left:auto}
 .sf-reading select{font-size:16px;width:100%}
 .sf-reading p{font-size:15px;line-height:1.4;margin:8px 0 12px}
 .sf-reading .record{font-size:15px;gap:4px;margin:8px 0 12px;flex-wrap:wrap}

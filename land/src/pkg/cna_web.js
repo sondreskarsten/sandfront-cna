@@ -267,6 +267,33 @@ export class Game {
         return Game.__wrap(ret[0]);
     }
     /**
+     * @param {string} slug
+     * @param {bigint} seed
+     * @param {boolean} naval
+     * @param {string} readings
+     * @returns {Game}
+     */
+    static combinedWithReadings(slug, seed, naval, readings) {
+        const val3 = BigInt.asIntN(64, seed);
+        const val4 = +naval;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(slug, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(readings, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.game_combinedWithReadings(ptr0, len0, val3, val4, ptr1, len1);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return Game.__wrap(ret[0]);
+    }
+    /**
      * @param {string} piece
      * @param {string} hex
      * @returns {number}

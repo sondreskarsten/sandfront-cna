@@ -5,7 +5,7 @@
 // the UI reads `view()` whole after every accepted order.
 import init, { Game } from "./pkg/cna_web.js";
 import {geography} from "./map";
-export type CampaignReadings = Partial<Record<"F136", boolean>>;
+export type CampaignReadings = Partial<Record<"F118" | "F122" | "F136", boolean>>;
 type CampaignClient = Omit<typeof Game, "combinedWithReadings"> & {
   combinedWithReadings(slug: string, seed: bigint, naval: boolean, readings: CampaignReadings): Game;
 };
