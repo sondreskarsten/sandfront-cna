@@ -49,6 +49,12 @@ Bardia and Sollum give the Axis four points. The Commonwealth holds Tobruk and G
 | Axis supplied in both | 5–5 | 5–5 |
 | Commonwealth supplied in both | 4–6 | 4–6 |
 
+## Restoring a September game
+
+Both importers check the first two rolls without advancing the live random stream. They compare a manifest with its sailing allowance and total all loads using the same port and stage. For example, Tobruk accepts 5,440 fuel in each of two stages. Combining those loads in one stage fails. A valid sailing can lose cargo to air strikes and a destination can change hands after booking.
+
+The import checks have a limited scope. They do not reconstruct a complete order history. After turn 2 an edited pair of naval timestamps can still pass validation, even though an already spent September manifest cannot be reintroduced. The tests include legal reloads, fabricated capacity, a real convoy strike and a seed above JavaScript's safe integer range.
+
 ## Reproduction
 
 Run from the game root with R 4.6 and Node 24. Supply a local clean checkout at the reference revision. The checks emit summaries and create no saved positions.
