@@ -18,6 +18,8 @@ const cases: [Event, string][] = [
   [{ unplaced: { piece: "u:a" } }, "A taken back, to be placed again."],
   ["set-up-complete", "Set-up complete; play begins."],
   ["rommel-recalled", "Rommel is recalled to Germany for this Game-Turn."],
+  [{ "rommel-return-named": { hex: "C2006" } }, "The Axis updated Rommel’s return orders."],
+  [{ "rommel-returned": { hex: "C2006" } }, "Rommel has returned to C2006."],
   [{ "raider-spotted": { piece: "u:a", hex: "C4131", roll: 6, eliminated: true } }, "A entering C4131 rolls 6 to stay unseen: spotted and eliminated."],
   [{ "raider-announced": { hex: "C4131", pieces: ["u:a", "u:b"] } }, "A raider is reported at C4131; A, B may try to spot it (27.43)."],
   [{ "raider-announced": { hex: "C4131", pieces: [] } }, "A raider is reported at C4131; no unit may try to spot it, each having tried this stage (27.44)."],
@@ -167,9 +169,9 @@ const names: Record<string, string> = { "u:a": "A", "u:b": "B", "u:s": "S" };
 const name = (id: string) => names[id] ?? id;
 
 describe("the log line of every event variant", () => {
-  it("covers all 118 variants", () => {
+  it("covers all 120 variants", () => {
     const tags = new Set(cases.map(([e]) => (typeof e === "string" ? e : Object.keys(e)[0])));
-    expect(tags.size).toBe(118);
+    expect(tags.size).toBe(120);
   });
 
   it.each(cases)("%j", (event, line) => {

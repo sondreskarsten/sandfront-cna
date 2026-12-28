@@ -127,7 +127,7 @@ export function stacks(view: View): Map<HexId, Piece[]> {
   const byHex = new Map<HexId, Piece[]>();
   for (const p of Object.values(view.pieces)) {
     // Ships at sea are drawn apart from the land stacks (`Ships.svelte`).
-    if (p.kind === "ship") continue;
+    if (p.kind === "ship" || (p.kind === "commander" && view.rommel_recalled)) continue;
     if (typeof p.location === "object" && "hex" in p.location) {
       const list = byHex.get(p.location.hex) ?? [];
       list.push(p);
