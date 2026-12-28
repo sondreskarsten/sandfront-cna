@@ -59,14 +59,18 @@ impl SupplyConvoy {
 }
 
 impl GameState {
-    /// Only called during setup. No row can have lost or returned
-    /// trucks yet. A §59.66 purchase has already reduced `medium`.
+    /// Reserve the original light and heavy quantities, never a live
+    /// row's balance. The shared medium ledger also includes §59.66.
     fn trucks_left(&self, data: &Data, side: Side, pool: u32, medium: u32) -> Trucks {
         let mut left = data.scenario.side(side).trucks[(pool - 1) as usize].trucks;
         left.medium = medium;
-        for c in self.supply_convoys.get(&side).into_iter().flatten().filter(|c| c.pool == pool) {
-            left.light = left.light.saturating_sub(c.trucks.light);
-            left.heavy = left.heavy.saturating_sub(c.trucks.heavy);
+        for entry in self.log.iter().filter(|e| e.player == side) {
+            if let Order::PlaceStartingTrucks { pool: origin, trucks, .. } = &entry.order
+                && *origin == pool
+            {
+                left.light = left.light.saturating_sub(trucks.light);
+                left.heavy = left.heavy.saturating_sub(trucks.heavy);
+            }
         }
         left
     }
@@ -211,6 +215,9 @@ impl GameState {
             return Ok(());
         }
         self.check_supply_holdings(data)?;
+        // Reopened works may follow genuine losses. It is never an
+        // opportunity to purchase more general convoys.
+        let purchasing = !self.works_reopened && matches!(self.pending, Some(Pending::SetUp { .. }));
         for side in [Side::Axis, Side::Cw] {
             let rows = self.supply_convoys.get(&side).map_or(&[][..], Vec::as_slice);
             let mut limits = Vec::<Trucks>::new();
@@ -234,6 +241,9 @@ impl GameState {
                         ensure!(*trucks != Trucks::default() && used.light <= spec.trucks.light
                             && used.medium <= initial && used.heavy <= spec.trucks.heavy,
                             "truck allocation overspent");
+                        if purchasing {
+                            ensure!(row.trucks == *trucks && !row.eliminated, "unbalanced setup convoy");
+                        }
                         limits.push(*trucks);
                     }
                     Order::CreateStartingSupply { pool, .. } => {
@@ -333,6 +343,14 @@ mod tests {
         let mut fake = game.clone();
         fake.starting_pool_left.get_mut(&AXIS).unwrap().insert(2, 100);
         assert!(GameState::from_json(&fake.to_json().unwrap(), &data).is_err());
+        for tampered in [trucks(0, 20, 12), trucks(5, 19, 12), trucks(5, 20, 0)] {
+            let mut fake = game.clone();
+            fake.supply_convoys.get_mut(&AXIS).unwrap()[0].trucks = tampered;
+            assert!(GameState::from_json(&fake.to_json().unwrap(), &data).is_err());
+            let left = fake.trucks_left(&data, AXIS, 2, 20);
+            assert_eq!(left, trucks(25, 20, 13));
+            refuse(&mut fake, &data, place("C4807", trucks(0, 0, 14)));
+        }
         let mut game = GameState::from_json(&game.to_json().unwrap(), &data).unwrap();
         begin(&mut game, &data);
         let deployment = game.motorisation.clone();
@@ -364,6 +382,12 @@ mod tests {
         mixed.supply_convoys.get_mut(&AXIS).unwrap()[0].lose_monthly(6);
         assert_eq!(mixed.supply_convoys[&AXIS][0].trucks, trucks(5, 3, 2));
         GameState::from_json(&mixed.to_json().unwrap(), &data).unwrap();
+        let mut reopened = mixed.clone();
+        reopened.pending = Some(Pending::SetUp { side: AXIS });
+        reopened.works_reopened = true;
+        assert!(reopened.check_supply_convoys(&data).is_ok());
+        assert!(reopened.starting_truck_options(&data, AXIS).is_empty());
+        refuse(&mut reopened, &data, place("C4807", trucks(1, 1, 1)));
         mixed.pieces.get_mut(&id).unwrap().load = Some(crate::piece::Load { ammo: 0, fuel: 0 });
         mixed.retire_if_empty(&id, &mut Vec::new());
         assert_eq!(mixed.pieces[&id].motorised, 0);
