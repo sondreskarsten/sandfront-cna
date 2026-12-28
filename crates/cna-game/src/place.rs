@@ -93,6 +93,13 @@ impl GameState {
         let (Some(hex), Location::Pending(_)) = (p.hex().cloned(), &f.location) else {
             return refuse("not placed at set-up");
         };
+        // A placed counter cannot take back points already committed
+        // to a carrier. Do this check before cutting any attachments.
+        if p.motorised > 0 || fresh.pending_motorisation.get(piece).is_some_and(|n| {
+            self.motorisation.get(&player).and_then(|m| m.get(hex.as_str())).copied().unwrap_or(0) < *n
+        }) {
+            return refuse("motorisation points already committed at setup");
+        }
         let unit = piece.unit();
         for q in self.pieces.values_mut() {
             if unit.is_some() && q.attached_to == unit {

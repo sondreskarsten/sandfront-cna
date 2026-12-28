@@ -33,7 +33,7 @@
 //! | `convoy_lanes` | the Axis only: the Commonwealth learns the lanes when the convoys sail (32.63) |
 //! | `fortifications`, `projects` (bar `item`, layer 1), `minefields` (bar `real`, layer 1), `escapees`, `marched`, `zoc`, `air_lifted`, `fleet`, `stage_record` | as is: on the board, or known to both (30.1x: the ships and their port time are open; who fought and what was barraged this stage) |
 //! | `prisoners`, `fresh_prisoners`, `fresh_wrecks`, `fresh_tanks`, `prisoners_out`, `prisoners_off_map`, `guards`, `escaped`, `fleet_strikes`, `strike_plotted`, `chariot_raid`, `identified` | own only: 3.61 keeps POW and guard numbers secret, R-145 the count of escapees back with their own side, 32.72 the Axis's strikes on the fleet, 30.41 its chariot raid's plan, and R-182 which enemy units a side has identified |
-//! | `motorisation`, `repaired`, `pending_motorisation`, `motorisation_to_place` | own only (layer 1) |
+//! | `motorisation`, `repaired`, `pending_motorisation`, `starting_loads`, `motorisation_to_place` | own only (layer 1) |
 //! | `axis_held_since` | the Axis only (layer 1): it starts only while the holders trace to loaded supply units (64.71) |
 //! | `dummy_tanks` | own only (layer 1): a formation looks like a unit of any strength until it is found out (16.45) |
 //! | `works_to_place` | own entries only (layer 1): its counts of real fields placed would tell which are dummies |
@@ -193,6 +193,7 @@ const STATE_FILTERS: &[&str] = &[
     "motorisation",
     "repaired",
     "pending_motorisation",
+    "starting_loads",
     "motorisation_to_place",
     "works_to_place",
     "withdrawn",
@@ -564,6 +565,12 @@ pub fn view_for(
         .and_then(Value::as_object_mut)
     {
         m.retain(|id, _| !enemy_piece(id));
+    }
+    if let Some(m) = v.get_mut("starting_loads").and_then(Value::as_object_mut) {
+        m.retain(|id, _| !enemy_piece(id));
+        if m.is_empty() {
+            v.as_object_mut().expect("state").remove("starting_loads");
+        }
     }
     for p in state.pieces.values().filter(|p| is_enemy(p.side)) {
         if let Some(o) = v["pieces"][p.id.as_str()].as_object_mut() {

@@ -27,6 +27,9 @@ pub enum Order {
     /// Set-up: `points` of the side's unattached motorisation points go
     /// to `hex`, one the scenario lists for them (61.72, R-160).
     PlaceMotorisation { hex: HexId, points: u32 },
+    /// Optional abstract set-up (59.66). Attach points for the unit and
+    /// its carried ammunition and fuel. Zero cargo only attaches transport.
+    LoadStartingPoints { piece: PieceId, ammo: u32, fuel: u32 },
     /// At set-up of The Last Chance and The Long Retreat: a unit changes
     /// its guns or vehicles without replacement points (63.31, 63.48).
     UpgradeAtStart { piece: PieceId },
