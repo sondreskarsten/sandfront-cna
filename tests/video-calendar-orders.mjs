@@ -112,7 +112,11 @@ function expectedSupport(){
   const both=['axis','cw']
   const rows=[]
   const append=(stage,phase,sides=both)=>rows.push(...sides.map(side=>'1.'+stage+'.'+phase+'.'+side))
-  for(const key of ['air-plan','strategic-air','convoys','lanes','stores'])append(1,key)
+  for(const key of ['air-plan','strategic-air','convoys'])append(1,key)
+  // The native clock checks the captured railway after both naval convoys.
+  // Without stock or held track this phase finishes automatically.
+  append(1,'axis-rail',['axis'])
+  for(const key of ['lanes','stores'])append(1,key)
   for(const stage of [1,2,3]){
     append(stage,'replacement')
     append(stage,'training',['cw'])
@@ -154,6 +158,7 @@ function playWeek(t,combined){
     if(v.support){
       assert.ok(combined)
       assert.equal(v.support.stage,c.stage)
+      assert.notEqual(v.support.phase,'axis-rail','No train orders on the opening line')
       if(v.support.phase==='training'){
         const lesson={campaign:'study-'+trainee}
         assert.equal(side,'cw')
