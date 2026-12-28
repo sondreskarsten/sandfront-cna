@@ -15,7 +15,7 @@ function opening(t){
 
 // Test oracle only. Clients receive all eligible counters in one view.
 function checkOffers(g,side){
-  const before=g.save(),v=view(g),pool=v.motorisation[side]
+  const before=g.save(),v=view(g),pool=v.motorisation?.[side]??{}
   assert.equal(v.to_act,side)
   const expected=[]
   for(const p of Object.values(v.pieces)){
@@ -26,7 +26,7 @@ function checkOffers(g,side){
     assert.ok(preview(g,side,p.id,0,3*spare).ok)
     assert.equal(preview(g,side,p.id,0,3*spare+1).illegal.case,'32.54')
   }
-  assert.ok(expected.length)
+  if(!expected.length)assert.equal(v.starting_options,undefined)
   const byId=(a,b)=>a.piece.localeCompare(b.piece)
   assert.deepEqual([...(v.starting_options??[])].sort(byId),expected.sort(byId))
   assert.ok(g.save()===before)
@@ -76,4 +76,15 @@ test('§59.66 | exact rider capacity, depleted pools and combined play',t=>{
   t.after(()=>combined.free())
   assert.equal(view(combined).starting_options,undefined)
   assert.equal(preview(combined,'axis',libyan).illegal.case,'59.66')
+})
+
+test('§59.66 | each abstract opening agrees with its legal orders',()=>{
+  for(const {slug} of JSON.parse(Game.scenarios())){
+    const g=Game.newGame(slug,1n)
+    try{
+      checkOffers(g,view(g).to_act)
+    }finally{
+      g.free()
+    }
+  }
 })
