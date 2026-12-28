@@ -18,7 +18,7 @@ export function localCommand(side?: Side, combined = false): LocalCommand {
     seats: { axis: side === "cw" ? "bot" : "human", cw: side === "axis" ? "bot" : "human" },
     staff: { axis: combined && side === "axis", cw: combined && side === "cw" },
     autoLoss: { axis: side === "axis", cw: side === "cw" },
-    finishAssaults: !!side && combined,
+    finishAssaults: !!side,
     paused: false, privacy: false, findFormation: !!side, skipEmptyReactions: true, pace: side ? 80 : 350,
   };
 }

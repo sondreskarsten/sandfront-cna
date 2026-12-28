@@ -10,7 +10,8 @@ describe("local field command", () => {
       expect(config.seats[side === "cw" ? "axis" : "cw"]).toBe("bot");
       expect(config.staff[side]).toBe(true);
       expect(config.finishAssaults).toBe(true);
-      expect(localCommand(side).finishAssaults).toBe(false);
+      expect(localCommand(side).finishAssaults).toBe(true);
+      expect(localCommand().finishAssaults).toBe(false);
       expect(localCommand(undefined,true).finishAssaults).toBe(false);
       expect(config.findFormation).toBe(true);
       expect(config.autoLoss[side]).toBe(true);

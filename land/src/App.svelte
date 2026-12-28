@@ -202,7 +202,7 @@
         const session=engine, position=view
         const live=()=>token===version && engine===session && session.game===current && view===position &&
           finishAssaults && !curtain && !editing && !deploying && !planning && chapter<0 && !paused && !privacy
-        const valid=()=>live() && quietAssaultEnd(session,position,{seats,staff,paused,privacy},live)==="pass"
+        const valid=()=>live() && quietAssaultEnd(session,position,{seats,staff,paused,privacy,finishAssaults},live)==="pass"
         if(!await queueOrder("pass",valid,sideName(who)+" staff closed completed assaults.") && live())
           throw Error("Review the assault orders before continuing.")
         return
@@ -429,7 +429,7 @@
   // Check again with the live pause flag at dispatch.
   const canFinishAssaults=$derived(finishAssaults && engine instanceof LocalEngine && view?.clock.segment==="close-assault" &&
     !curtain && !editing && !deploying && !planning && chapter<0 &&
-    quietAssaultEnd(engine,view,{seats,staff,paused:false,privacy}));
+    quietAssaultEnd(engine,view,{seats,staff,paused:false,privacy,finishAssaults}));
   const assaultEnd=$derived(!paused && canFinishAssaults);
   const automatic=$derived(!!view?.to_act&&(seats[view.to_act]!=='human'||delegated||!!emptyAnswer||!!lossAnswer||!!reactionAnswer||!!assaultEnd));
   // Pausing a computer seat is for watching. A human may still intervene
@@ -1268,7 +1268,7 @@
       <label class="sf-seat">Time between orders<select data-testid="pace" bind:value={pace}><option value={1000}>1 second</option><option value={350}>Fast</option><option value={80}>Brisk</option><option value={10}>Maximum speed</option></select></label>
       {#if (seats.axis==="human" && seats.cw==="bot") || (seats.axis==="bot" && seats.cw==="human")}
         <label class="sf-staff"><input type="checkbox" data-testid="skip-reactions" bind:checked={skipEmptyReactions}/> Skip reactions when the only unit cannot move</label>
-        {#if view?.combined && staff[seats.axis==="human"?"axis":"cw"]}
+        {#if view && (!view.combined || staff[seats.axis==="human"?"axis":"cw"])}
           <label class="sf-staff"><input type="checkbox" data-testid="finish-assaults" bind:checked={finishAssaults}/> Finish assaults when no combat choices remain</label>
         {/if}
       {/if}
