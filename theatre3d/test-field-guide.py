@@ -269,6 +269,18 @@ def inspect(browser, saves):
     expect(test('log')).to_contain_text('C3822')
     load('patrol-loss','C3721','C3721')
     snap('patrol-loss')
+    before = saved()
+    side = json.loads(before)['pending']['patrol-loss']['side']
+    test('commanders').click()
+    test('seat-'+side).select_option('bot')
+    page.keyboard.press('Escape')
+    expect(test('take-seat')).to_be_visible()
+    expect(answer).to_have_count(0)
+    expect(pending).to_have_count(0)
+    expect(page.locator('.sf3-surface')).to_have_attribute('data-waits','0')
+    test('take-seat').click()
+    expect(answer).to_contain_text('C3721')
+    assert saved()==before
     jump(pending)
     expect(pending.locator('[data-order=take-patrol-loss]')).to_have_count(2)
     page.set_viewport_size(dict(width=1280,height=720))

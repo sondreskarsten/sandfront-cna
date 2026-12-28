@@ -1,3 +1,4 @@
+import {refreshGuide} from './field-guide.js'
 import {mapOrders} from './map-orders.js'
 import {viewControls} from './view-controls.js'
 import {serviceLayer} from './services.js'
@@ -259,9 +260,13 @@ function attach(svg){
   // should not rebuild a WebGL scene with identical units and terrain.
   const own=r=>r.target.closest?.('.reach-labels')||r.type==='attributes'&&r.attributeName==='class'&&!!r.target.querySelector?.(':scope > circle[r="5.1"]')
   const ob=new MutationObserver(records=>{
+    // A change of controller can remove or restore the pending panel
+    // without a new game order or unit report.
+    if(records.some(r=>r.attributeName==='data-watching'))refreshGuide()
     if(!records.every(own))schedule()
     else orders.quote()
   })
+  ob.observe(board.closest('main.board'),{attributes:true,attributeFilter:['data-watching']})
   ob.observe(svg,{attributes:true,attributeFilter:['viewBox','data-scale','class']})
   ob.observe(svg.querySelector('.overlays'),{childList:true,subtree:true,characterData:true,attributes:true})
   const size=new ResizeObserver(schedule);size.observe(svg)

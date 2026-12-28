@@ -16,7 +16,7 @@ function findPanel(aside){
   return panel
 }
 let frame=0
-document.addEventListener('sf3-unit-report',()=>{
+export function refreshGuide(){
   document.querySelector('[data-testid=sf3-answer]')?.remove()
   document.querySelector('[data-testid=sf3-retreat-cost]')?.remove()
   cancelAnimationFrame(frame)
@@ -47,4 +47,5 @@ document.addEventListener('sf3-unit-report',()=>{
     }
     guide.append(button)
   })
-})
+}
+document.addEventListener('sf3-unit-report', refreshGuide)

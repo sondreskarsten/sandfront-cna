@@ -1170,7 +1170,7 @@
     {/if}
     <TopBar {planning} studying={chapter>=0} {view} hex={hover||hex} title={LocalEngine.scenarioName(view.scenario)} oncommand={commanders} />
     <div class="body">
-      <main class="board" class:watching bind:clientWidth={boardWidth} inert={deploying || busy || (automatic&&!paused)}>
+      <main class="board" data-watching={watching || undefined} bind:clientWidth={boardWidth} inert={deploying || busy || (automatic&&!paused)}>
         <Map game={view} onfront={()=>{if(view?.support)hex=null}}
           onempty={()=>{if(preparing&&!storesPanel?.selectAt(null))hex=null}}
           scenario={view.scenario} bind:this={map} {onhex} onhover={(h) => (hover = h)} ongoto={(h) => { if (!locating) hex = h; }}>
@@ -1232,7 +1232,7 @@
               <div class="sf-guide-title"><small>{sideName(view.to_act)} · {delegated?'Staff':seats[view.to_act]==='model'?'LLM':seats[view.to_act]==='bot'?'Computer':automatic?'Staff':'Human'}</small>
                 <button onclick={()=>manual(stageGuide![2])}>§ {stageGuide[2]} ↗</button></div>
               {#if watching}
-                <h2 data-testid="watch-phase">{view.support?.title ?? stageGuide[0]}</h2>
+                <h2 data-testid="watch-phase">{view.pending ? 'Resolving orders' : view.support?.title ?? stageGuide[0]}</h2>
                 <p>{paused ? 'Step plays one order at a time.' :
                   spectator ? 'Both commanders are playing automatically.' : 'The game stops at your next decision.'}</p>
               {:else if gunPlan}

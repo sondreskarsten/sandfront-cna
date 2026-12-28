@@ -49,4 +49,4 @@
 }
 
 /* A paused computer turn offers navigation, without its live service rosters. */
-#app .board.watching :is(.sf3-services,.sf3-pins,.sf3-service-card,.sf3-way){display:none}
+#app .board[data-watching] :is(.sf3-services,.sf3-pins,.sf3-service-card,.sf3-way){display:none}
