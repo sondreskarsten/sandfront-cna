@@ -141,13 +141,73 @@ impl GameState {
         Ok(vec![event])
     }
 
+    /// A single pass over the orders. Capture changes the side but
+    /// keeps the same supply id and its attached points. An ordinary
+    /// detachment moves everything to the general hex pool.
+    fn check_supply_holdings(&self, data: &Data) -> anyhow::Result<()> {
+        use crate::piece::Location;
+        use anyhow::ensure;
+        use cna_data::scenario::SupplyKind;
+
+        let mut held = BTreeMap::<PieceId, u32>::new();
+        // A §59.66 purchase takes the first unused real supply id
+        // following the printed land-only blocks (setup.rs).
+        let opening = data.scenario.land_only();
+        let mut next = BTreeMap::new();
+        for side in [Side::Axis, Side::Cw] {
+            let printed: u32 = opening.side(side).supply.iter()
+                .filter(|b| b.kind == Some(SupplyKind::SupplyUnit)).map(|b| b.count).sum();
+            next.insert(side, printed);
+        }
+        for entry in &self.log {
+            match &entry.order {
+                Order::CreateStartingSupply { .. } => {
+                    let n = next.get_mut(&entry.player).expect("known side");
+                    *n += 1;
+                    held.insert(PieceId::supply(entry.player, *n), 30);
+                }
+                Order::AttachMotorisation { piece } => {
+                    if let Some(p) = self.pieces.get(piece).filter(|p| p.kind.is_supply()) {
+                        ensure!(held.insert(piece.clone(), p.supply_transport_needed()).unwrap_or(0) == 0,
+                            "supply transport already assigned");
+                    }
+                }
+                Order::DetachMotorisation { piece } => {
+                    held.remove(piece);
+                }
+                Order::TransferSupplyTransport { piece, points, .. } => {
+                    ensure!(*points != 0 && self.pieces.get(piece).is_some_and(|p| p.kind.is_supply()),
+                        "invalid supply transport receiver");
+                    let n = held.entry(piece.clone()).or_default();
+                    *n = n.checked_add_signed(*points)
+                        .ok_or_else(|| anyhow::anyhow!("invalid supply transport transfer"))?;
+                }
+                _ => {}
+            }
+        }
+        for p in self.pieces.values().filter(|p| p.kind.is_supply()) {
+            let expected = held.get(&p.id).copied().unwrap_or(0);
+            // Empty or destroyed supplies may have released their points
+            // during another order. No live supply can shed them silently.
+            ensure!(p.motorised == expected || (p.location == Location::Eliminated && p.motorised == 0),
+                "invalid supply transport held by {}", p.id);
+        }
+        Ok(())
+    }
+
     /// A row must be backed by a paid placement. Only transfers can
     /// increase medium stock. Monthly losses and patrols can reduce it.
     pub(crate) fn check_supply_convoys(&self, data: &Data) -> anyhow::Result<()> {
         use anyhow::ensure;
+        if self.supply_convoys.is_empty() && !self.log.iter().any(|entry| matches!(
+            &entry.order, Order::PlaceStartingTrucks { .. } | Order::TransferSupplyTransport { .. }
+        )) {
+            return Ok(());
+        }
+        self.check_supply_holdings(data)?;
         for side in [Side::Axis, Side::Cw] {
             let rows = self.supply_convoys.get(&side).map_or(&[][..], Vec::as_slice);
-            let mut limits = Vec::<i64>::new();
+            let mut limits = Vec::<Trucks>::new();
             let mut spent = BTreeMap::<u32, Trucks>::new();
             for entry in self.log.iter().filter(|e| e.player == side) {
                 match &entry.order {
@@ -168,9 +228,7 @@ impl GameState {
                         ensure!(*trucks != Trucks::default() && used.light <= spec.trucks.light
                             && used.medium <= initial && used.heavy <= spec.trucks.heavy,
                             "truck allocation overspent");
-                        ensure!(row.trucks.light <= trucks.light && row.trucks.heavy <= trucks.heavy,
-                            "convoy gained light or heavy trucks");
-                        limits.push(i64::from(trucks.medium) + i64::from(trucks.heavy));
+                        limits.push(*trucks);
                     }
                     Order::CreateStartingSupply { pool, .. } => {
                         let used = spent.entry(*pool).or_default();
@@ -180,15 +238,27 @@ impl GameState {
                         let Some(limit) = convoy.checked_sub(1).and_then(|i| limits.get_mut(i as usize)) else {
                             anyhow::bail!("invalid supply convoy number");
                         };
-                        *limit -= i64::from(*points);
-                        ensure!(*limit >= 0, "convoy overspent");
+                        // Losses can only lower each class. Applying the
+                        // same medium-first debit to upper bounds preserves
+                        // this property even if losses preceded the order.
+                        let n = points.unsigned_abs();
+                        if *points > 0 {
+                            let medium = limit.medium.min(n);
+                            limit.medium -= medium;
+                            limit.heavy = limit.heavy.checked_sub(n - medium)
+                                .ok_or_else(|| anyhow::anyhow!("convoy overspent"))?;
+                        } else {
+                            limit.medium = limit.medium.checked_add(n)
+                                .ok_or_else(|| anyhow::anyhow!("invalid convoy return"))?;
+                        }
                     }
                     _ => {}
                 }
             }
             ensure!(rows.len() == limits.len(), "unpaid supply convoy");
             for (row, max) in rows.iter().zip(limits) {
-                ensure!(i64::from(row.trucks.medium) + i64::from(row.trucks.heavy) <= max
+                ensure!(row.trucks.light <= max.light && row.trucks.medium <= max.medium
+                    && row.trucks.heavy <= max.heavy
                     && row.trucks.medium.checked_add(row.trucks.heavy)
                         .and_then(|n| n.checked_add(row.trucks.light)).is_some(), "invalid convoy balance");
                 ensure!(!row.eliminated || row.total() == 0, "eliminated convoy has trucks");
@@ -273,6 +343,25 @@ mod tests {
         assert_eq!(game.pieces[&id].motorised, 30);
         assert_eq!(game.cpa(&game.pieces[&id]), Some(15));
         let mut game = GameState::from_json(&game.to_json().unwrap(), &data).unwrap();
+        let mut fake = game.clone();
+        fake.pieces.get_mut(&id).unwrap().motorised = 90;
+        assert!(GameState::from_json(&fake.to_json().unwrap(), &data).is_err());
+        let mut fake = game.clone();
+        fake.supply_convoys.get_mut(&AXIS).unwrap()[0].trucks = trucks(5, 2, 0);
+        assert!(GameState::from_json(&fake.to_json().unwrap(), &data).is_err());
+        let mut mixed = game.clone();
+        mixed.apply(&data, AXIS, Order::DetachMotorisation { piece: id.clone() }).unwrap();
+        mixed.apply(&data, AXIS, Order::AttachMotorisation { piece: id.clone() }).unwrap();
+        mixed.apply(&data, AXIS, transfer(1, -10)).unwrap();
+        mixed.supply_convoys.get_mut(&AXIS).unwrap()[0].lose_to_patrol();
+        assert_eq!(mixed.supply_convoys[&AXIS][0].trucks, trucks(5, 9, 2));
+        mixed.supply_convoys.get_mut(&AXIS).unwrap()[0].lose_monthly(6);
+        assert_eq!(mixed.supply_convoys[&AXIS][0].trucks, trucks(0, 8, 2));
+        GameState::from_json(&mixed.to_json().unwrap(), &data).unwrap();
+        mixed.pieces.get_mut(&id).unwrap().load = Some(crate::piece::Load { ammo: 0, fuel: 0 });
+        mixed.retire_if_empty(&id, &mut Vec::new());
+        assert_eq!(mixed.pieces[&id].motorised, 0);
+        GameState::from_json(&mixed.to_json().unwrap(), &data).unwrap();
         refuse(&mut game, &data, transfer(1, -31));
         game.apply(&data, AXIS, transfer(1, -30)).unwrap();
         assert_eq!(game.supply_convoys[&AXIS][0].trucks, trucks(5, 30, 2));
