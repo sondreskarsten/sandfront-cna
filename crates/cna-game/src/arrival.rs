@@ -309,6 +309,11 @@ impl GameState {
         let sheet = data.oa.unit(new).expect("the OA sheet names it");
         let p = self.pieces.get_mut(&piece).expect("renamed");
         p.id_code = sheet.id_code.clone();
+        // Basic morale comes from the new formation, unlike the surviving
+        // gun points, CP and cohesion carried by the same battalion.
+        if self.modules.dated_division_assignments && new.as_str() == "unit:de:ii-155-arty-bn" {
+            p.morale = data.oa.morale(new);
+        }
         if sheet.parent.is_some() {
             p.parent = sheet.parent.clone();
         }
@@ -529,6 +534,7 @@ mod tests {
         assert_eq!(state.pieces[&new].parent, artillery.unit());
         assert_eq!(state.pieces[&new].toe, strength);
         assert_eq!(state.pieces[&new].attached_to, hq.unit());
+        assert_eq!(state.pieces[&new].morale, Some(1));
         assert_eq!(state.log.last().unwrap().order, attach);
         assert_eq!(state.pieces[&infantry].parent, prior);
         assert!(!state.pieces.contains_key(&old));
