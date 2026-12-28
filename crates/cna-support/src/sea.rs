@@ -344,6 +344,10 @@ fn sailing_cost(a: &str, b: &str) -> f64 {
     (if from != 0. { from } else { to }) * 12.5 + sea_route(coast(a, from), coast(b, to))
 }
 
+fn opening_blocks(group: usize, name: &str) -> f64 {
+    if name == "Tobruk" && group <= 2 { 3. } else { 0. }
+}
+
 impl Port {
     pub fn level(&self) -> f64 {
         (self.max - self.damage - self.blocked - self.mines).max(0.)
@@ -538,7 +542,7 @@ impl<'a> Run<'a> {
                 owner: Some(if axis { Side::Axis } else { Side::Cw }),
                 max: row.level,
                 tons: row.tons,
-                blocked: if name == "Tobruk" && group <= 2 { 3. } else { 0. },
+                blocked: opening_blocks(group, name),
                 damage: match group {
                     2 if name == "Benghazi" => 3.,
                     4 if name == "Benghazi" => 2.,
@@ -2048,6 +2052,50 @@ fn validate_replies(replies: Option<&Lanes<String>>, orders: &[Cargo]) -> Res<()
     })), "Invalid convoy size reply.")
 }
 
+// Before production the two September manifests carry supplies only.
+// Use the printed stage limit at booking, shared by all entries for the
+// same port and stage. Subsequent damage, occupation or repair affects
+// unloading, not whether the original reservation could have been made.
+fn september_cargo(orders: &[Cargo]) -> Res<()> {
+    let d = charts();
+    let mut used = HashMap::new();
+    for o in orders {
+        manifest(o)?;
+        check(matches!(o.lane, 2 | 3 | 6) && o.cargo.keys().all(|k| SUPPLIES.contains(&k.as_str())),
+            "Invalid September lane or cargo.")?;
+        let name = &d.lanes[o.lane as usize - 1].port;
+        let row = &d.ports[name];
+        let port = Port {
+            max: row.level, tons: row.tons, blocked: opening_blocks(1, name),
+            ..Port::default()
+        };
+        let total = used.entry((name, o.stage as u8)).or_insert(0.);
+        *total += mass(&o.cargo);
+        check(*total <= port.capacity(), "September port stage capacity exceeded.")?;
+    }
+    Ok(())
+}
+
+/// Native restores also validate the full naval record. Once a plan
+/// sails its die is gone, but the first two support draws belong to
+/// these plans. Search, attacks and unloading can only reduce their mass.
+pub fn validate_september_lift(s: &Sea, dice: [f64; 2]) -> Res<()> {
+    validate_sea(s)?;
+    let rate = charts().rates[0].as_str();
+    check(s.rate(1.) == Some(rate), "Altered September shipping rate.")?;
+    for (i, die) in dice.into_iter().enumerate() {
+        if let Some(p) = s.scheduled.get(&(i as u32 + 1)) {
+            check(p.die == die, "Altered September convoy roll.")?;
+        }
+        if s.stamps.get("convoys-axis") == Some(&(4. + 3. * i as f64)) {
+            let aboard = s.sailing.iter().map(|o| mass(&o.cargo)).sum::<f64>();
+            check(s.current_rate.get().and_then(Option::as_deref) == Some(rate)
+                && aboard <= tonnage(rate, die) * 24., "September sailing exceeds rolled capacity.")?;
+        }
+    }
+    Ok(())
+}
+
 /// Land and naval restores both check the September cargo. Before the
 /// first ordinary schedule the two plans are pending. Sailing consumes a
 /// plan, even if empty, and it must never reappear as a second allowance.
@@ -2057,7 +2105,6 @@ pub fn validate_september(s: &Sea) -> Res<()> {
     let closed = s.stamps.contains_key("end-booking-axis");
     let sailed = s.stamps.get("convoys-axis").copied();
     let finished = s.stamps.get("end-convoys-axis").copied();
-    let lane = |n| matches!(n, 2 | 3 | 6);
     let valid = match sailed {
         None => finished.is_none() && s.sailing.is_empty() && s.scheduled.len() == 2
             && s.scheduled.get(&1).is_some_and(|p| p.sealed == closed)
@@ -2072,12 +2119,15 @@ pub fn validate_september(s: &Sea) -> Res<()> {
     };
     check(valid, "Invalid September bookings.")?;
     if sailed.is_none() || sailed == Some(4.) {
-        check(s.scheduled.values().all(|p| p.left() >= 0. && p.orders.iter().all(|o| lane(o.lane)))
-            && s.menu.as_ref().and_then(|m| m.lane.get()).is_none_or(|&n| lane(n)),
-            "Invalid September lane or capacity.")?;
+        for plan in s.scheduled.values() {
+            september_cargo(&plan.orders)?;
+            check(plan.left() >= 0., "Invalid September capacity.")?;
+        }
+        check(s.menu.as_ref().and_then(|m| m.lane.get()).is_none_or(|&n| matches!(n, 2 | 3 | 6)),
+            "Invalid September lane.")?;
     }
     if sailed == Some(4.) || sailed == Some(7.) {
-        check(s.sailing.iter().all(|o| lane(o.lane)), "Invalid September sailing lane.")?;
+        september_cargo(&s.sailing)?;
     }
     Ok(())
 }
