@@ -265,7 +265,7 @@ impl<'a> Run<'a> {
             let record = !partial && cost > 0. && order["assign-forces"].is_object();
             let source = if record {
                 let mut lots = vec![(AmmoSource::Unit, self.me().units.get(id).map_or(0., |u| u.ammo)), (AmmoSource::Dump, self.held(h, Kind::Ammo))];
-                for i in self.first_line_ammo(h) {
+                for i in self.first_line_cargo(h) {
                     let t = &self.me().trucks[i];
                     lots.push((AmmoSource::Truck(t.id.clone()), t.cargo.ammo));
                 }

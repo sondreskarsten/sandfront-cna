@@ -309,9 +309,9 @@ impl<'a> Run<'a> {
                 ids.contains(a) && self.v.piece(a).and_then(Piece::hex) == Some(h))
         }).map(|(i, _)| i).collect()
     }
-    // §50.15: any friendly first-line truck here can feed the guns.
+    // §§49.16, 50.15: a friendly first-line truck here can supply fuel or ammunition.
     // Personal loads stay with their holders. A convoy must unload first.
-    pub(crate) fn first_line_ammo(&self, h: &str) -> Vec<usize> {
+    pub(crate) fn first_line_cargo(&self, h: &str) -> Vec<usize> {
         self.me().trucks.iter().enumerate().filter(|(_, t)| {
             t.parked() && t.count > 0. && t.hex == h && t.attached.as_ref()
                 .and_then(|id| self.v.piece(id))
@@ -319,12 +319,17 @@ impl<'a> Run<'a> {
         }).map(|(i, _)| i).collect()
     }
     fn supply_cargo(&self, h: &str, k: Kind, ids: &[String]) -> Vec<usize> {
-        if k != Kind::Ammo {
+        if !matches!(k, Kind::Ammo | Kind::Fuel) {
             return self.attached_cargo(h, ids);
         }
         // Empty ids query the dump alone (transport reserves, raids, etc).
         if ids.iter().any(|id| self.v.piece(id).is_some_and(|p| p.side == self.side && p.fights() && p.hex() == Some(h))) {
-            self.first_line_ammo(h)
+            let mut trucks = self.first_line_cargo(h);
+            if k == Kind::Fuel {
+                // Keep the moving stack’s own cargo ahead of neighbouring trucks.
+                trucks.sort_by_key(|&i| !self.me().trucks[i].attached.as_ref().is_some_and(|id| ids.contains(id)));
+            }
+            trucks
         } else {
             self.attached_cargo(h, ids)
         }
@@ -457,9 +462,11 @@ impl<'a> Run<'a> {
             return bills.iter().fold(0., |n, (_, bill)| n + bill);
         }
         let paid = self.fuel_paid(h, bills, ids);
-        let trucks = self.attached_cargo(h, ids);
+        let trucks = self.supply_cargo(h, Kind::Fuel, ids);
         let loads: Vec<Vec<usize>> = paid.iter()
-            .map(|(id, ..)| if self.own_first(id) { self.attached_cargo(h, std::slice::from_ref(id)) } else { vec![] }).collect();
+            .map(|(id, ..)| if self.own_first(id) {
+                trucks.iter().copied().filter(|&i| self.me().trucks[i].with(id)).collect()
+            } else { vec![] }).collect();
         let s = self.mine();
         let mut paid_all = 0.;
         for ((id, tank, drawn), loads) in paid.into_iter().zip(loads) {
