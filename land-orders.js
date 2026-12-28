@@ -537,8 +537,12 @@
         const troops=mine.filter(q=>q.kind==='combat' && q.toe && !q.guard && q.unit_type!=='Infantry guard');
         const armed=q=>v.field.units[q.id]?.ammo>0 && v.field.units[q.id].dry===0 &&
           !leaving[q.id] && !leaving[lead(q).id] && q.status!=='in-training';
+        // §50.2. The destination has no ammunition. Bring enough for
+        // one close-assault point, the commander's cheaper gun attack.
+        const shot=globalThis.SimData?.tables_01?.tables?.find(t=>t.id==='50.2')?.logistics_played?.['close assault, gun'];
+        if(!shot) return;
         const guns=troops.filter(q=>q.garrison_of===at(q) && !parent(q) && antiTank(q) &&
-          parseInt(q.cpa)>0 && armed(q) && !v.field.pins?.includes(q.id) && contact(at(q))>1 &&
+          parseInt(q.cpa)>0 && armed(q) && v.field.units[q.id].ammo>=shot && !v.field.pins?.includes(q.id) && contact(at(q))>1 &&
           !troops.some(x=>x.garrison_of===at(q) && at(x)!==at(q)) &&
           troops.some(x=>at(x)===at(q) && lead(x)!==q && armed(x)));
         if(!guns.length) return;

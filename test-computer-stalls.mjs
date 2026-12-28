@@ -24,43 +24,60 @@ test('A covered garrison can reinforce a silent line and fire on armour',t=>{
   axis.units[empty].ammo=0
   axis.units[gun].short=25
   axis.dumps={}
-  const g=reopen(t,JSON.stringify(s)), before=g.save()
-  const pick=LandOrders.candidates(g)[0]
-  assert.ok(g.save()===before)
-  assert.deepEqual(pick.order.move?.pieces,[gun])
-  assert.equal(pick.order.move.path.at(-1),'C3426')
-  const events=issue(g,'axis',pick.order)
-  assert.equal(events.reduce((n,e)=>n+(e.moved?.cost||0),0),11)
-  assert.ok(events.some(e=>e.campaign?.includes('18 fuel for 11 movement CP')))
-  const after=view(g)
-  assert.equal(after.pieces[cover].location.hex,'C4321')
-  assert.equal(after.pieces[gun].location.hex,'C3426')
-  let attacked=false
-  for(let n=0;n<16 && !attacked;n++){
-    const v=view(g),{order}=LandOrders.candidates(g,v)[0]
-    const out=issue(g,v.to_act,order)
-    if(order.assault){
-      assert.equal(order.assault.target,'C3427')
-      assert.equal(v.field.units[gun].ammo,6)
-      assert.ok(out.some(e=>e['losses-due']?.side==='axis'))
-      attacked=true
+  // §50.2. The commander prefers close assault to anti-armour fire.
+  // One point less would strand the battery at the front without a shot.
+  const minimum=globalThis.SimData.tables_01.tables.find(x=>x.id==='50.2').logistics_played['close assault, gun']
+  for(const ammo of [minimum-1,minimum,18]){
+    axis.units[gun].ammo=ammo
+    const g=reopen(t,JSON.stringify(s)), before=g.save()
+    assert.equal(view(g).field.units[gun].fuel,18)
+    assert.equal(globalThis.SandLogistics.fireCost(g.ctx(),[gun],{'assign-forces':{
+      assignments:[{piece:gun,close_assault:[{target:'C3427',points:1}]}]}}),minimum)
+    const pick=LandOrders.candidates(g)[0]
+    assert.ok(g.save()===before)
+    if(ammo<minimum){
+      assert.ok(['end-segment','pass'].includes(pick.order),JSON.stringify(pick.order))
+      issue(g,'axis',pick.order)
+      assert.equal(g.state.logistics.axis.units[gun].fuel,18)
+      assert.equal(view(g).pieces[gun].location.hex,'C4321')
+      continue
     }
+    assert.deepEqual(pick.order.move?.pieces,[gun])
+    assert.equal(pick.order.move.path.at(-1),'C3426')
+    const events=issue(g,'axis',pick.order)
+    assert.equal(events.reduce((n,e)=>n+(e.moved?.cost||0),0),11)
+    assert.ok(events.some(e=>e.campaign?.includes('18 fuel for 11 movement CP')))
+    const after=view(g)
+    assert.equal(g.state.logistics.axis.units[gun].fuel,0)
+    assert.equal(after.pieces[cover].location.hex,'C4321')
+    assert.equal(after.pieces[gun].location.hex,'C3426')
+    let attacked=false
+    for(let n=0;n<16 && !attacked;n++){
+      const v=view(g),{order}=LandOrders.candidates(g,v)[0]
+      const out=issue(g,v.to_act,order)
+      if(order.assault){
+        assert.equal(order.assault.target,'C3427')
+        assert.equal(v.field.units[gun].ammo,ammo===minimum?0:6)
+        assert.ok(out.some(e=>e['losses-due']?.side==='axis'))
+        attacked=true
+      }
+    }
+    assert.ok(attacked)
   }
-  assert.ok(attacked)
 })
 
 // A second fixture exercises the ordinary probe limit and the separate
 // case where arrivals from the boxes have used the entire movement budget.
-function choose({count=5,guard=false,absent=false,near=false,blocked=false,
+function choose({side='axis',ammo=8,count=5,guard=false,absent=false,near=false,blocked=false,
     held=false,unarmed=false,dry=false,empty=false,stock=false,missing=false,
     enemy='Tank Bn-Eq',dp=0,interrupt=false,pin=false,cycle=0,away=false,
     withdrawing=false,ordinary=false,offTarget=false,already=false,loaded=false,distant=false}={}){
-  const piece=(id,hex='C4321')=>({id,kind:'combat',side:'axis',toe:3,location:{hex},cpa:'15'})
+  const piece=(id,hex='C4321')=>({id,kind:'combat',side,toe:3,location:{hex},cpa:'15'})
   const pieces={
     gun:{...piece('gun'),unit_type:'Anti-tank Bn-Eq',garrison_of:'C4321'},
     cover:{...piece('cover'),unit_type:guard?'Infantry guard':'Infantry',garrison_of:'C4321'},
     line:piece('line','C3426'),
-    foe:{...piece('foe',near?'C4322':'C3427'),unit_type:enemy,side:'cw'}
+    foe:{...piece('foe',near?'C4322':'C3427'),unit_type:enemy,side:side==='cw'?'axis':'cw'}
   }
   if(distant)pieces.gun.cpa='1'
   if(absent)delete pieces.cover
@@ -74,16 +91,17 @@ function choose({count=5,guard=false,absent=false,near=false,blocked=false,
   const units=Object.fromEntries(Object.keys(pieces).map(id=>[id,{ammo:8,dry:0}]))
   if(unarmed)units.cover.ammo=0
   if(dry)units.gun.dry=1
-  if(empty)units.gun.ammo=0
+  units.gun.ammo=empty?0:ammo
   if(missing)delete units.line
   else units.line.ammo=loaded?1:0
-  const v={to_act:'axis',scenario:'campaign-game',combined:true,pieces,moved,cycle,
+  const v={to_act:side,scenario:'campaign-game',combined:true,pieces,moved,cycle,
     withdrawals_due:withdrawing?{gun:true}:{},
     clock:{phase:'movement-combat',segment:'movement',game_turn:30,stage:3},
     field:{units,pins:pin?['gun']:[],markers:stock?[{hex:'C3426',ammo:1}]:[]}}
   const probes=[],ok='{"ok":[]}',illegal='{"illegal":{"reason":"C3426 stacking"}}'
   const model={
     reachable(side,raw){
+      assert.equal(side,v.to_act)
       const [id]=JSON.parse(raw)
       probes.push(id)
       if(held)return illegal
@@ -116,4 +134,11 @@ test('Preserve cover, visible contact, supply, movement rules and stacking',()=>
     assert.ok(r.probes.length<=1,key)
   }
   assert.equal(choose({enemy:'Infantry'}).move,undefined)
+})
+
+test('A garrison gun needs one affordable close-assault point on either side',()=>{
+  for(const side of ['axis','cw']){
+    assert.deepEqual(choose({side,ammo:1}),{move:undefined,probes:[]})
+    assert.deepEqual(choose({side,ammo:2}),{move:'gun',probes:['gun']})
+  }
 })
