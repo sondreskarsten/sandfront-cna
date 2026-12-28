@@ -1273,7 +1273,9 @@ impl<'a> Run<'a> {
                     self.planning(p, &mut list);
                     return list;
                 }
-                self.rail_jobs(&mut list);
+                if self.side == Side::Cw || !self.w.naval_rail {
+                    self.rail_jobs(&mut list);
+                }
                 self.convoy_jobs(&mut list);
                 for (h, pieces) in &self.stacks() {
                     let _ = self.demolition(h, pieces, false, &mut list);
@@ -1287,6 +1289,10 @@ impl<'a> Run<'a> {
                     self.relocation_jobs(&mut list);
                     self.crew_moves(&mut list);
                 }
+            }
+            "axis-rail" if self.side == Side::Axis && self.w.naval_rail => {
+                self.rail_jobs(&mut list);
+                return list;
             }
             "truck-repair" => {
                 self.repair_jobs(&mut list);

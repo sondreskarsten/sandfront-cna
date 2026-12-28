@@ -1073,6 +1073,11 @@ impl GameState {
             let actor = self.to_act();
             self.command.as_mut().expect("validated combined game")
                 .advance((!deploying).then_some(before), self.clock, actor);
+            if self.naval_rail() && (deploying || before.game_turn != self.clock.game_turn)
+                && self.axis_may_hold_rail(data)
+            {
+                self.command.as_mut().expect("combined game").schedule_axis_rail();
+            }
         }
         Ok(events)
     }
