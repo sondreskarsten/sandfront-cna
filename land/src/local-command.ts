@@ -8,6 +8,7 @@ export type LocalCommand = {
   paused: boolean;
   privacy: boolean;
   findFormation: boolean;
+  skipEmptyReactions: boolean;
   pace: number;
 };
 
@@ -16,7 +17,7 @@ export function localCommand(side?: Side, combined = false): LocalCommand {
     seats: { axis: side === "cw" ? "bot" : "human", cw: side === "axis" ? "bot" : "human" },
     staff: { axis: combined && side === "axis", cw: combined && side === "cw" },
     autoLoss: { axis: side === "axis", cw: side === "cw" },
-    paused: false, privacy: false, findFormation: !!side, pace: side ? 80 : 350,
+    paused: false, privacy: false, findFormation: !!side, skipEmptyReactions: true, pace: side ? 80 : 350,
   };
 }
 
@@ -52,7 +53,8 @@ export async function resumeCommand(save: string): Promise<LocalCommand> {
         (seats.axis === "bot") !== (seats.cw === "bot");
       // An older campaign never silently gives up a casualty decision.
       const autoLoss = { axis: record.autoLoss?.axis === true, cw: record.autoLoss?.cw === true };
-      return { seats, staff, pace, findFormation, autoLoss, privacy: record.privacy === true, paused: paused || (seats.axis === "bot" && seats.cw === "bot") };
+      return { seats, staff, pace, findFormation, autoLoss, skipEmptyReactions: record.skipEmptyReactions !== false,
+        privacy: record.privacy === true, paused: paused || (seats.axis === "bot" && seats.cw === "bot") };
     }
   } catch { /* Continue with manual control if preferences are unavailable. */ }
   return localCommand();

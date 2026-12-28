@@ -37,6 +37,7 @@
   import StartScreen from "./StartScreen.svelte";
   import { localCommand, rememberCommand, resumeCommand, emptyFieldOrder, pendingPlacement, suggestedLosses } from "./local-command";
   import { movementOpening, interruptedMarch, hasMarch } from "./mobile-formations";
+  import { emptyReaction } from "./empty-reaction";
   import Lobby from "./Lobby.svelte";
   import { type Account, SIGN_IN_URL, me } from "./lobby";
   import JoinScreen from "./JoinScreen.svelte";
@@ -104,9 +105,11 @@
   let staff=$state({axis:false,cw:false});
   let autoLoss=$state({axis:false,cw:false});
   let findFormation = $state(false);
+  let skipEmptyReactions = $state(true);
   let opening = false;
   let returnToMarch = false;
-  function cancelOpening() { opening = false; returnToMarch = false; }
+  let gestures = 0;
+  function cancelOpening() { opening = false; returnToMarch = false; gestures++; }
   let seats:Seats=$state({axis:'human',cw:'human'});
   let privacy=$state(false), paused=$state(false), deploying=$state(false), busy=$state(false);
   let editing=$state(false), pace=$state(350), problem=$state(''), message=$state(''), input=$state(''), prompt=$state('');
@@ -191,6 +194,17 @@
     busy=true;problem=''
     try{
       let pick:Candidate|undefined
+      if(reactionAnswer){
+        const session=engine, position=view
+        const live=()=>token===version && engine===session && session.game===current && view===position &&
+          skipEmptyReactions && !curtain && !editing && !deploying && chapter<0 &&
+          seats[who]==="human" && seats[who==="axis"?"cw":"axis"]==="bot"
+        if(!await queueOrder("pass",()=>live() && emptyReaction(session,position,seats,live)==="pass",
+          sideName(who)+" had no legal reaction move.")){
+          if(live())throw Error("Review the reaction before continuing.")
+        }
+        return
+      }
       if(lossAnswer){
         const position=view;
         const checked=await engine.preview(who, {"take-losses":{losses:lossAnswer}})
@@ -246,6 +260,7 @@
     staff=config.staff
     autoLoss=config.autoLoss
     findFormation=config.findFormation
+    skipEmptyReactions=config.skipEmptyReactions
     paused=config.paused
     privacy=config.privacy
     pace=config.pace
@@ -369,7 +384,34 @@
     }).catch(() => { /* Keep ordinary selection available if route validation failed. */ });
     return () => { active = false; };
   });
-  const automatic=$derived(!!view?.to_act&&(seats[view.to_act]!=='human'||delegated||!!emptyAnswer||!!lossAnswer));
+  const reactionAnswer = $derived(skipEmptyReactions && engine instanceof LocalEngine && view?.pending &&
+    "reaction" in view.pending && !curtain && chapter < 0 ? emptyReaction(engine,view,seats) : null);
+  // Select a lone responder once. The map can show its priced destinations
+  // even when moving would require a hidden roll. Never send a move here.
+  const shownReactions = new WeakSet<View>();
+  $effect(() => {
+    const v = view, e = engine, side = v?.to_act;
+    if (!(e instanceof LocalEngine) || !v || !side || !v.pending || !("reaction" in v.pending) ||
+        v.support || v.over || chapter >= 0 || !findFormation || privacy || reactionAnswer ||
+        busy || curtain || editing || paused || planning || deploying || pendingPlacement(v) ||
+        seats[side] !== "human" || seats[side === "axis" ? "cw" : "axis"] !== "bot" ||
+        shownReactions.has(v)) return;
+    shownReactions.add(v);
+    const {eligible,side:owner} = v.pending.reaction;
+    if (owner !== side || eligible.length !== 1 || ticked.length) return;
+    const id = eligible[0], p = v.pieces[id], l = p?.location;
+    if (!p || p.side !== side || p.hidden || !l || typeof l !== "object" || !("hex" in l)) return;
+    let active = true;
+    const gesture = gestures;
+    void e.reachable(side,[id],"react").then(r => {
+      if (!active || gesture !== gestures || v !== view || e !== engine || ticked.length ||
+          document.querySelector("dialog[open]") || !("ok" in r) ||
+          !r.ok.some(route=>route.hex!==l.hex && route.path.length)) return;
+      void locateFormation(l.hex,id);
+    }).catch(()=>{ /* The player can still choose the unit in the panel. */ });
+    return () => { active = false; };
+  });
+  const automatic=$derived(!!view?.to_act&&(seats[view.to_act]!=='human'||delegated||!!emptyAnswer||!!lossAnswer||!!reactionAnswer));
   // Pausing a computer seat is for watching. A human may still intervene
   // in their own delegated support while paused.
   const watching=$derived(!online && chapter<0 && !view?.over && !!view?.to_act && seats[view.to_act]!=='human');
@@ -1041,7 +1083,7 @@
       await writeAutosave(json, () => { if (sequence === saveSequence) savePending = true; });
       if (sequence === saveSequence) {
         saveWarning = "";
-        void rememberCommand(json, {seats: {...seats}, staff: {...staff}, autoLoss: {...autoLoss}, paused, privacy, pace, findFormation}, () => sequence === saveSequence);
+        void rememberCommand(json, {seats: {...seats}, staff: {...staff}, autoLoss: {...autoLoss}, paused, privacy, pace, findFormation, skipEmptyReactions}, () => sequence === saveSequence);
       }
     } catch {
       if (sequence === saveSequence) saveWarning = "Autosave unavailable. Use Save to export your position.";
@@ -1198,7 +1240,10 @@
         {/if}
       {/each}
       <label class="sf-seat">Time between orders<select data-testid="pace" bind:value={pace}><option value={1000}>1 second</option><option value={350}>Fast</option><option value={80}>Brisk</option><option value={10}>Maximum speed</option></select></label>
-      <label class="sf-staff"><input type="checkbox" data-testid="find-formation" bind:checked={findFormation} disabled={privacy}/> {privacy ? "Automatic camera off during private handovers" : "Find ready formations and return to interrupted moves"}</label>
+      {#if (seats.axis==="human" && seats.cw==="bot") || (seats.axis==="bot" && seats.cw==="human")}
+        <label class="sf-staff"><input type="checkbox" data-testid="skip-reactions" bind:checked={skipEmptyReactions}/> Skip reactions when the only unit cannot move</label>
+      {/if}
+      <label class="sf-staff"><input type="checkbox" data-testid="find-formation" bind:checked={findFormation} disabled={privacy}/> {privacy ? "Automatic camera off during private handovers" : "Find mobile units, interrupted marches and lone responders"}</label>
       <label class="sf-staff"><input type="checkbox" bind:checked={privacy}/> Hide the board for hot-seat handover</label>
       <p class="sf-explain">Play locally with open information. The handover screen keeps replies out of sight. Saves contain the complete position.</p>
       {#if !available.axis && !available.cw}<p class="sf-explain">For connected models, start the included Node server and configure one or both commanders. You can also copy orders to a model here.</p>{/if}
@@ -1231,7 +1276,7 @@
     <div class="body">
       <main class="board" data-watching={watching || undefined}
         data-field-order={(purpose==="move" && view.clock.phase==="movement-combat" && onMap && ticked.length>0) ||
-          (view.pending && "losses" in view.pending) || undefined}
+          (view.pending && ("losses" in view.pending || "reaction" in view.pending)) || undefined}
         bind:clientWidth={boardWidth} inert={deploying || busy || (automatic&&!paused)}>
         <Map game={view} onfront={()=>{if(view?.support)hex=null}}
           onempty={()=>{if(preparing&&!storesPanel?.selectAt(null))hex=null}}
@@ -1297,6 +1342,12 @@
                 <h2 data-testid="watch-phase">{view.pending ? 'Resolving orders' : view.support?.title ?? stageGuide[0]}</h2>
                 <p>{paused ? 'Step plays one order at a time.' :
                   spectator ? 'Both commanders are playing automatically.' : 'The game stops at your next decision.'}</p>
+              {:else if reactionAnswer && !paused}
+                <h2>No reaction move</h2>
+                <p>The only eligible unit is immobilised. Staff will continue play.</p>
+              {:else if view.pending && "reaction" in view.pending && ticked.length === 1 && from}
+                <h2>React from {from}</h2>
+                <p>{label(view.pieces[ticked[0]]).long} is selected. Choose a highlighted destination or stay in place.</p>
               {:else if lossAnswer && !paused}
                 <h2>Assigning combat losses</h2>
                 <p>Staff will use the default allocation. Pause to choose casualties yourself.</p>

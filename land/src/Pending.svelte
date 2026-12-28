@@ -123,7 +123,7 @@
       <p class="buttons"><button type="button" data-order="declare-zoc" onclick={() => onorder({ "declare-zoc": { exerting } })}>Declare</button></p>
     {:else if "reaction" in pending}
       {@const d = pending.reaction}
-      <p>An enemy stack has moved next to these units; they may react now (8.5x): tick the ones to move, then click a shaded hex. Pass declines for the rest.</p>
+      <p>An enemy moved next to {d.eligible.length === 1 ? "this unit" : "these units"}. {ticked.length ? "Click a shaded hex to move your selection." : "Choose who should react to see possible moves."}</p>
       <ul class="pieces">
         {#each d.eligible as id (id)}
           <li data-unit={id}>
@@ -131,7 +131,7 @@
           </li>
         {/each}
       </ul>
-      <p class="buttons"><button type="button" data-order="pass" onclick={() => onorder("pass")}>Pass: no (more) reaction</button></p>
+      <p class="buttons"><button type="button" data-order="pass" onclick={() => onorder("pass")}>Stay in place · End reaction</button></p>
     {:else if "sealed" in pending}
       {#if sealed}
         {#key `${view.to_act}:${pending.sealed.step}`}

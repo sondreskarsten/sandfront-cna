@@ -62,6 +62,11 @@ jobs:
             failed=1
           fi
           node --test tests/contact-policy.mjs || failed=1
+          if REACTION_SAVES="$RUNNER_TEMP/react" node --test tests/reaction-handover.mjs; then
+            python -X utf8 -u theatre3d/test-reaction-handover.py "$RUNNER_TEMP/react" proof/react || failed=1
+          else
+            failed=1
+          fi
           if node theatre3d/test-next-formation.mjs "$RUNNER_TEMP/movement.json"; then
             python -X utf8 -u theatre3d/test-next-formation.py "$RUNNER_TEMP/movement.json" proof/navigation || failed=1
           else

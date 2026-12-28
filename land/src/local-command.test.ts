@@ -122,7 +122,7 @@ describe("local field command", () => {
   it("remembers a manual camera and defaults older single player saves to guided movement", async () => {
     const data = storage();
     try {
-      const config = { ...localCommand("axis", true), findFormation: false };
+      const config = { ...localCommand("axis", true), findFormation: false, skipEmptyReactions: false };
       await rememberCommand("position", config, () => true);
       expect(await resumeCommand("position")).toEqual(config);
       const [[key, value]] = data;
