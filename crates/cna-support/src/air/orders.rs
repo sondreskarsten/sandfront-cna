@@ -759,6 +759,11 @@ impl<'a> Run<'a> {
                 continue;
             }
             if selected != h { continue; }
+            let plan = a.flak_missions.at(&h);
+            if a.mission_menu.yes() {
+                return flak::editor(side, &h, plan);
+            }
+            out.push(flak::open(side, &h, plan));
             // §46.27. The guns fire at as many groups as their owner wishes.
             let order = a.flak_order.at(&h).cloned();
             for (id, text) in [("bomber", "Bombers first"), ("low", "Low-flying planes first"), ("fighter", "Fighters first"),

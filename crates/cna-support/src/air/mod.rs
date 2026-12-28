@@ -2,6 +2,7 @@
 pub mod combat;
 pub mod crews;
 pub mod fields;
+mod flak;
 pub mod orders;
 pub mod setup;
 pub mod turn;

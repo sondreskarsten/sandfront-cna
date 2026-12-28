@@ -79,6 +79,8 @@ record!(AirProject {
     left as "left": f64, checked as "checked": f64, ;
 });
 
+record!(FlakPlan { groups as "groups": Vec<String>, only as "only": bool, ; });
+
 record!(Wing {
     side as "side": Option<Side>, bases as "bases": Dict<Base>, squadrons as "squadrons": Vec<Squadron>,
     serial as "serial": f64, orders as "orders": Vec<Flight>, target as "target": Option<String>,
@@ -95,6 +97,7 @@ record!(Wing {
     scouted as "scouted": Vec<String>, stated as "stated": Dict<f64>,
     flak_order as "flakOrder": Dict<String>, double as "double": String, reply as "reply": String, prey as "prey": Dict<String>,
     fights as "fights": Vec<Fight>,
+    mission_menu as "missionMenu": bool, flak_missions as "flakMissions": Dict<FlakPlan>,
 });
 
 record!(WorksHit { stage as "stage": f64, hexes as "hexes": Vec<String>, ; });
