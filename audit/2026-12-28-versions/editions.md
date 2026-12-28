@@ -1,0 +1,44 @@
+# Named editions and actual strength
+
+Compared the browser engine shipped at f192013 with sandfront-rules at 3a7317f801a2e5466500f9679fcfa5083a1d14fc. Run from the repository root with SANDFRONT_RULES set to the clean R checkout and RSCRIPT set if needed.
+
+```sh
+node --test tests/edition-parity.mjs tests/rule-reference.mjs
+```
+
+[editions.R](editions.R) checks the complete resolved choices for each R game against points.csv and version_readings.csv. It checks 116 catalogue points, including 90 marked as code effects. The only edition override is F130 B for vassal-2.1.0, attributed to text-edition-2021 §11.32. Valefisk has no override. In holders.csv the video supports F130 A (claim V472, 5:33:29) and F206 B (section M of the errata). A shared key identifies shared active readings at this pin. It does not establish that every narrated choice was implemented.
+
+| R game | Unmodified rules hash | With the six observed native overrides |
+|---|---|---|
+| spi-1979 | 1d6948c3cda758a82ed768febd4cc245 | 2b07ad8d746573ffcabffa9edb979fcf |
+| valefisk-video | 1d6948c3cda758a82ed768febd4cc245 | 2b07ad8d746573ffcabffa9edb979fcf |
+| vassal-2.1.0 | 71112c98fa3532b4f1685e28eec65f2e | 9eb014c72e799fe51820bec291c719c8 |
+
+Only the SPI projection in this table is recorded by a default combined save. The last column uses reading-profiles.json and keeps the default train and returning-fire readings. The Vassal projection is an R comparison only. Loading an altered version label, F130 value or hash regenerates the original native reference. The [native reference](../../crates/cna-game/src/readings.rs) has no F130 switch.
+
+## Engine measurements
+
+[Paired tests](../../tests/edition-parity.mjs) isolate real campaign infantry, gun and tank counters with supply units on clear ground in controlled land saves. The native engine resolves the orders. R uses the corresponding strength and chart functions. Values below refer to the basic assault differential before shifts, barrage points before shifts, and phasing anti-armour fire at shift zero.
+
+| Case | SPI and video in R | Vassal in R | Native |
+|---|---:|---:|---:|
+| 47/32 gun, 8 raw, roll 21, points / damage | 1 / 0 | 80 / 23 | 1 / 0 |
+| 18/25-pounder, 48 raw barrage | 5 | 480 | 5 |
+| Assault 12 against 5 raw | 0 | 70 | 0 |
+| Assault 6 against 5 raw | 1 | 1 | 1 |
+| Assault 4 against 3 raw | 1 | 1 | 0 |
+| Assault 5 against 4 raw | 1 | 1 | 5 |
+
+R/strength.R lines 179–185 multiply raw above four by ten under B and divide by ten with half-up rounding under A. [Native strength](../../crates/cna-rules/src/strength.rs) uses A. Combat callers include barrage.rs lines 112 and 140 and assault.rs lines 367, 426, 1313 and 1348. Both R readings preserve raw points when both sides have fewer than ten in close assault. Native first zeroes each side at four or below. This independent discrepancy remains under every edition. R/battle.R lines 987–988 pass the raw pair to assault_differential. These checks do not compare complete loss or retreat outcomes.
+
+A separate run of R's seed-4 example confirms a game-level difference. In all three games the first matching shot at C3520 did zero damage. The second at C3020 used eight raw and roll 34. It did one damage in SPI and video and 25 in Vassal. To reproduce in a fresh R process with the same environment, run the following.
+
+```r
+source("audit/2026-12-26-functions/load.R")
+r <- load_rules(Sys.getenv("SANDFRONT_RULES"))
+for (version in r$versions()$version) {
+  sim <- r$simulate_game(stages=2, seed=4, logistics=FALSE, air=FALSE, version=version)
+  print(c(sim$settings$version, sim$settings$rules_hash))
+  print(head(grep("raw points on .* damage", sim$game$log$text, value=TRUE), 3))
+}
+```
