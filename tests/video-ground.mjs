@@ -50,7 +50,7 @@ test('4:51:20–4:54:30 | strength, motorization, gun towing and corrected ammun
     ([k,n])=>Math.ceil(n/light.supply_points[k])),[6,7,7])
 })
 
-test('5:15:05–5:18:10 | d66 33 and the unresolved F152 light truck treatment',()=>{
+test('5:15:05–5:18:10 | d66 33 with the F152 light truck track surcharge',()=>{
   const {columns,rows}=data('tables/breakdown')
   const ground=data('tables/terrain-effects').rows.find(x=>x.terrain==='clear')
   const band=bp=>columns.findIndex(c=>c.min<=bp&&bp<=c.max)
@@ -176,7 +176,10 @@ function attack(t){
   assert.equal(g.state.logistics.axis.units[tank].fuel,36)
   assert.equal(g.state.logistics.axis.units[tank].moveCP,2)
   const fleet=trucks()
-  assert.ok(fleet.every(t=>t.hex==='C3823'&&t.cp===2&&t.bp===4))
+  assert.ok(fleet.every(t=>t.hex==='C3823'&&t.cp===2))
+  // §54.2 F152 B. The two unfinished-road hexsides verified above
+  // count as track. The extra point per step applies only to lights.
+  for(const t of fleet)assert.equal(t.bp,t.type==='light'?6:4,t.id)
   for(const [kind,count,fuel] of [['light',20,140],['medium',15,75],['heavy',15,75]]){
     const groups=fleet.filter(t=>t.type===kind)
     assert.equal(groups.reduce((a,t)=>a+t.count,0),count)
