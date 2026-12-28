@@ -27,7 +27,7 @@ concurrency:
 jobs:
   command:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 27
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -50,6 +50,18 @@ jobs:
           node theatre3d/test-opening-matrix.mjs || failed=1
           python -X utf8 -u theatre3d/test-movement-opening.py proof/opening || failed=1
           node --test tests/video-round33-counter.mjs || failed=1
+          if SANDFRONT_HANDOFF_SAVES="$RUNNER_TEMP/handoff" node --test tests/interrupted-handoff.mjs; then
+            python -X utf8 -u theatre3d/test-interrupted-march.py "$RUNNER_TEMP/handoff" proof/handoff || failed=1
+            python -X utf8 -u theatre3d/test-priority-order.py "$RUNNER_TEMP/handoff/ready.json" Sandfront-3D.html proof/priority || failed=1
+          else
+            failed=1
+          fi
+          if STAFF_HANDOVER_SAVES="$RUNNER_TEMP/casualties" node --test tests/staff-handover.mjs; then
+            python -X utf8 -u theatre3d/test-staff-losses.py "$RUNNER_TEMP/casualties" Sandfront-3D.html proof/casualties || failed=1
+          else
+            failed=1
+          fi
+          node --test tests/contact-policy.mjs || failed=1
           if node theatre3d/test-next-formation.mjs "$RUNNER_TEMP/movement.json"; then
             python -X utf8 -u theatre3d/test-next-formation.py "$RUNNER_TEMP/movement.json" proof/navigation || failed=1
           else
