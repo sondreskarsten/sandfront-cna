@@ -19,6 +19,9 @@ pub struct Log {
     pub scenario: String,
     pub rules_commit: String,
     pub ruleset: Ruleset,
+    /// Informational catalogue projection. Replay uses the pinned native switches.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule_reference: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Modules::is_default")]
     pub modules: Modules,
     pub seed: u64,
@@ -32,6 +35,7 @@ impl GameState {
             scenario: self.scenario.clone(),
             rules_commit: self.rules_commit.clone(),
             ruleset: self.ruleset,
+            rule_reference: crate::readings::reference(self.ruleset),
             modules: self.modules,
             seed: self.rng.seed(),
             orders: self.log.clone(),
@@ -48,6 +52,10 @@ impl GameState {
         if let Some(command) = &self.command {
             let mut save = String::from(r#"{"sandfront":"#);
             save.push_str(&command.save(extension)?);
+            if let Some(reference) = crate::readings::reference(self.ruleset) {
+                save.push_str(r#","rule_reference":"#);
+                save.push_str(&serde_json::to_string(&reference)?);
+            }
             save.push(',');
             save.push_str(&state[1..]);
             return Ok(save);

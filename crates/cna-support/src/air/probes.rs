@@ -158,6 +158,13 @@ fn p1_crusader_opening_rosters_pilots_and_squadron_sizes() {
     };
     assert_eq!(stats(&air.cw, &|q| !q.base.starts_with('M')), [628., 20., 15., 5., 1., 0., 0.]);
     assert_eq!(stats(&air.cw, &|_| true)[0], 702.);
+    assert!(air.cw.waiting.is_empty());
+    for (h, n) in [("Abu Seier", 1.), ("Fayid", 1.), ("Kabrit", 9.), ("E1730", 4.)] {
+        assert_eq!(air.cw.slots(h), n, "{h}");
+    }
+    for h in ["Ismailia", "Deversoir", "Ethiopia"] {
+        assert!(!air.cw.bases.contains_key(h));
+    }
     assert_eq!(stats(&air.axis, &|q| q.nation == "de"), [286., 12., 6., 3., 2., 0., 1.]);
     assert_eq!(stats(&air.axis, &|q| q.nation == "it"), [145., 11., 5., 0., 0., 0., 0.]);
     assert!(!air.axis.squadrons.iter().any(|q| q.model == CR32 as f64));
@@ -298,6 +305,23 @@ fn a_scramble_flies_round_enemy_fighters_on_its_way_40_33() {
     let ring: Vec<&str> = ring.iter().map(String::as_str).filter(|h| direct(from, h) == 1.).collect();
     assert_eq!(ring.len(), 6);
     assert_eq!(detour(from, to, &ring), f64::INFINITY);
+}
+
+#[test]
+fn sheet_a_box_flak_fires_8_87() {
+    for (port, points) in [("Tunis", 15), ("Gabes", 10), ("Tripoli", 26), ("Tripolitania", 10)] {
+        let mut s = Scene::new();
+        s.host.rest = Some(1.);
+        for armed in [true, false] {
+            if !armed {
+                s.air().axis.bases[port].aa.set(0.);
+            }
+            s.host.logs.clear();
+            let mut flights = [flight(JU88, 12., "pin", Side::Cw, &[])];
+            s.run(|r| r.with_air(|r, air| r.reaction_flak(air, &mut flights, &[0], port, Side::Cw, false))).unwrap();
+            assert_eq!(s.host.logs.iter().any(|x| x.starts_with(&format!("{port} · {points} AA vs"))), armed);
+        }
+    }
 }
 
 #[test]

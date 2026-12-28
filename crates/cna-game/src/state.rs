@@ -799,7 +799,11 @@ impl GameState {
             sheet_notes: Default::default(),
             scenario: data.slug().to_owned(),
             rules_commit: data.rules_commit.clone(),
-            ruleset: Ruleset::default(),
+            // The land-only game has no naval window. Keep its original wire format.
+            ruleset: Ruleset {
+                r072: cna_rules::ruleset::R072::LegacyTruckConvoy,
+                ..Ruleset::default()
+            },
             modules,
             clock: Clock::opening(data.scenario.start),
             motorisation,
@@ -1073,6 +1077,11 @@ impl GameState {
             let actor = self.to_act();
             self.command.as_mut().expect("validated combined game")
                 .advance((!deploying).then_some(before), self.clock, actor);
+            if self.naval_rail() && (deploying || before.game_turn != self.clock.game_turn)
+                && self.axis_may_hold_rail(data)
+            {
+                self.command.as_mut().expect("combined game").schedule_axis_rail();
+            }
         }
         Ok(events)
     }

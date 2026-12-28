@@ -107,6 +107,7 @@ impl GameState {
         // dummies, movement payments or naval convoy rolls in this game.
         state.pieces.retain(|_,p| !p.kind.is_supply());
         state.combined=true;
+        state.ruleset.r072 = cna_rules::ruleset::R072::NavalConvoy;
         state.command = Some(crate::command::Command::new(data.slug(), seed)?);
         for p in state.pieces.values_mut(){initial_morale(data,p)}
         state.enroll_sabratha(data);

@@ -157,6 +157,9 @@ impl<'a> Run<'a> {
         })
     }
     pub fn rail_allowed(&self, from: &str, to: &str) -> bool {
+        if self.side == Side::Axis && self.w.naval_rail && self.w.phase != "axis-rail" {
+            return false;
+        }
         if !on_map(from) || !on_map(to) || from == to {
             return false;
         }
@@ -288,7 +291,9 @@ impl<'a> Run<'a> {
                     }
                     let (from, to) = (start.clone(), (*dest).clone());
                     list.push(Offer::new(format!("rail-{start}-{dest}-{k}"), format!("{start} → {dest} · {} {k}", num(n)),
-                        format!("Rail freight · {} of {} tons", num(n * weight), num(tons)), dest, -1., "Railway",
+                        format!("Rail freight · {} of {} tons", num(n * weight), num(tons)), dest,
+                        if !cw && self.w.naval_rail && self.stocked(dest, k) == 0.
+                            && self.own().any(|p| p.at() == dest.as_str()) && longitude(dest) > longitude(start) { 2. } else { -1. }, "Railway",
                         move |r| r.rail_freight(&from, &to, k, n)));
                 }
             }

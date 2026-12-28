@@ -5,6 +5,12 @@ use crate::fleet::{Held, Intake};
 use crate::record::{Dict, num};
 use serde_json::Value;
 
+// §§24.77–24.78. Each Cairo city hex has an airfield without a counter.
+const CAIRO: [&str; 5] = ["E1730", "E1829", "E1830", "E1930", "E1931"];
+
+// §8.87. Printed AA in the four North African boxes on sheet A.
+pub(super) const BOX_AA: [(&str, f64); 4] = [("Tripolitania", 10.), ("Tripoli", 26.), ("Gabes", 10.), ("Tunis", 15.)];
+
 const ALIASES: [(&str, usize); 65] = [
     ("CR.42", 46), ("CR.32", 45), ("Ba.65", 53), ("Ba.88", 54), ("SM.79", 62), ("SM.81", 63), ("Ca.309", 56), ("Ro.37bis", 61),
     ("Z.501", 58), ("BR.20", 55), ("Z.1007bis", 60), ("Z.1007", 60), ("G.50", 50), ("MC.200", 48), ("MC.202", 49), ("Ju87D", 76),
@@ -83,7 +89,7 @@ impl Wing {
         if self.axis() {
             return offmap;
         }
-        !maltese(h) && (matches!(h, "E3613" | "E3714" | "E1730" | "E1829" | "E1830" | "E1930" | "E1931") || offmap && h != "Ethiopia")
+        !maltese(h) && (matches!(h, "E3613" | "E3714") || CAIRO.contains(&h) || offmap && h != "Ethiopia")
     }
     fn free_slot(&self, h: &str) -> bool {
         self.bases.get(h).is_some_and(|b| self.slots(h) < b.capacity)
@@ -94,7 +100,12 @@ impl Wing {
             return Some(h.into());
         }
         let dest = pref.filter(|h| battlefield(h)).unwrap_or(front(group, self.side?));
-        let far = |h: &str| if battlefield(h) { direct(h, dest) } else { 300. };
+        // Preserve the usual deployment at scenario sites before using
+        // printed Cairo fields for overflow. Group 4 already uses E1730.
+        let far = |h: &str| {
+            if CAIRO.contains(&h) && !(group == 4 && h == "E1730") { f64::INFINITY }
+            else if battlefield(h) { direct(h, dest) } else { 300. }
+        };
         self.bases.keys().filter(|h| *h != MALTA && candidate(h)).min_by(|a, b| far(a).total_cmp(&far(b))).cloned()
     }
     fn add_aircraft(&mut self, group: usize, turn: f64, d: Delivery) -> Res<()> {
@@ -184,10 +195,15 @@ impl Wing {
         let mut roster: Vec<usize> = (0..self.squadrons.len()).filter(|&i| self.squadrons[i].base == MALTA).collect();
         let total = pool.capacity;
         let boats = f64::from(u8::from(roster.iter().any(|&i| self.squadrons[i].boat())));
-        let sea = total.min(4.).min(boats.max((total / 7.).floor()));
+        // §§44.11–12. Use the reference setup order Luqa, Takali, Hal Far,
+        // Safi. Group 2 lists five Sunderlands on abstract Malta. The inset
+        // needs one real water level for those boats (§§34.4, 36.3).
+        let sea = total.min(4.).min(boats.max(total - 24.));
         let mut levels = [0., 0., 0., 0., sea.min(3.), (sea - 3.).max(0.)];
-        for i in 0..(total - sea) as usize {
-            levels[i % 4] += 1.;
+        let mut land = total - sea;
+        for i in [1, 0, 3, 2] {
+            levels[i] = land.min(6.);
+            land -= levels[i];
         }
         let guns = self.aa.num();
         let (mut allocated, mut before) = (0., 0.);
@@ -224,11 +240,19 @@ impl<'a> Run<'a> {
         let mut base = |h: &str, max: f64, water: bool| a.add_base(h, max, water, max);
         if cw {
             for row in d.off_map.iter().filter(|r| r.name != "Ethiopia" || turn >= 35.) {
-                base(row.name.split(" (").next().unwrap_or(""), row.maximum, row.name.starts_with("Port Said"));
+                let h = row.name.split(" (").next().unwrap_or("");
+                // §62.33, F218 A. Only the four named off-map sites open.
+                let max = match (group, h) {
+                    (3, "Abu Seier" | "Fayid") => 1.,
+                    (3, "Port Said" | "Kabrit") => row.maximum,
+                    (3, _) => continue,
+                    _ => row.maximum,
+                };
+                base(h, max, row.name.starts_with("Port Said"));
             }
         } else {
             base("Sicily basin", 999., true);
-            for port in ["Tripolitania", "Tripoli", "Gabes", "Tunis"] {
+            for (port, _) in BOX_AA {
                 base(port, 6., false);
             }
             for port in ["Italy", "Sicily", "Crete"] {
@@ -240,10 +264,12 @@ impl<'a> Run<'a> {
         if cw {
             let m = &g.commonwealth.malta;
             let level = m.capacity_sgsu.or(m.capacity_squadrons).unwrap_or(if m.capacity == "full" { 28. } else { m.capacity.as_f64().unwrap_or(0.) });
-            if self.w.scenario != "the-last-chance" {
-                a.add_base(MALTA, 28., false, level);
-            }
+            a.add_base(MALTA, 28., false, level);
             a.aa.set(m.aa_points);
+        } else {
+            for (port, aa) in BOX_AA {
+                a.bases[port].aa.set(aa);
+            }
         }
         let mut base = |h: &str, max: f64, water: bool| a.add_base(h, max, water, max);
         let own = if cw { &g.commonwealth } else { &g.axis };
@@ -288,6 +314,9 @@ impl<'a> Run<'a> {
                 all(&["B5925"], 1., true);
             }
             _ => {}
+        }
+        if cw {
+            all(&CAIRO, 6., false);
         }
     }
 

@@ -614,6 +614,15 @@ impl GameState {
         self.check_anti_armour_hexside(data, from, h)
     }
 
+    /// 15.29: a TOE point with no offensive rating cannot initiate
+    /// an assault. A parenthesised rating still counts for commitment,
+    /// even when another unit stops it contributing to raw strength.
+    pub(super) fn has_assault_points(&self, data: &Data, p: &Piece) -> bool {
+        self.parts(data, p)
+            .iter()
+            .any(|part| part.points > 0 && part.per_point(Kind::Offence, true) > 0)
+    }
+
     /// Whether the phasing unit `p` at `from` may close assault `h`
     /// (15.0, 15.36).
     pub(crate) fn assault_target(
@@ -624,6 +633,12 @@ impl GameState {
         h: &HexId,
     ) -> Result<(), Illegal> {
         self.check_target_hex(data, p, from, h)?;
+        if !self.has_assault_points(data, p) {
+            return Err(Illegal::new(
+                "15.29",
+                format!("{} has no offensive points for a close assault", p.id),
+            ));
+        }
         self.check_assault_hexside(data, p, from, h)
     }
 

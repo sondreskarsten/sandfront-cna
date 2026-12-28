@@ -58,8 +58,42 @@ test('Air strength is derived from each of the four scenario groups, including M
     }
     assert.ok(air.validate(JSON.parse(JSON.stringify(c.air))))
   }
-  const c=game(4,'the-last-chance')
-  assert.equal(c.air.cw.bases.Malta,undefined)
+})
+
+test('§§44.11, 63.46 Malta fields and aircraft are independent of Axis raid permission',()=>{
+  const sites=['M0802','M0704','M0604','M0505','M0506','M0805']
+  for(const [group,scenario,levels] of [
+    [1,'grazianis-offensive',[0,5,0,0,0,0]],
+    [2,'rommels-arrival',[1,6,0,0,1,0]],
+    [3,'operation-crusader',[6,6,0,2,0,0]],
+    [4,'the-long-retreat',[6,6,6,6,3,1]],
+    [4,'the-last-chance',[6,6,6,6,3,1]]
+  ]){
+    const c=game(group,scenario),{cw,axis}=c.air
+    assert.equal(cw.bases.Malta,undefined)
+    assert.deepEqual(sites.map(h=>cw.bases[h].capacity),levels)
+    assert.deepEqual(sites.map(h=>cw.bases[h].maximum),[6,6,6,6,3,1])
+    for(const h of sites)assert.ok(total(cw.squadrons.filter(q=>q.base===h),'qty')<=18*cw.bases[h].capacity)
+    assert.deepEqual(['Tunis','Gabes','Tripoli','Tripolitania'].map(h=>axis.bases[h].aa),[15,10,26,10])
+    const old=structuredClone(c.air)
+    for(const h of ['Tunis','Gabes','Tripoli','Tripolitania'])delete old.axis.bases[h].aa
+    assert.ok(air.validate(old))
+    old.axis.bases.Gabes.aa=11
+    assert.throws(()=>air.validate(old),/Invalid box anti-aircraft points/)
+    if(group!==4)continue
+    const roster=cw.squadrons.filter(q=>sites.includes(q.base))
+    assert.deepEqual([total(roster,'qty'),total(roster,'ready')],[118,80])
+    // Neither opening has an Italian-box bomber. Put the same Ju 88 in
+    // Sicily in both to isolate permission from aircraft availability.
+    axis.squadrons.find(q=>q.model===77).base='Sicily'
+    c.phase='strategic-air'
+    aside(c,'axis')
+    air.begin(c)
+    const offers=ids(c).filter(id=>id.startsWith('level.'))
+    assert.deepEqual(offers.sort(),scenario==='the-long-retreat'?['level.0','level.1']:[])
+    if(scenario==='the-last-chance')assert.throws(()=>air.act(c,'level.1'))
+    else air.act(c,'level.1')
+  }
 })
 
 test('Only the active commander sees sealed orders. Aircraft cannot fly twice and strikes pin live units.',()=>{
@@ -559,14 +593,14 @@ test('Six permanent Malta locations use independent capacity, air defence and co
   assert.ok(air.validate(c.air))
   finish(c,'axis');finish(c,'cw')
   assert.equal(a.bases.M0802.capacity,0)
-  assert.equal(a.bases.M0704.capacity,2)
+  assert.equal(a.bases.M0704.capacity,6)
   c.phase='maintenance'
   finish(c,'cw')
   assert.equal(a.bases.M0802.capacity,0)
   c.turn++
   finish(c,'cw')
   assert.equal(a.bases.M0802.capacity,1)
-  assert.equal(a.bases.M0704.capacity,3)
+  assert.equal(a.bases.M0704.capacity,6)
   c.phase='air'
   air.begin(c)
   const move=air.options(c).find(x=>x.id.startsWith('move.'))

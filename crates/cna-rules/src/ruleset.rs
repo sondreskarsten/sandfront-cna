@@ -86,6 +86,18 @@ pub enum R018 {
     CpChartsStoresText = 3,
 }
 
+/// R-072 / F206 (54.43). New games follow the naval Convoy Stage.
+/// Saves made before this switch ran trains every operations stage.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum R072 {
+    /// Land-only games and saves that predate the timing choice have no wire key.
+    LegacyTruckConvoy = 0,
+    TruckConvoy = 1,
+    #[default]
+    NavalConvoy = 2,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Ruleset {
     pub r001: R001,
@@ -94,6 +106,7 @@ pub struct Ruleset {
     pub r012: R012,
     pub r015: R015,
     pub r018: R018,
+    pub r072: R072,
 }
 
 /// The switches as (ruling id, read, write), so the JSON form and the
@@ -114,7 +127,7 @@ macro_rules! switches {
         impl Ruleset {
             /// Each switch as (ruling id, option number).
             pub fn options(&self) -> Vec<(&'static str, u8)> {
-                vec![$(($id, self.$field as u8)),+]
+                vec![$(($id, self.$field as u8)),+].into_iter().filter(|&(_, n)| n != 0).collect()
             }
 
             /// Sets one switch by ruling id and option number.
@@ -136,6 +149,7 @@ switches! {
     "R-012" => r012: R012 [MustRetreat, BuyOut, NoPathNoWithhold],
     "R-015" => r015: R015 [OwnHexBoth, PhasingOnly, HexAndHexsideBoth],
     "R-018" => r018: R018 [Text, Charts, CpChartsStoresText],
+    "R-072" => r072: R072 [TruckConvoy, NavalConvoy],
 }
 
 impl Serialize for Ruleset {
@@ -146,18 +160,18 @@ impl Serialize for Ruleset {
 }
 
 impl<'de> Deserialize<'de> for Ruleset {
-    /// Every switch must be given and no other key: a saved ruleset pins
-    /// the game's rules completely.
+    /// Fill omitted switches from the current defaults. A complete historical
+    /// six-switch record predates R-072 and retains operations-stage trains.
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Ruleset, D::Error> {
         let map = BTreeMap::<String, u8>::deserialize(d)?;
         let mut rules = Ruleset::default();
         for (id, option) in &map {
             rules.set(id, *option).map_err(D::Error::custom)?;
         }
-        for id in SWITCHED {
-            if !map.contains_key(*id) {
-                return Err(D::Error::custom(format!("{id}: missing")));
-            }
+        if !map.contains_key("R-072") && ["R-001","R-009","R-011","R-012","R-015","R-018"]
+            .iter().all(|id| map.contains_key(*id))
+        {
+            rules.r072 = R072::LegacyTruckConvoy;
         }
         Ok(rules)
     }
@@ -212,7 +226,7 @@ mod serde_tests {
 
     /// Rulings on which this repository goes by the printed chart and not by
     /// cna's Decision, with the option it takes.
-    const DEPARTURES: [(&str, u8); 1] = [("R-015", 1)];
+    const DEPARTURES: [(&str, u8); 2] = [("R-015", 1), ("R-072", 2)];
 
     #[test]
     fn every_default_is_the_option_cna_decided() {
@@ -240,10 +254,19 @@ mod serde_tests {
         let json = serde_json::to_string(&rules).unwrap();
         assert_eq!(
             json,
-            r#"{"R-001":1,"R-009":1,"R-011":1,"R-012":1,"R-015":1,"R-018":2}"#
+            r#"{"R-001":1,"R-009":1,"R-011":1,"R-012":1,"R-015":1,"R-018":2,"R-072":2}"#
         );
         let back: Ruleset = serde_json::from_str(&json).unwrap();
         assert_eq!(back, rules);
+        let legacy = json.replace(r#","R-072":2"#, "");
+        let old = serde_json::from_str::<Ruleset>(&legacy).unwrap();
+        assert_eq!(old.r072, R072::LegacyTruckConvoy);
+        assert_eq!(serde_json::to_string(&old).unwrap(), legacy);
+        let partial = serde_json::from_str::<Ruleset>(r#"{"R-072":1}"#).unwrap();
+        assert_eq!(partial, Ruleset { r072: R072::TruckConvoy, ..Ruleset::default() });
+        assert_eq!(serde_json::from_str::<Ruleset>("{}").unwrap(), Ruleset::default());
+        assert!(serde_json::from_str::<Ruleset>(r#"{"R-072":0}"#).is_err());
+        assert!(serde_json::from_str::<Ruleset>(&json.replace("072\":2", "072\":3")).is_err());
         assert!(serde_json::from_str::<Ruleset>(r#"{"R-001":9}"#).is_err());
         assert!(serde_json::from_str::<Ruleset>(r#"{"R-999":1}"#).is_err());
     }
