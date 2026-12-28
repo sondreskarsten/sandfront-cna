@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Game,LandOrders} from '../land-runtime.mjs'
 import {issue} from './video-tools.mjs'
 import {createContactPolicy} from '../audit/2026-12-28-contact32/policy.mjs'
+import {marchTrial} from '../audit/2026-12-28-march40/trial.mjs'
 
 const leader='unit:it:trivioli-2nd-regt-hq'
 const guard='unit:it:lxil-tank-bn', second='unit:it:lxl-tank-bn', main='unit:it:xxl-tank-bn'
@@ -68,6 +69,75 @@ function staff(g){
   }
   return {pick,take,trace}
 }
+
+// Drive a real march, then let the ordinary commander answer the interruption.
+// No contact-policy state is passed to the continuation experiment.
+for(const mode of ['control','resume']){
+  test('One-step trial | actual stop and opposing reply, '+mode,t=>{
+    const g=position(t),{take}=staff(g)
+    const trial=marchTrial(mode)
+    for(const step of ['cover','advance','reply']){
+      const v=g.presentation(),{cmd,events}=take()
+      if(step==='advance')assert.ok(events.some(e=>e['move-interrupted']))
+      if(step==='reply')assert.ok(cmd.order['declare-zoc'])
+      trial.accept(v,cmd.order,events)
+    }
+    const v=g.presentation(),before=g.save(),ordinary=LandOrders.candidates(g,v)[0].order
+    assert.equal(ordinary,'pass')
+    const order=trial.choose(g,v,ordinary)
+    assert.equal(g.save(),before)
+    assert.equal(trial.report().axis.offered,1,JSON.stringify(trial.report()))
+    assert.deepEqual(order,mode==='resume'?{move:{pieces:[leader],path:['C4029']}}:ordinary)
+    const events=issue(g,'axis',order)
+    trial.accept(v,order,events)
+    assert.equal(trial.report().axis.arrivals,Number(mode==='resume'))
+    assert.equal(trial.report().axis.stepCP,Number(mode==='resume'))
+    assert.equal(g.presentation().pieces[leader].location.hex,mode==='resume'?'C4029':'C4028')
+    assert.equal(g.presentation().pieces[guard].location.hex,'C4021')
+    assert.equal(trial.choose(g,v,ordinary),ordinary,'No second attempt')
+  })
+}
+
+test('One-step trial | expired, already ordered and mismatched replies do not redirect anyone',t=>{
+  const g=position(t),{take}=staff(g),log=[]
+  for(let i=0;i<3;i++){
+    const v=g.presentation(),{cmd,events}=take()
+    log.push([v,cmd.order,events])
+  }
+  const v=g.presentation(),before=g.save()
+  for(const [patch,ordinary,count,drop] of [
+    [{paused:null},'pass',3], [{to_act:'cw'},'pass',3],
+    [{clock:{...v.clock,stage:2}},'pass',3],[{zoc:{}},'pass',3],
+    [{},'pass',2],[{},log[1][1],3],[{},'pass',3,true]
+  ]){
+    const trial=marchTrial('resume')
+    for(const args of log.slice(0,count))trial.accept(...args)
+    const reader=drop?{reachable:()=>JSON.stringify({ok:[]})}:g
+    assert.equal(trial.choose(reader,{...v,...patch},ordinary),ordinary)
+    assert.equal(trial.choose(g,v,'pass'),'pass')
+    assert.equal(trial.report().axis.offered,0)
+    assert.equal(g.save(),before)
+  }
+})
+
+test('One-step trial | separate idle units, missing identities and both sides of combat',()=>{
+  assert.throws(()=>marchTrial('auto'),/SANDFRONT_MARCH/)
+  const trial=marchTrial('control')
+  const unit={side:'axis',toe:4,kind:'combat',location:{hex:'C4021'}}
+  const v={to_act:'axis',combined:true,clock:{phase:'movement-combat',segment:'movement'},
+    pieces:{a:{...unit,id:'a'},b:{...unit,id:'b',cp_spent:3},c:{...unit,id:'c',side:'cw'},
+      d:{...unit,id:'d',toe:0},e:{...unit,id:'e',location:null}},
+    field:{units:{a:{ammo:3}}}}
+  trial.accept(v,'pass',[{losses:{piece:'c',points:2}},{surrendered:{pieces:['missing','a']}},
+    {'broke-down':{piece:'b',points:1}}])
+  trial.accept({...v,cycle:1},'pass',[])
+  trial.attack('axis',{phasing:false,units:[{anti_armour_targets:['a']}]})
+  trial.attack('cw',{phasing:true,units:[{close_assault_targets:['c']}]})
+  const {axis,cw,unattributed}=trial.report()
+  assert.deepEqual([axis.movementEnds,axis.combatObservations,axis.zeroSpent,axis.zeroSpentWithAmmo],[1,2,1,1])
+  assert.deepEqual([axis.surrenders,axis.breakdownPoints,cw.lossPoints,unattributed.surrenders],[1,1,2,1])
+  assert.deepEqual([axis.attackWindows,cw.attackWindows],[0,1])
+})
 
 for(const [from,target,goal,fuel] of [['C4021','C4130','C4029',0],['C4321','C3427','C3426',19]]){
   test('Leave armed cover at '+from+', finish the legal approach after declaration and fight',t=>{
