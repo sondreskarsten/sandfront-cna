@@ -4,6 +4,7 @@ import json
 import sys
 
 from playwright.sync_api import expect, sync_playwright
+from test_september import axis_air
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else None
@@ -64,7 +65,9 @@ def exercise(browser, width, height, support):
         test('land-only').click()
     test('deploy').click()
     page.locator('.sf3-perspective').wait_for()
-    if not support:
+    if support:
+        axis_air(page)
+    else:
         test('suggest').click()
         page.locator('[data-suggestion="first-axis"]').click()
         for _ in range(4):

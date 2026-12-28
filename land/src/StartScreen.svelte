@@ -74,7 +74,9 @@
           </select></label>
           <label><small>Seed</small><input type="text" inputmode="numeric" data-testid="seed" aria-label="Seed" aria-invalid={seed===null} aria-describedby={seed===null?"seed-error":undefined} bind:value={seedText}/></label>
         </div>
-        <p>{info[5]} <button class="sf-link" onclick={()=>manual(info[4])}>Objectives §{info[4]}</button></p>
+        <p>{combined && scenario==='operation-crusader'
+          ? 'Fight for Tobruk. Halfaya Pass scores if you hold and supply both C3922 and C3821.'
+          : info[5]} <button class="sf-link" onclick={()=>manual(info[4])}>Objectives §{info[4]}</button></p>
         {#if combined}
           <details class="sf-reading" data-testid="rules-reference">
             <summary>Campaign rules <span>{changes ? changes+" custom "+(changes===1?"choice":"choices") : "1979 reference"} · Axis trains {rail==="naval"?"once per turn":"each stage"}</span></summary>

@@ -1,4 +1,5 @@
 import {landscape} from './landscape.js'
+import {stillScene} from './scene-still.js'
 import * as T from 'three'
 import {army, town, deposit, scatter, fieldwork} from './miniatures.js'
 import * as FS from './field-state.js'
@@ -109,6 +110,7 @@ export function openScene(board,svg,canvas,labels){
   sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
   sun.shadow.bias=-.00023;sun.shadow.normalBias=.009
   scene.add(daylight,sun,sun.target)
+  const still=stillScene(renderer,scene,sun,daylight)
   const batches=new Map()
   function put(geo,x,z,scale=1,rotation=0,y=0,cast=true){
     let b=batches.get(geo)
@@ -189,6 +191,7 @@ export function openScene(board,svg,canvas,labels){
     Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.05,far:95*reach})
     sun.shadow.camera.updateProjectionMatrix()
     if(canvas.width!==Math.floor(width*k)||canvas.height!==Math.floor(height*k)){
+      still.reset()
       renderer.setSize(width,height,false)
       labels.width=Math.ceil(width*letterScale);labels.height=Math.ceil(height*letterScale)
     }
@@ -338,7 +341,13 @@ export function openScene(board,svg,canvas,labels){
       if(el.classList.contains('sf3-shown')!==hide)el.classList.toggle('sf3-shown',hide)
     }
     for(const b of batches.values())b.visible=!!b.count
-    renderer.render(scene,camera)
+    // Only stationary automatic views qualify. landscape.draw uses these
+    // exact ground coordinates and scale to key its tiles and road texture.
+    const main=board.closest('main.board')
+    const standing=main?.inert&&!main.hasAttribute('data-field-order')&&!main.closest('.app[inert]')
+      &&!service.active&&!FS.field.decision&&!all.some(u=>u.selected)
+    still.draw(camera,FS.field,standing?[width,height,k,cx,cz,r,depthZ,breadth,span,angle,figures,perspective,
+      main.hasAttribute('data-watching')]:null)
     // Match the ground-plane SVG, including its perspective transform.
     // Use actual town centers rather than the offset print-label coordinates.
     function project(id){
@@ -394,6 +403,7 @@ export function openScene(board,svg,canvas,labels){
   }
   return {draw,dispose(){
     for(const b of batches.values())b.dispose()
+    still.dispose()
     ground.dispose()
     sun.shadow.dispose();renderer.dispose()
   }}

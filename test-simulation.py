@@ -54,6 +54,14 @@ def check(browser,base):
     click('deploy')
     pg.get_by_test_id('support').wait_for()
     assert saved()['combined'] and not saved()['modules']['abstract_supply']
+    # Schedule convoys for turns 1 and 2 before either strategic air plan.
+    booking=[[38,'axis','convoys',cmd] for cmd in ('dispatch-1-front','dispatch-2-front','end')]
+    assert saved()['sandfront']['september_opening'] and 'Naval convoys' in pg.get_by_test_id('clock').inner_text()
+    for n in range(1,len(booking)+1):
+        click('staff-pick')
+        pg.wait_for_function("n=>JSON.parse(localStorage.getItem('cna:autosave')).sandfront.actions.length===n",arg=n)
+        assert saved()['sandfront']['actions']==booking[:n]
+    assert 'Strategic air assignment' in pg.get_by_test_id('clock').inner_text()
     capture('combined')
     initial=saved()
     click('field-report')
@@ -74,7 +82,7 @@ def check(browser,base):
     assert pg.get_by_test_id('overview').get_attribute('aria-expanded')=='false'
     click('overview')
     click('staff-pick')
-    assert saved()['sandfront']['actions'][-1][2]=='air-plan'
+    assert saved()['sandfront']['actions']==booking+[[38,'axis','air-plan','end']]
     # Continue with the game staff's plan into the first tactical air window.
     for _ in range(40):
         if pg.locator('.sf-guide h2').inner_text()=='Land support air':break
@@ -219,13 +227,14 @@ def check(browser,base):
     click('commanders')
     for seat in ['axis','cw']:pg.get_by_test_id('seat-'+seat).select_option('model')
     click('run')
-    for _ in range(150):
-        if any(a[1:4]==['axis','convoys','end'] for a in saved()['sandfront']['actions']):break
-        pg.wait_for_timeout(180)
+    # One model reply books both turns. Wait for the Commonwealth air order.
+    pg.wait_for_function("""()=>JSON.parse(localStorage.getItem('cna:autosave')).sandfront.actions
+        .some(a=>a[1]==='cw'&&a[2]==='air-plan')""",timeout=30000)
     click('pause-auto')
     assert {s for s,_ in calls}=={'axis','cw'},(calls,errors)
-    assert calls[:2]==[('axis','air-plan'),('cw','air-plan')],calls
-    assert [a[3] for a in saved()['sandfront']['actions'] if a[1:3]==['axis','convoys']][:3]==['dispatch-1-front','dispatch-2-front','end']
+    assert calls[:3]==[('axis','convoys'),('axis','air-plan'),('cw','air-plan')],calls
+    assert saved()['sandfront']['actions'][:5]==booking+[
+        [38,'axis','air-plan','end'],[38,'cw','air-plan','assign.home']]
     assert not pg.locator('[role=alert]').count(),pg.locator('[role=alert]').all_text_contents()
     assert pg.evaluate("document.documentElement.scrollWidth<=innerWidth")
     print('PASS mobile combined play with both remote seats using two simulated model identities',flush=True)

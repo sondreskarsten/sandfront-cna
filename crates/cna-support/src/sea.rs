@@ -344,6 +344,10 @@ fn sailing_cost(a: &str, b: &str) -> f64 {
     (if from != 0. { from } else { to }) * 12.5 + sea_route(coast(a, from), coast(b, to))
 }
 
+fn opening_blocks(group: usize, name: &str) -> f64 {
+    if name == "Tobruk" && group <= 2 { 3. } else { 0. }
+}
+
 impl Port {
     pub fn level(&self) -> f64 {
         (self.max - self.damage - self.blocked - self.mines).max(0.)
@@ -538,7 +542,7 @@ impl<'a> Run<'a> {
                 owner: Some(if axis { Side::Axis } else { Side::Cw }),
                 max: row.level,
                 tons: row.tons,
-                blocked: if name == "Tobruk" && group <= 2 { 3. } else { 0. },
+                blocked: opening_blocks(group, name),
                 damage: match group {
                     2 if name == "Benghazi" => 3.,
                     4 if name == "Benghazi" => 2.,
@@ -1150,9 +1154,17 @@ impl<'a> Run<'a> {
         Ok(())
     }
 
+    // §60.37 uses a single-side window. In an ordinary convoy window the
+    // Commonwealth always follows the Axis, even with no search available.
+    fn september_booking(&self) -> bool {
+        self.w.phase == "convoys" && self.side == Side::Axis && self.w.last_side
+            && self.w.group == 1 && self.w.turn == 1. && self.w.stage == 1.
+    }
+
     fn stamped(&self, s: &mut Sea, lead: &str) -> bool {
         let now = self.sea_clock();
-        s.stamps.insert(format!("{lead}{}-{}", self.w.phase, self.side), now) == Some(now)
+        let phase = if self.september_booking() { "booking" } else { self.w.phase.as_str() };
+        s.stamps.insert(format!("{lead}{phase}-{}", self.side), now) == Some(now)
     }
 
     pub fn begin_sea(&mut self, s: &mut Sea) -> Res<()> {
@@ -1177,6 +1189,12 @@ impl<'a> Run<'a> {
             return Ok(());
         }
         let (turn, group) = (self.w.turn, self.w.group);
+        if self.september_booking() {
+            // Roll each manifest once. Do not sail or search until the
+            // normal convoy stage, after both sides' air decisions.
+            self.plan_turn(s, 1.)?;
+            return self.plan_turn(s, 2.);
+        }
         if self.w.phase == "convoys" {
             s.reports.clear();
             s.patrols.clear();
@@ -1223,6 +1241,17 @@ impl<'a> Run<'a> {
             return Ok(());
         }
         s.menu = None;
+        if self.september_booking() {
+            // §56.21: the ordinary GT1 schedule can use remaining GT2
+            // capacity, but no new GT1 orders may be added then.
+            let first = s.scheduled.get_mut(&1).ok_or("Missing September manifest.")?;
+            first.sealed = true;
+            // If GT2 already used its entire lift, the player has made
+            // any §42.53 replies. Otherwise leave it open for top-ups.
+            let next = s.scheduled.get_mut(&2).ok_or("Missing September manifest.")?;
+            next.sealed = next.left() == 0.;
+            return Ok(());
+        }
         if self.w.phase == "convoys" {
             if self.side == Side::Axis {
                 for plan in s.scheduled.values_mut() {
@@ -1269,7 +1298,13 @@ impl<'a> Run<'a> {
     }
 
     fn convoy_planning(&self, s: &Sea, out: &mut Orders) {
-        self.calendar(s, out);
+        // A second opportunity to add to GT2 is not permission to erase
+        // September bookings. If the final top-up opens a new choice of
+        // lane-size report, keep it available even with zero lift left.
+        let top_up = self.w.turn == 1. && s.stamps.contains_key("end-booking-axis");
+        if !top_up {
+            self.calendar(s, out);
+        }
         let m = s.menu.as_ref();
         if m.is_some_and(|m| m.calendar.yes()) {
             return;
@@ -1359,7 +1394,7 @@ impl<'a> Run<'a> {
                         Ok(())
                     }));
             }
-            if plan.orders.iter().any(|o| freight(&o.cargo) != 0.) {
+            if !top_up && plan.orders.iter().any(|o| freight(&o.cargo) != 0.) {
                 out.add(Order::new(format!("clear-{label}"), format!("Clear turn {label} supplies"), "Keep previously reserved trucks.", move |_, s| {
                     let plan = s.scheduled.get_mut(&key).ok_or("No shipping plan.")?;
                     for o in &mut plan.orders {
@@ -2017,6 +2052,86 @@ fn validate_replies(replies: Option<&Lanes<String>>, orders: &[Cargo]) -> Res<()
     })), "Invalid convoy size reply.")
 }
 
+// Before production the two September manifests carry supplies only.
+// Use the printed stage limit at booking, shared by all entries for the
+// same port and stage. Subsequent damage, occupation or repair affects
+// unloading, not whether the original reservation could have been made.
+fn september_cargo(orders: &[Cargo]) -> Res<()> {
+    let d = charts();
+    let mut used = HashMap::new();
+    for o in orders {
+        manifest(o)?;
+        check(matches!(o.lane, 2 | 3 | 6) && o.cargo.keys().all(|k| SUPPLIES.contains(&k.as_str())),
+            "Invalid September lane or cargo.")?;
+        let name = &d.lanes[o.lane as usize - 1].port;
+        let row = &d.ports[name];
+        let port = Port {
+            max: row.level, tons: row.tons, blocked: opening_blocks(1, name),
+            ..Port::default()
+        };
+        let total = used.entry((name, o.stage as u8)).or_insert(0.);
+        *total += mass(&o.cargo);
+        check(*total <= port.capacity(), "September port stage capacity exceeded.")?;
+    }
+    Ok(())
+}
+
+/// Native restores also validate the full naval record. Once a plan
+/// sails its die is gone, but the first two support draws belong to
+/// these plans. Search, attacks and unloading can only reduce their mass.
+pub fn validate_september_lift(s: &Sea, dice: [f64; 2]) -> Res<()> {
+    validate_sea(s)?;
+    let rate = charts().rates[0].as_str();
+    check(s.rate(1.) == Some(rate), "Altered September shipping rate.")?;
+    for (i, die) in dice.into_iter().enumerate() {
+        if let Some(p) = s.scheduled.get(&(i as u32 + 1)) {
+            check(p.die == die, "Altered September convoy roll.")?;
+        }
+        if s.stamps.get("convoys-axis") == Some(&(4. + 3. * i as f64)) {
+            let aboard = s.sailing.iter().map(|o| mass(&o.cargo)).sum::<f64>();
+            check(s.current_rate.get().and_then(Option::as_deref) == Some(rate)
+                && aboard <= tonnage(rate, die) * 24., "September sailing exceeds rolled capacity.")?;
+        }
+    }
+    Ok(())
+}
+
+/// Land and naval restores both check the September cargo. Before the
+/// first ordinary schedule the two plans are pending. Sailing consumes a
+/// plan, even if empty, and it must never reappear as a second allowance.
+pub fn validate_september(s: &Sea) -> Res<()> {
+    check(s.stamps.get("booking-axis") == Some(&4.)
+        && s.stamps.get("end-booking-axis").is_none_or(|&t| t == 4.), "Invalid September booking time.")?;
+    let closed = s.stamps.contains_key("end-booking-axis");
+    let sailed = s.stamps.get("convoys-axis").copied();
+    let finished = s.stamps.get("end-convoys-axis").copied();
+    let valid = match sailed {
+        None => finished.is_none() && s.sailing.is_empty() && s.scheduled.len() == 2
+            && s.scheduled.get(&1).is_some_and(|p| p.sealed == closed)
+            && s.scheduled.get(&2).is_some_and(|p| p.sealed == (closed && p.left() == 0.)),
+        Some(t) if t == 4. => closed && s.scheduled.len() == 1
+            && s.scheduled.get(&2).is_some_and(|p| {
+                // The last top-up may leave a §42.53 size choice open.
+                if finished.is_none() { !p.sealed || p.left() == 0. }
+                else { finished == Some(4.) && p.sealed }
+            }),
+        Some(_) => closed && !s.scheduled.contains_key(&1) && !s.scheduled.contains_key(&2),
+    };
+    check(valid, "Invalid September bookings.")?;
+    if sailed.is_none() || sailed == Some(4.) {
+        for plan in s.scheduled.values() {
+            september_cargo(&plan.orders)?;
+            check(plan.left() >= 0., "Invalid September capacity.")?;
+        }
+        check(s.menu.as_ref().and_then(|m| m.lane.get()).is_none_or(|&n| matches!(n, 2 | 3 | 6)),
+            "Invalid September lane.")?;
+    }
+    if sailed == Some(4.) || sailed == Some(7.) {
+        september_cargo(&s.sailing)?;
+    }
+    Ok(())
+}
+
 pub fn validate_sea(s: &Sea) -> Res<()> {
     let d = charts();
     check(!s.missing, "Malformed naval state.")?;
@@ -2084,9 +2199,14 @@ pub fn validate_sea(s: &Sea) -> Res<()> {
             }
         }), "Invalid fighter assignment.")?;
     }
+    if s.stamps.contains_key("booking-axis") {
+        validate_september(s)?;
+    }
     check(s.stamps.iter().all(|(k, &v)| {
         let (phase, side) = k.strip_prefix("end-").unwrap_or(k).split_once('-').unwrap_or(("", ""));
-        matches!(phase, "convoys" | "lanes" | "arrivals" | "harbour" | "coastal") && matches!(side, "axis" | "cw") && quantity(v) && v <= 336.
+        (matches!(phase, "convoys" | "lanes" | "arrivals" | "harbour" | "coastal")
+            || (phase == "booking" && side == "axis" && v == 4.))
+            && matches!(side, "axis" | "cw") && quantity(v) && v <= 336.
     }), "Invalid shipping phase.")?;
     if let Some(m) = &s.menu {
         if let Some(h) = m.port.get() {

@@ -2,6 +2,7 @@
 from pathlib import Path
 import json, sys
 from playwright.sync_api import sync_playwright, expect
+from test_september import axis_air
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else None
@@ -38,6 +39,8 @@ def trial(browser, side, width, height):
         state = json.loads(before)
         print(side, state['clock'], len(state['log']), len(state['sandfront']['actions']), flush=True)
         assert len(state['log']) >= 38 and len(state['sandfront']['actions']) >= 14
+        assert state['sandfront']['actions'][:3] == [
+            [38, 'axis', 'convoys', command] for command in ('dispatch-1-front', 'dispatch-2-front', 'end')]
         photo('handover')
         assert not errors, errors
         page.reload()
@@ -87,6 +90,7 @@ def watch(browser):
         page.goto(BUILD.as_uri())
         test('seed').fill('7')
         test('deploy').click()
+        axis_air(page)
         expect(test('support')).to_be_visible()
         test('commanders').click()
         test('staff-axis').check()
@@ -100,7 +104,8 @@ def watch(browser):
             return c?.paused && c?.pace === 1000 && c.seats.axis === 'bot' && c.seats.cw === 'bot'
         }""")
         before = save()
-        assert json.loads(before)['sandfront']['actions'] == []
+        booking = [[38, 'axis', 'convoys', 'end']]
+        assert json.loads(before)['sandfront']['actions'] == booking
         page.reload()
         test('continue').click()
         observing('Axis')
@@ -110,8 +115,9 @@ def watch(browser):
         assert before == save()
         test('step-auto').click()
         observing('Commonwealth')
-        page.wait_for_function("() => JSON.parse(localStorage.getItem('cna:autosave')).sandfront.actions.length === 1")
+        page.wait_for_function("() => JSON.parse(localStorage.getItem('cna:autosave')).sandfront.actions.length === 2")
         after = save()
+        assert json.loads(after)['sandfront']['actions'] == booking + [[38, 'axis', 'air-plan', 'end']]
         page.wait_for_timeout(1200)
         assert save() == after
         if OUT:

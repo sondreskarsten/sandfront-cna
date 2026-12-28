@@ -50,7 +50,8 @@ pub struct Scored {
     pub holder: Option<Side>,
     pub points: i32,
     /// The units whose failed supply tests kept this place from scoring.
-    /// One failure suffices under R-186's draw test. Elsewhere all must fail.
+    /// One failure suffices under §63.92. A required Halfaya hex with
+    /// no supplied holder also prevents the pair from scoring.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unsupplied: Vec<PieceId>,
 }
@@ -259,15 +260,23 @@ fn toe_on_sheet(
 /// (64.73, `GameState::passes_end_supply`).
 fn points(data: &Data, state: &GameState, victory: &Victory, report: &mut VictoryReport) {
     let campaign = state.campaign_rules(data);
+    let crusader_pass = state.modules.crusader_pass && state.combined && data.slug() == "operation-crusader";
     let mut totals = Points { axis: 0, cw: 0 };
     for o in &victory.points {
-        let hexes: Vec<HexId> = o
+        let mut hexes: Vec<HexId> = o
             .place
             .iter()
             .filter_map(|id| data.map.place(id))
             .flat_map(|p| p.hexes.iter().cloned())
             .chain(o.hexes.iter().cloned())
             .collect();
+        // The source scenario predates identification of the second hex.
+        // The supplied locations table and §62.8 specify the pair. Leave
+        // Graziani's separate §60.81 single-hex objective unchanged.
+        let pass = crusader_pass && matches!(hexes.as_slice(), [h] if h.to_string() == "C3922");
+        if pass {
+            hexes.push(HexId::parse("C3821").expect("Halfaya Pass"));
+        }
         // 60.82: a holding combat unit must have a non-parenthesised
         // close-assault rating. As in combat/plots.rs, either offence or
         // defence on a surviving part qualifies. This narrows the holders
@@ -286,7 +295,8 @@ fn points(data: &Data, state: &GameState, victory: &Victory, report: &mut Victor
             })
             .collect();
         let sides: BTreeSet<Side> = occupants.iter().map(|p| p.side).collect();
-        let holder = (sides.len() == 1).then(|| *sides.first().unwrap());
+        let occupied = !pass || hexes.iter().all(|h| occupants.iter().any(|p| p.hex() == Some(h)));
+        let holder = (occupied && sides.len() == 1).then(|| *sides.first().unwrap());
         let mut unsupplied = Vec::new();
         // R-186: under abstract supply a scenario's own end-of-game test.
         let test = holder
@@ -307,10 +317,17 @@ fn points(data: &Data, state: &GameState, victory: &Victory, report: &mut Victor
                 None => state.passes_end_supply(data, id),
             };
             // 63.92: every combat unit in the place must have its supplies.
-            // Under 62.8 and 64.73 it is the unit that holds the place, so
-            // one is enough.
+            // §§62.8 and 64.73 need a supplied holder. At Halfaya each
+            // of the two required hexes must have such a holder.
             if test.is_some_and(|t| t.draw) && data.slug() == "the-long-retreat" {
                 unsupplied = ids.into_iter().filter(|id| !passes(id)).cloned().collect();
+            } else if pass {
+                for h in &hexes {
+                    let here = || ids.iter().copied().filter(move |id| state.pieces[*id].hex() == Some(h));
+                    if !here().any(|id| passes(id)) {
+                        unsupplied.extend(here().cloned());
+                    }
+                }
             } else if !ids.iter().any(|id| passes(id)) {
                 unsupplied = ids.into_iter().cloned().collect();
             }
@@ -327,7 +344,7 @@ fn points(data: &Data, state: &GameState, victory: &Victory, report: &mut Victor
             None => {}
         }
         let objective = o.place.clone().unwrap_or_else(|| {
-            o.hexes
+            hexes
                 .iter()
                 .map(ToString::to_string)
                 .collect::<Vec<_>>()
@@ -415,6 +432,7 @@ fn points(data: &Data, state: &GameState, victory: &Victory, report: &mut Victor
             .notes
             .iter()
             .filter(|n| !(campaign && ["64.71", "64.72", "64.73"].iter().any(|c| n.contains(c))))
+            .filter(|n| !(crusader_pass && n.starts_with("Halfaya Pass is printed")))
             .cloned(),
     );
     report.points = Some(totals);
@@ -742,6 +760,44 @@ mod tests {
         let mut state = GameState::with_modules(data, 5, crate::state::Modules::ALL).unwrap();
         crate::state::test_support::auto_place(data, &mut state);
         state
+    }
+
+    #[test]
+    fn crusader_both_sides_need_a_supplied_holder_in_each_halfaya_hex() {
+        let data = crusader();
+        for side in [Side::Axis, Side::Cw] {
+            let mut s = crusader_set_up(&data);
+            s.combined = true;
+            let first = hex("C3922");
+            let second = hex("C3821");
+            for p in s.pieces.values_mut() {
+                if p.hex().is_some_and(|h| h == &first || h == &second) {
+                    p.location = Location::Eliminated;
+                }
+            }
+            let units: Vec<_> = s.pieces.values()
+                .filter(|p| p.side == side && p.hex().is_some() && s.is_combatant(p) && p.toe > 0)
+                .take(3).map(|p| p.id.clone()).collect();
+            let pass = |s: &GameState| evaluate(&data, s).scored.into_iter()
+                .find(|o| o.hexes.contains(&first)).unwrap();
+            s.put(&units[0], Location::Hex(first.clone()));
+            s.support.supplied.insert(units[0].clone());
+            assert_eq!(pass(&s).points, 1, "older games");
+            s.modules.crusader_pass = true;
+            assert_eq!(pass(&s).holder, None);
+            s.put(&units[1], Location::Hex(second.clone()));
+            assert_eq!(pass(&s).points, 0);
+            assert_eq!(pass(&s).unsupplied, [units[1].clone()]);
+            // The supplied combat unit in this hex is sufficient, even
+            // when another unit in the same place cannot draw supply.
+            s.put(&units[2], Location::Hex(second.clone()));
+            s.support.supplied.insert(units[2].clone());
+            let scored = pass(&s);
+            assert_eq!(scored.hexes, [first, second]);
+            assert_eq!(scored.holder, Some(side));
+            assert_eq!(scored.points, 1);
+            assert!(scored.unsupplied.is_empty());
+        }
     }
 
     /// A campaign game with nothing on the map but one Axis combat unit

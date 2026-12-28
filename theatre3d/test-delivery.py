@@ -2,6 +2,7 @@
 from pathlib import Path
 import subprocess
 from playwright.sync_api import sync_playwright,expect
+from test_september import axis_air
 root=Path(__file__).resolve().parents[1]
 code="""import {gameServer} from './server-3d.mjs'
 const server=gameServer({})
@@ -27,12 +28,13 @@ try:
             pg.get_by_test_id('deploy').click()
             layer=pg.get_by_test_id('terrain-3d')
             pg.locator('svg.map g.stack').first.wait_for(state='attached')
+            axis_air(pg, 'campaign-game')
             save=lambda:pg.evaluate("localStorage.getItem('cna:autosave')")
             if gpu:
                 pg.locator('.sf3-active').wait_for()
                 before=save()
                 assert before
-                # Strategic air assignment opens with the Axis. Check
+                # After the September schedule, Axis assigns air first. Check
                 # both stacks before and after the actual change of seat.
                 actor=pg.locator('.sf-guide-title small')
                 dock=pg.locator('.sf3-supply')
@@ -76,7 +78,8 @@ try:
                 before=save()
                 pg.get_by_test_id('support-end').click()
                 pg.wait_for_function("old=>localStorage.getItem('cna:autosave')!==old",arg=before)
-                print('PASS WebGL disabled, fallback selection and actual production order')
+                expect(pg.locator('.sf-guide-title small')).to_contain_text('Commonwealth')
+                print('PASS WebGL disabled, fallback selection and actual air order')
             b.close()
     assert not errors,errors
 finally:

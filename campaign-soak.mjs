@@ -10,7 +10,9 @@ if(directory)mkdirSync(directory,{recursive:true})
 const resume=process.env.CAMPAIGN_RESUME==='1'
 const keepLast=!!file&&process.env.CAMPAIGN_LAST_ORDER==='1'
 const end=JSON.parse(readFileSync(new URL('./vendor/cna/data/scenarios/'+slug+'.json',import.meta.url))).end
-const fresh=()=>Game.combinedGame(slug,BigInt(seed))
+const fresh=()=>process.env.SANDFRONT_LEGACY_OPENING==='1'
+  ?Game.combinedGame(slug,BigInt(seed))
+  :Game.combinedWithOpening(slug,BigInt(seed),true)
 if(resume&&(!file||!existsSync(file+'.json')))throw Error('Cannot find the requested checkpoint')
 let g=resume?Game.load(readFileSync(file+'.json','utf8')):fresh()
 let v=resume?JSON.parse(g.view()):LandOrders.deploy(g).view

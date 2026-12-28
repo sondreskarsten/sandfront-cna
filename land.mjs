@@ -27,7 +27,11 @@ async function main(){
     return output(op==='rule'?SimLibrary.read(file):SimLibrary.search([file,...args].join(' '),12))
   }
   const params=args.filter(x=>!x.startsWith('--'))
-  const game=op==='new'?Game[args.includes('--land')?'landWithSupplyFuel':'combinedGame'](params[0]||'grazianis-offensive',BigInt(params[1]||'7')):Game.load(await readFile(file,'utf8'))
+  function start(){
+    const slug=params[0]||'grazianis-offensive',seed=BigInt(params[1]||'7')
+    return args.includes('--land')?Game.landWithSupplyFuel(slug,seed):Game.combinedWithOpening(slug,seed,true)
+  }
+  const game=op==='new'?start():Game.load(await readFile(file,'utf8'))
   const view=()=>JSON.parse(game.view())
   try{
     if(op==='new'||op==='deploy'){

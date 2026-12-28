@@ -6,6 +6,10 @@ Use **Commanders** to assign Human, Computer or LLM to each army. To let a codin
 
 Run Node.js 22.12 or newer from the extracted folder. No npm install is required to play.
 
+New games deploy both armies automatically. Add `--manual` to place them yourself. In fresh Combined games starting in September 1940, the Axis books cargo for turns 1 and 2 before assigning aircraft. Ending this first window locks the first manifest. At the regular convoy window the Axis can still fill spare capacity on the second sailing. Use `run` with your own seat set to `human` to stop at your next decision.
+
+The computer play and campaign soak tests use the same opening for fresh games. For older comparisons only, set `SANDFRONT_LEGACY_OPENING=1` when starting `test-computer-play.mjs` or `campaign-soak.mjs`. Saved games always keep their original timing.
+
 ```powershell
 node land.mjs list
 node land.mjs new desert.json grazianis-offensive 7
