@@ -6,6 +6,12 @@ The edition probe accepts both the current and archived rules checkouts. It pins
 node --test tests/edition-parity.mjs tests/rule-reference.mjs
 ```
 
+## Formation update at 0311d0d
+
+The [formation update](https://github.com/sondreskarsten/sandfront-rules/commit/0311d0d0121504ce8ebb7a83788c0328b8b4078b) changes the historical player and truck handling. The named edition check and the catalogue probe use that checkout's R functions. The 98 active flags and 64 profile hashes matched the previous revision. Both generated files matched byte for byte. Regeneration with `--write` still requires the original catalogue revision. This preserves the provenance of older saves.
+
+The checks for [formation movement](../../tests/rules40-formation.mjs) exercise a separate question. An unchanged profile hash cannot establish that order handling stayed the same.
+
 ## Current reference at d7b9bb4
 
 [editions.R](editions.R) checks 117 catalogue points, 98 with code effects.
