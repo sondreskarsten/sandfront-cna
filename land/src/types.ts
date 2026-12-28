@@ -789,6 +789,7 @@ export interface View {
   /** Set-up: the hexes open to each of the viewer's set-up works, how many required ones are left, and whether a pass ends its set-up (59.12). */
   work_options?: WorkOptions;
   /** Abstract set-up only (59.66). Riders cost points, each spare point carries one ammo or three fuel. */
+  setup_placed?: PieceId[];
   starting_options?: { piece: PieceId; hex: HexId; points: number; spare: number }[];
   start_upgrades?: { piece: PieceId; text: string }[];
   /** Set-up: the ships that may start at the other port (note of chart 30.6). */

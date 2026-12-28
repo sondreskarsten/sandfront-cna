@@ -559,7 +559,13 @@
     // Another game was opened while the order was out: it is not this one's.
     if (engine !== e) return false;
     if ("illegal" in r) {
-      illegal = `Illegal (${r.illegal.case}): ${phaseReason(r.illegal.reason, view.combined)}`;
+      const reason = phaseReason(r.illegal.reason, view.combined);
+      if (r.illegal.case === "62.41" && typeof order === "object" && "unplace" in order) {
+        const pieces = view.pieces;
+        illegal = reason.replace(/unit:[\w:-]+/g, id => pieces[id] ? label(pieces[id]).long : id) + " (§62.41)";
+      } else {
+        illegal = `Illegal (${r.illegal.case}): ${reason}`;
+      }
       // A refused sealed answer stays out of the log: the engine's reason
       // repeats the answer, and the log is the other side's to read next.
       if (!("sealed" in (view.pending ?? {}))) log = withIllegal(log, illegal);
@@ -845,6 +851,19 @@
     custom = [];
     railStops = [];
     ticked = view ? defaultTicked(view, h, view.to_act) : [];
+  }
+
+  async function locateFormation(h: HexId, id: PieceId) {
+    const unit = view?.pieces[id];
+    if (!unit || unit.side !== view?.to_act || typeof unit.location !== "object" ||
+        !("hex" in unit.location) || unit.location.hex !== h || curtain) return;
+    select(h);
+    picked = null;
+    ticked = [id];
+    map?.goTo(h);
+    await tick();
+    if (view?.pieces[id] === unit && hex === h && !curtain)
+      document.dispatchEvent(new CustomEvent("sf3-locate-member", {detail: {hex: h, id}}));
   }
 
   function ontoggle(id: PieceId) {
@@ -1210,8 +1229,7 @@
             </section>
           {/if}
           {#if view.parent_shifts?.length && previewOrder && (!automatic || paused)}
-            <FormationChanges {view} preview={previewOrder} {send} {busy}
-              locate={(h, id) => {select(h); picked=id; ticked=[id]; map?.goTo(h)}} />
+            <FormationChanges {view} preview={previewOrder} {send} {busy} locate={locateFormation} />
           {/if}
           {#if visibleLanes && boardWidth<820}
             <LaneStrip lanes={visibleLanes} inspected={laneShown?.lane} docked/>
@@ -1388,7 +1406,7 @@
           {/if}
           {/if}
           <div inert={chapter>=0||busy||(automatic&&!paused)||!!view.support}>
-          <StackPanel preview={previewOrder} {view} hex={panelHex} {ticked} {ontoggle} takeBack={placedNow} onorder={async (o) => {
+          <StackPanel preview={previewOrder} {view} hex={panelHex} {ticked} {ontoggle} takeBack={view.setup_placed ?? placedNow} onorder={async (o) => {
             if ((await send(o)) && typeof o === "object" && "unplace" in o) {
               placedNow = placedNow.filter((id) => id !== o.unplace.piece);
               picked = o.unplace.piece;

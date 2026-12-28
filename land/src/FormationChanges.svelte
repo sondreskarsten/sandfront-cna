@@ -59,7 +59,9 @@
                   <span>{reason}</span>
                 {/if}
               {:else}
-                <button data-step={plan.action} class="sf-ochre" disabled={busy} onclick={() => send(next)}>{plan.action}{plan.action === "Attach" ? " · 2 CP each" : plan.action === "Detach" ? " · 1 CP each" : ""} →</button>
+                <button data-step={plan.action} class="sf-ochre" disabled={busy} onclick={async () => {
+                  if (await send(next) && here) locate(here, plan.piece);
+                }}>{plan.action}{plan.action === "Attach" ? " · 2 CP each" : plan.action === "Detach" ? " · 1 CP each" : ""} →</button>
               {/if}
             {:catch}
               <span>Order preview unavailable. Select the stack to inspect it.</span>
