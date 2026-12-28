@@ -257,3 +257,66 @@ test('§54.32 a second same-kind shipment uses only remaining capacity after rel
   assert.deepEqual(b.railLoads.east,['ammo',300])
   assert.ok(!ids(replay).includes('rail-D3603-D3605-ammo'))
 })
+
+const companies=['unit:de:13-oasis-koy','unit:de:2-oasis-koy','unit:de:5-oasis-koy']
+const battalion='unit:de:i-104-schutzen-bn'
+const train=(...roots)=>'train-'+roots.join('+')+'-D3605'
+function atStation(s,roots){
+  for(const root of roots)s.pieces[root].location={hex:'D3603'}
+}
+
+test('§54.44 one SP carries two half-point companies together or either alone',t=>{
+  const s=position(t),[one,two,three]=companies
+  atStation(s,[...companies,battalion])
+  const g=nextConvoys(t,s)
+  const pair=train(one,two),commands=read(g).support.commands
+  assert.deepEqual(commands.find(c=>c.id===pair)?.riders,[one,two])
+  assert.equal(commands.filter(c=>c.id===pair).length,1)
+  for(const root of [...companies,battalion])assert.ok(ids(g).includes(train(root)))
+  for(const bad of [train(two,one),train(one,one),train(one,two,three),train(one,battalion)]){
+    assert.ok(!ids(g).includes(bad))
+    reject(g,{campaign:bad})
+  }
+  const single=load(t,g.save())
+  play(single,{campaign:train(one)})
+  assert.equal(read(single).pieces[two].location.hex,'D3603')
+  reject(single,{campaign:train(two)})
+  const events=play(g,{campaign:pair})
+  assert.deepEqual(events.find(e=>e.railed).railed.pieces,[one,two])
+  const resumed=load(t,g.save())
+  for(const root of [one,two])assert.equal(read(resumed).pieces[root].location.hex,'D3605')
+  assert.equal(read(resumed).pieces[three].location.hex,'D3603')
+  assert.deepEqual(resumed.state.logistics.axis.troops,['east'])
+  reject(resumed,{campaign:pair})
+  reject(resumed,{campaign:train(three)})
+})
+
+test('§8.75 a third company can ride at two SP but the train still caps at two SP',t=>{
+  const s=position(t)
+  atStation(s,[...companies,battalion])
+  s.sandfront.logistics.axis.rolling.D3604=2700
+  const g=nextConvoys(t,s)
+  // Three companies cost 1.5 SP. With a full battalion the total is 2.5.
+  assert.ok(ids(g).includes(train(...companies)))
+  assert.ok(ids(g).includes(train(companies[0],companies[1],battalion)))
+  reject(g,{campaign:train(...companies,battalion)})
+  play(g,{campaign:train(...companies)})
+  const v=read(g)
+  for(const root of companies)assert.equal(v.pieces[root].location.hex,'D3605')
+})
+
+test('§19.4 a grouped train carries a local attachment exactly once',t=>{
+  const s=position(t),company=companies[0]
+  const hq='unit:de:21-pz-div-hq',attached='unit:de:155-arty-regt-hq'
+  assert.equal(s.pieces[attached].attached_to,hq)
+  atStation(s,[company,hq,attached])
+  const g=nextConvoys(t,s),group=train(company,hq)
+  assert.deepEqual(read(g).support.commands.find(c=>c.id===group)?.riders,[company,hq])
+  reject(g,{campaign:train(attached)})
+  reject(g,{campaign:train(...[company,hq,attached].sort())})
+  const events=play(g,{campaign:group})
+  assert.deepEqual(events.find(e=>e.railed).railed.pieces.sort(),[company,hq,attached].sort())
+  const v=read(g)
+  for(const root of [company,hq,attached])assert.equal(v.pieces[root].location.hex,'D3605')
+  assert.equal(v.pieces[attached].attached_to,hq)
+})
