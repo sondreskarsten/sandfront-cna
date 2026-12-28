@@ -18,6 +18,31 @@ pub(crate) struct Payment {
 }
 
 impl GameState {
+    /// §32.24 is a single charge per real supply counter in the stage.
+    /// It applies to an escorted march, convoy move or reaction. Aircraft,
+    /// ships, rail and forced retreat retain their own transport rules.
+    fn convoy_fuel(&self, p: &Piece) -> bool {
+        use crate::clock::{Phase, Segment};
+        use crate::state::Pending;
+        self.modules.supply_move_fuel && self.modules.abstract_supply && !self.combined
+            && p.kind == PieceKind::SupplyUnit
+            && (self.clock.phase == Phase::TruckConvoy
+                || self.clock.segment == Some(Segment::Movement) && self.pending.is_none()
+                || matches!(self.pending, Some(Pending::Reaction { .. })))
+    }
+
+    /// Only real, friendly supply loads at the departure hex may pay
+    /// §32.24. Combat escorts can still trace their usual §32.17 range.
+    fn fuel_providers(&self, data: &Data, p: &Piece) -> Vec<PieceId> {
+        if !self.convoy_fuel(p) {
+            return self.supply_in_range(data, &p.id);
+        }
+        let Some(here) = p.hex() else { return Vec::new() };
+        self.pieces.values().filter(|q| q.kind == PieceKind::SupplyUnit
+            && q.side == p.side && q.hex() == Some(here) && q.load.is_some_and(|l| l.fuel > 0))
+            .map(|q| q.id.clone()).collect()
+    }
+
     /// What burns fuel, read from the characteristics row's unit type:
     /// tanks; gun-class (artillery, anti-tank, anti-air) and
     /// reconnaissance; camel reconnaissance. Everything else, HQs
@@ -55,6 +80,9 @@ impl GameState {
     /// first spending past its CPA (32.22). Returns the sum and whether
     /// each kind falls due now.
     pub(crate) fn fuel_due(&self, data: &Data, piece: &Piece, total: Cp) -> (u32, bool, bool) {
+        if self.convoy_fuel(piece) {
+            return (u32::from(!piece.fuelled), !piece.fuelled, false);
+        }
         // A brigade counter pays by its battalion components.
         let (eq, parts) = components(piece.equivalent.unwrap_or(Equivalent::Hq));
         let mut each = parts * fuel_owed(self.fuel_class(data, piece), eq, Carrying::Nothing);
@@ -100,10 +128,11 @@ impl GameState {
             };
             if matches!(self.fuel_class(data, p), FuelClass::Other | FuelClass::CamelRecce)
                 && crate::organisation::riding(p).is_none()
+                && !(self.convoy_fuel(p) && !p.fuelled)
             {
                 continue;
             }
-            let here = self.supply_in_range(data, id);
+            let here = self.fuel_providers(data, p);
             sources = Some(match sources {
                 None => here,
                 Some(s) => s.into_iter().filter(|q| here.contains(q)).collect(),
@@ -133,6 +162,16 @@ impl GameState {
         }
         let mut left: BTreeMap<PieceId, u32> = BTreeMap::new();
         let mut payments = Vec::new();
+        // Reserve the limited same-hex draws before planning longer-range
+        // escort payments. Preserve the original order within each group.
+        let mut ordered;
+        let pieces = if pieces.iter().any(|id| self.convoy_fuel(&self.pieces[id])) {
+            ordered = pieces.to_vec();
+            ordered.sort_by_key(|id| !self.convoy_fuel(&self.pieces[id]));
+            ordered.as_slice()
+        } else {
+            pieces
+        };
         for id in pieces {
             let p = &self.pieces[id];
             let (total_due, _, _) = self.fuel_due(data, p, total);
@@ -151,7 +190,13 @@ impl GameState {
                     .or_else(|| self.pieces[q].load.map(|l| l.fuel))
                     .unwrap_or(0)
             };
-            let in_range = self.supply_in_range(data, id);
+            let in_range = self.fuel_providers(data, p);
+            if self.convoy_fuel(p) && !in_range.iter().any(|q|
+                source.is_none_or(|s| s == q) && have(q, &left) >= owed)
+            {
+                return Err(Illegal::new("32.24",
+                    format!("{id} needs one fuel point from a friendly real supply unit in {here}")));
+            }
             let from = match source {
                 Some(s) if in_range.contains(s) && have(s, &left) >= owed => s.clone(),
                 Some(s) => {
@@ -206,7 +251,10 @@ impl GameState {
             let p = self.pieces.get_mut(&pay.piece).expect("checked");
             p.fuelled |= first;
             p.fuelled_over |= over;
-            if pay.from == pay.piece {
+            // §59.66 self-payment is a combat unit's starting load.
+            // A supply counter paying for itself must debit its real load.
+            let carried = pay.from == pay.piece && p.kind != PieceKind::SupplyUnit;
+            if carried {
                 let load = self.starting_loads.get_mut(&pay.piece).expect("planned starting fuel");
                 load.fuel -= pay.fuel;
                 if load.ammo == 0 && load.fuel == 0 {
@@ -222,7 +270,7 @@ impl GameState {
                 from: pay.from.clone(),
                 fuel: pay.fuel,
             });
-            if pay.from != pay.piece {
+            if !carried {
                 self.retire_if_empty(&pay.from, events);
             }
         }

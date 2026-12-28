@@ -280,9 +280,14 @@ impl Game {
         Game::with_modules(slug, seed, Modules::ALL)
     }
 
+    /// Fresh Land starts use §32.24. Original constructors remain available for replay.
+    pub fn land_with_supply_fuel(slug: &str, seed: u64) -> Result<Game> {
+        Self::with_modules(slug, seed, Modules { supply_move_fuel: true, ..Modules::ALL })
+    }
+
     /// New Land rules, restricted to Graziani deployments with explicit owners.
     pub fn land_with_attached_trucks(slug: &str, seed: u64) -> Result<Game> {
-        Self::with_modules(slug, seed, Modules { attached_trucks: true, ..Modules::ALL })
+        Self::with_modules(slug, seed, Modules { attached_trucks: true, supply_move_fuel: true, ..Modules::ALL })
     }
 
     /// `new` with the rules modules named.
