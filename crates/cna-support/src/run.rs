@@ -82,6 +82,8 @@ pub struct Window {
     pub last_side: bool,
     /// Harbour and coastal orders have windows of their own.
     pub shipping_windows: bool,
+    /// R-072 option 2, selected by the combined game.
+    pub naval_rail: bool,
     /// Ground support units are counters of the land board (§35.1).
     pub crews: bool,
     /// Troops may be flown.
@@ -864,6 +866,7 @@ impl<'a> Run<'a> {
             s.blown = Dict::new();
             s.hauled.set(0.);
             s.freight.set(String::new());
+            s.rail_loads.clear();
             s.troops.set(vec![]);
             s.builders.set(vec![]);
             s.wrecks.retain(|w| w.count > 0.);

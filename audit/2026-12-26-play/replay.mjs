@@ -6,6 +6,7 @@ import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
+import {earlyViews,priorGunRooms} from './prior-gun-rooms.mjs'
 import {oldView,mounts} from './previous-view.mjs'
 const [mode,file,limit='48',option]=process.argv.slice(2)
 assert.ok(!option || mode==='check' && ['--mounted','--arrival-choice','--production','--headquarters','--order-of-play','--open-choices'].includes(option))
@@ -74,6 +75,18 @@ const {Game,LandOrders}=await import(pathToFileURL(resolve('land-runtime.mjs')))
 const sha=x=>createHash('sha256').update(x).digest('hex')
 const old=mode==='check'?JSON.parse(readFileSync(file)):null
 const trace={}
+// F152 B. T4 takes twelve extra breakdown points on the opening
+// escort. Check its new cost and column before comparing the old snapshot.
+// Every other field, including its position, cargo and losses, stays pinned.
+let trackChecks=0
+function priorTruck(save,slug,i){
+ if(!choices||i<37||i>48||!['desert-fox-campaign','rommels-arrival','short-campaign-game'].includes(slug))return save
+ const t=JSON.parse(save).sandfront.logistics.axis.trucks[3]
+ assert.deepEqual([t.id,t.type,t.hex,t.attached,t.bp,t.column],
+   ['T4','light','A2124','unit:it:132nd-artillery-regt',49,3],slug+' '+i+' track cost')
+ trackChecks++
+ return save.replace(JSON.stringify(t),JSON.stringify({...t,bp:37,column:2}))
+}
 let orders=0, changed=0
 for(const scenario of readdirSync('vendor/cna/data/scenarios').filter(f=>f.endsWith('.json')).sort()){
  const slug=scenario.slice(0,-5)
@@ -91,7 +104,9 @@ for(const scenario of readdirSync('vendor/cna/data/scenarios').filter(f=>f.endsW
   // Never send a previous formation's order to a different squadron.
   // These are the original, already deployed, seed 7 saves. The first
   // comparison below checks the complete position against its old digest.
-  if((choices||reordered)&&['campaign-game','grazianis-offensive','italian-campaign'].includes(slug)){
+  // All nine open-choice seeds have a pre-R-072 deployment. Deploying
+  // with today's clock would test a new game instead of resuming this one.
+  if(choices || (reordered&&['campaign-game','grazianis-offensive','italian-campaign'].includes(slug))){
    const prefix=choices?'choices-':''
    const archived=gunzipSync(readFileSync(new URL('./openings/'+prefix+slug+'.json.gz',import.meta.url))).toString()
    assert.equal(sha(archived),old[slug][0].save,slug+' archived opening')
@@ -103,9 +118,9 @@ for(const scenario of readdirSync('vendor/cna/data/scenarios').filter(f=>f.endsW
   for(let i=0;i<=Number(limit);i++){
    const save=g.save(),raw=g.view(),v=JSON.parse(raw),before=old?.[slug][i]
    const at=slug+' '+i
-   const view=priorRecipients(raw,v,at)
+   const view=priorRecipients(choices?priorGunRooms(raw,v,slug,i):raw,v,at)
    const delta=display[at],prior=priorOffers(view,v,g)
-   const row={save:sha(save),view:sha(viewBytes(production?view:prior))}
+   const row={save:sha(priorTruck(save,slug,i)),view:sha(viewBytes(production?view:prior))}
    // Paired run 52076150830 found a single additional Axis command.
    // Verify the new bytes AND the entire old view without this one offer.
    let expectedView=delta?.view??before?.view
@@ -195,6 +210,10 @@ for(const path of [...readdirSync('theatre3d').filter(f=>/^service-.*\.json$/.te
 if(!old)writeFileSync(file,JSON.stringify(trace))
 else assert.deepEqual(Object.keys(old),Object.keys(trace))
 console.log({orders,changed,digest:sha(JSON.stringify(trace))})
+if(choices&&Number(limit)===48){
+ assert.deepEqual([earlyViews,trackChecks],[47,36])
+ console.log('Verified',earlyViews,'early Axis menus and',trackChecks,'light truck costs against the original replay')
+}
 if(headquarters&&Number(limit)===48)assert.equal(checkedReplies,1,'sealed convoy reply checks')
 if(reordered&&Number(limit)===48)assert.deepEqual([Object.keys(demolition.views).length,demolitionViews,demolitionQuotes],[80,80,672])
 if(reordered&&Number(limit)===48)assert.deepEqual([Object.keys(actors).length,handovers,combinedQuotes],[156,156,13])

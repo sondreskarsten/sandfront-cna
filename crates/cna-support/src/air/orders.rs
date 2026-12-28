@@ -532,7 +532,7 @@ impl<'a> Run<'a> {
         let (side, turn) = (self.side, self.w.turn);
         let a = air.wing(side);
         let island: Vec<&Base> = air.cw.island().collect();
-        let raids = |q: &Squadron| side == Side::Axis && q.base != "Crete" && island.iter().any(|b| {
+        let raids = |q: &Squadron| side == Side::Axis && self.w.scenario != "the-last-chance" && q.base != "Crete" && island.iter().any(|b| {
             let range = routed(&q.base, &b.hex, None);
             ["base", "cap", "suppress"].iter().any(|kind| loadout(q, kind, range, false).is_some())
         });
@@ -840,7 +840,8 @@ impl<'a> Run<'a> {
         }
         let island: Vec<&Base> = air.cw.island().collect();
         let committed = air.axis.commitment.as_ref().is_some_and(|c| c.row.is_some());
-        if strategic && (island.is_empty() || side == Side::Cw && !committed) {
+        // §63.46 bars the Axis raid, not Malta's facilities or aircraft.
+        if strategic && (self.w.scenario == "the-last-chance" || island.is_empty() || side == Side::Cw && !committed) {
             return Ok(vec![]);
         }
         let available: Vec<usize> = (0..a.squadrons.len())
@@ -1107,7 +1108,11 @@ impl<'a> Run<'a> {
                 if kind == "scramble" && a.orders.iter().any(|o| o.id == q.id && o.mission == "scramble")
                     || q.base == "Crete" && bombs(kind) && (desk.held_for_suez || guarded)
                     || kind == "escort" && battlefield(&q.base) && crete_bombs
-                    || kind == "transfer" && (near || q.flying != 0. || h == q.base || !a.bases.contains_key(h)
+                    || kind == "transfer" && (near || h == q.base || !a.bases.contains_key(h)
+                        // §42.12. Another detachment may follow a transfer. Keep mixed
+                        // missions and the separate Malta accounting out of this case.
+                        || q.flying != 0. && (maltese(&q.base) || maltese(h)
+                            || a.orders.iter().any(|o| o.id == q.id && (o.mission != "transfer" || maltese(&o.h))))
                         || !a.may_post(i, h, self.w.group, self.w.turn) || !a.transfer_room(q, h))
                     || kind == "recon" && bombed || bombs(kind) && watched
                 {
@@ -1127,7 +1132,7 @@ impl<'a> Run<'a> {
                     let Some(fit) = loadout(q, kind, stretched(range, stay), night) else { continue };
                     // §37.17. Planes without ammunition may fly where nothing is bombed or strafed.
                     let most = if fights_ground(kind) { usable } else { most };
-                    let mut count = if kind == "transfer" { q.fuelled.min(q.qty) } else if usable != 0. { usable } else { most };
+                    let mut count = if kind == "transfer" { (q.fuelled.min(q.qty) - q.flying).max(0.) } else if usable != 0. { usable } else { most };
                     let mut extra = 0.;
                     if strategic && side == Side::Axis {
                         (count, extra) = malta_strength(a, q, count);

@@ -1,3 +1,4 @@
+import {railOrder,railDetail,railEnds,railLabels} from './rail-orders.js'
 import {delivery,supplySites,describeSite,fillSites,optionLabel,showEnds,reliefOrders} from './supply-orders.js'
 import {centre,polygonPoints} from '../land/src/geom.ts'
 import {facts} from './hex-facts.js'
@@ -20,10 +21,13 @@ function references(command){
   return [...new Set(ids.filter(facts))]
 }
 
-function choices({support,move,supply}){
+function choices({support,move,supply,side}){
   if(move)return [...move.targets].sort((a,b)=>a.cp-b.cp||a.path.length-b.path.length||a.hex.localeCompare(b.hex))
     .map(r=>({id:r.hex,sites:[r.hex],section:caution(r)||'No listed warnings',title:place(r.hex)+' · '+cost(r),route:r}))
   return support.commands.map(c=>{
+    const rail=(support.phase==='axis-rail'||support.phase==='convoy'&&side==='Axis')?railOrder(c,facts):null
+    if(rail&&support.phase==='convoy')rail.truckStage=true
+    if(rail)return {...c,rail,sites:rail.from?[rail.from,rail.to]:[rail.to]}
     const trip=supply&&support.phase==='convoy'?delivery(c,facts):null
     return {...c,trip,sites:trip?[trip.from,trip.to]:references(c)}
   })
@@ -96,7 +100,7 @@ export function mapOrders(board,svg,refresh){
     button.onclick=()=>{if(!sending)list(focusSite,kind)}
     relief.append(button)
   }
-  let sites=null,focusSite=null
+  let railway=false,sites=null,focusSite=null
   const panel=q('section'),select=q('[data-testid=sf3-choice]'),hint=q('[data-hint]'),detail=q('[data-detail]'),warning=q('[data-warning]')
   const ns='http://www.w3.org/2000/svg',marks=document.createElementNS(ns,'g')
   marks.setAttribute('aria-hidden','true')
@@ -129,6 +133,7 @@ export function mapOrders(board,svg,refresh){
     if(!price.isConnected)board.append(price)
   }
   function quote(){
+    labels.schedule()
     if(!offer?.move||draft){price.remove();return}
     if(!priceFrame)priceFrame=requestAnimationFrame(placePrice)
   }
@@ -212,6 +217,7 @@ export function mapOrders(board,svg,refresh){
     }
   }
   const selection=document.createElementNS(ns,'g')
+  const labels=railLabels(board,selection)
   const baseShapes=new Map(),nearby=new Set()
   function outline(h,target){
     const shape=document.createElementNS(ns,'polygon')
@@ -225,11 +231,12 @@ export function mapOrders(board,svg,refresh){
   }
   function mark(row){
     const previous=selection.querySelector('.destination')?.dataset.site
-    const destination=row?.route?.hex??row?.trip?.to
+    const destination=row?.route?.hex??row?.trip?.to??row?.rail?.to
     selection.replaceChildren()
     for(const h of row?.sites||(focusSite?[focusSite]:[]))outline(h,selection)
-    if(row?.trip)selection.firstElementChild.classList.add('source')
+    if(row?.trip||row?.rail?.from)selection.firstElementChild.classList.add('source')
     if(destination)selection.lastElementChild.classList.add('destination')
+    labels.show(row)
     if(sites){
       for(const h of nearby)baseShapes.get(h)?.classList.remove('related')
       nearby.clear()
@@ -307,6 +314,10 @@ export function mapOrders(board,svg,refresh){
       all.hidden=!row
       all.textContent='Change'
     }
+    if(railway||row?.rail){
+      hint.hidden=!!row
+      railEnds(ends,row?.rail,h=>{if(!sending)frame(h)})
+    }
     if(!row)return
     select.value=row.id
     const ticket=draft={row}
@@ -316,6 +327,11 @@ export function mapOrders(board,svg,refresh){
       q('b').textContent=(names.get(offer.move.from)||offer.move.from)+' → '+(names.get(r.hex)||r.hex)+
         ' · '+facts(r.hex).terrain+' · '+count(r.path.length,'step')
       detail.textContent=routeDetail(offer.move,r)
+    }else if(row.rail){
+      const r=row.rail
+      q('b').textContent=r.cargo||row.title
+      detail.textContent=railDetail(row)
+      action=r.action
     }else if(row.trip){
       q('b').textContent='Units draw cargo separately.'
       detail.textContent='Trip · '+row.detail.replace(/^1 (\w+) trucks/,'1 $1 truck')
@@ -336,7 +352,8 @@ export function mapOrders(board,svg,refresh){
       }
     }
     confirm.textContent='Checking…'
-    if(locate&&row.trip)frame(row.trip.to)
+    if(locate&&row.rail)frame(row.rail.to)
+    else if(locate&&row.trip)frame(row.trip.to)
     else if(locate&&row.sites.length===1)frame(row.sites[0])
     try{
       const why=await offer.check(row.id)
@@ -381,14 +398,16 @@ export function mapOrders(board,svg,refresh){
       if(filter)hint.textContent=(filter==='water'?'Water for dry units':'Stores for units reporting shortages')+
         ' · most affected units first. Issue supplies separately.'
     }
+    if(railway)hint.textContent=(site?place(site)+' · ':'')+count(items.length,'order')+
+      ' this turn. Select a marked station or choose an order.'
     const title=m?'Choose destination':'Choose order'
     select.setAttribute('aria-label',title)
     select.replaceChildren(new Option(title+' · '+items.length,''))
     const sections=new Map()
     for(const row of items){
       const need=filter?sites.get(row.trip.to)[filter]+(filter==='water'?' dry':' short')+' · ':''
-      const label=need+(optionLabel(row,site)||((!m&&row.hex&&!row.title.includes(row.hex)?row.hex+' · ':'')+row.title))
-      const section=row.trip&&site?row.trip.from===site?'Send from '+site:'Deliver to '+site:row.section
+      const label=row.rail?.kind==='Trucks'?row.rail.from+' → '+row.rail.to+' · '+row.rail.cargo:need+(optionLabel(row,site)||((!m&&row.hex&&!row.title.includes(row.hex)?row.hex+' · ':'')+row.title))
+      const section=row.rail?.kind||(row.trip&&site?row.trip.from===site?'Send from '+site:'Deliver to '+site:row.section)
       const option=new Option(label,row.id)
       if(!section)select.add(option)
       else{
@@ -403,7 +422,7 @@ export function mapOrders(board,svg,refresh){
     }
     select.disabled=!items.length
     select.hidden=!m&&!sites&&items.length===1
-    if(select.hidden)hint.textContent=offer.support.hint
+    if(select.hidden&&!railway)hint.textContent=offer.support.hint
     choose(!sites&&items.length===1?items[0]:null, !site)
     if(!items.length&&sites){
       if(!hint.textContent.includes('No truck delivery'))hint.textContent+='\nNo local order listed now.'
@@ -432,7 +451,7 @@ export function mapOrders(board,svg,refresh){
     start.setAttribute('aria-expanded',String(open))
     panel.hidden=!open
     if(open){
-      panel.classList.toggle('supply-orders',!!sites)
+      panel.classList.toggle('supply-orders',!!sites||railway)
       if(sites)fillSites(siteSelect,sites,place)
       all.textContent='All orders'
       // The offer is immutable until invalidation. Draw its sites once and
@@ -444,11 +463,13 @@ export function mapOrders(board,svg,refresh){
       const m=offer.move
       q('strong').textContent=m?verb(m)+' · '+(m.pieces.length===1?m.pieces[0]:count(m.pieces.length,'piece')):'Preview order'
       list(!m&&bySite.has(offer.hex)?offer.hex:null)
+      if(railway&&!focusSite&&bySite.size&&!draft)frame(bySite.keys().next().value)
       ;(sites?siteSelect:select.disabled||select.hidden?cancel:select).focus({preventScroll:true})
     }else{
       closeFrame?.()
       closeFrame=undefined
       offer?.pin(null)
+      labels.clear()
       selection.replaceChildren()
       focusSite=null
       filter=''
@@ -481,13 +502,15 @@ export function mapOrders(board,svg,refresh){
       if(!bySite.has(h))bySite.set(h,[])
       bySite.get(h).push(row)
     }
-    sites=offer?.supply?supplySites(offer.supply,bySite,facts):null
+    railway=!offer?.move&&offer?.support?.phase==='axis-rail'
+    sites=!railway&&offer?.supply?supplySites(offer.supply,bySite,facts):null
     if(sites)for(const hex of sites.keys())if(!bySite.has(hex))bySite.set(hex,[])
     const m=offer?.move,n=bySite.get(offer?.hex)?.length||0
     const only=rows.length===1&&rows[0].sites.length===1?rows[0].sites[0]:null
     start.textContent=!offer?'':m?'Preview '+verb(m).toLowerCase()+' · '+m.from
       :only?'Order · '+only:n?'Orders · '+n+' here':'Orders · '+rows.length+' total'
     if(sites)start.textContent=sites.has(offer.hex)?'Supply · '+offer.hex:'Supply · '+sites.size+' sites'
+    if(railway)start.textContent='Rail · '+count(rows.length,'order')
     start.title=m?'Preview a route before committing. Direct map clicks still move immediately.':'Find and preview support orders across the theatre'
     if(!m&&!rows.length&&!sites?.size)root.hidden=true
   }

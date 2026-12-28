@@ -192,12 +192,113 @@ impl GameState {
         Some(line)
     }
 
+    pub fn naval_rail(&self) -> bool {
+        self.ruleset.r072 == cna_rules::ruleset::R072::NavalConvoy
+    }
+
+    /// Avoid a new bookkeeping window when the Axis has no railway.
+    /// At deployment the supply ledger has not been populated yet.
+    pub(crate) fn axis_may_hold_rail(&self, data: &Data) -> bool {
+        if self.command.as_ref().and_then(|c| c.support.ledger.as_deref()).is_some_and(|s| !s.axis.rail.is_empty()) {
+            return true;
+        }
+        self.pieces.values().filter(|p| p.side == Side::Axis).filter_map(Piece::hex)
+            .filter(|h| data.map.neighbours(h).into_iter().any(|n| data.map.hexside(h, &n)
+                .is_some_and(|hs| hs.has(HexsideFeature::Railroad) || hs.has(HexsideFeature::UnfinishedRailroad))))
+            .take(5).count() == 5
+    }
+
+    /// F206 A combines all Axis trains in the truck convoy window.
+    /// Only saves predating R-072 still move Axis units in phase J.
+    pub fn axis_train_window(&self) -> bool {
+        use crate::command::Mission;
+        use cna_rules::ruleset::R072;
+        self.command.as_ref().and_then(|c| c.queue.first()).is_some_and(|w|
+            w.started && w.side == Side::Axis && matches!((self.ruleset.r072, w.phase),
+                (R072::NavalConvoy, Mission::AxisRail) | (R072::TruckConvoy, Mission::Convoy)))
+    }
+
+    /// The naval ride expires before operations. Truck convoy rides count
+    /// against rest until the end of their operations stage (8.73, 54.43).
+    pub fn close_axis_trains(&mut self) {
+        if self.naval_rail() {
+            self.railed.retain(|id| self.pieces.get(id).is_some_and(|p| p.side != Side::Axis));
+        }
+        self.rail_runs.clear();
+        self.rail_supply_way = None;
+    }
+
+    fn rail_side(&self) -> Option<Side> {
+        if self.axis_train_window() { Some(Side::Axis) } else { self.phasing() }
+    }
+
+    /// Build independent stacks by station. Attachments board with their
+    /// parent. Each independent formation costs at least half a stacking point
+    /// (54.44), so even a fully equipped train needs at most four roots.
+    pub fn naval_train_orders(&self, data: &Data) -> Vec<serde_json::Value> {
+        let mut orders = vec![];
+        if !self.axis_train_window() || self.support.axis_rails.is_empty() {
+            return orders;
+        }
+        let mut stations: BTreeMap<&HexId, Vec<PieceId>> = BTreeMap::new();
+        for p in self.pieces.values().filter(|p| p.side == Side::Axis) {
+            let Some(from) = p.hex().filter(|h| self.axis_rail(h).is_some()) else { continue };
+            if matches!(p.kind, PieceKind::Combat | PieceKind::Hq)
+                && self.parting_from(std::slice::from_ref(&p.id)).is_empty()
+            {
+                stations.entry(from).or_default().push(p.id.clone());
+            }
+        }
+        for (from, mut candidates) in stations {
+            let limit = 2 * self.rail_sp(from) as usize;
+            if limit == 0 { continue; }
+            candidates.sort();
+            let mut pending = vec![(Vec::new(), 0)];
+            while let Some((stack, start)) = pending.pop() {
+                for (i, id) in candidates.iter().enumerate().skip(start) {
+                    let mut ids = stack.clone();
+                    ids.push(id.clone());
+                    let Ok(runs) = self.rail_reaches(data, &ids) else { continue };
+                    if runs.is_empty() { continue; }
+                    if ids.len() < limit && i + 1 < candidates.len() {
+                        pending.push((ids.clone(), i + 1));
+                    }
+                    let key = ids.iter().map(ToString::to_string).collect::<Vec<_>>().join("+");
+                    for run in runs {
+                        // A station may be open, yet overstack on arrival.
+                        if self.clone().rail(data, &ids, &run.path, &[]).is_ok() {
+                            orders.push(serde_json::json!({
+                                "id": format!("train-{key}-{}", run.hex), "from": from, "hex": run.hex,
+                                "riders": ids, "title": format!("{key} · {from} → {}", run.hex),
+                                "detail": "Troop train · §54.44", "section": "Railway", "priority": -1
+                            }));
+                        }
+                    }
+                }
+            }
+        }
+        orders
+    }
+
+    pub fn naval_train(&mut self, data: &Data, order: &str) -> anyhow::Result<Vec<Event>> {
+        anyhow::ensure!(self.axis_train_window(), "No Axis railway window");
+        let (id, dest) = order.strip_prefix("train-").and_then(|s| s.rsplit_once('-'))
+            .ok_or_else(|| anyhow::anyhow!("Invalid troop train"))?;
+        let ids: Vec<_> = id.split('+').map(|s| PieceId::from(s.to_owned())).collect();
+        anyhow::ensure!(ids.len() <= 2 * RAIL_SP as usize && ids.windows(2).all(|w| w[0] < w[1])
+            && ids.iter().all(|id| self.parting_from(std::slice::from_ref(id)).is_empty()),
+            "Invalid train formation");
+        let path = self.rail_reaches(data, &ids)?.into_iter().find(|r| r.hex.to_string() == dest)
+            .ok_or_else(|| anyhow::anyhow!("Invalid rail destination"))?.path;
+        Ok(self.rail(data, &ids, &path, &[])?)
+    }
+
     /// The lines units of the phasing side ride: the Commonwealth's from its
     /// railhead, the Axis' whole way from Tobruk, of which it uses only what
     /// `support` names (54.41). In the combined game the branch to Mersa
     /// Matruh is a line of its own once the railhead lies beyond it.
     fn train_lines(&self, data: &Data) -> Vec<Vec<HexId>> {
-        let axis = self.phasing() == Some(Side::Axis);
+        let axis = self.rail_side() == Some(Side::Axis);
         let from = |place| data.map.place(place).map_or(Vec::new(), |west| railway_from(data, &west.hex, true));
         let main = if axis { from("tobruk") } else { self.railway(data) };
         let mut lines = vec![main];
@@ -219,16 +320,17 @@ impl GameState {
 
     /// Stacking points of units one run carries from `hex`.
     fn rail_sp(&self, hex: &HexId) -> u32 {
-        if self.phasing() != Some(Side::Axis) {
+        if self.rail_side() != Some(Side::Axis) {
             return RAIL_SP;
         }
         self.axis_rail(hex).map_or(0, |(_, sp)| sp.min(RAIL_SP))
     }
 
     fn rail_open(&self) -> bool {
-        match self.phasing() {
+        match self.rail_side() {
             Some(Side::Cw) => self.modules.abstract_supply || self.combined,
-            Some(Side::Axis) => self.combined && !self.support.axis_rails.is_empty(),
+            Some(Side::Axis) => self.combined && (self.ruleset.r072 == cna_rules::ruleset::R072::LegacyTruckConvoy || self.axis_train_window())
+                && !self.support.axis_rails.is_empty(),
             None => false,
         }
     }
@@ -237,7 +339,7 @@ impl GameState {
     /// east of the easternmost Axis combat unit on the line (8.7x). The
     /// Axis' own limits come with `support`.
     fn open_line(&self, line: &[HexId]) -> usize {
-        if self.phasing() == Some(Side::Axis) {
+        if self.rail_side() == Some(Side::Axis) {
             return 0;
         }
         line.iter()
@@ -266,7 +368,7 @@ impl GameState {
             .get(id)
             .ok_or_else(|| Illegal::new("32.3x", format!("no piece {id}")))?;
         let rides = p.kind.is_supply() || matches!(p.kind, PieceKind::Combat | PieceKind::Hq);
-        if Some(p.side) != self.phasing() || !rides {
+        if Some(p.side) != self.rail_side() || !rides {
             return Err(Illegal::new(
                 "8.7x",
                 format!("{id}: only units and supply of the side whose phase it is ride the railway"),
@@ -319,7 +421,7 @@ impl GameState {
         let lines = self.train_lines(data);
         self.pieces
             .values()
-            .filter(|p| Some(p.side) == self.phasing() && p.hex().is_some_and(|h| lines.iter().any(|line| line.contains(h))))
+            .filter(|p| Some(p.side) == self.rail_side() && p.hex().is_some_and(|h| lines.iter().any(|line| line.contains(h))))
             .any(|p| {
                 !self
                     .rail_destinations(data, std::slice::from_ref(&p.id))
@@ -444,7 +546,7 @@ impl GameState {
         line: &[HexId],
         pieces: &[PieceId],
     ) -> Result<RailStack, Illegal> {
-        if !self.rail_open() || self.clock.phase != Phase::Rail {
+        if !self.rail_open() || (self.clock.phase != Phase::Rail && !self.axis_train_window()) {
             return Err(Illegal::new(
                 "8.7x",
                 format!("no train runs for this side at {}", self.clock),
@@ -1442,6 +1544,10 @@ mod tests {
         state.pieces.get_mut(&id).unwrap().location = Location::Hex(held[2].clone());
         assert!(!state.rail_to_move(&data));
         state.support.axis_rails = vec![(held.clone(), 1)];
+        assert!(!state.rail_to_move(&data)); // F206 B excludes operations phase J.
+        state.ruleset.r072 = cna_rules::ruleset::R072::TruckConvoy;
+        assert!(!state.rail_to_move(&data));
+        state.ruleset.r072 = cna_rules::ruleset::R072::LegacyTruckConvoy;
         assert!(state.rail_to_move(&data));
         let to: BTreeSet<_> = state.rail_destinations(&data, std::slice::from_ref(&id)).into_iter().collect();
         assert_eq!(to, held.iter().filter(|h| **h != held[2]).cloned().collect());

@@ -9,10 +9,23 @@ import {campaign,issue,reopen,roundTrip,view} from './video-tools.mjs'
 const gunners='unit:de:33-pzjg-bn'
 const officer='unit:de:155-schutzen-regt-hq'
 const commonwealth=['unit:cw:1-cih','unit:cw:1-6-rajrf']
-function plan(g,side){
+function setTurn(s,turn){
+  // R-072 ties the naval rail window to the current turn and stage.
+  // Shift the opening queue with the clock. Crusader production starts
+  // two turns before its first operational decisions.
+  const rail=s.sandfront.queue.filter(w=>w.phase==='axis-rail')
+  assert.deepEqual(rail.map(w=>[w.side,w.turn,w.stage]),[['axis',s.clock.game_turn,s.clock.stage]])
+  const delta=turn-s.clock.game_turn
+  for(const window of s.sandfront.queue)window.turn+=delta
+  s.clock.game_turn=turn
+}
+function plan(g,side,turn){
   for(let i=0;i<18;i++){
     const v=view(g)
-    if(v.clock.phase==='organisation')return v
+    if(v.clock.phase==='organisation'){
+      assert.equal(v.clock.game_turn,turn)
+      return v
+    }
     const order=v.support?{campaign:'end'}:{'declare-initiative':{player_a:side}}
     issue(g,v.to_act,order)
   }
@@ -31,9 +44,13 @@ function stock(g,side,id){
   return g.state.production[side].stocks.filter(x=>x.id===id).reduce((n,x)=>n+x.n,0)
 }
 
-test('2:58:43 | a 5 cm battery can form on the German infantry headquarters only when the other anti-tank units have enough strength',t=>{
+test('2:58:43 | from GT75 a 5 cm battery can form on the German infantry headquarters only when the other anti-tank units have enough strength',t=>{
   const base=campaign(t,'operation-crusader',5n)
   const s=JSON.parse(base.save())
+  // Crusader ends on GT65. Use its roster on the full campaign calendar.
+  s.scenario=s.sandfront.scenario='campaign-game'
+  s.sandfront.group=1
+  setTurn(s,75)
   const p=s.sandfront.production.axis
   const field=s.pieces[officer].location.hex
   assert.equal(field,'C4408')
@@ -47,15 +64,22 @@ test('2:58:43 | a 5 cm battery can form on the German infantry headquarters only
   held.weapons.pop()
   held.toe=5
   const short=reopen(t,JSON.stringify(s))
-  plan(short,'axis')
+  plan(short,'axis',75)
   assert.equal(short.board.gun_room[officer],undefined)
   assert.deepEqual(choices(short,'de12',officer),[])
   assert.equal(stock(short,'axis','de12'),8)
   // One more point meets the threshold. Eight in stock, six places on the HQ.
   held.weapons.push({weapon:'5cm',points:1})
   held.toe=6
+  setTurn(s,74)
+  const early=reopen(t,JSON.stringify(s))
+  plan(early,'axis',74)
+  assert.equal(early.board.gun_room[officer],undefined)
+  assert.deepEqual(choices(early,'de12',officer),[])
+  assert.equal(stock(early,'axis','de12'),8)
+  setTurn(s,75)
   const g=reopen(t,JSON.stringify(s))
-  assert.equal(plan(g,'axis').support.phase,'replacement')
+  assert.equal(plan(g,'axis',75).support.phase,'replacement')
   assert.deepEqual(g.board.gun_room[officer],{least:3,most:6})
   assert.equal(g.board.gun_room['unit:de:90-le-div-hq'],undefined)
   assert.deepEqual(choices(g,'de12',officer),[6,3])
@@ -78,14 +102,14 @@ test('2:58:43 | Commonwealth infantry can add one or two 2-pounder points at GT7
     assert.equal(hex,'D3615')
     p.stocks.push({uid:++p.serial,id:'cw7',n:i===0?3:1,hex,ready:200,recipient})
   }
-  s.clock.game_turn=74
+  setTurn(s,74)
   const early=reopen(t,JSON.stringify(s))
-  plan(early,'cw')
+  plan(early,'cw',74)
   for(const id of commonwealth)assert.equal(early.board.gun_room[id],undefined)
   assert.equal(stock(early,'cw','cw7'),4)
-  s.clock.game_turn=75
+  setTurn(s,75)
   const g=reopen(t,JSON.stringify(s))
-  plan(g,'cw')
+  plan(g,'cw',75)
   for(let i=0;i<8 && view(g).support?.phase!=='replacement';i++){
     const v=view(g)
     assert.ok(v.support)

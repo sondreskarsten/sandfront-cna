@@ -23,6 +23,7 @@ export class Game {
     campaignStatus(): string;
     campaignWindow(start: boolean): string;
     static combinedGame(slug: string, seed: bigint): Game;
+    static combinedWithRail(slug: string, seed: bigint, naval: boolean): Game;
     commandoLanding(piece: string, hex: string): number;
     fork(): Game;
     /**
@@ -138,6 +139,7 @@ export interface InitOutput {
     readonly game_campaignStatus: (a: number) => [number, number, number, number];
     readonly game_campaignWindow: (a: number, b: number) => [number, number, number, number];
     readonly game_combinedGame: (a: number, b: number, c: bigint) => [number, number, number];
+    readonly game_combinedWithRail: (a: number, b: number, c: bigint, d: number) => [number, number, number];
     readonly game_commandoLanding: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly game_fork: (a: number) => number;
     readonly game_fuelSources: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];

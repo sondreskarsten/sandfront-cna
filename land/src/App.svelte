@@ -207,9 +207,9 @@
     }catch(e){fail(e)}
     finally{deploying=false}
   }
-  async function begin(scenario:string,seed:number,auto:boolean,combined:boolean){
+  async function begin(scenario:string,seed:number,auto:boolean,combined:boolean,navalRail:boolean){
     try{
-      const e=LocalEngine.newGame(scenario,seed,combined)
+      const e=LocalEngine.newGame(scenario,seed,combined,navalRail)
       await start(e)
       if(auto)await deploy()
 

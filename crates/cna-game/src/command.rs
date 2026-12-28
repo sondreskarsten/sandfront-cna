@@ -13,7 +13,7 @@ use std::sync::Arc;
 pub enum Mission {
     Training, Works, Production, Replacement, Drafts, AirPlan, StrategicAir, Convoys,
     Lanes, Stores, Logistics, Harbour, Coastal, Arrivals, Air, Scramble, TruckRepair, Convoy,
-    Maintenance, Raid,
+    Maintenance, Raid, AxisRail,
 }
 
 impl Mission {
@@ -199,6 +199,15 @@ impl Command {
         }
     }
 
+    /// One Axis railway window per naval convoy stage, including a
+    /// scenario's opening schedule if it begins in operations stage three.
+    pub(crate) fn schedule_axis_rail(&mut self) {
+        if let Some(i) = self.queue.iter().position(|w| w.phase == Mission::Convoys && w.last_side) {
+            let clock = self.queue[i].clone();
+            self.queue.insert(i + 1, Window { phase: Mission::AxisRail, side: Side::Axis, ..clock });
+        }
+    }
+
     /// Player B has passed. Finish the waiting C segments before the land
     /// clock runs D. Each window already received its entry bookkeeping.
     pub(crate) fn reopen_organisation(&mut self) -> bool {
@@ -334,6 +343,9 @@ impl GameState {
             ensure!((1..=111).contains(&w.turn) && (1..=3).contains(&w.stage)
                 && w.phase != Mission::Raid && (i == 0 || !w.started || w.phase.organises()), "Invalid campaign sequence");
         }
+        let trains: Vec<_> = cmd.queue.iter().filter(|w| w.phase == Mission::AxisRail).collect();
+        ensure!(trains.len() <= 1 && trains.iter().all(|w| self.naval_rail() && w.side == Side::Axis
+            && (w.turn, w.stage) == current), "Invalid Axis railway window");
         let mut previous = 0;
         for (index, _, _, id) in cmd.actions.iter() {
             ensure!((previous..=self.log.len()).contains(index) && !id.is_empty(), "Invalid campaign history");

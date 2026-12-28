@@ -371,6 +371,7 @@ test('§54.4 the Axis rides five held rail hexes with 900 tons of rolling stock 
   const id='unit:de:200-pi-bn',line=['D3602','D3603','D3604','D3605','D3606']
   const trains=(rolling,held=line)=>{
     const s=JSON.parse(g.save())
+    delete s.ruleset['R-072'] // legacy operations-stage troop window
     s.clock.half=s.player_a==='axis'?'A':'B'
     for(const [k,p] of Object.entries(s.pieces))if(p.side==='cw'&&/^D3[56]/.test(p.location?.hex||''))delete s.pieces[k]
     Object.assign(s.pieces[id],{location:{hex:'D3603'},attached_to:null})

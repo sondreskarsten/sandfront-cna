@@ -14,9 +14,19 @@ test('09:31, 1:18:00, 1:23:27 | campaign grants initiative before air assignment
   assert.ok(!events.some(e=>e['die-rolled']?.purpose==='initiative'))
   assert.equal(start.initiative,'axis')
   assert.equal(start.player_a,null)
-  const expectedClock=['axis.air-plan','cw.air-plan','axis.strategic-air','cw.strategic-air',
-    'axis.convoys','cw.convoys','axis.lanes','cw.lanes','axis.stores','cw.stores']
-  assert.deepEqual(g.state.queue.map(x=>x.side+'.'+x.phase),expectedClock)
+  // F206 A retains the original truck-convoy timing. F206 B adds the
+  // Axis window after scheduling and before resolving convoy lanes.
+  const truck=Game.combinedWithRail('campaign-game',7n,false)
+  t.after(()=>truck.free())
+  LandOrders.deploy(truck)
+  const queue=game=>game.state.queue.map(x=>x.side+'.'+x.phase)
+  const scheduling=['axis.air-plan','cw.air-plan','axis.strategic-air','cw.strategic-air',
+    'axis.convoys','cw.convoys']
+  const resolution=['axis.lanes','cw.lanes','axis.stores','cw.stores']
+  assert.equal(JSON.parse(truck.save()).rule_reference.rulings.F206,'A')
+  assert.deepEqual(queue(truck),[...scheduling,...resolution])
+  assert.equal(JSON.parse(g.save()).rule_reference.rulings.F206,'B')
+  assert.deepEqual(queue(g),[...scheduling,'axis.axis-rail',...resolution])
   const inventory=(side)=>{
     const units=g.state.air[side].squadrons
     const malta=units.filter(x=>/^M\d/.test(x.base))
@@ -27,6 +37,8 @@ test('09:31, 1:18:00, 1:23:27 | campaign grants initiative before air assignment
   }
   assert.deepEqual(inventory('axis'),{squadrons:36,onHand:394,mainland:394,island:0,ready:127})
   assert.deepEqual(inventory('cw'),{squadrons:19,onHand:174,mainland:143,island:31,ready:130})
+  // Luqa (M0704) holds all four opening Malta groups.
+  assert.deepEqual(g.state.air.cw.squadrons.filter(q=>q.base==='M0704').map(q=>q.qty),[15,12,3,1])
   assert.equal(globalThis.SimData.aircraft.aircraft.filter(x=>x.nation==='Commonwealth').length,45)
   assert.equal(start.scenario,'campaign-game')
   assert.equal(start.clock.game_turn,1)

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Game,LandOrders} from '../../land-runtime.mjs'
+import {Game} from '../../land-runtime.mjs'
 
 const read=name=>readFileSync(new URL(name,import.meta.url))
 const sha=x=>createHash('sha256').update(x).digest('hex')
@@ -63,8 +63,11 @@ function begin(slug){
     assert.equal(sha(raw),old[slug][0].save,'Source mismatch in archived opening '+slug)
     return Game.load(raw)
   }
-  const g=Game.combinedGame(slug,7n)
-  try{LandOrders.deploy(g);return g}catch(error){g.free();throw error}
+  // These six scenarios previously deployed from the live seed. Preserve
+  // that exact input across changes in airfield setup and train timing.
+  const raw=gunzipSync(read('openings/choices-'+slug+'.json.gz')).toString()
+  assert.equal(sha(raw),choices[slug][0].save,'Source mismatch in opening '+slug)
+  return Game.load(raw)
 }
 
 let original=0,extra=0,changed=0

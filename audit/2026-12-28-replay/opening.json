@@ -1,0 +1,120 @@
+{
+  "moves": [
+    {
+      "row": 1,
+      "unit": "1st Libyan Infantry HQ",
+      "result": "no order",
+      "path": null,
+      "aside": null
+    },
+    {
+      "row": 2,
+      "unit": "63rd Cirene Div HQ",
+      "result": "played",
+      "path": ["C4120", "C4020", "C3921"],
+      "aside": [
+        "C4020"
+      ]
+    },
+    {
+      "row": 2,
+      "unit": "Maletti Div HQ",
+      "result": "played",
+      "path": ["C3617", "C3718", "C3818", "C3919"],
+      "aside": []
+    },
+    {
+      "row": 2,
+      "unit": "62nd Marmarica Div HQ",
+      "result": "played",
+      "path": ["C3918", "C3919", "C3920", "C4020", "C4120", "C4220", "C4121"],
+      "aside": [
+        "C3919",
+        "C3920",
+        "C4020"
+      ]
+    },
+    {
+      "row": 3,
+      "unit": "1st CCNN Div HQ",
+      "result": "played",
+      "path": ["C4218", "C4119", "C4019"],
+      "aside": []
+    },
+    {
+      "row": 4,
+      "unit": "3rd Coldstream Guards",
+      "result": "played",
+      "path": ["C3922", "C3822", "C3823", "C3824", "C3825", "C3926", "C3927"],
+      "aside": []
+    },
+    {
+      "row": 4,
+      "unit": "1st KRRC",
+      "result": "played",
+      "path": ["C3922", "C3822", "C3823", "C3824", "C3825", "C3926", "C3927"],
+      "aside": []
+    },
+    {
+      "row": 4,
+      "unit": "4th Ryl Horse Arty",
+      "result": "played",
+      "path": ["C3922", "C3822", "C3823", "C3824", "C3825", "C3926", "C3927"],
+      "aside": []
+    },
+    {
+      "row": 4,
+      "unit": "7th Medium Artillery Regt",
+      "result": "played",
+      "path": ["C3922", "C3822", "C3823", "C3824", "C3825", "C3926", "C3927"],
+      "aside": []
+    },
+    {
+      "row": 5,
+      "unit": "1st RNF MG Bn",
+      "result": "played",
+      "path": ["C3721", "C3722", "C3723", "C3623", "C3524", "C3424", "C3425", "C3426", "C3427", "C3527", "C3626", "C3727", "C3826", "C3927"],
+      "aside": []
+    },
+    {
+      "row": 5,
+      "unit": "3rd Ryl Horse Arty",
+      "result": "no order",
+      "path": null,
+      "aside": null
+    }
+  ],
+  "measures": [
+    {
+      "due": 4,
+      "done": 1,
+      "open": 3,
+      "checkpoints": 2,
+      "checkpoints_met": 1
+    }
+  ],
+  "hits": ["ask_key", "close_row", "dice_reader", "dice_site", "draw_dice", "history_player", "history_script", "in_play", "note_order", "open_rows", "place_hex", "reenact_game", "reenact_move", "reenact_order", "reenactment", "reenactment_journal", "reenactment_measures", "roll_d6", "roll_d66", "row_units", "script_orders", "script_setup", "script_stage", "settle_script", "supersede_moves", "supply_follows", "way_towards"],
+  "additional": ["add_withdrawal", "assault_outcome", "branch", "outcome_met", "reenact_assault", "reenact_barrage", "rides_along", "roll_2d6"],
+  "encounter": [
+    {
+      "action": "barrage",
+      "status": "done",
+      "result": "fired",
+      "index": 1,
+      "target": "unit:Guard"
+    },
+    {
+      "action": "assault",
+      "status": "failed",
+      "result": "held",
+      "index": 1,
+      "target": "unit:Guard"
+    },
+    {
+      "action": "move",
+      "status": "waiting",
+      "index": 2,
+      "target": "C2001"
+    }
+  ]
+}

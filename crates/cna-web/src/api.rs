@@ -97,6 +97,13 @@ impl Game {
         let data=data(slug)?;
         Ok(Game {state:GameState::combined_game(data,seed)?,data})
     }
+    /// Choose the rail window at creation. It cannot be edited mid-game.
+    pub fn combined_with_rail(slug: &str, seed: u64, naval: bool) -> Result<Self> {
+        let mut game = Self::combined(slug, seed)?;
+        game.state.ruleset.set("R-072", if naval { 2 } else { 1 })
+            .map_err(anyhow::Error::msg)?;
+        Ok(game)
+    }
     pub fn air_landable(&self,piece:&str,hex:&str,drop:bool)->Result<bool>{
         let id:PieceId=serde_json::from_value(Value::String(piece.to_owned()))?;
         Ok(self.state.air_landable(self.data,&id,&HexId::parse(hex)?,drop))
@@ -138,6 +145,11 @@ impl Game {
     pub fn campaign_status(&self) -> Result<String> {
         let command = self.state.command()?;
         let mut status = command.status();
+        status["navalRail"] = json!(self.state.naval_rail());
+        if self.state.axis_train_window() {
+            status["trainWindow"] = json!(true);
+            status["trains"] = json!(self.state.naval_train_orders(self.data));
+        }
         if self.state.organised && !command.queue.is_empty() {
             status["reorganised"] = json!(true);
         }
@@ -158,7 +170,15 @@ impl Game {
 
     pub fn campaign_window(&mut self, start: bool) -> Result<String> {
         let flown = !start && self.state.command()?.completes_missions();
+        let closing = !start && self.state.axis_train_window();
         self.state.command_mut()?.window(start)?;
+        if closing {
+            self.state.close_axis_trains();
+        } else if start && self.state.axis_train_window() {
+            // The preceding half's phase J can have used the same direction.
+            self.state.rail_runs.clear();
+            self.state.rail_supply_way = None;
+        }
         self.after_window(flown)
     }
 
@@ -175,7 +195,18 @@ impl Game {
 
     pub fn campaign_record(&mut self, side: &str, order: &str, raid: bool) -> Result<String> {
         let flown = !raid && order == "end" && self.state.command()?.completes_missions();
+        if !raid && side == "axis" && order.starts_with("train-")
+            && self.state.axis_train_window()
+        {
+            let events = self.state.naval_train(self.data, order)?;
+            self.state.record_command(Side::Axis, order, false)?;
+            return Ok(serde_json::to_string(&events)?);
+        }
+        let closing = !raid && order == "end" && self.state.axis_train_window();
         self.state.record_command(Self::side(side)?, order, raid)?;
+        if closing {
+            self.state.close_axis_trains();
+        }
         self.after_window(flown)
     }
 

@@ -33,7 +33,6 @@ Every ruling in `vendor/cna/rulings/` either has a switch in
 | R-062 | Logistics Game (§48–58): not in the engine yet |
 | R-070 | Logistics Game (§48–58): not in the engine yet |
 | R-071 | Logistics Game (§48–58): not in the engine yet |
-| R-072 | Logistics Game (§48–58): not in the engine yet |
 | R-073 | Logistics Game (§48–58): not in the engine yet |
 | R-080 | Logistics Game (§48–58): not in the engine yet |
 | R-081 | Logistics Game (§48–58): not in the engine yet |

@@ -157,6 +157,9 @@ impl<'a> Run<'a> {
         })
     }
     pub fn rail_allowed(&self, from: &str, to: &str) -> bool {
+        if self.side == Side::Axis && self.w.naval_rail && self.w.phase != "axis-rail" {
+            return false;
+        }
         if !on_map(from) || !on_map(to) || from == to {
             return false;
         }
@@ -164,7 +167,7 @@ impl<'a> Run<'a> {
         let dir = direction(from, to);
         if s.stage == self.status() {
             let hauled = s.hauled.num();
-            if hauled == -1. || s.freight.is(dir) || s.troops.list().iter().any(|d| d == dir) {
+            if hauled == -1. || s.freight.is(dir) || s.rail_loads.at(dir).is_some() || s.troops.list().iter().any(|d| d == dir) {
                 return false;
             }
             if hauled > 0. && s.freight.text().is_empty() {
@@ -239,7 +242,7 @@ impl<'a> Run<'a> {
                 return;
             }
         }
-        if s.hauled.num() != 0. {
+        if s.hauled.num() < 0. || s.hauled.num() > 0. && s.freight.text().is_empty() {
             return;
         }
         for line in self.rail_components(&rail) {
@@ -273,23 +276,38 @@ impl<'a> Run<'a> {
                     if !(room > 0.) {
                         continue;
                     }
+                    let weight = crate::data::data().tons[i];
                     let mut start: Option<(&String, f64)> = None;
                     for x in hubs.iter().filter(|x| *x != dest) {
-                        let n = self.reserve(x, k);
-                        if n > 0. && !s.troops.list().iter().any(|d| d == direction(x, dest)) && start.is_none_or(|b| n > b.1) {
+                        let way = direction(x, dest);
+                        if s.troops.list().iter().any(|d| d == way) {
+                            continue;
+                        }
+                        // §54.31–33: each direction has its own commodity
+                        // and tonnage. Earlier saves lack the kind and
+                        // weight, so keep their first direction closed.
+                        let used = match s.rail_loads.at(way) {
+                            Some((kind, used)) if kind == k.name() => *used,
+                            Some(_) => continue,
+                            None if s.freight.is(way) => continue,
+                            None => 0.,
+                        };
+                        let n = self.reserve(x, k).min((tons - used) / weight);
+                        if n >= 1. && start.is_none_or(|b| n > b.1) {
                             start = Some((x, n));
                         }
                     }
                     let Some((start, have)) = start else { continue };
-                    let weight = crate::data::data().tons[i];
-                    let n = room.min(have).min(tons / weight).floor();
+                    let n = room.min(have).floor();
                     if n == 0. {
                         continue;
                     }
                     let (from, to) = (start.clone(), (*dest).clone());
                     list.push(Offer::new(format!("rail-{start}-{dest}-{k}"), format!("{start} → {dest} · {} {k}", num(n)),
-                        format!("Rail freight · {} of {} tons", num(n * weight), num(tons)), dest, -1., "Railway",
-                        move |r| r.rail_freight(&from, &to, k, n)));
+                        format!("Rail freight · {} of {} tons", num(n * weight), num(tons)), dest,
+                        if !cw && self.w.naval_rail && self.stocked(dest, k) == 0.
+                            && self.own().any(|p| p.at() == dest.as_str()) && longitude(dest) > longitude(start) { 2. } else { -1. }, "Railway",
+                        move |r| r.rail_freight(&from, &to, k, n, n * weight)));
                 }
             }
         }
@@ -320,14 +338,19 @@ impl<'a> Run<'a> {
             }
         }
     }
-    pub fn rail_freight(&mut self, from: &str, to: &str, k: Kind, n: f64) -> Res<()> {
+    fn rail_freight(&mut self, from: &str, to: &str, k: Kind, n: f64, tons: f64) -> Res<()> {
         self.draw_from(from, k, n)?;
         let lot = crate::ledger::Stock::of(k, n);
         let s = self.mine();
         s.stock(to, &lot);
         s.remember(to, &lot);
-        s.hauled.set(n);
-        s.freight.set(direction(from, to).into());
+        let way = direction(from, to);
+        if s.hauled.num() == 0. {
+            s.hauled.set(n);
+            s.freight.set(way.into());
+        }
+        let load = s.rail_loads.or_set(Dict::new).entry(way.into()).or_insert_with(|| (k.name().into(), 0.));
+        load.1 += tons;
         self.emit(format!("Railway · {} {k} from {from} to {to}.", num(n)));
         Ok(())
     }

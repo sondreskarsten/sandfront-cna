@@ -355,6 +355,7 @@ mod tests {
         let mut s = organising(&data, &[TANKS, &it[0]]);
         s.apply(&data, Side::Axis, form(BACH, &[TANKS, &it[0]]))
             .unwrap();
+        s.clock.game_turn = 75; // Axis battery formation, map D
         s.absorb_for_test(&data, BACH, "5cm", 3);
         let hex = s.pieces[&pid(BACH)].hex().unwrap().clone();
         s.apply(&data, Side::Axis, Order::Detach { piece: pid(TANKS) })

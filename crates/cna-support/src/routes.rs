@@ -170,7 +170,10 @@ impl Net {
                 (false, false) => return None,
             }
         }
-        if light && !road && !track {
+        // Chart 54.2 note (F152 B): even a track costs light trucks
+        // one extra point per hex and terrain feature crossed. A wet
+        // road is still a road here, but a destroyed one is a track.
+        if light && !road {
             bp += 1. + f64::from((f & (RIDGE | SLOPE | WADI | ESCARPMENT | MINOR_RIVER | MAJOR_RIVER)).count_ones());
         }
         Some(Cost { cp: if sandy { 2. * cp } else { cp } + mines, bp, sandy })
@@ -1127,6 +1130,31 @@ mod tests {
         }
         assert!(seen.len() > 1000);
         assert!(wrong.is_empty(), "{} {:#?}", wrong.len(), wrong.iter().take(12).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn only_intact_roads_spare_light_trucks_the_chart_54_2_surcharge() {
+        let m = map();
+        let cost = |a: &str, b: &str, wet: bool, destroyed: bool| {
+            let (from, to) = (m.id(a).unwrap(), m.id(b).unwrap());
+            let edge = m.at(from).unwrap().adj.iter().find(|e| e.to == to).unwrap();
+            let net = Net {
+                key: 0, blocked: HashSet::new(), roads: HashSet::new(),
+                damaged: destroyed.then_some(from).into_iter().collect(), closed: HashSet::new(),
+                mines: HashMap::new(), guided: HashSet::new(),
+                rain: wet.then_some(b.as_bytes()[0]).into_iter().collect(), sand: vec![], plans: RefCell::default(),
+            };
+            let light = net.cost(from, edge, true).unwrap();
+            let other = net.cost(from, edge, false).unwrap();
+            assert_eq!(light.cp, other.cp);
+            (light.bp, other.bp)
+        };
+        assert_eq!(cost("A0127", "A0227", false, false), (3., 2.)); // track
+        assert_eq!(cost("A1729", "A1629", false, false), (5., 3.)); // track down slope
+        assert_eq!(cost("B5527", "B5627", false, false), (3., 2.)); // unfinished road
+        assert_eq!(cost("C4020", "C4021", false, false), (0.5, 0.5));
+        assert_eq!(cost("C4020", "C4021", true, false), (3., 3.));
+        assert_eq!(cost("C4020", "C4021", false, true), (5., 3.));
     }
 
     #[test]
