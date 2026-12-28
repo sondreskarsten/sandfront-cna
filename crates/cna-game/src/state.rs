@@ -247,6 +247,10 @@ pub struct Modules {
     /// `reassignment` on too.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub parent_shifts: bool,
+    /// The 21st Panzer HQ arrives on schedule but the player decides
+    /// its two November assignments (19.24). Older saves took both.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dated_division_assignments: bool,
     /// Halftracks (14.48, E-004, R-177): a `halftrack` row's unit is
     /// infantry class, armoured only while wholly carried by motorisation
     /// points; alone under anti-armour fire its protection doubles, at
@@ -368,6 +372,7 @@ impl Modules {
         armour_limits: true,
         no_armour_release: true,
         parent_shifts: true,
+        dated_division_assignments: true,
         halftracks: true,
         chariot_raid: true,
         dummy_tanks: true,
