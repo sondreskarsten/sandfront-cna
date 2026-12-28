@@ -187,6 +187,44 @@
   function rebuildWarning(v,x){
     return exposedRebuild(v,x)?'Already dry · No water or stores here':''
   }
+  // A retreat can run through an unguarded airfield (§35.27). Ready
+  // markers omit grounded squadrons. Use the acting side's roster only
+  // when a tank is already at the line and no flight is assigned.
+  function evacuate(game,v,commands){
+    const {target,routes}=v.support;
+    if(!v.combined || routes?.length || !game.situation || !game.fork) return;
+    const board=Object.values(v.pieces).filter(at);
+    const troops=board.filter(p=>p.kind==='combat' &&
+      !p.guard && p.unit_type!=='Infantry guard');
+    const own=troops.filter(p=>p.side===v.to_act && p.toe).map(at);
+    const enemy=troops.filter(p=>p.side!==v.to_act);
+    const tanks=enemy.filter(p=>/^Tank /.test(p.unit_type) && nearest(at(p),own)===1).map(at);
+    if(!tanks.length) return;
+    // Five hexes is a warning radius, not a rule limit on retreats.
+    const opposing=enemy.map(at);
+    const safe=h=>own.includes(h) && nearest(h,opposing)>5;
+    const bases=commands.filter(x=>x.section==='Friendly airfields' && x.id==='sector.'+x.hex && safe(x.hex));
+    if(target ? !safe(target) : !bases.length) return;
+    const report=game.situation();
+    if(report?.side!==v.to_act) return;
+    const covered=new Set([...own,...board.filter(p=>p.side===v.to_act && p.kind==='ground-support').map(at)]);
+    const risk=report.pages.air.filter(q=>!covered.has(q.hex) && nearest(q.hex,tanks)<=5);
+    if(!risk.length) return;
+    const transfer=(items,h)=>items.find(x=>risk.some(q=>x.id===q.id+'.transfer.day.'+h));
+    if(target) return transfer(commands,target);
+    const fields=risk.map(q=>q.hex);
+    bases.sort((a,b)=>nearest(a.hex,fields)-nearest(b.hex,fields));
+    // Never open a sector without a matching native transfer order.
+    const base=bases[0];
+    const trial=game.fork();
+    try{
+      if(!parse(trial.apply(v.to_act,encode({campaign:base.id}))).ok) return;
+      const next=parse(trial.view());
+      if(next.to_act===v.to_act && next.support?.phase==='air' && next.support.target===base.hex &&
+          !next.support.commands.some(x=>x.priority>0) &&
+          transfer(next.support.commands,base.hex)) return base;
+    }finally{trial.free()}
+  }
   function decision(game,v,reliefPlans=null) {
     const hit=cached.get(v);
     if (hit?.game===game) return hit;
@@ -201,6 +239,10 @@
       for(const x of commands){
         if(x.priority>0 && !exposedRebuild(v,x)) positive.push(x)
         else other.push(x)
+      }
+      if(phase==='air' && !positive.length){
+        const flight=evacuate(game,v,commands);
+        if(flight) positive.push(flight);
       }
       const optional=[]
       if((phase==='convoy'||phase==='logistics') && v.field){

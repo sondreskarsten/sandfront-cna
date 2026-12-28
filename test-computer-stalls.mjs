@@ -117,3 +117,100 @@ test('Preserve cover, visible contact, supply, movement rules and stacking',()=>
   }
   assert.equal(choose({enemy:'Infantry'}).move,undefined)
 })
+
+// An independent Fort Maddalena control. Use the campaign air window
+// with a mobile squadron but no ready strike aircraft. An ordinary
+// Hussars move tests the same unoccupied field after both air orders.
+test('One transfer protects fuelled aircraft before a ground overrun',t=>{
+  const start=campaign(t,'campaign-game',19n)
+  let s
+  for(let i=0;i<120;i++){
+    const v=view(start)
+    if(v.to_act==='axis' && v.support?.phase==='air'){
+      s=JSON.parse(start.save())
+      break
+    }
+    issue(start,v.to_act,LandOrders.candidates(start,v)[0].order)
+  }
+  assert.ok(s)
+  s.clock.half='B'
+  const base='C3019', rear='B4921', rider='unit:cw:11-hus'
+  const defender='unit:it:fort-maddalenna-garrison-bn'
+  s.pieces[defender].location={hex:'C3420'}
+  s.pieces['unit:cw:1-rtr'].location={hex:'C3520'}
+  s.pieces[rider].location={hex:'C3024'}
+  for(const p of Object.values(s.pieces)){
+    if(p.location?.hex===base && p.kind==='ground-support')p.location={hex:'C3014'}
+  }
+  for(const side of ['axis','cw']){
+    for(const q of s.sandfront.air[side].squadrons){
+      q.ready=q.armed=0
+      if(q.id!=='A7')q.fuelled=0
+    }
+  }
+  const covered=structuredClone(s)
+  covered.pieces['unit:it:sgsu-7'].location={hex:base}
+  assert.equal(LandOrders.candidates(reopen(t,JSON.stringify(covered)))[0].order.campaign,'end')
+  const routes=[]
+  for(const evacuate of [false,true]){
+    const g=reopen(t,JSON.stringify(s)),before=g.save()
+    const prior=view(g)
+    assert.ok(!prior.field.markers.some(m=>m.hex===base && m.air))
+    const pick=LandOrders.candidates(g,prior)[0].order
+    assert.ok(g.save()===before)
+    assert.equal(pick.campaign,'sector.'+rear)
+    if(evacuate){
+      issue(g,'axis',pick)
+      const move=LandOrders.candidates(g)[0].order
+      assert.equal(move.campaign,'A7.transfer.day.'+rear)
+      issue(g,'axis',move)
+      assert.equal(LandOrders.candidates(g)[0].order.campaign,'end')
+    }
+    issue(g,'axis',{campaign:'end'})
+    for(let i=0;i<8;i++){
+      const v=view(g)
+      if(v.to_act==='cw' && !v.pending && v.clock.segment==='movement')break
+      issue(g,v.to_act,LandOrders.candidates(g,v)[0].order)
+    }
+    const r=JSON.parse(g.reachable('cw',JSON.stringify([rider]),'move')).ok.find(x=>x.hex===base)
+    assert.ok(r && !r.dp && !r.may_be_interrupted)
+    routes.push(r.path)
+    const out=issue(g,'cw',{move:{pieces:[rider],path:r.path}})
+    assert.ok(out.some(e=>e.campaign?.includes((evacuate?58:70)+' Axis aircraft lost')))
+  }
+  assert.deepEqual(routes[0],routes[1])
+})
+
+test('Evacuation leaves planned sorties and missing transfers alone',()=>{
+  const choose=({busy=false,positive=false,blocked=false,other=false,unavailable=false,
+      distant=false,unsafe=false,withdrawn=false,interrupted=false}={})=>{
+    const unit=(side,hex,unit_type='Infantry')=>({kind:'combat',side,location:{hex},toe:2,unit_type})
+    const base='B4921'
+    const pieces={tank:unit('cw','C3520','Tank Bn-Eq'),line:unit('axis',withdrawn?'C3422':'C3420'),
+      rear:unit('axis',base)}
+    if(unsafe)pieces.foe=unit('cw','B4923')
+    const commands=[{id:'sector.'+base,hex:base,title:base,section:'Friendly airfields'}]
+    if(positive)commands.unshift({id:'flight',priority:2,title:'Attack'})
+    const v={combined:true,clock:{},to_act:'axis',pieces,support:{phase:'air',title:'Air',commands,
+      routes:busy?[{mission:'transfer'}]:[],lines:[]}}
+    const orders=unavailable?[]:[{id:'A7.transfer.day.'+base,priority:interrupted?2:0}]
+    let forks=0,freed=0
+    const model={
+      situation:()=>({side:other?'cw':'axis',pages:{air:[{id:'A7',hex:distant?'A3019':'C3019'}]}}),
+      fork(){
+        forks++
+        return {apply:()=>blocked?'{"illegal":{}}':'{"ok":[]}',
+          view:()=>JSON.stringify({to_act:'axis',support:{phase:'air',target:base,commands:orders}}),
+          free(){freed++}}
+      }
+    }
+    const pick=LandOrders.candidates(model,v)[0]
+    assert.equal(forks,freed)
+    assert.ok(forks<=1)
+    return pick.order.campaign
+  }
+  assert.equal(choose(),'sector.B4921')
+  assert.equal(choose({positive:true}),'flight')
+  for(const key of ['busy','blocked','other','unavailable','distant','unsafe','withdrawn','interrupted'])
+    assert.equal(choose({[key]:true}),'end',key)
+})

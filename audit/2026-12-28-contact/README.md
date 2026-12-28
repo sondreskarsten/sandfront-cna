@@ -36,3 +36,24 @@ git show 65bc713:land-orders.js > earlier.cjs
 node test-computer-play.mjs --compare earlier.cjs "$SAVE" 2
 node audit/2026-12-28-contact/trace.mjs "$SAVE" earlier.cjs
 ```
+
+## Protecting aircraft before combat
+
+The comparison above used the gun policy alone (4cdf06f). The follow-up changes only the air decision. A ready-aircraft marker can be absent even when an entire squadron is present. Before issuing flights at 30.3 the Axis situation report showed A86 at Buq Buq, C3926, with 11 aircraft, none ready, three fuelled and none flying. The field had no combat troops or ground support. At C3427, five hexes away, a reported tank unit was adjacent to the line.
+
+The commander treats five hexes as a warning distance. It cannot know in advance whether the enemy will retreat, what route will be legal or where the enemy will go. When the native air menu would otherwise finish with no flights plotted, it checks the nearest friendly airfield with combat cover more than five hexes from reported combat troops. It tries one sector on a copy, requiring a matching native transfer for a squadron at risk. It leaves higher-priority missions alone. It uses the acting side's own roster and never opens the opponent's retreat menu.
+
+A86 transferred three aircraft to Tobruk, C4807. The new detachment reported three aircraft there after the air orders. Buq Buq still held eight without fuel. At the later decision the Bardia anti-tank unit could not reach Buq Buq. The 8th Artillery had a route for 32 CP with 17 projected disruption points and an interruption warning. On a trial it stopped at C3426 for reaction. Neither route provided reliable protection at the field.
+
+The independent [opening test](../../test-computer-stalls.mjs) changes dispositions in a seed 19 campaign. It moves Fort Maddalena's defenders and ground staff, sets up nearby tank contact, and leaves only A7 fuelled. No squadron is ready for a strike. The same ordinary 11th Hussars route into the field led to 70 aircraft lost without the transfer and 58 with the transfer to B4921. This is an imposed overrun to measure exposure, not a claim about historical dispositions or what the opponent would choose. Restoring ground support at the origin prevents the transfer.
+
+At the first Axis air decision from the separate turn 20 and turn 30 stall saves (21.1 and 30.3), both policies finished. On unmodified campaign openings the first Axis air choices stayed D3701, E3613 and D3701 for seeds 19, 37 and 83 respectively. None of these checks measures campaign outcomes or longer-term servicing costs.
+
+The paired trace recorded 2,959 legal retreat options at the Commonwealth decision, only two of which ran through Buq Buq. Both times the Commonwealth chose C3527, C3626, C3727, C3826, C3926. A one-hex retreat requirement permitted that longer path. The five-hex warning flagged an exposure but could not predict that choice. Losses at the airfield fell from 11 to eight. The assault rolls (35 and 31), strength losses and next guard surrender stayed the same.
+
+To isolate the transfer using the current checkout, run the following two commands. Use a checkout at 4cdf06f for the earlier guns-only comparison above.
+
+```sh
+git show 4cdf06f:land-orders.js > guns.cjs
+node audit/2026-12-28-contact/trace.mjs "$SAVE" guns.cjs C3926
+```
