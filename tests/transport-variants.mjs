@@ -145,8 +145,15 @@ for (const slug of ['short-campaign-game','operation-crusader']) {
         assert.deepEqual(trucks('axis'),oracle.axis)
       } else {
         assert.deepEqual(trucks('cw'),oracle.short)
-        // The Short campaign has a separate Axis total across all three lines.
-        assert.deepEqual(trucks('axis',true),oracle.adjusted)
+        // Both R revisions agree on the future production cap (§64.53).
+        // Opening stocks come from the Rommel roster, including its attached trucks.
+        const setup=JSON.parse(readFileSync('audit/2026-12-28-setup37/reference.json','utf8'))
+        assert.deepEqual(oracle.adjusted,setup.short.production)
+        for(const side of ['axis','cw']){
+          const loose=setup.loose[1][side]
+          assert.deepEqual(trucks(side),loose)
+          assert.deepEqual(trucks(side,true),loose.map((n,i)=>n+setup.short.attached[side][i]))
+        }
       }
     } finally {game.free()}
   })
