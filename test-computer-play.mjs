@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
+import {stageProbe} from './audit/2026-12-28-contact-probe/probe.mjs'
 import {Game,LandOrders} from './land-runtime.mjs'
 
 // Inspect only the acting player's options. An empty overlay alone cannot
@@ -93,7 +94,7 @@ function play(slug,stages,seed,dir,resume,staff=LandOrders){
   const raised={axis:new Set(),cw:new Set()}
   const totals={axis:counts(),cw:counts()}, opening={}, seen=new Set()
   const readiness={},empty={axis:new Set(),cw:new Set()}
-  let decisions=0, completed=0
+  let probe=stageProbe(game), decisions=0, completed=0
   try{
     let v=resume?JSON.parse(game.view()):staff.deploy(game).view
     slug=v.scenario
@@ -103,7 +104,7 @@ function play(slug,stages,seed,dir,resume,staff=LandOrders){
       assert.ok(++decisions<=stages*600,'No progress at '+at)
       const verify=v.clock.segment==='movement' && !v.pending && !v.support && !seen.has(side)
       const before=verify?game.save():null
-      const choices=staff.candidates(game,v), pick=choices[0]
+      const choices=probe.candidates(staff,v), pick=choices[0]
       assert.ok(pick,'No order at '+at)
       if(verify){
         seen.add(side)
@@ -213,8 +214,9 @@ function play(slug,stages,seed,dir,resume,staff=LandOrders){
         completed++
         if(dir && completed%3===0) writeFileSync(join(dir,'rotation.json'),game.save())
         if(completed===1) Object.assign(opening,structuredClone(totals))
-        console.log(JSON.stringify({slug,seed,completed,decisions,totals,readiness,
+        console.log(JSON.stringify({slug,seed,completed,decisions,totals,readiness,contact:probe.rows,
           score:v.over?.points,adjudication:resultSummary(v.over)}))
+        probe=stageProbe(game)
       }
     }
     if(v.over) assert.deepEqual(staff.candidates(game,v),[])
