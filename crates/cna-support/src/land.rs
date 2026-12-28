@@ -654,12 +654,13 @@ impl<'a> Run<'a> {
                     scratch.units.insert(id.clone(), u.clone());
                 }
             }
+            let stock = self.held(&h, Kind::Fuel);
             let mut copy = Run {
                 w: self.w, v: self.v, side: self.side, ledger: &mut ledger,
                 x: &mut *self.x, host: &mut *self.host, quiet: true,
             };
             copy.burn(&h, &bills, pieces);
-            let dump = self.held(&h, Kind::Fuel) - copy.held(&h, Kind::Fuel);
+            let dump = stock - copy.held(&h, Kind::Fuel);
             let after = ledger.army(self.side);
             let mut tank = fuel - dump;
             let mut loads = vec![];
