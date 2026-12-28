@@ -4,6 +4,15 @@ import type { HexId, Piece, PieceId, View } from "./types";
 type Lead = { id: PieceId; hex: HexId };
 type Reader = Pick<Engine, "reachable" | "preview">;
 
+// The other side may need to declare control before the first march.
+// Later declarations interrupt an existing march and must keep its route.
+export function movementOpening(before: View, next: View): boolean {
+  if (!next.to_act || next.over || next.support || next.pending || next.moved.length ||
+      next.clock.phase !== "movement-combat" || next.clock.segment !== "movement") return false;
+  return before.clock.segment !== "movement" ||
+    !!(before.pending && "declare-zoc" in before.pending && before.pending["declare-zoc"].at_start);
+}
+
 function at(piece?: Piece) {
   const location = piece?.location;
   return location && typeof location === "object" && "hex" in location ? location.hex : undefined;

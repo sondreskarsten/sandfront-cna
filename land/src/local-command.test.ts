@@ -9,9 +9,11 @@ describe("local field command", () => {
       expect(config.seats[side]).toBe("human");
       expect(config.seats[side === "cw" ? "axis" : "cw"]).toBe("bot");
       expect(config.staff[side]).toBe(true);
+      expect(config.findFormation).toBe(true);
       expect(localCommand(side).staff[side]).toBe(false);
     }
     expect(localCommand().seats).toEqual({ axis: "human", cw: "human" });
+    expect(localCommand().findFormation).toBe(false);
   });
 
   it("only answers empty lists for the current sealed step", () => {
@@ -96,6 +98,21 @@ describe("local field command", () => {
           expect(resumed.pace).toBe(config.seats.axis === "bot" ? 80 : 350);
         }
       }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("remembers a manual camera and defaults older single player saves to guided movement", async () => {
+    const data = storage();
+    try {
+      const config = { ...localCommand("axis", true), findFormation: false };
+      await rememberCommand("position", config, () => true);
+      expect(await resumeCommand("position")).toEqual(config);
+      const [[key, value]] = data;
+      data.set(key, JSON.stringify({ ...JSON.parse(value), findFormation: undefined }));
+      expect((await resumeCommand("position")).findFormation).toBe(true);
+      expect((await resumeCommand("elsewhere")).findFormation).toBe(false);
     } finally {
       vi.unstubAllGlobals();
     }
