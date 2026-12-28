@@ -409,7 +409,7 @@ mod tests {
     }
 
     #[test]
-    fn a_dry_hex_surrenders_before_the_attack_fires_15_15() {
+    fn attackers_pay_double_and_a_hex_out_of_ammunition_surrenders_r_120() {
         let data = graziani();
         let (mut state, supply) = assigning(&data, "C4021", 10);
         let held = at_capuzzo(&state);
@@ -422,8 +422,8 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert!(paid.is_empty());
-        assert_eq!(state.pieces[&supply].load.unwrap().ammo, 10);
+        assert_eq!(paid, vec![(pid("unit:cw:1-krrc"), 2)]);
+        assert_eq!(state.pieces[&supply].load.unwrap().ammo, 8);
         // No defender has a supply unit in range: the hex surrenders,
         // everyone in it, and is taken without a roll.
         assert!(
@@ -439,7 +439,7 @@ mod tests {
     #[test]
     fn a_defender_out_of_ammunition_does_not_defend_but_the_rest_do_r_120() {
         let data = graziani();
-        let (mut state, supply) = assigning(&data, "C4021", 10);
+        let (mut state, _) = assigning(&data, "C4021", 10);
         // One Axis supply unit at the fort with a single point: one
         // defender pays, the others are out.
         let axis = state
@@ -453,7 +453,6 @@ mod tests {
         s.location = Location::Hex(hex("C4020"));
         s.load = Some(Load { ammo: 1, fuel: 0 });
         let events = assault_capuzzo(&data, &mut state);
-        assert_eq!(state.pieces[&supply].load.unwrap().ammo, 8);
         let spent = events
             .iter()
             .filter(|e| matches!(e, Event::AmmunitionSpent { from, .. } if *from == axis))
