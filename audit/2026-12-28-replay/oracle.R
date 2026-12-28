@@ -15,6 +15,17 @@ r$paths <- new.env()
 body(f) <- substitute({
   if (order$action == "move_unit") {
     id <- order$arguments[[1]]
+    if (unit_of(state,id)$name == "Maletti Div HQ") {
+      names <- c("2nd Bn, 1 Arty Rgppmnto","3rd Bn, 1 Arty Rgppmnto","4th Bn, 1 Arty Rgppmnto",
+                 "XXI Corps Artillery Regt","XXVI Corps Artillery Regt")
+      paths$gunners <- state$units$hex[match(names,state$units$name)]
+      paths$sp <- c(stack_points(state,"C3919"),stack_points(state,"C3617",units=with_attached(state,id)))
+    }
+    if (unit_of(state,id)$name == "1st RNF MG Bn") {
+      stock <- supply_units(state,"commonwealth")
+      paths$local <- stock[stock$hex=="C3922",c("hex","motorization","ammunition","fuel")]
+      paths$rnf <- c(unit_cpa(state,id),nrow(supply_in_range(state,id)),get_mark(state,id,"starting fuel"))
+    }
     paths[[unit_of(state,id)$name]] <- list(hexes=order$arguments[[2]],aside=as.list(order$arguments$off_road))
   }
   original
@@ -27,6 +38,10 @@ moves <- lapply(seq_len(nrow(p$orders)), function(i) {
   x <- p$orders[i,]
   list(row=x$row,unit=x$unit,result=x$result,path=r$paths[[x$unit]]$hexes,aside=r$paths[[x$unit]]$aside)
 })
+after <- p$run$game
+rnf <- r$find_unit(after,"1st RNF MG Bn")
+setup <- list(gunners=r$paths$gunners,sp=r$paths$sp,local=r$paths$local,rnf=r$paths$rnf,
+              remaining=r$get_mark(after,rnf,"starting fuel"),loads=p$setup[,c("hex","supply_units")])
 opening <- names[names %in% ls(r$observed)]
 # Independent live encounter. No search, fixed dice or campaign save edits.
 set.seed(19)
@@ -55,7 +70,7 @@ r$settle_script(j,g)
 dice <- r$roll_2d6(3)
 r$dice_box$read <- NULL
 stopifnot(!rides, all(dice %in% 2:12),length(j$overrides)==0, all(vapply(j$orders,function(x)x$result=="played",logical(1))))
-out <- list(moves=moves, measures=p$measures[1,c("due","done","open","checkpoints","checkpoints_met")],
+out <- list(setup=setup,moves=moves, measures=p$measures[1,c("due","done","open","checkpoints","checkpoints_met")],
             hits=opening, additional=setdiff(names[names %in% ls(r$observed)],opening),
             encounter=j$script[,c("action","status","result","index","target")])
 cat(jsonlite::toJSON(out,auto_unbox=TRUE,null="null",pretty=TRUE))

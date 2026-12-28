@@ -151,3 +151,77 @@ test('Desktop model run | interruptible route pauses at C3921 for a CW decision'
   assert.deepEqual({side,ply,pending},{side:'cw',ply:62,pending:'reaction'})
   roundTrip(g)
 })
+
+const rnf='unit:cw:1-rnf'
+const supply='supply:cw:16'
+const guns=['2nd-bn-1-arty-rgppmnto','3rd-bn-1-arty-rgppmnto','4th-bn-1-arty-rgppmnto',
+  'xxi-corps-artillery-regt','xxvi-corps-artillery-regt']
+
+function aligned(t,{supplyUnit=false,mount=false}={}){
+  let g=Game.newGame('italian-campaign',1n)
+  const original=g
+  t.after(()=>original.free())
+  for(const [i,k] of guns.entries())
+    direct(g,{place:{piece:'unit:it:'+k,hex:sample.setup.gunners[i]}})
+  LandOrders.deploy(g)
+  if(supplyUnit){
+    // Isolate R's extra starting supply at Halfaya. This is custom setup
+    // before initiative. No movement, result, clock or die is altered.
+    const state=JSON.parse(g.save())
+    const [base]=sample.setup.local
+    assert.deepEqual(sample.setup.loads[0],{hex:base.hex,supply_units:1})
+    assert.ok(!state.pieces[supply])
+    const full=state.pieces['supply:cw:6']
+    assert.deepEqual(full.load,{ammo:40,fuel:60})
+    state.pieces[supply]={...full,id:supply,location:{hex:base.hex},motorised:base.motorization}
+    const custom=Game.load(JSON.stringify(state))
+    t.after(()=>custom.free())
+    g=custom
+  }
+  direct(g,{'declare-initiative':{player_a:'axis'}})
+  direct(g,'pass')
+  if(mount){
+    const attach=piece=>direct(g,{'attach-motorisation':{piece:'unit:cw:'+piece}})
+    assert.throws(()=>attach('1-rnf'),/§32\.54 .*historically motorised/)
+    for(const k of ['1-fr-mtr-marine','1-krrc','2-rflbde','1-rnf'])attach(k)
+  }
+  for(let i=0;i<3;i++)direct(g,'pass')
+  assert.equal(view(g).clock.segment,'movement')
+  return g
+}
+
+function hold(g){
+  direct(g,'end-segment')
+  // Both seats hold fire. Committing forces can eliminate a scripted mover.
+  const ids=['back','back','hold','hold','withhold','withhold']
+  for(let n=0;n<24;n++){
+    const v=view(g)
+    if(v.clock.stage===2||v.clock.segment==='movement'){assert.equal(ids.length,0);return}
+    if(v.pending?.sealed){apply(g,[ids.shift()]);continue}
+    direct(g,'pass')
+  }
+  assert.fail('No next movement or stage')
+}
+
+test('Legal R artillery placements clear §9.14 without changing the CW supply result',t=>{
+  const g=aligned(t)
+  assert.deepEqual(sample.setup.sp,[1,5])
+  assert.deepEqual(replay(g,'axis'),['none','arrived','arrived','arrived','arrived'])
+  hold(g)
+  assert.equal(view(g).to_act,'cw')
+  assert.deepEqual(replay(g,'cw'),['arrived','arrived','§32.22','§32.22','§8.1x','none'])
+})
+
+test('R Halfaya supply and native motorisation isolate missing §59.66 carried fuel',t=>{
+  const g=aligned(t,{supplyUnit:true,mount:true})
+  assert.deepEqual(replay(g,'axis'),['none','arrived','arrived','arrived','arrived'])
+  hold(g)
+  assert.deepEqual(sample.setup.rnf,[20,0,3])
+  assert.equal(sample.setup.remaining,2)
+  assert.deepEqual(JSON.parse(g.fuelSources('cw',JSON.stringify([rnf]))),[])
+  assert.deepEqual(replay(g,'cw'),['arrived','arrived','arrived','arrived','§32.22','none'])
+  assert.equal(JSON.parse(g.save()).pieces[supply].load.fuel,sample.setup.local[0].fuel)
+  hold(g)
+  assert.equal(view(g).clock.stage,2)
+  roundTrip(g)
+})
