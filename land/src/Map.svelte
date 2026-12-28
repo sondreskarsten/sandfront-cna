@@ -36,6 +36,7 @@
   let vb: ViewBox = $state({ ...START_BOUNDS });
   let mode = $state<"front"|"theatre"|"free">("front");
   let relief: HTMLCanvasElement;
+  let surface: SVGSVGElement;
   let legend = $state(false);
   let numbers = $state(false);
   let tint = $state(false);
@@ -182,6 +183,26 @@
     framed = null;
   }
 
+  /** Pan only if none of the highlighted sites can be clicked. The 3D
+   * camera projects the SVG and the inset can cover part of the board. */
+  export function revealPlacement(target: string) {
+    const board = surface.parentElement?.getBoundingClientRect();
+    if (!board || !isHex(target)) return;
+    const sites = surface.querySelectorAll<SVGPolygonElement>(".placements [data-hex]");
+    for (let i = 0; i < sites.length; i++) {
+      const site = sites[i];
+      const box = site.getBoundingClientRect();
+      const x = box.left + box.width / 2, y = box.top + box.height / 2;
+      if (x < board.left || x >= board.right || y < board.top || y >= board.bottom) continue;
+      const hit = document.elementFromPoint(x, y)?.closest("[data-hex]");
+      if (hit?.getAttribute("data-hex") === site.dataset.hex) return;
+    }
+    // Keep the player's zoom and selection. Only their click places a unit.
+    leave();
+    mode = "free";
+    vb = centreOn(vb, centre(target));
+  }
+
   /** Centre a hex and, if the view is far out, come in to where the labels show. */
   export function goTo(hex: string, offset?: { x: number; y: number }): boolean {
     const id = hex.trim().toUpperCase();
@@ -209,6 +230,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <svg
     class="map"
+    bind:this={surface}
     class:far
     class:numbers
     class:tint

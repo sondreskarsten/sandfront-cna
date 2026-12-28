@@ -343,7 +343,18 @@
     const e = engine, p = picked;
     placements = [];
     if (!view || !p || !e) return;
-    return answer(e.placements(p), (r) => (placements = r));
+    const v = view;
+    return answer(e.placements(p), async (sites) => {
+      placements = sites;
+      if (!sites.length) return;
+      await tick();
+      if (picked !== p || view !== v || curtain || deploying || (automatic && !paused)) return;
+      const location = v.pieces[p]?.location;
+      if (location && typeof location === "object" && "pending" in location) {
+        const anchor = location.pending.within?.of;
+        map?.revealPlacement(anchor && sites.includes(anchor) ? anchor : sites[Math.floor(sites.length / 2)]);
+      }
+    });
   });
   const pickedPiece = $derived(view && picked ? (view.pieces[picked] ?? null) : null);
   /** The set-up work armed in the set-up panel (59.12): a click places one. */
