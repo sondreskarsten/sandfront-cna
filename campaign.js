@@ -46,6 +46,12 @@ function units(view,ids) {
  }while(n!==all.size)
  return [...all]
 }
+function readingChoices(naval,readings){
+  check(typeof naval==='boolean','Choose the Axis rail timing before deployment.')
+  check(readings && Object.getPrototypeOf(readings)===Object.prototype &&
+    Object.values(readings).every(value=>typeof value==='boolean'),'Choose true or false for each campaign reading.')
+  return JSON.stringify(readings)
+}
 function bind(Native,map){
  globalThis.SandLogistics.bind(Native)
  return class CampaignGame {
@@ -60,10 +66,13 @@ function bind(Native,map){
     return new this(raw,{scenario,pins:[],ready:false})
   }
   static combinedWithReadings(scenario,seed,naval,readings={}){
-    check(typeof naval==='boolean','Choose the Axis rail timing before deployment.')
-    check(readings && Object.getPrototypeOf(readings)===Object.prototype &&
-      Object.values(readings).every(value=>typeof value==='boolean'),'Choose true or false for each campaign reading.')
-    const raw=Native.combinedWithReadings(scenario,seed,naval,JSON.stringify(readings))
+    const raw=Native.combinedWithReadings(scenario,seed,naval,readingChoices(naval,readings))
+    return new this(raw,{scenario,pins:[],ready:false})
+  }
+  // §60.37 for new starts. Keep existing readings-aware replays on their
+  // original command clock, including recordings still in deployment.
+  static combinedWithOpening(scenario,seed,naval,readings={}){
+    const raw=Native.combinedWithOpening(scenario,seed,naval,readingChoices(naval,readings))
     return new this(raw,{scenario,pins:[],ready:false})
   }
   static combinedWithRail(scenario,seed,naval){
