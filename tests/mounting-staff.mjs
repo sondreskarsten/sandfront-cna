@@ -3,8 +3,9 @@ import test from 'node:test'
 import {Game,LandOrders} from '../land-runtime.mjs'
 import {approve,inventory,offers,run,sample,verifyPair} from '../audit/2026-12-28-mounting/study.mjs'
 
-// Report the split-ID asymmetry without requiring it as a gameplay rule.
-// A dismount, if offered, must conserve inventory and prevent remount loops.
+// Distributing the same transport must not make the reverse order depend
+// on whether a truck split created a new row. The original behaviour is
+// pinned separately by audit/2026-12-28-mounting/return-proof.mjs.
 function returnProbe(g,v,x){
   const copy=g.fork(),side=v.to_act
   try{
@@ -18,13 +19,12 @@ function returnProbe(g,v,x){
     assert.ok(JSON.parse(copy.preview(side,JSON.stringify({campaign:x.id}))).illegal)
     const id='dismount-'+x.unit,rider=own().find(t=>t.rider===x.unit).id
     const canReturn=updated.support.commands.some(q=>q.id===id)
-    if(canReturn){
-      approve(copy,updated,{campaign:id})
-      assert.deepEqual(stats(),prior)
-      const after=JSON.parse(copy.view())
-      assert.ok(!after.pieces[x.unit].motorised)
-      assert.ok(!after.support.commands.some(q=>q.id.startsWith('mount-'+x.unit+'-')))
-    }
+    assert.ok(canReturn,x.id)
+    approve(copy,updated,{campaign:id})
+    assert.deepEqual(stats(),prior)
+    const after=JSON.parse(copy.view())
+    assert.ok(!after.pieces[x.unit].motorised)
+    assert.ok(!after.support.commands.some(q=>q.id.startsWith('mount-'+x.unit+'-')))
     return x.truck+' → '+rider+' immediate dismount '+canReturn
   }finally{copy.free()}
 }
@@ -60,7 +60,9 @@ test('Real logistics orders stay optional. The pilot uses only dedicated empty t
         assert.ok(g.save()===before)
 
         tcase.diagnostic(returnProbe(g,v,x))
-        if(axis)tcase.diagnostic(returnProbe(g,v,all.find(q=>q.id==='mount-unit:it:1-saharan-libyan-bn-T31')))
+        if(axis)for(const id of ['T31','T34']){
+          tcase.diagnostic(returnProbe(g,v,all.find(q=>q.id==='mount-unit:it:1-saharan-libyan-bn-'+id)))
+        }
         assert.ok(g.save()===before)
       }
       assert.ok(JSON.parse(g.apply(side,JSON.stringify(ordinary))).ok)

@@ -51,18 +51,34 @@ For the last column, fork the mounted position twice in stage two. On one fork, 
 
 These two seeds cannot estimate a drop probability. In other positions, remaining mounted puts transport at risk from water shortage, withdrawal over a blocked route, salt marsh, breakdown and combat losses. Check `routes.rs` in `escort`, `events.rs` in `settle` and `orders.rs` for the cohesion restriction at −5. A low-risk policy would first require a specific objective that an independent unit or entire column cannot already reach cleanly. Only consider attached, empty trucks with a local water and fuel margin and a subsequent supply plan. Require renewed movement approval when movement actually opens. A lack of a live formation quote at the earlier logistics decision is a reason to abstain. Recheck the next issue before retaining trucks. Avoid pre-playing sealed replies or reading future outcomes to decide. This opening supplies no positive evidence for automatic reassignment.
 
-## A separate inconsistency in immediate dismount availability
+## Immediate dismount after a transfer
 
-Under seed 7 the Axis partial T9 → T44 and CW partial T6 → T39 offer an immediate dismount. Whole T31 → T31 for 1 Saharan/Libyan Bn at C0716 does not. The same-window check in `mount_jobs` looks up the prior action by the current truck ID. `split` in `routes.rs` changes this ID for a partial allocation, while the action history uses the original ID. The difference is reproducible in `tests/mounting-staff.mjs`. The test reports it and checks that an available reverse order cannot duplicate trucks, fuel or continually remount the same rider.
+**An eligible rider can give up its entire assignment in the same supply distribution window.** This remains a separate order from detaching the trucks from a formation. The rider must be at cohesion −4 or better. Detachment, remount, phase, loaded cargo and forced dismount handling are unchanged. The usual staff still chooses to finish.
 
-The supplied R revision `0311d0d0121504ce8ebb7a83788c0328b8b4078b` permits both full and partial three-point transfers and their immediate return in a small, non-strict inventory example. See `R/movement.R` in `split_trucks`. These are transfers between designations, whereas Combined dismounts retain attachment, so the R probe does not settle the intended timing of Combined's reverse action. Align those semantics explicitly before changing a default. If the same-window restriction is retained, key it to the rider. For the manual controls, `R/supply.R` confirms medium transport numbers, first-line allowance and weather-dependent water. `R/derived.R` confirms that five or fifteen medium points cannot carry a pool of six five-point battalions. The R controls do not simulate the complete campaign.
+The archived build used the original truck ID in the mount order but the current ID to detect a prior mount. The whole ten light points of T31 keep their ID, while five medium points taken from T34 become T44. Both carry the same 1 Saharan/Libyan Bn in C0716. Only the second could immediately dismount. The old JavaScript implementation at `bef9e88` and its Rust port at `9ce9005` shared that ID comparison.
 
-## Reproduce
+The supplied 8.92, 8.95–97, 53.11 and 53.23 allow assigning and removing points in organization subject to the cohesion limit. Erratum 8.97 concerns a subunit leaving a parent during movement. It gives no special status to a split truck ID. Under 53.24 there is no additional load or unload CP during supply distribution. This check changes the allocation of carrying capacity, distinct from a motorized unit fighting dismounted while retaining transport under 8.94.
 
-Base `40baba657016c2031d558524b9a80708aca52917` with its packaged WASM, Node 24 and R 4.6.1. Run in the repository root with the supplied R checkout path in `$rules`.
+The reference at `0311d0d0121504ce8ebb7a83788c0328b8b4078b` provides additional evidence.
+
+- `tests/testthat/test-y-rule-cases.R` for 8.92 checks immediate removal and restoration of the unit's walking allowance. `test-a-reserve-organization.R` checks the organization window, separation exception and voluntary cohesion limit. See `R/movement.R` in `split_trucks`.
+- `reference.R` runs strict logistics in the actual supply distribution and reorganization segments. Transferring all three medium truck points from a three-point convoy or part of a five-point convoy gives 10 → 20 → 10 CPA and restores the donor's balance. At cohesion −4 the return works. At −5, in a different hex, or during ordinary movement, it fails.
+- `R/supply.R` confirms the medium truck capacities, allowance and weather-dependent water costs. `R/derived.R` confirms that five or fifteen medium points cannot cover a pool of six five-point battalions. These are local controls. R returns the points to a named convoy in this example. Combined separately releases the rider and leaves the points attached to its unit. No depot stock is created by releasing the rider.
+
+## Compatibility and reproduction
+
+`return-before.json` captures the original packaged engine from `40baba657016c2031d558524b9a80708aca52917`. The 18 recorded opening commands are replayed on a fresh seed 7 deployment. The old command, event, mounted save, ordinary finish and next save are pinned separately for T31 and T34. Compare the original T31 view after removing only the new dismount offer. T34 already allowed this action and its complete view and dismount event and save remain pinned. Both mounted positions get reopened before the return. The proof also checks wrong-side rejection, refusal of late and repeated orders, the −5 threshold and truck, fuel and cargo conservation. There is no save migration.
+
+The earlier packaged WASM was `b75946e0251127b10842573e2147ca738a8f1fffa71ab420634bba6ccf06accf`. With those bindings, run `node audit/2026-12-28-mounting/return-proof.mjs --prior` to reproduce the asymmetry. The ordinary regression should fail on T31 there. With the corrected engine, omit `--prior`.
+
+Rebuilt WASM `82d2f34722dbcc98c489ade6b043e397d7aba0985cfaf3d603d5f55b93e8cbe7` passed the before-and-after proof. The nine archived deployments completed all 432 commands with trace digest `e58f456efe134abb493ff492435328a07e315a024efb6ba250f56821f7c39f56`. The replay prints one different staff suggestion relative to the historical orders. Its `changed` field counts suggestion differences while the replay applies the recorded command. None of the 432 commands mounts a rider, so the separate whole and partial cases are essential.
+
+Run in the repository root with Node 24, R 4.6.1 and the supplied R checkout path in `$rules`.
 
 ```powershell
 Rscript --vanilla audit/2026-12-28-mounting/reference.R $rules
+node audit/2026-12-28-mounting/return-proof.mjs
+node audit/2026-12-26-play/replay.mjs check audit/2026-12-26-play/open-choices-frozen.json 48 --open-choices
 $env:SANDFRONT_MOUNT='1'
 node --test --test-concurrency=1 tests/mounting-staff.mjs
 $env:SANDFRONT_MOUNT=$null

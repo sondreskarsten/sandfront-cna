@@ -17,15 +17,39 @@ rides <- function(points) {
 stopifnot(!any(rides(5)), !any(rides(15)), all(rides(30)))
 cat("Reference checked 3/5 medium truck counts, 20 CPA, hot water and 5/15/30 pool limits.\n")
 
-# Isolate inventory and return semantics on the package's small example map.
-for (size in c(3, 5)) {
-  game <- r$game_new(r$example_map(), strict = FALSE) |>
-    r$add_custom_unit("Foot", "Commonwealth", "C2102", r$strength_of("m", 3, "Commonwealth")) |>
-    r$add_custom_unit("Convoy", "Commonwealth", "C2102", trucks = c(0, size, 0))
-  mounted <- r$split_trucks(game, "Foot", "Convoy", c(0, 3, 0))
-  back <- r$split_trucks(mounted, "Foot", "Convoy", c(0, -3, 0))
-  stopifnot(r$unit_cpa(mounted, "Foot") == 20,
-            r$unit_of(mounted, "Foot")$medium == 3,
-            r$unit_of(back, "Foot")$medium == 0, r$unit_of(back, "Convoy")$medium == size)
+# Phase selection follows test-a-reserve-organization.R with the full logistics clock.
+strict_at <- function(game, key) {
+  step <- which(r$sequence_of_play(game$options$logistics, game$options$air)$key == key)[1]
+  stopifnot(!is.na(step))
+  game$options$strict <- TRUE
+  game$clock$player_a <- "commonwealth"
+  game$clock$step <- step
+  game$clock$stage <- 1
+  stopifnot(r$current_step(game)$key == key)
+  game
 }
-cat("Both whole and partial truck transfers return all three points.\n")
+refused <- function(command, rule) {
+  result <- tryCatch(command, rule_violation = identity)
+  stopifnot(inherits(result, "rule_violation"), result$case == rule)
+}
+for (size in c(3, 5)) {
+  game <- r$game_new(r$example_map(), strict = TRUE, logistics = TRUE) |>
+    r$add_custom_unit("Foot", "Commonwealth", "C2102", r$strength_of("m", 3, "Commonwealth")) |>
+    r$add_custom_unit("Convoy", "Commonwealth", "C2102", trucks = c(0, size, 0), category = "truck")
+  for (phase in c("supply distribution", "reorganization")) {
+    here <- strict_at(game, phase)
+    mounted <- r$split_trucks(here, "Foot", "Convoy", c(0, 3, 0))
+    back <- r$split_trucks(mounted, "Foot", "Convoy", c(0, -3, 0))
+    stopifnot(r$unit_cpa(here, "Foot") == 10,
+              r$unit_cpa(mounted, "Foot") == 20,
+              r$unit_cpa(back, "Foot") == r$unit_cpa(here, "Foot"),
+              r$unit_of(mounted, "Foot")$medium == 3,
+              r$unit_of(back, "Foot")$medium == 0, r$unit_of(back, "Convoy")$medium == size)
+    release <- function(s) r$split_trucks(s, "Foot", "Convoy", c(0, -3, 0))
+    refused(release(strict_at(mounted, "movement")), "5.2")
+    refused(release(r$edit_unit(mounted, "Foot", cohesion = -5)), "8.97")
+    refused(release(r$edit_unit(mounted, "Foot", hex = "C2003")), "8.97")
+    stopifnot(r$unit_of(release(r$edit_unit(mounted, "Foot", cohesion = -4)), "Foot")$medium == 0)
+  }
+}
+cat("Strict logistics checked full and partial returns in both organization segments, CPA 10 -> 20 -> 10, movement, location and cohesion guards.\n")
