@@ -20,41 +20,54 @@ The land-only game has no naval window. Its original record stays unchanged.
 | R-015 options 1, 3 | F204 A, B | Apply the target hex or also the crossed hexside to returning anti-armour fire. |
 | R-015 option 2 | Unmapped | No corresponding reading. The reference hash is null. |
 | R-072 options 1, 2 | F206 A, B | Operations stages or the naval convoy stage. |
+| F75 A | F75 A | Abstract supply choice only. B is [unsupported in native setup](../2026-12-28-functions/update138.md). |
+| F118 | F118 A, B | Forward guns lose points in addition to the ordinary losses or absorb part of them. |
+| F122 | F122 A, B | Calculate hunger losses separately or share the rounding across friendly units in the hex. |
+| F136 | F136 A, B | Return to the original hex or allow an Axis nomination during recall. |
 
-The base version is `spi-1979` in [the pinned catalogue](https://github.com/sondreskarsten/sandfront-rules/tree/3a7317f801a2e5466500f9679fcfa5083a1d14fc/inst/variants).
-The explicit overrides mark how Sandfront treats [gun placement and borrowed
-morale](../2026-12-28-combat/README.md), [raid, composite gun and school
-decisions](../2026-12-27-functions/README.md) and the [Crusader rear
-fields](../2026-12-28-functions/README.md). F123 and F124 retain choice B.
-The other named editions are catalogue entries only. Choosing a different
-base edition requires verified rules for its departures. The launcher offers
-the tested timing choice.
+## Which reference a save uses
 
-The R package resolves the 90 points marked as having a code effect and
-produces the comparison key. An unresolved R point without a mapped decision
-keeps its R value. Native options outside the crosswalk remain in the native
-record. Changing an unmapped switch from its default suppresses the key.
-Neither the hash nor edited metadata controls play. Reload derives the
-reference from the native switches.
+`Game.combinedWithReadings(slug, seed, naval, choices)` selects
+[the current R catalogue](https://github.com/sondreskarsten/sandfront-rules/tree/d7b9bb404b18a072f49b5802066b9c3b06ebba65/inst/variants).
+Pass `{}` to keep the A defaults for the four F switches. A boolean
+`true` selects B for F118, F122 or F136. The generated hash keys concatenate
+F204, F206, F75, F118, F122 and F136 in that order. The default is
+`ABAAAA` with the naval train window. The selection persists in the native
+ruleset and reloading recomputes the key.
 
-## What the launcher compares
+`Game.combinedGame`, `Game.combinedWithRail` and older combined saves
+without these F switches retain [the archived catalogue](../../crates/cna-game/src/reading-profiles-legacy.json)
+at `3a7317f` with 90 points marked as code effects.
+Both catalogues use `spi-1979`. Their six fixed overrides reflect
+[gun placement and borrowed morale](../2026-12-28-combat/README.md),
+[raids, composite guns and school decisions](../2026-12-27-functions/README.md)
+and [Crusader rear fields](../2026-12-28-functions/README.md).
+An unmapped native switch changed from its default suppresses the
+comparison key. Edited comparison metadata never changes play.
 
-Choose **Campaign rules → Review campaign rulings** to compare seven choices with the 1979 reference. The dialog shows the rule section, the result for the player, and the source or standing. The generator reads the standing and base choice from the same pinned checkout that produces the engine keys. Set the train window before opening the sheet to see the corresponding R comparison key. Both keys and all seven displayed choices are checked against newly saved games in [the desktop test](../../theatre3d/test-readings.py).
+Open **Campaign rules → Review campaign rulings** to see the effect of
+the current choices, their standing and the projected R comparison key.
+The [launcher notes](../../land/src/reading-notes.json) include the three
+selectable F readings, six fixed overrides and the train window.
 
-The [edition tests](editions.md) separate the 2021 strength conversion from the weak-assault exception and show why a version name alone cannot establish parity.
+The [edition tests](editions.md) separate the 2021 strength conversion from
+the weak-assault exception. Other edition names serve as comparisons.
 
 ## Verify
 
-Set `SANDFRONT_RULES` to a clean checkout of the pinned commit. At the game
+Set `SANDFRONT_RULES` to a clean checkout at `d7b9bb4`. At the game
 repository root run the following commands.
 
 ```sh
 Rscript --vanilla audit/2026-12-28-versions/catalogue.R
-node --test tests/rule-reference.mjs tests/axis-rail.mjs
+node --test tests/rule-reference.mjs tests/axis-rail.mjs tests/edition-parity.mjs tests/rules-round31-readings.mjs
 ```
 
 The R script compares the selected CSV inputs to the package's resolved
-values, then verifies all four hashes in the embedded table. Only a deliberate
+values, then verifies all 64 hashes and the launcher notes. The native
+crosswalk supports the 32 combinations with F75 A. The R hash routine
+sorts complete flag strings. The probes set `LC_COLLATE=C` to keep the
+order of digits and the equal sign identical on every host. Only a deliberate
 catalogue update should use `--write`. On an old six-switch JSON object the
 absent R-072 means legacy timing. Shorter partial specifications inherit
 defaults, with invalid option numbers and unknown switches rejected.

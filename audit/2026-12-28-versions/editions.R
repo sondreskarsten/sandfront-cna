@@ -1,8 +1,14 @@
-# Compare every named edition at the same pinned checkout as catalogue.R.
+# Compare every named edition at either the current or the archived pin.
 source("audit/2026-12-26-functions/load.R")
+# R/rulebook.R sorts complete flag=value strings, including the equal
+# sign. Use the same byte ordering on every host for the pinned keys.
+stopifnot(identical(Sys.setlocale("LC_COLLATE","C"),"C"))
 path <- Sys.getenv("SANDFRONT_RULES")
 git <- function(...) system2("git", c("-C", shQuote(path), ...), stdout = TRUE)
-stopifnot(nzchar(path), identical(git("rev-parse", "HEAD"), "3a7317f801a2e5466500f9679fcfa5083a1d14fc"),
+stopifnot(nzchar(path))
+pin <- git("rev-parse", "HEAD")
+archived <- identical(pin, "3a7317f801a2e5466500f9679fcfa5083a1d14fc")
+stopifnot(archived || identical(pin, "d7b9bb404b18a072f49b5802066b9c3b06ebba65"),
           !length(git("status", "--porcelain", "--", "R", "data", "NAMESPACE", "inst/variants")))
 r <- load_rules(path)
 csv <- function(name) read.csv(file.path(path, "inst/variants", paste0(name, ".csv")),
@@ -11,7 +17,9 @@ versions <- csv("versions")$version
 readings <- csv("version_readings")
 points <- csv("points")
 expected <- setNames(points$default, points$flag)
-profile <- jsonlite::fromJSON("crates/cna-game/src/reading-profiles.json")
+file <- if (archived) "reading-profiles-legacy.json" else "reading-profiles.json"
+profile <- jsonlite::fromJSON(file.path("crates/cna-game/src", file))
+stopifnot(identical(pin,profile$catalogue_commit))
 edition <- function(version) {
   g <- r$game_new(version = version)
   changed <- readings[readings$version == version, ]
