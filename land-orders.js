@@ -160,6 +160,60 @@
       !stock.get(at(p))?.ammo && stock.get(at(p))?.water && nearest(at(p),enemies)===1).map(at);
     return nearby.find(x=>!served.has(x.hex) && nearest(x.hex,exposed)===1);
   }
+  // Price a single load from Tripoli only when a truck can also deliver it
+  // from Nofilia to a unit at contact. The ordinary dispatches come first.
+  function nofiliaAmmo(game,v,commands){
+    if(v.to_act!=='axis' || v.scenario!=='campaign-game' || v.support.phase!=='convoy' ||
+      !globalThis.SandLogistics?.options || 3*(111-v.clock.game_turn)+3-v.clock.stage<4) return;
+    const depot=v.field.markers.find(m=>m.hex==='A2703');
+    if(!depot?.water || !depot.fuel || depot.ammo || depot.truck) return;
+    const job=commands.find(x=>{
+      const park=/^road-(T\d+)-ammo$/.exec(x.id)?.[1];
+      if(!park || x.priority!==-1) return false;
+      const q=x.haul;
+      if(q!==undefined) return q?.from==='Tripoli' && q.to===depot.hex && q.park===park &&
+        q.kind==='ammo' && q.amount===4 && q.class==='medium' && q.count===1 &&
+        q.stages===2 && q.fuel===12 && q.dump===true && q.keep===false;
+      // Earlier engines expose the journey only as text. Ammo can land
+      // loose. A matching fuel quote confirms that reloading is possible.
+      return x.title==='Tripoli → Nofilia · 4 ammo' &&
+        x.detail==='1 medium trucks · load now, travel 2 stages · 12 fuel' &&
+        commands.some(y=>y.id==='road-'+park+'-fuel' && y.priority===-1);
+    });
+    if(!job) return;
+    const trips=game.journeys?.();
+    if(trips?.side!=='axis' || !Array.isArray(trips.list) ||
+      trips.list.some(x=>x.kind==='trucks' && x.to===depot.hex)) return;
+
+    // A read-only quote on the acting side's visible board. Price only the
+    // incoming park, leaving every local truck out of this projection. Budget
+    // for four intervening issues and spoilage by offering just one fifth
+    // of the water and half the fuel. Recheck actual orders on arrival.
+    const dumps={};
+    for(const m of v.field.markers){
+      if(m.dump) dumps[m.hex]={water:Math.floor((m.water||0)/5),fuel:Math.floor((m.fuel||0)/2),
+        ammo:m.ammo,stores:m.stores};
+    }
+    if(!dumps[depot.hex]) return;
+    dumps[depot.hex].ammo=4;
+    const truck={id:job.id.split('-')[1],type:'medium',count:1,hex:depot.hex};
+    const axis={dumps,units:v.field.units,trucks:[truck]};
+    const quote={view:v,scenario:v.scenario,side:v.to_act,phase:'convoy',
+      turn:v.clock.game_turn,stage:v.clock.stage,logistics:{axis}};
+    const offers=globalThis.SandLogistics.options(quote);
+    // The native front_ammo tier checks water, firing cost, empty combat
+    // units, visible enemy adjacency and available ammunition at destination.
+    const next=offers.find(x=>x.id.startsWith('run-'));
+    if(!(next?.priority>7 && next.priority<=7.5 && next.id.endsWith('-ammo'))) return;
+    const front=v.field.markers.find(m=>m.hex===next.hex);
+    if(!front?.stores || front.truck || front.ammo) return;
+    if(Object.values(v.pieces).some(p=>at(p)===next.hex && p.side===v.to_act &&
+      (v.field.units[p.id]?.dry || v.field.units[p.id]?.short))) return;
+    // A short last leg costs one fuel and keeps a fresh park below the
+    // first breakdown check. Later weather or enemy movement can change it.
+    const leg=globalThis.SandLogistics.route(quote,depot.hex,next.hex,truck.type);
+    if(leg && leg.cp<=5 && leg.bp<=3 && !leg.storm) return job;
+  }
   // Food and fuel at Nofilia also open §20.46 onward routes for trained
   // drafts. The native quartermaster leaves off-map dispatch to the player.
   function nofiliaRelief(game,v,commands){
@@ -241,11 +295,11 @@
       }
       const optional=[]
       if((phase==='convoy'||phase==='logistics') && v.field){
-        const job=phase==='convoy' && convoyChoice(v,commands,positive)
+        const job=phase==='convoy' && (convoyChoice(v,commands,positive) ||
+          (!positive.length && nofiliaAmmo(game,v,commands)))
         if(job) positive.unshift(job)
-        // Three paired campaigns left every arriving draft at Nofilia.
-        // Preserve a manual route in the shortlist without committing
-        // trucks, fuel or construction points on the commander's behalf.
+        // Three paired campaigns left arriving drafts at Nofilia.
+        // Keep general road relief and depot construction manual.
         if(!positive.length){
           const relief=nofiliaRelief(game,v,commands)
           if(relief) optional.push(relief)
@@ -395,7 +449,8 @@
       const opt=parse(game.sealedOptions(side)).ok[step];
       if(step==='gun-positions'){
         const forward=opt.guns.filter(g=>g.next_to_enemy).map(g=>g.piece);
-        if(forward.length) add('forward','Forward guns adjacent to enemy ('+forward.length+')',{[step]:{forward}},3);
+        const exposure=v.ruleset?.F118===2?'share assault losses':'risk extra assault losses';
+        if(forward.length) add('forward','Forward guns adjacent to enemy ('+forward.length+') · '+exposure,{[step]:{forward}},3);
         add('back','Keep all guns back',{[step]:{forward:[]}});
       } else if(step==='barrage'){
         const fires=[], targeted=new Set();
@@ -1114,6 +1169,19 @@
       }
     }
     entries.sort((a,b)=>b.priority-a.priority);
+    // F136 B snapshots a hex. Offer each destination once, after ordinary
+    // actions so a bot can always leave the automatic return unchanged.
+    if(entries.length && side==='axis' && !pending && v.rommel_return_options?.length){
+      const back=v.rommel_return_hex||at(own.find(p=>p.kind==='commander'));
+      meta.rommelReturn=back;
+      const offered=new Set([back]);
+      for(const piece of v.rommel_return_options){
+        const hex=at(v.pieces[piece]);
+        if(!hex || offered.has(hex))continue;
+        offered.add(hex);
+        add('rommel-'+hex,'Return Rommel to '+hex+' · '+name(piece),{'rommel-returns-to':{piece}});
+      }
+    }
     for(const e of entries) delete e.priority;
     return result;
   }
@@ -1128,6 +1196,10 @@
       pending:v.pending?.sealed?.step||Object.keys(v.pending||{})[0]||null};
     if(v.over) return {...result,over:{axis:v.over.axis,cw:v.over.cw,points:v.over.points},legal};
     if(v.combined)result.rules='combined'
+    if(v.ruleset?.F118 && !v.support && (phase==='movement-combat'||v.pending?.sealed))
+      result.gunLosses=v.ruleset.F118===2?'included in assault losses':'additional to assault losses'
+    if(v.ruleset?.F122 && ['stores','logistics','convoy'].includes(v.support?.phase))
+      result.hungerRounding=v.ruleset.F122===2?'per side and hex, largest remainders first':'per unit'
     if(v.field){
       const units=Object.values(v.field.units)
       result.readiness={dry:units.filter(x=>x.dry>0).length,short:units.filter(x=>x.short>0).length,

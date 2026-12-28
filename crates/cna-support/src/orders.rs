@@ -13,6 +13,23 @@ use std::collections::{HashMap, HashSet};
 
 type Deed = Box<dyn FnOnce(&mut Run<'_>) -> Res<()>>;
 
+/// The same quote the dispatch closure consumes. Never reconstructed from a label.
+#[derive(Serialize)]
+struct Haul {
+    from: String,
+    to: String,
+    park: String,
+    class: String,
+    kind: String,
+    count: f64,
+    amount: f64,
+    stages: f64,
+    fuel: f64,
+    extra: f64,
+    keep: bool,
+    dump: bool,
+}
+
 pub struct Offer {
     pub id: String,
     pub title: String,
@@ -21,6 +38,7 @@ pub struct Offer {
     pub priority: f64,
     section: &'static str,
     works: bool,
+    haul: Option<Box<Haul>>,
     pub run: Deed,
 }
 
@@ -31,7 +49,7 @@ impl Offer {
     ) -> Offer {
         Offer {
             id: id.into(), title: title.into(), detail: detail.into(), hex: hex.into(), priority, section,
-            works: false, run: Box::new(run),
+            works: false, haul: None, run: Box::new(run),
         }
     }
 }
@@ -41,6 +59,9 @@ impl Serialize for Offer {
         let mut map = out.serialize_map(None)?;
         map.serialize_entry("id", &self.id)?;
         map.serialize_entry("title", &self.title)?;
+        if let Some(haul) = &self.haul {
+            map.serialize_entry("haul", haul)?;
+        }
         if self.works {
             map.serialize_entry("hex", &self.hex)?;
             map.serialize_entry("section", self.section)?;
@@ -638,9 +659,16 @@ impl<'a> Run<'a> {
                     let Some(job) = self.road_quote(t, &data().places["Nofilia"], t.count, Some(k)) else { continue };
                     let id = t.id.clone();
                     let hold = if job.keep { " · stays aboard unless a dump is ready" } else { "" };
-                    list.push(Offer::new(format!("road-{}-{k}", t.id), format!("{from} → Nofilia · {} {k}", num(job.n)),
+                    let haul = Haul {
+                        from: job.from.clone(), to: job.to.clone(), park: id.clone(), class: t.class.clone(),
+                        kind: k.to_string(), count: job.count, amount: job.n, stages: job.stages,
+                        fuel: job.cost, extra: job.extra, keep: job.keep, dump: self.has_dump(&job.to),
+                    };
+                    let mut offer = Offer::new(format!("road-{}-{k}", t.id), format!("{from} → Nofilia · {} {k}", num(job.n)),
                         format!("{} {} trucks · load now, travel {} stages · {} fuel{hold}", num(job.count), t.class, num(job.stages), num(job.cost)),
-                        from, if job.keep { -2. } else { -1. }, "Off-map road", move |r| r.dispatch(&id, &job).map(drop)));
+                        from, if job.keep { -2. } else { -1. }, "Off-map road", move |r| r.dispatch(&id, &job).map(drop));
+                    offer.haul = Some(Box::new(haul));
+                    list.push(offer);
                 }
                 continue;
             }

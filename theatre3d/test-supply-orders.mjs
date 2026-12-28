@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {Game,LandOrders} from '../land-runtime.mjs'
-import {delivery,supplySites,describeSite,optionLabel,reliefOrders} from './supply-orders.js'
+import {delivery,roadDelivery,roadArrival,supplySites,describeSite,optionLabel,reliefOrders} from './supply-orders.js'
 
 const replay=JSON.parse(readFileSync(new URL('./test-supply-trace.json',import.meta.url)))
 const game=Game.combinedGame('the-last-chance',1433256349n)
@@ -34,6 +34,18 @@ try{
   assert.equal(v.support.phase,'convoy')
   const onBoard=new Set(JSON.parse(readFileSync(new URL('../vendor/cna/data/map/hexes.json',import.meta.url))).hexes.map(x=>x.id))
   const valid=h=>onBoard.has(h)
+  const road={id:'road-T26-ammo',section:'Off-map road',haul:{
+    from:'Tripoli',to:'A2703',park:'T26',class:'medium',kind:'ammo',amount:4,
+    count:1,stages:2,fuel:12,extra:6,keep:false,dump:true}}
+  assert.equal(roadDelivery(road,valid),road.haul)
+  assert.match(roadArrival(road.haul),/one stage after arrival/)
+  assert.match(roadArrival({...road.haul,dump:false}),/loose supplies/)
+  assert.match(roadArrival({...road.haul,kind:'water',dump:false,keep:true}),/stays on the trucks/)
+  for(const override of [{park:'T31'},{to:'Z0000'},{count:0},{stages:-1},{fuel:5},{extra:null},{kind:'water'}]){
+    assert.equal(roadDelivery({...road,haul:{...road.haul,...override}},valid),null)
+  }
+  assert.equal(roadDelivery({...road,haul:null},valid),null)
+  assert.equal(roadDelivery(road,()=>false),null)
   const bySite=new Map()
   for(const command of v.support.commands){
     const trip=delivery(command,valid)

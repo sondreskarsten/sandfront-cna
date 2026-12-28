@@ -1,7 +1,8 @@
 <script lang="ts">
   import type {TheatreOrder,TheatrePhase,FieldReport} from './types'
   import {isHex} from './map'
-  let {phase,hex,field,execute,locate,warning,preview=false}:{
+  let {phase,hex,field,execute,locate,warning,preview=false,hungerByHex=false}:{
+    hungerByHex?:boolean
     phase:TheatrePhase;hex:string|null;field:FieldReport|undefined;preview?:boolean
     execute:(id:string)=>Promise<boolean>;locate:(hex:string|null)=>void
     warning:(order:TheatreOrder)=>string
@@ -12,15 +13,19 @@
   const gunPlan=$derived(phase.key==='air' && phase.commands.some(c=>c.id==='aa.done'||c.id==='aa.missions'||c.id.startsWith('aa.site.')))
   const credit=$derived(phase.phase==='production' && phase.lines[0]?.includes('unused production points'))
   function orderDetail(item:TheatreOrder){
+    const r=item.haul
+    if(r)return r.park+' · '+r.count+' '+r.class+(r.count===1?' truck':' trucks')+' · '+r.stages+' stages · '+r.fuel+' travel fuel'+(r.keep?' · Cargo stays aboard':'')
     if(!credit || !item.id.startsWith('buy-'))return item.detail
     return item.detail?.replace(/(\d+) VP · (\d+) left/, '−$1 VP · $2 available')
   }
   const marker=$derived(field?.markers.find(m=>m.hex===hex))
-  const matches=$derived(phase.commands.filter(o=>!hex||o.hex===hex||o.title.includes(hex)||o.detail?.includes(hex)))
+  const roadPreview=$derived(preview && phase.commands.some(o=>o.haul && o.haul.to===hex))
+  const matches=$derived(phase.commands.filter(o=>!hex||o.hex===hex||o.haul?.to===hex||o.title.includes(hex)||o.detail?.includes(hex)))
   const sections=$derived(Array.from(new Set(phase.commands.map(x=>x.section).filter(Boolean))))
   const options=$derived((matches.length?matches:phase.commands).filter(o=>{
+    if(roadPreview)return true
     if(section && sections.includes(section)&&o.section!==section)return false
-    const text=[o.hex,o.title,o.detail,o.section,o.id==='aa.plan'?'plan anti-aircraft fire flak priority':''].join(' ').toLowerCase()
+    const text=[o.hex,o.haul?.to,o.haul?.park,o.title,o.detail,o.section,o.id==='aa.plan'?'plan anti-aircraft fire flak priority':''].join(' ').toLowerCase()
     return filter.toLowerCase().trim().split(/\s+/).every(part=>text.includes(part))
   }))
   // The air report lists at most six stations. Its headline covers the
@@ -65,21 +70,28 @@
       {/if}
       {#if marker?.dump}
         <p class="sf-stock">{marker.stores||0} stores · {marker.ammo||0} ammo · {marker.fuel||0} fuel · {marker.water||0} water</p>
+        {#if marker.received}
+          <p class="sf-stock">Received this stage · {Object.entries(marker.received).map(([kind,n])=>n+" "+kind).join(" · ")}. Reload next stage at a depot.</p>
+        {/if}
       {/if}
       {#if !matches.length}<p>No local orders. Showing all locations.</p>{/if}
     {/if}
   </div>
   {/if}
-  {#if phase.commands.length>6 && !phase.commands.some(c=>c.id==='aa.done')}
+  {#if phase.phase==='stores' && phase.commands.length}
+    <p class="sf-stock">{hungerByHex?"Hungry infantry in the same hex can lose strength together. Small losses add up.":"Hungry infantry lose strength separately by unit."} A successful issue ends the shortage.</p>
+  {/if}
+  {#if !roadPreview && phase.commands.length>6 && !phase.commands.some(c=>c.id==='aa.done')}
     <input type="search" placeholder="Find order or hex…" aria-label="Find order or hex" bind:value={filter} oninput={()=>limit=10}/>
   {/if}
-  {#if sections.length>1}
+  {#if !roadPreview && sections.length>1}
     <select aria-label="Order type" bind:value={section} onchange={()=>limit=10}>
       <option value="">All order types</option>
       {#each sections as s}<option value={s}>{s}</option>{/each}
     </select>
   {/if}
   {#each options.slice(0,limit) as item (item.id)}
+    {@const location=item.haul?.to??item.hex}
     {@const risk=phase.phase==='replacement' ? warning(item) : ''}
     <div class="sf-command-row">
       <button class="sf-issue" data-campaign={item.id} onclick={()=>pick(item.id)}>
@@ -94,12 +106,12 @@
           </span>
         {/if}
       </button>
-      {#if item.hex&&isHex(item.hex)}
-        <button class="sf-locate" aria-label={'Locate '+item.hex} title="Show on map" onclick={()=>locate(item.hex!)}>
+      {#if location&&isHex(location)}
+        <button class="sf-locate" aria-label={'Locate '+location} title="Show on map" onclick={()=>locate(location)}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
             <circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/>
             <path d="M12 1v6M12 17v6M1 12h6M17 12h6"/>
-          </svg>{item.hex}
+          </svg>{location}
         </button>
       {/if}
     </div>

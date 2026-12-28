@@ -5,6 +5,7 @@
   // While something is pending its own panel holds the answers, Pass
   // included, so the controls stand down.
   import { sideName } from "./clock";
+  import RommelReturn from "./RommelReturn.svelte";
   import { label } from "./counters";
   import { wreckOwners } from "./replacements";
   import { LANE_PORTS, laneName, toggleLane } from "./supply";
@@ -30,6 +31,7 @@
         | "end-segment"
         | "pass"
         | "plan-chariot-raid"
+        | { "rommel-returns-to": { piece: PieceId } }
         | { "place-dummy-tank": { hex: HexId } }
         | { "declare-initiative": { player_a: Side } }
         | { "designate-reserve": { pieces: PieceId[] } }
@@ -90,6 +92,9 @@
 
 {#if view.pending === null && view.to_act}
   <div class="controls" data-testid="phase-controls">
+    {#if view.rommel_return_options?.length}
+      <RommelReturn {view} {hex} {ticked} {onorder} />
+    {/if}
     {#if initiative}
       <div class="initiative" data-testid="initiative-choice">
         <strong>{sideName(view.initiative ?? view.to_act)} holds initiative</strong>

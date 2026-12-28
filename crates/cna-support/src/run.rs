@@ -84,6 +84,8 @@ pub struct Window {
     pub shipping_windows: bool,
     /// R-072 option 2, selected by the combined game.
     pub naval_rail: bool,
+    /// §51.22, F122 B. Each side rounds starvation once per hex.
+    pub hunger_by_hex: bool,
     /// Ground support units are counters of the land board (§35.1).
     pub crews: bool,
     /// Troops may be flown.
@@ -594,6 +596,7 @@ impl<'a> Run<'a> {
             let need = pieces.iter().fold(0., |n, p| n + p.stores_need());
             let short = need - self.balance(&office, Kind::Stores);
             let half = if self.me().half.get(&h).copied().unwrap_or(false) { halved(&pieces, short, &self.me().half) } else { vec![] };
+            let mut hungry_here = Vec::new();
             for p in pieces {
                 let n = p.stores_need();
                 let halved = half.contains(&p.id);
@@ -617,10 +620,23 @@ impl<'a> Run<'a> {
                 hungry += 1.;
                 self.effect("cohesion", &p.id, 1.);
                 if p.face.infantry && short % 2. == 0. {
+                    if self.w.hunger_by_hex {
+                        hungry_here.push((p.id.as_str(), p.toe as u64, short as u64));
+                        continue;
+                    }
                     let lost = p.toe.min((p.toe * short / 100. + 0.5).floor());
                     if lost != 0. {
                         self.effect("loss", &p.id, lost);
                         losses += lost;
+                    }
+                }
+            }
+            if !hungry_here.is_empty() {
+                let by_unit = hunger_losses(&hungry_here);
+                for ((id, _, _), lost) in hungry_here.into_iter().zip(by_unit) {
+                    if lost > 0 {
+                        self.effect("loss", id, lost as f64);
+                        losses += lost as f64;
                     }
                 }
             }
@@ -995,6 +1011,35 @@ impl Truck {
         self.phase_cp.clear();
         self.driving.set(stage.into());
     }
+}
+
+/// §51.22, F122 B. Shares are integral hundredths. Ties retain the same
+/// order in which the units were offered stores. Never pool across stacks.
+fn hunger_losses(units: &[(&str, u64, u64)]) -> Vec<u64> {
+    let shares: Vec<u64> = units.iter().map(|&(_, men, turns)| {
+        if turns >= 2 && turns % 2 == 0 { men * turns } else { 0 }
+    }).collect();
+    let mut losses: Vec<u64> = shares.iter().map(|s| s / 100).collect();
+    let extra = (shares.iter().sum::<u64>() + 50) / 100 - losses.iter().sum::<u64>();
+    let mut order: Vec<usize> = (0..units.len()).collect();
+    order.sort_by_key(|&i| std::cmp::Reverse(shares[i] % 100));
+    for i in order.into_iter().take(extra as usize) {
+        losses[i] += 1;
+    }
+    for (lost, &(_, men, _)) in losses.iter_mut().zip(units) {
+        *lost = (*lost).min(men);
+    }
+    losses
+}
+
+#[test]
+fn f122_rounds_once_then_uses_largest_remainders_in_mess_order() {
+    let stack = [("a", 12, 2), ("b", 12, 2), ("c", 12, 2)];
+    assert_eq!(hunger_losses(&stack), [1, 0, 0]);
+    assert_eq!(hunger_losses(&stack[..2]), [0, 0]);
+    assert_eq!(hunger_losses(&stack[2..]), [0]);
+    assert_eq!(hunger_losses(&[("a", 9, 2), ("b", 16, 2), ("c", 20, 3)]), [0, 1, 0]);
+    assert_eq!(hunger_losses(&[("a", 6, 150), ("b", 26, 6)]), [6, 2]);
 }
 
 /// §51.23. The units that go on half rations when a hex is `short` of stores:

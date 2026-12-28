@@ -13,6 +13,7 @@ export const game_campaignStatus: (a: number) => [number, number, number, number
 export const game_campaignWindow: (a: number, b: number) => [number, number, number, number];
 export const game_combinedGame: (a: number, b: number, c: bigint) => [number, number, number];
 export const game_combinedWithRail: (a: number, b: number, c: bigint, d: number) => [number, number, number];
+export const game_combinedWithReadings: (a: number, b: number, c: bigint, d: number, e: number, f: number) => [number, number, number];
 export const game_commandoLanding: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
 export const game_fork: (a: number) => number;
 export const game_fuelSources: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];

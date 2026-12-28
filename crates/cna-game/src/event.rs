@@ -39,6 +39,10 @@ pub enum Event {
     },
     /// A 12 on 31.0's roll: Rommel is in Germany this Game-Turn.
     RommelRecalled,
+    /// The Axis privately nominated a return hex while Rommel was away (F136 B).
+    RommelReturnNamed { hex: HexId },
+    /// Rommel has rejoined the army at the nominated hex (31.0).
+    RommelReturned { hex: HexId },
     /// A raider entered an enemy-controlled hex and rolled one die
     /// (27.41): a 6 spots and eliminates it.
     RaiderSpotted {

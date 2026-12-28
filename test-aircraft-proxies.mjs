@@ -23,7 +23,7 @@ const openingLoads=JSON.parse(readFileSync(new URL('./audit/2026-12-26-play/open
 // original absent switch, preserving every other byte of the native save.
 function previousOpening(raw){
   const {modules,ruleset,rule_reference:ref,sandfront}=JSON.parse(raw)
-  const catalogue=JSON.parse(readFileSync(new URL('./crates/cna-game/src/reading-profiles.json',import.meta.url)))
+  const catalogue=JSON.parse(readFileSync(new URL('./crates/cna-game/src/reading-profiles-legacy.json',import.meta.url)))
   assert.equal(modules.dated_division_assignments,true)
   assert.equal(ruleset['R-072'],2)
   assert.deepEqual(ref,{catalogue_commit:catalogue.catalogue_commit,version:catalogue.version,

@@ -1,10 +1,29 @@
 # Named editions and actual strength
 
-Compared the browser engine shipped at f192013 with sandfront-rules at 3a7317f801a2e5466500f9679fcfa5083a1d14fc. Run from the repository root with SANDFRONT_RULES set to the clean R checkout and RSCRIPT set if needed.
+The edition probe accepts both the current and archived rules checkouts. It pins R collation to C so sorting does not depend on the host locale. Run from the repository root with SANDFRONT_RULES set to the clean R checkout and RSCRIPT set if needed.
 
 ```sh
 node --test tests/edition-parity.mjs tests/rule-reference.mjs
 ```
+
+## Current reference at d7b9bb4
+
+[editions.R](editions.R) checks 117 catalogue points, 98 with code effects.
+The sole edition override remains F130 B for Vassal. The UI and
+`combinedWithReadings` use the SPI projection below when all readings keep
+their defaults. The [catalogue generator](catalogue.R) also checks the six
+native overrides with every combination of the six binary axes.
+
+| R game | Unmodified rules hash | With the six observed native overrides |
+|---|---|---|
+| spi-1979 | 99431f51dc252c9b768df55c5d50b086 | e3db1fdad9de0f68323d506213568030 |
+| valefisk-video | 99431f51dc252c9b768df55c5d50b086 | e3db1fdad9de0f68323d506213568030 |
+| vassal-2.1.0 | 904ead70cb611e6edc8ec6dad490e5a6 | 9b6731a179a983e5ec7315fd13fc1cf6 |
+
+## Archived reference at 3a7317f
+
+The earlier comparison used browser engine f192013 and commit
+`3a7317f801a2e5466500f9679fcfa5083a1d14fc`.
 
 [editions.R](editions.R) checks the complete resolved choices for each R game against points.csv and version_readings.csv. It checks 116 catalogue points, including 90 marked as code effects. The only edition override is F130 B for vassal-2.1.0, attributed to text-edition-2021 §11.32. Valefisk has no override. In holders.csv the video supports F130 A (claim V472, 5:33:29) and F206 B (section M of the errata). A shared key identifies shared active readings at this pin. It does not establish that every narrated choice was implemented.
 
@@ -14,7 +33,7 @@ node --test tests/edition-parity.mjs tests/rule-reference.mjs
 | valefisk-video | 1d6948c3cda758a82ed768febd4cc245 | 2b07ad8d746573ffcabffa9edb979fcf |
 | vassal-2.1.0 | 71112c98fa3532b4f1685e28eec65f2e | 9eb014c72e799fe51820bec291c719c8 |
 
-Only the SPI projection in this table is recorded by a default combined save. The last column uses reading-profiles.json and keeps the default train and returning-fire readings. The Vassal projection is an R comparison only. Loading an altered version label, F130 value or hash regenerates the original native reference. The [native reference](../../crates/cna-game/src/readings.rs) has no F130 switch.
+Only the SPI projection in this table is recorded by the legacy combined constructors. The last column uses reading-profiles-legacy.json and keeps the default train and returning-fire readings. The Vassal projection is an R comparison only. Loading an altered version label, F130 value or hash regenerates the original native reference. The [native reference](../../crates/cna-game/src/readings.rs) has no F130 switch.
 
 ## Engine measurements
 

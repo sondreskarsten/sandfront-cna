@@ -251,6 +251,7 @@ export type Order =
   | { "detail-guards": { piece: PieceId; points: number } }
   | { "release-guards": { piece: PieceId; points: number } }
   | { "raid-rommel": { piece: PieceId } }
+  | { "rommel-returns-to": { piece: PieceId } }
   | { "pick-withdrawal": { fills: string; pieces: PieceId[] } }
   | { "substitute-withdrawal": { piece: PieceId; by?: PieceId } }
   | { surrender: { hex: HexId; to: HexId; destroy?: boolean } }
@@ -392,6 +393,8 @@ export type Event =
   | { unplaced: { piece: PieceId } }
   | "set-up-complete"
   | "rommel-recalled"
+  | { "rommel-return-named": { hex: HexId } }
+  | { "rommel-returned": { hex: HexId } }
   | { "raider-spotted": { piece: PieceId; hex: HexId; roll: number; eliminated: boolean } }
   /** Enemy combat units entered `hex`, where a raider of the other side stands (27.42); `pieces` may each try to spot it. */
   | { "raider-announced": { hex: HexId; pieces: PieceId[] } }
@@ -641,12 +644,18 @@ export type SealedOptions =
 export type SealedOptionsResult = { ok: SealedOptions } | { illegal: Illegal };
 
 /** `Game.view()`: the state minus `log` and `rng`, plus `to_act` and each piece's labels. */
-export interface TheatreOrder {id:string;title:string;detail?:string;hex?:string;priority?:number;section?:string}
+export interface TheatreOrder {
+  id:string;title:string;detail?:string;hex?:string;priority?:number;section?:string
+  haul?:{from:string;to:string;park:string;class:string;kind:string;count:number;amount:number;stages:number;fuel:number;extra:number;keep:boolean;dump:boolean}
+}
 export interface TheatrePhase {
   key:string;phase:string;title:string;hint:string;rule:string;lines:string[];
   turn:number;stage:number;commands:TheatreOrder[];target?:string|null;routes?:{from:string;to:string;mission:string}[]
 }
-export interface FieldMarker {hex:string;air?:number;truck?:number;dump?:number;ammo?:number;fuel?:number;water?:number;stores?:number}
+export interface FieldMarker {
+  hex:string;air?:number;truck?:number;dump?:number;ammo?:number;fuel?:number;water?:number;stores?:number
+  received?:Record<string,number>;loose?:boolean
+}
 export type SituationRow={hex:string;place?:string;id?:string;title:string;detail:string;label:string;alert:boolean}
 export type Situation={
   side:Side;turn:number;stage:number;trucks:number;aircraft:number;ready:number
@@ -686,6 +695,10 @@ export interface View {
   scenario: string;
   rules_commit: string;
   ruleset: Record<string, number>;
+  /** The commander's saved location is his departure hex while away (§31.0). */
+  rommel_recalled?: boolean;
+  rommel_return_hex?: HexId;
+  rommel_return_options?: PieceId[];
   clock: Clock;
   initiative: Side | null;
   player_a: Side | null;

@@ -1,0 +1,19 @@
+{
+  "catalogue_commit": "3a7317f801a2e5466500f9679fcfa5083a1d14fc",
+  "version": "spi-1979",
+  "reference_points": 90,
+  "rulings": {
+    "F123": "B",
+    "F124": "B",
+    "F147": "A",
+    "F154": "A",
+    "F155": "A",
+    "F218": "A"
+  },
+  "reference_hashes": {
+    "AA": "5d9a5394942d302db77befc823f1e240",
+    "AB": "2b07ad8d746573ffcabffa9edb979fcf",
+    "BA": "476f2a35ba8a0e6221573b2a015fd675",
+    "BB": "24c08e0b8d2a5911d4aae82d30a466a2"
+  }
+}

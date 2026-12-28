@@ -98,6 +98,41 @@ pub enum R072 {
     NavalConvoy = 2,
 }
 
+/// F75 (§63.82). Earlier logs predate the expanded catalogue. B would
+/// require sixteen mandatory counters to share a quota of four.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum F75 {
+    #[default]
+    Legacy = 0,
+    SeparateDumps = 1,
+}
+
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum F118 {
+    #[default]
+    Additional = 1,
+    Included = 2,
+}
+
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum F122 {
+    #[default]
+    ByUnit = 1,
+    ByHex = 2,
+}
+
+/// F136 (§31.0). The Axis may optionally name another unit while Rommel is away.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum F136 {
+    #[default]
+    LeftHex = 1,
+    NamedUnit = 2,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Ruleset {
     pub r001: R001,
@@ -107,6 +142,10 @@ pub struct Ruleset {
     pub r015: R015,
     pub r018: R018,
     pub r072: R072,
+    pub f75: F75,
+    pub f118: F118,
+    pub f122: F122,
+    pub f136: F136,
 }
 
 /// The switches as (ruling id, read, write), so the JSON form and the
@@ -125,16 +164,24 @@ macro_rules! switches {
         })+
 
         impl Ruleset {
-            /// Each switch as (ruling id, option number).
+            /// Only campaigns created with readings pin the full set of F choices.
             pub fn options(&self) -> Vec<(&'static str, u8)> {
-                vec![$(($id, self.$field as u8)),+].into_iter().filter(|&(_, n)| n != 0).collect()
+                vec![$(($id, self.$field as u8)),+].into_iter()
+                    .filter(|&(id, n)| n != 0 && !(id.starts_with('F') && self.f75 == F75::Legacy && n == 1))
+                    .collect()
             }
 
             /// Sets one switch by ruling id and option number.
             pub fn set(&mut self, id: &str, option: u8) -> Result<(), String> {
+                if id == "F75" && option == 2 {
+                    return Err("F75 B would leave 16 required supply markers competing for 4 slots. Use separate dumps.".into());
+                }
                 match id {
                     $($id => self.$field = $ty::try_from(option)?,)+
                     _ => return Err(format!("{id}: no such switch")),
+                }
+                if id.starts_with('F') {
+                    self.f75 = F75::SeparateDumps;
                 }
                 Ok(())
             }
@@ -150,6 +197,10 @@ switches! {
     "R-015" => r015: R015 [OwnHexBoth, PhasingOnly, HexAndHexsideBoth],
     "R-018" => r018: R018 [Text, Charts, CpChartsStoresText],
     "R-072" => r072: R072 [TruckConvoy, NavalConvoy],
+    "F75" => f75: F75 [SeparateDumps],
+    "F118" => f118: F118 [Additional, Included],
+    "F122" => f122: F122 [ByUnit, ByHex],
+    "F136" => f136: F136 [LeftHex, NamedUnit],
 }
 
 impl Serialize for Ruleset {
@@ -242,6 +293,26 @@ mod serde_tests {
                 "{id}: default option {option} is not cna's Decision"
             );
         }
+    }
+
+    #[test]
+    fn f136_is_opt_in_and_round_trips() {
+        let mut rules = Ruleset::default();
+        let original = serde_json::to_string(&rules).unwrap();
+        assert!(!original.contains("F136"));
+        rules.set("F136", 2).unwrap();
+        assert_eq!(rules.f136, F136::NamedUnit);
+        let json = serde_json::to_string(&rules).unwrap();
+        assert!(json.contains(r#""F136":2"#));
+        assert_eq!(serde_json::from_str::<Ruleset>(&json).unwrap(), rules);
+        assert!(rules.set("F136", 3).is_err());
+        rules.set("F136", 1).unwrap();
+        let pinned = serde_json::to_value(rules).unwrap();
+        for key in ["F75", "F118", "F122", "F136"] {
+            assert_eq!(pinned[key], 1);
+        }
+        assert!(rules.set("F75", 2).is_err());
+        assert_eq!(serde_json::to_value(rules).unwrap(), pinned);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 {
-  "commit": "3a7317f801a2e5466500f9679fcfa5083a1d14fc",
+  "commit": "d7b9bb404b18a072f49b5802066b9c3b06ebba65",
   "version": "spi-1979",
-  "count": 90,
+  "count": 98,
   "fixed": [
     {
       "flag": "F123",
@@ -47,7 +47,7 @@
       "standing": "print-inferred",
       "base": "B"
     },
-    "hash": "2b07ad8d746573ffcabffa9edb979fcf"
+    "hash": "e3db1fdad9de0f68323d506213568030"
   },
   "truck": {
     "rail": {
@@ -56,6 +56,124 @@
       "standing": "alternative",
       "base": "B"
     },
-    "hash": "5d9a5394942d302db77befc823f1e240"
+    "hash": "3421ef4a4a06f2ecfcecea810fdd17cd"
+  },
+  "hashes": {
+    "AAAAAA": "3421ef4a4a06f2ecfcecea810fdd17cd",
+    "AAAAAB": "9abb332ae1e8483c766744f5cbaca992",
+    "AAAABA": "5699da0d73e40058537f2805f08d29d3",
+    "AAAABB": "13a96dd99241622c3adf5523657c3f60",
+    "AAABAA": "e1b27cb69f9ed8939511481cae762af1",
+    "AAABAB": "69c8f7bec52e44cb7b1db52d090ec439",
+    "AAABBA": "8de5fa72d779b7194e841731f659bc83",
+    "AAABBB": "4fc3d45a5de518a12e2ab11ac7c66bab",
+    "AABAAA": "e76943b6fa2765e98917baadd9ee3c0c",
+    "AABAAB": "bc9b64c021341c5e385fd88f51a84b93",
+    "AABABA": "970cb7acadd9b9fec6dd68a87337fdb5",
+    "AABABB": "20903523eafe891ab823c148bfb2a68c",
+    "AABBAA": "70d8f75dbcecc6a5a6617f52e74da40d",
+    "AABBAB": "7f972a4510c244ab9ff87a411ffaa1f8",
+    "AABBBA": "ed19a87e68adf4df1c01c2e8d3acf5ce",
+    "AABBBB": "f927f701db7b12cbbabfeebd043901a5",
+    "ABAAAA": "e3db1fdad9de0f68323d506213568030",
+    "ABAAAB": "a130ea3fd09ceac60b72d71e74b95720",
+    "ABAABA": "707138daf14e7aafc6db37d517a9c156",
+    "ABAABB": "5aaa60c5df81a07cc2abb2627862f129",
+    "ABABAA": "fab1f864b32367419f3f0d1871905ce7",
+    "ABABAB": "04a23df053f368c91c9581a4720aae70",
+    "ABABBA": "1e05649b6c0b3e300933752cc2382eda",
+    "ABABBB": "9e6cc758cfb84d176344de1dfc124631",
+    "ABBAAA": "2c8df1b3bfa714459bf9fe3728ff986c",
+    "ABBAAB": "73129820bf0cdd94d9a5a4be4780dca8",
+    "ABBABA": "b700b5a9a136ce2e3c304d1074cb7846",
+    "ABBABB": "6b9c0ed5ebfedd541a7b1f448535b4f9",
+    "ABBBAA": "c017bb5d0459ae9d4a2c25167e3610a7",
+    "ABBBAB": "c45429598432ee59a90777dc82a253e6",
+    "ABBBBA": "cf232d68df6846ebb82315b10b055030",
+    "ABBBBB": "99671e6f92e7614230c30c705fee24a0",
+    "BAAAAA": "3e518a1accca0b9aead585089895f79a",
+    "BAAAAB": "79059ca57943a1e8e6e04f699b8cdcdb",
+    "BAAABA": "b76bdd6c213cb063645e73b1404db4c1",
+    "BAAABB": "cf01c16ab3270aa2bd17087f46f463fa",
+    "BAABAA": "b682213acc8b8cc9af2955de06aea820",
+    "BAABAB": "82ef4c0d01c9357dc39071647053f131",
+    "BAABBA": "e2361cd3877d299e4b57213c90cfaadc",
+    "BAABBB": "78f9eae9a66cb7baa963eb1ac7f6744f",
+    "BABAAA": "01101f1810df16d62ea7ae6b6eaef036",
+    "BABAAB": "b2e7c8bf3a3c8c6e7c8b9d6ea7d84569",
+    "BABABA": "d24d8a38d994b21e38bc3758d7fbf238",
+    "BABABB": "cc5f74897694b37c745ea81065e782f6",
+    "BABBAA": "59dd3cdebb3f92ac763204a6b39ea63c",
+    "BABBAB": "dc6f586cee28227e9c743ae396d7e3b2",
+    "BABBBA": "2cb4fb8d6eaa7d732b2b10619d7b48bd",
+    "BABBBB": "b1a3116815929179e244f882fd7ecdf1",
+    "BBAAAA": "341ee7465d6f9047c3b8cfbe1b97ab9d",
+    "BBAAAB": "affe37cb6a771f87758d8f6d82f5d55d",
+    "BBAABA": "16508e6dfad3d23532af8818601b605a",
+    "BBAABB": "7b32ac37e2aa0dbb1d3d766ba7852328",
+    "BBABAA": "9ef6c07e6a9fbba7421c36c5d77c4ce9",
+    "BBABAB": "3382438204c6b614b5e5079f6a5b1ba9",
+    "BBABBA": "9f41d3b3483f100edb601098b1514e61",
+    "BBABBB": "807e719aa2a00f7313f11722dca5b7c3",
+    "BBBAAA": "b3571d5ca7dc052960b3580690c49fa5",
+    "BBBAAB": "848948b18329e98eec25c3a50577e31b",
+    "BBBABA": "0e8bdd860794e0863e53e1527bc02c92",
+    "BBBABB": "d72c82a619d65199a2e72733549098ed",
+    "BBBBAA": "7f6596ebbf83a383959591e532da10fb",
+    "BBBBAB": "d3b767a9860d6244792cd30f65477ec9",
+    "BBBBBA": "d4b7408f92b99966c46072962442c58e",
+    "BBBBBB": "8055a36657898d19c4bae97860703290"
+  },
+  "variants": {
+    "F75": {
+      "A": {
+        "flag": "F75",
+        "choice": "A",
+        "standing": "own-fill",
+        "base": "A"
+      }
+    },
+    "F118": {
+      "A": {
+        "flag": "F118",
+        "choice": "A",
+        "standing": "print-inferred",
+        "base": "A"
+      },
+      "B": {
+        "flag": "F118",
+        "choice": "B",
+        "standing": "alternative",
+        "base": "A"
+      }
+    },
+    "F122": {
+      "A": {
+        "flag": "F122",
+        "choice": "A",
+        "standing": "own-fill",
+        "base": "A"
+      },
+      "B": {
+        "flag": "F122",
+        "choice": "B",
+        "standing": "print-open",
+        "base": "A"
+      }
+    },
+    "F136": {
+      "A": {
+        "flag": "F136",
+        "choice": "A",
+        "standing": "own-fill",
+        "base": "A"
+      },
+      "B": {
+        "flag": "F136",
+        "choice": "B",
+        "standing": "print-open",
+        "base": "A"
+      }
+    }
   }
 }

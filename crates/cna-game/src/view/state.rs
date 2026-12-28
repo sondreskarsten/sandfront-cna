@@ -34,6 +34,7 @@
 //! | `fortifications`, `projects` (bar `item`, layer 1), `minefields` (bar `real`, layer 1), `escapees`, `marched`, `zoc`, `air_lifted`, `fleet`, `stage_record` | as is: on the board, or known to both (30.1x: the ships and their port time are open; who fought and what was barraged this stage) |
 //! | `prisoners`, `fresh_prisoners`, `fresh_wrecks`, `fresh_tanks`, `prisoners_out`, `prisoners_off_map`, `guards`, `escaped`, `fleet_strikes`, `strike_plotted`, `chariot_raid`, `identified` | own only: 3.61 keeps POW and guard numbers secret, R-145 the count of escapees back with their own side, 32.72 the Axis's strikes on the fleet, 30.41 its chariot raid's plan, and R-182 which enemy units a side has identified |
 //! | `motorisation`, `repaired`, `pending_motorisation`, `starting_pool_left`, `starting_loads`, `motorisation_to_place` | own only (layer 1) |
+//! | `rommel_return_hex` | Axis only until he returns (F136 B) |
 //! | `axis_held_since` | the Axis only (layer 1): it starts only while the holders trace to loaded supply units (64.71) |
 //! | `dummy_tanks` | own only (layer 1): a formation looks like a unit of any strength until it is found out (16.45) |
 //! | `works_to_place` | own entries only (layer 1): its counts of real fields placed would tell which are dummies |
@@ -176,6 +177,7 @@ const STATE_KEEPS: &[&str] = &[
 const STATE_FILTERS: &[&str] = &[
     "paused",
     "axis_held_since",
+    "rommel_return_hex",
     "convoy_lanes",
     "escaped",
     "fleet_strikes",
@@ -273,6 +275,17 @@ pub fn view_for(
         obj["pending"]["losses"].as_object_mut().context("losses")?.remove("held");
     }
     if viewer == Some(Side::Axis) {
+        if state.may_name_rommel_return() && state.to_act() == viewer && state.pending.is_none()
+            && !state.command.as_ref().is_some_and(|c| !c.queue.is_empty())
+        {
+            let units: Vec<_> = state.pieces.values()
+                .filter(|p| GameState::rommel_return_target(p).is_some())
+                .map(|p| &p.id)
+                .collect();
+            if !units.is_empty() {
+                obj.insert("rommel_return_options".into(), json!(units));
+            }
+        }
         let (tows, repairs) = state.tripoli_offers(data);
         if !tows.is_empty() {
             obj.insert("tripoli_tows".into(), json!(tows));
@@ -282,6 +295,7 @@ pub fn view_for(
         }
     } else {
         obj.remove("tripoli");
+        obj.remove("rommel_return_hex");
     }
     obj.remove("log");
     obj.remove("rng");

@@ -75,7 +75,7 @@ export function unitStates(view,situation){
   const pinned=new Set([...(view.field?.pins||[]),...(view.combat?.pinned||[])])
   for(const p of Object.values(view.pieces)){
     const hex=p.location?.hex
-    if(!hex)continue
+    if(!hex||(p.kind==='commander' && view.rommel_recalled))continue
     const id=p.id,supply=['supply-unit','dummy-supply-unit'].includes(p.kind)
     const kind=supply?'supply-unit':p.kind
     const name=supply?'Supply unit':p.name||p.abbreviation||p.unit_type||'Unit'

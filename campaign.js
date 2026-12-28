@@ -55,6 +55,13 @@ function bind(Native,map){
     const raw=Native.combinedGame(scenario,seed)
     return new this(raw,{scenario,pins:[],ready:false})
   }
+  static combinedWithReadings(scenario,seed,naval,readings={}){
+    check(typeof naval==='boolean','Choose the Axis rail timing before deployment.')
+    check(readings && Object.getPrototypeOf(readings)===Object.prototype &&
+      Object.values(readings).every(value=>typeof value==='boolean'),'Choose true or false for each campaign reading.')
+    const raw=Native.combinedWithReadings(scenario,seed,naval,JSON.stringify(readings))
+    return new this(raw,{scenario,pins:[],ready:false})
+  }
   static combinedWithRail(scenario,seed,naval){
     check(typeof naval==='boolean','Choose the Axis rail timing before deployment.')
     const raw=Native.combinedWithRail(scenario,seed,naval)
@@ -97,9 +104,10 @@ function bind(Native,map){
     }catch(e){raw.free();throw e}
   }
   refreshCommand(){
-    const {queue,group,production,reorganised,navalRail,trains,trainWindow}=parse(this.raw.campaignStatus())
+    const {queue,group,production,reorganised,navalRail,hungerByHex,trains,trainWindow}=parse(this.raw.campaignStatus())
     this.trainWindow=trainWindow??(queue[0]?.phase==='axis-rail'&&queue[0].started)
     this.navalRail=!!navalRail
+    this.hungerByHex=!!hungerByHex
     this.trains=trains||[]
     this.reorganised=!!reorganised
     // Passing a support window can change whose secrets are visible
@@ -144,7 +152,7 @@ function bind(Native,map){
   }
   ctx(custom={}){
     const self=this, s=this.state, view=this.board,c=view.clock
-    const ctx={navalRail:this.navalRail,shippingWindows:true,crews:true,scenario:s.scenario,group:s.group,view,map,
+    const ctx={navalRail:this.navalRail,hungerByHex:this.hungerByHex,shippingWindows:true,crews:true,scenario:s.scenario,group:s.group,view,map,
       turn:c.game_turn,stage:c.stage,phase:c.phase,side:view.to_act,
       raids:s.raids,training:s.training,works:s.works,air:s.air,logistics:s.logistics,convoys:s.convoys,production:s.production,...this.current,...custom,
       airLandable(id,h,drop){return self.raw.airLandable(id,h,!!drop)},
@@ -352,6 +360,16 @@ function bind(Native,map){
       for(const [hex,d] of Object.entries(log.dumps)){
         marker(hex,'dump',(d.ammo||0)+(d.water||0)+(d.fuel||0)+(d.stores||0))
         for(const k of ['ammo','water','fuel','stores'])marker(hex,k,d[k])
+        // Amber stock is part of the displayed total. The convoy reserve
+        // excludes fresh arrivals until the next logistics phase.
+        const site=markers.get(hex)
+        if(site&&result.support?.phase==='convoy'){
+          if(log.loose?.[hex])site.loose=true
+          for(const k of ['ammo','water','fuel','stores']){
+            const n=Math.min(d[k]||0,log.received?.[hex]?.[k]||0)
+            if(n>0)(site.received??={})[k]=n
+          }
+        }
       }
       for(const t of log.trucks||[])marker(t.hex,'truck',t.count)
       const ctx=this.ctx({side})

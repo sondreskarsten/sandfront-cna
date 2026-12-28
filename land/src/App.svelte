@@ -7,7 +7,7 @@
   import Curtain from "./Curtain.svelte";
   import { curtainAfter } from "./curtain";
   import EndDialog from "./EndDialog.svelte";
-  import { type Engine, LocalEngine, initEngine } from "./engine";
+  import { type CampaignReadings, type Engine, LocalEngine, initEngine } from "./engine";
   import { formatEvents } from "./format";
   import GamePanel from "./GamePanel.svelte";
   import { withEvents, withIllegal, type LogEntry } from "./log";
@@ -230,9 +230,9 @@
     privacy=config.privacy
     pace=config.pace
   }
-  async function begin(scenario:string,seed:number,auto:boolean,combined:boolean,navalRail:boolean,side?:Side){
+  async function begin(scenario:string,seed:number,auto:boolean,combined:boolean,navalRail:boolean,side?:Side,readings?:CampaignReadings){
     try{
-      const e=LocalEngine.newGame(scenario,seed,combined,navalRail)
+      const e=LocalEngine.newGame(scenario,seed,combined,navalRail,readings)
       configure(localCommand(side,combined))
       await start(e)
       if(auto)await deploy()
@@ -1307,7 +1307,7 @@
           {#if view.support}
             <div inert={deploying||busy||(automatic&&!paused)}>
               {#key view.support.phase+view.to_act}
-                <SupportPanel phase={view.support} hex={panelHex} preview={!!pinned} field={view.field}
+                <SupportPanel phase={view.support} hex={panelHex} preview={!!pinned} field={view.field} hungerByHex={view.ruleset?.F122===2}
                   warning={item=>view ? window.LandOrders.rebuildWarning(view,item) : ''}
                   execute={issueCampaign} locate={h=>{hex=h;if(h)map?.goTo(h)}}/>
               {/key}

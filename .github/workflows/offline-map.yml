@@ -48,6 +48,13 @@ jobs:
           node tests/video-flak-review.mjs --fixtures "$RUNNER_TEMP/fire"
           failed=0
           node theatre3d/test-opening-matrix.mjs || failed=1
+          node audit/2026-12-28-functions/update138.mjs || failed=1
+          node --test tests/rule-reference.mjs tests/rules-round31-readings.mjs || failed=1
+          if ROMMEL_SAVES="$RUNNER_TEMP/rommel" node --test tests/rommel-return.mjs; then
+            python -X utf8 -u theatre3d/test-rommel-return.py "$RUNNER_TEMP/rommel" Sandfront-3D.html proof/rommel || failed=1
+          else
+            failed=1
+          fi
           python -X utf8 -u theatre3d/test-field-command.py proof/field || failed=1
           python -X utf8 -u theatre3d/test-staff-choice.py || failed=1
           python -X utf8 -u theatre3d/test-tripoli.py "$RUNNER_TEMP/maint" proof/maint || failed=1
@@ -111,6 +118,11 @@ jobs:
           fi
           if node audit/2026-12-28-functions/update135.mjs --fixtures "$RUNNER_TEMP/deployment-return"; then
             python -X utf8 -u theatre3d/test-deployment-return.py "$RUNNER_TEMP/deployment-return" proof/deployment-return || failed=1
+          else
+            failed=1
+          fi
+          if SANDFRONT_NOFILIA_SAVES="$RUNNER_TEMP/nofilia" node --test --test-name-pattern 'paired front' test-computer-nofilia.mjs; then
+            python -X utf8 -u theatre3d/test-nofilia.py "$RUNNER_TEMP/nofilia" proof/nofilia || failed=1
           else
             failed=1
           fi

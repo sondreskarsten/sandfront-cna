@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DEFAULT_SCENARIO, type Scenario } from "./engine";
+  import { DEFAULT_SCENARIO, type CampaignReadings, type Scenario } from "./engine";
   import { parseSeed, randomSeed } from "./saves";
   import { manual, period, plans, classic } from "./sandfront";
   import TurnSequence from "./TurnSequence.svelte";
@@ -7,10 +7,12 @@
   let { autosave, error, scenarios, oncontinue, onnew, onload, study }: {
     study:()=>void;
     autosave:string|null;error:string|null;scenarios:Scenario[];oncontinue:()=>void;
-    onnew:(scenario:string,seed:number,auto:boolean,combined:boolean,navalRail:boolean,side?:"axis"|"cw")=>void;onload:(file:File)=>void;
+    onnew:(scenario:string,seed:number,auto:boolean,combined:boolean,navalRail:boolean,side?:"axis"|"cw",readings?:CampaignReadings)=>void;onload:(file:File)=>void;
   }=$props();
   let combined=$state(true)
   let rail=$state("naval")
+  let readings=$state<CampaignReadings>({F118:false,F122:false,F136:false})
+  const changes=$derived(Number(rail!=="naval")+Object.values(readings).filter(Boolean).length)
   let side=$state<"axis"|"cw">("axis")
   let seedText=$state(String(randomSeed()));
   const seed=$derived(parseSeed(seedText));
@@ -52,7 +54,8 @@
         <p>{info[5]} <button class="sf-link" onclick={()=>manual(info[4])}>Objectives §{info[4]}</button></p>
         {#if combined}
           <details class="sf-reading" data-testid="rules-reference">
-            <summary>Campaign rules <span>1979 reference · Axis trains {rail==="naval"?"once per turn":"each stage"}</span></summary>
+            <summary>Campaign rules <span>{changes ? changes+" custom "+(changes===1?"choice":"choices") : "1979 reference"} · Axis trains {rail==="naval"?"once per turn":"each stage"}</span></summary>
+            <div class="rulings">
             <div>
               <label><small>Captured railway · §54.43</small>
                 <select aria-label="Axis railway timing" data-testid="rail-timing" bind:value={rail}>
@@ -60,9 +63,39 @@
                   <option value="truck">Truck convoys · each stage</option>
                 </select>
               </label>
-              <p>{rail==="naval"?"Send trains before operations begin. The entire turn shares this rail window.":"Send freight, trucks and troops during each truck convoy. Troops that ride miss that stage’s rest."}</p>
+              <p>{rail==="naval"?"Send trains before operations begin.":"Troops riding a train miss that stage’s rest."}</p>
             </div>
-            <div class="record">SPI 1979 with September errata · Your save records these choices. <ReadingNotes naval={rail==="naval"} /></div>
+            <div>
+              <label><small>Front-line guns · §15.84</small>
+                <select aria-label="Gun losses" data-testid="gun-losses" bind:value={readings.F118}>
+                  <option value={false}>Add gun losses to assault losses</option>
+                  <option value={true}>Include guns in assault losses</option>
+                </select>
+              </label>
+              <p>{readings.F118?"Exposed guns take a share of the losses.":"Exposed guns take extra losses in assaults."}</p>
+            </div>
+            <div>
+              <label><small>Hunger · §51.22</small>
+                <select aria-label="Hunger losses" data-testid="hunger-losses" bind:value={readings.F122}>
+                  <option value={false}>Round for each unit</option>
+                  <option value={true}>Round for each side per hex</option>
+                </select>
+              </label>
+              <p>{readings.F122?"Small losses can add up in a crowded hex.":"Each unit resolves its own shortage."}</p>
+            </div>
+            <div>
+              <label><small>Rommel’s return · §31.0</small>
+                <select aria-label="Rommel’s return" data-testid="rommel-return" bind:value={readings.F136}>
+                  <option value={false}>Return to his previous hex</option>
+                  <option value={true}>Allow a new destination</option>
+                </select>
+              </label>
+              <p>{readings.F136?"While he’s away, pick an Axis unit’s current hex.":"Rommel rejoins the army where he left it."}</p>
+            </div>
+            </div>
+            <div class="record">Your save records these choices. <ReadingNotes naval={rail==="naval"} {readings} />
+              {#if changes}<button class="sf-link" onclick={()=>{rail="naval";readings={F118:false,F122:false,F136:false}}}>Restore defaults</button>{/if}
+            </div>
           </details>
         {/if}
         <div class="solo">
@@ -72,12 +105,12 @@
               <option value="cw">Commonwealth</option>
             </select>
           </label>
-          <button class="sf-ochre" disabled={seed===null} data-testid="play" onclick={()=>seed!==null&&onnew(scenario,seed,true,combined,rail==="naval",side)}>Play vs computer <span>→</span></button>
+          <button class="sf-ochre" disabled={seed===null} data-testid="play" onclick={()=>seed!==null&&onnew(scenario,seed,true,combined,rail==="naval",side,readings)}>Play vs computer <span>→</span></button>
         </div>
         <p class="staff-copy">{combined ? "Automatic deployment. Staff handles all support orders and routine repairs." : "Both sides deploy automatically."} Take control anytime in Commanders.</p>
         <div class="sf-choices">
-          <button class="sf-secondary" disabled={seed===null} data-testid="deploy" title="Auto-deploy both armies and choose every order" onclick={()=>seed!==null&&onnew(scenario,seed,true,combined,rail==="naval")}>Play both sides</button>
-          <button class="sf-secondary" disabled={seed===null} data-testid="new-game" onclick={()=>seed!==null&&onnew(scenario,seed,false,combined,rail==="naval")}>Deploy manually</button>
+          <button class="sf-secondary" disabled={seed===null} data-testid="deploy" title="Auto-deploy both armies and choose every order" onclick={()=>seed!==null&&onnew(scenario,seed,true,combined,rail==="naval",undefined,readings)}>Play both sides</button>
+          <button class="sf-secondary" disabled={seed===null} data-testid="new-game" onclick={()=>seed!==null&&onnew(scenario,seed,false,combined,rail==="naval",undefined,readings)}>Deploy manually</button>
           <label class="sf-file"><span>Load save</span><input type="file" accept="application/json,.json" aria-label="Load a save" onchange={onfile}/></label>
         </div>
         {#if seed===null}<p role="alert">Use a whole number between 0 and 9,007,199,254,740,991.</p>{/if}

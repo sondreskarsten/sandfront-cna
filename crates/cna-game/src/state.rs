@@ -494,6 +494,9 @@ pub struct GameState {
     /// Rommel recalled to Germany for this Game-Turn (31.0).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub rommel_recalled: bool,
+    /// F136 B: the nominated unit's hex when chosen, not its later location.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rommel_return_hex: Option<HexId>,
     /// Raids on Rommel made so far (27.6x): four in a campaign game, one
     /// in a shorter scenario.
     #[serde(default, skip_serializing_if = "crate::raiders::is_zero")]
@@ -834,6 +837,7 @@ impl GameState {
             losses: Default::default(),
             initiative: None,
             rommel_recalled: false,
+            rommel_return_hex: None,
             rommel_raids: 0,
             raided: BTreeSet::new(),
             rommel_raided: BTreeSet::new(),
@@ -1037,6 +1041,11 @@ impl GameState {
                 ));
             }
             Some(_) => {}
+        }
+        // A private return instruction neither stops a paused move nor expires
+        // the right to move newly captured prisoners or wrecks.
+        if matches!(order, Order::RommelReturnsTo { .. }) {
+            return self.apply_checked(data, player, &order);
         }
         let released = self.release_check(data, player, &order)?;
         let turn = self.clock.game_turn;
@@ -1463,6 +1472,7 @@ impl GameState {
                 },
             ) => self.absorb_replacements(data, player, piece, weapon, *points),
             (None, Order::RaidRommel { piece }) => self.raid_rommel(data, player, piece),
+            (None, Order::RommelReturnsTo { piece }) => self.name_rommel_return(player, piece),
             (None, Order::PickWithdrawal { fills, pieces }) => {
                 self.pick_withdrawal(data, player, fills, pieces)
             }

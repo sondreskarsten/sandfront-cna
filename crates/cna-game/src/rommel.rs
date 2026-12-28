@@ -1,11 +1,12 @@
 //! Rommel (31.0, R-135): his counter on the map lifts the Axis initiative
 //! rating (7.1x), and at the start of each Game-Turn he is present a
 //! two-dice 12 recalls him to Germany for the turn: out of play, he
-//! neither moves nor can be caught, and comes back to the hex he left.
+//! neither moves nor can be caught. He returns where he left unless
+//! the Axis has selected a different unit's hex under F136 B.
 
 use crate::combat::RetreatReason;
 use crate::data::Data;
-use crate::event::Event;
+use crate::event::{Event, Illegal};
 use crate::piece::{Location, Piece, PieceId, PieceKind};
 use crate::state::GameState;
 use crate::zoc::Zoc;
@@ -14,6 +15,7 @@ use cna_data::initiative::AxisSituation;
 use cna_data::map::HexId;
 use cna_data::oa::{Commander, Nation};
 use cna_data::scenario::Side;
+use cna_rules::ruleset::F136;
 
 impl GameState {
     /// Rommel's piece on a map hex, the holding boxes excepted (7.1x).
@@ -74,10 +76,52 @@ impl GameState {
             .expect("initiative-ratings.json has every situation")
     }
 
+    pub(crate) fn may_name_rommel_return(&self) -> bool {
+        self.ruleset.f136 == F136::NamedUnit && self.rommel_recalled && self.rommel_on_map().is_some()
+    }
+
+    /// Match the reference's active units table. Ships, dummy and real supply
+    /// counters are separate records. Rommel's counter marks his departure
+    /// hex while he is in Germany and cannot itself be nominated.
+    pub(crate) fn rommel_return_target(p: &Piece) -> Option<&HexId> {
+        if p.side == Side::Axis && !p.kind.is_vessel() && !p.kind.is_supply()
+            && p.kind != PieceKind::Commander
+        {
+            p.hex()
+        } else {
+            None
+        }
+    }
+
+    pub(crate) fn name_rommel_return(
+        &mut self,
+        player: Side,
+        piece: &PieceId,
+    ) -> Result<Vec<Event>, Illegal> {
+        if player != Side::Axis || !self.may_name_rommel_return() {
+            return Err(Illegal::new("31.0", "Only the Axis may choose a return hex while Rommel is in Germany under F136 B."));
+        }
+        let hex = self.pieces.get(piece).and_then(Self::rommel_return_target)
+            .ok_or_else(|| Illegal::new("31.0", "Choose an Axis unit on the map."))?
+            .clone();
+        self.rommel_return_hex = Some(hex.clone());
+        Ok(vec![Event::RommelReturnNamed { hex }])
+    }
+
     /// 31.0's recall roll, at a Game-Turn's start while Rommel is on the
     /// map: two dice, and his `recall_roll` total sends him to Germany for
     /// the turn. He is back the next turn unless it comes up again.
     pub(crate) fn roll_rommel_recall(&mut self, data: &Data, events: &mut Vec<Event>) {
+        // Rejoin *before* rolling: on a second 12 his new hex is now the
+        // one he left. The nomination never carries into the next turn.
+        if let Some(hex) = self.rommel_return_hex.take()
+            && self.may_name_rommel_return()
+            && let Some(p) = self.pieces.values_mut()
+                .find(|p| p.kind == PieceKind::Commander && p.hex().is_some())
+        {
+            p.location = Location::Hex(hex.clone());
+            events.push(Event::RommelReturned { hex });
+        }
         self.rommel_recalled = false;
         let Some(c) = self.rommel_on_map().and_then(|p| commander(data, p)) else {
             return;
@@ -277,6 +321,133 @@ mod tests {
             recalled += usize::from(twelve);
         }
         assert!(recalled > 0, "no 12 in 400 seeds");
+    }
+
+    /// The start of Crusader after the first recall, before choosing Player A.
+    fn recalled() -> (Data, GameState, PieceId, PieceId) {
+        let (data, mut s) = crusader();
+        s.ruleset.f136 = F136::NamedUnit;
+        s.initiative = Some(Side::Axis);
+        s.rommel_recalled = true;
+        s.mark_rommel_escort(&data);
+        assert_eq!(s.to_act(), Some(Side::Axis));
+        let left = s.pieces[&rommel()].hex().unwrap();
+        let mut units = s.pieces.values().filter(|p| {
+            p.side == Side::Axis && p.kind == PieceKind::Combat && p.hex().is_some_and(|h| h != left)
+        });
+        let first = units.next().unwrap();
+        let second = units.find(|u| u.hex() != first.hex()).unwrap();
+        let ids = (first.id.clone(), second.id.clone());
+        (data, s, ids.0, ids.1)
+    }
+
+    fn nominate(piece: &PieceId) -> Order {
+        Order::RommelReturnsTo { piece: piece.clone() }
+    }
+
+    #[test]
+    fn f136_names_a_hex_privately_and_preserves_it_after_the_unit_moves() {
+        use crate::view::{Aliases, events_for, view_for};
+        let (data, mut s, first, second) = recalled();
+        let original = s.pieces[&rommel()].location.clone();
+        s.apply(&data, Side::Axis, nominate(&first)).unwrap();
+        let at = s.pieces[&second].hex().unwrap().clone();
+        let clock = s.clock;
+        let rng = s.rng.clone();
+        let named = s.apply(&data, Side::Axis, nominate(&second)).unwrap();
+        assert_eq!(named, vec![Event::RommelReturnNamed { hex: at.clone() }]);
+        assert_eq!(s.clock, clock);
+        assert_eq!(s.rng, rng);
+        assert_eq!(s.pieces[&rommel()].location, original);
+        assert_eq!(s.axis_initiative_rating(&data), 3);
+        let aliases = Aliases::new([0; 32]);
+        for open in [false, true] {
+            let ours = view_for(&s, &data, &aliases, Some(Side::Axis), open).unwrap();
+            assert_eq!(ours["rommel_return_hex"], at.to_string());
+            assert!(ours["rommel_return_options"].as_array().unwrap().iter().any(|v| v == second.as_str()));
+            for viewer in [None, Some(Side::Cw)] {
+                let theirs = view_for(&s, &data, &aliases, viewer, open).unwrap();
+                assert!(theirs.get("rommel_return_hex").is_none());
+                assert!(theirs.get("rommel_return_options").is_none());
+                assert!(events_for(&s, &aliases, &named, viewer, open).is_empty());
+            }
+        }
+
+        // The second nominee leaves. A third unit now at the destination
+        // receives the bonus, including after a save and a second recall.
+        s.pieces.get_mut(&second).unwrap().location = original;
+        s.pieces.get_mut(&first).unwrap().location = Location::Hex(at.clone());
+        let json = s.to_json().unwrap();
+        let mut s = GameState::from_json(&json, &data).unwrap();
+        assert_eq!(s.rommel_return_hex.as_ref(), Some(&at));
+        for twice in [false, true] {
+            let mut trial = s.clone();
+            let seed = (0..400).find(|seed| (GameRng::new(*seed).two_dice_sequential() == 66) == twice).unwrap();
+            trial.rng = GameRng::new(seed);
+            let mut events = vec![];
+            trial.roll_rommel_recall(&data, &mut events);
+            assert_eq!(events[0], Event::RommelReturned { hex: at.clone() });
+            assert_eq!(trial.rommel_recalled, twice);
+            assert_eq!(trial.rommel_return_hex, None);
+            assert_eq!(trial.pieces[&rommel()].hex(), Some(&at));
+            if twice {
+                trial.rng = GameRng::new(9);
+                trial.roll_rommel_recall(&data, &mut events);
+                assert!(!trial.rommel_recalled);
+                assert_eq!(trial.pieces[&rommel()].hex(), Some(&at));
+            }
+            trial.mark_rommel_escort(&data);
+            assert_eq!(trial.pieces[&first].rommel_cpa, 5);
+            assert_eq!(trial.pieces[&second].rommel_cpa, 0);
+            assert_eq!(trial.rommel_morale_bonus(&data, std::slice::from_ref(&first)), 1);
+            assert_eq!(trial.axis_initiative_rating(&data), 6);
+        }
+        s.rommel_recalled = false;
+        assert!(GameState::from_json(&s.to_json().unwrap(), &data).is_err());
+        s.rommel_recalled = true;
+        s.rommel_return_hex = Some(HexId::parse("C9999").unwrap());
+        assert!(GameState::from_json(&s.to_json().unwrap(), &data).is_err());
+    }
+
+    #[test]
+    fn f136_default_return_and_invalid_nominations_are_inert() {
+        let (data, mut s, first, second) = recalled();
+        let reject = |s: &mut GameState, id: &PieceId| {
+            let before = s.to_json().unwrap();
+            let err = s.apply(&data, s.to_act().unwrap(), nominate(id)).unwrap_err();
+            assert_eq!(err.case, "31.0");
+            assert_eq!(s.to_json().unwrap(), before);
+        };
+        let mut ordinary = s.clone();
+        ordinary.ruleset.f136 = F136::LeftHex;
+        reject(&mut ordinary, &first);
+        let mut unchosen = s.clone();
+        let mut events = Vec::new();
+        let mut default_events = Vec::new();
+        ordinary.roll_rommel_recall(&data, &mut default_events);
+        unchosen.roll_rommel_recall(&data, &mut events);
+        assert_eq!(events, default_events);
+        assert_eq!(ordinary.rng, unchosen.rng);
+        assert_eq!(ordinary.pieces[&rommel()].location, unchosen.pieces[&rommel()].location);
+
+        s.rommel_recalled = false;
+        reject(&mut s, &first);
+        s.rommel_recalled = true;
+        s.initiative = Some(Side::Cw);
+        reject(&mut s, &first);
+        s.initiative = Some(Side::Axis);
+        s.apply(&data, Side::Axis, nominate(&first)).unwrap();
+        reject(&mut s, &rommel());
+        reject(&mut s, &PieceId::from("unit:cw:nobody".to_owned()));
+        let cw = s.pieces.values().find(|p| p.side == Side::Cw && p.hex().is_some()).unwrap().id.clone();
+        reject(&mut s, &cw);
+        for kind in [PieceKind::SupplyUnit, PieceKind::DummySupplyUnit, PieceKind::Blockship, PieceKind::Ship] {
+            s.pieces.get_mut(&second).unwrap().kind = kind;
+            reject(&mut s, &second);
+        }
+        s.pieces.get_mut(&second).unwrap().kind = PieceKind::Combat;
+        s.pieces.get_mut(&second).unwrap().location = Location::Eliminated;
+        reject(&mut s, &second);
     }
 
     #[test]
