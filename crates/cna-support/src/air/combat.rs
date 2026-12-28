@@ -888,6 +888,8 @@ impl<'a> Run<'a> {
             let base = def.bases.get(h);
             let mut points = if maltese(h) {
                 base.and_then(|b| b.aa.get()).or(def.aa.get()).copied().unwrap_or(0.)
+            } else if enemy == Side::Axis && setup::BOX_AA.iter().any(|(port, _)| *port == h) {
+                base.map_or(0., |b| b.aa.num())
             } else if low {
                 base.map_or(0., |b| b.sites().filter(|s| s.open()).count() as f64)
             } else { 0. };

@@ -31,9 +31,13 @@ function stock(g,side,id){
   return g.state.production[side].stocks.filter(x=>x.id===id).reduce((n,x)=>n+x.n,0)
 }
 
-test('2:58:43 | a 5 cm battery can form on the German infantry headquarters only when the other anti-tank units have enough strength',t=>{
+test('2:58:43 | from GT75 a 5 cm battery can form on the German infantry headquarters only when the other anti-tank units have enough strength',t=>{
   const base=campaign(t,'operation-crusader',5n)
   const s=JSON.parse(base.save())
+  // Crusader ends on GT65. Use its roster on the full campaign calendar.
+  s.scenario=s.sandfront.scenario='campaign-game'
+  s.sandfront.group=1
+  s.clock.game_turn=75
   const p=s.sandfront.production.axis
   const field=s.pieces[officer].location.hex
   assert.equal(field,'C4408')
@@ -54,6 +58,13 @@ test('2:58:43 | a 5 cm battery can form on the German infantry headquarters only
   // One more point meets the threshold. Eight in stock, six places on the HQ.
   held.weapons.push({weapon:'5cm',points:1})
   held.toe=6
+  s.clock.game_turn=74
+  const early=reopen(t,JSON.stringify(s))
+  plan(early,'axis')
+  assert.equal(early.board.gun_room[officer],undefined)
+  assert.deepEqual(choices(early,'de12',officer),[])
+  assert.equal(stock(early,'axis','de12'),8)
+  s.clock.game_turn=75
   const g=reopen(t,JSON.stringify(s))
   assert.equal(plan(g,'axis').support.phase,'replacement')
   assert.deepEqual(g.board.gun_room[officer],{least:3,most:6})

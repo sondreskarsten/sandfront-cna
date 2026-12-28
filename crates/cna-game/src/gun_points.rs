@@ -1,7 +1,7 @@
-//! Anti-tank guns in units that are not anti-tank units: an Axis
-//! brigade-level HQ of an infantry kind (19.8) and, from Game-Turn 75,
-//! a Commonwealth infantry battalion (19.9). They come from trained gun
-//! replacement points and are held as a second weapon beside the unit's
+//! From Game-Turn 75 (Axis track on map D and 19.91), an Axis
+//! brigade-level HQ of an infantry kind (19.8) and
+//! a Commonwealth infantry battalion (19.9) may take trained gun
+//! replacement points as a second weapon beside the unit's
 //! own points.
 
 use crate::data::Data;
@@ -18,8 +18,8 @@ use std::collections::BTreeMap;
 /// (19.81, 19.83).
 const HQ_POINTS: u32 = 6;
 const HQ_FIRST: u32 = 3;
-/// 19.91.
-const INFANTRY_FROM: u8 = 75;
+/// Axis record track on map D (19.8) and 19.91.
+const AUGMENT_FROM: u8 = 75;
 
 /// The anti-tank points a unit may take now.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -123,6 +123,9 @@ impl GameState {
             if piece.side != Side::Axis || !self.infantry_headquarters(data, id) {
                 return bad("19.81", "is not an Axis brigade-level HQ of an infantry kind");
             }
+            if self.clock.game_turn < AUGMENT_FROM {
+                return bad("19.8", "forms an anti-tank battery from Game-Turn 75");
+            }
             if !self.axis_guns_at_strength(data) {
                 return bad(
                     "19.82",
@@ -159,7 +162,7 @@ impl GameState {
                 "is not a Commonwealth infantry battalion of CPA 10 rated 1/2 or 2/2",
             );
         }
-        if self.clock.game_turn < INFANTRY_FROM {
+        if self.clock.game_turn < AUGMENT_FROM {
             return bad("19.91", "takes anti-tank guns from Game-Turn 75");
         }
         if !self.parents_guns_full(data, piece) {
@@ -311,6 +314,12 @@ mod tests {
         let (data, mut s) = organising("operation-crusader", Side::Axis);
         let id = pid(HQ);
         s.fill_guns(&data);
+        s.clock.game_turn = 74;
+        let before = s.to_json().unwrap();
+        let err = s.absorb_guns(&data, Side::Axis, &id, "5cm", 3).unwrap_err();
+        assert_eq!(err.case, "19.8");
+        assert_eq!(before, s.to_json().unwrap());
+        s.clock.game_turn = 75;
         let err = s
             .absorb_guns(&data, Side::Axis, &id, "5cm", 2)
             .unwrap_err();
@@ -343,6 +352,7 @@ mod tests {
     #[test]
     fn no_hq_takes_guns_while_an_axis_anti_tank_unit_is_short_19_82() {
         let (data, mut s) = organising("operation-crusader", Side::Axis);
+        s.clock.game_turn = 75;
         s.fill_guns(&data);
         let gun = s
             .pieces
@@ -371,6 +381,7 @@ mod tests {
     #[test]
     fn a_tank_regiment_hq_and_a_division_hq_take_no_guns_19_81() {
         let (data, mut s) = organising("operation-crusader", Side::Axis);
+        s.clock.game_turn = 75;
         s.fill_guns(&data);
         for id in ["unit:de:5-pz-regt-hq", "unit:de:90-le-div-hq"] {
             let err = s.gun_room(&data, &s.pieces[&pid(id)]).unwrap_err();
