@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 
 from playwright.sync_api import expect, sync_playwright
+from test_september import booking
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else ROOT/'Sandfront-3D.html'
@@ -138,6 +139,7 @@ def exercise(browser, width, height):
     assert camera() == auto_center
     final = json.loads(saved())
     assert final['clock']['phase'] != 'set-up'
+    booking(page, 'campaign-game')
     for piece in [hq,bn,gun]:
         assert final['pieces'][piece]['location'] == three['pieces'][piece]['location']
     assert not errors, errors

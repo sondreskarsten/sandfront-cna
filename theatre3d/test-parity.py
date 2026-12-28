@@ -3,6 +3,7 @@ from pathlib import Path
 import json
 
 from playwright.sync_api import sync_playwright, expect
+from test_september import booking
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -126,6 +127,16 @@ def exercise(browser, path, errors, perspective=False):
         history = [saved(pg)]
         assert bool(json.loads(history[0]).get('combined')) == (mode == 'combined')
         if mode == 'combined':
+            # Keep the raw save at each of the recommended September orders
+            # in the base / overhead / perspective comparison.
+            ply = booking(pg)
+            for i, command in enumerate(('dispatch-1-front', 'dispatch-2-front', 'end'), 1):
+                click('staff-pick')
+                pg.wait_for_function("n => JSON.parse(localStorage.getItem('cna:autosave')).sandfront.actions.length === n", arg=i)
+                history.append(saved(pg))
+                assert json.loads(history[-1])['sandfront']['actions'][-1] == [ply, 'axis', 'convoys', command]
+            expect(pg.get_by_test_id('clock')).to_contain_text('Strategic air assignment')
+            expect(pg.locator('.sf-guide-title small')).to_have_text('Axis · Human')
             for _ in range(40):
                 if pg.locator('.sf-guide h2').inner_text() == 'Land support air':
                     break

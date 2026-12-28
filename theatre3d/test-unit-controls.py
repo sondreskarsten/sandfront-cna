@@ -2,6 +2,7 @@
 from pathlib import Path
 import sys
 from playwright.sync_api import sync_playwright,expect
+from test_september import axis_air
 root=Path(__file__).resolve().parent
 proof=Path(sys.argv[1]) if len(sys.argv)>1 else root
 errors=[]
@@ -24,6 +25,7 @@ with sync_playwright() as pw:
     start()
     T('seed').fill('7')
     T('deploy').click()
+    axis_air(p)
     p.locator('.sf3-perspective').wait_for()
     p.locator('g.stack[data-stack="C3919"]').click()
     expect(panel).to_be_visible()
