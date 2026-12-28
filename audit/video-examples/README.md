@@ -16,7 +16,7 @@ Run `node --test tests/video-opening.mjs`.
 
 ## 13:40–14:34 · A battalion counter and its records
 
-The 13:58 image identifies **1 KRRC**, infantry, battalion, stacking 1, in 7 Spt/7. The artwork supplies the identity. For the replay only, §60 deployment fixes the location at C3922. The 1st KRRC starts at 6 TOE under 7th Support Group and 7th Armoured Division. The motor brigade entry in the unit roster is a later replacement. Its stated arrival is turn 68 stage 2. This test covers the original chain only.
+The 13:58 image identifies **1 KRRC**, infantry, battalion, stacking 1, in 7 Spt/7. The artwork supplies the identity. For the replay only, §60 deployment fixes the location at C3922. The 1st KRRC starts at 6 TOE under 7th Support Group and 7th Armoured Division. The motor brigade entry in the unit roster is a later replacement. Its stated arrival is turn 68 stage 2. The opening test covers the original chain. [Two controlled campaign checks](../2026-12-28-video33/README.md) exercise the later replacement with the old headquarters in play and eliminated.
 
 After the Axis finishes its air plan, the Commonwealth position contains the battalion, 3 Coldstream Guards, 4 RHA and 7 Medium at C3922. 4 RHA has 6 points of 18/25-pounders. There are 15 medium and 5 heavy first-line trucks at this hex. In the seed 7 opening, both groups are attached to 1 KRRC. The battalion holds 6 ammunition and zero stores while the depot holds 500 stores. These are engine observations and scenario inputs. The speaker asks about record keeping without specifying those amounts. The 14:18 and 14:24 frames show scrolling tables.
 
