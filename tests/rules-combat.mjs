@@ -168,3 +168,18 @@ test('15.84 | exposed anti-tank guns lose points even without a defensive commit
   assert.equal(losses[1],0)
   assert.deepEqual(r.back,[false,true])
 })
+
+test('17.1 | borrowed battalion follows F124 B in the current game', () => {
+  const native = ['assigned','borrowed','detached'].map(status => {
+    const s = setup()
+    assert.equal(s.pieces[bn].parent,hq)
+    assert.equal(s.pieces[bn].attached_to,hq)
+    if (status!=='assigned') s.pieces[bn].parent = 'unit:cw:5-in-hq'
+    if (status==='detached') delete s.pieces[bn].attached_to
+    return shifts(s)
+  })
+  // Compare the change in morale while holding strength and dice fixed.
+  const [assigned,borrowed,detached,other] = r.morale
+  assert.deepEqual(relative(native),relative([assigned,other,detached]))
+  assert.equal(borrowed-assigned,-4)
+})
