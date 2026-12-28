@@ -69,6 +69,14 @@ test('§59.63 | named convoy, shared real setup budget, locality, reload and act
   assert.deepEqual(carry,transfer(30))
   issue(g,'axis',carry)
   actual.push(balance(g))
+  for(const tamper of [
+    state=>{state.pieces[id].motorised=90},
+    state=>{state.supply_convoys.axis[0].trucks=stock(5,2,0)}
+  ]){
+    const forged=JSON.parse(g.save())
+    tamper(forged)
+    assert.throws(()=>Game.load(JSON.stringify(forged)).free())
+  }
   const restored=reopen(t,g.save())
   refuse(restored,transfer(-31),'32.32')
   const back=choose(restored,'return-1-'+id)
@@ -79,6 +87,25 @@ test('§59.63 | named convoy, shared real setup budget, locality, reload and act
   assert.deepEqual(view(restored).motorisation,before)
   assert.deepEqual(view(restored).supply_convoys.axis[1].trucks,stock(0,30,0))
   roundTrip(restored)
+})
+
+test('§59.44 | reject depleted setup stock, allow later losses without reopening sales',t=>{
+  const g=land(t)
+  const paid=place(stock(5,20,12))
+  issue(g,'axis',paid)
+  for(const kind of ['light','medium','heavy']){
+    const forged=JSON.parse(g.save())
+    forged.supply_convoys.axis[0].trucks[kind]--
+    assert.throws(()=>Game.load(JSON.stringify(forged)).free())
+  }
+  // Isolate an already-paid row after a loss in a works-only reopen.
+  const after=JSON.parse(g.save())
+  after.works_reopened=true
+  after.supply_convoys.axis[0].trucks.heavy--
+  const late=reopen(t,JSON.stringify(after))
+  assert.equal(view(late).starting_truck_options,undefined)
+  refuse(late,paid,'59.2')
+  roundTrip(late)
 })
 
 test('§32.32 | no light points, partial transport stops at Tobruk, 30 moves with the escort',t=>{
@@ -136,6 +163,81 @@ test('Automatic setup keeps the choice optional, Combined and separate quotas re
   }
 })
 
+test('§32.32 | complete five paid heavy points using exactly 25 ordinary local points',t=>{
+  const g=land(t), piece='supply:axis:16', hex='C4218'
+  issue(g,'axis',{place:{piece,hex}})
+  issue(g,'axis',place(stock(0,0,5),hex))
+  begin(g)
+  const attach={'attach-motorisation':{piece}}
+  const offered=game=>LandOrders.candidates(game).find(x=>x.id==='complete-'+piece)?.order
+  issue(g,'axis',transfer(4,1,piece))
+  assert.equal(offered(g),undefined)
+  refuse(g,attach,'32.31')
+  assert.equal(view(g).motorisation.axis[hex],25)
+  issue(g,'axis',transfer(1,1,piece))
+  const copy=reopen(t,g.save())
+  assert.deepEqual(offered(copy),attach)
+  assert.deepEqual(issue(copy,'axis',attach),[{'motorisation-attached':{piece,points:25}}])
+  assert.equal(view(copy).pieces[piece].motorised,30)
+  assert.equal(view(copy).motorisation.axis[hex],undefined)
+  assert.equal(offered(copy),undefined)
+  refuse(copy,attach,'32.31')
+  roundTrip(copy)
+  issue(copy,'axis',transfer(-30,1,piece))
+  assert.deepEqual(view(copy).supply_convoys.axis[0].trucks,stock(0,30,0))
+  roundTrip(copy)
+})
+
+// rules40/data-raw/map/sentence_map.csv rows 3381–3386 and 5823–5828 combine
+// §§32.57 and 59.63. The October chart (motorisation-losses.json) charges
+// 6% of all Commonwealth points, even those attached. Only the rear pays.
+// R/sequence.R enter_step → monthly_losses → R/d-extra.R monthly_truck_losses
+// counts raw truck columns including light, omits supply assignment marks,
+// and pays from light first. R/abstract.R truck_losses rounds half up.
+// Neither the six §32.57 clauses nor the chart gives a rounding direction.
+// Preserve the engine's existing floor, including the 1.8 → 1 example.
+// Run the final optional R test against checkout 0311d0d to see both results.
+test('§32.57 | controlled GT7 boundary includes held points and excludes light from assessment and payment',t=>{
+  // Start the first November 1940 stage via the last patrol, replacing
+  // the date, phase and unrelated CW pooled points in a test copy.
+  const cases=[
+    // staged L/M/H, pool, held, front, assessed, paid, surviving L/M/H
+    [[0,30,0],1,0,0,30,1,[0,29,0]],
+    [[0,27,10],1,0,0,37,2,[0,25,10]],
+    [[0,27,10],1,30,0,37,2,[0,0,5]],
+    [[15,20,5],3,0,0,25,1,[15,19,5]],
+    [[15,0,0],3,0,100,100,0,[15,0,0]],
+    [[0,1,0],1,0,99,100,1,[0,0,0]],
+  ]
+  const opening=Game.newGame('italian-campaign',53n)
+  t.after(()=>opening.free())
+  LandOrders.deploy(opening,view(opening),null,'axis')
+  for(const [initial,pool,held,front,of,points,expected] of cases){
+    const g=Game.load(opening.save())
+    try{
+      issue(g,'cw',place(stock(...initial),'E1730',pool))
+      begin(g)
+      issue(g,'axis','pass')
+      if(held)issue(g,'cw',transfer(held,1,'supply:cw:13'))
+      const state=JSON.parse(g.save())
+      state.clock={game_turn:6,stage:3,phase:'patrol',half:'B',segment:null}
+      state.motorisation.cw=front?{D3714:front}:{}
+      const end=Game.load(JSON.stringify(state))
+      try{
+        const events=issue(end,'cw','pass')
+        const losses=events.flatMap(e=>e['motorisation-lost']?.side==='cw'?[e['motorisation-lost']]:[])
+        assert.deepEqual(losses,[{of,points,side:'cw',percent:6}])
+        const after=JSON.parse(end.save())
+        assert.equal(after.clock.game_turn,7)
+        assert.deepEqual(after.supply_convoys.cw[0].trucks,stock(...expected))
+        assert.equal(after.motorisation.cw?.D3714??0,front)
+        assert.equal(after.pieces['supply:cw:13'].motorised??0,held)
+        roundTrip(end)
+      } finally {end.free()}
+    } finally {g.free()}
+  }
+})
+
 const rules=process.env.SANDFRONT_RULES_40
 if(rules)test('Supplied R #136 | original 5/20/12 case, light, medium and heavy controls',()=>{
   const src=String.raw`
@@ -148,6 +250,30 @@ if(rules)test('Supplied R #136 | original 5/20/12 case, light, medium and heavy 
         add_custom_unit("Lorries","Commonwealth","C2002",category="truck",trucks=x)
       spend <- function(g,n) motorize_supply_unit(g,"S1","Lorries",n)
       refused <- function(g,n) tryCatch({spend(g,n);FALSE},rule_violation=function(e)TRUE)
+      # Pin differences with supplied 0311d0d separately from the native
+      # expectations above. These are observations of R.
+      monthly <- function(stock,held=0,front=0) {
+        x <- game_new(example_map(),turn=date_turn(1940,11,1),strict=FALSE) |>
+          add_custom_unit("Rear","Commonwealth","E2002",category="truck",trucks=stock) |>
+          add_custom_unit("Front","Commonwealth","C2002",category="truck",trucks=c(0,front,0)) |>
+          add_supply_unit("E2002","commonwealth",name="S1")
+        if(held) x <- motorize_supply_unit(x,"S1","Rear",held)
+        s <- sequence_of_play(FALSE,FALSE)
+        x$clock$step <- which(s$key=="convoy schedule")[1]
+        x$clock$stage <- s$stage[x$clock$step]
+        x$options$strict <- TRUE
+        y <- enter_step(x,NULL)
+        stopifnot(identical(y$units,enter_step(y,NULL)$units),y$units$medium[2]==front)
+        c(y$units$light[1],y$units$medium[1],y$units$heavy[1])
+      }
+      stopifnot(
+        all(monthly(c(0,30,0))==c(0,28,0)),
+        all(monthly(c(0,27,10))==c(0,25,10)),
+        all(monthly(c(0,27,10),30)==c(0,0,7)),
+        all(monthly(c(15,20,5))==c(13,20,5)),
+        all(monthly(c(15,0,0),0,100)==c(8,0,0)),
+        all(monthly(c(0,1,0),0,99)==c(0,0,0))
+      )
       a <- game(c(5,20,12))
       stopifnot(refused(a,33), refused(game(c(30,0,0)),1))
       for(x in list(c(0,30,0),c(0,0,30))) stopifnot(supply_units(spend(game(x),30))$motorization==30)
