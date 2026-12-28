@@ -60,7 +60,12 @@ notes <- function(flag, choice) {
 explain <- lapply(names(observed), function(flag) notes(flag, observed[[flag]]))
 launch <- list(commit=pin, version=base, count=length(resolved), fixed=explain,
                naval=list(rail=notes("F206","B"), hash=fingerprints$ABAAAA),
-               truck=list(rail=notes("F206","A"), hash=fingerprints$AAAAAA))
+               truck=list(rail=notes("F206","A"), hash=fingerprints$AAAAAA),
+               hashes=fingerprints,
+               variants=list(F75=list(A=notes("F75","A")),
+                             F118=list(A=notes("F118","A"),B=notes("F118","B")),
+                             F122=list(A=notes("F122","A"),B=notes("F122","B")),
+                             F136=list(A=notes("F136","A"),B=notes("F136","B"))))
 labels <- paste0(jsonlite::toJSON(launch,auto_unbox=TRUE,pretty=TRUE,na="null"),"\n")
 target <- "land/src/reading-notes.json"
 if ("--write" %in% commandArgs(trailingOnly=TRUE)) {
