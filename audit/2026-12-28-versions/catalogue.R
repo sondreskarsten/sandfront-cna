@@ -7,7 +7,13 @@ stopifnot(identical(Sys.setlocale("LC_COLLATE","C"),"C"))
 path <- Sys.getenv("SANDFRONT_RULES")
 pin <- "d7b9bb404b18a072f49b5802066b9c3b06ebba65"
 git <- function(...) system2("git", c("-C", shQuote(path), ...), stdout=TRUE)
-stopifnot(nzchar(path), identical(git("rev-parse", "HEAD"), pin),
+stopifnot(nzchar(path))
+revision <- git("rev-parse", "HEAD")
+# A later rules release can reproduce the catalogue without being its source.
+# Regeneration remains restricted to the exact source used in saved games.
+verify_only <- identical(revision, "0311d0d0121504ce8ebb7a83788c0328b8b4078b") &&
+  !"--write" %in% commandArgs(trailingOnly=TRUE)
+stopifnot(identical(revision, pin) || verify_only,
           length(git("status","--porcelain","--","R","data","NAMESPACE","inst/variants")) == 0L)
 r <- load_rules(path)
 read <- function(file) read.csv(file.path(path,"inst","variants",paste0(file,".csv")),
