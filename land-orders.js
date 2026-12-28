@@ -1012,6 +1012,14 @@
           check('parent-'+i,desc,next,ready?2:-1);
         }
         if(v.chariot_raid_plannable) add('chariot','Plan Alexandria raid','plan-chariot-raid',1);
+        if(v.supply_convoys?.[side] && !v.combined){
+          for(const p of own.filter(p=>at(p) && p.motorised && ['supply-unit','dummy-supply-unit'].includes(p.kind))){
+            const gap=(p.kind==='supply-unit'?30:6)-p.motorised;
+            if(gap>0 && (v.motorisation?.[side]?.[at(p)]||0)>=gap)
+              check('complete-'+p.id,'Complete transport for '+label(p)+' with '+gap+' points from '+at(p),
+                {'attach-motorisation':{piece:p.id}},-2);
+          }
+        }
         // Keep side-local numbers even when another row has been wiped out.
         for(const [i,row] of (v.supply_convoys?.[side]||[]).entries()){
           if(row.eliminated) continue;

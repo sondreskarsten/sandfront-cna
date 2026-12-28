@@ -62,6 +62,14 @@ describe("Land supply transport", () => {
     expect(stack(scene(5, "dummy-supply-unit"))).toContain("Dummy 1 · 5/6");
   });
 
+  it("offers the missing local points only when an incomplete load is affordable", () => {
+    const stock = { motorisation: { axis: { C4807: 25 } } };
+    expect(controls({ ...scene(5), ...stock })).toContain("Complete transport · 25 from hex");
+    expect(controls({ ...scene(4), ...stock })).not.toContain("Complete transport");
+    expect(controls({ ...scene(30), ...stock })).not.toContain("Complete transport");
+    expect(controls({ ...scene(5, "dummy-supply-unit"), ...stock })).toContain("Complete transport · 1 from hex");
+  });
+
   it("never presents another side's trucks, unrelated phases or unusable rows", () => {
     const v = scene();
     expect(transportChoices({ ...v, to_act: "cw" }, id)).toEqual([]);
