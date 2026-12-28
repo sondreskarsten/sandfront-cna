@@ -91,7 +91,9 @@ for(const scenario of readdirSync('vendor/cna/data/scenarios').filter(f=>f.endsW
   // Never send a previous formation's order to a different squadron.
   // These are the original, already deployed, seed 7 saves. The first
   // comparison below checks the complete position against its old digest.
-  if((choices||reordered)&&['campaign-game','grazianis-offensive','italian-campaign'].includes(slug)){
+  // All nine open-choice seeds have a pre-R-072 deployment. Deploying
+  // with today's clock would test a new game instead of resuming this one.
+  if(choices || (reordered&&['campaign-game','grazianis-offensive','italian-campaign'].includes(slug))){
    const prefix=choices?'choices-':''
    const archived=gunzipSync(readFileSync(new URL('./openings/'+prefix+slug+'.json.gz',import.meta.url))).toString()
    assert.equal(sha(archived),old[slug][0].save,slug+' archived opening')
