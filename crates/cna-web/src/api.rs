@@ -138,6 +138,10 @@ impl Game {
     pub fn campaign_status(&self) -> Result<String> {
         let command = self.state.command()?;
         let mut status = command.status();
+        status["navalRail"] = json!(self.state.naval_rail());
+        if command.queue.first().is_some_and(|w| w.phase == cna_game::command::Mission::AxisRail && w.started) {
+            status["trains"] = json!(self.state.naval_train_orders(self.data));
+        }
         if self.state.organised && !command.queue.is_empty() {
             status["reorganised"] = json!(true);
         }
@@ -175,6 +179,13 @@ impl Game {
 
     pub fn campaign_record(&mut self, side: &str, order: &str, raid: bool) -> Result<String> {
         let flown = !raid && order == "end" && self.state.command()?.completes_missions();
+        if !raid && side == "axis" && order.starts_with("train-")
+            && self.state.command()?.queue.first().is_some_and(|w| w.phase == cna_game::command::Mission::AxisRail)
+        {
+            let events = self.state.naval_train(self.data, order)?;
+            self.state.record_command(Side::Axis, order, false)?;
+            return Ok(serde_json::to_string(&events)?);
+        }
         self.state.record_command(Self::side(side)?, order, raid)?;
         self.after_window(flown)
     }

@@ -12,6 +12,7 @@ const phases={
  'air-plan':['air','Strategic air assignment','41.0','Set squadrons aside for Malta and the convoy lanes. They fly no land support this game turn.'],
  'strategic-air':['air','Strategic air planning','33.0','Assign strategic missions before the convoys sail.'],
  convoys:['convoys','Naval convoys','56.0','Plan the supply run and search the shipping lanes.'],
+ 'axis-rail':['logistics','Captured railway','54.43','Run trains on held track during naval convoys. This window opens once per game turn.'],
  lanes:['convoys','Convoy lanes','41.65','Assign aircraft to the lanes with a located convoy. The missions resolve after both sides finish.'],
  stores:['logistics','Stores and rations','51.0','Check supply levels for the new turn. Rationing affects movement.'],
  logistics:['logistics','Supply distribution','54.0','Check water, ammunition and fuel. Select a depot or a formation on the map to narrow the list.'],
@@ -66,6 +67,11 @@ function bind(Native,map){
     if(data.ready)for(const key of ['air','logistics','convoys'])check(mod(key).validate(data[key])!==false,'Invalid '+key+' record.')
     if(data.ready){
       for(const [k,none] of [['works',[]],['training',{}],['raids',{}]])if(!data[k]){data[k]=none;fresh.push(k)}
+      if(data.queue?.some(w=>w.phase==='axis-rail')){
+        const marks=Object.entries(data.logistics.axis.applied)
+        check(!marks.some(([key,value])=>key.startsWith('axis-rail/'+head.clock.game_turn+'.')&&value==='done'),
+          'Axis railway already closed this game turn.')
+      }
       mod('works').validate(data.works)
       check(globalThis.SandRaids?.validate(data.raids)!==false,'Invalid raid record.')
       mod('production').validateTraining?.(data.training)
@@ -78,13 +84,17 @@ function bind(Native,map){
       if(data.ready){
         check(game.production===!!data.production,'Invalid production record.')
         if(game.production)check(mod('production').validate(data.production)!==false,'Invalid production record.')
-        game.sync();game.presentation()
+        game.sync()
+        if(game.current?.phase==='axis-rail')game.refreshCommand()
+        game.presentation()
       }
       return game
     }catch(e){raw.free();throw e}
   }
   refreshCommand(){
-    const {queue,group,production,reorganised}=parse(this.raw.campaignStatus())
+    const {queue,group,production,reorganised,navalRail,trains}=parse(this.raw.campaignStatus())
+    this.navalRail=!!navalRail
+    this.trains=trains||[]
     this.reorganised=!!reorganised
     // Passing a support window can change whose secrets are visible
     // without moving a counter or emitting a board event (§3.61).
@@ -128,7 +138,7 @@ function bind(Native,map){
   }
   ctx(custom={}){
     const self=this, s=this.state, view=this.board,c=view.clock
-    const ctx={shippingWindows:true,crews:true,scenario:s.scenario,group:s.group,view,map,
+    const ctx={navalRail:this.navalRail,shippingWindows:true,crews:true,scenario:s.scenario,group:s.group,view,map,
       turn:c.game_turn,stage:c.stage,phase:c.phase,side:view.to_act,
       raids:s.raids,training:s.training,works:s.works,air:s.air,logistics:s.logistics,convoys:s.convoys,production:s.production,...this.current,...custom,
       airLandable(id,h,drop){return self.raw.airLandable(id,h,!!drop)},
@@ -236,6 +246,15 @@ function bind(Native,map){
     if(!this.current)return []
     const ctx=this.ctx(), m=mod(phases[ctx.phase][0])
     const opts=m.options(ctx)||[]
+    if(ctx.phase==='axis-rail'){
+      // Land checks stacking and the path. The ledger also knows which
+      // direction freight and trucks took in this same naval window.
+      for(const from of new Set(this.trains.map(x=>x.from))){
+        const runs=this.trains.filter(x=>x.from===from)
+        const open=m.call(ctx,'land.railStops',[from,runs.map(x=>x.hex)])
+        opts.push(...runs.filter((x,i)=>open[i]))
+      }
+    }
     // Work may be stopped at any time (24.16), in a window that opens anyway.
     if(opts.length&&ctx.phase!=='works')opts.push(...mod('works').stops(ctx))
     // The segments of the organisation phase go in any order (48.0).
@@ -263,6 +282,8 @@ function bind(Native,map){
         if(item.phase==='logistics')mod('air').deliver?.(this.ctx())
         m.begin?.(this.ctx());this.raw.campaignWindow(true);this.refreshCommand();this.flush()
       }
+      // A purchase can enable troop trains immediately.
+      if(item.phase==='axis-rail'){this.sync();this.refreshCommand()}
       if(this.choices().length)break
       m.finish?.(this.ctx());this.flush()
       const before=this.beforeArrivals()
@@ -570,6 +591,7 @@ function bind(Native,map){
     try{
       if(item){
         const m=mod(phases[item.phase][0]),ctx=this.ctx()
+        const train=item.phase==='axis-rail'&&order.campaign.startsWith('train-')
         if(order.campaign==='end'){
           m.finish?.(ctx)
           // Apply all effects of C before the native clock opens D.
@@ -577,8 +599,8 @@ function bind(Native,map){
         }else if(postpones(order.campaign)){
           // Only the queue changes.
         }else if(item.phase!=='works'&&/^(stop|facility\.cancel|airworks\.cancel)\./.test(order.campaign))mod('works').act(ctx,order.campaign)
-        else m.act(ctx,order.campaign)
-        const before=order.campaign==='end'?this.beforeArrivals():null
+        else if(!train)m.act(ctx,order.campaign)
+        const before=train?ctx:order.campaign==='end'?this.beforeArrivals():null
         const landed=this.raw.campaignRecord(side,order.campaign,false)
         this.refreshCommand()
         this.flush();this.note(landed,before);this.advance()
