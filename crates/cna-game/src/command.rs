@@ -361,12 +361,20 @@ impl GameState {
         if let Some(ledger) = cmd.support.ledger.as_deref() {
             for side in [Side::Axis, Side::Cw] {
                 let Some(bills) = ledger.army(side).assault_bills.get() else { continue };
+                use crate::clock::Segment;
+                ensure!(matches!(self.clock.segment, Some(Segment::ForceAssignment | Segment::AntiArmour | Segment::CloseAssault)),
+                    "Assault payment outside combat");
                 let rows = self.log.iter().rev().find_map(|entry| match &entry.order {
                     crate::order::Order::AssignForces { assignments } if entry.player == side => Some(assignments),
                     _ => None,
                 }).context("Assault payment without assignment")?;
                 for (id, b) in bills {
                     let assigned = || rows.iter().filter(move |a| a.piece.as_str() == id.as_str());
+                    let shooter = self.pieces.get(&crate::piece::PieceId::from(id.clone()))
+                        .context("Unknown assault payment shooter")?;
+                    ensure!(shooter.side == side && (self.clock.segment != Some(Segment::ForceAssignment)
+                        || shooter.hex().is_none_or(|h| h.to_string() == b.hex)),
+                        "Assault payment source differs from shooter");
                     let anti: f64 = assigned().flat_map(|a| &a.anti_armour).map(|a| f64::from(a.points)).sum();
                     ensure!(self.phasing() == Some(side) && b.anti == anti * cna_support::data::data().ammo["anti-armor"]
                         && b.targets.iter().all(|(h, n)| {

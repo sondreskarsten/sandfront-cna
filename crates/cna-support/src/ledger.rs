@@ -191,6 +191,9 @@ pub struct AssaultBill {
     pub anti: f64,
     pub targets: Dict<f64>,
     pub paid: Vec<(AmmoSource, f64)>,
+    // Per lot: opening balance for the whole group, balance immediately
+    // before this shooter, and balance after the outstanding debit.
+    pub draws: Dict<(f64, f64, f64)>,
 }
 
 #[derive(Debug, Clone, Serialize, serde::Deserialize)]
@@ -199,6 +202,16 @@ pub enum AmmoSource {
     Unit,
     Dump,
     Truck(String),
+}
+
+impl AmmoSource {
+    pub fn key(&self) -> &str {
+        match self {
+            Self::Unit => "unit",
+            Self::Dump => "dump",
+            Self::Truck(id) => id,
+        }
+    }
 }
 
 impl AssaultBill {

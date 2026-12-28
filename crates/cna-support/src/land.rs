@@ -253,6 +253,9 @@ impl<'a> Run<'a> {
         }
         let mut spare = (shared - mandatory).max(0.);
         let mut spent = 0.;
+        // Several shooters may draw on the same dump or truck. A return
+        // must not exceed its balance before the entire group fired.
+        let mut opening = Dict::new();
         for (id, cost, own, own_first) in bills {
             let save = if own_first { 0. } else { own.min(spare) };
             spare -= save;
@@ -293,16 +296,23 @@ impl<'a> Run<'a> {
                 }
                 if !targets.is_empty() {
                     let mut paid = vec![];
+                    let mut draws = Dict::new();
                     for (lot, before) in source {
                         let after = match &lot {
                             AmmoSource::Unit => self.me().units.get(id).map_or(0., |u| u.ammo),
                             AmmoSource::Dump => self.held(h, Kind::Ammo),
                             AmmoSource::Truck(t) => self.truck(t)?.cargo.ammo,
                         };
-                        if before > after { paid.push((lot, before - after)); }
+                        if before > after {
+                            let key = lot.key().to_owned();
+                            let ceiling = if matches!(&lot, AmmoSource::Unit) { before }
+                                else { *opening.entry(key.clone()).or_insert(before) };
+                            draws.insert(key, (ceiling, before, after));
+                            paid.push((lot, before - after));
+                        }
                     }
                     let rate = self.v.piece(id).expect("shooter").face.shot;
-                    let bill = AssaultBill { hex: h.into(), rate, anti, targets, paid };
+                    let bill = AssaultBill { hex: h.into(), rate, anti, targets, paid, draws };
                     if bill.due() == cost && bill.paid.iter().map(|(_, n)| n).sum::<f64>() == cost {
                         self.mine().assault_bills.or_set(Dict::new).insert(id.clone(), bill);
                     }
@@ -497,6 +507,11 @@ impl<'a> Run<'a> {
                 *paid -= n;
                 // A destroyed or relocated carrier cannot receive an issue.
                 // Never transfer it to another unit or recreate a vanished lot.
+                let Some((ceiling, _, after)) = bill.draws.get_mut(source.key()) else {
+                    lost += n;
+                    continue;
+                };
+                *after += n;
                 let slot = match source {
                     AmmoSource::Unit if self.v.piece(id).is_some_and(|p| p.at() == bill.hex && p.toe > 0.) =>
                         self.mine().units.get_mut(id).map(|u| &mut u.ammo),
@@ -510,7 +525,7 @@ impl<'a> Run<'a> {
                         }).map(|x| &mut x.cargo.ammo),
                     _ => None,
                 };
-                if let Some(balance) = slot {
+                if let Some(balance) = slot.filter(|b| **b + n <= *ceiling) {
                     *balance += n;
                     returned += n;
                 } else {
@@ -518,6 +533,7 @@ impl<'a> Run<'a> {
                 }
             }
             bill.paid.retain(|(_, n)| *n > 0.);
+            bill.draws.retain(|_, (_, before, after)| *before > *after);
         }
         bills.retain(|_, b| !b.targets.is_empty());
         if !bills.is_empty() { self.mine().assault_bills.set(bills); }
