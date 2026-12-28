@@ -5,6 +5,9 @@ use crate::fleet::{Held, Intake};
 use crate::record::{Dict, num};
 use serde_json::Value;
 
+// §§24.77–24.78. Each Cairo city hex has an airfield without a counter.
+const CAIRO: [&str; 5] = ["E1730", "E1829", "E1830", "E1930", "E1931"];
+
 const ALIASES: [(&str, usize); 65] = [
     ("CR.42", 46), ("CR.32", 45), ("Ba.65", 53), ("Ba.88", 54), ("SM.79", 62), ("SM.81", 63), ("Ca.309", 56), ("Ro.37bis", 61),
     ("Z.501", 58), ("BR.20", 55), ("Z.1007bis", 60), ("Z.1007", 60), ("G.50", 50), ("MC.200", 48), ("MC.202", 49), ("Ju87D", 76),
@@ -83,7 +86,7 @@ impl Wing {
         if self.axis() {
             return offmap;
         }
-        !maltese(h) && (matches!(h, "E3613" | "E3714" | "E1730" | "E1829" | "E1830" | "E1930" | "E1931") || offmap && h != "Ethiopia")
+        !maltese(h) && (matches!(h, "E3613" | "E3714") || CAIRO.contains(&h) || offmap && h != "Ethiopia")
     }
     fn free_slot(&self, h: &str) -> bool {
         self.bases.get(h).is_some_and(|b| self.slots(h) < b.capacity)
@@ -94,7 +97,12 @@ impl Wing {
             return Some(h.into());
         }
         let dest = pref.filter(|h| battlefield(h)).unwrap_or(front(group, self.side?));
-        let far = |h: &str| if battlefield(h) { direct(h, dest) } else { 300. };
+        // Preserve the usual deployment at scenario sites before using
+        // printed Cairo fields for overflow. Group 4 already uses E1730.
+        let far = |h: &str| {
+            if CAIRO.contains(&h) && !(group == 4 && h == "E1730") { f64::INFINITY }
+            else if battlefield(h) { direct(h, dest) } else { 300. }
+        };
         self.bases.keys().filter(|h| *h != MALTA && candidate(h)).min_by(|a, b| far(a).total_cmp(&far(b))).cloned()
     }
     fn add_aircraft(&mut self, group: usize, turn: f64, d: Delivery) -> Res<()> {
@@ -224,7 +232,15 @@ impl<'a> Run<'a> {
         let mut base = |h: &str, max: f64, water: bool| a.add_base(h, max, water, max);
         if cw {
             for row in d.off_map.iter().filter(|r| r.name != "Ethiopia" || turn >= 35.) {
-                base(row.name.split(" (").next().unwrap_or(""), row.maximum, row.name.starts_with("Port Said"));
+                let h = row.name.split(" (").next().unwrap_or("");
+                // §62.33, F218 A. Only the four named off-map sites open.
+                let max = match (group, h) {
+                    (3, "Abu Seier" | "Fayid") => 1.,
+                    (3, "Port Said" | "Kabrit") => row.maximum,
+                    (3, _) => continue,
+                    _ => row.maximum,
+                };
+                base(h, max, row.name.starts_with("Port Said"));
             }
         } else {
             base("Sicily basin", 999., true);
@@ -288,6 +304,9 @@ impl<'a> Run<'a> {
                 all(&["B5925"], 1., true);
             }
             _ => {}
+        }
+        if cw {
+            all(&CAIRO, 6., false);
         }
     }
 

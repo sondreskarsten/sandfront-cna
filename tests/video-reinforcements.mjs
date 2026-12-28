@@ -94,7 +94,25 @@ test('1:08:47 | opening aircraft totals vary by scenario and side',()=>{
     try{
       LandOrders.deploy(g)
       for(const [side,expected] of [['axis',axis],['cw',cw]]){
-        const units=g.state.air[side].squadrons
+        const {squadrons:units,bases,waiting}=g.state.air[side]
+        assert.equal(waiting.length,0)
+        if(side==='cw'){
+          for(const h of ['E1730','E1829','E1830','E1930','E1931']){
+            assert.deepEqual([bases[h].maximum,bases[h].capacity,bases[h].water],[6,6,false])
+          }
+          const crusader=scenario==='operation-crusader'
+          for(const h of ['Abu Seier','Fayid'])assert.equal(bases[h].capacity,crusader?1:9)
+          for(const h of ['Ismailia','Deversoir'])assert.equal(bases[h]?.capacity,crusader?undefined:9)
+          if(crusader){
+            assert.equal(bases.Ethiopia,undefined)
+            assert.deepEqual([bases['Port Said'].capacity,bases['Port Said'].water],[3,true])
+            assert.equal(bases.Kabrit.capacity,9)
+            const cairo=units.filter(q=>q.base==='E1730')
+            assert.deepEqual(cairo.map(q=>[q.model,q.qty,q.ready]),[[33,16,16],[33,4,0],[37,16,12],[37,16,0]])
+            assert.ok(cairo.every(q=>q.crew&&view(g).pieces[q.crew].location.hex===q.base))
+            roundTrip(g)
+          }
+        }
         const sum=f=>units.reduce((n,q)=>n+f(q),0)
         assert.deepEqual([units.length,sum(q=>q.qty),sum(q=>q.ready),sum(q=>q.pilots.length)],expected,scenario+' '+side)
         assert.ok(units.every(q=>q.ready<=q.qty))
