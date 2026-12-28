@@ -206,6 +206,8 @@ export type Order =
   | { unplace: { piece: PieceId } }
   | { "place-work": { item: WorkItem; hex: HexId } }
   | { "place-motorisation": { hex: HexId; points: number } }
+  | { "create-starting-supply": { pool: number; hex: HexId } }
+  | { "load-starting-points": { piece: PieceId; ammo: number; fuel: number } }
   | { "upgrade-at-start": { piece: PieceId } }
   | { "declare-initiative": { player_a: Side } }
   | { move: { pieces: PieceId[]; path: HexId[]; assault?: boolean; fuel_from?: PieceId } }
@@ -694,8 +696,14 @@ export interface View {
   over: VictoryReport | null;
   /** Abstract supply: motorisation points by hex id (or box), the side to act's own only. */
   motorisation?: Partial<Record<Side, Record<string, number>>>;
+  /** Starting supplies carried on attached motorisation, visible to their owner (59.66). */
+  starting_loads?: Record<PieceId, { ammo: number; fuel: number }>;
   /** Set-up: unattached motorisation points the viewer still places, each quota with the hexes it may go to (61.72, R-160). */
   motorisation_to_place?: Partial<Record<Side, { hexes: HexId[]; points: number }[]>>;
+  /** Remaining medium points in independently issued setup allocations (59.66). */
+  starting_pool_left?: Partial<Record<Side, Record<number, number>>>;
+  starting_supply_options?: { pool: number; area: string; initial: number; remaining: number;
+    cost: number; capacity: number; ammo: number; fuel: number; example: HexId | null }[];
   /** Breakdown: broken-down vehicles by hex (21.4x), both sides', in the open. */
   broken_down?: Record<HexId, Wreck[]>;
   /** Destroyed-tank markers by hex (14.5x): the viewer's own only. */
@@ -771,6 +779,8 @@ export interface View {
   station_options?: { ships: PieceId[]; hexes: HexId[]; transfers?: [PieceId, "alexandria" | "valletta"][]; boardings?: [PieceId, PieceId][]; guns?: Record<PieceId, number> };
   /** Set-up: the hexes open to each of the viewer's set-up works, how many required ones are left, and whether a pass ends its set-up (59.12). */
   work_options?: WorkOptions;
+  /** Abstract set-up only (59.66). Riders cost points, each spare point carries one ammo or three fuel. */
+  starting_options?: { piece: PieceId; hex: HexId; points: number; spare: number }[];
   start_upgrades?: { piece: PieceId; text: string }[];
   /** Set-up: the ships that may start at the other port (note of chart 30.6). */
   start_berths?: [PieceId, "alexandria" | "valletta"][];

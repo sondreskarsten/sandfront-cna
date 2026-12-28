@@ -31,6 +31,7 @@
   import { describeSave, saveName } from "./saves";
   import { readAutosave, writeAutosave } from "./autosave";
   import SetupPanel from "./SetupPanel.svelte";
+  import StartingStores from "./StartingStores.svelte";
   import StartScreen from "./StartScreen.svelte";
   import Lobby from "./Lobby.svelte";
   import { type Account, SIGN_IN_URL, me } from "./lobby";
@@ -351,6 +352,8 @@
   const workHexes: HexId[] = $derived(!picked && workItem ? (view?.work_options?.[workItem] ?? []) : []);
   /** Unattached motorisation armed in the set-up panel (61.72): a click places `motorPoints` of them, or as many as the hex may take. */
   let motorArmed = $state(false);
+  let preparing = $state(false);
+  let storesPanel: StartingStores | undefined = $state();
   let motorPoints = $state(30);
   const motorQuotas = $derived(view?.pending && "set-up" in view.pending ? (view.motorisation_to_place?.[view.pending["set-up"].side] ?? []) : []);
   const motorHexes: HexId[] = $derived(!picked && motorArmed ? [...new Set(motorQuotas.flatMap((q) => q.hexes))] : []);
@@ -555,6 +558,7 @@
     flying = null;
     const before = view;
     const next = await e.view();
+    preparing = false;
     if (before.pending && "declare-zoc" in before.pending && !before.pending["declare-zoc"].at_start &&
         next.to_act !== before.to_act && !next.pending && !next.support && next.clock.segment === "movement") {
       message = "Control declared. Select the stopped stack to continue or change its route.";
@@ -729,6 +733,10 @@
     if (pickTarget?.(h)) return;
     if(chapter>=0||busy||(automatic&&!paused)||view?.support){hex=h;return}
     if (!view) return;
+    if (preparing) {
+      if (!storesPanel?.selectAt(h)) hex = h;
+      return;
+    }
     if (!picked && workItem && view.work_options && workHexes.includes(h)) {
       hex = h;
       if (await send({ "place-work": { item: workItem, hex: h } }) && !(view?.work_options?.[workItem] ?? []).length) workItem = null;
@@ -841,12 +849,14 @@
   }
 
   function onpick(id: PieceId) {
+    preparing = false;
     picked = picked === id ? null : id;
   }
 
   function onkey(e: KeyboardEvent) {
     if(editing||document.querySelector('dialog[open]')||curtain||planning||deploying)return;
     if(e.key==='?'){manual();return}
+    if(e.key==='Escape'&&preparing){preparing=false;return}
     if ((e.target as HTMLElement | null)?.tagName === "INPUT") return;
     if (e.key === "Enter" && custom.length > 0) {
       e.preventDefault();
@@ -871,6 +881,7 @@
     version++;busy=false;problem='';message='';advice=null;
     engine = e;
     view = first;
+    preparing = false;
     lane = null;
     hex = null;
     picked = null;
@@ -1075,11 +1086,13 @@
     <TopBar {planning} studying={chapter>=0} {view} hex={hover||hex} title={LocalEngine.scenarioName(view.scenario)} oncommand={commanders} />
     <div class="body">
       <main class="board" bind:clientWidth={boardWidth} inert={deploying || busy || (automatic&&!paused)}>
-        <Map game={view} onfront={()=>{if(view?.support)hex=null}} scenario={view.scenario} bind:this={map} {onhex} onhover={(h) => (hover = h)} ongoto={(h) => { if (!locating) hex = h; }}>
+        <Map game={view} onfront={()=>{if(view?.support)hex=null}}
+          onempty={()=>{if(preparing&&!storesPanel?.selectAt(null))hex=null}}
+          scenario={view.scenario} bind:this={map} {onhex} onhover={(h) => (hover = h)} ongoto={(h) => { if (!locating) hex = h; }}>
           {#snippet overlays(scale)}
             <BuiltHexsides built={view?.built_hexsides} />
             <Works forts={view?.fortifications} mines={view?.minefields} />
-            <Placements hexes={picked ? placements : workItem ? workHexes : motorHexes} />
+            <Placements hexes={preparing && hex ? [hex] : picked ? placements : workItem ? workHexes : motorHexes} />
             <Marks hexes={asked} kind="zoc" />
             <Marks hexes={toAssault} kind="assault" />
             <Marks hexes={patrolTargets} kind="patrol" />
@@ -1129,7 +1142,7 @@
           {/if}
           {#if saveWarning}<p role="alert" data-testid="autosave-warning">{saveWarning}</p>
           {:else if savePending}<p role="status" data-testid="autosave-pending">Saving campaign…</p>{/if}
-          {#if chapter<0 && !online && view.to_act && stageGuide}
+          {#if chapter<0 && !online && view.to_act && stageGuide && !preparing}
             <section class="sf-guide" class:cw={view.to_act==='cw'}>
               <div class="sf-guide-title"><small>{sideName(view.to_act)} · {view.support&&staff[view.to_act]?'Staff':seats[view.to_act]==='model'?'LLM':seats[view.to_act]==='bot'?'Computer':automatic?'Staff':'Human'}</small>
                 <button onclick={()=>manual(stageGuide![2])}>§ {stageGuide[2]} ↗</button></div>
@@ -1304,6 +1317,21 @@
           />
           <FleetPanel {view} bind:picked={shipPick} transfer={(ship, to) => send({ transfer: { ship, to } })} embark={(piece, ship) => send({ embark: { piece, ship } })} />
           <WithdrawalPanel {view} onsend={send} />
+          {#if view.pending && "set-up" in view.pending && (view.starting_options?.length || view.starting_supply_options?.some(d => d.capacity && d.example))}
+            <StartingStores bind:this={storesPanel} {view} {hex} bind:active={preparing} {send}
+              locate={h => {
+                picked=null; workItem=null; motorArmed=false; hex=h;
+                if (ordersPanel) ordersPanel.scrollTop=0;
+                map?.goTo(h);
+              }}
+              check={async order => {
+                if (!engine || !view?.to_act) return "No active commander.";
+                const result = await engine.preview(view.to_act, order);
+                return "illegal" in result ? phaseReason(result.illegal.reason, view?.combined) : null;
+              }}
+            />
+          {/if}
+          {#if !preparing}
           <SetupPanel
             {view}
             picked={pickedPiece}
@@ -1329,7 +1357,8 @@
               send("pass");
             }}
           />
-          {#if view.pending}
+          {/if}
+          {#if view.pending && !preparing}
             <Pending {view} {ticked} {ontoggle} onorder={(o) => send(o)} {sealed} {reaches} pass={passPreview} />
           {/if}
           </div>

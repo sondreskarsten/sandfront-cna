@@ -14,6 +14,7 @@
   let {
     game,
     onfront,
+    onempty,
     onhex,
     onhover,
     ongoto,
@@ -22,6 +23,7 @@
   }: {
     game?:View;
     onfront?:()=>void;
+    onempty?:()=>void;
     onhex?: (hex: string, shift: boolean) => void;
     onhover?: (hex: string | null) => void;
     ongoto?: (hex: string) => void;
@@ -149,6 +151,9 @@
     if (!moved && hex && e.type==="pointerup") {
       cursor=hex;
       onhex?.(hex, shift);
+    } else if (!moved && !hex && e.type==="pointerup") {
+      leave();
+      onempty?.();
     }
   }
   function leave() {

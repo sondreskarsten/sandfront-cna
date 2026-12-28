@@ -19,7 +19,7 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const [, ,scenario='italian-campaign',seed='1']=process.argv
   const game=Game.newGame(scenario,BigInt(seed))
   try {
-    LandOrders.deploy(game)
+    if (!process.argv.slice(4).includes('--setup')) LandOrders.deploy(game)
     console.log(JSON.stringify(brief(game)))
     for await (const line of createInterface({input:process.stdin,crlfDelay:Infinity})) {
       choose(game,JSON.parse(line))

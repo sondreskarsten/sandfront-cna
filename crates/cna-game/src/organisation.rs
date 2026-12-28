@@ -55,8 +55,50 @@ impl GameState {
     /// one point per TOE point from its hex's pool, in phase C; units
     /// printed with `+` (historically motorised) are served first.
     fn motorise_unit(&mut self, player: Side, id: &PieceId) -> Result<Vec<Event>, Illegal> {
+        self.allocate_motorisation(player, id, None)
+    }
+
+    /// 59.66, 54.2: only the spare points after carrying men or guns
+    /// carry a load. This order handles single counters supported by
+    /// 32.54, not formations or the separate convoy-to-supply-unit rule.
+    pub(crate) fn load_starting_points(
+        &mut self, player: Side, id: &PieceId, ammo: u32, fuel: u32,
+    ) -> Result<Vec<Event>, Illegal> {
+        self.allocate_motorisation(player, id, Some(Load { ammo, fuel }))
+    }
+
+    fn starting_turn(&self, player: Side) -> bool {
+        !self.combined && self.modules.abstract_supply && self.to_act() == Some(player)
+            && self.pending == Some(crate::state::Pending::SetUp { side: player })
+    }
+
+    /// The active player's §59.66 choices. Zero spare points still allow
+    /// attaching the riders' transport without taking any supplies.
+    pub(crate) fn starting_options(&self, player: Side) -> Vec<serde_json::Value> {
+        if !self.starting_turn(player) {
+            return Vec::new();
+        }
+        let Some(pool) = self.motorisation.get(&player) else { return Vec::new() };
+        self.pieces.values().filter_map(|p| {
+            if p.side != player || pool.get(&p.hex()?.to_string()).copied().unwrap_or(0) < p.toe {
+                return None;
+            }
+            let empty = Load { ammo: 0, fuel: 0 };
+            let (hex, points, spare) = self.motorisation_quote(player, &p.id, Some(empty)).ok()?;
+            Some(serde_json::json!({ "piece": p.id, "hex": hex, "points": points, "spare": spare }))
+        }).collect()
+    }
+
+    /// Validate the order before mutating either the pool or the counter.
+    /// Returns the hex, points to attach and points remaining in that hex.
+    fn motorisation_quote(
+        &self, player: Side, id: &PieceId, starting: Option<Load>,
+    ) -> Result<(String, u32, u32), Illegal> {
+        if starting.is_some() {
+            self.check_starting_counter(player, id)?;
+        }
         const CASE: &str = "32.54";
-        if self.clock.phase != Phase::Organisation || !self.modules.abstract_supply {
+        if starting.is_none() && (self.clock.phase != Phase::Organisation || !self.modules.abstract_supply) {
             return Err(Illegal::new(
                 CASE,
                 format!("units are motorised in phase C, not at {}", self.clock),
@@ -106,7 +148,14 @@ impl GameState {
             ));
         }
         // A unit reinforced past its points tops up (R-123).
-        let need = p.toe - p.motorised;
+        let mut need = p.toe - p.motorised;
+        if let Some(load) = starting {
+            // One point per ammunition or three fuel. Check before
+            // debiting anything, including for malformed oversized orders.
+            need = need.checked_add(load.ammo)
+                .and_then(|n| n.checked_add(load.fuel.div_ceil(3)))
+                .ok_or_else(|| Illegal::new("59.66", "starting load exceeds capacity"))?;
+        }
         let have = self
             .motorisation
             .get(&player)
@@ -119,13 +168,37 @@ impl GameState {
                 format!("{id} needs {need} motorisation points and {hex} has {have}"),
             ));
         }
+        Ok((hex, need, have - need))
+    }
+
+    fn check_starting_counter(&self, player: Side, id: &PieceId) -> Result<(), Illegal> {
+        if !self.starting_turn(player) {
+            return Err(Illegal::new("59.66", "starting loads require abstract supply at setup"));
+        }
+        let Some(p) = self.pieces.get(id).filter(|p| p.side == player && p.hex().is_some()) else {
+            return Err(Illegal::new("59.66", "select a friendly counter on the map"));
+        };
+        if p.toe == 0 || p.motorised != 0 || self.starting_loads.contains_key(id)
+            || p.id.unit().is_some_and(|u| !self.attached_to(&u).is_empty()) {
+            return Err(Illegal::new("59.66", "choose one unmotorised counter without dependants"));
+        }
+        Ok(())
+    }
+
+    fn allocate_motorisation(
+        &mut self, player: Side, id: &PieceId, starting: Option<Load>,
+    ) -> Result<Vec<Event>, Illegal> {
+        let (hex, need, remaining) = self.motorisation_quote(player, id, starting)?;
         let pool = self.motorisation.entry(player).or_default();
-        if have == need {
+        if remaining == 0 {
             pool.remove(&hex);
         } else {
-            pool.insert(hex, have - need);
+            pool.insert(hex, remaining);
         }
         self.pieces.get_mut(id).expect("checked").motorised += need;
+        if let Some(load) = starting.filter(|l| l.ammo > 0 || l.fuel > 0) {
+            self.starting_loads.insert(id.clone(), load);
+        }
         Ok(vec![Event::MotorisationAttached {
             piece: id.clone(),
             points: need,
@@ -359,6 +432,9 @@ impl GameState {
         } else {
             self.organisable(player, id, "32.31")?
         };
+        if self.starting_loads.contains_key(id) {
+            return Err(Illegal::new("59.66", "these points still carry their starting supplies"));
+        }
         let points = self.pieces[id].motorised;
         if points == 0 {
             return Err(Illegal::new(
@@ -476,6 +552,36 @@ mod tests {
             .or_default()
             .insert(hex, points);
         id
+    }
+
+    #[test]
+    fn axis_starting_load_consumes_real_points_and_precedes_external_supply() {
+        let data = Data::load("italian-campaign").unwrap();
+        let mut state = GameState::with_modules(&data, 1, Modules::UNASKED).unwrap();
+        let id = uid("unit:it:i-libyan-mtr-bn");
+        let before = pool(&state, &id);
+        let order = |ammo, fuel| Order::LoadStartingPoints { piece: id.clone(), ammo, fuel };
+        assert!(state.apply(&data, Side::Axis, order(u32::MAX, 1)).is_err());
+        assert!(state.apply(&data, Side::Axis, order(before, 0)).is_err());
+        assert_eq!(pool(&state, &id), before);
+        assert!(state.starting_loads.is_empty());
+        state.apply(&data, Side::Axis, order(1, 1)).unwrap();
+        assert_eq!(pool(&state, &id), before - state.pieces[&id].toe - 2);
+        assert!(state.apply(&data, Side::Axis, order(1, 1)).is_err());
+        let ids = std::slice::from_ref(&id);
+        let mut events = Vec::new();
+        let one = cna_data::cp::Cp::whole(1);
+        let plan = state.plan_fuel(&data, ids, one, None).unwrap();
+        assert_eq!(plan.len(), 1);
+        assert_eq!(plan[0].from, id);
+        state.spend_fuel(&data, one, plan, &mut events);
+        assert_eq!(state.starting_loads[&id], Load { ammo: 1, fuel: 0 });
+        let plan = state.plan_ammo(&data, ids, cna_rules::supply::Role::Assault, false);
+        assert!(plan.short.is_empty());
+        assert_eq!(plan.payments[0].from, id);
+        state.spend_ammo(plan.payments, &mut events);
+        assert!(state.starting_loads.is_empty());
+        assert!(state.pieces[&id].hex().is_some());
     }
 
     fn pool(state: &GameState, id: &PieceId) -> u32 {

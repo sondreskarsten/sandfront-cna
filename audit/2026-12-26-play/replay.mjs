@@ -79,6 +79,20 @@ const trace={}
 // escort. Check its new cost and column before comparing the old snapshot.
 // Every other field, including its position, cargo and losses, stays pinned.
 let trackChecks=0
+// The last command in the archived El Alamein opening seals ammunition
+// for two targets. Pin the exact debit record and check the original save
+// independently. No second order may gain or lose this record unnoticed.
+let billsChecked=0
+function priorReceipts(save,slug,i){
+ if(!choices||slug!=='the-last-chance'||i!==48)return save
+ const bills=JSON.parse(save).sandfront.logistics.axis.assaultBills
+ assert.equal(Object.keys(bills).length,66)
+ const field=',"assaultBills":'+JSON.stringify(bills)
+ assert.equal(sha(field),'3ee2489a4edf955787d17ce95b6673d961c9223a728622d40ef41acbae283aeb')
+ assert.equal(sha(save),'e43fa4c9afbfbc1aa82ced574fdd1590335ef3faa5c8dbb6cb310c196ead7a47')
+ billsChecked++
+ return save.replace(field,'')
+}
 function priorTruck(save,slug,i){
  if(!choices||i<37||i>48||!['desert-fox-campaign','rommels-arrival','short-campaign-game'].includes(slug))return save
  const t=JSON.parse(save).sandfront.logistics.axis.trucks[3]
@@ -120,7 +134,7 @@ for(const scenario of readdirSync('vendor/cna/data/scenarios').filter(f=>f.endsW
    const at=slug+' '+i
    const view=priorRecipients(choices?priorGunRooms(raw,v,slug,i):raw,v,at)
    const delta=display[at],prior=priorOffers(view,v,g)
-   const row={save:sha(priorTruck(save,slug,i)),view:sha(viewBytes(production?view:prior))}
+   const row={save:sha(priorTruck(priorReceipts(save,slug,i),slug,i)),view:sha(viewBytes(production?view:prior))}
    // Paired run 52076150830 found a single additional Axis command.
    // Verify the new bytes AND the entire old view without this one offer.
    let expectedView=delta?.view??before?.view
@@ -211,7 +225,7 @@ if(!old)writeFileSync(file,JSON.stringify(trace))
 else assert.deepEqual(Object.keys(old),Object.keys(trace))
 console.log({orders,changed,digest:sha(JSON.stringify(trace))})
 if(choices&&Number(limit)===48){
- assert.deepEqual([earlyViews,trackChecks],[47,36])
+ assert.deepEqual([earlyViews,trackChecks,billsChecked],[47,36,1])
  console.log('Verified',earlyViews,'early Axis menus and',trackChecks,'light truck costs against the original replay')
 }
 if(headquarters&&Number(limit)===48)assert.equal(checkedReplies,1,'sealed convoy reply checks')

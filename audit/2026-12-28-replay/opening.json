@@ -1,4 +1,59 @@
 {
+  "setup": {
+    "pool": [
+      {
+        "area": "anywhere on maps A to E",
+        "light": 15,
+        "medium": 40,
+        "heavy": 5,
+        "remaining": 10
+      }
+    ],
+    "initial": [
+      {
+        "hex": "C3922",
+        "motorization": 30,
+        "ammunition": 40,
+        "fuel": 60
+      }
+    ],
+    "capacity": {
+      "points": 5,
+      "spare": 2,
+      "ammo": 1,
+      "fuel": 3
+    },
+    "gunners": ["B3410", "A0817", "A0719", "B5425", "A0923"],
+    "sp": [1, 5],
+    "local": [
+      {
+        "hex": "C3922",
+        "motorization": 30,
+        "ammunition": 40,
+        "fuel": 57
+      }
+    ],
+    "rnf": [20, 0, 3],
+    "remaining": 2,
+    "loads": [
+      {
+        "hex": "C3922",
+        "supply_units": 1
+      },
+      {
+        "hex": "C4020",
+        "supply_units": 2
+      },
+      {
+        "hex": "C3617",
+        "supply_units": 1
+      },
+      {
+        "hex": "E1829",
+        "supply_units": 1
+      }
+    ]
+  },
   "moves": [
     {
       "row": 1,
