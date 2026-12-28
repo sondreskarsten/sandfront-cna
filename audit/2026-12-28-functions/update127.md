@@ -12,7 +12,7 @@ node audit/2026-12-28-functions/update127.mjs
 node --test --test-concurrency=1 tests/dated-transfers.mjs tests/rules-round26-air.mjs tests/rules-round26-rail.mjs
 ```
 
-The [R probe](update127.R) rewrites only this update's CSV after assertions. The [native probe](update127.mjs) compares initial placement with deployment and prints the observed assignments so a later fix can change them. No full campaign was played.
+The [R probe](update127.R) rewrites only this update's CSV after assertions. The [native probe](update127.mjs) now asserts the four R assignments before and after deployment. The original 26d findings below describe the pre-fix build. No full campaign was played.
 
 ## Orders, arrivals and setup
 
@@ -36,3 +36,9 @@ All 22 cells in eight tables were read through R `tab()` in SPI → Vassal 2.1.0
 | training_box | 1 | [Training](../../crates/cna-support/src/pools.rs#L1909) has no matching Tripoli to Gabes switch |
 | arrivals | 10 | [Schedule](../../vendor/cna/data/tables/reinforcement-schedule.json) and [arrival logic](../../crates/cna-game/src/arrival.rs) have no version-based date overrides. Individual dates were not paired |
 | stacking | 6 | [Native sheets](../../vendor/cna/data/oa/) and [stack handling](../../crates/cna-game/src/attachment.rs) do not apply Vassal counter sizes. Return and Benghazi limits were not paired |
+
+## Follow-up after the Crusader fix
+
+[Setup](../../crates/cna-game/src/setup.rs#L205) at `2dde117` applies the two listed parents only to new Crusader games at GT57 stage 3 with dated division assignments enabled. The new assertion failed on the 26d 4th Brigade, then passed all four rows on WASM `ca9e3b066c6119403d2c5c7a477d8a738a15293e6098ed4d7775fd7dbf9c5b9d`. Land-only deployment also had the corrected parents. The dated transfer tests still passed.
+
+I replayed the [48 saved orders](../2026-12-26-play/open-choices-frozen.json) for Crusader on 26d and the corrected build, using both the [archived opening](../2026-12-26-play/openings/choices-operation-crusader.json.gz) and fresh seed 7 deployments. Both accepted 27 Axis and 21 Commonwealth orders. The archive kept its previous assignments and matched all 49 saved-state hashes and 48 event hashes. Between builds, fresh saves and acting views matched after accounting for only the two parent fields. Event outputs matched without adjustment. Each sequence reloaded every 12 orders with identical save and view. These checks do not cover later play or new orders that exploit the corrected assignments.
