@@ -376,7 +376,7 @@ export function fieldOverlay(c,cells,project,point,{showFront,showTransit,width,
    }
   }
   c.globalAlpha=1
-  const waits=decisionFlags(c,project)
+  const waits=c.canvas?.closest?.('[data-watching]') ? 0 : decisionFlags(c,project)
   c.restore()
   return {zones,lines,marks,waits,under,record:record.last.length+record.run.length+record.now.length}
 }

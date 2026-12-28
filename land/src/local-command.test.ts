@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { emptyCombatOrder, localCommand, rememberCommand, resumeCommand } from "./local-command";
-import type { SealedOptions } from "./types";
+import { emptyCombatOrder, emptyFieldOrder, localCommand, rememberCommand, resumeCommand } from "./local-command";
+import type { SealedOptions, View } from "./types";
 
 describe("local field command", () => {
   it("deploys a computer opponent with support staff for either player", () => {
@@ -26,15 +26,85 @@ describe("local field command", () => {
     expect(emptyCombatOrder("gun-positions", { "gun-positions": { guns: [{}] } } as SealedOptions)).toBeNull();
   });
 
-  it("binds controller settings to one exact local position and never restores a model", async () => {
+  it("answers only a patrol that cannot demand any report or dummy", () => {
+    const patrol = { to_act: "cw", pending: { "patrol-report": { side: "cw" } },
+      patrol_question: { units: [], least: 0, most: 0 } } as unknown as View;
+    expect(emptyFieldOrder(patrol, null)).toEqual({ "describe-to-patrol": { units: [] } });
+    expect(emptyFieldOrder({ ...patrol, to_act: "axis" }, null)).toBeNull();
+    expect(emptyFieldOrder({ ...patrol, patrol_question: undefined }, null)).toBeNull();
+    expect(emptyFieldOrder({ ...patrol, patrol_question: {
+      units: [], least: 0, most: 1, dummy_names: ["battalion"],
+    } }, null)).toBeNull();
+  });
+
+  it("leaves time to place captives, wrecks or tanks before an otherwise empty answer", () => {
+    const view = { to_act: "axis", pending: { sealed: { step: "barrage" } } } as View;
+    const options = { barrage: { firers: [] } };
+    expect(emptyFieldOrder(view, options)).toEqual({ barrage: { fires: [] } });
+    for (const fresh of [
+      {fresh_prisoners: {axis: {C3921: 4}}},
+      {fresh_wrecks: {axis: {C3921: {truck: 1}}}},
+      {fresh_tanks: {axis: {C3921: {tank: 1}}}},
+    ]) expect(emptyFieldOrder({ ...view, ...fresh }, options)).toBeNull();
+    expect(emptyFieldOrder({ ...view, fresh_tanks: {cw: {C3921: {tank: 1}}} }, options))
+      .toEqual({ barrage: { fires: [] } });
+  });
+
+  function storage() {
     const data = new Map<string,string>();
     vi.stubGlobal("localStorage", {
       getItem: (key: string) => data.get(key) ?? null,
       setItem: (key: string, value: string) => data.set(key,value),
       removeItem: (key: string) => data.delete(key),
     });
+    return data;
+  }
+
+  it("continues at each saved pace even while paused and keeps imports on manual defaults", async () => {
+    storage();
     try {
-      const config = { ...localCommand("cw", true), privacy: true, paused: true };
+      for (const pace of [1000, 350, 80, 10]) {
+        for (const paused of [true, false]) {
+          const config = { ...localCommand("axis", true), pace, paused };
+          await rememberCommand("position", config, () => true);
+          expect(await resumeCommand("position")).toEqual(config);
+        }
+      }
+      // A fully automated game must resume paused even if it was running.
+      const bots = { ...localCommand("axis", true), pace: 1000 };
+      bots.seats.axis = "bot";
+      await rememberCommand("position", bots, () => true);
+      expect(await resumeCommand("position")).toEqual({ ...bots, paused: true });
+      // File import starts from localCommand(), even for an identical position.
+      expect(localCommand()).toMatchObject({ pace: 350, seats: { axis: "human", cw: "human" } });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("uses the original controller defaults for absent or invalid pace without discarding preferences", async () => {
+    const data = storage();
+    try {
+      for (const initial of [localCommand("cw", true), localCommand()]) {
+        const config = { ...initial, privacy: true, paused: true };
+        await rememberCommand("position", config, () => true);
+        const [[key, value]] = data;
+        for (const pace of [undefined, null, 0, -1, 81, "1000"]) {
+          data.set(key, JSON.stringify({ ...JSON.parse(value), pace }));
+          const resumed = await resumeCommand("position");
+          expect(resumed).toEqual(config);
+          expect(resumed.pace).toBe(config.seats.axis === "bot" ? 80 : 350);
+        }
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("binds controller settings to one exact local position and never restores a model", async () => {
+    storage();
+    try {
+      const config = { ...localCommand("cw", true), pace: 1000, privacy: true, paused: true };
       await rememberCommand("position 2", config, () => true);
       await rememberCommand("position 1", localCommand(), () => false);
       expect(await resumeCommand("position 2")).toEqual(config);

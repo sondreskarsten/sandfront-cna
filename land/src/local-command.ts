@@ -1,18 +1,19 @@
 import type { Seats } from "./sandfront";
-import type { Side, Order, SealedOptions, SealedStep } from "./types";
+import type { Side, Order, SealedOptions, SealedStep, View } from "./types";
 
 export type LocalCommand = {
   seats: Seats;
   staff: Record<Side, boolean>;
   paused: boolean;
   privacy: boolean;
+  pace: number;
 };
 
 export function localCommand(side?: Side, combined = false): LocalCommand {
   return {
     seats: { axis: side === "cw" ? "bot" : "human", cw: side === "axis" ? "bot" : "human" },
     staff: { axis: combined && side === "axis", cw: combined && side === "cw" },
-    paused: false, privacy: false,
+    paused: false, privacy: false, pace: side ? 80 : 350,
   };
 }
 
@@ -41,7 +42,10 @@ export async function resumeCommand(save: string): Promise<LocalCommand> {
         ["axis", "cw"].every(side => ["human", "bot"].includes(record.seats[side])
           && typeof record.staff[side] === "boolean")) {
       const {seats, staff, paused} = record;
-      return { seats, staff, privacy: record.privacy === true, paused: paused || (seats.axis === "bot" && seats.cw === "bot") };
+      // Older records used the launch default for the saved controllers.
+      const fallback = seats.axis === "bot" || seats.cw === "bot" ? 80 : 350;
+      const pace = [1000, 350, 80, 10].includes(record.pace) ? record.pace : fallback;
+      return { seats, staff, pace, privacy: record.privacy === true, paused: paused || (seats.axis === "bot" && seats.cw === "bot") };
     }
   } catch { /* Continue with manual control if preferences are unavailable. */ }
   return localCommand();
@@ -57,5 +61,23 @@ export function emptyCombatOrder(step: SealedStep, options: SealedOptions | null
     return { barrage: { fires: [] } };
   if (step === "assign-forces" && "assign-forces" in options && options[step].units?.length === 0)
     return { "assign-forces": { assignments: [] } };
+  return null;
+}
+
+// An otherwise empty reply is still an order. It would close the player's
+// free placement window for captures (§28.12, §21.55 and §14.53).
+export function pendingPlacement(view: View): boolean {
+  const side = view.to_act;
+  return !!side && [view.fresh_prisoners, view.fresh_wrecks, view.fresh_tanks]
+    .some(held => Object.keys(held?.[side] ?? {}).length > 0);
+}
+
+export function emptyFieldOrder(view: View, options: SealedOptions | null): Order | null {
+  const pending = view.pending;
+  if (!pending || !view.to_act || pendingPlacement(view)) return null;
+  if ("sealed" in pending) return emptyCombatOrder(pending.sealed.step, options);
+  if ("patrol-report" in pending && pending["patrol-report"].side === view.to_act &&
+      view.patrol_question?.most === 0 && view.patrol_question.least === 0)
+    return { "describe-to-patrol": { units: [] } };
   return null;
 }

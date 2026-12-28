@@ -47,3 +47,6 @@
  #app .sf3-supply.sf3-service-card button[data-status]{gap:0;padding:0}
  #app .sf3-service-card [data-location]{min-height:20px}
 }
+
+/* A paused computer turn offers navigation, without its live service rosters. */
+#app .board[data-watching] :is(.sf3-services,.sf3-pins,.sf3-service-card,.sf3-way){display:none}

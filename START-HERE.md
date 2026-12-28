@@ -1,6 +1,6 @@
 # CNA: Sandfront
 
-Open [Sandfront-3D.html](Sandfront-3D.html) in a browser after cloning. Choose **Combined operations** and **Auto-deploy & play**. The [standalone atlas](Sandfront-Atlas.html) works offline too.
+Open [Sandfront-3D.html](Sandfront-3D.html) in a desktop browser after cloning. Leave **Combined operations** selected, pick **Your side** and press **Play vs computer**. Both armies deploy and staff handles your support orders. Choose **Play both sides** to give all orders yourself. The [standalone atlas](Sandfront-Atlas.html) works offline too.
 
 - [3D map, unit supplies, Air and Navy](theatre3d/README.md) covers controls, example positions, tests and the 3D build.
 - [Base game](README.md) and [build notes](BUILD.md) describe the simulation, local server, web client, integrated Rust workspace and original patches.

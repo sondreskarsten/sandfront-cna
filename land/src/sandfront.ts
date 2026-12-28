@@ -49,7 +49,7 @@ export function plate(p:Piece){
 export function guide(v:View):[string,string,string]{
   if(v.support)return [v.support.title,v.support.hint,v.support.rule]
   if(v.pending)return pendingGuide(v.pending,v.clock.segment)
-  if(v.combined&&v.clock.phase==='truck-convoy')return ['Transport complete','Review deliveries in the log. Pass to continue to the next phase.','53.0']
+  if(v.combined&&v.clock.phase==='truck-convoy')return ['Transport complete','Review deliveries in the log. Assign guards or march prisoners if needed, then pass.','53.0']
   const c=v.clock
   const systems:Record<Phase|Segment,[string,string,string]>={
     'initiative-declaration':['Choose the first side','Player A acts before Player B. Choose again at the next operations stage.','7.11'],

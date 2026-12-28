@@ -135,12 +135,30 @@
         .sort((a,b)=>urgency[needs.get(a.hex)]-urgency[needs.get(b.hex)] ||
           nearest(a.hex,goals)-nearest(b.hex,goals))[0];
     }
-    return commands.find(x=>{
-      if(!x.id.startsWith('empty-')) return false;
+    const nearby=[], served=new Set();
+    for(const x of commands){
+      if(!x.id.startsWith('empty-')) continue;
       const from=stock.get(x.hex), to=stock.get(x.id.slice(-5));
-      return from?.truck && !from.ammo && !from.stores && !(from.fuel>from.truck) &&
-        to?.water>=from.truck && to.fuel>=from.truck && (to.ammo || to.stores) && !(to.truck>=from.truck);
-    });
+      if(!from?.truck || from.ammo || from.stores || !(to?.water>=from.truck) ||
+        !(to.fuel>=from.truck) || !(to.ammo || to.stores)) continue;
+      if(!(from.fuel>from.truck)){
+        if(!(to.truck>=from.truck)) return x;
+        continue;
+      }
+      // No shipment can use the spare fuel. Consider a short return to
+      // ammunition only after all ordinary returns. A truck at another
+      // eligible depot on this park's menu already covers that fallback.
+      if(to.ammo && to.fuel>=from.fuel && distance(x.hex,to.hex)===1){
+        if(to.truck) served.add(x.hex);
+        else nearby.push(x);
+      }
+    }
+    if(!nearby.length) return;
+    const units=Object.values(v.pieces).filter(p=>p.kind==='combat' && p.toe>0 && at(p));
+    const enemies=units.filter(p=>p.side!==v.to_act).map(at);
+    const exposed=units.filter(p=>p.side===v.to_act && v.field.units[p.id]?.ammo===0 &&
+      !stock.get(at(p))?.ammo && stock.get(at(p))?.water && nearest(at(p),enemies)===1).map(at);
+    return nearby.find(x=>!served.has(x.hex) && nearest(x.hex,exposed)===1);
   }
   // Food and fuel at Nofilia also open §20.46 onward routes for trained
   // drafts. The native quartermaster leaves off-map dispatch to the player.

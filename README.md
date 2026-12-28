@@ -1,14 +1,14 @@
 # Sandfront · North Africa 1940–43
 
-Open **[Sandfront.html](Sandfront.html)** in a modern desktop or mobile browser. The game, artwork, reference, map and engine work offline. Use **Walk through a battle** for a guided first game or **Auto-deploy & play** to command both sides immediately. No installation or login is required.
+Open **[Sandfront-3D.html](Sandfront-3D.html)** in a desktop browser. The game, artwork, reference, map and engine work offline. The [standard client](Sandfront.html) uses the same orders and saves. No installation or login is required.
 
 ## Start a combined campaign
 
-1. Leave **Combined operations** selected, pick **Graziani’s Offensive** with seed **7** and press **Auto-deploy & play**. The supply map opens with the Axis convoy plan. Choose **Turn 1 · Forward ports** to send the first cargo, then allocate the second shipment and finish the phase.
-2. As the Commonwealth, search a lane and send a strike. As each side takes command, the gold button offers the staff’s next suggestion. Read the other choices below it or select **Finish phase** to leave optional orders unissued. Mandatory steps resolve automatically.
-3. For a quicker start, open **Commanders** and tick delegation for both sides. Leave the seats set to Human. Press **Return to map**. The staff will handle air, shipping and supplies, stopping when a ground decision is due. Choose **Axis is Player A** and pass both organisation decisions.
-4. For direct air command, leave delegation off. At **Land support air**, select a sector and choose a squadron, size and mission. The map shows the plotted route. Orders resolve after both sides finish. Check **Log** for arrivals, hits and losses.
-5. Set reserves or pass. At movement, select a formation and click a highlighted destination to move. Check blue or ochre counter details for supply and movement. Finish each segment to resolve gun positions, fire and assaults. Read the scenario objectives before spending stock or leaving a garrison behind.
+1. Leave **Combined operations** selected. For a short opening, pick **Graziani’s Offensive** with seed **7**. Choose **Your side** and press **Play vs computer**.
+2. Both armies deploy automatically. The computer plays the other army. Your staff handles support orders, including aircraft, shipping, supply, production, engineering and replacements. Staff handles routine repairs and continues existing tows when there are no workshop routes or new tows to decide.
+3. As the Axis, choose who goes first. As the Commonwealth, the first decision in this opening is organisation. Select **Objectives** to check what matters, then choose a formation to order on the map. A sealed step with no eligible guns or units can resolve on its own.
+4. Use **Pause** to watch the computer, **Step** to play one order or **Resume** to continue. **Take command** switches that seat to you. Use **Commanders** to change controllers, adjust the pace or switch off your staff for direct support orders.
+5. To play both armies, choose **Play both sides**. This deploys the forces and opens strategic air assignment with both seats under manual control. For custom placement, choose **Deploy manually**. During manual support, the gold button offers the same recommendation the computer would use.
 
 [Combined operations](COMBINED.md) describes the turn sequence, available actions and known limits. For a shorter first battle, **Walk through a battle** demonstrates the Land Game.
 
@@ -18,8 +18,8 @@ Open **[Sandfront.html](Sandfront.html)** in a modern desktop or mobile browser.
 
 ## Practise the ground controls
 
-1. Select **Land game**. Choose **Graziani’s Offensive**, enter seed **7** and select **Auto-deploy & play**. Choose **Axis is Player A**. The top bar identifies who acts next, including during enemy reactions.
-2. Choose **Pass** three times to skip the opening organisation and reserve decisions. At movement, select **Fort Capuzzo** at C4020. Check the units selected below the map on mobile or on the right on desktop. Clicking a highlighted hex immediately issues a move by the cheapest route. Shift-click to plot individual steps, then press Enter.
+1. Select **Land game**. Choose **Graziani’s Offensive**, enter seed **7** and select **Play both sides**. Choose **Axis is Player A**. The top bar identifies who acts next, including during enemy reactions.
+2. Choose **Pass** three times to skip the opening organisation and reserve decisions. At movement, select **Fort Capuzzo** at C4020. Check the selected units in the right panel. Clicking a highlighted hex immediately issues a move by the cheapest route. Shift-click to plot individual steps, then press Enter.
 3. Move the formation one hex east into **Sollum** at C4021. Check the log for the fuel payment. The Commonwealth now has a reaction. Resolve it before continuing the advance.
 4. Use **Suggest orders** for a short list of possible actions. Clicking one issues it. At movement, **End segment** advances to the combat steps. **Pass** ends the movement and combat sequence when the engine permits it. Sealed decisions require both sides to answer.
 5. Check **Objectives** before advancing east. A tactical victory here requires several objectives and a supply route. Use **Rulebook** to search the supplied charts, formations, weapons, locations and amendments.
@@ -39,7 +39,7 @@ Drag to pan. Zoom with the wheel, pinch or the + and − buttons. **Fit** shows 
 | Guided play | Step through nine checkpoints in a 521-order game or jump directly to a chapter. **Take command** replaces the live autosave with that position. Merely viewing the walkthrough leaves it untouched. |
 | Classic 1942 | Select **Classic 1942** on the title screen for the earlier, smaller game. [Classic instructions](CLASSIC.md) and [Classic agent commands](CLASSIC-AGENTS.md) cover its independent rules and save format. |
 
-Each campaign starts with both commanders set to Human. The built-in player uses heuristics. It can miss a better action or pause for human input. Play with trusted participants. Autosaves and downloads contain both armies and sealed orders. **Save** exports a portable JSON position. Starting or loading a game replaces the browser’s single campaign autosave. Export before changing browsers or moving between local file and server. The browser and `land.mjs` can load each other’s combined and Land Game saves. Controllers are session settings.
+The built-in player uses heuristics. It can miss a better action or pause for human input. Play with trusted participants. Autosaves and downloads contain both armies and sealed orders. **Save** exports a portable JSON position. Starting or loading a game replaces the browser’s single campaign autosave. Export before changing browsers or moving between local file and server. The browser and `land.mjs` can load each other’s combined and Land Game saves. **Continue campaign** restores the local seats, staff, pace and handover preference for the matching autosave. Two computer seats resume paused. Imported saves and positions with external model controllers start under manual control.
 
 ## What is simulated
 
