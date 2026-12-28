@@ -32,6 +32,16 @@ pub fn validate(state: &Ledger) -> Res<()> {
 
 fn army(s: &Army) -> Res<()> {
     ensure(!s.missing && quantity(s.serial) && quantity(s.turn), "Invalid quartermaster data.")?;
+    for (id, b) in s.assault_bills.get().into_iter().flatten() {
+        let rates = &data().ammo;
+        ensure(!id.is_empty() && on_map(&b.hex) && !b.targets.is_empty()
+            && ["close assault, armor", "close assault, machinegun infantry", "close assault, other infantry"]
+                .iter().any(|k| rates[*k] == b.rate)
+            && positive(b.anti) && b.targets.iter().all(|(h, n)| on_map(h) && quantity(*n) && *n > 0.)
+            && b.paid.iter().all(|(_, n)| quantity(*n) && *n > 0.)
+            && quantity(b.due()) && b.paid.iter().map(|(_, n)| n).sum::<f64>() == b.due(),
+            "Invalid assault ammunition payment.")?;
+    }
     ensure(s.rail_pipe_cuts.get().into_iter().flatten().all(|(h, v)| on_map(h) && *v && !s.pipe.contains_key(h) && !s.pipeline.contains_key(h)),
         "Invalid rail pipeline outage.")?;
     ensure(s.dumps.iter().all(|(h, d)| valid(h) && stock(d)), "Invalid dump stock.")?;

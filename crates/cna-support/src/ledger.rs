@@ -181,6 +181,32 @@ record!(Plot {
 // A dump that the owner may place before play, with its part of the pool.
 record!(Depot { pool as "pool": String, hex as "hex": String, lot as "lot": Stock, ; });
 
+/// A sealed attack has already paid. Track what was actually removed,
+/// including the shooter-specific fractional charges before rounding.
+#[derive(Debug, Clone, Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AssaultBill {
+    pub hex: String,
+    pub rate: f64,
+    pub anti: f64,
+    pub targets: Dict<f64>,
+    pub paid: Vec<(AmmoSource, f64)>,
+}
+
+#[derive(Debug, Clone, Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AmmoSource {
+    Unit,
+    Dump,
+    Truck(String),
+}
+
+impl AssaultBill {
+    pub fn due(&self) -> f64 {
+        (self.anti + self.targets.values().sum::<f64>() * self.rate).ceil()
+    }
+}
+
 record!(Army {
     dumps as "dumps": Dict<Stock>, units as "units": Dict<Unit>, trucks as "trucks": Vec<Truck>,
     serial as "serial": f64, dummies as "dummies": Vec<String>, pipe as "pipe": Dict<bool>,
@@ -188,6 +214,7 @@ record!(Army {
     applied as "applied": Dict<String>, blown as "blown": Dict<bool>, captured as "captured": Dict<String>,
     received as "received": Dict<Stock>, actions as "actions": Vec<String>, half as "half": Dict<bool>,
     stage as "stage": String, turn as "turn": f64, ;
+    assault_bills as "assaultBills": Dict<AssaultBill>,
     loose as "loose": Dict<bool>, prisoners as "prisoners": String, hauled as "hauled": f64,
     freight as "freight": String, rail_loads as "railLoads": Dict<(String, f64)>, troops as "troops": Vec<String>, builders as "builders": Vec<String>,
     vehicle_fuel as "vehicleFuel": Vec<VehicleFuel>, site_hits as "siteHits": Dict<String>,

@@ -356,6 +356,28 @@ impl GameState {
         for (part, json) in body.fields.iter().filter(|(key, _)| PARTS.contains(&key.as_str())) {
             cmd.support.load(part, json).with_context(|| format!("Invalid {part} record"))?;
         }
+        // A pending supply charge must refer to this side's actual sealed
+        // order. Old saves have no source receipts and create no credits.
+        if let Some(ledger) = cmd.support.ledger.as_deref() {
+            for side in [Side::Axis, Side::Cw] {
+                let Some(bills) = ledger.army(side).assault_bills.get() else { continue };
+                let rows = self.log.iter().rev().find_map(|entry| match &entry.order {
+                    crate::order::Order::AssignForces { assignments } if entry.player == side => Some(assignments),
+                    _ => None,
+                }).context("Assault payment without assignment")?;
+                for (id, b) in bills {
+                    let assigned = || rows.iter().filter(move |a| a.piece.as_str() == id.as_str());
+                    let anti: f64 = assigned().flat_map(|a| &a.anti_armour).map(|a| f64::from(a.points)).sum();
+                    ensure!(self.phasing() == Some(side) && b.anti == anti * cna_support::data::data().ammo["anti-armor"]
+                        && b.targets.iter().all(|(h, n)| {
+                            let points: f64 = assigned().flat_map(|a| &a.close_assault)
+                                .filter(|a| a.target.as_ref().is_some_and(|t| t.to_string() == *h))
+                                .map(|a| f64::from(a.points)).sum();
+                            points == *n
+                        }), "Assault payment differs from assignment");
+                }
+            }
+        }
         cmd.extension = Arc::new(body.json());
         self.command = Some(cmd);
         Ok(())

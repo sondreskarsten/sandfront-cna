@@ -2,7 +2,7 @@
 //! the land engine to do.
 use crate::data::{data, unique};
 use crate::engineering::battlefield;
-use crate::ledger::{KINDS, Kind, Lot};
+use crate::ledger::{AmmoSource, AssaultBill, KINDS, Kind, Lot};
 use crate::map::on_map;
 use crate::record::{Dict, num};
 use crate::run::{Res, Run, ensure, quantity};
@@ -257,6 +257,17 @@ impl<'a> Run<'a> {
             let save = if own_first { 0. } else { own.min(spare) };
             spare -= save;
             let private = own - save;
+            // Snapshot the actual draw, never infer a source from the
+            // later stock or the public report of a whole engagement.
+            let record = !partial && cost > 0. && order["assign-forces"].is_object();
+            let source = if record {
+                let mut lots = vec![(AmmoSource::Unit, self.me().units.get(id).map_or(0., |u| u.ammo)), (AmmoSource::Dump, self.held(h, Kind::Ammo))];
+                for i in self.first_line_ammo(h) {
+                    let t = &self.me().trucks[i];
+                    lots.push((AmmoSource::Truck(t.id.clone()), t.cargo.ammo));
+                }
+                lots
+            } else { vec![] };
             if private > 0. {
                 self.unit_mut(id)?.ammo -= private;
             }
@@ -264,6 +275,38 @@ impl<'a> Run<'a> {
             if draw > 0. {
                 self.consume(h, Kind::Ammo, draw, std::slice::from_ref(id))?;
                 shared -= draw;
+            }
+            if record {
+                let mut targets = Dict::new();
+                let mut anti = 0.;
+                for row in order["assign-forces"]["assignments"].as_array().into_iter().flatten()
+                    .filter(|r| r["piece"].as_str() == Some(id.as_str())) {
+                    let guns = row.get("anti_armour").unwrap_or(&row["anti_armor"]);
+                    for a in guns.as_array().into_iter().flatten() {
+                        anti += amount(&a["points"]) * data().ammo["anti-armor"];
+                    }
+                    for a in row["close_assault"].as_array().into_iter().flatten() {
+                        if let Some(target) = a["target"].as_str().filter(|_| amount(&a["points"]) > 0.) {
+                            *targets.entry(target.to_owned()).or_insert(0.) += amount(&a["points"]);
+                        }
+                    }
+                }
+                if !targets.is_empty() {
+                    let mut paid = vec![];
+                    for (lot, before) in source {
+                        let after = match &lot {
+                            AmmoSource::Unit => self.me().units.get(id).map_or(0., |u| u.ammo),
+                            AmmoSource::Dump => self.held(h, Kind::Ammo),
+                            AmmoSource::Truck(t) => self.truck(t)?.cargo.ammo,
+                        };
+                        if before > after { paid.push((lot, before - after)); }
+                    }
+                    let rate = self.v.piece(id).expect("shooter").face.shot;
+                    let bill = AssaultBill { hex: h.into(), rate, anti, targets, paid };
+                    if bill.due() == cost && bill.paid.iter().map(|(_, n)| n).sum::<f64>() == cost {
+                        self.mine().assault_bills.or_set(Dict::new).insert(id.clone(), bill);
+                    }
+                }
             }
             spent += private + draw;
         }
@@ -415,6 +458,73 @@ impl<'a> Run<'a> {
         }
         Ok(())
     }
+    /// §15.15. Release only the ammunition reserved against this target
+    /// when its whole fighting garrison actually surrendered dry. Other
+    /// surrenders (morale, cohesion, armour fire) are not this case.
+    fn release_dry_assault(&mut self, order: &Value, events: &[Value]) {
+        let Some(target) = order["assault"]["target"].as_str() else { return };
+        if self.me().assault_bills.is_none() || events.iter().any(|e| e["assault"].is_object()) { return; }
+        let taken: Vec<_> = events.iter().flat_map(|e| ids(&e["surrendered"]["pieces"])).collect();
+        if taken.is_empty() { return; }
+        let dry = self.on(self.side.other(), |r| {
+            let mut any = false;
+            for p in r.own().filter(|p| p.fights() && p.at() == target && p.toe > 0.) {
+                if !taken.contains(&p.id) || r.available(target, Kind::Ammo, std::slice::from_ref(&p.id)) != 0. {
+                    return false;
+                }
+                any = true;
+            }
+            any
+        });
+        if !dry { return; }
+        let mut bills = self.mine().assault_bills.clear().unwrap();
+        let mut returned = 0.;
+        let mut lost = 0.;
+        for (id, bill) in &mut bills {
+            let before = bill.due();
+            if bill.targets.shift_remove(target).is_none() { continue; }
+            if self.v.piece(id).is_none_or(|p| p.side != self.side || p.at() != bill.hex || p.face.shot != bill.rate) {
+                // No matching shooter remains to establish this charge.
+                bill.targets.clear();
+                continue;
+            }
+            // Difference of rounded totals per shooter, including anti-armour.
+            let mut left = before - bill.due();
+            for (source, paid) in bill.paid.iter_mut().rev() {
+                let n = left.min(*paid);
+                if n <= 0. { continue; }
+                left -= n;
+                *paid -= n;
+                // A destroyed or relocated carrier cannot receive an issue.
+                // Never transfer it to another unit or recreate a vanished lot.
+                let slot = match source {
+                    AmmoSource::Unit if self.v.piece(id).is_some_and(|p| p.at() == bill.hex && p.toe > 0.) =>
+                        self.mine().units.get_mut(id).map(|u| &mut u.ammo),
+                    AmmoSource::Dump => self.mine().dumps.get_mut(&bill.hex).map(|d| &mut d.ammo),
+                    AmmoSource::Truck(t) => self.mine().trucks.iter_mut()
+                        .find(|x| x.id == *t && x.hex == bill.hex && x.parked())
+                        .filter(|x| {
+                            let mut cargo = x.cargo.clone();
+                            cargo.ammo += n;
+                            data().load(&x.class).space(&cargo) <= x.count + 1e-8
+                        }).map(|x| &mut x.cargo.ammo),
+                    _ => None,
+                };
+                if let Some(balance) = slot {
+                    *balance += n;
+                    returned += n;
+                } else {
+                    lost += n;
+                }
+            }
+            bill.paid.retain(|(_, n)| *n > 0.);
+        }
+        bills.retain(|_, b| !b.targets.is_empty());
+        if !bills.is_empty() { self.mine().assault_bills.set(bills); }
+        if returned > 0. { self.emit(format!("{target} · {} unused assault ammunition returned (§15.15).", num(returned))); }
+        if lost > 0. { self.emit(format!("{target} · {} ammunition lost with its source.", num(lost))); }
+    }
+
     /// Charge a land order that the engine has accepted. `after` is the
     /// board it left.
     pub fn charge_land(&mut self, order: &Value, events: &[Value], pinned: &[String], after: &'a View) -> Res<Vec<String>> {
@@ -424,7 +534,14 @@ impl<'a> Run<'a> {
         if given(&order["build"]) {
             self.start_field_work(&order["build"])?;
         }
+        if order["assign-forces"].is_object() && self.acting() == Some(self.side) {
+            self.mine().assault_bills.clear();
+        }
         let mut committed = self.pay_fire(order, pinned)?;
+        self.release_dry_assault(order, events);
+        if !matches!(after.clock.segment.as_str(), "force-assignment" | "anti-armour" | "close-assault") {
+            for side in SIDES { self.ledger.army_mut(side).assault_bills.clear(); }
+        }
         self.patrol_trucks(order, events)?;
         committed.extend(self.strikes(events)?);
         self.pay_movement(order, events, pinned)?;
