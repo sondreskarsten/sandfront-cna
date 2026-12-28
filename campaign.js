@@ -104,9 +104,10 @@ function bind(Native,map){
     }catch(e){raw.free();throw e}
   }
   refreshCommand(){
-    const {queue,group,production,reorganised,navalRail,trains,trainWindow}=parse(this.raw.campaignStatus())
+    const {queue,group,production,reorganised,navalRail,hungerByHex,trains,trainWindow}=parse(this.raw.campaignStatus())
     this.trainWindow=trainWindow??(queue[0]?.phase==='axis-rail'&&queue[0].started)
     this.navalRail=!!navalRail
+    this.hungerByHex=!!hungerByHex
     this.trains=trains||[]
     this.reorganised=!!reorganised
     // Passing a support window can change whose secrets are visible
@@ -151,7 +152,7 @@ function bind(Native,map){
   }
   ctx(custom={}){
     const self=this, s=this.state, view=this.board,c=view.clock
-    const ctx={navalRail:this.navalRail,shippingWindows:true,crews:true,scenario:s.scenario,group:s.group,view,map,
+    const ctx={navalRail:this.navalRail,hungerByHex:this.hungerByHex,shippingWindows:true,crews:true,scenario:s.scenario,group:s.group,view,map,
       turn:c.game_turn,stage:c.stage,phase:c.phase,side:view.to_act,
       raids:s.raids,training:s.training,works:s.works,air:s.air,logistics:s.logistics,convoys:s.convoys,production:s.production,...this.current,...custom,
       airLandable(id,h,drop){return self.raw.airLandable(id,h,!!drop)},

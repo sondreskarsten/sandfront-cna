@@ -101,6 +101,7 @@ impl Game {
     pub fn combined_with_readings(slug: &str, seed: u64, naval: bool, readings: &str) -> Result<Self> {
         let choices: std::collections::BTreeMap<String, bool> = serde_json::from_str(readings)?;
         let mut game = Self::combined_with_rail(slug, seed, naval)?;
+        game.state.ruleset.set("F75", 1).map_err(anyhow::Error::msg)?;
         for (id, alternate) in choices {
             anyhow::ensure!(id.starts_with('F'), "Expected an F reading, got {id}");
             game.state.ruleset.set(&id, if alternate { 2 } else { 1 })
@@ -158,6 +159,9 @@ impl Game {
         let command = self.state.command()?;
         let mut status = command.status();
         status["navalRail"] = json!(self.state.naval_rail());
+        if self.state.hunger_by_hex() {
+            status["hungerByHex"] = json!(true);
+        }
         if self.state.axis_train_window() {
             status["trainWindow"] = json!(true);
             status["trains"] = json!(self.state.naval_train_orders(self.data));

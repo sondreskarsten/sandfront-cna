@@ -1540,6 +1540,14 @@ impl GameState {
             .iter()
             .any(|c| self.plain_in_hex(data, &c.hex, Kind::Offence));
         let paren_d = !self.plain_in_hex(data, target, Kind::Defence);
+        // F118 B deducts the gun share before dividing ordinary losses across
+        // attacking hexes. Exposure is determined before any losses.
+        let exposed_before = (self.ruleset.f118 == cna_rules::ruleset::F118::Included)
+            .then(|| self.exposed_guns(data, phasing, &attacker_ids));
+        let ordinary_a = exposed_before.as_ref().map_or(a_lost, |ids| {
+            self.ordinary_assault_loss(data, ids, a_lost, false)
+        });
+        let ordinary_d = self.ordinary_assault_loss(data, &in_hex, d_lost, overrun);
         // The attacker's loss is shared over the hexes it came from by
         // the raw points each sent (15.83e).
         let mut sent: BTreeMap<HexId, u32> = BTreeMap::new();
@@ -1548,7 +1556,7 @@ impl GameState {
                 self.raw_points(data, &self.pieces[&c.piece], Kind::Offence, c.points);
         }
         let mut a_taken = Vec::new();
-        for (hex, lost) in in_proportion(a_lost, &sent) {
+        for (hex, lost) in in_proportion(ordinary_a, &sent) {
             let mut shares: Vec<Share> = attackers
                 .iter()
                 .filter(|c| c.hex == hex)
@@ -1571,7 +1579,7 @@ impl GameState {
             data,
             &mut defender_shares,
             |_, p| p.per_point(Kind::Defence, paren_d),
-            d_lost,
+            ordinary_d,
             None,
             &mut events,
         );
@@ -1580,7 +1588,7 @@ impl GameState {
         // raw points lost, the attacker's in the assaulting hexes whether
         // or not they joined; in an overrun the defender's back guns too.
         let joined: BTreeSet<PieceId> = attacker_ids.iter().cloned().collect();
-        let a_exposed = self.exposed_guns(data, phasing, &attacker_ids);
+        let a_exposed = exposed_before.unwrap_or_else(|| self.exposed_guns(data, phasing, &attacker_ids));
         let a_gun = self.gun_losses(data, &a_exposed, a_lost, &joined, false, &mut events);
         let d_gun = self.gun_losses(
             data,
@@ -1842,6 +1850,22 @@ impl GameState {
         v
     }
 
+    fn vulnerable_gun(&self, data: &Data, id: &PieceId, overrun: bool) -> bool {
+        let p = &self.pieces[id];
+        p.hex().is_some() && self.is_gun_unit(data, p)
+            && (overrun || self.combat.forward.contains(id))
+    }
+
+    fn ordinary_assault_loss(&self, data: &Data, ids: &[PieceId], raw: u32, overrun: bool) -> u32 {
+        if self.ruleset.f118 == cna_rules::ruleset::F118::Included
+            && ids.iter().any(|id| self.vulnerable_gun(data, id, overrun))
+        {
+            raw - raw.div_ceil(2)
+        } else {
+            raw
+        }
+    }
+
     /// Vulnerability losses on forward guns (15.84): enough gun points
     /// to absorb half the raw points lost, at least one when any was.
     fn gun_losses(
@@ -1859,12 +1883,7 @@ impl GameState {
         let needed = raw_lost.div_ceil(2).max(1);
         let mut shares: Vec<Share> = ids
             .iter()
-            .filter(|id| {
-                let p = &self.pieces[*id];
-                p.hex().is_some()
-                    && self.is_gun_unit(data, p)
-                    && (overrun || self.combat.forward.contains(*id))
-            })
+            .filter(|id| self.vulnerable_gun(data, id, overrun))
             .map(|id| Share {
                 piece: id.clone(),
                 points: self.pieces[id].toe,
@@ -2131,6 +2150,22 @@ mod tests {
         let at = state.pieces[&krrc].hex().unwrap().clone();
         state.pieces.get_mut(&rha).unwrap().location = Location::Hex(at);
         (state, krrc, rha)
+    }
+
+    #[test]
+    fn f118_only_reserves_a_share_when_guns_are_exposed() {
+        let data = graziani();
+        let (mut state, krrc, rha) = rha_beside_krrc(&data);
+        let gun = std::slice::from_ref(&rha);
+        assert_eq!(state.ordinary_assault_loss(&data, gun, 5, true), 5);
+        state.ruleset.set("F118", 2).unwrap();
+        assert_eq!(state.ordinary_assault_loss(&data, gun, 5, false), 5);
+        assert_eq!(state.ordinary_assault_loss(&data, gun, 5, true), 2);
+        assert_eq!(state.ordinary_assault_loss(&data, &[krrc], 5, true), 5);
+        state.combat.forward.insert(rha.clone());
+        for (raw, ordinary) in [(0, 0), (1, 0), (4, 2), (5, 2)] {
+            assert_eq!(state.ordinary_assault_loss(&data, gun, raw, false), ordinary);
+        }
     }
 
     #[test]
