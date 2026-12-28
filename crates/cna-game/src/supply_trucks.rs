@@ -168,7 +168,8 @@ impl GameState {
                 }
                 Order::AttachMotorisation { piece } => {
                     if let Some(p) = self.pieces.get(piece).filter(|p| p.kind.is_supply()) {
-                        ensure!(held.insert(piece.clone(), p.supply_transport_needed()).unwrap_or(0) == 0,
+                        let need = p.supply_transport_needed();
+                        ensure!(held.insert(piece.clone(), need).unwrap_or(0) < need,
                             "supply transport already assigned");
                     }
                 }
@@ -405,6 +406,39 @@ mod tests {
         dummy.motorised += 1;
         assert_eq!(game.cpa(&dummy), Some(15));
         assert_eq!(game.supply_convoys[&AXIS][0].trucks, trucks(30, 0, 0));
+    }
+
+    #[test]
+    fn a_partial_convoy_can_be_completed_from_the_hex_pool() {
+        let data = Data::load("grazianis-offensive").unwrap();
+        let mut game = GameState::with_modules(&data, 53, Modules::UNASKED).unwrap();
+        let id = PieceId::supply(AXIS, 16);
+        game.apply(&data, AXIS, Order::Place {
+            piece: id.clone(), hex: HexId::parse("C4218").unwrap(),
+        }).unwrap();
+        game.apply(&data, AXIS, place("C4218", trucks(0, 0, 5))).unwrap();
+        begin(&mut game, &data);
+        let assign = |points| Order::TransferSupplyTransport {
+            piece: id.clone(), convoy: 1, points,
+        };
+        let attach = Order::AttachMotorisation { piece: id.clone() };
+        game.apply(&data, AXIS, assign(4)).unwrap();
+        refuse(&mut game, &data, attach.clone());
+        assert_eq!(game.motorisation[&AXIS]["C4218"], 25);
+        game.apply(&data, AXIS, assign(1)).unwrap();
+        let mut game = GameState::from_json(&game.to_json().unwrap(), &data).unwrap();
+        let events = game.apply(&data, AXIS, attach.clone()).unwrap();
+        assert_eq!(events, vec![Event::MotorisationAttached { piece: id.clone(), points: 25 }]);
+        assert!(!game.motorisation[&AXIS].contains_key("C4218"));
+        assert_eq!(game.pieces[&id].motorised, 30);
+        refuse(&mut game, &data, attach);
+        let mut game = GameState::from_json(&game.to_json().unwrap(), &data).unwrap();
+        let mut forged = game.clone();
+        forged.pieces.get_mut(&id).unwrap().motorised = 35;
+        assert!(GameState::from_json(&forged.to_json().unwrap(), &data).is_err());
+        game.apply(&data, AXIS, assign(-30)).unwrap();
+        assert_eq!(game.supply_convoys[&AXIS][0].trucks, trucks(0, 30, 0));
+        GameState::from_json(&game.to_json().unwrap(), &data).unwrap();
     }
 
     #[test]
