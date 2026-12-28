@@ -692,8 +692,9 @@
       fuel: v.combined ? "stack and local stocks" : fuelFrom
         ? sourceLabel(v, fuelFrom, id => label(v.pieces[id]).short) : "nearest supply in range",
       retreat: retreat ? { distance: retreat.hexes, stand, note: retreatException(retreat)?.note } : undefined,
+      fuelShort: !reach.illegal ? reach.fuel_shortfall?.short : undefined,
       fuelNote: (source: RouteFuel) => routeFuelText(source, id =>
-        v.pieces[id]?.side === actor ? label(v.pieces[id]).short : "first-line trucks"),
+        v.pieces[id]?.side === actor ? label(v.pieces[id]).long : "first-line trucks"),
       targets: reaches, refusal: reach.illegal ? phaseReason(reach.illegal.reason, v.combined) : fuelGap,
     } : null;
     if (!move && !v.support) return;

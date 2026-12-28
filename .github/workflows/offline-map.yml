@@ -63,6 +63,11 @@ jobs:
             mkdir -p "proof/$test"
             python -X utf8 -u "theatre3d/test-$test.py" "proof/$test" || failed=1
           done
+          if node tests/route-supply.mjs --fixtures "$RUNNER_TEMP/route-supply"; then
+            python -X utf8 -u theatre3d/test-route-supply.py "$RUNNER_TEMP/route-supply" proof/route-supply || failed=1
+          else
+            failed=1
+          fi
           mkdir -p proof/supply
           if node theatre3d/test-supply-orders.mjs "$RUNNER_TEMP/convoy.json"; then
             python -X utf8 -u theatre3d/test-supply-orders.py "$RUNNER_TEMP/convoy.json" proof/supply || failed=1

@@ -152,7 +152,7 @@
             <i style:flex-grow={source.tank}></i><i style:flex-grow={source.dump}></i>
             {#each source.trucks as truck}<i style:flex-grow={truck.fuel}></i>{/each}
           </div>
-          {routeFuelText(source, nameOf)}
+          {routeFuelText(source, id => view.pieces[id]?.side === view.to_act ? label(view.pieces[id]).long : "first-line trucks")}
         </div>
       {:else}
         <p class="fuel">Fuel needed (§49.13) · {fuel}{#if under} · {under.fuel}{#if under.carrier_fuel} + {under.carrier_fuel} for carriers{/if} to {under.hex}{/if}. Drawn from the stack and local stocks.</p>
