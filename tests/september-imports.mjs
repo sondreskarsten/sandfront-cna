@@ -122,3 +122,86 @@ test('both bookings travel once on turn 2 and the new planner offers turn 3 only
   assert.deepEqual(sea(q).sailing,booked.orders)
   roundTrip(q)
 })
+
+test('Tobruk accepts two full stages separately and rejects excess in either stage',t=>{
+  const g=fresh()
+  t.after(()=>g.free())
+  LandOrders.deploy(g)
+  book(g,'custom-1','lane-1-6','stage-1-6-1','load-1-6-1-fuel-100','back')
+  reject(g,s=>s.scheduled[1].orders[0].cargo.fuel=8000,/port stage capacity/)
+  reject(g,s=>s.scheduled[1].orders[0].stage=4,/manifest/i)
+  reject(g,s=>{
+    s.scheduled[1].tons=20000
+    s.scheduled[1].orders[0].cargo.fuel=96000
+  },/shipping allocation/i)
+  // A valid but different die and corresponding chart allowance must
+  // also be refused. The two September dice belong to this seed.
+  reject(g,s=>Object.assign(s.scheduled[1],{die:5,tons:15000}),/convoy roll/)
+  for(const stage of [1,2]){
+    book(g,'custom-2','lane-2-6','stage-2-6-'+stage,'load-2-6-'+stage+'-fuel-5440')
+  }
+  const split=sea(g).scheduled[2].orders
+  assert.deepEqual(split,[{lane:6,stage:1,cargo:{fuel:5440}},{lane:6,stage:2,cargo:{fuel:5440}}])
+  roundTrip(g)
+  reject(g,s=>s.scheduled[2].orders[1].stage=1,/port stage capacity/)
+  reject(g,s=>s.scheduled[2].orders[0].cargo.fuel++,/port stage capacity/)
+  book(g,'end','end','end','end')
+  assert.deepEqual(sea(g).sailing,[{lane:6,stage:1,cargo:{fuel:100}}])
+  reject(g,s=>s.sailing[0].cargo.fuel=400000,/port stage capacity/)
+  reject(g,s=>s.sailing.push({lane:6,stage:1,cargo:{fuel:5341}}),/port stage capacity/)
+  // Controls on copies of a closed schedule. A damaged or captured port
+  // can still have an incoming order. Cancellation is resolved in play.
+  for(const change of [{damage:1},{owner:'cw'}]){
+    const copy=state(g)
+    Object.assign(copy.sandfront.convoys.ports.find(p=>p.name==='Tobruk'),change)
+    for(const loader of [Game,Native]){
+      const restored=loader.load(JSON.stringify(copy))
+      try{
+        if(loader===Game)assert.deepEqual(sea(restored).scheduled[2].orders,split)
+      }finally{restored.free()}
+    }
+  }
+  roundTrip(g)
+})
+
+test('the rolled limit survives sailing independently of port capacity',t=>{
+  const g=fresh()
+  t.after(()=>g.free())
+  LandOrders.deploy(g)
+  book(g,'custom-1','lane-1-2','stage-1-2-1','load-1-2-1-fuel-80000',
+    'dispatch-2-front','end','end','end')
+  // Tripoli itself accepts 15,000 t. This turn rolled 10,000.
+  assert.deepEqual(sea(g).sailing,[{lane:2,stage:1,cargo:{fuel:80000}}])
+  roundTrip(g)
+  reject(g,s=>s.sailing[0].cargo.fuel++,/rolled capacity/)
+  reject(g,s=>s.sailing.push({lane:3,stage:2,cargo:{stores:1}}),/rolled capacity/)
+})
+
+test('a real strike can reduce a valid sailing before the save',()=>{
+  const g=fresh()
+  try{
+    LandOrders.deploy(g)
+    const fuel=()=>sea(g).sailing.find(o=>o.lane===2)?.cargo.fuel
+    let before
+    for(let i=0;i<24;i++){
+      const v=view(g)
+      if(!v.support)break
+      if(v.to_act==='cw'&&v.support.phase==='convoys')before??=fuel()
+      issue(g,v.to_act,LandOrders.candidates(g,v)[0].order)
+    }
+    assert.equal(before,13656)
+    assert.equal(fuel(),12973)
+    roundTrip(g)
+  }finally{g.free()}
+})
+
+test('reload keeps the actual September rolls with a 64-bit seed',()=>{
+  const g=Game.combinedWithOpening('campaign-game',981237981231238814n,true,{})
+  try{
+    LandOrders.deploy(g)
+    assert.deepEqual(Object.values(sea(g).scheduled).map(p=>p.die),[1,6])
+    roundTrip(g)
+    book(g,'dispatch-1-front','dispatch-2-front','end','end','end')
+    roundTrip(g)
+  }finally{g.free()}
+})
