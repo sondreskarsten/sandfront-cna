@@ -35,8 +35,8 @@
   import StartingStores from "./StartingStores.svelte";
   import Tripoli from "./Tripoli.svelte";
   import StartScreen from "./StartScreen.svelte";
-  import { localCommand, rememberCommand, resumeCommand, emptyFieldOrder, pendingPlacement } from "./local-command";
-  import { movementOpening } from "./mobile-formations";
+  import { localCommand, rememberCommand, resumeCommand, emptyFieldOrder, pendingPlacement, suggestedLosses } from "./local-command";
+  import { movementOpening, interruptedMarch, hasMarch } from "./mobile-formations";
   import Lobby from "./Lobby.svelte";
   import { type Account, SIGN_IN_URL, me } from "./lobby";
   import JoinScreen from "./JoinScreen.svelte";
@@ -102,9 +102,11 @@
   let ordersPanel=$state<HTMLDivElement>();
   let boardWidth=$state(0);
   let staff=$state({axis:false,cw:false});
+  let autoLoss=$state({axis:false,cw:false});
   let findFormation = $state(false);
   let opening = false;
-  function cancelOpening() { opening = false; }
+  let returnToMarch = false;
+  function cancelOpening() { opening = false; returnToMarch = false; }
   let seats:Seats=$state({axis:'human',cw:'human'});
   let privacy=$state(false), paused=$state(false), deploying=$state(false), busy=$state(false);
   let editing=$state(false), pace=$state(350), problem=$state(''), message=$state(''), input=$state(''), prompt=$state('');
@@ -162,6 +164,7 @@
     version++
     seats[side]='human'
     staff[side]=false
+    autoLoss[side]=false
     paused=false
     message='';problem='';advice=null;hex=null
     autosaveNow()
@@ -188,6 +191,16 @@
     busy=true;problem=''
     try{
       let pick:Candidate|undefined
+      if(lossAnswer){
+        const position=view;
+        const checked=await engine.preview(who, {"take-losses":{losses:lossAnswer}})
+        if(token!==version||position!==view)return
+        if("illegal" in checked)throw Error("Review these losses. The suggested allocation needs a decision.")
+        // The same answer as the manual default, including held combat dice.
+        if(!await queueOrder("pass",()=>token===version && position===view,
+          sideName(who)+" staff assigned combat losses."))throw Error("Review the loss allocation.")
+        return
+      }
       if(emptyAnswer)pick={id:"empty",order:emptyAnswer,description:"No eligible units"}
       else if(seat==='model'&&!delegated){
         const r=await fetch('/api/land',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({save:current.save()})})
@@ -207,7 +220,7 @@
       }else pick=window.LandOrders.candidates(current,view)[0]
       if(!pick)throw Error('No automatic choice found. Check your commander settings.')
       if(!await queueOrder(pick.order,()=>token===version))throw Error('Automatic order declined. Review the field log.')
-      message=who===view?.to_act&&automatic?pick.description:''
+      if(who===view?.to_act&&automatic)message=pick.description
     }catch(e){if(token===version)fail(e)}
     finally{if(token===version)busy=false}
   }
@@ -231,6 +244,7 @@
   function configure(config: ReturnType<typeof localCommand>) {
     seats=config.seats
     staff=config.staff
+    autoLoss=config.autoLoss
     findFormation=config.findFormation
     paused=config.paused
     privacy=config.privacy
@@ -333,7 +347,29 @@
   const maintenance = $derived(view?.clock.phase === "repair" && !view.pending && !view.support &&
     !pendingPlacement(view) && !view.tripoli_tows?.some(t => t.stage === 0) && !squadrons(view).length && !towable(view).length);
   const delegated = $derived(!!view?.to_act && seats[view.to_act] !== "bot" && staff[view.to_act] && (!!view.support || maintenance));
-  const automatic=$derived(!!view?.to_act&&(seats[view.to_act]!=='human'||delegated||!!emptyAnswer));
+  const lossAnswer = $derived(engine instanceof LocalEngine && view?.to_act && chapter < 0 &&
+    seats[view.to_act] === "human" && autoLoss[view.to_act] ? suggestedLosses(view) : null);
+  let interrupted = $state.raw<ReturnType<typeof interruptedMarch>>(null);
+  $effect(() => {
+    const e = engine, v = view;
+    interrupted = null;
+    if (!(e instanceof LocalEngine) || !v?.to_act || !v.paused || chapter >= 0 || curtain ||
+        seats[v.to_act] !== 'human') return;
+    const stop = interruptedMarch(v);
+    if (!stop) return;
+    let active = true;
+    const current = () => active && view === v && engine === e;
+    void hasMarch(e, v, stop, current).then(legal => {
+      if (!legal || !current()) return;
+      interrupted = stop;
+      if (!returnToMarch || privacy || paused || editing || planning || curtain ||
+          !findFormation || pendingPlacement(v) || document.querySelector("dialog[open]")) return;
+      cancelOpening();
+      void locateFormation(stop.hex, stop.leads[0], stop.leads);
+    }).catch(() => { /* Keep ordinary selection available if route validation failed. */ });
+    return () => { active = false; };
+  });
+  const automatic=$derived(!!view?.to_act&&(seats[view.to_act]!=='human'||delegated||!!emptyAnswer||!!lossAnswer));
   // Pausing a computer seat is for watching. A human may still intervene
   // in their own delegated support while paused.
   const watching=$derived(!online && chapter<0 && !view?.over && !!view?.to_act && seats[view.to_act]!=='human');
@@ -577,7 +613,7 @@
   function send(order: Order, current?: () => boolean): Promise<boolean> {
     return queueOrder(order, () => !watching && (current ? current() : !planning));
   }
-  function queueOrder(order: Order, current: () => boolean): Promise<boolean> {
+  function queueOrder(order: Order, current: () => boolean, staffNote?: string): Promise<boolean> {
     // Recheck at dispatch. A previous click may hand over the keyboard
     // before this queued command runs. Only a live map confirmation has
     // a current-offer check while a draft is open.
@@ -586,14 +622,14 @@
     const run = orders.then(() => {
       if (curtain || session !== engine || actor !== view?.to_act) return false;
       if (!current()) return false;
-      return sendNow(order);
+      return sendNow(order, staffNote);
     });
     orders = run.catch(() => false);
     return run;
   }
   let orders: Promise<unknown> = Promise.resolve();
 
-  async function sendNow(order: Order): Promise<boolean> {
+  async function sendNow(order: Order, staffNote?: string): Promise<boolean> {
     const e = engine;
     if (chapter>=0 || !e || !view || !view.to_act) return false;
     // Online, orders go as this seat; the server would refuse the other side's.
@@ -626,7 +662,7 @@
     const next = await e.view();
     preparing = false;
     if (before.pending && "declare-zoc" in before.pending && !before.pending["declare-zoc"].at_start &&
-        next.to_act !== before.to_act && !next.pending && !next.support && next.clock.segment === "movement") {
+        next.to_act !== before.to_act && !next.pending && !next.support && !next.paused && next.clock.segment === "movement") {
       message = "Control declared. Select the stopped stack to continue or change its route.";
     }
     if(before.support||next.support){
@@ -644,13 +680,14 @@
     opening = e instanceof LocalEngine && findFormation && next.to_act !== null &&
       seats[next.to_act] === "human" && !paused && !editing && !privacy &&
       !pendingPlacement(next) && movementOpening(before, next);
+    returnToMarch = !!next.paused && before.to_act !== next.to_act;
     view = next;
     // Online, the stream logs every order, this seat's own included.
     if (!(e instanceof NetworkEngine)) {
       log = withEvents(
         log,
         clockLine(before),
-        formatEvents(r.ok, name, before.combined),
+        [...(staffNote ? [staffNote] : []), ...formatEvents(r.ok, name, before.combined)],
       );
       curtain = curtainAfter(before.to_act, view.to_act);
     }
@@ -911,13 +948,13 @@
     void locateFormation(h, id);
   }
 
-  async function locateFormation(h: HexId, id: PieceId) {
+  async function locateFormation(h: HexId, id: PieceId, group = [id]) {
     const unit = view?.pieces[id];
     if (!unit || unit.side !== view?.to_act || typeof unit.location !== "object" ||
         !("hex" in unit.location) || unit.location.hex !== h || curtain) return;
     select(h);
     picked = null;
-    ticked = [id];
+    ticked = [...group];
     map?.goTo(h);
     await tick();
     if (view?.pieces[id] === unit && hex === h && !curtain)
@@ -1004,7 +1041,7 @@
       await writeAutosave(json, () => { if (sequence === saveSequence) savePending = true; });
       if (sequence === saveSequence) {
         saveWarning = "";
-        void rememberCommand(json, {seats: {...seats}, staff: {...staff}, paused, privacy, pace, findFormation}, () => sequence === saveSequence);
+        void rememberCommand(json, {seats: {...seats}, staff: {...staff}, autoLoss: {...autoLoss}, paused, privacy, pace, findFormation}, () => sequence === saveSequence);
       }
     } catch {
       if (sequence === saveSequence) saveWarning = "Autosave unavailable. Use Save to export your position.";
@@ -1156,10 +1193,13 @@
         {#if view?.combined&&seats[seat]!=='bot'}
           <label class="sf-staff"><input type="checkbox" data-testid={'staff-'+seat} bind:checked={staff[seat]}/> Delegate all {sideName(seat)} support orders and routine repairs</label>
         {/if}
+        {#if seats[seat]==='human'}
+          <label class="sf-staff"><input type="checkbox" data-testid={'losses-'+seat} bind:checked={autoLoss[seat]}/> Apply default {sideName(seat)} combat losses automatically</label>
+        {/if}
       {/each}
       <label class="sf-seat">Time between orders<select data-testid="pace" bind:value={pace}><option value={1000}>1 second</option><option value={350}>Fast</option><option value={80}>Brisk</option><option value={10}>Maximum speed</option></select></label>
-      <label><input type="checkbox" data-testid="find-formation" bind:checked={findFormation} disabled={privacy}/> Show a ready formation when movement begins</label>
-      <label><input type="checkbox" bind:checked={privacy}/> Hide the board for hot-seat handover</label>
+      <label class="sf-staff"><input type="checkbox" data-testid="find-formation" bind:checked={findFormation} disabled={privacy}/> {privacy ? "Automatic camera off during private handovers" : "Find ready formations and return to interrupted moves"}</label>
+      <label class="sf-staff"><input type="checkbox" bind:checked={privacy}/> Hide the board for hot-seat handover</label>
       <p class="sf-explain">Play locally with open information. The handover screen keeps replies out of sight. Saves contain the complete position.</p>
       {#if !available.axis && !available.cw}<p class="sf-explain">For connected models, start the included Node server and configure one or both commanders. You can also copy orders to a model here.</p>{/if}
       {#if !view?.over && !watching}
@@ -1190,7 +1230,8 @@
     <TopBar {planning} studying={chapter>=0} {view} hex={hover||hex} title={LocalEngine.scenarioName(view.scenario)} oncommand={commanders} />
     <div class="body">
       <main class="board" data-watching={watching || undefined}
-        data-field-move={purpose==="move" && view.clock.phase==="movement-combat" && onMap && ticked.length>0 || undefined}
+        data-field-order={(purpose==="move" && view.clock.phase==="movement-combat" && onMap && ticked.length>0) ||
+          (view.pending && "losses" in view.pending) || undefined}
         bind:clientWidth={boardWidth} inert={deploying || busy || (automatic&&!paused)}>
         <Map game={view} onfront={()=>{if(view?.support)hex=null}}
           onempty={()=>{if(preparing&&!storesPanel?.selectAt(null))hex=null}}
@@ -1256,6 +1297,21 @@
                 <h2 data-testid="watch-phase">{view.pending ? 'Resolving orders' : view.support?.title ?? stageGuide[0]}</h2>
                 <p>{paused ? 'Step plays one order at a time.' :
                   spectator ? 'Both commanders are playing automatically.' : 'The game stops at your next decision.'}</p>
+              {:else if lossAnswer && !paused}
+                <h2>Assigning combat losses</h2>
+                <p>Staff will use the default allocation. Pause to choose casualties yourself.</p>
+              {:else if view.pending && "losses" in view.pending && autoLoss[view.to_act] && pendingPlacement(view)}
+                <h2>Review combat losses</h2>
+                <p data-testid="loss-placement">Staff paused because of fresh captures. Assign these losses yourself before combat continues.</p>
+              {:else if interrupted}
+                {@const stop = interrupted}
+                <h2>March interrupted · {stop.hex}</h2>
+                <p>Check the remaining route. Giving a different order ends this march and can trigger breakdowns.</p>
+                <button type="button" class="sf-ochre" data-testid="interrupted-march" disabled={busy||planning}
+                  onclick={()=>locateFormation(stop.hex, stop.leads[0], stop.leads)}>Show stopped formation ↗</button>
+              {:else if view.paused && !view.pending && !view.support && view.clock.segment === "movement"}
+                <h2>Movement after contact</h2>
+                <p>Only a verified route can resume this move. Select another stack on the map or end movement to stop here and check for breakdowns.</p>
               {:else if gunPlan}
                 <h2>Anti-aircraft fire</h2>
                 <p>Guns fire automatically. Set priorities for this position before raids are revealed.</p>
@@ -1294,7 +1350,7 @@
                 {/if}
                 <button onclick={()=>manual(plans[view!.scenario][4])} data-testid="objectives">Objectives ↗</button>
               </div>
-              {#if purpose==="move" && view.clock.phase==="movement-combat" && !view.pending && !view.support &&
+              {#if purpose==="move" && view.clock.phase==="movement-combat" && !view.paused && !view.pending && !view.support &&
                 engine instanceof LocalEngine && !automatic && !curtain && !deploying && !busy && !planning && !editing &&
                 !custom.length && !stopping && !march && !tow && !flying && !assault}
                 <NextFormation {view} {engine} selected={ticked} locate={locateFormation} onready={showOpening} />

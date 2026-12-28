@@ -48,6 +48,8 @@ def trial(browser, side, width, height):
         expect(test('seat-' + side)).to_have_value('human')
         expect(test('seat-' + other)).to_have_value('bot')
         expect(test('staff-' + side)).to_be_checked()
+        expect(test('losses-' + side)).to_be_checked()
+        expect(test('find-formation')).to_be_checked()
         assert save() == before
         assert not errors, errors
         print('PASS resumed command', side)

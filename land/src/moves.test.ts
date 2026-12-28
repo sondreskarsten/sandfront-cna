@@ -250,10 +250,19 @@ describe("the standing loss order a unit's owner sets (12.45, 14.4x, 15.83)", ()
     expect(lossOrderDraft(v, unit({ loss_order: ["A13"] }))).toEqual(["A13", "A9", "A10"]);
   });
 
-  it("offers nothing for an enemy unit, while something is pending, or with fewer than two entries with points", () => {
+  it("lets even a single weapon take priority over unlisted points in the stack", () => {
+    const piece = unit({ weapons: [{ weapon: "A9", points: 4 }, { weapon: "A10", points: 0 }] });
+    expect(lossOrderDraft(v, piece)).toEqual(["A9"]);
+    expect(lossOrderDraft(v, { ...piece, loss_order: ["A9"] })).toEqual(["A9"]);
+    for (const patch of [{ support: {} }, { over: {} }, { paused: {pieces:["rtr"],start:"C4020"} },
+        {fresh_prisoners:{cw:{C3821:40}}}])
+      expect(lossOrderDraft({ ...v, ...patch } as View, piece)).toBeNull();
+  });
+
+  it("offers nothing for an enemy unit, a pending response or no remaining weapons", () => {
     expect(lossOrderDraft({ ...v, to_act: "axis" } as View, unit())).toBeNull();
     expect(lossOrderDraft({ ...v, pending: { "forced-retreat": {} } } as unknown as View, unit())).toBeNull();
-    expect(lossOrderDraft(v, unit({ weapons: [{ weapon: "A9", points: 4 }, { weapon: "A10", points: 0 }] }))).toBeNull();
+    expect(lossOrderDraft(v, unit({ weapons: [{ weapon: "A10", points: 0 }] }))).toBeNull();
     expect(lossOrderDraft(v, unit({ weapons: undefined }))).toBeNull();
   });
 

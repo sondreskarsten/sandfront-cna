@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { emptyCombatOrder, emptyFieldOrder, localCommand, rememberCommand, resumeCommand } from "./local-command";
+import { emptyCombatOrder, emptyFieldOrder, localCommand, rememberCommand, resumeCommand, suggestedLosses } from "./local-command";
 import type { SealedOptions, View } from "./types";
 
 describe("local field command", () => {
@@ -10,10 +10,26 @@ describe("local field command", () => {
       expect(config.seats[side === "cw" ? "axis" : "cw"]).toBe("bot");
       expect(config.staff[side]).toBe(true);
       expect(config.findFormation).toBe(true);
+      expect(config.autoLoss[side]).toBe(true);
+      expect(config.autoLoss[side === "cw" ? "axis" : "cw"]).toBe(false);
       expect(localCommand(side).staff[side]).toBe(false);
     }
     expect(localCommand().seats).toEqual({ axis: "human", cw: "human" });
     expect(localCommand().findFormation).toBe(false);
+    expect(localCommand().autoLoss).toEqual({axis:false,cw:false});
+  });
+
+  it("checks the complete visible allocation and protects open placement windows", () => {
+    const one = { piece: "u", points: 2, weapon: "gun", rate: 2 };
+    const ask = { side:"axis", needed:4, usual:[one], options:[one] };
+    const view = { to_act:"axis", pending:{ losses:{ask} } } as unknown as View;
+    expect(suggestedLosses(view)).toEqual([one]);
+    for (const change of [{side:"cw"}, {needed:5}, {usual:[]}, {options:[]}, {options:undefined},
+        {usual:[{...one,points:3}]}, {usual:[{...one,weapon:"missing"}]}, {usual:[{...one,rate:4}]}])
+      expect(suggestedLosses({...view, pending:{losses:{ask:{...ask,...change}}}} as View)).toBeNull();
+    for (const change of [{over:{}}, {support:{}}, {pending:{"forced-retreat":{}}}, {pending:{"patrol-losses":{}}},
+        {fresh_prisoners:{axis:{C3821:40}}}, {fresh_wrecks:{axis:{C3821:{tank:1}}}}, {fresh_tanks:{axis:{C3821:{tank:1}}}}])
+      expect(suggestedLosses({...view,...change} as View)).toBeNull();
   });
 
   it("only answers empty lists for the current sealed step", () => {
@@ -112,6 +128,8 @@ describe("local field command", () => {
       const [[key, value]] = data;
       data.set(key, JSON.stringify({ ...JSON.parse(value), findFormation: undefined }));
       expect((await resumeCommand("position")).findFormation).toBe(true);
+      data.set(key, JSON.stringify({ ...JSON.parse(value), autoLoss: undefined }));
+      expect((await resumeCommand("position")).autoLoss).toEqual({axis:false,cw:false});
       expect((await resumeCommand("elsewhere")).findFormation).toBe(false);
     } finally {
       vi.unstubAllGlobals();

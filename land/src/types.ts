@@ -707,6 +707,8 @@ export interface View {
   pending: Pending | null;
   cycle: number;
   moved: PieceId[];
+  /** Own formation awaiting continuation after a response. */
+  paused?: { pieces: PieceId[]; start: HexId };
   zoc: Record<HexId, boolean>;
   continuing: PieceId[];
   shifted: PieceId[];

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Piece, Reach, View } from "./types";
-import { fieldLeads, fieldNavigator, movementOpening } from "./mobile-formations";
+import { fieldLeads, fieldNavigator, movementOpening, interruptedMarch } from "./mobile-formations";
 
 const unit = (id: string, hex: string, other: Partial<Piece> = {}) =>
   ({id, location: {hex}, side: "axis", kind: "combat", ...other}) as Piece;
@@ -27,6 +27,18 @@ const route = (hex:string) => ({hex,path:[hex]}) as Reach;
 const yes = () => true;
 
 describe("next mobile unit", () => {
+  it("returns only the interrupted formation, without picking up bystanders", () => {
+    const v = { ...army(), paused: {pieces:["hq","local"],start:"C2102"} };
+    expect(interruptedMarch(v)).toEqual({hex:"C2103",leads:["hq"]});
+    expect(fieldLeads(v)).toEqual([]);
+    const both = {...v, pieces:{...v.pieces,camp:unit("camp","C2103",{kind:"hq"})},
+      paused:{...v.paused,pieces:["hq","camp","local"]}};
+    expect(interruptedMarch(both)).toEqual({hex:"C2103",leads:["hq","camp"]});
+    for (const pieces of [[], ["missing"], ["enemy"], ["hq","apart"]])
+      expect(interruptedMarch({...v, paused:{...v.paused,pieces}})).toBeNull();
+    expect(interruptedMarch({...v,to_act:"cw"})).toBeNull();
+    expect(interruptedMarch({...v,pending:{"declare-zoc":{side:"cw",hexes:[],at_start:false}}})).toBeNull();
+  });
   it("recognises a new movement phase or cycle, never a march in progress", () => {
     const next = { ...army(), moved: [] };
     const reserve = { ...next, clock: { ...next.clock, segment: "reserve-release" as const } };
