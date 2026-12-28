@@ -67,6 +67,11 @@ function bind(Native,map){
     if(data.ready)for(const key of ['air','logistics','convoys'])check(mod(key).validate(data[key])!==false,'Invalid '+key+' record.')
     if(data.ready){
       for(const [k,none] of [['works',[]],['training',{}],['raids',{}]])if(!data[k]){data[k]=none;fresh.push(k)}
+      if(data.queue?.some(w=>w.phase==='axis-rail')){
+        const marks=Object.entries(data.logistics.axis.applied)
+        check(!marks.some(([key,value])=>key.startsWith('axis-rail/'+head.clock.game_turn+'.')&&value==='done'),
+          'Axis railway already closed this game turn.')
+      }
       mod('works').validate(data.works)
       check(globalThis.SandRaids?.validate(data.raids)!==false,'Invalid raid record.')
       mod('production').validateTraining?.(data.training)

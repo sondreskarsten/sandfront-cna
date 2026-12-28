@@ -77,6 +77,12 @@ test('§54.43 F206 B puts freight, trucks and troop trains in one naval window',
   assert.ok(events.some(e=>e.railed?.to==='D3605'))
   assert.equal(read(replay).pieces[id].location.hex,'D3605')
   assert.deepEqual(replay.state.logistics.axis.troops,['east'])
+  const logged=JSON.parse(replay.save()).sandfront.actions.at(-1)
+  assert.deepEqual(logged.slice(1),['axis','axis-rail',ride])
+  const resumed=load(t,replay.save())
+  assert.equal(resumed.save()===replay.save(),true)
+  assert.deepEqual(ids(resumed),ids(replay))
+  reject(resumed,{campaign:ride})
   assert.ok(!ids(replay).includes(freight))
   assert.ok(!ids(replay).includes(truck))
   reject(replay,{campaign:ride})
@@ -108,9 +114,50 @@ test('R-072 missing from a pre-switch save retains truck convoy timing',t=>{
   const s=position(t)
   delete s.ruleset['R-072']
   const g=load(t,s)
-  assert.equal(JSON.parse(g.save()).ruleset['R-072'],1)
+  const migrated=JSON.parse(g.save())
+  assert.equal(migrated.ruleset['R-072'],1)
+  assert.deepEqual(migrated.sandfront.actions,s.sandfront.actions)
+  assert.deepEqual(migrated.log,s.log)
+  const copy=load(t,g.save())
+  assert.equal(copy.save()===g.save(),true)
   play(g,'pass')
   assert.equal(read(g).clock.phase,'rail')
   play(g,{rail:{pieces:[id],path:['D3604','D3605']}})
   assert.equal(read(g).pieces[id].location.hex,'D3605')
+  play(copy,'pass')
+  play(copy,{rail:{pieces:[id],path:['D3604','D3605']}})
+  assert.equal(copy.save()===g.save(),true)
+})
+
+test('§54.43 no extra freight, truck or unit orders in stages one, two or three',t=>{
+  const base=position(t)
+  for(const stage of [1,2,3]){
+    const s=structuredClone(base)
+    s.clock.stage=stage
+    // Enter the native logistics window, as a player returning to a save.
+    s.sandfront.queue=[{phase:'convoy',turn:s.clock.game_turn,stage,side:'axis',lastSide:true,started:true}]
+    const g=load(t,s)
+    assert.ok(!ids(g).some(x=>/^(rail-|rolling-stock-|train-)/.test(x)))
+    reject(g,{campaign:freight})
+    reject(g,{campaign:ride})
+    s.ruleset['R-072']=1
+    const legacy=load(t,s)
+    assert.ok(ids(legacy).includes(freight))
+    assert.ok(ids(legacy).some(x=>x.startsWith('rail-trucks-')))
+  }
+})
+
+test('§54.43 wrong side and duplicate naval windows are rejected on reload',t=>{
+  const g=nextConvoys(t,position(t))
+  const s=JSON.parse(g.save()),q=s.sandfront.queue
+  q[0].side='cw'
+  assert.throws(()=>Game.load(JSON.stringify(s)),/Invalid Axis railway/)
+  q[0].side='axis'
+  const finished=g.save()
+  play(g,{campaign:'end'})
+  const duplicate=JSON.parse(g.save())
+  duplicate.sandfront.queue=JSON.parse(finished).sandfront.queue
+  assert.throws(()=>Game.load(JSON.stringify(duplicate)),/already closed/)
+  q.push({...q[0],started:false})
+  assert.throws(()=>Game.load(JSON.stringify(s)),/Invalid Axis railway/)
 })
