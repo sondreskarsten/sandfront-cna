@@ -913,6 +913,120 @@ mod tests {
     }
 
     #[test]
+    fn escorted_supply_pays_its_own_first_stage_charge_32_24() {
+        let data = graziani();
+        let (mut g, supply, _, mut order) = supply_and_escort(&data, 30);
+        g.modules.supply_move_fuel = true;
+        // Both the escort and supply can choose this same origin.
+        let Order::Move { ref mut fuel_from, .. } = order else { unreachable!() };
+        *fuel_from = Some(supply.clone());
+        let events = g.apply(&data, Side::Axis, order).unwrap();
+        assert!(events.iter().any(|e| matches!(e, Event::FuelSpent {piece,from,fuel:1}
+            if *piece == supply && *from == supply)));
+        let paid: u32 = events.iter().filter_map(|e| match e {
+            Event::FuelSpent {from,fuel,..} if *from == supply => Some(*fuel),
+            _ => None,
+        }).sum();
+        assert_eq!(g.pieces[&supply].load.unwrap().fuel, 50 - paid);
+        assert!(g.pieces[&supply].fuelled);
+        assert!(g.fuel_sources(&data, &[supply]).is_empty());
+    }
+
+    #[test]
+    fn only_local_real_loads_pay_once_and_empty_trucks_return_at_origin_32_24() {
+        use crate::piece::Location;
+        use cna_data::map::HexId;
+        let data = graziani();
+        let (mut g, id, _, _) = supply_and_escort(&data, 30);
+        g.modules.supply_move_fuel = true;
+        let here = HexId::parse("C4218").unwrap();
+        let there = HexId::parse("C4217").unwrap();
+        for p in g.pieces.values_mut().filter(|p| p.kind == PieceKind::SupplyUnit) {
+            p.load = Some(Load {ammo: 1, fuel: 0});
+        }
+        let other = g.pieces.values()
+            .find(|p| p.kind == PieceKind::SupplyUnit && p.side == Side::Axis && p.id != id)
+            .unwrap().id.clone();
+        g.pieces.get_mut(&id).unwrap().location = Location::Hex(here.clone());
+        let donor = g.pieces.get_mut(&other).unwrap();
+        donor.location = Location::Hex(there.clone());
+        donor.load = Some(Load {ammo: 1, fuel: 2});
+        g.clock.phase = Phase::TruckConvoy;
+        g.clock.segment = None;
+        let stack = std::slice::from_ref(&id);
+        let walk = |fuel_from: Option<PieceId>| Order::Move {
+            pieces: vec![id.clone()], path: vec![there.clone()], assault: false, fuel_from,
+        };
+        assert!(g.fuel_sources(&data, stack).is_empty());
+        for source in [None, Some(id.clone()), Some(other.clone())] {
+            let saved = g.to_json().unwrap();
+            assert_eq!(g.apply(&data, Side::Axis, walk(source)).unwrap_err().case, "32.24");
+            assert_eq!(g.to_json().unwrap(), saved);
+        }
+        let mut dummy = g.clone();
+        let decoy = dummy.pieces.get_mut(&id).unwrap();
+        decoy.kind = PieceKind::DummySupplyUnit;
+        decoy.motorised = 6;
+        decoy.load = None;
+        let events = dummy.apply(&data, Side::Axis, walk(None)).unwrap();
+        assert!(!events.iter().any(|e| matches!(e, Event::FuelSpent {..})));
+
+        let mut exhausted = g.clone();
+        exhausted.pieces.get_mut(&id).unwrap().load = Some(Load {ammo: 0, fuel: 1});
+        let points = |s: &GameState| s.motorisation[&Side::Axis]
+            .get(here.as_str()).copied().unwrap_or(0);
+        let before = points(&exhausted);
+        let events = exhausted.apply(&data, Side::Axis, walk(None)).unwrap();
+        assert!(!events.iter().any(|e| matches!(e, Event::Moved {..})));
+        assert_eq!(points(&exhausted),before+30);
+        assert_eq!(exhausted.pieces[&id].location,Location::Eliminated);
+
+        g.pieces.get_mut(&other).unwrap().location = Location::Hex(here.clone());
+        assert_eq!(g.fuel_sources(&data, stack),vec![other.clone()]);
+        for source in [None, Some(other.clone())] {
+            let mut live = g.clone();
+            let events = live.apply(&data, Side::Axis, walk(source)).unwrap();
+            assert!(events.iter().any(|e| matches!(e, Event::FuelSpent {piece,from,fuel:1}
+                if *piece == id && *from == other)));
+            assert_eq!(live.pieces[&other].load.unwrap().fuel,1);
+            assert_eq!(live.pieces[&id].load.unwrap().fuel,0);
+            assert!(live.pieces[&id].fuelled);
+            let due = live.fuel_due(&data,&live.pieces[&id],cna_data::cp::Cp::whole(14));
+            assert_eq!(due,(0,false,false));
+        }
+    }
+
+    #[test]
+    fn supply_reaction_also_pays_the_stage_charge_at_departure() {
+        use crate::piece::Location;
+        use crate::state::Pending;
+        use cna_data::map::HexId;
+        let data = graziani();
+        let (mut g, id, _, _) = supply_and_escort(&data, 30);
+        g.modules.supply_move_fuel = true;
+        let origin = HexId::parse("C4218").unwrap();
+        let to = HexId::parse("C4217").unwrap();
+        for p in g.pieces.values_mut().filter(|p| p.kind == PieceKind::SupplyUnit) {
+            p.load = Some(Load {ammo: 1, fuel: 0});
+        }
+        g.pieces.get_mut(&id).unwrap().location = Location::Hex(origin.clone());
+        g.pending = Some(Pending::Reaction {
+            side: Side::Axis, eligible: vec![id.clone()], pinner: None,
+        });
+        let ord = Order::React { pieces: vec![id.clone()], path: vec![to.clone()] };
+        assert_eq!(g.apply(&data, Side::Axis, ord.clone()).unwrap_err().case, "32.24");
+        g.pieces.get_mut(&id).unwrap().load = Some(Load {ammo: 0, fuel: 2});
+        let mut last = g.clone();
+        last.pieces.get_mut(&id).unwrap().load = Some(Load {ammo: 0, fuel: 1});
+        g.apply(&data, Side::Axis, ord.clone()).unwrap();
+        assert_eq!(g.pieces[&id].load.unwrap().fuel,1);
+        assert_eq!(g.pieces[&id].hex(),Some(&to));
+        last.apply(&data, Side::Axis, ord).unwrap();
+        assert_eq!(last.pieces[&id].location,Location::Eliminated);
+        assert!(last.pending.is_none());
+    }
+
+    #[test]
     fn phase_h_is_skipped_without_a_motorised_supply_unit() {
         let data = graziani();
         let (mut state, _, _, _) = supply_and_escort(&data, 0);

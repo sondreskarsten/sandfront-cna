@@ -1020,6 +1020,26 @@ impl GameState {
             self.plan_fuel(data, pieces, total, fuel_from)?
         };
         let mut events = Vec::new();
+        // A supply unit burning its last contents is spent at departure
+        // (§§32.15, 32.24). Keep ordinary escort costs for settle_fuel.
+        let mut payments = payments;
+        let live;
+        let pieces = if self.modules.supply_move_fuel && !self.combined
+            && payments.iter().any(|pay| self.pieces[&pay.piece].kind == PieceKind::SupplyUnit)
+        {
+            let (supply, later): (Vec<_>, Vec<_>) = payments.into_iter()
+                .partition(|pay| self.pieces[&pay.piece].kind == PieceKind::SupplyUnit);
+            self.spend_fuel(data, total, supply, &mut events);
+            payments = later;
+            live = pieces.iter().filter(|id| self.pieces[*id].hex().is_some())
+                .cloned().collect::<Vec<_>>();
+            if live.is_empty() {
+                return Ok(events);
+            }
+            &live
+        } else {
+            pieces
+        };
         if plan.break_off && !plan.steps.is_empty() {
             self.pay_break_off(pieces, false, &mut events);
         }

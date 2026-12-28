@@ -342,6 +342,9 @@ pub struct Modules {
     /// Historical logs and the Combined game retain their own ledgers.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub attached_trucks: bool,
+    /// §32.24 on fresh Land starts. An older log pays by its recorded rules.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub supply_move_fuel: bool,
 }
 
 impl Modules {
@@ -399,6 +402,7 @@ impl Modules {
         loss_choices: true,
         capture_by_damage: false,
         attached_trucks: false,
+        supply_move_fuel: false,
     };
 
     pub(crate) fn is_default(&self) -> bool {

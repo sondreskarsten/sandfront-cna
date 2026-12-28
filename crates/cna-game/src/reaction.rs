@@ -231,7 +231,27 @@ impl GameState {
         for (id, parent) in &parting {
             self.part(data, id, parent, &mut events);
         }
-        self.spend_fuel(data, total, payments, &mut events);
+        let selected = pieces;
+        let live;
+        let pieces = if self.modules.supply_move_fuel && !self.combined
+            && pieces.iter().any(|id| self.pieces[id].kind == PieceKind::SupplyUnit)
+        {
+            // The ceiling check above provisionally placed the stack at
+            // its destination. Spend the fuel at origin and move survivors.
+            for id in pieces {
+                self.pieces.get_mut(id).expect("checked").location = Location::Hex(from.clone());
+            }
+            self.spend_fuel(data, total, payments, &mut events);
+            live = pieces.iter().filter(|id| self.pieces[*id].hex().is_some())
+                .cloned().collect::<Vec<_>>();
+            for id in &live {
+                self.pieces.get_mut(id).expect("checked").location = Location::Hex(end.clone());
+            }
+            &live
+        } else {
+            self.spend_fuel(data, total, payments, &mut events);
+            pieces
+        };
         // Only Rommel reacts from an enemy ZOC, paying to break off
         // (R-138).
         if plan.break_off {
@@ -239,6 +259,9 @@ impl GameState {
         }
         let mut at = from.clone();
         for (to, cost) in &plan.steps {
+            if pieces.is_empty() {
+                break;
+            }
             self.collect_breakdown(data, pieces, &at, to, *cost);
             self.capture_wrecks(data, pieces, to, &mut events);
             self.mine_rolls(data, pieces, to, &mut events);
@@ -268,13 +291,14 @@ impl GameState {
             }
         }
         // It stops: a breakdown check (21.2x).
-        self.check_breakdown(data, pieces, &from, &mut events);
-        // Its new hex is a possible ZOC source the phasing player has not
-        // been told about.
-        self.zoc.remove(&at);
+        if !pieces.is_empty() {
+            self.check_breakdown(data, pieces, &from, &mut events);
+            // Its destination may be a new ZOC source.
+            self.zoc.remove(&at);
+        }
         let left: Vec<PieceId> = eligible
             .into_iter()
-            .filter(|id| !pieces.contains(id))
+            .filter(|id| !selected.contains(id))
             .collect();
         self.capture_lone_rommel(data, &left, &mut events);
         self.capture_lone_non_combat(data, &left, &mut events);
