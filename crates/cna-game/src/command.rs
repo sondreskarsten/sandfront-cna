@@ -282,7 +282,7 @@ impl Command {
     /// A naval stamp alone cannot determine whether a schedule is still
     /// pending. Compare it to the ordinary (two-sided) window, excluding
     /// the separate pre-play booking and the preceding turn's maintenance.
-    fn check_september_clock(&self, current: (u8, u8), deploying: bool) -> Result<()> {
+    fn check_september_clock(&self, current: (u8, u8), deploying: bool, seed: u64) -> Result<()> {
         let sea = self.support.extra.sea.as_deref();
         if !self.september_opening {
             ensure!(sea.is_none_or(|s| !s.stamps.contains_key("booking-axis") && !s.stamps.contains_key("end-booking-axis")),
@@ -321,11 +321,16 @@ impl Command {
             ensure!(sea.stamps.get("convoys-axis").copied() == stamp(window.is_none_or(|w| w.started))
                 && sea.stamps.get("end-convoys-axis").copied() == stamp(window.is_none()),
                 "September sailing disagrees with campaign queue");
+            // The versioned opening books both turns before any other
+            // support rolls. Never draw again on the live command.
+            let mut initial = Self::new(&self.scenario, seed)?;
+            let dice = [initial.roll(6.)?, initial.roll(6.)?];
+            cna_support::sea::validate_september_lift(sea, dice).map_err(anyhow::Error::msg)
         } else {
             ensure!(!sea.scheduled.contains_key(&1) && !sea.scheduled.contains_key(&2),
                 "September manifest after sailing");
+            cna_support::sea::validate_september(sea).map_err(anyhow::Error::msg)
         }
-        cna_support::sea::validate_september(sea).map_err(anyhow::Error::msg)
     }
 
     pub fn save(&self, extension: Option<&str>) -> Result<String> {
@@ -436,7 +441,7 @@ impl GameState {
         for (part, json) in body.fields.iter().filter(|(key, _)| PARTS.contains(&key.as_str())) {
             cmd.support.load(part, json).with_context(|| format!("Invalid {part} record"))?;
         }
-        cmd.check_september_clock(current, deploying)?;
+        cmd.check_september_clock(current, deploying, self.rng.seed())?;
         // A pending supply charge must refer to this side's actual sealed
         // order. Old saves have no source receipts and create no credits.
         if let Some(ledger) = cmd.support.ledger.as_deref() {
