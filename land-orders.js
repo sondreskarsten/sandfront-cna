@@ -260,6 +260,26 @@
       const waiting=own.filter(p=>p.location?.pending);
       const q=v.motorisation_to_place?.[side]?.[0], w=v.work_options;
       meta.setup={pieces:waiting.length,works:w?.required_left||0};
+      // The active seat sees optional orders before mandatory placement.
+      // Keep the existing deployment priorities and expose only legal sizes.
+      const rides=v.starting_options||[], pools=v.starting_supply_options||[];
+      if(rides.length){
+        meta.setup.transport=rides.length;
+        const sorted=[...rides].sort((a,b)=>b.spare-a.spare);
+        for(const {piece,hex,points,spare} of sorted.slice(0,4)){
+          const offer=(ammo,fuel)=>{
+            const cost=points+ammo+Math.ceil(fuel/3);
+            const cargo=ammo||fuel?' · '+ammo+' ammo + '+fuel+' fuel':'';
+            add('equip-'+piece+'-'+ammo+'-'+fuel,'Motorise '+name(piece)+' at '+hex+cargo+' · '+cost+' of '+(points+spare)+' points',
+              {'load-starting-points':{piece,ammo,fuel}},-3);
+          };
+          offer(0,0);
+          if(spare>0)offer(spare>1?1:0,3);
+        }
+      }
+      for(const {pool,remaining,cost,example,ammo,fuel} of pools)if(example&&remaining>=cost)
+        add('supply-'+pool+'-'+example,'Form supply unit at '+example+' · '+ammo+' ammo + '+fuel+' fuel · '+cost+' of '+remaining+' medium points',
+          {'create-starting-supply':{pool,hex:example}},-3);
       for(const u of v.start_upgrades||[]) add('upgrade-'+u.piece,'Upgrade '+name(u.piece)+' · '+u.text,{'upgrade-at-start':{piece:u.piece}},11);
       for(const [ship,to] of v.start_berths||[]) add('berth-'+ship,'Start '+ship.split(':').at(-1)+' at '+(to==='valletta'?'Valletta':'Alexandria'),{transfer:{ship,to}},-2);
       if(w?.may_pass) pass('Finish setup without optional works',10);
@@ -280,7 +300,7 @@
       if(w) for(const item of ['fortification','real-minefield','dummy-minefield']){
         for(const h of sample(w[item]||[])) add(item+'-'+h,'Build '+item+' at '+h,{'place-work':{item,hex:h}},2);
       }
-      if(!entries.length) check('pass','Complete setup','pass');
+      if(!entries.some(e=>e.priority>=0)) check('pass','Complete setup','pass');
     }
     // Preview deliberately conceals even refusals while replies are sealed.
     // Multiple firers can draw on the same ammunition. Validate only that
