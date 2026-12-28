@@ -172,6 +172,7 @@ impl GameState {
         {
             bail!("motorisation points exist without the abstract supply module");
         }
+        self.check_supply_convoys(data)?;
         for key in self.motorisation.values().flat_map(|m| m.keys()) {
             let box_name = serde_json::from_value::<OffMapBox>(key.as_str().into()).is_ok();
             if !box_name {

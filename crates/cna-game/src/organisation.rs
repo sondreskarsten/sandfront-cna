@@ -17,6 +17,12 @@ use cna_rules::supply::Carrying;
 const REAL_POINTS: u32 = 30;
 const DUMMY_POINTS: u32 = 6;
 
+impl Piece {
+    pub(crate) fn supply_transport_needed(&self) -> u32 {
+        if self.kind == PieceKind::SupplyUnit { REAL_POINTS } else { DUMMY_POINTS }
+    }
+}
+
 /// What motorisation points would carry this combat unit (32.53, 32.54):
 /// foot infantry (printed CPA 1 to 10) or a gun printed 0+; none for a
 /// unit with its own transport.
@@ -228,7 +234,7 @@ impl GameState {
 
     /// The supply unit `player` may organise now, and its hex: phase C,
     /// the module on, its own, on the map.
-    fn organisable(
+    pub(crate) fn organisable(
         &self,
         player: Side,
         id: &PieceId,
@@ -266,7 +272,7 @@ impl GameState {
             && self.pieces.values().any(|p| {
                 p.side == side
                     && p.kind.is_supply()
-                    && p.motorised > 0
+                    && p.motorised >= p.supply_transport_needed()
                     && !p.escorted
                     && p.hex().is_some()
             })
@@ -381,17 +387,15 @@ impl GameState {
         }
         let hex = self.organisable(player, id, "32.31")?;
         let p = &self.pieces[id];
-        if p.motorised > 0 {
+        let required = p.supply_transport_needed();
+        if p.motorised >= required || (self.combined && p.motorised > 0) {
             return Err(Illegal::new(
                 "32.31",
                 format!("{id} already has its motorisation points"),
             ));
         }
-        let need = if p.kind == PieceKind::SupplyUnit {
-            REAL_POINTS
-        } else {
-            DUMMY_POINTS
-        };
+        // A §32.32 convoy may have contributed part of the load.
+        let need = required - p.motorised;
         let have = self
             .motorisation
             .get(&player)
@@ -410,7 +414,7 @@ impl GameState {
         } else {
             pool.insert(hex, have - need);
         }
-        self.pieces.get_mut(id).expect("checked").motorised = need;
+        self.pieces.get_mut(id).expect("checked").motorised = required;
         Ok(vec![Event::MotorisationAttached {
             piece: id.clone(),
             points: need,

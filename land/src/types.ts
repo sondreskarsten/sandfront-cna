@@ -5,6 +5,8 @@
 
 export type Side = "axis" | "cw";
 export type HexId = string;
+export type StartingTrucks = { light: number; medium: number; heavy: number };
+export type TransportOrder = { "transfer-supply-transport": { piece: PieceId; convoy: number; points: number } };
 export type PieceId = string;
 export type Nation = "it" | "cw" | "de";
 
@@ -207,6 +209,8 @@ export type Order =
   | { "place-work": { item: WorkItem; hex: HexId } }
   | { "place-motorisation": { hex: HexId; points: number } }
   | { "create-starting-supply": { pool: number; hex: HexId } }
+  | { "place-starting-trucks": { pool: number; hex: HexId; trucks: StartingTrucks } }
+  | TransportOrder
   | { "load-starting-points": { piece: PieceId; ammo: number; fuel: number } }
   | { "upgrade-at-start": { piece: PieceId } }
   | { "declare-initiative": { player_a: Side } }
@@ -730,6 +734,9 @@ export interface View {
   motorisation_to_place?: Partial<Record<Side, { hexes: HexId[]; points: number }[]>>;
   /** Remaining medium points in independently issued setup allocations (59.66). */
   starting_pool_left?: Partial<Record<Side, Record<number, number>>>;
+  starting_truck_options?: {pool: number; area: string; remaining: StartingTrucks; example: HexId | null}[];
+  /** Separate from deployment points. The original one-based row number is the convoy id. */
+  supply_convoys?: Partial<Record<Side, {pool: number; hex: HexId; trucks: StartingTrucks; eliminated: boolean}[]>>;
   starting_supply_options?: { pool: number; area: string; initial: number; remaining: number;
     cost: number; capacity: number; ammo: number; fuel: number; example: HexId | null }[];
   /** Breakdown: broken-down vehicles by hex (21.4x), both sides', in the open. */
