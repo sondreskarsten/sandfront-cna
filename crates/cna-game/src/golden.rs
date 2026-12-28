@@ -17,6 +17,13 @@ mod tests {
     use crate::piece::PieceId;
     use crate::state::test_support::{auto_place, pass_stage};
     use crate::state::{GameState, Modules};
+
+    // M5 predates optional divisional transfers. Generate that game with
+    // its original switches so the log and final digest stay pinned.
+    const M5_MODULES: Modules = Modules {
+        dated_division_assignments: false,
+        ..Modules::UNASKED
+    };
     use cna_data::map::HexId;
     use cna_data::scenario::{Side, VictoryLevel};
     use sha2::{Digest, Sha256};
@@ -448,7 +455,7 @@ mod tests {
     #[ignore]
     fn regenerate_graziani_m5_fixture() {
         let data = Data::load("grazianis-offensive").unwrap();
-        let state = script(&data, Modules::UNASKED);
+        let state = script(&data, M5_MODULES);
         let json = serde_json::to_string_pretty(&state.to_log()).unwrap() + "\n";
         std::fs::write(m5_fixture(), json).unwrap();
         pin(&m5_fixture(), &state);
@@ -465,7 +472,7 @@ mod tests {
         let text = std::fs::read_to_string(m5_fixture()).unwrap();
         let log: Log = serde_json::from_str(&text).unwrap();
         assert!(log.modules.abstract_supply);
-        let live = script(&data, Modules::UNASKED);
+        let live = script(&data, M5_MODULES);
         assert_eq!(live.to_log(), log, "the fixture is stale: regenerate it");
         let replayed = replay(&data, &log).unwrap();
         let json = replayed.to_json().unwrap();
