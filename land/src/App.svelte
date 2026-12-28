@@ -425,9 +425,12 @@
     }).catch(()=>{ /* The player can still choose the unit in the panel. */ });
     return () => { active = false; };
   });
-  const assaultEnd=$derived(finishAssaults && engine instanceof LocalEngine && view?.clock.segment==="close-assault" &&
+  // A paused handover can be resumed even though it cannot send a pass.
+  // Check again with the live pause flag at dispatch.
+  const canFinishAssaults=$derived(finishAssaults && engine instanceof LocalEngine && view?.clock.segment==="close-assault" &&
     !curtain && !editing && !deploying && !planning && chapter<0 &&
-    quietAssaultEnd(engine,view,{seats,staff,paused,privacy}));
+    quietAssaultEnd(engine,view,{seats,staff,paused:false,privacy}));
+  const assaultEnd=$derived(!paused && canFinishAssaults);
   const automatic=$derived(!!view?.to_act&&(seats[view.to_act]!=='human'||delegated||!!emptyAnswer||!!lossAnswer||!!reactionAnswer||!!assaultEnd));
   // Pausing a computer seat is for watching. A human may still intervene
   // in their own delegated support while paused.
@@ -1405,10 +1408,10 @@
               {#if !watching && view.pending && 'set-up' in view.pending}
                 <button class="sf-ochre" disabled={busy||deploying||(automatic&&!paused)} onclick={deploy}>Auto-deploy remaining forces</button>
               {/if}
-              {#if automatic}
+              {#if automatic || (paused && canFinishAssaults)}
                 <div class="sf-inline">
                   <button class:sf-resume-play={paused} onclick={()=>{paused=!paused;if(paused){version++;busy=false}autosaveNow()}} data-testid="pause-auto">{paused?'Resume':'Pause'}</button>
-                  {#if paused}<button data-testid="step-auto" onclick={step} disabled={busy}>Step</button>{/if}
+                  {#if paused && automatic}<button data-testid="step-auto" onclick={step} disabled={busy}>Step</button>{/if}
                   <span>{busy?'Thinking…':paused?'Paused':'Running'}</span>
                 </div>
               {/if}

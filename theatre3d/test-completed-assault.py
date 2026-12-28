@@ -54,7 +54,31 @@ def trial(browser, name):
         assert save() == before
         test('commanders').click()
         test('finish-assaults').check()
+        if name == 'axis-172':
+            test('pace').select_option('1000')
+            # Pause as soon as automatic play starts, before the first order.
+            page.evaluate("""() => {
+                const observer = new MutationObserver(() => {
+                    const b=document.querySelector('[data-testid=pause-auto]')
+                    if (b && b.textContent.trim()==='Pause') {
+                        observer.disconnect()
+                        b.click()
+                    }
+                })
+                observer.observe(document.body,{childList:true,subtree:true})
+            }""")
         test('run').click()
+        if name == 'axis-172':
+            expect(test('pause-auto')).to_have_text('Resume')
+            expect(test('step-auto')).to_have_count(0)
+            page.wait_for_function("() => JSON.parse(localStorage.getItem('cna:local-command'))?.paused")
+            assert save() == before
+            page.reload()
+            test('continue').click()
+            expect(test('pause-auto')).to_have_text('Resume')
+            expect(test('step-auto')).to_have_count(0)
+            assert save() == before
+            test('pause-auto').click()
         if auto:
             expect(test('log-entries')).to_contain_text('staff closed completed assaults')
             for order, label in [('end-segment','Move again'), ('pass','Finish movement and combat')]:
