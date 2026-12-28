@@ -1,18 +1,25 @@
 import {test} from 'node:test'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {LandOrders} from '../land-runtime.mjs'
 import {soluchOrder,checkedStages} from './soluch-orders.mjs'
 import {campaign,fixture,issue,reopen,roundTrip,view} from './video-tools.mjs'
 
-const schedule=globalThis.SimData.scenarios.groups[0]
+const groups=globalThis.SimData.scenarios.groups
+const schedule=groups[0]
+// §§24.77–24.78. Each Cairo hex has an airfield, including those omitted from the scenario list.
+const places=JSON.parse(readFileSync(new URL('../vendor/cna/data/map/places.json',import.meta.url))).places
+const cairo=places.find(p=>p.id==='cairo').hexes
+assert.deepEqual(cairo,['E1730','E1829','E1830','E1930','E1931'])
 const goods=['ammo','fuel','stores','water']
 const empty=()=>({ammo:0,fuel:0,stores:0,water:0})
 const sum=rows=>Object.fromEntries(goods.map(k=>[k,rows.reduce((n,x)=>n+(x[k]??0),0)]))
 const ports=g=>['Tobruk','Benghazi','Tripoli'].map(name=>g.state.convoys.ports.find(p=>p.name===name))
 const tons=({ammo,fuel,stores})=>4*ammo+fuel/8+stores
 const slug='grazianis-offensive'
+const share=(total,count,index)=>Math.floor(total/count)+Number(index<total%count)
 
 test('1:58:15 | deployed dumps and air facility allowances precede the first sailing',t=>{
   const g=campaign(t,slug)
@@ -20,7 +27,7 @@ test('1:58:15 | deployed dumps and air facility allowances precede the first sai
   assert.deepEqual(g.state.convoys.sailing,[])
   for(const [side,source,locations,dummies,count] of [
     ['axis',schedule.axis.supply,['C4807','C4321','A4827','B5925','Tripoli','C4218','C4707','C0716'],['C4308','C4706'],26],
-    ['cw',schedule.commonwealth.supply,['D3714','C4131','C3922'],['D3701'],24]
+    ['cw',schedule.commonwealth.supply,['D3714','C4131','C3922'],['D3701'],24+cairo.length]
   ]){
     const actual=g.state.logistics[side]
     const fields=Object.values(g.state.air[side].bases).filter(b=>!b.offmap).map(b=>b.hex)
@@ -35,7 +42,7 @@ test('1:58:15 | deployed dumps and air facility allowances precede the first sai
       const d=expected[h]??=empty()
       for(const k of goods){
         const n=air[k]??0
-        d[k]+=Math.floor(n/count)+Number(i<n%count)
+        d[k]+=share(n,count,i)
       }
     })
     assert.deepEqual(sum(Object.values(actual.dumps)),sum([...source.dumps,air]))
@@ -182,19 +189,44 @@ test('1:43:37 | Tripoli manifest survives handover and sails at its exact gross 
   snapshot('sailing')
 })
 
+// R grants a common pool in groups 1 and 2. The game distributes
+// whole points in field order. Cairo extends that order by five slots.
+function fieldStock(group,index){
+  const source=groups[group-1].commonwealth.supply
+  const pool=source.airfields_total??source.air_facilities_total
+  const count=(group===1?24:30)+cairo.length
+  assert.deepEqual(pool,group===1?{ammo:200,fuel:250,stores:50}:{ammo:250,fuel:180,stores:50})
+  const stock=empty()
+  for(const k of goods){
+    const n=pool[k]??0
+    stock[k]=share(n,count,index)
+  }
+  return stock
+}
+
 function checkAmiriya(g,group){
   const {air,logistics}=g.state
   assert.equal(g.state.group,group)
+  const fields=Object.values(air.cw.bases).filter(b=>!b.offmap)
+  // E1730 already appears in the El Alamein allocation.
+  assert.equal(fields.length,[0,29,35,15,21][group])
+  for(const hex of cairo){
+    assert.deepEqual(air.cw.bases[hex],{hex,capacity:6,maximum:6,offmap:false,water:false})
+  }
   const site=air.cw.bases.E3212
   assert.deepEqual(site,{hex:'E3212',capacity:6,maximum:6,offmap:false,water:false})
   for(const wing of [air.cw,air.axis])assert.equal(wing.bases.E2212,undefined)
   assert.equal(air.axis.bases.E3212,undefined)
   const supplies=logistics.cw.dumps
   const stock={
-    1:{ammo:9,fuel:11,stores:2,water:0},
-    2:{ammo:9,fuel:6,stores:2,water:0},
+    1:fieldStock(1,5),
+    2:fieldStock(2,6),
     3:{ammo:150,fuel:350,stores:25,water:50},
     4:empty()
+  }
+  if(group<=2){
+    assert.equal(fields[group===1?5:6].hex,'E3212')
+    assert.deepEqual(fields.slice(-5).map(b=>b.hex),cairo)
   }
   assert.deepEqual(supplies.E3212,stock[group])
   assert.deepEqual(supplies.E2212,group===4?{ammo:200,fuel:600,stores:100,water:400}:undefined)
@@ -213,6 +245,8 @@ function checkAirOpening(g,side,source){
     const maximum=p.kind==='airfield'?6:p.kind==='flying-boat-basin'?3:1
     return {hex,capacity:maximum,maximum,water,offmap:false}
   })
+  if(side==='cw')for(const hex of cairo)
+    expected.push({hex,capacity:6,maximum:6,water:false,offmap:false})
   assert.deepEqual(bases,expected)
   const pieces=JSON.parse(g.save()).pieces
   for(const b of bases){
@@ -255,7 +289,8 @@ test('1:58:15 | Sidi Omar belongs to the Commonwealth in all three group 1 openi
     assert.equal(air.axis.squadrons.some(q=>q.base==='C3618'),false)
     assert.equal(logistics.axis.dumps.C3618,undefined)
     assert.deepEqual(air.cw.bases.C3618,{hex:'C3618',capacity:1,maximum:1,offmap:false,water:false})
-    assert.deepEqual(logistics.cw.dumps.C3618,{ammo:8,fuel:10,stores:2,water:0})
+    assert.equal(Object.values(air.cw.bases).filter(b=>!b.offmap)[16].hex,'C3618')
+    assert.deepEqual(logistics.cw.dumps.C3618,fieldStock(1,16))
     assert.deepEqual(logistics.axis.dumps.C4807,{ammo:246,fuel:2032,stores:504,water:4})
     roundTrip(g)
   }
@@ -312,7 +347,7 @@ test('1:08:47, 4:27:17 | fourteen Commonwealth ground crews leave one squadron w
 
 test('1:58:15 | Amiriya on sheet E agrees with the later openings, including the separate E2212 dump',t=>{
   const read=kind=>JSON.parse(readFileSync(new URL('../vendor/cna/data/map/'+kind+'.json',import.meta.url)))[kind]
-  assert.equal(read('places').find(p=>p.id==='amiriya').hex,'E3212')
+  assert.equal(places.find(p=>p.id==='amiriya').hex,'E3212')
   const map=read('hexes')
   assert.equal(map.find(h=>h.id==='E3212').settlement,'village')
   assert.equal(map.find(h=>h.id==='E2212').settlement,null)
@@ -334,4 +369,18 @@ test('1:58:15 | an archived campaign keeps its original E2212 airfield and stock
   assert.deepEqual(g.state.logistics.cw.dumps.E2212,{ammo:9,fuel:11,stores:2,water:0})
   assert.equal(g.state.logistics.cw.dumps.E3212,undefined)
   roundTrip(g)
+})
+
+// Keep the pre-Cairo allocations frozen alongside the new deployments.
+test('1:58:15 | pre-Cairo saves retain the original Sidi Omar and Amiriya allocations',t=>{
+  const archived=file=>reopen(t,gunzipSync(readFileSync(new URL(file,import.meta.url))).toString())
+  const first=archived('./fixtures/airfield-openings/grazianis-offensive.json.gz')
+  const second=archived('../audit/2026-12-26-play/openings/choices-rommels-arrival.json.gz')
+  for(const [g,n] of [[first,24],[second,30]]){
+    assert.equal(Object.values(g.state.air.cw.bases).filter(b=>!b.offmap).length,n)
+    roundTrip(g)
+  }
+  assert.deepEqual(first.state.logistics.cw.dumps.C3618,{ammo:8,fuel:10,stores:2,water:0})
+  assert.deepEqual(first.state.logistics.cw.dumps.E3212,{ammo:9,fuel:11,stores:2,water:0})
+  assert.deepEqual(second.state.logistics.cw.dumps.E3212,{ammo:9,fuel:6,stores:2,water:0})
 })
