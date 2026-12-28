@@ -37,6 +37,7 @@
   function windowOf(c,name,zones){
     const w={scenario:c.scenario,group:c.group,phase:c.phase,side:c.side,turn:c.turn,stage:c.stage,last_side:!!c.lastSide,
       shipping_windows:!!c.shippingWindows,landable:!!c.airLandable,crews:!!c.crews,bare:!c.logistics}
+    if(c.navalRail)w.naval_rail=true
     if(c.busy?.length)w.busy=c.busy
     if(zones)w.zones=zones
     if(name==='create'&&c.air){
