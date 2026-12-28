@@ -37,24 +37,28 @@ def trial(browser, width, height):
         goto = page.get_by_placeholder('go to hex')
         goto.fill('B4432')
         goto.press('Enter')
-        for piece in (HQ, *TANKS):
+        for piece in TANKS:
             expect(back(piece)).to_be_visible(timeout=15000)
-        expect(page.locator('button[data-order="unplace"]')).to_have_count(3)
         for i, tank in enumerate(TANKS):
             before = save()
             assert len(before['log']) == 3 + i
-            back(HQ).click()
-            toast = page.get_by_test_id('toast')
-            expect(toast).to_contain_text('§62.41')
-            expect(toast).to_contain_text('B4432')
-            expect(toast).not_to_contain_text('unit:')
-            print(width, toast.inner_text(), flush=True)
+            guide = page.locator(f'li[data-unit="{HQ}"] button[data-find="{tank}"]')
+            expect(guide).to_be_visible()
+            expect(back(HQ)).to_have_count(0)
+            expect(guide).to_contain_text(('III(M)', 'LII(M)')[i])
+            guide.scroll_into_view_if_needed()
+            snapshot(f'guide-{i}')
+            guide.click()
+            expect(back(tank)).to_be_focused()
             assert save() == before
-            snapshot(f'blocked-{i}')
-            toast.get_by_role('button', name='Dismiss').click()
+            snapshot(f'found-{i}')
             back(tank).click()
             expect(back(tank)).to_have_count(0)
             assert 'pending' in save()['pieces'][tank]['location']
+            setup = page.get_by_test_id('setup')
+            expect(setup).to_contain_text('in Libya with an Italian infantry division HQ')
+            expect(setup).not_to_contain_text('German unit')
+            expect(setup).to_contain_text('4 hexes allowed')
         back(HQ).click()
         expect(back(HQ)).to_have_count(0)
         after = save()
@@ -63,7 +67,7 @@ def trial(browser, width, height):
             assert 'pending' in after['pieces'][piece]['location']
         snapshot('returned')
         assert not errors, errors
-        print(width, 'three placements recovered, two unchanged refusals, three successful returns')
+        print(width, 'three placements recovered, two non-mutating previews, three successful returns')
     except Exception:
         snapshot('failed')
         raise

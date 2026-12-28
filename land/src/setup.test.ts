@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { placementWords } from "./setup";
 
 describe("a placement in words", () => {
+  it("names the eligible division for Crusader's attached tanks", () => {
+    expect(placementWords({ region: "libya", stacked_with: "italian-infantry-division" }))
+      .toBe("any hex in Libya with an Italian infantry division HQ");
+  });
+
   it("names a sheet, with the not-within rule", () => {
     expect(placementWords({ sheets: ["C"], not_within: { of: "enemy-unit", hexes: 4 } })).toBe(
       "any hex of sheet C, not within 4 hexes of an enemy unit",

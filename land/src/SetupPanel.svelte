@@ -57,7 +57,9 @@
         <p class="picked" data-unit={picked.id}>
           <strong>{name.text}{#if name.sup}<sup>{name.sup}</sup>{/if}</strong>
           <span class="where">{placementWords(placement)}</span>
-          {#if placement.constraint}
+          {#if placement.stacked_with === "italian-infantry-division"}
+            <span class="also">The battalion attaches to that HQ.</span>
+          {:else if placement.constraint}
             <span class="also">also: {placement.constraint}</span>
           {/if}
           <span class="count" data-testid="placement-count">{hexes.length} hexes allowed. Click one to place it.</span>

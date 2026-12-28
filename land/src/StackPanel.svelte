@@ -29,6 +29,32 @@
   const pieces = $derived(hex ? (stacks(view).get(hex) ?? []) : []);
   /** Warships stationed here (30.1x), drawn apart from the land stack and listed apart too. */
   const ships = $derived(hex ? (shipsAtSea(view).get(hex) ?? []) : []);
+  // Another eligible HQ can take over. Ask the engine only about
+  // deployed hosts with attached counters in this visible stack.
+  let returnFirst = $state<Record<PieceId, PieceId>>({});
+  $effect(() => {
+    returnFirst = {};
+    const side = view.to_act;
+    if (!preview || !side || !view.pending || !("set-up" in view.pending) || !takeBack.length) return;
+    const here = pieces.filter(p => p.side === side && takeBack.includes(p.id));
+    let current = true;
+    for (const host of here) {
+      const attached = here.filter(p => p.attached_to === host.id);
+      if (!attached.length) continue;
+      preview(side, { unplace: { piece: host.id } }).then(result => {
+        if (!current || !("illegal" in result) || result.illegal.case !== "62.41") return;
+        const tank = attached.find(p => result.illegal.reason.includes(` ${p.id} `));
+        if (tank) returnFirst[host.id] = tank.id;
+      }, () => { /* A live order still receives the engine's refusal. */ });
+    }
+    return () => { current = false; };
+  });
+  function findReturn(button: HTMLButtonElement, id: PieceId) {
+    const row = button.closest("ol")?.querySelector(`li[data-unit="${CSS.escape(id)}"]`);
+    const back = row?.querySelector<HTMLButtonElement>('button[data-order="unplace"]');
+    back?.focus({ preventScroll: true });
+    back?.scrollIntoView({ block: "center" });
+  }
   const points = $derived(hex ? motorisationAt(view, hex) : null);
   const wrecks = $derived(hex ? (view.broken_down?.[hex] ?? []) : []);
   const prisoners = $derived(hex ? prisonersAt(view, hex) : []);
@@ -235,7 +261,14 @@
               {/if}
             </span>
             {#if onorder && takeBack.includes(p.id) && view.pending && "set-up" in view.pending}
-              <button type="button" data-order="unplace" title="Take it back to place again (59.2)" onclick={() => onorder({ unplace: { piece: p.id } })}>Take back</button>
+              {@const first = view.pieces[returnFirst[p.id]]}
+              {#if first}
+                <button type="button" class="return find" data-find={first.id}
+                  title="The tanks need an Italian infantry division HQ here (§62.41)"
+                  onclick={e => findReturn(e.currentTarget, first.id)}>Find {label(first).long} to return first ↓</button>
+              {:else}
+                <button type="button" class="return" data-order="unplace" title="Take it back to place again (59.2)" onclick={() => onorder({ unplace: { piece: p.id } })}>Take back</button>
+              {/if}
             {/if}
             {#if onorder}
               {@const order = attachmentOrder(view, p)}
@@ -413,6 +446,20 @@
     grid-template-columns: auto auto 1fr;
     gap: 0 0.5rem;
   }
+  .return {
+    grid-column: 2 / -1;
+    justify-self: start;
+    margin-top: 0.2rem;
+    padding: 0.15rem 0.5rem;
+    color: #243f3a;
+    background: #f7eed5;
+    border: 1px solid #a19471;
+    border-radius: 3px;
+    font: inherit;
+    cursor: pointer;
+  }
+  .return.find { background: #ffedbe; color: #65380d; border-color: #b37c30; }
+  .return:focus, .return:hover { outline: 2px solid #226461; outline-offset: 1px; }
   .attach {
     grid-column: 2 / -1;
     justify-self: start;

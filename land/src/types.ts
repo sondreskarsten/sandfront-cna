@@ -64,7 +64,7 @@ export interface Placement {
   west_of?: HexId;
   air_facility?: boolean;
   /** A hex holding a unit of this kind once the rest is placed (R-135, Rommel). */
-  stacked_with?: "german-unit";
+  stacked_with?: "german-unit" | "italian-infantry-division";
   not_within?: { of: string; hexes: number } | null;
   /** The whole block goes into one hex. */
   together?: boolean;
