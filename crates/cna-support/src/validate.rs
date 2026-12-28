@@ -78,7 +78,8 @@ fn army(s: &Army) -> Res<()> {
     ensure(s.troops.list().iter().all(|d| way(d)), "Invalid troop rail directions.")?;
     for w in &s.wrecks {
         ensure(!w.missing && valid(&w.hex) && TYPES.contains(&w.class.as_str()) && quantity(w.count)
-            && w.tow_road.get().is_none_or(|r| w.hex == "A2703" && quantity(r.left) && r.left > 0. && r.left <= 5.)
+            // Earlier saves keep the Nofilia marker and remaining stages until arrival.
+            && w.tow_road.get().is_none_or(|r| matches!(w.hex.as_str(), "A2802" | "A2703") && quantity(r.left) && r.left > 0. && r.left <= 5.)
             && w.captured_from.get().is_none_or(|h| valid(h)) && w.fuel.get().is_none_or(|n| quantity(*n))
             && w.cargo.get().is_none_or(stock), "Invalid broken truck group.")?;
     }

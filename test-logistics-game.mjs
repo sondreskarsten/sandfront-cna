@@ -1214,7 +1214,7 @@ test('A paid workshop project stays synchronized with the native board through t
 test('§§8.89 and 21.67 off-map towing reaches Tripoli after six stages and excludes a same-stage workshop roll',()=>{
   const c=mock([]),s=c.logistics.axis
   c.phase='truck-repair';c.view.repair_sites={axis:{}}
-  s.wrecks=[{hex:'A2703',type:'light',count:2,fuel:3}]
+  s.wrecks=[{hex:'A2802',type:'light',count:2,fuel:3}]
   L.deposit(c,'Tripoli',{fuel:10,stores:10})
   L.begin(c);choose(c,'tow-0-Tripoli')
   const next=()=>{L.finish(c);if(++c.stage>3){c.stage=1;c.turn++};L.begin(c)}

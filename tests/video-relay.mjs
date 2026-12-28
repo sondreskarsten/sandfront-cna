@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {LandOrders} from '../land-runtime.mjs'
+import {soluchOrder,checkedStages} from './soluch-orders.mjs'
 import {campaign,issue,reopen,roundTrip,view} from './video-tools.mjs'
 
 const dispatch=(g,...ids)=>ids.forEach(id=>issue(g,'axis',{campaign:id}))
@@ -12,9 +12,7 @@ function advance(g,phase,stage){
     const order=v.support?{campaign:'end'}:v.clock.phase==='initiative-declaration'
       ?{'declare-initiative':{player_a:'axis'}}:'pass'
     if(JSON.parse(g.apply(v.to_act,JSON.stringify(order))).ok)continue
-    const pick=LandOrders.candidates(g,v)[0]
-    assert.ok(pick)
-    issue(g,v.to_act,pick.order)
+    issue(g,v.to_act,soluchOrder(g,v))
   }
   assert.fail(phase+' '+stage)
 }
@@ -63,6 +61,7 @@ test('3:25:59 | Benghazi cargo reaches Soluch via a dump and two different truck
   assert.deepEqual([batch('T42').count,fuel(relay),aboard().drive,aboard().cp,aboard().bp],[15,31,8,10,12])
   roundTrip(g)
   advance(g,'logistics',3)
+  checkedStages(g,2)
   const recipient='unit:it:soluch-garrison-arty-regt'
   assert.equal(view(g).pieces[recipient].location.hex,front)
   const balance=()=>[army().units[recipient].fuel,aboard().cargo.fuel,fuel(front)]

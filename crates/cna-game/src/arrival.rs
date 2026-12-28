@@ -102,8 +102,8 @@ impl GameState {
             };
             let named = |unit: &UnitId| own.iter().any(|a| on_sheet(unit, &a.units));
             // (head, where, motorisation points, OA arrival cut-off, by
-            // the scenario's own row, exclusions for this landing only)
-            let mut landings: Vec<(&UnitId, Location, u32, GameTime, bool, &[UnitId])> = Vec::new();
+            // the scenario's own row, schedule row for this landing only)
+            let mut landings: Vec<(&UnitId, Location, u32, GameTime, bool, Option<&Row>)> = Vec::new();
             let strengths: Vec<_> = data
                 .schedule
                 .arrivals(side, now)
@@ -131,13 +131,13 @@ impl GameState {
                     .map_or_else(|| at.clone(), |p| Location::Hex(p.hex.clone()));
                 for head in &row.units {
                     if !named(head) {
-                        landings.push((head, at.clone(), points, now, false, &row.less));
+                        landings.push((head, at.clone(), points, now, false, Some(row)));
                         points = 0;
                     }
                 }
             }
             for head in formed.iter().filter(|u| (u.nation() == cna_data::oa::Nation::Cw) == (side == Side::Cw) && !named(u)) {
-                landings.push((head, at.clone(), 0, now, false, &[]));
+                landings.push((head, at.clone(), 0, now, false, None));
             }
             for a in own.iter().filter(|a| a.at == now) {
                 let place = setup::resolve(&a.placement, &data.map)
@@ -160,16 +160,23 @@ impl GameState {
                         Some(Arrival::At(t)) => t.max(now),
                         _ => now,
                     };
-                    landings.push((head, place.clone(), points, cut, true, &[]));
+                    landings.push((head, place.clone(), points, cut, true, None));
                     points = 0;
                 }
             }
-            for (head, at, points, cut, by_row, less) in landings {
+            for (head, at, points, cut, by_row, row) in landings {
+                let less = row.map_or(&[][..], |r| r.less.as_slice());
+                let hq_only = row.is_some_and(|r| r.hq_only.contains(head));
                 let pieces =
                     setup::reinforcement(side, head, &data.oa, &data.chars, cut, at.clone())
                         .expect("the schedule names units of the OA sheets");
                 let mut ids = Vec::new();
                 for mut p in pieces {
+                    // 4.43a, 75/3: the 5th Indian HQ alone. The 9th Brigade
+                    // and 144 Field land under their own entries in the row.
+                    if hq_only && p.id != PieceId::from(head) {
+                        continue;
+                    }
                     // A deferred brigade retains its withdrawal record and
                     // any substitute until its own return (4 Indian, 28/3).
                     if !less.is_empty() && p.id.unit().is_some_and(|u| on_sheet(&u, less)) {
@@ -416,6 +423,41 @@ mod tests {
         land(&mut lost, 58, 2);
         assert_eq!(lost.pieces[&new].location, Location::Box(OffMapBox::Tripoli));
         assert_eq!(lost.pieces[&pid("unit:de:155-arty-regt-hq")].parent, new.unit());
+    }
+
+    #[test]
+    fn fifth_indian_hq_does_not_return_the_cavalry_at_75_3() {
+        let data = Data::load("campaign-game").unwrap();
+        let mut state = set_up(&data, 7);
+        let land = |s: &mut GameState, turn, stage| {
+            s.clock.game_turn = turn;
+            s.clock.stage = stage;
+            s.arrive(&data, &mut Vec::new());
+        };
+        for (turn, stage) in [(38, 2), (38, 3), (40, 3), (43, 2)] {
+            land(&mut state, turn, stage);
+        }
+        let row = data.schedule.withdrawals(Side::Cw, GameTime::new(46, 3)).next().unwrap();
+        let at = Location::Hex(hex("E1730"));
+        state.clock.game_turn = 46;
+        state.clock.stage = 3;
+        state.motorisation.insert(Side::Cw, [(at.key().unwrap(), 20)].into());
+        for id in state.withdrawal_members(&data, row) {
+            state.pieces.get_mut(&id).unwrap().location = at.clone();
+        }
+        state.check_withdrawal(&data, row, None, &mut Vec::new());
+        let cavalry = pid("unit:cw:1-doyc");
+        assert!(state.withdrawn.contains_key(&cavalry));
+        land(&mut state, 73, 1);
+        land(&mut state, 75, 2);
+        let returning = ["5-indian-div-hq", "9-in-hq", "2-wyork", "3-12-ffr", "3-5-mah", "144-fld"]
+            .map(|id| pid(&format!("unit:cw:{id}")));
+        assert!(returning.iter().all(|id| state.withdrawn.contains_key(id)));
+        land(&mut state, 75, 3);
+        assert!(returning.iter().all(|id| state.returned.contains(id) && state.pieces[id].location == at));
+        assert!(state.withdrawn.contains_key(&cavalry));
+        assert!(!state.returned.contains(&cavalry));
+        assert!(!state.pieces.contains_key(&cavalry));
     }
 
     #[test]
