@@ -64,23 +64,39 @@ impl GameState {
     pub(crate) fn load_starting_points(
         &mut self, player: Side, id: &PieceId, ammo: u32, fuel: u32,
     ) -> Result<Vec<Event>, Illegal> {
-        if self.combined || !self.modules.abstract_supply
-            || self.pending != Some(crate::state::Pending::SetUp { side: player })
-        {
-            return Err(Illegal::new("59.66", "starting loads require abstract supply at setup"));
-        }
-        let Some(p) = self.pieces.get(id).filter(|p| p.side == player && p.hex().is_some()) else {
-            return Err(Illegal::new("59.66", "select a friendly counter on the map"));
-        };
-        if p.toe == 0 || p.motorised != 0 || p.id.unit().is_some_and(|u| !self.attached_to(&u).is_empty()) {
-            return Err(Illegal::new("59.66", "choose one unmotorised counter without dependants"));
-        }
         self.allocate_motorisation(player, id, Some(Load { ammo, fuel }))
     }
 
-    fn allocate_motorisation(
-        &mut self, player: Side, id: &PieceId, starting: Option<Load>,
-    ) -> Result<Vec<Event>, Illegal> {
+    fn starting_turn(&self, player: Side) -> bool {
+        !self.combined && self.modules.abstract_supply && self.to_act() == Some(player)
+            && self.pending == Some(crate::state::Pending::SetUp { side: player })
+    }
+
+    /// The active player's §59.66 choices. Zero spare points still allow
+    /// attaching the riders' transport without taking any supplies.
+    pub(crate) fn starting_options(&self, player: Side) -> Vec<serde_json::Value> {
+        if !self.starting_turn(player) {
+            return Vec::new();
+        }
+        let Some(pool) = self.motorisation.get(&player) else { return Vec::new() };
+        self.pieces.values().filter_map(|p| {
+            if p.side != player || pool.get(&p.hex()?.to_string()).copied().unwrap_or(0) < p.toe {
+                return None;
+            }
+            let empty = Load { ammo: 0, fuel: 0 };
+            let (hex, points, spare) = self.motorisation_quote(player, &p.id, Some(empty)).ok()?;
+            Some(serde_json::json!({ "piece": p.id, "hex": hex, "points": points, "spare": spare }))
+        }).collect()
+    }
+
+    /// Validate the order before mutating either the pool or the counter.
+    /// Returns the hex, points to attach and points remaining in that hex.
+    fn motorisation_quote(
+        &self, player: Side, id: &PieceId, starting: Option<Load>,
+    ) -> Result<(String, u32, u32), Illegal> {
+        if starting.is_some() {
+            self.check_starting_counter(player, id)?;
+        }
         const CASE: &str = "32.54";
         if starting.is_none() && (self.clock.phase != Phase::Organisation || !self.modules.abstract_supply) {
             return Err(Illegal::new(
@@ -152,11 +168,32 @@ impl GameState {
                 format!("{id} needs {need} motorisation points and {hex} has {have}"),
             ));
         }
+        Ok((hex, need, have - need))
+    }
+
+    fn check_starting_counter(&self, player: Side, id: &PieceId) -> Result<(), Illegal> {
+        if !self.starting_turn(player) {
+            return Err(Illegal::new("59.66", "starting loads require abstract supply at setup"));
+        }
+        let Some(p) = self.pieces.get(id).filter(|p| p.side == player && p.hex().is_some()) else {
+            return Err(Illegal::new("59.66", "select a friendly counter on the map"));
+        };
+        if p.toe == 0 || p.motorised != 0 || self.starting_loads.contains_key(id)
+            || p.id.unit().is_some_and(|u| !self.attached_to(&u).is_empty()) {
+            return Err(Illegal::new("59.66", "choose one unmotorised counter without dependants"));
+        }
+        Ok(())
+    }
+
+    fn allocate_motorisation(
+        &mut self, player: Side, id: &PieceId, starting: Option<Load>,
+    ) -> Result<Vec<Event>, Illegal> {
+        let (hex, need, remaining) = self.motorisation_quote(player, id, starting)?;
         let pool = self.motorisation.entry(player).or_default();
-        if have == need {
+        if remaining == 0 {
             pool.remove(&hex);
         } else {
-            pool.insert(hex, have - need);
+            pool.insert(hex, remaining);
         }
         self.pieces.get_mut(id).expect("checked").motorised += need;
         if let Some(load) = starting.filter(|l| l.ammo > 0 || l.fuel > 0) {

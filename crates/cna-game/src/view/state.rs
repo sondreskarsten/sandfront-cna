@@ -414,6 +414,10 @@ pub fn view_for(
         obj.insert("work_options".into(), o);
     }
     if let Some(side) = viewer {
+        let loads = state.starting_options(side);
+        if !loads.is_empty() {
+            obj.insert("starting_options".into(), Value::Array(loads));
+        }
         let upgrades = state.start_upgrades(data, side);
         if !upgrades.is_empty() {
             obj.insert("start_upgrades".into(), json!(upgrades));
@@ -892,6 +896,27 @@ mod tests {
 
     fn a() -> Aliases {
         Aliases::new([9; 32])
+    }
+
+    #[test]
+    fn only_the_active_setup_side_sees_starting_options_59_66() {
+        let data = Data::load("italian-campaign").unwrap();
+        let mut s = GameState::with_modules(&data, 1, crate::state::Modules::UNASKED).unwrap();
+        let before = serde_json::to_value(&s).unwrap();
+        for open in [false, true] {
+            let axis = view_for(&s, &data, &a(), Some(Side::Axis), open).unwrap();
+            let options = axis["starting_options"].as_array().unwrap();
+            assert!(options.contains(&json!({
+                "piece": "unit:it:i-libyan-mtr-bn", "hex": "C3617", "points": 5, "spare": 25
+            })));
+            for viewer in [None, Some(Side::Cw)] {
+                let v = view_for(&s, &data, &a(), viewer, open).unwrap();
+                assert!(v.get("starting_options").is_none());
+            }
+        }
+        assert_eq!(serde_json::to_value(&s).unwrap(), before);
+        s.modules.abstract_supply = false;
+        assert!(s.starting_options(Side::Axis).is_empty());
     }
 
     #[test]
