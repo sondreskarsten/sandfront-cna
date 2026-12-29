@@ -320,6 +320,16 @@ mod tests {
         let order = format!(r#"[{{"kind":"land-commandos","piece":"{id}","hex":"{to}","amount":1}}]"#);
         state.resolve_support(&data, &order).unwrap();
         state.command.as_mut().unwrap().queue.clear();
+        // Having a ship available does not itself order a retreat.
+        let err = state
+            .reachable(
+                &data,
+                Side::Cw,
+                std::slice::from_ref(&id),
+                crate::reach::Purpose::ForcedRetreat,
+            )
+            .unwrap_err();
+        assert_eq!(err.case, "15.82");
         state.pending = Some(crate::state::Pending::ForcedRetreat {
             side: Side::Cw,
             pieces: vec![id.clone()],
