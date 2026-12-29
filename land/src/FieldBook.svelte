@@ -3,7 +3,7 @@
   import { sideName } from "./clock"
   import { isHex } from "./map"
   import type { Situation } from "./types"
-  let {report,locate,close}:{report:Situation;locate:(h:string)=>void;close:()=>void}=$props()
+  let {report,locate,close,initial="ground"}:{initial?:keyof Situation["pages"];report:Situation;locate:(h:string)=>void;close:()=>void}=$props()
   let dialog:HTMLDialogElement
   const pages={ground:"Ground",supplies:"Supplies",transport:"Transport",air:"Air",works:"Engineering"}
   type Tab=keyof typeof pages
@@ -21,7 +21,7 @@
   function reset(){limit=30;if(list)list.scrollTop=0}
   function choose(k:Tab){tab=k;onlyAlerts=false;search='';reset()}
   function jump(h:string){dialog.close();locate(h)}
-  onMount(()=>dialog.showModal())
+  onMount(()=>{choose(initial);dialog.showModal()})
 </script>
 <dialog bind:this={dialog} data-testid="field-book" aria-label="Field report" onclose={close}>
   <section>

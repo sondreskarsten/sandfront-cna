@@ -37,6 +37,12 @@
   import Tripoli from "./Tripoli.svelte";
   import StartScreen from "./StartScreen.svelte";
   import { localCommand, rememberCommand, resumeCommand, emptyFieldOrder, pendingPlacement, suggestedLosses } from "./local-command";
+  import { emptyRoster, type Roster } from "./local-command";
+  import { dutyFor, labels, recordOrder, recordDeployment, type Receipt, type Duty, type Origin } from "./role-journal";
+  import RoleRoster from "./RoleRoster.svelte";
+  import RoleDesk from "./RoleDesk.svelte";
+  import { dutyChoices, type DutyChoice } from "./duty-choices";
+  import DutyMark from "./DutyMark.svelte";
   import { movementOpening, interruptedMarch, hasMarch } from "./mobile-formations";
   import { emptyReaction } from "./empty-reaction";
   import { quietAssaultEnd } from "./completed-assault";
@@ -158,8 +164,65 @@
         ? options.filter(c=>c.id!=="pass") : options).slice(0,12)
     }catch(e){fail(e)}
   }
+  let roster=$state.raw<Roster>(emptyRoster())
+  let journal=$state.raw<Receipt[]>([])
+  let briefing=$state.raw<{choices:DutyChoice[];position:View;situation:Situation|null}|null>(null)
+  let dispatch=$state<{showOption:(id:string)=>Promise<void>}>()
+  let reportTab=$state<keyof Situation["pages"]>("ground")
+  function openDesk(){
+    if(!availableDesk||!view||!(engine instanceof LocalEngine))return
+    const game=engine.game,side=view.to_act
+    if(!side)return
+    const draft=custom.length||stopping||march||tow||flying||assault||shipPick||workItem
+    const choices=draft||paused||automatic?[]:dutyChoices(view,o=>game.preview(side,JSON.stringify(o)))
+    briefing={position:view,choices,situation:view.field?game.situation?.()??null:null}
+  }
+  function inspectDuty(role:Duty){
+    reportTab=role==='air'?'air':role==='logistics'?'supplies':role==='rear'?'works':'ground'
+    fieldReport(true)
+  }
+  function staffLocation(h:string){
+    // A report may be consulted while a march or target is being prepared.
+    // Move the camera without clearing that draft or submitting a map order.
+    if(!availableDesk || !view)return
+    map?.goTo(h)
+  }
+  async function reviewDuty(secondary?:Duty){
+    const position=view
+    await tick()
+    if(!availableDesk || !position || position!==view)return
+    if(secondary==='chief' && !position.support && position.raids?.length){
+      const raids=ordersPanel?.querySelector<HTMLDetailsElement>('[data-testid="raids"]')
+      if(raids){
+        raids.open=true
+        raids.querySelector('summary')?.focus({preventScroll:true})
+        raids.scrollIntoView({block:'start'})
+        return
+      }
+    }
+    if(secondary && position.support){
+      const option=position.support.commands.find(o=>o.id!=='back' && dutyFor(position,{campaign:o.id})===secondary)
+      if(option && dispatch){
+        await dispatch.showOption(option.id)
+        return
+      }
+    }
+    if(cargoStep && shipping){shipping.focusChoice();return}
+    const target=position.support?'support':position.pending?'set-up' in position.pending?'setup':'pending':
+      position.clock.segment==='close-assault'&&position.assaults_to_resolve?.length?'assault-panel':'phase-controls'
+    const node=ordersPanel?.querySelector<HTMLElement>('[data-testid="'+target+'"]') ??
+      ordersPanel?.querySelector<HTMLElement>('.sf-guide')
+    if(node){node.tabIndex=-1;node.focus({preventScroll:true});node.scrollIntoView({block:'nearest'})}
+  }
+  async function assignRoles(){
+    commanders()
+    await tick()
+    const entry=commandDialog?.querySelector<HTMLDetailsElement>('[data-testid="role-roster"]')
+    if(entry){entry.open=true;entry.scrollIntoView({block:'nearest'});entry.querySelector('input')?.focus()}
+  }
   let report=$state.raw<Situation|null>(null)
-  function fieldReport(){
+  function fieldReport(fromDesk: boolean|Event=false){
+    if(fromDesk!==true)reportTab="ground"
     if(curtain||planning||!(engine instanceof LocalEngine)||!view?.field||busy)return
     report=engine.game.situation?.() ?? null
   }
@@ -192,7 +255,7 @@
   async function runIDs(batch:unknown){
     if(!(engine instanceof LocalEngine))return
     const list=window.LandBatch.validate(engine.game,batch);
-    for(const candidate of list)if(!(await send(candidate.order)))throw Error('Order rejected. Read the field log.')
+    for(const candidate of list)if(!(await send(candidate.order,undefined,"Pasted")))throw Error('Order rejected. Read the field log.')
     input='';prompt='';problem='';commandDialog.close()
   }
   async function issueCampaign(id:string, current?:()=>boolean){
@@ -247,7 +310,7 @@
         if(approved.length>1&&!paused){
           for(const order of approved){
             if(token!==version||current!==(engine as LocalEngine).game)return
-            if(!await queueOrder(order.order,()=>token===version))throw Error('Batch interrupted. Review the field log.')
+            if(!await queueOrder(order.order,()=>token===version,undefined,"LLM"))throw Error('Batch interrupted. Review the field log.')
           }
           if(who===view?.to_act)message=approved.length+' orders carried out.'
           return
@@ -255,7 +318,7 @@
         pick=approved[0]
       }else pick=window.LandOrders.candidates(current,view)[0]
       if(!pick)throw Error('No automatic choice found. Check your commander settings.')
-      if(!await queueOrder(pick.order,()=>token===version))throw Error('Automatic order declined. Review the field log.')
+      if(!await queueOrder(pick.order,()=>token===version,undefined,emptyAnswer||delegated?"Staff":seat==="bot"?"Computer":"LLM"))throw Error('Automatic order declined. Review the field log.')
       if(who===view?.to_act&&automatic)message=pick.description
     }catch(e){if(token===version)fail(e)}
     finally{if(token===version)busy=false}
@@ -275,7 +338,7 @@
       await new Promise<void>(resolve=>setTimeout(resolve,60))
       const result=window.LandBatch.deploy(source.game)
       const loaded=LocalEngine.load(result.save)
-      await start(loaded)
+      await start(loaded,false,true)
       // start disposes the running game. A fresh source never ran.
       if(fresh) source.game.free()
       message='Deployed '+result.count+' set-up orders. Both forces ready.'
@@ -288,6 +351,8 @@
     finally{deploying=false}
   }
   function configure(config: ReturnType<typeof localCommand>) {
+    roster=config.roster??emptyRoster()
+    journal=config.journal??[]
     seats=config.seats
     staff=config.staff
     autoLoss=config.autoLoss
@@ -490,6 +555,9 @@
   const watching=$derived(!online && chapter<0 && !view?.over && !!view?.to_act && seats[view.to_act]!=='human');
   const spectator=$derived(seats.axis!=='human' && seats.cw!=='human');
   const gunPlan=$derived(view?.support?.key==='air' && view.support.commands.some(c=>c.id==='aa.done'||c.id==='aa.missions'||c.id.startsWith('aa.site.')))
+  const duty=$derived(view?.to_act?dutyFor(view):null)
+  const availableDesk=$derived(!!view?.to_act && seats[view.to_act]==="human" && !online && !curtain &&
+    chapter<0 && !planning && !busy && !editing && !deploying && !view.over && (!automatic||paused))
   const stageGuide=$derived(view ? guide(view) : null);
   // Keep shipping under Under way and the setup trays visible during deployment.
   const fieldOpening=$derived(!online && chapter<0 && !automatic && !!view?.to_act &&
@@ -743,15 +811,15 @@
    * log line. Orders go one at a time. A pending click belongs to the
    * game and commander that issued it, even with the board uncovered.
    */
-  async function send(order: Order, current?: () => boolean): Promise<boolean> {
+  async function send(order: Order, current?: () => boolean, origin:Origin="Human"): Promise<boolean> {
     const session = engine;
-    const accepted = await queueOrder(order, () => !watching && (current ? current() : !planning));
+    const accepted = await queueOrder(order, () => !watching && (current ? current() : !planning),undefined,origin);
     // Staff and computer orders use the queue directly. Leave the receipt
     // in place until the human has given a successful order.
     if (accepted && session === engine) deployedFor = null;
     return accepted;
   }
-  function queueOrder(order: Order, current: () => boolean, staffNote?: string): Promise<boolean> {
+  function queueOrder(order: Order, current: () => boolean, staffNote?: string, origin:Origin="Staff"): Promise<boolean> {
     // Recheck at dispatch. A previous click may hand over the keyboard
     // before this queued command runs. Only a live map confirmation has
     // a current-offer check while a draft is open.
@@ -760,14 +828,14 @@
     const run = orders.then(() => {
       if (curtain || session !== engine || actor !== view?.to_act) return false;
       if (!current()) return false;
-      return sendNow(order, staffNote);
+      return sendNow(order, origin, staffNote);
     });
     orders = run.catch(() => false);
     return run;
   }
   let orders: Promise<unknown> = Promise.resolve();
 
-  async function sendNow(order: Order, staffNote?: string): Promise<boolean> {
+  async function sendNow(order: Order, origin:Origin, staffNote?: string): Promise<boolean> {
     const e = engine;
     if (chapter>=0 || !e || !view || !view.to_act) return false;
     // Online, orders go as this seat; the server would refuse the other side's.
@@ -819,6 +887,8 @@
       seats[next.to_act] === "human" && !paused && !editing && !privacy &&
       !pendingPlacement(next) && movementOpening(before, next);
     returnToMarch = !!next.paused && before.to_act !== next.to_act;
+    briefing=null
+    if(e instanceof LocalEngine)journal=recordOrder(journal,before,order,origin)
     view = next;
     // Online, the stream logs every order, this seat's own included.
     if (!(e instanceof NetworkEngine)) {
@@ -1145,11 +1215,15 @@
    * loaded save, the autosave. `curtained` drops the curtain for the side
    * to act, for a game whoever opened it may not be entitled to see.
    */
-  async function start(e: Engine, curtained = false) {
+  async function start(e: Engine, curtained = false, deployed=false) {
     const first = await e.view();
     if(engine instanceof LocalEngine && e!==engine)engine.game.free()
     version++;busy=false;problem='';message='';advice=null;
     engine = e;
+    briefing=null
+    report=null
+    if(chapter>=0||e instanceof NetworkEngine){roster=emptyRoster();journal=[]}
+    if(deployed)journal=recordDeployment(journal,first)
     view = first;
     deployedFor = null;
     cancelOpening();
@@ -1181,7 +1255,7 @@
       await writeAutosave(json, () => { if (sequence === saveSequence) savePending = true; });
       if (sequence === saveSequence) {
         saveWarning = "";
-        void rememberCommand(json, {seats: {...seats}, staff: {...staff}, autoLoss: {...autoLoss}, paused, privacy, pace, findFormation, skipEmptyReactions, finishAssaults}, () => sequence === saveSequence);
+        void rememberCommand(json, {roster,journal,seats: {...seats}, staff: {...staff}, autoLoss: {...autoLoss}, paused, privacy, pace, findFormation, skipEmptyReactions, finishAssaults}, () => sequence === saveSequence);
       }
     } catch {
       if (sequence === saveSequence) saveWarning = "Autosave unavailable. Use Save to export your position.";
@@ -1323,6 +1397,7 @@
     <div class="sf-cap"><h2>Commanders</h2><button aria-label="Close" onclick={()=>commandDialog.close()}>×</button></div>
     <div class="sf-config">
       <p>Choose a controller for each side. Automatic play stops at a human decision.</p>
+      {#if !online}<RoleRoster {roster} onchange={r=>roster=r}/>{/if}
       {#each ['axis','cw'] as const as seat}
         <label class="sf-seat"><strong>{sideName(seat)}</strong>
           <select bind:value={seats[seat]} onchange={()=>deployedFor=null} data-testid={'seat-'+seat}>
@@ -1371,7 +1446,13 @@
       <EndDialog {view} title={LocalEngine.scenarioName(view.scenario)} onclose={() => (reportOpen = false)} />
     {/if}
     {#if report}
-      <FieldBook {report} close={()=>report=null} locate={h=>{if(view?.support)hex=h;else select(h);map?.goTo(h)}}/>
+      <FieldBook {report} initial={reportTab} close={()=>report=null} locate={h=>{if(view?.support)hex=h;else select(h);map?.goTo(h)}}/>
+    {/if}
+    {#if availableDesk && briefing && briefing.position===view && view.to_act && stageGuide}
+      <RoleDesk {view} side={view.to_act} {roster} {journal} situation={briefing.situation}
+        guide={stageGuide} delegated={automatic} choices={briefing.choices}
+        issue={(order,position)=>{if(availableDesk && view===position)void send(order,()=>availableDesk&&view===position)}} close={()=>briefing=null} review={reviewDuty}
+        locate={staffLocation} inspect={inspectDuty} configure={assignRoles}/>
     {/if}
     <TopBar {planning} studying={chapter>=0} {view} hex={hover||hex} title={LocalEngine.scenarioName(view.scenario)} oncommand={commanders} />
     <div class="body">
@@ -1444,7 +1525,16 @@
           {:else if savePending}<p role="status" data-testid="autosave-pending">Saving campaign…</p>{/if}
           {#if chapter<0 && !online && view.to_act && stageGuide && !preparing}
             <section class="sf-guide" class:cw={view.to_act==='cw'}>
-              <div class="sf-guide-title"><small>{sideName(view.to_act)} · {delegated?'Staff':seats[view.to_act]==='model'?'LLM':seats[view.to_act]==='bot'?'Computer':automatic?'Staff':'Human'}</small>
+              <div class="sf-guide-title">
+                <small>{sideName(view.to_act)} · {delegated?'Staff':seats[view.to_act]==='model'?'LLM':seats[view.to_act]==='bot'?'Computer':automatic?'Staff':'Human'}</small>
+                {#if duty && availableDesk}
+                  <a class="duty-button" href="#command-staff" data-testid="role-open" data-duty={duty} aria-haspopup="dialog"
+                     aria-label={"Command staff · "+labels[duty]+(roster[view.to_act][duty]?" · "+roster[view.to_act][duty]:"")}
+                     title="Command staff · responsibilities and recent orders" onclick={event=>{event.preventDefault();openDesk()}}>
+                    <DutyMark {duty} size={23}/>
+                    <span>{labels[duty]}{roster[view.to_act][duty]?" · "+roster[view.to_act][duty]:""}</span> ▾
+                  </a>
+                {/if}
                 <button onclick={()=>manual(stageGuide![2])}>§ {stageGuide[2]} ↗</button></div>
               {#if watching}
                 <h2 data-testid="watch-phase">{view.pending ? 'Resolving orders' : view.support?.title ?? stageGuide[0]}</h2>
@@ -1573,7 +1663,7 @@
           {#if view.support}
             <div inert={deploying||busy||(automatic&&!paused)}>
               {#key view.support.phase+view.to_act}
-                <SupportPanel phase={view.support} hex={panelHex} preview={!!pinned} field={view.field} hungerByHex={view.ruleset?.F122===2}
+                <SupportPanel bind:this={dispatch} phase={view.support} hex={panelHex} preview={!!pinned} field={view.field} hungerByHex={view.ruleset?.F122===2}
                   warning={item=>view ? window.LandOrders.rebuildWarning(view,item) : ''}
                   execute={issueCampaign} locate={h=>{hex=h;if(h)map?.goTo(h)}}/>
               {/key}
@@ -1769,6 +1859,16 @@
 </div>
 
 <style>
+  .sf-commanders .sf-cap{background:linear-gradient(135deg,#22465a,#112c3d);color:#fff2d5;border-bottom:2px solid #a48147}
+  .sf-commanders [data-testid="run"]{position:sticky;bottom:0;z-index:1;box-shadow:0 0 0 6px var(--paper)}
+  .sf-guide-title:has(.duty-button) small{white-space:nowrap;letter-spacing:.05em!important}
+  .sf-guide-title:has(.duty-button) button{white-space:nowrap}
+  .duty-button{display:inline-flex;align-items:center;gap:5px;min-width:0;color:#ffda8e;
+    font-size:14px;font-weight:600;text-align:left;text-decoration:none;cursor:pointer}
+  .duty-button:focus-visible{outline:2px solid #ffda8e;outline-offset:2px}
+  .duty-button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .duty-button:hover span{text-decoration:underline;text-underline-offset:3px}
+
   .app {
     display: flex;
     flex-direction: column;

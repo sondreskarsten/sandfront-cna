@@ -61,6 +61,14 @@ Drag to pan. Zoom with the wheel, pinch or the + and − buttons. **Fit** shows 
 
 The built-in player uses heuristics. It can miss a better action or pause for human input. Play with trusted participants. Autosaves and downloads contain both armies and sealed orders. **Save** exports a portable JSON position. Starting or loading a game replaces the browser’s single campaign autosave. Export before changing browsers or moving between local file and server. The browser and `land.mjs` can load each other’s combined and Land Game saves. **Continue campaign** restores the local seats, staff, pace and handover preference for the matching autosave. Two computer seats resume paused. Imported saves and positions with external model controllers start under manual control.
 
+## Share command
+
+During a local human turn, select the role beside the acting army to open **Command staff**. Each army has five roles. The commander-in-chief reviews initiative and raids, logistics tracks supplies and transport, rear area handles reserves and works, air checks squadrons and routes, and front line directs movement and combat. Select a location to centre the map or open the full report for that role.
+
+**To decide** marks the lead role. **Options available** shows other choices in the same window. **Activity this stage** means the role has acted and may still have work to do. The desk keeps up to 30 recent entries per army. It only records accepted actions, including passes.
+
+Use **Commanders → Staff roster** to give each role a name. One person can hold several roles. These are shared local labels. Each army still has one controller. Names and recent activity stay in this browser with the matching autosave and are omitted from exported positions.
+
 ## What is simulated
 
 The main game has nine selectable scenarios, from one turn at El Alamein to the 111-turn full campaign. Combined operations links the ground engine to playable air missions, shipping, replacement planning and detailed logistics. Some rules remain simplified or missing. See [combined coverage](COMBINED.md) and the [ground rules and scoring notes](LAND-COVERAGE.md). The optional Land Game uses abstract supply (§32).

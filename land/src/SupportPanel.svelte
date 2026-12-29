@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {tick} from "svelte"
   import type {TheatreOrder,TheatrePhase,FieldReport} from './types'
   import {isHex} from './map'
   let {phase,hex,field,execute,locate,warning,preview=false,hungerByHex=false}:{
@@ -37,9 +38,20 @@
     return line.replace(/^1 squadrons set aside/,'1 squadron set aside')
   }
   function clear(){section='';filter='';limit=10;locate(null)}
+  let panel:HTMLElement
+  export async function showOption(id:string){
+    if(!phase.commands.some(o=>o.id===id))return
+    clear()
+    await tick()
+    const index=options.findIndex(o=>o.id===id)
+    if(index>=limit){limit=index+1;await tick()}
+    const row=panel?.querySelector<HTMLElement>('[data-campaign="'+CSS.escape(id)+'"]')
+    if(row){row.focus({preventScroll:true});row.scrollIntoView({block:'center'})}
+    else panel?.scrollIntoView({block:'start'})
+  }
   async function pick(id:string){if(await execute(id))clear()}
 </script>
-<section class="sf-dispatch" data-testid="support">
+<section bind:this={panel} class="sf-dispatch" data-testid="support">
   {#if !gunPlan}
   <div class="sf-status">
     <div class="sf-status-title"><small>{phase.key==='air'?'Air command':phase.key==='convoys'?'Naval command':phase.key==='production'?'Replacements':phase.key==='training'?'Training command':phase.key==='works'?'Engineer command':'Quartermaster'}</small>
