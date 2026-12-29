@@ -749,7 +749,7 @@ impl<'a> Run<'a> {
         for (h, strength) in sites {
             let reserved = a.fighter_reserve.at(&h).copied();
             let saved = reserved.map_or_else(|| "Full fire at each group".to_owned(),
-                |n| format!("Divided fire · {} reserved for fighters", num(n)));
+                |n| format!("Divided fire · up to {} reserved for fighters", num(n)));
             let site = h.clone();
             if selected.is_empty() {
                 out.push(Order::new(format!("aa.site.{h}"), format!("{h} · {} ground AA", num(strength)), saved, move |_, air| {
@@ -802,8 +802,8 @@ impl<'a> Run<'a> {
             for n in 0..=strength.floor() as usize {
                 if reserved == Some(n as f64) { continue; }
                 let site = h.clone();
-                out.push(Order::new(format!("aa.split.{n}"), format!("{} against the first raid · {n} against fighters", num(strength - n as f64)),
-                    format!("{h} · divide once if several groups arrive. A lone group faces all guns."), move |_, air| {
+                out.push(Order::new(format!("aa.split.{n}"), format!("Reserve up to {n} AA for fighters · remainder against the first raid"),
+                    format!("{h} · A lone group faces all guns. With several groups, only the first raid and fighters are targeted. Each whole gun fires and pays once, even when only part of its strength is used."), move |_, air| {
                         let a = air.wing_mut(side);
                         a.fighter_reserve.or_set(Dict::new).insert(site, n as f64);
                         a.flak_menu.clear();
