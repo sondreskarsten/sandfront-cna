@@ -1,5 +1,5 @@
 import type { Engine } from "./engine";
-import type { HexId, Piece, PieceId, View } from "./types";
+import type { HexId, Illegal, Piece, PieceId, View } from "./types";
 
 type Lead = { id: PieceId; hex: HexId };
 type Reader = Pick<Engine, "reachable" | "preview">;
@@ -98,4 +98,51 @@ export function fieldNavigator(engine: Reader, v: View) {
     }
     return null;
   };
+}
+
+// A default stack can contain fixed batteries and several independent
+// formations. An attached child can also be selected without its leader.
+// Recognise only known refusals for the current seat's visible pieces.
+// Unknown answers still belong to the ordinary movement panel.
+export function formationObstacle(v: View, selected: PieceId[], refusal?: Illegal | null) {
+  if (!refusal || !selected.length || !v.to_act || v.pending || v.paused || v.over || v.support ||
+      v.clock.phase !== "movement-combat" || v.clock.segment !== "movement") return null;
+  const hex = at(v.pieces[selected[0]]);
+  const here = (id: PieceId) => v.pieces[id]?.side === v.to_act && at(v.pieces[id]) === hex;
+  if (!hex || !selected.every(here)) return null;
+  for (const id of selected) {
+    if (refusal.case === "6.1x" && refusal.reason === id + ": a CPA of 0 cannot move on its own") {
+      const choices = fieldLeads(v).filter(p => p.hex === hex && p.id !== id);
+      return { id, hex, kind: "fixed", choices } as const;
+    }
+    const parent = v.pieces[id].attached_to;
+    if (refusal.case !== "19.4x" || !parent || !here(parent) ||
+        refusal.reason !== id + " is attached to " + parent + ": detach it first") continue;
+    // Movement by a higher HQ also carries its nested local attachments.
+    const seen = new Set([id]);
+    let leader = parent;
+    while (true) {
+      if (seen.has(leader)) return null;
+      seen.add(leader);
+      const next = v.pieces[leader].attached_to;
+      if (!next || !here(next)) break;
+      leader = next;
+    }
+    const choices = fieldLeads(v).filter(p => p.hex === hex && p.id === leader);
+    return { id, hex, kind: "attached", parent, choices } as const;
+  }
+  return null;
+}
+
+// The hint changes only the selection. Validate the new leader on a real
+// route first, including its automatic followers, supply and current phase.
+export async function localMarch(engine: Reader, v: View, selected: PieceId[], refusal: Illegal, current: () => boolean) {
+  const obstacle = formationObstacle(v, selected, refusal);
+  if (!obstacle) return null;
+  for (const lead of obstacle.choices) {
+    if (!current()) return null;
+    if (await hasMarch(engine, v, {hex: lead.hex, leads: [lead.id]}, current))
+      return current() ? lead : null;
+  }
+  return null;
 }
