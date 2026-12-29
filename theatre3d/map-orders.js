@@ -535,6 +535,10 @@ export function mapOrders(board,svg,refresh){
     if(sites)start.textContent=sites.has(offer.hex)?'Supply · '+offer.hex:'Supply · '+sites.size+' sites'
     if(railway)start.textContent='Rail · '+count(rows.length,'order')
     start.title=m?'Preview a route before committing. Direct map clicks still move immediately.':'Find and preview support orders across the theatre'
+    if(m?.purpose==='move' && !rows.length && !m.fuelShort){
+      start.textContent='Movement details · '+m.from
+      start.title='Review this selection. No move is available.'
+    }
     if(m?.fuelShort && !rows.length){
       start.textContent='Need '+m.fuelShort+' more fuel · '+m.from
       start.title=m.refusal

@@ -596,9 +596,61 @@
       const refuge=[...majorCities.filter(h=>!enemies.includes(h)),
         ...own.filter(q=>at(q) && q.kind==='supply-unit').map(at),
         ...(v.field?.markers||[]).filter(m=>m.dump).map(m=>m.hex)];
-      const paths=reach(p.pieces,'forced-retreat').sort((a,b)=>a.short-b.short || a.dp-b.dp ||
-        nearest(a.hex,refuge)-nearest(b.hex,refuge) || a.cp-b.cp);
+      const direct=r=>!r.short && r.path.length>0 && r.path.length<=p.hexes;
+      const safe=r=>direct(r) && !r.dp && !r.ends_in_zoc && !r.may_be_interrupted;
+      const splitAllowed=p.reason==='assault-result' && !p.overrun;
+      // A column prefers a direct exit before paying for a detour.
+      // Lone units keep the original refuge priority. Rank the second
+      // group exactly as it will be ranked on its own decision.
+      const byRefuge=ids=>(a,b)=>a.short-b.short || a.dp-b.dp ||
+        (splitAllowed && ids.length>1 ? Number(safe(b))-Number(safe(a)) : 0) ||
+        nearest(a.hex,refuge)-nearest(b.hex,refuge) || a.cp-b.cp;
+      const paths=reach(p.pieces,'forced-retreat').sort(byRefuge(p.pieces));
       meta.retreat={reason:p.reason,from:p.from,hexes:p.hexes};
+
+      // §9.35. An empty neighbouring hex still has a stacking limit.
+      // Test a split only if the entire column has no direct full retreat.
+      // Price the second leg AFTER the first has used its fuel and space.
+      if(splitAllowed && p.pieces.length>1 &&
+          !paths.some(direct) && game.fork){
+        const ids=p.pieces.filter(id=>v.pieces[id]?.side===side && at(v.pieces[id]));
+        const here=ids.length && at(v.pieces[ids[0]]);
+        if(ids.length===p.pieces.length && ids.every(id=>at(v.pieces[id])===here && ['combat','hq'].includes(v.pieces[id].kind))){
+          // Keep an HQ with its local children. A split is an option only
+          // when both halves have real, separate destinations.
+          const joined=new Map(ids.map(id=>[id,[id]]));
+          for(const id of ids){
+            const a=joined.get(id), b=joined.get(v.pieces[id].attached_to);
+            if(!b || a===b)continue;
+            for(const item of a){ b.push(item); joined.set(item,b); }
+          }
+          const groups=[...new Set(joined.values())].sort((a,b)=>b.length-a.length);
+          const first=[],rest=[];
+          for(const group of groups)(first.length<=rest.length?first:rest).push(...group);
+          if(rest.length){
+            const exits=reach(first,'forced-retreat').filter(safe).sort(byRefuge(first));
+            for(const r of exits.slice(0,3)){
+              const whole={retreat:{path:r.path}};
+              if(parse(game.preview(side,encode(whole))).illegal?.case!=='9.35')continue;
+              const order={retreat:{path:r.path,pieces:first}};
+              const trial=game.fork();
+              try{
+                if(!parse(trial.apply(side,encode(order))).ok) continue;
+                const after=parse(trial.view()), still=after.pending?.['forced-retreat'];
+                if(after.to_act!==side || !still || after.support || still.pieces.length!==rest.length ||
+                    !still.pieces.every(id=>rest.includes(id)))continue;
+                const routes=parse(trial.reachable(side,encode(still.pieces),'forced-retreat')).ok;
+                const next=routes?.sort(byRefuge(still.pieces))[0];
+                if(!next || !safe(next) || next.hex===r.hex ||
+                    !parse(trial.preview(side,encode({retreat:{path:next.path}}))).ok)continue;
+                add('retreat-part-'+r.hex,'Split the stack · '+first.length+' to '+r.hex+
+                  ' · '+rest.length+' can follow to '+next.hex,order,4);
+                break;
+              }finally{trial.free()}
+            }
+          }
+        }
+      }
       for(const r of paths.slice(0,4))
         add('retreat-'+r.hex,'Fall back to '+r.hex+(r.short?' ('+r.short+' short)':''),{retreat:{path:r.path}},3);
       check('pass','Stand, accepting losses or surrender','pass');
@@ -633,6 +685,19 @@
       const leaving=v.withdrawals_due||{};
       const march=purpose==='move' && !excess;
       if(march && v.cycle) return;
+      // Combined §52.5. A dry vehicle holds its whole co-located column.
+      // Preserve all orders during withdrawals, stack repairs and pauses.
+      // Unknown carriers and water-limited foot troops still need a quote.
+      const blocked=new Set();
+      if(march && v.combined && !pending && !v.paused && !reliefPlans && v.field?.units &&
+          !Object.keys(leaving).length && phase==='movement-combat' && seg==='movement'){
+        for(const q of mine){
+          if(!at(q) || !(v.field.units[q.id]?.dry>0)) continue;
+          const vehicle=q.kind==='hq' || q.motorised>0 ||
+            typeof q.unit_type==='string' && q.unit_type.length>0 && !/infantry|engineer|construction/i.test(q.unit_type);
+          if(vehicle) blocked.add(lead(q).id);
+        }
+      }
       // The five leaders can all be distant arrivals from the boxes.
       // At the limit, check only direct fire support for an empty line.
       const full=march && mine.filter(p=>moved.has(p.id)&&!parent(p)).length>=5;
@@ -769,6 +834,13 @@
         if((origins.has(h)&&!excess) || (withdraw && contact(h)>2)) continue;
         origins.add(h);
         if(offered>=2 || (march && checks>=6)) break;
+        // A blocked head would return no routes. Charge its original
+        // slot to preserve rotation, the reserve threshold and order IDs.
+        if(!due && !front && blocked.has(p.id)){
+          origins.delete(h);
+          asked++;
+          continue;
+        }
         const ids=[p.id];
         const reserve=march && asked>=7;
         const options=rail || excess || march || asked<5 ? reach(ids,purpose) : null;

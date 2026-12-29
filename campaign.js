@@ -595,8 +595,14 @@ function bind(Native,map){
     }
     const forced=purpose==='forced-retreat'
     if(!options.ok?.length||!forced&&!['move','react','retreat-before-assault'].includes(purpose))return json(options)
-    // The retreat already specifies the entire ordered stack, in debit order.
-    const pieces=forced?this.board.pending['forced-retreat'].pieces.filter(id=>at(this.board.pieces[id])):units(this.board,parse(ids))
+    // Match retreat_in_parts (§9.35). A subset moves in the requested order.
+    // The full stack keeps the original debit order, even if selected in reverse.
+    const selected=parse(ids)
+    let pieces
+    if(forced){
+      const ordered=this.board.pending['forced-retreat'].pieces.filter(id=>at(this.board.pieces[id]))
+      pieces=selected.length&&ordered.some(id=>!selected.includes(id))?selected:ordered
+    }else pieces=units(this.board,selected)
     const quote=this.routeQuotes(side,pieces,options.ok,forced)
     const sources=new Map(quote.sources)
     options.ok=quote.routes.map(([i,fuel,carrier_fuel])=>({

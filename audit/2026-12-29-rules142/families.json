@@ -1,0 +1,154 @@
+[
+  {
+    "topic": "Stack capacity",
+    "functions": [
+      "find_retreat"
+    ],
+    "check": "tests/retreat56.mjs",
+    "limit": "Two legal exits after a real 9.35 refusal. The bounded search can miss other partitions."
+  },
+  {
+    "topic": "Combat ammunition",
+    "functions": [
+      "draws_ammunition",
+      "spend_abstract_ammunition",
+      "spend_ammunition"
+    ],
+    "check": "tests/retreat56.mjs",
+    "limit": "Measured separate payer identities and stock changes. F106 B remains different."
+  },
+  {
+    "topic": "Script and report",
+    "functions": [
+      "history_player",
+      "history_script",
+      "open_rows",
+      "outcome_score",
+      "reenact_game",
+      "reenact_order",
+      "reenactment_journal",
+      "script_orders",
+      "settle_script"
+    ],
+    "check": "tests/history56.mjs",
+    "limit": "Check row identities and concrete orders. No complete scripted player in Sandfront."
+  },
+  {
+    "topic": "Dice and targets",
+    "functions": [
+      "best_barrage_roll",
+      "dice_reader",
+      "dice_site",
+      "nearest_target",
+      "search_assault",
+      "strength_roll"
+    ],
+    "check": "tests/video-ground.mjs",
+    "limit": "Live combat and fixed controls exist. Historical dice search is separate from ordinary play."
+  },
+  {
+    "topic": "Combat orders",
+    "functions": [
+      "afloat",
+      "no_attack_from",
+      "reenact_assault",
+      "reenact_barrage",
+      "reenact_bombard",
+      "reenact_surrender",
+      "script_fleet",
+      "script_surrenders",
+      "unit_gone"
+    ],
+    "check": "tests/history56.mjs",
+    "limit": "Check ships, contact and eligibility. Fleet scheduling and surrender timing still need end-to-end verification."
+  },
+  {
+    "topic": "Organisation",
+    "functions": [
+      "followers",
+      "join_hex",
+      "parts_apart",
+      "script_attach",
+      "script_detach",
+      "script_training",
+      "units_above"
+    ],
+    "check": "tests/unit-gap55.mjs",
+    "limit": "Local return to an assigned HQ and follower movement. No proof of the full detachment timeline."
+  },
+  {
+    "topic": "March",
+    "functions": [
+      "forced_march",
+      "marching_order",
+      "own_ways",
+      "pass_stations",
+      "past_helpless",
+      "reenact_move",
+      "script_movers",
+      "way_left",
+      "way_towards"
+    ],
+    "check": "theatre3d/test-blocked-formation.mjs",
+    "limit": "Legal local formations and first moves. No match claimed for long-distance scheduling or forced march reserve."
+  },
+  {
+    "topic": "Road and trucks",
+    "functions": [
+      "convoy_way",
+      "motorize_supply_unit",
+      "random_orders$motorize_supply_unit",
+      "script_convoys",
+      "script_trucks",
+      "supply_lends",
+      "supply_trucks",
+      "transport_notes",
+      "trucks_lacking"
+    ],
+    "check": "tests/rules40-motorisation.mjs",
+    "limit": "Motorisation and truck control. Advance loans and breakdown margins are separate policies."
+  },
+  {
+    "topic": "Rail",
+    "functions": [
+      "rail_queue",
+      "rail_reach",
+      "rail_rides",
+      "rail_way",
+      "script_rail",
+      "script_rail_supply"
+    ],
+    "check": "tests/video-rail.mjs",
+    "limit": "Native rail operations have checks. The history queue and priorities require a separate replay."
+  },
+  {
+    "topic": "Air",
+    "functions": [
+      "script_flight"
+    ],
+    "check": "tests/video-airfield-openings.mjs",
+    "limit": "Flight assignments in the corrected opening. No assertion of identical historical supply flights."
+  },
+  {
+    "topic": "Depot and supply",
+    "functions": [
+      "beside_store",
+      "drive_round",
+      "drive_supply",
+      "fill_supply_units",
+      "fuel_to_move",
+      "nearest_supply",
+      "reenact_store",
+      "store_hex",
+      "supply_ahead",
+      "supply_comes",
+      "supply_follows",
+      "supply_lanes",
+      "supply_returns",
+      "supply_stores",
+      "supply_stranded"
+    ],
+    "check": "tests/supply-move-fuel.mjs",
+    "limit": "Separate movement fuel tests. No evidence yet of identical store returns, supply dispatch or two-march budgeting."
+  }
+]

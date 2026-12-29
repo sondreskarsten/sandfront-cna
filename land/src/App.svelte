@@ -671,6 +671,16 @@
     return answer(e.reachable(view.to_act, t, p), (r) => (reach = "ok" in r ? { ok: r.ok, illegal: null, fuel_shortfall: r.fuel_shortfall } : { ok: [], illegal: r.illegal }));
   });
   const reaches = $derived(reach.ok);
+  const retreatDetour = $derived.by(() => {
+    if (!view?.pending || !("forced-retreat" in view.pending) || watching || automatic) return;
+    const order = view.pending["forced-retreat"];
+    if (order.overrun || order.reason !== "assault-result" || order.pieces.length < 2 ||
+        ticked.length !== order.pieces.length || !reaches.length) return;
+    const full = reaches.filter(r=>!r.short);
+    if (!full.length) return;
+    const shortest = Math.min(...full.map(r=>r.path.length));
+    if (shortest > order.hexes) return shortest;
+  });
   const fuelGap = $derived(!reach.illegal && reach.fuel_shortfall ? missingFuelText(reach.fuel_shortfall) : undefined);
   /** Who could pay the ticked stack's fuel (32.17), and the player's pick; none picked lets the engine take the nearest. */
   let fuelSources: PieceId[] = $state([]);
@@ -1464,13 +1474,22 @@
               {:else if view.paused && !view.pending && !view.support && view.clock.segment === "movement"}
                 <h2>Movement after contact</h2>
                 <p>Only a verified route can resume this move. Select another stack on the map or end movement to stop here and check for breakdowns.</p>
+              {:else if retreatDetour}
+                <h2>Retreat in groups</h2>
+                <p data-testid="retreat-detour">Staying together takes at least {retreatDetour} steps for a full retreat.
+                  {#if !advice}Choose Suggest orders to check shorter routes for separate groups.{:else}Each group moves on its own order.{/if}
+                </p>
               {:else if gunPlan}
                 <h2>Anti-aircraft fire</h2>
                 <p>Guns fire automatically. Set priorities for this position before raids are revealed.</p>
               {:else}
                 <h2>{stageGuide[0]}</h2>
                 {#if !view.pending && !view.support && purpose === "move" && from && ticked.length && !custom.length && !assault && !planning}
-                  <p>Selected at {from}. Click a highlighted destination to move{window.sandfrontOrders ? " or use Preview move to check the route first" : ""}.</p>
+                  {#if reaches.length}
+                    <p>Selected at {from}. Click a highlighted destination to move{window.sandfrontOrders ? " or use Preview move to check the route first" : ""}.</p>
+                  {:else}
+                    <p>No route for this selection at {from}. Choose a different unit or formation.</p>
+                  {/if}
                 {:else}
                   <p>{stageGuide[1]}</p>
                 {/if}
@@ -1505,7 +1524,7 @@
               {#if purpose==="move" && view.clock.phase==="movement-combat" && !view.paused && !view.pending && !view.support &&
                 engine instanceof LocalEngine && !automatic && !curtain && !deploying && !busy && !planning && !editing &&
                 !custom.length && !stopping && !march && !tow && !flying && !assault}
-                <NextFormation {view} {engine} selected={ticked} locate={locateFormation} onready={showOpening} />
+                <NextFormation {view} {engine} selected={ticked} refusal={reach.illegal} routesAvailable={reaches.length>0} locate={locateFormation} onready={showOpening} />
               {/if}
               {#if view.pending&&!view.support&&!window.sandfrontOrders&&(!automatic||paused)}
                 <button class="sf-ochre" disabled={busy||deploying} data-testid="review-decision" onclick={reviewDecision}>

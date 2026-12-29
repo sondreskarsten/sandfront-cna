@@ -1,0 +1,74 @@
+{
+  "20": [
+    {
+      "choice": "move-8-A2407",
+      "blocked": [
+        "unit:it:xxi-corps-artillery-regt",
+        "unit:it:1st-libyan-infantry-hq",
+        "unit:it:6th-gaf-s-di-c-arty-regt",
+        "unit:it:maletti-div-hq",
+        "unit:it:62nd-marmarica-div-hq",
+        "unit:it:22nd-gaf-s-di-c-arty-regt",
+        "unit:it:64th-catanzaro-div-hq"
+      ]
+    },
+    {
+      "choice": "end",
+      "blocked": [
+        "unit:it:xxi-corps-artillery-regt",
+        "unit:it:1st-libyan-infantry-hq",
+        "unit:it:6th-gaf-s-di-c-arty-regt",
+        "unit:it:maletti-div-hq",
+        "unit:it:5th-bn-1st-artiglieri",
+        "unit:it:soluch-garrison-arty-regt",
+        "unit:it:soluch-garrison-at-coy",
+        "unit:it:aresca-1st-regt-hq",
+        "unit:it:2nd-ccnn-div-hq",
+        "unit:it:vmtankbn",
+        "unit:it:xxv-corps-artillery-regt"
+      ]
+    }
+  ],
+  "30": [
+    {
+      "choice": "move-8-A1715",
+      "blocked": [
+        "unit:it:xxi-corps-artillery-regt",
+        "unit:it:1st-libyan-infantry-hq",
+        "unit:it:6th-gaf-s-di-c-arty-regt",
+        "unit:it:maletti-div-hq",
+        "unit:it:64th-catanzaro-div-hq",
+        "unit:it:4th-ccnn-div-hq",
+        "unit:it:x-corps-artillery-regt"
+      ]
+    },
+    {
+      "choice": "move-8-A1912",
+      "blocked": [
+        "unit:it:xxi-corps-artillery-regt",
+        "unit:it:1st-libyan-infantry-hq",
+        "unit:it:6th-gaf-s-di-c-arty-regt",
+        "unit:it:maletti-div-hq",
+        "unit:it:5th-bn-1st-artiglieri",
+        "unit:it:soluch-garrison-arty-regt",
+        "unit:it:soluch-garrison-at-coy"
+      ]
+    },
+    {
+      "choice": "pass",
+      "blocked": [
+        "unit:it:xxi-corps-artillery-regt",
+        "unit:it:1st-libyan-infantry-hq",
+        "unit:it:6th-gaf-s-di-c-arty-regt",
+        "unit:it:maletti-div-hq",
+        "unit:it:il-tank-bn",
+        "unit:it:xxim-tank-bn",
+        "unit:de:33-pzjg-bn",
+        "unit:it:17th-pavia-div-hq",
+        "unit:it:aresca-1st-regt-hq",
+        "unit:it:ariete-132nd-div-hq",
+        "unit:it:2nd-ccnn-div-hq"
+      ]
+    }
+  ]
+}
