@@ -149,6 +149,8 @@ def play(browser, output, label, url):
             engineer = boxes.locator(f'button[data-unit="{engineer_id}"]')
             attached.click()
             expect(ui('transfer-limits')).to_contain_text('19.4')
+            expect(ui('transfer-limits')).not_to_contain_text('unit:it:')
+            capture('attached')
             expect(transfers.locator('[data-to]:disabled')).to_have_count(5)
             assert page.evaluate(save) == saved
             attached.click()
