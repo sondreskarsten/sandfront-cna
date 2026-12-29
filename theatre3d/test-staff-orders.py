@@ -177,6 +177,9 @@ def trial(browser, role):
             t('site-note').get_by_role('button',name='Return to C1014').click()
             expect(stack.locator('.hex').first).to_have_text('C1014')
             expect(stack.locator('input.tick:checked')).to_have_count(1)
+            selected_id = stack.locator('li[data-unit]:has(input.tick:checked)').get_attribute('data-unit')
+            assert selected_id
+            expect(page.locator('.sf3-supply')).to_have_attribute('data-unit',selected_id)
             t('reports').click()
             unchanged()
             snap('inspection-return')

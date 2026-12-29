@@ -283,6 +283,15 @@
       }
     } finally {locating=false}
   }
+  async function returnToSelection(){
+    const origin=from, member=ticked[0], position=view
+    if(!origin || !member || !canRead || busy)return
+    staffLocation(origin)
+    marked=null
+    await tick()
+    if(view===position && ticked[0]===member && from===origin && canRead)
+      document.dispatchEvent(new CustomEvent("sf3-locate-member",{detail:{hex:origin,id:member}}))
+  }
   async function jumpDuty(action:DutyAction,role:Duty){
     const position=view
     await tick()
@@ -814,8 +823,10 @@
     const e = engine;
     passPreview = null;
     if (!e || !view || !view.to_act || !myTurn) return;
-    const walking = availableDesk && !view.pending && !view.support && view.clock.segment==="movement"
-    if (!walking && !(view.pending && "forced-retreat" in view.pending)) return;
+    // A retreat's standing cost belongs to the position. Opening the route
+    // planner changes desk availability and must not revoke that same offer.
+    const retreat = view.pending && "forced-retreat" in view.pending;
+    if (!retreat && (view.pending || view.support || view.clock.segment !== "movement" || !availableDesk)) return;
     return answer(e.preview(view.to_act, "pass"), (r) => (passPreview = r));
   });
   /** The hexes the phasing player still has to assault: a click on one resolves it (spec, *Combat*). */
@@ -1631,7 +1642,7 @@
             {#if site}
               <div class="bearing" data-testid="reading-location">
                 <button onclick={()=>staffLocation(site!.hex,site!.duty)}>Viewing {site.hex} ↗</button>
-                {#if from}<button title="Return to the selected formation" onclick={()=>{if(from){staffLocation(from);marked=null}}}>Selected at {from} ↗</button>
+                {#if from}<button title="Return to the selected formation" onclick={returnToSelection}>Selected at {from} ↗</button>
                 {:else if !drafting && !planning && purpose==='move' && !view.pending && !view.support && !ticked.length && ownStackAt(site.hex)}
                   <button onclick={()=>{if(availableDesk && site && !drafting)select(site.hex)}}>Select stack</button>
                 {/if}
@@ -1827,7 +1838,7 @@
                   <div class="site-note" data-testid="site-note">
                     {#if from && from!==site.hex && purpose==="move"}
                       <button onclick={()=>staffLocation(site!.hex,site!.duty)}>Viewing {site.hex} ↗</button>
-                      <button onclick={()=>{if(from){staffLocation(from);marked=null}}}>Return to {from}</button>
+                      <button onclick={returnToSelection}>Return to {from}</button>
                     {:else}
                       <button onclick={()=>staffLocation(site!.hex,site!.duty)}>{labels[site.duty]} · {site.hex} ↗</button>
                     {/if}

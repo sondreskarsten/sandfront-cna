@@ -83,7 +83,8 @@
     void Promise.all(OFF_MAP_PLACES.map(async ({place}) => {
       const result = await preview(side, {"move-off-map": {pieces:group, to:place}});
       if ("illegal" in result) {
-        const reason = phaseReason(result.illegal.reason, view.combined);
+        const reason = phaseReason(result.illegal.reason, view.combined)
+          .replace(/unit:[\w:-]+/g, id => view.pieces[id]?.side === side ? label(view.pieces[id]).long : id);
         results[place] = reason + " (§" + result.illegal.case + ")";
       }
     })).then(() => { if (live) refused = results; }, () => {

@@ -169,7 +169,8 @@ def play(browser, output, label, url):
             assert position['pieces'][engineer_id]['location']['transit']['done'] == 1
             if underway.get_attribute('aria-pressed') != 'true':
                 underway.click()
-            expect(ui('transfer-limits')).to_be_visible()
+            expect(ui('transfer-limits')).to_contain_text('203rd Engineer Bn')
+            expect(ui('transfer-limits')).not_to_contain_text('unit:it:')
             expect(transfers.locator('[data-to]:disabled')).to_have_count(5)
             assert page.evaluate(save) == transferred
             ui('transfer-limits').scroll_into_view_if_needed()
