@@ -385,6 +385,11 @@
     gap: 8px;
     margin: 8px 0;
   }
+  /* Leave room inside the scroll target for the “More below” hint. */
+  .guard-orders {
+    margin-bottom: 0;
+    padding-bottom: 24px;
+  }
   .guard-orders label {
     display: grid;
     min-width: 0;
