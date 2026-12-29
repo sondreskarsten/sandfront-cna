@@ -85,6 +85,38 @@ test('§9.35 | the second half also prefers a safe adjacent exit to a distant ci
   assert.ok(!ends.has('C4508'))
 })
 
+test('§9.35 | a first exit alone is insufficient when the second group loses its route',t=>{
+  const {g}=situation(t)
+  const saved=g.save()
+  let copies=0, released=0
+  // Use the real first order and suppress only the later group's answer.
+  // This isolates the guard against pushing the first four out prematurely.
+  const noSecond={
+    view:()=>g.view(),
+    reachable:(...args)=>g.reachable(...args),
+    preview:(...args)=>g.preview(...args),
+    fork(){
+      const q=g.fork()
+      copies++
+      return {
+        apply:(...args)=>q.apply(...args),
+        view:()=>q.view(),
+        reachable(){
+          assert.equal(view(q).pending['forced-retreat'].pieces.length,4)
+          return JSON.stringify({ok:[]})
+        },
+        free(){released++;q.free()}
+      }
+    }
+  }
+  const offers=LandOrders.candidates(noSecond)
+  assert.ok(copies>0 && copies<=3)
+  assert.equal(released,copies)
+  assert.equal(offers[0].id,'retreat-C4807')
+  assert.ok(offers.every(o=>!o.id.startsWith('retreat-part-')))
+  assert.equal(g.save(),saved)
+})
+
 test('§9.35 | a direct whole-stack retreat stays intact',t=>{
   const {g,pieces}=situation(t,4)
   const orders=LandOrders.candidates(g)
