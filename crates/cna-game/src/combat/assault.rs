@@ -1698,20 +1698,17 @@ impl GameState {
                 self.surrender_all(data, rest, phasing, &captor_hex, &mut events);
             }
         }
-        let survivors: Vec<PieceId> = in_hex
-            .iter()
-            .filter(|id| self.pieces[*id].hex() == Some(target))
-            .cloned()
-            .collect();
-        let cleared = !survivors
-            .iter()
-            .any(|id| self.is_combatant(&self.pieces[id]));
-        if cleared {
+        if !self.has_assault_defender(data, target, other) {
             self.reward_victors(attacker_ids);
             let from = attackers.iter().map(|c| c.hex.clone()).collect();
             self.retreat_lone_rommel(target, d_roll.retreat, from, &mut events);
             return Ok(events);
         }
+        let survivors: Vec<PieceId> = in_hex
+            .iter()
+            .filter(|id| self.pieces[*id].hex() == Some(target))
+            .cloned()
+            .collect();
         if d_roll.retreat > 0 {
             self.order_retreat(
                 other,
@@ -1939,6 +1936,20 @@ impl GameState {
             NON_PHASING_CEILING
         };
         self.charge_combat_hex(target, defend, events);
+    }
+
+    /// A surviving HQ with a defence rating still owes a retreat (15.82)
+    /// and prevents a victory (6.24). Its parenthesised rating counts here
+    /// even if a combat unit masked it before losses (3.36 erratum, 15.17).
+    pub(super) fn has_assault_defender(&self, data: &Data, hex: &HexId, side: Side) -> bool {
+        self.pieces_at(hex).into_iter().filter(|p| p.side == side).any(|p| {
+            self.is_combatant(p)
+                || (p.kind == PieceKind::Hq
+                    && p.toe > 0
+                    && self.parts(data, p).iter().any(|part| {
+                        part.points > 0 && part.per_point(Kind::Defence, true) > 0
+                    }))
+        })
     }
 
     /// The attackers of a hex the defender has left completely, dead or
@@ -2772,6 +2783,106 @@ mod tests {
         assert_eq!(err.case, "15.21");
         state.apply(&data, Side::Cw, Order::Pass).unwrap();
         assert_eq!(state.clock.segment, Some(Segment::ReserveRelease));
+    }
+
+    /// 1 RTR attacks VIII Libyan Battalion beside its division HQ. The
+    /// battalion's plain rating masks the HQ's parenthesised one (15.17).
+    fn libyan_rearguard(data: &Data, toe: u32) -> GameState {
+        let mut state = assigning(data);
+        let hq = pid("unit:it:1st-libyan-infantry-hq");
+        let bn = pid("unit:it:viii-libyan-bn");
+        for id in c4020_ids(&state) {
+            if id != hq && id != bn {
+                state.put(&id, Location::Hex(hex("C4220")));
+            }
+        }
+        state.put(&pid("unit:cw:1-rtr"), Location::Hex(hex("C3921")));
+        state.pieces.get_mut(&bn).unwrap().toe = toe;
+        assert_eq!(state.raw_of(data, &state.pieces[&hq], Kind::Defence), 0);
+        for (side, assignment) in [
+            (Side::Cw, assign("unit:cw:1-rtr", vec![], vec![alloc(Some("C4020"), 7)])),
+            (Side::Axis, assign(bn.as_str(), vec![], vec![alloc(None, toe)])),
+        ] {
+            let order = Order::AssignForces { assignments: vec![assignment] };
+            state.apply(data, side, order).unwrap();
+        }
+        state.rng = crate::rng::GameRng::new(6);
+        state
+    }
+
+    #[test]
+    fn a_defending_hq_left_after_losses_owes_the_retreat_15_82() {
+        let data = graziani();
+        let mut state = libyan_rearguard(&data, 1);
+        let hq = pid("unit:it:1st-libyan-infantry-hq");
+        let rtr = pid("unit:cw:1-rtr");
+        let target = hex("C4020");
+        let order = Order::Assault { target: target.clone() };
+        let events = state.apply(&data, Side::Cw, order).unwrap();
+        let Some(Event::Assault { column, defender_raw, defender, .. }) = find_assault(&events) else {
+            panic!("no assault in {events:?}");
+        };
+        assert_eq!((column.as_str(), defender_raw, defender.reading), ("+11", 1, 34));
+        assert_eq!((defender.pct, defender.raw_lost, defender.toe_lost), (20, 1, 1));
+        assert_eq!((defender.retreat, defender.captured), (1, false));
+        assert_eq!(c4020_ids(&state), vec![hq.clone()]);
+        assert!(state.raw_of(&data, &state.pieces[&hq], Kind::Defence) > 0);
+        assert!(!state.friendly_combat_in(&target, Side::Axis, &[]));
+        assert!(events.contains(&Event::RetreatOrdered {
+            pieces: vec![hq.clone()],
+            hexes: 1,
+            reason: RetreatReason::AssaultResult,
+        }));
+        assert_eq!(state.pieces[&rtr].cohesion.level, 0);
+
+        // R-012: 30% and 20% of one both round up to one. The HQ stands.
+        let mut stands = state.clone();
+        let events = stands.apply(&data, Side::Axis, Order::Pass).unwrap();
+        assert!(events.contains(&Event::RetreatBoughtOut { pieces: vec![hq.clone()], short: 1 }));
+        assert_eq!(stands.pieces[&hq].hex(), Some(&target));
+        assert_eq!(stands.pieces[&rtr].cohesion.level, 0);
+        assert_eq!(stands.pending, None);
+
+        let retreat = Order::Retreat { pieces: vec![], path: vec![hex("C4019")] };
+        state.apply(&data, Side::Axis, retreat).unwrap();
+        assert_eq!(state.pieces[&hq].hex(), Some(&hex("C4019")));
+        assert_eq!(state.pieces[&rtr].hex(), Some(&hex("C3921")));
+        assert_eq!(state.pieces[&rtr].cohesion.level, 3);
+        assert_eq!(state.pending, None);
+    }
+
+    #[test]
+    fn a_defending_hq_standing_after_a_split_retreat_denies_victory_6_24() {
+        let data = graziani();
+        let mut state = libyan_rearguard(&data, 2);
+        let rtr = pid("unit:cw:1-rtr");
+        let hq = pid("unit:it:1st-libyan-infantry-hq");
+        let order = Order::Assault { target: hex("C4020") };
+        state.apply(&data, Side::Cw, order).unwrap();
+        let retreat = Order::Retreat {
+            pieces: vec![pid("unit:it:viii-libyan-bn")],
+            path: vec![hex("C4019")],
+        };
+        state.apply(&data, Side::Axis, retreat).unwrap();
+        assert_eq!(state.pieces[&rtr].cohesion.level, 0);
+        assert_eq!(c4020_ids(&state), vec![hq]);
+        state.apply(&data, Side::Axis, Order::Pass).unwrap();
+        assert_eq!(state.pieces[&rtr].cohesion.level, 0);
+        assert_eq!(state.pending, None);
+    }
+
+    #[test]
+    fn an_hq_without_strength_does_not_hold_the_assaulted_hex_3_34() {
+        let data = graziani();
+        let mut state = libyan_rearguard(&data, 1);
+        let hq = pid("unit:it:1st-libyan-infantry-hq");
+        state.take_loss(&hq, 1, &mut Vec::new());
+        let order = Order::Assault { target: hex("C4020") };
+        let events = state.apply(&data, Side::Cw, order).unwrap();
+        assert!(matches!(find_assault(&events), Some(Event::Assault { defender, .. }) if defender.retreat == 1));
+        assert_eq!(state.pieces[&hq].toe, 0);
+        assert_eq!(state.pieces[&pid("unit:cw:1-rtr")].cohesion.level, 3);
+        assert_eq!(state.pending, None);
     }
 
     #[test]

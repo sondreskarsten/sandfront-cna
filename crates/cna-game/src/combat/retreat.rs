@@ -402,7 +402,7 @@ impl GameState {
             self.release_contact_around(data, &start, side);
             self.pending = None;
             let victors = std::mem::take(&mut self.combat.victors);
-            if !self.friendly_combat_in(&start, side, &[]) {
+            if !self.has_assault_defender(data, &start, side) {
                 self.reward_victors(victors);
             }
             if reason == RetreatReason::MustAttack
@@ -655,7 +655,7 @@ impl GameState {
                 events.push(Event::Engaged { pieces: locked });
             }
         }
-        if !self.friendly_combat_in(&start, side, &[]) {
+        if !self.has_assault_defender(data, &start, side) {
             self.reward_victors(victors);
         }
         // R-140: he goes on until he is safe, or is taken where he stops.
