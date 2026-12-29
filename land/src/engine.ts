@@ -6,7 +6,8 @@
 import init, { Game } from "./pkg/cna_web.js";
 import {geography} from "./map";
 export type CampaignReadings = Partial<Record<"F118" | "F122" | "F136", boolean>>;
-type CampaignClient = Omit<typeof Game, "combinedWithReadings" | "combinedWithOpening"> & {
+type CampaignClient = Omit<typeof Game, "combinedWithReadings" | "combinedWithOpening" | "combinedCampaign"> & {
+  combinedCampaign(slug: string, seed: bigint, naval: boolean, readings: CampaignReadings): Game;
   combinedWithReadings(slug: string, seed: bigint, naval: boolean, readings: CampaignReadings): Game;
   combinedWithOpening(slug: string, seed: bigint, naval: boolean, readings: CampaignReadings): Game;
 };
@@ -102,9 +103,8 @@ export class LocalEngine implements Engine {
 
   /** A new game of `scenario` (a slug from `scenarios()`). */
   static newGame(scenario: string, seed: number, combined=false, navalRail=true, readings: CampaignReadings={}, attachedTrucks=false): LocalEngine {
-    if (!combined && attachedTrucks) return new LocalEngine(Game.landWithAttachedTrucks(scenario, BigInt(seed)));
-    if (!combined) return new LocalEngine(Game.landWithSupplyFuel(scenario, BigInt(seed)));
-    return new LocalEngine(client().combinedWithOpening(scenario, BigInt(seed), navalRail, readings));
+    if (!combined) return new LocalEngine(Game.landWithMonthlyTransport(scenario, BigInt(seed), attachedTrucks));
+    return new LocalEngine(client().combinedCampaign(scenario, BigInt(seed), navalRail, readings));
   }
 
   /** The recorded battle predates the charge for supply movement in new Land games. */

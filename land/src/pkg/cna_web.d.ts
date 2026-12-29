@@ -22,6 +22,7 @@ export class Game {
     campaignSave(modules: string): string;
     campaignStatus(): string;
     campaignWindow(start: boolean): string;
+    static combinedCampaign(slug: string, seed: bigint, naval: boolean, readings: string): Game;
     static combinedGame(slug: string, seed: bigint): Game;
     static combinedWithOpening(slug: string, seed: bigint, naval: boolean, readings: string): Game;
     static combinedWithRail(slug: string, seed: bigint, naval: boolean): Game;
@@ -43,6 +44,10 @@ export class Game {
      * Land with first-line transport enabled from deployment.
      */
     static landWithAttachedTrucks(scenario: string, seed: bigint): Game;
+    /**
+     * Land with monthly losses on loose and attached transport (32.57).
+     */
+    static landWithMonthlyTransport(scenario: string, seed: bigint, attached_trucks: boolean): Game;
     /**
      * Fresh Land game with the once-per-stage fuel charge for real supply units.
      */
@@ -148,6 +153,7 @@ export interface InitOutput {
     readonly game_campaignSave: (a: number, b: number, c: number) => [number, number, number, number];
     readonly game_campaignStatus: (a: number) => [number, number, number, number];
     readonly game_campaignWindow: (a: number, b: number) => [number, number, number, number];
+    readonly game_combinedCampaign: (a: number, b: number, c: bigint, d: number, e: number, f: number) => [number, number, number];
     readonly game_combinedGame: (a: number, b: number, c: bigint) => [number, number, number];
     readonly game_combinedWithOpening: (a: number, b: number, c: bigint, d: number, e: number, f: number) => [number, number, number];
     readonly game_combinedWithRail: (a: number, b: number, c: bigint, d: number) => [number, number, number];
@@ -158,6 +164,7 @@ export interface InitOutput {
     readonly game_hasSupplyView: (a: number) => number;
     readonly game_heldOrder: (a: number) => [number, number, number, number];
     readonly game_landWithAttachedTrucks: (a: number, b: number, c: bigint) => [number, number, number];
+    readonly game_landWithMonthlyTransport: (a: number, b: number, c: bigint, d: number) => [number, number, number];
     readonly game_landWithSupplyFuel: (a: number, b: number, c: bigint) => [number, number, number];
     readonly game_ledger: (a: number, b: number, c: number) => [number, number];
     readonly game_load: (a: number, b: number) => [number, number, number];

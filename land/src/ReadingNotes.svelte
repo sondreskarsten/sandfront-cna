@@ -1,5 +1,5 @@
 <script lang="ts">
-  import notes from "./reading-notes.json";
+  import notes from "./reading-notes-155.json";
   import type { CampaignReadings } from "./engine";
   let { naval, readings }: { naval: boolean, readings: CampaignReadings } = $props();
   let sheet: HTMLDialogElement;
@@ -20,7 +20,7 @@
   });
   const comparison: Record<string, string> = {
     F118: "A · Additional losses",
-    F122: "A · Round by unit",
+    F122: "B · Round by side and hex",
     F136: "A · Previous hex",
     F123: "A · Barrage guns only",
     F124: "A · Own morale",
@@ -30,7 +30,8 @@
     const [title,effect,section] = entry.flag === "F206"
       ? ["Captured railway",naval ? "Axis trains run once per turn, before operations." : "Axis trains run in each truck convoy. Riding costs troops their rest that stage.","§54.43"]
       : labels[entry.flag];
-    const source = entry.standing === "print-inferred" ? "SPI interpretation"
+    const source = entry.standing === "print" ? "SPI rule"
+      : entry.standing === "print-inferred" ? "SPI interpretation"
       : entry.standing === "own-fill" ? "Sandfront choice"
       : entry.standing === "alternative" ? "Alternative" : "Open question";
     const baseline = entry.standing === "own-fill" ? "Campaign default" : entry.base === null ? "Sandfront choice" : entry.base === entry.choice

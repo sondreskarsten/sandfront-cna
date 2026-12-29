@@ -11,6 +11,7 @@ export const game_campaignRoll: (a: number, b: number) => [number, number, numbe
 export const game_campaignSave: (a: number, b: number, c: number) => [number, number, number, number];
 export const game_campaignStatus: (a: number) => [number, number, number, number];
 export const game_campaignWindow: (a: number, b: number) => [number, number, number, number];
+export const game_combinedCampaign: (a: number, b: number, c: bigint, d: number, e: number, f: number) => [number, number, number];
 export const game_combinedGame: (a: number, b: number, c: bigint) => [number, number, number];
 export const game_combinedWithOpening: (a: number, b: number, c: bigint, d: number, e: number, f: number) => [number, number, number];
 export const game_combinedWithRail: (a: number, b: number, c: bigint, d: number) => [number, number, number];
@@ -21,6 +22,7 @@ export const game_fuelSources: (a: number, b: number, c: number, d: number, e: n
 export const game_hasSupplyView: (a: number) => number;
 export const game_heldOrder: (a: number) => [number, number, number, number];
 export const game_landWithAttachedTrucks: (a: number, b: number, c: bigint) => [number, number, number];
+export const game_landWithMonthlyTransport: (a: number, b: number, c: bigint, d: number) => [number, number, number];
 export const game_landWithSupplyFuel: (a: number, b: number, c: bigint) => [number, number, number];
 export const game_ledger: (a: number, b: number, c: number) => [number, number];
 export const game_load: (a: number, b: number) => [number, number, number];

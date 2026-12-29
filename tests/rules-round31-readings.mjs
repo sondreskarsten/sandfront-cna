@@ -100,6 +100,20 @@ test('F122 | issue stores twice using the selected campaign setting after reload
   }
 })
 
+test('F122 | new starts combine small losses only within a side and hex, including after reload',()=>{
+  for(const [readings,byHex] of [[{},true],[{F122:false},false]]){
+    const g=Game.combinedCampaign('campaign-game',7n,true,readings)
+    let saved
+    try{saved=g.save()}finally{g.free()}
+    const game=Game.load(saved)
+    try{
+      assert.equal(game.ctx().hungerByHex,byHex)
+      assert.deepEqual(remains(game),byHex?[11,12,12]:[12,12,12])
+      assert.deepEqual(remains(game,[12,12,12],true),[12,12,12])
+    }finally{game.free()}
+  }
+})
+
 test('F75 | the land opening honors the map D boundary and shared four-counter limit',()=>{
   const game=Game.newGame('the-long-retreat',7n)
   try{

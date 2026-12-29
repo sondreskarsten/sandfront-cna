@@ -13,8 +13,10 @@
   let combined=$state(true)
   let attachedTrucks=$state(false)
   let rail=$state("naval")
-  let readings=$state<CampaignReadings>({F118:false,F122:false,F136:false})
-  const changes=$derived(Number(rail!=="naval")+Object.values(readings).filter(Boolean).length)
+  const defaults = {F118:false, F122:true, F136:false} as const
+  const flags = Object.keys(defaults) as (keyof typeof defaults)[]
+  let readings=$state<CampaignReadings>({...defaults})
+  const changes=$derived(Number(rail!=="naval")+flags.filter(flag=>readings[flag]!==defaults[flag]).length)
   let side=$state<"axis"|"cw">("axis")
   let seedText=$state(String(randomSeed()));
   const seed=$derived(parseSeed(seedText));
@@ -119,7 +121,7 @@
             </div>
             </div>
             <div class="record">Your save records these choices. <ReadingNotes naval={rail==="naval"} {readings} />
-              {#if changes}<button class="sf-link" onclick={()=>{rail="naval";readings={F118:false,F122:false,F136:false}}}>Restore defaults</button>{/if}
+              {#if changes}<button class="sf-link" onclick={()=>{rail="naval";readings={...defaults}}}>Restore defaults</button>{/if}
             </div>
           </details>
         {:else if hqOption}

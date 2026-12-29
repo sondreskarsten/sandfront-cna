@@ -1,9 +1,12 @@
 import { glyphFor } from "./counters";
+import { escortPlan, placeable } from "./prisoners";
+import { phaseLetter } from "./clock";
 import { isHex } from "./map";
 import type { Duty } from "./role-journal";
 import type { Side, Situation, SituationRow, View } from "./types";
 
-type Site = { hex: string; title: string; detail: string; alert: boolean };
+type Observation = { title: string; detail: string; alert: boolean };
+type Site = Observation & { hex: string; more: Observation[] };
 type Intel = { metrics: { value: string; label: string }[]; sites: Site[]; focus: string; airCounts?: { ready: number; prep: number } };
 
 const remit: Record<Side, Record<Duty, string>> = {
@@ -43,18 +46,17 @@ export function roleIntel(view: View, duty: Duty, report: Situation | null, airF
   function metric(label: string, value?: number | string) {
     metrics.push({ label, value: value?.toLocaleString("en-US") ?? "—" });
   }
-  // Insertion order sets priority within each urgency band. Keep one destination per hex.
-  const sites = new Map<string, { site: Site; rank: number }>();
+  // Rank observations within each hex, then destinations. A warning below
+  // the lead entry still marks the whole location for inspection.
+  const sites = new Map<string, { item: Observation; rank: number }[]>();
   function add(hex: string, title: string, detail: string, alert = false, rank = alert ? 1 : 0) {
     if (!isHex(hex)) return;
-    const previous = sites.get(hex);
-    if (!previous || rank > previous.rank) sites.set(hex, { site: { hex, title, detail, alert }, rank });
+    const items = sites.get(hex) ?? [];
+    items.push({ item: { title, detail, alert }, rank });
+    sites.set(hex, items);
   }
   function row(r: SituationRow, rank?: number) {
     add(r.hex, r.title, [r.label, r.detail].filter(Boolean).join(" · "), r.alert, rank);
-  }
-  function contactSites() {
-    for (const p of contacts) add(p.hex, p.title, p.engaged ? "Engaged" : "In contact", true);
   }
   switch (duty) {
     case "chief": {
@@ -63,7 +65,10 @@ export function roleIntel(view: View, duty: Duty, report: Situation | null, airF
       metric("HQ & leaders", hqs.length);
       metric("Contact / engaged", contacts.length);
       for (const p of hqs) add(p.hex, p.title, p.engaged ? "Engaged" : p.contact ? "In contact" : "Command post", p.contact || p.engaged);
-      contactSites();
+      for (const p of contacts) if (p.kind !== "hq") add(p.hex, p.title, p.engaged ? "Engaged" : "In contact", true);
+      const exposed = hqs.filter(p => p.contact || p.engaged);
+      if (exposed.length) focus = `Command in contact at ${exposed[0].hex}. Check nearby formations before committing reserves.`;
+      else if (view.player_a) focus = `${view.player_a === side ? "Your army moves first" : "The other army moves first"}. Compare contacts with HQ positions.`;
       // Raid order IDs begin with the acting piece's ID (cna-support raids.rs).
       if (!view.support) for (const o of view.raids ?? []) {
         const actor = view.pieces[o.id.split(".")[0]];
@@ -85,17 +90,13 @@ export function roleIntel(view: View, duty: Duty, report: Situation | null, airF
         // Reserve room for a truck location even when many dumps are stocked.
         const dumps = book?.pages.supplies.filter(r => isHex(r.hex)) ?? [];
         const trucks = book?.pages.transport.filter(r => isHex(r.hex)) ?? [];
-        for (const d of dumps) {
-          const port = sites.get(d.hex);
-          const title = port ? port.site.title + " · dump" : "Dump · " + d.title;
-          const detail = port ? port.site.detail + " · " + d.detail : d.detail;
-          add(d.hex, title, detail, !!port?.site.alert, Math.max(3, (port?.rank ?? 0) + 1));
-        }
-        const first = dumps.find(d => sites.get(d.hex)?.rank === 3);
-        if (first) sites.get(first.hex)!.rank = 4;
-        const truck = trucks.find(t => (sites.get(t.hex)?.rank ?? -1) < 2);
-        if (truck) row(truck, 4);
-        trucks.forEach(r => row(r, 2));
+        const first = dumps.find(d => !sites.has(d.hex));
+        for (const d of dumps) add(d.hex, "Dump · " + d.title, d.detail, d.alert, d === first ? 4 : 3);
+        const truck = trucks.find(t => !sites.has(t.hex));
+        trucks.forEach(r => row(r, r === truck ? 4 : 2));
+        const shortage = flags.find(r => /ammo|rations/i.test(r.label));
+        if (shortage) focus = `${shortage.hex} · ${shortage.label}. Check truck loads and the route from a dump.`;
+        else if (trucks.length && dumps.length) focus = `Compare transport at ${trucks[0].hex} with dump stocks at ${dumps[0].hex} before loading.`;
         flags.filter(r => /ammo|rations|no move/i.test(r.label)).forEach(r => row(r));
       } else {
         const units = own.filter(p => p.kind === "supply-unit");
@@ -116,16 +117,31 @@ export function roleIntel(view: View, duty: Duty, report: Situation | null, airF
       const projects = Object.entries(view.projects ?? {}).filter(([, p]) => p.side === side);
       metric("POW points", prisoners.reduce((n, [, count]) => n + count, 0));
       metric("Reserves", reserves.length);
-      metric("Projects", projects.length);
+      metric("Projects", view.combined && book?.engineeringProjects == null
+        ? undefined : projects.length + (book?.engineeringProjects ?? 0));
+      const fresh = new Map(placeable(view).map(g => [g.hex, g.points]));
+      let short = 0;
       for (const [hex, n] of prisoners) {
-        const guards = view.guards?.[side]?.[hex] ?? 0;
-        if (n) add(hex, "Prisoners", `${n} POW points · ${guards} guard points`, !guards);
+        const plan = escortPlan(view, hex, n);
+        if (!plan || !isHex(hex)) continue;
+        const arrived = view.marched?.includes(hex);
+        const shortage = plan.atCamp === null;
+        if (shortage) short++;
+        const detail = [`${n} POW points`, fresh.has(hex) && `${fresh.get(hex)} just taken · free placement up to 3 hexes`,
+          arrived && "Already marched this phase", !plan.available && "Unguarded",
+          `${plan.available}/${plan.needed} guards to march all`,
+          shortage && `${plan.needed - plan.available} short`,
+          view.combined && `Stores · ${plan.campStores}/stage for prisoners, ${plan.guardStores}/turn for guards`];
+        add(hex, "Prisoners", detail.filter(Boolean).join(" · "), shortage || fresh.has(hex), fresh.has(hex) ? 4 : shortage ? 3 : 1);
       }
+      if (fresh.size) focus = "Free placement expires with the next other order. Check newly captured prisoners first.";
+      else if (short) focus = `${short} location${short === 1 ? "" : "s"} short for a full march. Detail guards in C or ${phaseLetter("truck-convoy", view.combined)}. Keep a guard with prisoners left behind.`;
+      else if (reserves.length) focus = `Review ${reserves[0].title} at ${reserves[0].hex} before reserve release.`;
       for (const [hex, wrecks] of Object.entries(view.broken_down ?? {})) {
         const points = wrecks.filter(w => w.side === side).reduce((n, w) => n + w.points, 0);
         if (points) add(hex, "Vehicle recovery", `${points} broken-down points`, true);
       }
-      book?.pages.works.forEach(r => row(r));
+      book?.pages.works.forEach(r => row(r, r.label === "Under way" ? 2 : undefined));
       for (const [hex, p] of projects) add(hex, "Construction", `${p.builders.length} builders`);
       for (const p of reserves) add(p.hex, p.title, `Reserve ${p.reserve}`);
       for (const p of own) if (p.kind === "workshop") add(p.hex, p.title, "Workshop");
@@ -142,6 +158,11 @@ export function roleIntel(view: View, duty: Duty, report: Situation | null, airF
           const all = book.pages.air;
           const prep = all.filter(r => r.alert).length;
           airCounts = { ready: all.length - prep, prep };
+          const legs = view.support?.routes ?? [];
+          if (!airFilter && legs.length) focus = `${legs[0].mission} · ${legs[0].from} → ${legs[0].to}. Check the flight legs before reassigning aircraft.`;
+          else if (all.length) focus = airFilter === "prep"
+            ? "These squadrons have no ready aircraft. Check their condition before planning cover."
+            : `${book.ready} of ${book.aircraft} aircraft ready. Check range and assignments before counting on support.`;
           for (const r of all) {
             if (!airFilter || airFilter === (r.alert ? "prep" : "ready")) row(r, r.alert ? 1 : 3);
           }
@@ -161,7 +182,7 @@ export function roleIntel(view: View, duty: Duty, report: Situation | null, airF
       break;
     }
     case "front": {
-      const pending = view.pending;
+      const pending = view.support ? null : view.pending;
       const eligible = pending && "reaction" in pending && pending.reaction.side === side ? pending.reaction.eligible : [];
       const reacting = troops.filter(p => eligible.includes(p.id));
       const paused = troops.filter(p => view.paused?.pieces.includes(p.id));
@@ -172,6 +193,8 @@ export function roleIntel(view: View, duty: Duty, report: Situation | null, airF
         focus = side === "axis" ? "Axis fired anti-armour or fought a close assault this stage. Check halted columns and contacts."
           : "CW fired anti-armour or fought a close assault this stage. Review reactions and the defensive line.";
       }
+      if (reacting.length) focus = `Reaction at ${reacting[0].hex}. Check eligible formations before declining.`;
+      else if (paused.length && !view.support) focus = `Movement interrupted at ${paused[0].hex}. Check CP spent before continuing.`;
       metric("Contact / engaged", contacts.length);
       if (reacting.length) metric("Reaction", reacting.length);
       else if (paused.length) metric("Interrupted", paused.length);
@@ -193,7 +216,11 @@ export function roleIntel(view: View, duty: Duty, report: Situation | null, airF
     }
   }
   // A partner visit can promote an existing visible site, never add one from a marker alone.
-  const ranked = [...sites.values()].sort((a, b) =>
-    Number(b.site.hex === focusHex) - Number(a.site.hex === focusHex) || b.rank - a.rank);
-  return { metrics, sites: ranked.slice(0, 4).map(x => x.site), focus, airCounts };
+  const ranked = [...sites].map(([hex, items]) => {
+    items.sort((a, b) => b.rank - a.rank);
+    const [{ item, rank }, ...rest] = items;
+    const site = { ...item, hex, alert: items.some(i => i.item.alert), more: rest.map(i => i.item) };
+    return { site, rank };
+  }).sort((a, b) => Number(b.site.hex === focusHex) - Number(a.site.hex === focusHex) || b.rank - a.rank);
+  return { metrics, sites: ranked.map(x => x.site), focus, airCounts };
 }

@@ -59,6 +59,7 @@ function bind(Native,map){
   // Historical orders and samples replay through newGame. Fresh Land
   // campaigns opt into the supply movement charge before deployment.
   static newGame(...args){return Native.newGame(...args)}
+  static landWithMonthlyTransport(scenario,seed,attached=false){return Native.landWithMonthlyTransport(scenario,seed,attached)}
   static landWithSupplyFuel(scenario,seed){return Native.landWithSupplyFuel(scenario,seed)}
   static landWithAttachedTrucks(scenario,seed){return Native.landWithAttachedTrucks(scenario,seed)}
   static combinedGame(scenario,seed){
@@ -73,6 +74,10 @@ function bind(Native,map){
   // original command clock, including recordings still in deployment.
   static combinedWithOpening(scenario,seed,naval,readings={}){
     const raw=Native.combinedWithOpening(scenario,seed,naval,readingChoices(naval,readings))
+    return new this(raw,{scenario,pins:[],ready:false})
+  }
+  static combinedCampaign(scenario,seed,naval=true,readings={}){
+    const raw=Native.combinedCampaign(scenario,seed,naval,readingChoices(naval,readings))
     return new this(raw,{scenario,pins:[],ready:false})
   }
   static combinedWithRail(scenario,seed,naval){
@@ -565,10 +570,19 @@ function bind(Native,map){
       add('air',q.base,q.id+' · '+globalThis.SimData.aircraft.aircraft[q.model].name,
         q.fuelled+' fuelled · '+q.armed+' armed · '+q.flying+' flying',n+' / '+q.qty+' ready',!n,q.id)
     }
+    // A single engineering order may occupy as many as three sites. Count
+    // orders once here and report their remaining work at every affected site.
+    const engineering=s.works.filter(task=>task.side===side)
+    const tasks={'road-repair':'Restore road','road-build':'Finish road','rail-repair':'Restore rail',
+      'rail-build':'Extend rail',railroad:'Demolish rail',pipeline:'Extend pipeline','rail-pipeline':'Repair rail pipeline'}
+    for(const task of engineering)for(const h of task.sites){
+      const duration=task.left+' stage'+(task.left===1?'':'s')+' left'
+      add('works',h,tasks[task.kind]||'Field engineering',duration+' · '+task.sites.join(', '),'Under way')
+    }
     const marks=mod('works').markers(c)
     for(const m of marks){
       const cuts=[m.road&&'Road reduced to track',m.rail&&'Rail line cut',m.closed&&'Workshop closed'].filter(Boolean)
-      add('works',m.hex,cuts.join(' · ')||'Work in progress',place.get(m.hex)||m.hex,m.work?'Under way':'Damaged',cuts.length)
+      if(cuts.length)add('works',m.hex,cuts.join(' · '),place.get(m.hex)||m.hex,'Damaged',true)
     }
     for(const [h,project] of Object.entries(v.projects||{}))if(project.side===side)
       add('works',h,project.item?.replaceAll('-',' ')||'Construction',project.stages+' completed stages','Under way')
@@ -577,7 +591,7 @@ function bind(Native,map){
     // §20.4. Use the same acting side and support clock as the order panel.
     // A game without a production ledger has no pool figures to report.
     const production=s.production?{production:mod('production').summary(c)}:{}
-    return {side,turn:c.turn,stage:c.stage,stocks,trucks,aircraft,ready,pages,...production}
+    return {side,turn:c.turn,stage:c.stage,stocks,trucks,aircraft,ready,pages,engineeringProjects:engineering.length,...production}
   }
   view(){return json(this.presentation())}
   placements(piece){return this.raw.placements(piece)}

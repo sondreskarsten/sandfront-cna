@@ -21,10 +21,23 @@ def check(browser, width, height, option):
     ui('combined').click()
     ui('rules-reference').locator('summary').click()
     expect(ui('rail-timing')).to_have_value('naval')
-    for selector in ('gun-losses', 'hunger-losses', 'rommel-return'):
-        assert ui(selector).evaluate('(el) => el.selectedIndex') == 0
+    fields = {'gun-losses': 0, 'hunger-losses': 1, 'rommel-return': 0}
+    restore = page.get_by_role('button', name='Restore defaults')
+    expect(restore).to_have_count(0)
+    for selector, initial in fields.items():
+        assert ui(selector).evaluate('(el) => el.selectedIndex') == initial
+        ui(selector).select_option(index=1-initial)
+    ui('rail-timing').select_option('truck')
+    expect(ui('rules-reference').locator('summary')).to_contain_text('4 custom choices')
+    restore.click()
+    expect(restore).to_have_count(0)
+    expect(ui('rail-timing')).to_have_value('naval')
+    for selector, initial in fields.items():
+        assert ui(selector).evaluate('(el) => el.selectedIndex') == initial
         if option == 'truck':
-            ui(selector).select_option(index=1)
+            ui(selector).select_option(index=1-initial)
+    def choice(flag):
+        return 'B' if (flag == 'F122') != (option == 'truck') else 'A'
     keys = {}
     for mode in (('naval', 'truck') if option == 'truck' else ('truck', 'naval')):
         ui('rail-timing').select_option(mode)
@@ -34,7 +47,7 @@ def check(browser, width, height, option):
         rows = dialog.locator('article')
         expect(rows).to_have_count(10)
         for flag in ('F118', 'F122', 'F136'):
-            expect(dialog).to_contain_text(flag + (' B' if option == 'truck' else ' A'))
+            expect(dialog).to_contain_text(flag + ' ' + choice(flag))
         expect(rows.first).to_contain_text('F206 B' if mode == 'naval' else 'F206 A')
         expect(rows.first).to_contain_text('once per turn' if mode == 'naval' else 'each truck convoy')
         expect(dialog).to_contain_text('A · Own morale')
@@ -57,13 +70,15 @@ def check(browser, width, height, option):
     saved = json.loads(page.evaluate("localStorage.getItem('cna:autosave')"))
     ref = saved['rule_reference']
     assert ref['version'] == 'spi-1979'
+    assert ref['catalogue_commit'] == 'b57ee7261769b31a1d77d0549f502fcc23e14b4c'
+    assert saved['modules']['chariot_deadline'] is True
     assert ref['rules_hash'] == keys[option]
     for row in visible_rows:
         assert any(f'{flag} {choice}' in row for flag, choice in ref['rulings'].items()), row
     assert saved['ruleset']['R-072'] == (2 if option == 'naval' else 1)
     assert saved['ruleset']['F75'] == 1
     for flag in ('F118', 'F122', 'F136'):
-        assert saved['ruleset'][flag] == (2 if option == 'truck' else 1)
+        assert saved['ruleset'][flag] == (2 if choice(flag) == 'B' else 1)
     assert not errors, errors
     page.close()
     print('PASS campaign readings, reference and save', width, option)

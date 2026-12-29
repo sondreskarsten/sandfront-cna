@@ -25,11 +25,20 @@
   const duty=$derived(chosen??initial??active)
   const shortcuts=$derived(routes[duty]??[])
   const current=$derived(duty===active)
-  let filter=$state<"ready"|"prep"|"legs">("ready")
+  // A referred base with only unready aircraft should open on those squadrons.
+  let filter=$derived.by(():"ready"|"prep"|"legs"=>{
+    if(duty!=="air" || situation?.side!==side || situation.turn!==period.turn || situation.stage!==period.stage)return "ready"
+    const local=situation.pages.air.filter(r=>r.hex===place)
+    const rows=local.length?local:situation.pages.air
+    return rows.length && rows.every(r=>r.alert)?"prep":"ready"
+  })
   const legs=$derived(view.support?.routes??[])
   // An explicitly consulted desk keeps its site until the map focus changes.
   let place=$derived(hex)
   const info=$derived(roleIntel(view,duty,situation,filter==="legs"?undefined:filter,place))
+  let siteList:HTMLElement
+  let limit=$derived.by(()=>info.sites.length>4?4:info.sites.length)
+  const mapped=$derived(info.sites.reduce((n,s)=>n+1+s.more.length,0))
   const supporting=$derived.by(()=>{
     const roles=new Set<Duty>()
     for(const d of duties)if(routes[d]?.length)roles.add(d)
@@ -40,6 +49,19 @@
   const activity=$derived(recent.filter(r=>r.duty===duty))
   const now=(r:Receipt)=>r.turn===period.turn && r.stage===period.stage
   const recorded=(d:Duty)=>recent.some(r=>r.duty===d && now(r))
+  // dutyChoices only offers this exit after preview verifies reserve release.
+  const finish=$derived(!planning && choices[0]?.label==="Finish assaults")
+  function jumpToSites(){
+    siteList.focus({preventScroll:true})
+    pane.scrollTop+=siteList.getBoundingClientRect().top-pane.getBoundingClientRect().top-12
+  }
+  function status(d:Duty,small=false) {
+    if(planning)return d===active?"Draft":""
+    if(d===active)return delegated?(small?"Staff":"Staff on duty"):(small?"Now":"To decide")
+    if(supporting.has(d))return small?"Option":"Options available"
+    if(d==="rear" && finish)return small?"Next":"Next · Reserve release"
+    return ""
+  }
   const title:Record<Duty,string>={chief:"Commander-in-Chief",logistics:"Logistics Commander",rear:"Rear Area Commander",air:"Air Commander",front:"Front-Line Commander"}
   const book:Record<Duty,string>={chief:"Ground report",logistics:"Supply report",rear:"Engineering report",air:"Air report",front:"Ground report"}
   let pane:HTMLElement
@@ -66,17 +88,16 @@
       {#each duties as d (d)}
         {@const done=recorded(d)}
         <button class:live={active===d} data-duty={d} aria-pressed={d===duty}
-          title={title[d]+(active===d?' · On duty':'')+(done?' · Activity this stage':'')}
-          aria-label={title[d]+(active===d?' · On duty':'')+(done?' · Activity this stage':'')}
+          title={title[d]+(status(d)?' · '+status(d):'')+(done?' · Activity this stage':'')}
+          aria-label={title[d]+(status(d)?' · '+status(d):'')+(done?' · Activity this stage':'')}
           onclick={()=>select(d)}>
           <DutyMark duty={d} size={pinned?28:40}/>
           <span><b>{pinned?short[d]:labels[d]}</b>
             {#if roster[side][d]}<span class="player">{roster[side][d]}</span>{/if}
             <span class="state">
-              {#if active===d}<em>{delegated?'Staff on duty':'To decide'}</em>
-              {:else if supporting.has(d)}<em>Options available</em>
-              {:else if !done}Standing by{/if}
-              {#if done}<span class="tally">✓ Activity this stage</span>{/if}
+              {#if status(d)}<em>{status(d,pinned)}</em>
+              {:else if !done && !pinned}Standing by{/if}
+              {#if done}<span class="tally">✓{pinned?"":" Activity this stage"}</span>{/if}
             </span>
           </span>
         </button>
@@ -87,7 +108,11 @@
         <h3>{title[duty]}</h3>
         {#if roster[side][duty]}<b>{roster[side][duty]}</b>{/if}
       </div>
-      <p class="focus">{info.focus}</p>
+      <p class="focus">{#if finish && duty==="front"}Finishing hands reserve release to {roster[side].rear || "the Rear Area Commander"}. Review the field log first.{:else}{info.focus}{/if}
+        {#if info.sites.length && !(info.airCounts && filter==="legs" && legs.length)}
+          <button class="jump" data-testid="desk-sites" onclick={jumpToSites}>{info.sites.length} {info.sites.length===1?"location":"locations"} ↓</button>
+        {/if}
+      </p>
       <div class="metrics" aria-label="Army figures">
         {#each info.metrics as m}
           <div><strong>{m.value}</strong><span>{m.label}</span></div>
@@ -98,8 +123,8 @@
       {:else if current}
         <div class="decision" data-testid="duty-decision">
           <div class="eyebrow">{delegated?'Delegated · paused':'Decision now'}</div>
-          <h4>{choices[0]?.label==='Finish assaults'?'Assaults resolved':guide[0]}</h4>
-          {#if !pinned}<p>{guide[1]}</p>{/if}
+          <h4>{finish?'Assaults resolved':guide[0]}</h4>
+          {#if !pinned && !finish}<p>{guide[1]}</p>{/if}
           {#each choices as choice}
             <button data-testid="duty-issue" onclick={()=>route(()=>issue(choice.order,view))}>{choice.label}</button>
           {/each}
@@ -150,7 +175,7 @@
       {/if}
       <div class="columns" class:wide={!activity.length}>
         <div>
-          <h5>{info.airCounts?"Squadrons":"On the map"}{#if place && info.sites[0]?.hex===place} · {place} first{/if}</h5>
+          <h5 tabindex="-1" bind:this={siteList}>{info.airCounts?"Squadrons":"On the map"}{#if place && info.sites[0]?.hex===place} · {place} first{/if}</h5>
           {#if info.airCounts}
             <div class="filters" role="group" aria-label="Squadron readiness">
               <button aria-pressed={filter==="ready"} data-testid="air-ready" onclick={()=>filter="ready"}>Ready · {info.airCounts.ready}</button>
@@ -173,18 +198,29 @@
               {/if}
             {/each}
           {:else}
-          {#if !info.airCounts && info.sites.length && situation}
-            <p class="muted sample">Up to four locations. Search the report for more.</p>
+          {#if info.airCounts && filter!=="legs"}
+            {@const offMap=info.airCounts[filter]-mapped}
+            <p class="muted sample">{mapped} mapped · {info.sites.length} {info.sites.length===1?"base":"bases"}{offMap?" · "+offMap+" off map in Air report":""}</p>
           {/if}
-          {#if info.airCounts && info.sites.length}
-            <p class="muted sample">One squadron per base, up to four bases. See the Air report for all squadrons.</p>
-          {/if}
-          {#each info.sites.filter(s=>isHex(s.hex)) as site}
+          {#key duty+filter}
+          {#each info.sites.slice(0,limit) as site (site.hex)}
             <button class="site" class:referred={site.hex===place} class:alert={site.alert} data-site={site.hex} onclick={()=>route(()=>locate(site.hex,duty))}>
               <span><b>{site.title}</b><span>{site.detail}</span></span>
               <strong>{site.hex} ↗</strong>
             </button>
+            {#if site.more.length}
+              <details class="stack" data-stack={site.hex}>
+                <summary>+{site.more.length} at {site.hex} · {site.more[0].title}{site.more.length>1?" …":""}</summary>
+                {#each site.more as other}
+                  <div class="observation" class:alert={other.alert}><b>{other.title}</b> {other.detail}</div>
+                {/each}
+              </details>
+            {/if}
           {:else}<p class="muted">{info.airCounts?"No matching squadrons on the map.":"No locations flagged for this role."}</p>{/each}
+          {/key}
+          {#if info.sites.length>limit}
+            <button class="more" data-testid="more-sites" onclick={()=>limit=Math.min(limit+12,info.sites.length)}>Show {Math.min(12,info.sites.length-limit)} more · {limit} of {info.sites.length}</button>
+          {/if}
           {/if}
           {#if situation}
             <button class="book" onclick={()=>route(()=>inspect(duty))}>{book[duty]} ↗</button>
@@ -280,7 +316,17 @@
   .wide.columns{grid-template-columns:1fr;gap:6px}
   .wide .site>span{display:flex;flex-wrap:wrap;gap:3px 14px;align-items:baseline}
   .wide .site b{min-width:154px}
-  .sample{font-size:14px}
+  .sample{font-size:14px;margin:4px 0}
+  .focus{margin:5px 0;overflow-wrap:anywhere}
+  .jump,.more,.stack summary{color:#19526a;cursor:pointer;font-weight:600;font-size:14px}
+  .jump{white-space:nowrap;text-decoration:underline;text-underline-offset:2px}
+  .stack,.more{background:#eae0c7;border-left:2px solid #b29b72;padding:4px 8px;font-size:14px}
+  .more{width:100%;padding:7px}
+  .more:hover,.stack summary:hover{background:#ead8ac}
+  .observation{padding:4px 0;border-top:1px solid #c7af805e}
+  .observation.alert b{color:#883819}
+  .columns>div,.site>span{min-width:0;overflow-wrap:anywhere}
+  .columns h5:focus{outline:2px solid #32688b;outline-offset:2px}
   .filters{display:flex;flex-wrap:wrap;margin:10px 0;gap:6px}
   .filters button{border:1px solid #938870;padding:5px 9px;border-radius:3px;color:#254454;font-size:14px}
   .filters button[aria-pressed=true]{color:#fff0ca;background:#254454}
@@ -305,7 +351,8 @@
   .dock nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:0;border-bottom:2px solid var(--edge);gap:1px;padding:1px 5px 6px}
   .dock nav button{min-height:0;flex-direction:column;text-align:center;gap:3px;padding:5px 0;border-radius:3px}
   .dock nav b{font-size:13px}
-  .dock nav .player,.dock nav .state{display:none}
+  .dock nav .player{display:none}
+  .dock nav .state{justify-content:center;font-size:11px;column-gap:2px;min-height:14px;margin-top:1px}
   .dock nav button.live{border-bottom:3px solid var(--gilt)}
   .dock nav button[aria-pressed=true]{box-shadow:none}
   .dock section{padding:11px 10px 20px 13px;overscroll-behavior:contain;overflow-wrap:anywhere}

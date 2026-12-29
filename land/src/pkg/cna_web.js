@@ -237,6 +237,33 @@ export class Game {
     /**
      * @param {string} slug
      * @param {bigint} seed
+     * @param {boolean} naval
+     * @param {string} readings
+     * @returns {Game}
+     */
+    static combinedCampaign(slug, seed, naval, readings) {
+        const val3 = BigInt.asIntN(64, seed);
+        const val4 = +naval;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(slug, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(readings, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.game_combinedCampaign(ptr0, len0, val3, val4, ptr1, len1);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return Game.__wrap(ret[0]);
+    }
+    /**
+     * @param {string} slug
+     * @param {bigint} seed
      * @returns {Game}
      */
     static combinedGame(slug, seed) {
@@ -428,6 +455,24 @@ export class Game {
         const ptr0 = passStringToWasm0(scenario, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.game_landWithAttachedTrucks(ptr0, len0, val2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return Game.__wrap(ret[0]);
+    }
+    /**
+     * Land with monthly losses on loose and attached transport (32.57).
+     * @param {string} scenario
+     * @param {bigint} seed
+     * @param {boolean} attached_trucks
+     * @returns {Game}
+     */
+    static landWithMonthlyTransport(scenario, seed, attached_trucks) {
+        const val2 = BigInt.asIntN(64, seed);
+        const val3 = +attached_trucks;
+        const ptr0 = passStringToWasm0(scenario, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.game_landWithMonthlyTransport(ptr0, len0, val2, val3);
         if (ret[2]) {
             throw takeFromExternrefTable0(ret[1]);
         }

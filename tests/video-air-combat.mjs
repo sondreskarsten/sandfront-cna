@@ -283,7 +283,7 @@ for(const divided of [false,true])for(const abort of [false,true])test('3:58:28�
     {kind:'pin',piece:'peterhead',amount:1},
     {kind:'pin',piece:'aa',amount:1}
   ])
-  assert.equal(c.logistics.cw.dumps.C4029.ammo,0,'Two engagements cost 12 each')
+  assert.equal(c.logistics.cw.dumps.C4029.ammo,divided?12:0,'Divided guns pay once, full fire pays per group')
   assert.deepEqual(c.logistics.axis.dumps.C4414,{fuel:36,ammo:70,stores:92,water:96})
   const refit=table('aircraft-refit').by_squadron.find(r=>between(1+1,r.die))
   assert.equal(refit.percent_refitted,80)
@@ -506,7 +506,8 @@ test('4:16:56–4:19:26 | gun priority and a fighter reserve survive a reload to
     air.finish(c)
     const shots=c.logs.filter(x=>x.includes(' AA vs '))
     assert.deepEqual(shots.map(line=>line.split(' · ')[1]),expected.map(([n,key])=>n+' AA vs Axis '+key),orders.join(', '))
-    assert.equal(c.logistics.cw.dumps[h].ammo,Math.max(0,ammo-12*expected.length))
+    const spent=2*expected.reduce((sum,[n])=>sum+n,0)
+    assert.equal(c.logistics.cw.dumps[h].ammo,ammo-spent)
     assert.equal(c.air.cw.flakOrder,undefined)
     assert.equal(c.air.cw.fighterReserve,undefined)
   }
@@ -520,5 +521,28 @@ test('4:16:56–4:19:26 | gun priority and a fighter reserve survive a reload to
   engage(['split.1'],[[5,'pin'],[1,'fighter']])
   engage(['order.fighter','split.1'],[[1,'fighter'],[5,'pin']])
   engage(['split.1','order.fighter'],[[1,'fighter'],[5,'pin']])
-  engage(['split.1','order.fighter'],[[1,'fighter']],12)
+  engage(['split.1','order.fighter'],[[1,'fighter'],[5,'pin']],12)
+  for(const ammo of [24,12]){
+    engage(['split.2'],[[4,'pin'],[2,'fighter']],ammo)
+    engage(['split.2','order.fighter'],[[2,'fighter'],[4,'pin']],ammo)
+  }
+  engage(['split.2'],[[3,'pin']],6)
+  engage(['split.2','order.fighter'],[[2,'fighter'],[1,'pin']],6)
+  engage(['split.2'],[],1)
+})
+
+
+test('§34.87 | the four weekly Cicogna deliveries cannot be collected twice',()=>{
+  const c=position()
+  c.air=air.create(c)
+  const total=()=>c.air.axis.squadrons.filter(q=>q.model===55).reduce((n,q)=>n+q.qty,0)
+  for(let turn=63;turn<=66;turn++){
+    Object.assign(c,{turn,stage:1})
+    const before=total()
+    air.begin(c)
+    assert.equal(total()-before,2)
+    c.air=JSON.parse(JSON.stringify(c.air))
+    air.begin(c)
+    assert.equal(total()-before,2)
+  }
 })

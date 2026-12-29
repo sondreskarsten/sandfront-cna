@@ -10,7 +10,7 @@ duties = ['chief','logistics','rear','air','front']
 errors = []
 
 def trial(browser,side,file):
-    page = browser.new_page(offline=True,viewport=dict(width=1366,height=768))
+    page = browser.new_page(offline=True,viewport=dict(width=1280,height=720))
     page.set_default_timeout(30000)
     page.on('pageerror',lambda e:errors.append(str(e)))
     t = page.get_by_test_id
@@ -51,8 +51,22 @@ def trial(browser,side,file):
             t('role-open').click()
         room.locator('[data-duty="air"]').click()
         expect(t('air-ready')).to_have_attribute('aria-pressed','true')
-        expect(room.locator('.sample')).to_contain_text('One squadron per base')
+        expect(room.locator('.sample')).to_contain_text('mapped ·')
         expect(t('air-legs')).to_have_count(0)
+        t('desk-sites').click()
+        rows = room.locator('[data-site]')
+        more = room.get_by_test_id('more-sites')
+        if side=="axis":
+            expect(rows).to_have_count(4)
+            more.click()
+            assert rows.count() > 4
+        stack = room.locator('[data-stack]').first
+        stack.locator('summary').click()
+        expect(stack.locator('.observation').first).to_be_visible()
+        stack.scroll_into_view_if_needed()
+        snap('base')
+        print(side, rows.count(), 'visible bases,', room.locator('[data-stack]').count(), 'shared')
+        assert saved()==start
         t('air-prep').click()
         expect(t('air-prep')).to_have_attribute('aria-pressed','true')
         t('air-ready').click()
@@ -79,6 +93,8 @@ def trial(browser,side,file):
         if side=='axis':
             t('role-open').click()
             expect(t('duty-issue')).to_have_text('Finish assaults')
+            expect(room.locator('[data-duty="rear"]')).to_contain_text('Next · Reserve release')
+            expect(room.locator('.focus')).to_contain_text('Casey')
             t('duty-issue').click()
         else:
             t('phase-controls').locator('[data-order="pass"]').click()

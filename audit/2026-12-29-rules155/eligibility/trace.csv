@@ -1,0 +1,82 @@
+function,reference,delta,operand,case_for_delta,baseline_game,evidence,limits_or_observation
+absorb_replacements,movement.R:1335,active,replacement_and_guns,19.62,g/replacements.rs:119 absorb_points,unverified,Pool points instead of a named replacement counter
+assign_unit,organization.R:283,active,unit_and_parent,19.62,g/reassign.rs:243 reassign,static,"reassigning excludes eliminated actor, parent checked at 262-270"
+augment_anti_tank,organization.R:602,active,replacement,19.62,s/pools.rs:697 augments,unverified,Gun allotment from pool
+barrage_facility,b-extra.R:88,active,firers,19.62,g/combat/plots.rs:177 check_barrage,static,own_piece checks firing piece before site resolution
+begin_construction,construction.R:383,active,crew,19.62,g/construction.rs:110 build,static,All named builders must occupy site at 127-136
+begin_refit,sheet-notes.R:287,active,unit_and_replacement,19.62,g/sheet_notes.rs:499 refit,unverified,Replacement expenditure differs
+bombard_from_sea,sorties.R:2465,naval legality,naval_target,12.22 12.31,g/combat/plots.rs:351 check_bombardment,static,"Reviewed hex, enemy and target class checks for unit fire"
+brigade_battalions_ok,sheet-notes.R:72,recorded hierarchy,recorded_tree,,g/sheet_notes.rs:243 schutzen_refusal,static,"Counts recorded descendants, possible double count for internal transfers"
+build_dump,logistics.R:438,active,builder,19.62,s/orders.rs:762 construction_jobs,unverified,Stack offer chooses builder
+capture_helpless,movement.R:659,local attachment,local_parent,9.21 19.12 19.13,g/zoc.rs:326 capture_lone_non_combat,static,"No explicit parent test in this filter, check combat cover"
+claim_destroyed_tanks,b-extra.R:154,active,claimant,19.62,g/destroyed.rs:151 capture_destroyed_tanks,static,"Capture uses implicit captor, not repair order"
+close_assault,battle.R:822,active,attackers,19.62,g/combat/plots.rs:410 check_assignments,static,"own_piece checks named assignments, assault resolves later"
+deliver_by_air,sorties.R:2245,active,receiver,19.62,s/air/orders.rs:153 air_cargo,unverified,"Cargo and landing choices, not abstract supply lift"
+demolish_dump,logistics.R:458,active,actor,19.62,s/orders.rs:818 demolition,unverified,Stack demolition
+draw_first,logistics.R:189,active,actor,19.62,s/orders.rs:956 source_jobs,static,Stack distribution preference
+draw_from_well,logistics.R:499,active,actor,19.62,s/orders.rs:884 water_jobs,static,Stack water order
+drop_bombs,sorties.R:1019,active,nonfleet_targets,19.62,s/air/combat.rs:1263 strike,unverified,Strike selects by mission and location
+fall_back,movement.R:842,departing size,departing_stack,9.35,g/combat/retreat.rs:273 room_to_retreat,static,Tests projected position including small unit count
+fighting_units,players.R:194,local attachment,local_parent,9.21 19.12 19.13,land-orders.js:667,static,"Shared selector only, combat roster unverified"
+fill_tanks,logistics.R:299,active,recipients,19.62,s/orders.rs:975 refill_jobs,unverified,Fuel by stack
+fire_anti_armor,battle.R:630,active,firers,19.62,g/combat/assault.rs:1046 release_anti_armour,unverified,Compare actual fire and release timing
+fire_at_ships,e-extra.R:177,active,firers,19.62,g/coast.rs:217 fire_at_ships,unverified,Coastal battery
+fire_barrage,battle.R:495,active,firers_and_mark,19.62 12.22,g/combat/plots.rs:177 check_barrage,static,"Target hex gate in barrage_target, blind path separate"
+form_battle_group,organization.R:527,active,members,19.62,g/battle_groups.rs:72 form_battle_group,static,"First member must occupy hex, remaining attachment path untested"
+form_guards,special.R:1014,active,donor,19.62,g/guards.rs:173 detail_guards,static,guard_unit requires own combat unit on map
+form_raiders,special.R:383,active,donor,19.62,g/raider_forming.rs:45 check_form,control,Eliminated donor refused 27.13
+free_units,players.R:190,local attachment,local_parent,9.21 19.12 19.13,land-orders.js:667,static,"Local parent lookup, candidate set unverified"
+harbour_crew,logistics.R:1986,active,crew,19.62,s/sea.rs:1465 port_engineering,unverified,Port project offers
+has_counter,game.R:270,local attachment,local_parent,9.21 19.12 19.13,g/cycle.rs:44 parent_on,static,Parent in same hex
+ids_in_play,game.R:212,helper,helper_ids,19.62,-,unverified,No single shared counterpart identified
+intercept_convoy,special.R:650,active,patrol_and_convoy,19.62,s/raids.rs:272 waylaid,unverified,Interception during transit
+issue_ammunition,logistics.R:261,active,named_recipients,19.62,s/orders.rs:975 refill_jobs,unverified,Compare explicit requests separately from defaults
+land_commandos,special.R:720,active,actor,19.62,g/commando.rs:146 land_commandos,unverified,Landing
+leave_vehicles,supply.R:411,active,actor,19.62,s/routes.rs:493 escort,unverified,"Related marsh abandonment, no matching explicit actor order located"
+load_starting_points,scenario.R:2072,active,actor,19.62,g/organisation.rs:70 load_starting_points,static,Abstract allocation uses motorisation_quote with hex check
+load_supplies,logistics.R:357,active,actor,19.62,g/organisation.rs:464 transfer_load,unverified,Abstract load transfer
+march_prisoners,special.R:905,active,convoy,19.62,s/orders.rs:305 prisoner_jobs,unverified,Prisoner transport
+motorize_supply_unit,d-extra.R:438,active,convoy,19.62,g/organisation.rs:376 attach_motorisation,unverified,Abstract motorisation
+move_by_sea,sorties.R:2584,active and size,actor_and_departing_stack,19.62,s/sea.rs:1737 passages,static,g/operations.rs:155 sea_landable sizes party; passage filter excludes all recorded attachments
+move_raider,special.R:430,active,actor_and_companion,19.62,g/movement.rs:758 raid_entry,unverified,Check SAS accompaniment separately
+move_supply_unit,d-extra.R:457,active,escorts,19.62,s/routes.rs:493 escort,unverified,Convoy movement
+move_unit,movement.R:295,active,actor,19.62,g/movement.rs:931 move_pieces,unverified,Movement stack
+off_map_move,movement.R:1564,active and size,actor_and_departing_stack,19.62,g/off_map.rs:101 move_off_map,unverified,Off-map column
+overrun_sgsu,sorties.R:1664,active,ground_support,19.62,s/air/fields.rs:114 overrun,unverified,Automatic overrun
+raid_hex,special.R:536,active,actor,19.62,s/raids.rs:336 raid_orders,unverified,Patrol target options
+raid_on_rommel,special.R:683,active,actor,19.62,g/raiders.rs:133 raid_rommel,control,Eliminated attacker and separate absent commander control refused 27.61
+rail_move,movement.R:1501,active,passengers,19.62,g/rail.rs:617 rail,static,may_rail requires a current line hex at 377
+react,movement.R:750,active and attachment,reactor_approacher_local_parent,19.62 9.21 19.12 19.13,g/reaction.rs:150 react,unverified,Approacher implicit in pending state
+react_supply_unit,d-extra.R:505,active,approacher,19.62,g/reaction.rs:41 reactors_next_to,unverified,Supply-specific behavior unverified
+rebuild_headquarters,organization.R:579,active,replacement,19.62,g/rebuild.rs:224 rebuild,unverified,"Check pool donor only, rebuilding absent HQ may be intended"
+recover_vehicles,logistics.R:1716,active,engineer,19.62,s/orders.rs:218 rescue_jobs,static,Offers use own engineers adjacent to abandoned group
+reembark_commandos,special.R:797,active,actor,19.62,g/commando.rs:165 return_commandos,unverified,Return to ship
+release_from_base,scenario.R:2507,active,actor,19.62,g/release.rs:256 release_check,unverified,Scenario hold
+release_reserve,movement.R:1174,active,actor,19.62,g/reserve.rs:69 release_reserve,gap,"Eliminated Reserve I accepted, also flipped on pass"
+require_in_play,game.R:202,helper,helper_all,19.62,-,unverified,No single shared counterpart identified
+return_guards,special.R:1034,active,guard,19.62,g/guards.rs:221 release_guards,static,Game selects guards by parent and number
+sas_raid,special.R:812,active,actor,19.62,s/raids.rs:165 raid_sas,unverified,"SAS outcome, check caller"
+send_patrol,special.R:84,active,crew,19.62,g/patrol.rs:446 check_patrol,static,Each source checked on map at 472-481
+set_half_rations,logistics.R:693,active,actor,19.62,s/orders.rs:1264 commands,static,Stack ration and priority offers
+set_position,battle.R:196,active,actor,19.62,g/combat/plots.rs:65 check_gun_positions,unverified,Forward declaration
+set_reserve,movement.R:1163,active,actor,19.62,g/reserve.rs:20 designate_reserve,control,Eliminated counter refused 18.1x
+setup_attach,scenario.R:1752,active,unit_and_parent,19.62,g/attachment.rs:260 attach,static,"own_unit permits hex or box, setup window unverified"
+setup_load,scenario.R:1737,active,actor,19.62,s/placing.rs:183 placing_jobs,static,Uses truck record
+siphon_fuel,logistics.R:1658,active,giver_and_receiver,19.62,s/orders.rs:193 siphon,unverified,Check named transfer separately from salvage
+split_trucks,movement.R:1408,active,unit_and_convoy,19.62,s/orders.rs:1042 mount_jobs,unverified,"Attachment, also check detachment"
+spot_raider,special.R:520,active,spotter_and_prey,19.62,g/spot_try.rs:69 try_spot,static,Spotter must remain on announced hex; prey is implicit
+squadron_tow,c-extra.R:650,active,actor,19.62,s/works.rs:270 tow_jobs,unverified,"Related towing only, no dedicated squadron gate located"
+start_project,logistics.R:973,active,crew,19.62,s/engineering.rs:205 start_field_work,unverified,Field project
+stop_construction,construction.R:604,active,crew,19.62,s/engineering.rs:249 stop_orders,unverified,Stop offers
+strafe_target,sorties.R:1258,active,targets,19.62,s/air/combat.rs:1490 strafe_infantry,unverified,Infantry branch only
+supply_raider,special.R:476,active,actor,19.62,s/raids.rs:192 provision,unverified,Patrol provisioning
+tow_captured,movement.R:703,active,actor,19.62,g/breakdown.rs:292 place_wrecks,unverified,Captor implicit after capture
+train_units,morale.R:147,active,named_students,19.62,s/training.rs:89 lessons,unverified,Explicit list versus generated offers
+treat_water,logistics.R:615,active,actor,19.62,s/orders.rs:884 water_jobs,static,Well treatment
+unit_in_play,game.R:208,helper,helper_one,19.62,-,unverified,No single shared counterpart identified
+units_in_play,game.R:210,helper,helper_group,19.62,-,unverified,No single shared counterpart identified
+upgrade_at_start,scenario.R:1082,active,actor,19.62,g/start_upgrades.rs:105 upgrade_at_start,static,start_change excludes eliminated at 158
+upgrade_infantry_unit,replacements.R:413,active,unit_and_replacement,19.62,s/pools.rs:628 infantry_target,unverified,Pool recipient
+upgrade_recce_unit,replacements.R:452,active,unit_and_replacement,19.62,s/pools.rs:656 recce_target,unverified,Pool recipient
+withdraw_unit,arrivals.R:337,active,actor,19.62,g/withdraw.rs:303 pick_withdrawal,static,"pick_candidates excludes eliminated at 126, automatic path unverified"
+withhold_units,b-extra.R:34,active,participants,19.62,g/combat/plots.rs:410 check_assignments,static,"Assignment validation checks named pieces, omission is implicit"

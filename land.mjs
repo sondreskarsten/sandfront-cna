@@ -29,7 +29,7 @@ async function main(){
   const params=args.filter(x=>!x.startsWith('--'))
   function start(){
     const slug=params[0]||'grazianis-offensive',seed=BigInt(params[1]||'7')
-    return args.includes('--land')?Game.landWithSupplyFuel(slug,seed):Game.combinedWithOpening(slug,seed,true)
+    return args.includes('--land')?Game.landWithMonthlyTransport(slug,seed):Game.combinedCampaign(slug,seed,true)
   }
   const game=op==='new'?start():Game.load(await readFile(file,'utf8'))
   const view=()=>JSON.parse(game.view())

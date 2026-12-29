@@ -1,25 +1,38 @@
-"""Desktop play using the five unmodified positions made by tests/staff-positions.mjs."""
+"""Desktop play using the ten unmodified positions made by tests/staff-positions.mjs."""
 from pathlib import Path
 import sys
 from playwright.sync_api import sync_playwright, expect
 
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8')
+
 root = Path(__file__).resolve().parents[1]
 inputs, output = map(Path, sys.argv[1:3])
 output.mkdir(exist_ok=True, parents=True)
-roles = ['front', 'logistics', 'chief', 'rear', 'air']
+roles = ['front', 'logistics', 'chief', 'rear', 'air',
+         'front-axis', 'logistics-cw', 'chief-axis', 'rear-cw', 'air-cw']
 
 
-def trial(browser, role):
+def trial(browser, case):
+    role, _, opposite = case.partition('-')
+    side = opposite or ('cw' if role in ('chief', 'front') else 'axis')
     errors = []
-    page = browser.new_page(viewport={'width': 1366, 'height': 768}, offline=True)
-    page.set_default_timeout(25000)
+    page = browser.new_page(viewport={'width': 1280, 'height': 720} if opposite else {'width': 1366, 'height': 768}, offline=True)
+    page.set_default_timeout(90000)
     page.on('pageerror', lambda e: errors.append(str(e)))
     t = page.get_by_test_id
-    save = inputs / (role + '.json')
+    save = inputs / (case + '.json')
     original = save.read_text(encoding='utf-8')
 
     def snap(label):
-        page.screenshot(path=output / (role + '-' + label + '.png'))
+        page.screenshot(path=output / (case + '-' + label + '.png'))
+
+    def accepted():
+        expected = (inputs / (case + '-done.json')).read_text(encoding='utf-8')
+        page.wait_for_function("s=>localStorage.getItem('cna:autosave')!==s", arg=original)
+        assert page.evaluate("localStorage.getItem('cna:autosave')") == expected, case
+        assert not errors, errors
+        snap('accepted')
 
     def unchanged():
         assert page.evaluate("localStorage.getItem('cna:autosave')") == original
@@ -27,7 +40,7 @@ def trial(browser, role):
 
     try:
         page.goto((root / 'Sandfront-3D.html').as_uri())
-        if role == 'front':
+        if case == 'front':
             t('seed').fill('7')
             t('seed').blur()
             page.mouse.move(0, 0)
@@ -37,7 +50,7 @@ def trial(browser, role):
         page.get_by_label('Load a save', exact=True).set_input_files(str(save))
         expect(t('role-open')).to_have_attribute('data-duty', role)
         native = role in ('chief','front')
-        primary = (t('role-initiative').locator('[data-side="cw"]') if role == 'chief'
+        primary = (t('role-initiative').locator(f'[data-side="{side}"]') if role == 'chief'
                    else t('next-formation') if role == 'front' else t('role-action'))
         if role == 'front':
             expect(primary).to_have_attribute('aria-busy','false')
@@ -48,7 +61,7 @@ def trial(browser, role):
         expect(links.locator(f'[data-partner="{role}"]')).to_have_count(0)
         expect(primary).to_be_in_viewport(ratio=1)
         page.evaluate('document.fonts.ready')
-        print(role, primary.inner_text(), links.inner_text(), flush=True)
+        print(case, side, primary.inner_text(), links.inner_text(), flush=True)
         snap('orders')
         other = links.locator('[data-partner]').first
         desk = other.get_attribute('data-partner')
@@ -70,7 +83,7 @@ def trial(browser, role):
         links.get_by_test_id('partner-consult').click()
         expect(t('duty-report')).to_have_attribute('data-role', desk)
         expect(t('staff-links').locator('[data-partner]')).to_have_count(2)
-        if role == 'front':
+        if case == 'front':
             expect(t('duty-report').locator('[data-site]').first).to_have_attribute('data-site','C4807')
             expect(t('duty-report').locator('[data-site]').first).to_contain_text('950 ammo')
         if role in ['front','rear']:
@@ -89,7 +102,10 @@ def trial(browser, role):
         expect(page.locator('dialog:modal')).to_have_count(0)
         expect(t('duty-report')).to_have_attribute('data-role', role)
         expect(page.locator('aside.side[inert]')).to_have_count(0)
-        if role == 'front':
+        expect(t('duty-decision')).to_be_visible()
+        expect(t('staff-links').locator('[data-partner]')).to_have_count(2)
+        expect(t('staff-links').locator(f'[data-partner="{role}"]')).to_have_count(0)
+        if case == 'front':
             for w, h in [(1280, 720), (1600, 900)]:
                 page.set_viewport_size({'width': w, 'height': h})
                 expect(primary).to_be_in_viewport(ratio=1)
@@ -136,7 +152,6 @@ def trial(browser, role):
             unchanged()
         reader.get_by_role('button',name='Forces', exact=True).click()
         expect(reader.get_by_role('button',name='Forces',exact=True)).to_have_attribute('aria-pressed','true')
-        side = 'cw' if role in ('chief','front') else 'axis'
         expect(t('reserve-brief')).to_have_attribute('data-side',side)
         for summary in ('forces-arrivals','forces-off-map','forces-replacements','forces-held','forces-depots'):
             expect(t(summary)).to_be_visible()
@@ -150,15 +165,15 @@ def trial(browser, role):
             expect(reader).to_have_count(0)
             expect(t('command-room')).to_have_count(0)
             expect(t('initiative-choice')).to_have_count(0)
-            assert page.evaluate("localStorage.getItem('cna:autosave')") != original
-            assert not errors,errors
-            print('PASS', role, 'initiative order', flush=True)
+            accepted()
+            print('PASS', case, 'initiative order', flush=True)
             return
         if role == 'front':
             primary.click()
             expect(page.locator('.sf-guide')).to_contain_text('Selected at')
             unchanged()
             expect(reader).to_be_visible()
+        if case == 'front':
             # A location search inspects a stack without changing the march.
             # The first explicit tick at another hex starts a new group.
             page.set_viewport_size({'width': 1280, 'height': 720})
@@ -273,9 +288,24 @@ def trial(browser, role):
             expect(page.locator('aside.side')).not_to_contain_text('not with')
             expect(t('reading-location')).to_have_count(0)
             unchanged()
-            print('PASS', role, 'mobile unit, location, single-origin selection, dual access during preview, filters and cancel', flush=True)
+            go.fill('C1014')
+            go.press('Enter')
+            stack.locator('li[data-unit="unit:cw:29-in-hq"] input.tick').check()
+            expect(stack.locator('input.tick:checked')).to_have_count(1)
+        if role == 'front':
+            destination = 'B5404' if opposite else 'C0915'
+            t('sf3-plan').click()
+            t('sf3-choice').select_option(destination)
+            expect(t('sf3-confirm')).to_be_enabled()
+            unchanged()
+            snap('move')
+            t('sf3-confirm').click()
+            accepted()
+            print('PASS', case, 'move to', destination, flush=True)
             return
-        order = {'logistics': 'draw-C4102', 'rear': 'airworks.water.A10', 'air': 'sector.C3814'}[role]
+        order = {'logistics': 'draw-C4102', 'rear': 'airworks.water.A10', 'air': 'sector.C3814',
+                 'logistics-cw': 'pipe-C3532', 'rear-cw': 'railroad.unit:cw:1-2-ff.D3714',
+                 'air-cw': 'sector.C4606'}[case]
         expect(primary).to_have_attribute('data-target', 'support')
         primary.click()
         review = t('reviewing-order')
@@ -287,7 +317,7 @@ def trial(browser, role):
         assert rows.count() <= 11
         snap('choice')
         unchanged()
-        if role == 'logistics':
+        if case == 'logistics':
             # Review a water order outside the player's current truck search.
             back = review.get_by_role('button', name='Back to list')
             back.click()
@@ -310,15 +340,41 @@ def trial(browser, role):
             expect(category).to_have_value('Motorisation')
             assert visible_ids() == before
         unchanged()
-        if role == 'logistics':
+        if case == 'logistics':
             primary.click()
-            chosen.click()
-            page.wait_for_function("s=>localStorage.getItem('cna:autosave')!==s",arg=original)
-            expect(reader).to_be_visible()
-            expect(t('duty-journal')).to_contain_text('Human')
-            snap('accepted')
-            assert not errors, errors
-        print('PASS', role, order, flush=True)
+        if case == 'rear-cw':
+            projects = t('duty-report').locator('.metrics > div').filter(has_text='Projects').locator('strong')
+            expect(projects).to_have_text('0')
+        chosen.click()
+        if role == 'air':
+            mission = 'C7.pin.day.C4606' if opposite else 'A9.pin.day.C3814'
+            flight = t('support').locator(f'[data-campaign="{mission}"]')
+            expect(flight).to_contain_text('bomb pts')
+            flight.scroll_into_view_if_needed()
+            expect(flight).to_be_in_viewport(ratio=1)
+            snap('mission')
+            flight.click()
+            order = mission
+        expect(reader).to_be_visible()
+        if case == 'rear':
+            # Axis Rear routes this airfield order to Air, which owns the receipt.
+            expect(t('duty-journal')).not_to_contain_text('Human')
+            reader.locator('[data-duty="air"]').click()
+            expect(t('duty-report')).to_have_attribute('data-role', 'air')
+        expect(t('duty-journal')).to_contain_text('Human')
+        accepted()
+        if case == 'rear-cw':
+            expect(projects).to_have_text('1')
+            t('desk-sites').click()
+            project = t('duty-report').locator('[data-site="D3714"]')
+            expect(project).to_contain_text('Demolish rail')
+            expect(project).to_contain_text('Under way')
+            expect(project).to_contain_text('1 stage left \xb7 D3714')
+            print(case, 'Projects 0 -> 1', project.inner_text(), flush=True)
+            project.scroll_into_view_if_needed()
+            expect(project).to_be_in_viewport(ratio=1)
+            snap('project')
+        print('PASS', case, order, flush=True)
     except Exception:
         print(errors, page.locator('.sf-guide').all_inner_texts()[:1], flush=True)
         snap('failure')
@@ -328,11 +384,12 @@ def trial(browser, role):
 
 
 with sync_playwright() as pw:
-    expect.set_options(timeout=18000)
+    expect.set_options(timeout=45000)
     browser = pw.chromium.launch(channel='chrome', headless=True, args=[
         '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     try:
-        for duty in roles:
+        for duty in sys.argv[3:] or roles:
+            assert duty in roles, duty
             trial(browser, duty)
     finally:
         browser.close()

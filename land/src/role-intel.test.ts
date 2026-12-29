@@ -32,6 +32,22 @@ it.each(duties)("keeps %s brief and side specific", duty => {
   v.to_act = null;
   expect(roleIntel(v, duty, report()).sites).toEqual([]);
 });
+it("counts engineering orders once across several sites, excluding damage, stale and opposing reports", () => {
+  const v = view(), r = report();
+  v.combined = true;
+  r.engineeringProjects = 1;
+  r.pages.works = ["C4416", "C4021", "C4415"].map(hex=>({...row(hex), label:"Under way"}));
+  r.pages.works.push({...row("C4021", true), label:"Damaged"});
+  const count = () => roleIntel(v, "rear", r).metrics.find(m=>m.label==="Projects")?.value;
+  expect(count()).toBe("1");
+  expect(roleIntel(v, "rear", r).sites.map(s=>s.hex)).toHaveLength(3);
+  r.side="cw";
+  expect(count()).toBe("—");
+  r.side="axis";r.stage=2;
+  expect(count()).toBe("—");
+  v.combined=false;
+  expect(count()).toBe("0");
+});
 it("rejects old or opposing reports and prioritises distinct mapped air bases", () => {
   const v = view(), r = report();
   v.combined = true;
@@ -66,7 +82,7 @@ it("prioritises reactions and interrupted movement ahead of routine positions", 
   v.pieces.f = piece("f", "A2802");
   v.pending = { reaction: { side: "axis", eligible: ["b", "f"] } };
   const result = roleIntel(v, "front", null);
-  expect(result.sites).toHaveLength(4);
+  expect(result.sites).toHaveLength(5);
   expect(result.sites[0].title).toBe("f");
   v.pending = null;
   v.paused = { pieces: ["d"], start: "C4416" };
@@ -110,7 +126,7 @@ it("ranks contacts, halts and spent CP without attributing side-level combat to 
   expect(info.metrics.map(m => m.value)).toEqual(["1", "1", "1"]);
   expect(JSON.stringify(info.sites)).not.toMatch(/fought|rations/);
 });
-it("promotes the visiting commander’s dump before truncating the site list", () => {
+it("promotes the visiting commander’s dump without losing the truck at the same hex or later sites", () => {
   const v = view(), r = report();
   v.to_act = r.side = "cw";
   v.combined = true;
@@ -120,7 +136,9 @@ it("promotes the visiting commander’s dump before truncating the site list", (
   r.pages.transport = [{ ...row("C4807"), title: "Truck group" }];
   const normal = roleIntel(v, "logistics", r).sites;
   const visit = roleIntel(v, "logistics", r, undefined, "C4807").sites;
-  expect(visit).toEqual([{ hex: "C4807", title: "Dump · Tobruk", detail, alert: false }, ...normal.slice(0, 3)]);
+  expect(normal).toHaveLength(5);
+  expect(visit[0]).toMatchObject({ hex: "C4807", title: "Dump · Tobruk", detail, alert: false, more: [{title: "Truck group"}] });
+  expect(visit.slice(1)).toEqual(normal.slice(0, 4));
 });
 it("focus cannot bypass visibility, report freshness, map bounds or air filters", () => {
   const v = view(), r = report();
@@ -134,4 +152,50 @@ it("focus cannot bypass visibility, report freshness, map bounds or air filters"
   expect(roleIntel(v, "air", r, "ready", "C4021")).toEqual(roleIntel(v, "air", r, "ready"));
   v.pieces.a.hidden = true;
   expect(roleIntel(v, "front", r, undefined, "C4416").sites.map(s => s.hex)).toEqual(["C4021"]);
+});
+
+it.each(["axis", "cw"] as const)("%s distinguishes a guarded camp from a full escort", side => {
+  const v = view();
+  v.to_act = side;
+  v.combined = true;
+  v.prisoners = { [side]: { C4416: 5, C4021: 6 } };
+  v.guards = { [side]: { C4416: 1, C4021: 1 } };
+  v.broken_down = { C4021: [{ side, weapon: "tank", points: 2 }] };
+  const info = roleIntel(v, "rear", null);
+  expect(info.focus).toContain("C or J");
+  expect(info.sites[0]).toMatchObject({ hex: "C4021", alert: true, more: [{ title: "Vehicle recovery" }] });
+  expect(info.sites[0].detail).toContain("1/2 guards to march all · 1 short");
+  expect(info.sites[0].detail).not.toContain("Unguarded");
+  expect(info.sites[1]).toMatchObject({ hex: "C4416", alert: false });
+  expect(info.sites[1].detail).toContain("1/1 guards to march all");
+  v.guards[side]!.C4021 = 2;
+  v.marched = ["C4021"];
+  expect(roleIntel(v, "rear", null).sites.find(s=>s.hex==="C4021")!.detail).toContain("Already marched");
+  v.fresh_prisoners = { [side]: { C4416: 3 } };
+  expect(roleIntel(v, "rear", null).sites[0].detail).toContain("3 just taken");
+});
+
+it("keeps stacked commanders, reaction, assault and troop reports distinct", () => {
+  const v = view();
+  v.pieces.a.kind = "hq";
+  v.pieces.a.engaged = true;
+  v.pieces.d = { ...piece("d", "C4416"), contact: true };
+  v.pieces.e = { ...piece("e", "C4416"), contact: true, hidden: true };
+  v.pieces.f = { ...piece("f", "C4416", "cw"), contact: true };
+  expect(roleIntel(v, "chief", null).sites[0]).toMatchObject({ title: "a", more: [{title: "d"}] });
+  v.assaults_to_resolve = ["C4416"];
+  v.pending = { reaction: { side: "axis", eligible: ["d"] } };
+  expect(roleIntel(v, "front", null).sites[0]).toMatchObject({
+    title: "d", more: [{title: "Close assault"}, {title: "a"}],
+  });
+});
+
+it("preserves every ready squadron at a shared base and all matching locations", () => {
+  const r = report();
+  r.pages.air = ["C4416","C4416","C4416","C4414","C3626","A2802","C4807"].map((h,i) =>
+    ({ ...row(h,i===1), title: "Flight "+i }));
+  const result = roleIntel(view(), "air", r, "ready");
+  expect(result.sites).toHaveLength(5);
+  expect(result.sites[0]).toMatchObject({ title:"Flight 0", more:[{ title:"Flight 2" }] });
+  expect(result.airCounts).toEqual({ ready:6, prep:1 });
 });

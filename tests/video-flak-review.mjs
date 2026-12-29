@@ -78,12 +78,12 @@ function launch(t,flights){
   issue(g,'axis',{campaign:'end'})
   return g
 }
-function finish(g,expected,strength=26){
+function finish(g,expected,strength=26,spent=40*expected.length){
   const before=ammo(g)
   const events=issue(g,'cw',{campaign:'end'})
   const shots=events.map(e=>e.campaign).filter(x=>x?.includes(' AA vs '))
   assert.deepEqual(shots.map(line=>line.split(' · ')[1]),expected.map((key,i)=>(strength[i]??strength)+' AA vs Axis '+key))
-  assert.equal(before-ammo(g),40*expected.length)
+  assert.equal(before-ammo(g),spent)
   const cw=current(g)
   for(const key of ['flakMenu','flakMissions','missionMenu','fighterReserve','flakOrder'])assert.ok(!Object.hasOwn(cw,key),key)
   return shots.map(line=>line.split(' · ')[2])
@@ -157,7 +157,9 @@ test('4:16:56 | priority preserves suppression, fighter reserves and a single bi
     const g=launch(t,[port,mine,fighter])
     site(g,'missions','pick.mine','done','split.5')
     if(first)site(g,'order.fighter')
-    finish(g,first?['fighter','mine']:['mine','fighter'],first?[5,21]:[21,5])
+    // Two heavy guns at four points each. Firing five first commits both,
+    // leaving only the eighteen light guns against the mine mission.
+    finish(reload(t,g),first?['fighter','mine']:['mine','fighter'],first?[5,18]:[21,5],40)
   }
   const dive=launch(t,['A26.mine.day.C4807',port])
   site(dive,'missions','pick.mine','only','done','order.only-bomber')
@@ -167,7 +169,7 @@ test('4:16:56 | priority preserves suppression, fighter reserves and a single bi
   finish(low,['low','bomb'],[27,26])
   const withheld=launch(t,[port,fighter])
   site(withheld,'missions','pick.mine','only','done','split.5')
-  finish(withheld,['fighter'],5)
+  finish(withheld,['fighter'],5,4)
 })
 
 test('4:16:56 | standing orders reveal no raids, reject repeats and survive editing across a save',t=>{
@@ -179,7 +181,13 @@ test('4:16:56 | standing orders reveal no raids, reject repeats and survive edit
     mkdirSync(dir,{recursive:true})
     writeFileSync(join(dir,'flak.json'),g.save())
   }
-  for(const game of [g,empty])site(game,'missions')
+  for(const game of [g,empty]){
+    site(game)
+    reject(game,'cw','split.27')
+    reject(game,'cw','split.-1')
+    reject(game,'axis','split.5')
+    controls(game,'missions')
+  }
   assert.deepEqual(view(empty).support,view(g).support)
   assert.deepEqual(commands(g).map(x=>x.id),['aa.done','aa.pick.bomb','aa.pick.mine',
     'aa.pick.recon','aa.pick.transport','aa.pick.airdrop'])

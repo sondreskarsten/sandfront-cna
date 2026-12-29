@@ -126,7 +126,7 @@ function play(slug,stages,seed,dir,resume,staff=LandOrders,trial,march){
   // uses the same opening as the desktop unless reproducing a prior trial.
   const game=resume?Game.load(readFileSync(resume,'utf8'))
     :process.env.SANDFRONT_LEGACY_OPENING==='1'?Game.combinedGame(slug,BigInt(seed))
-    :Game.combinedWithOpening(slug,BigInt(seed),true)
+    :Game.combinedCampaign(slug,BigInt(seed),true)
   if(dir) mkdirSync(dir,{recursive:true})
   const counts=()=>({moves:0,steps:0,cp:0,fuel:0,crossings:0,assaults:0,batteries:0,
     supply:0,convoy:0,purchases:0,deliveries:0,returns:0,raiders:0,decoys:0,raids:0,
