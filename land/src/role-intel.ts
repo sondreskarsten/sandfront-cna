@@ -23,7 +23,7 @@ const remit: Record<Side, Record<Duty, string>> = {
   },
 };
 
-export function roleIntel(view: View, duty: Duty, report: Situation | null, airFilter?: "ready" | "prep"): Intel {
+export function roleIntel(view: View, duty: Duty, report: Situation | null, airFilter?: "ready" | "prep", focusHex?: string | null): Intel {
   const side = view.to_act;
   if (!side || view.over) return { metrics: [], sites: [], focus: "No active command." };
   const turn = view.support?.turn ?? view.clock.game_turn;
@@ -192,5 +192,8 @@ export function roleIntel(view: View, duty: Duty, report: Situation | null, airF
       break;
     }
   }
-  return { metrics, sites: [...sites.values()].sort((a, b) => b.rank - a.rank).slice(0, 4).map(x => x.site), focus, airCounts };
+  // A partner visit can promote an existing visible site, never add one from a marker alone.
+  const ranked = [...sites.values()].sort((a, b) =>
+    Number(b.site.hex === focusHex) - Number(a.site.hex === focusHex) || b.rank - a.rank);
+  return { metrics, sites: ranked.slice(0, 4).map(x => x.site), focus, airCounts };
 }

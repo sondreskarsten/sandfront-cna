@@ -10,6 +10,8 @@ on:
       - 'theatre3d/*.css'
       - 'theatre3d/test-*.py'
       - 'theatre3d/test_september.py'
+      - 'tests/staff-positions.mjs'
+      - 'tests/playtest-positions.mjs'
       - 'theatre3d/test-*.mjs'
       - 'land-orders.js'
       - 'land.css'
@@ -51,6 +53,8 @@ jobs:
           node --test --test-concurrency=1 tests/september-opening.mjs tests/september-imports.mjs tests/crusader-pass.mjs
           python -X utf8 -u theatre3d/test-completed-assault.py "$RESERVE_SAVES" proof/handovers
           python -B -X utf8 -u theatre3d/test-command-room.py "$RESERVE_SAVES" proof/command-room
+          node tests/staff-positions.mjs "$RUNNER_TEMP/role-positions"
+          python -B -X utf8 -u theatre3d/test-staff-orders.py "$RUNNER_TEMP/role-positions" proof/staff-orders
       - name: Select a damaged railway and check neighbouring formations at two zoom levels
         run: python -X utf8 -u theatre3d/test-works-markers.py proof/handovers/markers
       - name: Stage trucks, assign and return transport, and check automatic command
@@ -120,6 +124,12 @@ jobs:
           node tests/video-tripoli-review.mjs --fixtures "$RUNNER_TEMP/maint"
           node tests/video-flak-review.mjs --fixtures "$RUNNER_TEMP/fire"
           failed=0
+          python -B -X utf8 -u theatre3d/test-browser-start.py proof/beginner || failed=1
+          if node tests/playtest-positions.mjs "$RUNNER_TEMP/player-positions"; then
+            python -B -X utf8 -u theatre3d/test-playtest-notes.py "$RUNNER_TEMP/player-positions" proof/player-choices || failed=1
+          else
+            failed=1
+          fi
           node theatre3d/test-opening-matrix.mjs || failed=1
           python -X utf8 -u theatre3d/test-movement-opening.py proof/opening || failed=1
           node --test tests/video-round33-counter.mjs || failed=1

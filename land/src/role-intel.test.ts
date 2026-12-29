@@ -110,3 +110,28 @@ it("ranks contacts, halts and spent CP without attributing side-level combat to 
   expect(info.metrics.map(m => m.value)).toEqual(["1", "1", "1"]);
   expect(JSON.stringify(info.sites)).not.toMatch(/fought|rations/);
 });
+it("promotes the visiting commander’s dump before truncating the site list", () => {
+  const v = view(), r = report();
+  v.to_act = r.side = "cw";
+  v.combined = true;
+  const detail = "575 stores · 950 ammo · 1758 fuel · 50 water";
+  r.pages.supplies = ["C4416", "C4414", "C3626", "A2802"].map(hex => row(hex));
+  r.pages.supplies.push({ ...row("C4807"), title: "Tobruk", detail });
+  r.pages.transport = [{ ...row("C4807"), title: "Truck group" }];
+  const normal = roleIntel(v, "logistics", r).sites;
+  const visit = roleIntel(v, "logistics", r, undefined, "C4807").sites;
+  expect(visit).toEqual([{ hex: "C4807", title: "Dump · Tobruk", detail, alert: false }, ...normal.slice(0, 3)]);
+});
+it("focus cannot bypass visibility, report freshness, map bounds or air filters", () => {
+  const v = view(), r = report();
+  v.combined = true;
+  v.field = { markers: [{ hex: "C4807", ammo: 950, dump: 950 }], units: {}, pins: [] };
+  r.pages.supplies = [row("C4807"), row("unknown")];
+  for (const bad of [null, { ...r, side: "cw" as const }, { ...r, turn: 4 }, { ...r, stage: 2 }]) {
+    expect(roleIntel(v, "logistics", bad, undefined, "C4807").sites).toEqual([]);
+  }
+  expect(roleIntel(v, "logistics", r, undefined, "unknown")).toEqual(roleIntel(v, "logistics", r));
+  expect(roleIntel(v, "air", r, "ready", "C4021")).toEqual(roleIntel(v, "air", r, "ready"));
+  v.pieces.a.hidden = true;
+  expect(roleIntel(v, "front", r, undefined, "C4416").sites.map(s => s.hex)).toEqual(["C4021"]);
+});

@@ -1,0 +1,255 @@
+"""Desktop play using the five unmodified positions made by tests/staff-positions.mjs."""
+from pathlib import Path
+import sys
+from playwright.sync_api import sync_playwright, expect
+
+root = Path(__file__).resolve().parents[1]
+inputs, output = map(Path, sys.argv[1:3])
+output.mkdir(exist_ok=True, parents=True)
+roles = ['front', 'logistics', 'chief', 'rear', 'air']
+
+
+def trial(browser, role):
+    errors = []
+    page = browser.new_page(viewport={'width': 1366, 'height': 768}, offline=True)
+    page.set_default_timeout(25000)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    t = page.get_by_test_id
+    save = inputs / (role + '.json')
+    original = save.read_text(encoding='utf-8')
+
+    def snap(label):
+        page.screenshot(path=output / (role + '-' + label + '.png'))
+
+    def unchanged():
+        assert page.evaluate("localStorage.getItem('cna:autosave')") == original
+        assert not errors, errors
+
+    try:
+        page.goto((root / 'Sandfront-3D.html').as_uri())
+        if role == 'front':
+            t('seed').fill('7')
+            t('seed').blur()
+            page.mouse.move(0, 0)
+            expect(t('play')).to_be_enabled()
+            page.evaluate('document.fonts.ready')
+            snap('start')
+        page.get_by_label('Load a save', exact=True).set_input_files(str(save))
+        expect(t('role-open')).to_have_attribute('data-duty', role)
+        native = role in ('chief','front')
+        primary = (t('role-initiative').locator('[data-side="cw"]') if role == 'chief'
+                   else t('next-formation') if role == 'front' else t('role-action'))
+        if role == 'front':
+            expect(primary).to_have_attribute('aria-busy','false')
+        if not native:
+            expect(t('role-actions')).to_have_attribute('data-lead', role)
+        links = t('field-links')
+        expect(links.locator('[data-partner]')).to_have_count(2)
+        expect(links.locator(f'[data-partner="{role}"]')).to_have_count(0)
+        expect(primary).to_be_in_viewport(ratio=1)
+        page.evaluate('document.fonts.ready')
+        print(role, primary.inner_text(), links.inner_text(), flush=True)
+        snap('orders')
+        other = links.locator('[data-partner]').first
+        desk = other.get_attribute('data-partner')
+        other.click()
+        expect(links.get_by_test_id('coordination-brief')).to_be_visible()
+        if links.get_by_test_id('partner-locate').count():
+            links.get_by_test_id('partner-locate').click()
+            expect(t('duty-site')).to_have_attribute('data-duty', desk)
+            expect(t('site-note')).to_contain_text(t('duty-site').get_attribute('data-location'))
+            if role in ['front','rear']:
+                page.wait_for_function('()=>document.querySelector(".sf3-active")')
+                page.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+                snap('location')
+            page.get_by_label('Clear map highlight').click()
+            expect(t('duty-site')).to_have_count(0)
+        links.get_by_test_id('partner-report').click()
+        expect(t('field-book')).to_be_visible()
+        page.keyboard.press('Escape')
+        links.get_by_test_id('partner-consult').click()
+        expect(t('duty-report')).to_have_attribute('data-role', desk)
+        expect(t('staff-links').locator('[data-partner]')).to_have_count(2)
+        if role == 'front':
+            expect(t('duty-report').locator('[data-site]').first).to_have_attribute('data-site','C4807')
+            expect(t('duty-report').locator('[data-site]').first).to_contain_text('950 ammo')
+        if role in ['front','rear']:
+            snap('consult')
+        t('duty-return').click()
+        expect(t('duty-report')).to_have_attribute('data-role', role)
+        page.keyboard.press('Escape')
+        other.click()
+        unchanged()
+        # The original reader still opens as a full modal by default.
+        t('role-open').click()
+        expect(page.locator('dialog#command-staff:modal')).to_have_count(1)
+        t('pin-staff').click()
+        reader = t('reader')
+        expect(reader).to_be_visible()
+        expect(page.locator('dialog:modal')).to_have_count(0)
+        expect(t('duty-report')).to_have_attribute('data-role', role)
+        expect(page.locator('aside.side[inert]')).to_have_count(0)
+        if role == 'front':
+            for w, h in [(1280, 720), (1600, 900)]:
+                page.set_viewport_size({'width': w, 'height': h})
+                expect(primary).to_be_in_viewport(ratio=1)
+                expect(page.locator('.sf3-active canvas.sf3-surface')).to_be_visible()
+                page.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+                rects = [node.bounding_box() for node in [reader, page.locator('main.board'), page.locator('aside.side')]]
+                left, board, right = rects
+                assert board['width'] >= 490 and left['x']+left['width'] <= board['x']+1, rects
+                assert board['x']+board['width'] <= right['x']+1 and right['x']+right['width']<=w+1, rects
+                assert reader.evaluate("e=>[e,...e.querySelectorAll('section, nav')].every(n=>n.scrollWidth<=n.clientWidth+2)")
+                if w == 1280:
+                    overview = t('overview')
+                    expect(overview).to_have_attribute('aria-expanded','false')
+                    overview.click()
+                    expect(overview).to_have_attribute('aria-expanded','true')
+                    overview.click()
+                    expect(overview).to_have_attribute('aria-expanded','false')
+                snap('pin-'+str(w))
+            reader.locator('[data-duty="logistics"]').click()
+            t('pin-staff').click()
+            expect(page.locator('dialog#command-staff:modal')).to_have_count(1)
+            expect(t('duty-report')).to_have_attribute('data-role','logistics')
+            t('pin-staff').click()
+            reader.locator('.book').click()
+            expect(t('field-book').locator('[data-page=supplies]')).to_have_attribute('aria-pressed','true')
+            search = page.get_by_label('Search field report')
+            search.fill('C4807')
+            t('pin-field').click()
+            expect(page.locator('dialog:modal')).to_have_count(1)
+            expect(search).to_have_value('C4807')
+            t('pin-field').click()
+            expect(search).to_have_value('C4807')
+            reader.locator('[data-location=C4807]').first.click()
+            expect(t('reading-location')).to_contain_text('Viewing C4807')
+            snap('supply')
+            unchanged()
+        reader.get_by_role('button',name='Forces', exact=True).click()
+        expect(reader.get_by_role('button',name='Forces',exact=True)).to_have_attribute('aria-pressed','true')
+        side = 'cw' if role in ('chief','front') else 'axis'
+        expect(t('reserve-brief')).to_have_attribute('data-side',side)
+        for summary in ('forces-arrivals','forces-off-map','forces-replacements','forces-held','forces-depots'):
+            expect(t(summary)).to_be_visible()
+        expect(t('forces-replacements')).not_to_contain_text('No production report')
+        if role in ('rear','front'):
+            snap('forces')
+        reader.get_by_role('button',name='Staff',exact=True).click()
+        unchanged()
+        if role == 'chief':
+            primary.click()
+            expect(reader).to_have_count(0)
+            expect(t('command-room')).to_have_count(0)
+            expect(t('initiative-choice')).to_have_count(0)
+            assert page.evaluate("localStorage.getItem('cna:autosave')") != original
+            assert not errors,errors
+            print('PASS', role, 'initiative order', flush=True)
+            return
+        if role == 'front':
+            primary.click()
+            expect(page.locator('.sf-guide')).to_contain_text('Selected at')
+            unchanged()
+            expect(reader).to_be_visible()
+            reader.get_by_role('button',name='Field report',exact=True).click()
+            reader.locator('[data-page=supplies]').click()
+            reader.locator('[data-location=C4807]').first.click()
+            expect(t('reading-location')).to_contain_text('Selected at C1014')
+            expect(t('sf3-plan')).to_be_visible()
+            t('sf3-plan').click()
+            expect(page.locator('aside.side[inert]')).to_have_count(1)
+            draft = page.locator('#sf3-draft')
+            expect(draft).to_be_visible()
+            targets = t('sf3-choice').locator('option').evaluate_all("opts=>opts.map(o=>o.value).filter(Boolean)")
+            assert targets
+            t('sf3-choice').select_option(targets[0])
+            expect(t('sf3-confirm')).to_be_enabled()
+            chosen = t('sf3-choice').input_value()
+            details = draft.inner_text()
+            reader.locator('[data-location=C4807]').first.click()
+            search.fill('C4807')
+            search.press('Enter')
+            t('pin-field').click()
+            expect(page.locator('dialog:modal')).to_have_count(1)
+            page.keyboard.press('Escape')
+            expect(reader).to_have_count(0)
+            expect(draft).to_be_visible()
+            t('reports').click()
+            expect(t('duty-issue')).to_have_count(0)
+            expect(t('duty-review')).to_have_count(0)
+            reader.get_by_role('button',name='Forces',exact=True).click()
+            expect(t('forces-review')).to_have_count(0)
+            expect(t('forces-boxes')).to_have_count(0)
+            reader.get_by_role('button',name='Staff',exact=True).click()
+            expect(t('sf3-choice')).to_have_value(chosen)
+            expect(t('sf3-confirm')).to_be_enabled()
+            assert draft.inner_text()==details
+            snap('preview')
+            unchanged()
+            t('sf3-cancel').click()
+            expect(reader).to_be_visible()
+            expect(page.locator('aside.side[inert]')).to_have_count(0)
+            unchanged()
+            print('PASS', role, 'mobile unit, dual access during preview, filters and cancel', flush=True)
+            return
+        order = {'logistics': 'draw-C4102', 'rear': 'airworks.water.A10', 'air': 'sector.C3814'}[role]
+        expect(primary).to_have_attribute('data-target', 'support')
+        primary.click()
+        review = t('reviewing-order')
+        chosen = t('support').locator('.priority [data-campaign]')
+        expect(review).to_be_visible()
+        expect(chosen).to_have_attribute('data-campaign', order)
+        expect(chosen).to_be_focused()
+        rows = t('support').locator('[data-campaign]')
+        assert rows.count() <= 11
+        snap('choice')
+        unchanged()
+        if role == 'logistics':
+            # Review a water order outside the player's current truck search.
+            back = review.get_by_role('button', name='Back to list')
+            back.click()
+            search = t('support').get_by_label('Find order or hex')
+            category = t('support').get_by_label('Order type')
+            category.select_option(label='Motorisation')
+            search.fill('C4216')
+            expect(rows.first).to_contain_text('C4216')
+            def visible_ids():
+                return rows.evaluate_all('rows => rows.map(row => row.dataset.campaign)')
+            before = visible_ids()
+            assert order not in before
+            primary.click()
+            expect(review).to_contain_text('outside current filters')
+            expect(chosen).to_have_attribute('data-campaign', order)
+            expect(chosen).to_be_focused()
+            back.click()
+            expect(review).to_have_count(0)
+            expect(search).to_have_value('C4216')
+            expect(category).to_have_value('Motorisation')
+            assert visible_ids() == before
+        unchanged()
+        if role == 'logistics':
+            primary.click()
+            chosen.click()
+            page.wait_for_function("s=>localStorage.getItem('cna:autosave')!==s",arg=original)
+            expect(reader).to_be_visible()
+            expect(t('duty-journal')).to_contain_text('Human')
+            snap('accepted')
+            assert not errors, errors
+        print('PASS', role, order, flush=True)
+    except Exception:
+        print(errors, page.locator('.sf-guide').all_inner_texts()[:1], flush=True)
+        snap('failure')
+        raise
+    finally:
+        page.close()
+
+
+with sync_playwright() as pw:
+    expect.set_options(timeout=18000)
+    browser = pw.chromium.launch(channel='chrome', headless=True, args=[
+        '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
+    try:
+        for duty in roles:
+            trial(browser, duty)
+    finally:
+        browser.close()

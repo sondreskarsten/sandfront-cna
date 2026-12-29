@@ -338,7 +338,7 @@ export function mapOrders(board,svg,refresh){
     if(row.route){
       const r=row.route
       q('b').textContent=(names.get(offer.move.from)||offer.move.from)+' → '+(names.get(r.hex)||r.hex)+
-        ' · '+facts(r.hex).terrain+' · '+count(r.path.length,'step')
+        ' · '+facts(r.hex).terrain+' terrain · '+count(r.path.length,'step')
       detail.textContent=routeDetail(offer.move,r)
     }else if(row.rail){
       const r=row.rail
@@ -376,8 +376,9 @@ export function mapOrders(board,svg,refresh){
     try{
       const why=await offer.check(row.id)
       if(draft!==ticket)return
-      if(why){warning.textContent=why;confirm.textContent='Unavailable';return}
-      if(row.warning)warning.textContent=row.warning
+      if(typeof why==='string'&&why){warning.textContent=why;confirm.textContent='Unavailable';return}
+      if(why?.extra)detail.textContent='Also moving · '+count(why.extra,'attached unit')+'. '+detail.textContent
+      if(why?.note||row.warning)warning.textContent=why?.note||row.warning
       confirm.textContent=row.trip?'Dispatch trucks':offer.move?'Confirm '+verb(offer.move).toLowerCase():
         row.section==='First line'&&/^attach-T\d+/.test(row.id)?'Assign trucks':action||'Confirm order'
       confirm.disabled=false
@@ -484,7 +485,7 @@ export function mapOrders(board,svg,refresh){
       marks.append(outlines,selection)
       q('small').textContent=offer.side+' · '+(offer.move?offer.move.from:offer.support.title)
       const m=offer.move
-      q('strong').textContent=m?verb(m)+' · '+(m.pieces.length===1?m.pieces[0]:count(m.pieces.length,'piece')):'Preview order'
+      q('strong').textContent=m?verb(m)+' · '+(m.pieces.length===1?'1 selected · '+m.pieces[0]:m.pieces.length+' selected'):'Preview order'
       list(!m&&bySite.has(offer.hex)?offer.hex:null)
       if(railway&&!focusSite&&bySite.size&&!draft)frame(bySite.keys().next().value)
       ;(sites?siteSelect:select.disabled||select.hidden?cancel:select).focus({preventScroll:true})
@@ -551,7 +552,7 @@ export function mapOrders(board,svg,refresh){
     start.focus({preventScroll:true})
   }
   function escape(event){
-    if(event.key!=='Escape'||!active||document.querySelector('dialog[open]'))return
+    if(event.key!=='Escape'||!active||event.target?.closest?.('[data-testid="reader"]')||document.querySelector('dialog[open]'))return
     event.preventDefault()
     event.stopPropagation()
     dismiss()

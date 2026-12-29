@@ -386,6 +386,22 @@ export function openScene(board,svg,canvas,labels){
       return {x:width/2+(X-cx)*r*scale,y:height/2+(Z-cz)*r*scale*(perspective?s:1)}
     }
     const ink2=service.active?null:fieldOverlay(ink,cells,project,point,{showFront,showTransit,width,height})
+    // Project each corner separately so the rim follows the ground at every pitch.
+    const site=cells.get(svg.querySelector('.overlays [data-testid="duty-site"]')?.dataset.location)
+    if(visible(site)){
+      const rim=cells.shape.map(([dx,dz])=>point(site.x+dx,site.z+dz))
+      if(rim.every(Boolean)){
+        ink.save()
+        ink.beginPath()
+        ink.moveTo(rim[0].x,rim[0].y)
+        for(const p of rim.slice(1))ink.lineTo(p.x,p.y)
+        ink.closePath()
+        ink.lineJoin='round'
+        ink.lineWidth=5;ink.strokeStyle='#083f46';ink.stroke()
+        ink.lineWidth=2.5;ink.strokeStyle='#ffdf79';ink.stroke()
+        ink.restore()
+      }
+    }
     canvas.dataset.works=String(works);canvas.dataset.stocks=String(stocks)
     canvas.dataset.front=ink2?ink2.zones+','+ink2.lines:''
     canvas.dataset.trace=ink2?String(ink2.marks):''

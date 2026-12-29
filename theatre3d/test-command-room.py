@@ -108,11 +108,19 @@ def trial(browser,side,file):
         t('role-open').click()
         expect(t('duty-decision')).to_be_visible()
         page.keyboard.press('Escape')
+        t('reports').click()
+        t('reader').get_by_role('button',name='Forces',exact=True).click()
+        expect(t('reserve-brief')).to_be_visible()
         incoming='cw-296.json' if side=='axis' else 'axis-172.json'
         t('game-panel').locator('input[type=file]').set_input_files(str(saves/incoming))
         expect(t('curtain')).to_be_visible()
-        expect(t('role-open')).to_have_count(0)
-        expect(room).to_have_count(0)
+        expect(t('curtain')).to_have_attribute('data-side', 'cw' if side=='axis' else 'axis')
+        expect(page.locator('.app[inert]')).to_have_count(1)
+        for hidden in ('role-open', 'role-actions', 'role-initiative', 'field-links', 'staff-links',
+                       'coordination-brief', 'site-note', 'duty-site', 'command-room', 'duty-journal', 'reader', 'reports', 'field-book', 'reserve-brief'):
+            expect(t(hidden)).to_have_count(0)
+        expect(t('curtain')).not_to_contain_text('Morgan')
+        expect(t('curtain')).not_to_contain_text('Casey')
         t('curtain').click()
         expect(t('role-open')).to_be_visible()
         t('role-open').click()

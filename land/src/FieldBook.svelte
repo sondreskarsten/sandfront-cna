@@ -3,8 +3,7 @@
   import { sideName } from "./clock"
   import { isHex } from "./map"
   import type { Situation } from "./types"
-  let {report,locate,close,initial="ground"}:{initial?:keyof Situation["pages"];report:Situation;locate:(h:string)=>void;close:()=>void}=$props()
-  let dialog:HTMLDialogElement
+  let {report,locate,close,pin,pinned,initial="ground"}:{pin?:()=>void;pinned:boolean;initial?:keyof Situation["pages"];report:Situation;locate:(h:string)=>void;close:()=>void}=$props()
   const pages={ground:"Ground",supplies:"Supplies",transport:"Transport",air:"Air",works:"Engineering"}
   type Tab=keyof typeof pages
   const tabs=Object.keys(pages) as Tab[]
@@ -20,17 +19,19 @@
   }))
   function reset(){limit=30;if(list)list.scrollTop=0}
   function choose(k:Tab){tab=k;onlyAlerts=false;search='';reset()}
-  function jump(h:string){dialog.close();locate(h)}
-  onMount(()=>{choose(initial);dialog.showModal()})
+  function jump(h:string){locate(h);if(!pinned)close()}
+  function present(dialog:HTMLDialogElement){dialog.showModal()}
+  onMount(()=>choose(initial))
 </script>
-<dialog bind:this={dialog} data-testid="field-book" aria-label="Field report" onclose={close}>
+{#snippet content()}
   <section>
     <header>
       <div>
         <small>{sideName(report.side)} &nbsp; / &nbsp; Turn {report.turn} · Stage {report.stage}</small>
-        <h2>Field report</h2>
+        {#if !pinned}<h2>Field report</h2>{/if}
       </div>
-      <button aria-label="Close field report" onclick={()=>dialog.close()}>×</button>
+      {#if pin}<button class="pin" data-testid="pin-field" onclick={pin}>{pinned?'Expand':'Pin to map'}</button>{/if}
+      <button aria-label="Close field report" onclick={close}>×</button>
     </header>
     <nav aria-label="Field report section">
       {#each tabs as k}
@@ -73,7 +74,14 @@
     </div>
     <footer>{tab==='supplies'?'Depot stock excludes loads carried by units and trucks.':'Select a location to centre the map. This issues no orders.'}</footer>
   </section>
-</dialog>
+{/snippet}
+{#if pinned}
+  <div class="dock" data-testid="field-book">{@render content()}</div>
+{:else}
+  <dialog use:present data-testid="field-book" aria-label="Field report" onclose={close}>
+    {@render content()}
+  </dialog>
+{/if}
 
 <style>
   dialog{width:min(805px,96vw);padding:0;border:1px solid #988563;background:#f5efdf;color:#24322a;border-radius:5px;box-shadow:0 20px 85px #191f1a55}
@@ -123,4 +131,24 @@
     .state{font-size:13px;max-width:138px}
     .unit strong{font-size:16px}.unit span,footer{font-size:13px}
   }
+  header .pin{margin-left:auto;margin-right:12px;width:auto;font:600 15px var(--body);color:#ffe2a2;padding:6px 12px}
+  .dock{background:#f5efdf;color:#24322a;min-height:0;flex:1}
+  .dock section{height:100%;max-height:none}
+  .dock header,.dock nav{background:#112c3d}
+  .dock header{padding:6px 9px 7px 12px;gap:5px}
+  .dock header small{font-size:11px;letter-spacing:.055em}
+  .dock header .pin{font-size:14px;padding:5px 8px;margin-right:0}
+  .dock header button{height:32px;border-color:#c7a562}
+  .dock nav{padding:0 6px;flex-wrap:wrap;justify-content:center}
+  .dock nav button{font-size:14px;padding:7px 6px}
+  .dock .totals{font-size:13px;gap:4px 10px;padding:8px 12px}
+  .dock .totals b{font-size:16px}
+  .dock .tools{padding:8px 10px;gap:5px;flex-wrap:wrap}
+  .dock .tools input{padding:7px}
+  .dock .tools button{padding:7px 5px}
+  .dock .entry{display:grid;grid-template-columns:1fr auto auto;gap:4px 8px;padding:10px 12px}
+  .dock .place{width:auto;font-size:14px}
+  .dock .unit{grid-column:1/-1;grid-row:2}
+  .dock .state{max-width:134px;overflow-wrap:anywhere}
+  .dock footer{font-size:13px;padding:8px 12px}
 </style>

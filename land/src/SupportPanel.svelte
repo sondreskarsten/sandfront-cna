@@ -37,17 +37,27 @@
       return line.replace('Ready by field','Ready at top 6 fields')
     return line.replace(/^1 squadrons set aside/,'1 squadron set aside')
   }
-  function clear(){section='';filter='';limit=10;locate(null)}
+  function clear(){promoted=null;section='';filter='';limit=10;locate(null)}
   let panel:HTMLElement
+  // Bring the chosen command into reach without expanding a thousand rows or
+  // losing the player's search, order category or current map selection.
+  let promoted=$state.raw<{phase:TheatrePhase; item:TheatreOrder}|null>(null)
+  $effect(()=>{
+    // Selecting another location ends the previous review.
+    void hex
+    void phase
+    promoted=null
+  })
+  const priority=$derived(promoted?.phase===phase ? promoted.item:null)
+  const visible=$derived(priority ? [priority,...options.slice(0,limit).filter(x=>x!==priority)] : options.slice(0,limit))
   export async function showOption(id:string){
-    if(!phase.commands.some(o=>o.id===id))return
-    clear()
+    const item=phase.commands.find(o=>o.id===id)
+    if(!item)return
+    promoted={phase,item}
     await tick()
-    const index=options.findIndex(o=>o.id===id)
-    if(index>=limit){limit=index+1;await tick()}
+    if(priority!==item)return
     const row=panel?.querySelector<HTMLElement>('[data-campaign="'+CSS.escape(id)+'"]')
     if(row){row.focus({preventScroll:true});row.scrollIntoView({block:'center'})}
-    else panel?.scrollIntoView({block:'start'})
   }
   async function pick(id:string){if(await execute(id))clear()}
 </script>
@@ -94,18 +104,24 @@
     <p class="sf-stock">{hungerByHex?"Hungry infantry in the same hex can lose strength together. Small losses add up.":"Hungry infantry lose strength separately by unit."} A successful issue ends the shortage.</p>
   {/if}
   {#if !roadPreview && phase.commands.length>6 && !phase.commands.some(c=>c.id==='aa.done')}
-    <input type="search" placeholder="Find order or hex…" aria-label="Find order or hex" bind:value={filter} oninput={()=>limit=10}/>
+    <input type="search" placeholder="Find order or hex…" aria-label="Find order or hex" bind:value={filter} oninput={()=>{limit=10;promoted=null}}/>
   {/if}
   {#if !roadPreview && sections.length>1}
-    <select aria-label="Order type" bind:value={section} onchange={()=>limit=10}>
+    <select aria-label="Order type" bind:value={section} onchange={()=>{limit=10;promoted=null}}>
       <option value="">All order types</option>
       {#each sections as s}<option value={s}>{s}</option>{/each}
     </select>
   {/if}
-  {#each options.slice(0,limit) as item (item.id)}
+  {#if priority}
+    <div class="jumped" data-testid="reviewing-order">
+      <span>{options.includes(priority)?'Selected order':'Selected order outside current filters'}</span>
+      <button type="button" onclick={()=>promoted=null}>Back to list</button>
+    </div>
+  {/if}
+  {#each visible as item (item.id)}
     {@const location=item.haul?.to??item.hex}
     {@const risk=phase.phase==='replacement' ? warning(item) : ''}
-    <div class="sf-command-row">
+    <div class="sf-command-row" class:priority={item===priority}>
       <button class="sf-issue" data-campaign={item.id} onclick={()=>pick(item.id)}>
         <strong>{item.id==='aa.plan'?'Plan anti-aircraft fire':item.title}</strong>
         {#if item.detail}<span>{orderDetail(item)}</span>{/if}
@@ -136,6 +152,10 @@
 </section>
 
 <style>
+  .jumped{display:flex;align-items:center;justify-content:space-between;gap:6px;
+    padding:6px 8px;background:#f6da9d;color:#132e40;font:600 14px var(--body)}
+  .jumped button{font:inherit;color:inherit;white-space:nowrap;text-decoration:underline}
+  :global(#app) .sf-command-row.priority{outline:2px solid #edbc63;outline-offset:-1px}
   .credit summary { cursor:pointer; font-weight:600; }
   .credit summary:hover, .credit summary:focus-visible { text-decoration:underline; }
   .sf-issue .dry-warning {

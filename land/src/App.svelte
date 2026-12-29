@@ -38,11 +38,15 @@
   import StartScreen from "./StartScreen.svelte";
   import { localCommand, rememberCommand, resumeCommand, emptyFieldOrder, pendingPlacement, suggestedLosses } from "./local-command";
   import { emptyRoster, type Roster } from "./local-command";
-  import { dutyFor, labels, recordOrder, recordDeployment, type Receipt, type Duty, type Origin } from "./role-journal";
+  import { duties, dutyFor, labels, recordOrder, recordDeployment, type Receipt, type Duty, type Origin } from "./role-journal";
   import RoleRoster from "./RoleRoster.svelte";
   import RoleDesk from "./RoleDesk.svelte";
   import { dutyChoices, type DutyChoice } from "./duty-choices";
   import DutyMark from "./DutyMark.svelte";
+  import DutyTools from "./DutyTools.svelte";
+  import DutySite from "./DutySite.svelte";
+  import StaffLinks from "./StaffLinks.svelte";
+  import {dutyActions, type DutyAction} from "./duty-actions";
   import { movementOpening, interruptedMarch, hasMarch } from "./mobile-formations";
   import { emptyReaction } from "./empty-reaction";
   import { quietAssaultEnd } from "./completed-assault";
@@ -68,7 +72,11 @@
   import StackPanel from "./StackPanel.svelte";
   import Toast from "./Toast.svelte";
   import type {Situation} from "./types"
+  import { assignmentBrief } from "./assignment-brief"
+  import { patrolLabel } from "./patrol-label"
+  import { moveNote, stackingNotice } from "./move-note"
   import FieldBook from "./FieldBook.svelte"
+  import ReserveBrief from "./ReserveBrief.svelte"
   import TopBar from "./TopBar.svelte";
   import { SIZE, centre } from "./geom";
   import type { WorkItem, PreviewResult, HexId, Illegal, OffMapPlace, Order, Piece, PieceId, Purpose, Reach, FuelShortfall, RouteFuel, SealedOptions, Side, View } from "./types";
@@ -130,7 +138,7 @@
   let editing=$state(false), pace=$state(350), problem=$state(''), message=$state(''), input=$state(''), prompt=$state('');
   let version=0;
   const available=$state<{axis:string|null,cw:string|null}>({axis:null,cw:null});
-  if(location.protocol.startsWith('http'))fetch('/api/status').then(r=>r.json()).then(x=>{
+  if(location.protocol.startsWith('http') && !location.hostname.endsWith('.github.io'))fetch('/api/status').then(r=>r.json()).then(x=>{
     available.axis=x.axis;available.cw=x.allies;
   }).catch(()=>{});
   function brief(){
@@ -154,6 +162,17 @@
     return phase.commands.find(c=>(c.priority??0)>0)
   })
   let advice=$state.raw<Candidate[]|null>(null)
+  function orderCaption(position:View,option:Candidate){
+    const {order,description}=option
+    if(typeof order==="object"){
+      const fleet="station" in order?order.station:"transfer" in order?order.transfer:"embark" in order?order.embark:null
+      if(fleet){
+        const ship=position.pieces[fleet.ship]
+        if(ship?.kind==="ship" && ship.side===position.to_act)return description.replace(fleet.ship,label(ship).long)
+      }
+    }
+    return patrolLabel(position,order,description)
+  }
   function suggest(){
     if(advice){advice=null;return}
     if(!(engine instanceof LocalEngine)||!view||view.over||busy||deploying)return
@@ -166,26 +185,118 @@
   }
   let roster=$state.raw<Roster>(emptyRoster())
   let journal=$state.raw<Receipt[]>([])
-  let briefing=$state.raw<{choices:DutyChoice[];position:View;situation:Situation|null}|null>(null)
+  type Reader="staff"|"field"|"forces"
+  let reading=$state<Reader|null>(null)
+  let pinned=$state(false)
+  let readerKey=$state(0)
+  function clearReader(){
+    reading=null
+    pinned=false
+    initialDuty=reportDuty=undefined
+    initialSite=null
+    reportTab="ground"
+  }
+  function changeReader(next:Reader){
+    if(!canRead||busy)return
+    if(next==="staff")openDesk()
+    else if(next==="field")fieldReport()
+    else reading=next
+  }
+  function toggleReader(){
+    if(pinned){clearReader();return}
+    if(!canRead||busy)return
+    pinned=true
+    openDesk()
+  }
+  function showBoxes(){
+    if(!availableDesk||view?.support)return
+    const tray=targetOf("off-map")
+    if(!tray)return
+    const group=tray.closest('details')
+    if(group)group.open=true
+    tray.tabIndex=-1
+    tray.focus({preventScroll:true})
+    tray.scrollIntoView({block:'start'})
+  }
   let dispatch=$state<{showOption:(id:string)=>Promise<void>}>()
   let reportTab=$state<keyof Situation["pages"]>("ground")
-  function openDesk(){
-    if(!availableDesk||!view||!(engine instanceof LocalEngine))return
+  let initialDuty=$state<Duty>()
+  let initialSite=$state<string|null>(null)
+  let reportDuty=$state<Duty>()
+  let marked=$state.raw<{position:View; hex:string; duty:Duty} | null>(null)
+  let routes=$state.raw<Partial<Record<Duty,DutyAction[]>>>({})
+  const targetOf=(name:string)=>ordersPanel?.querySelector<HTMLElement>('[data-testid="'+name+'"]')
+  // A scenario may omit a panel, or use a specialist control for the current window.
+  // Resolve the list after Svelte has mounted the controls for this selection.
+  $effect(()=>{
+    const position=view, panel=ordersPanel
+    if(!position || !panel || !availableDesk || preparing){routes={};return}
+    const selected=hex, pieces=ticked, bookingStep=cargoStep
+    let live=true
+    void tick().then(()=>{
+      if(!live || selected!==hex || pieces!==ticked || position!==view || !availableDesk)return
+      const result:Partial<Record<Duty,DutyAction[]>>={}
+      for(const d of duties){
+        const links=dutyActions(position,d).filter(a=>{
+          const el=targetOf(a.target)
+          return el && !el.closest('[hidden],[inert]') && !(el instanceof HTMLButtonElement && el.disabled)
+        })
+        if(bookingStep && d===duty && shipping)links.unshift({target:'cargo-guide',label:'Review cargo on map'})
+        result[d]=links
+      }
+      routes=result
+    })
+    return ()=>{live=false}
+  })
+  // No snapshots of the acting army. Consult the same position as the order panel.
+  const drafting=$derived.by(()=>!!(custom.length||railStops.length||stopping||march||tow||flying||assault||shipPick||workItem||preparing))
+  const choices=$derived.by(():DutyChoice[]=>{
+    if(reading!=='staff'||!availableDesk||!view?.to_act||!(engine instanceof LocalEngine)||drafting||paused||automatic)return []
     const game=engine.game,side=view.to_act
-    if(!side)return
-    const draft=custom.length||stopping||march||tow||flying||assault||shipPick||workItem
-    const choices=draft||paused||automatic?[]:dutyChoices(view,o=>game.preview(side,JSON.stringify(o)))
-    briefing={position:view,choices,situation:view.field?game.situation?.()??null:null}
+    return dutyChoices(view,o=>game.preview(side,JSON.stringify(o)))
+  })
+  function openDesk(role?:Duty,focus?:string){
+    if(!canRead||busy)return
+    initialDuty=role
+    initialSite=focus??(site?.duty===role?site?.hex:undefined)??hex
+    readerKey++
+    reading="staff"
   }
   function inspectDuty(role:Duty){
     reportTab=role==='air'?'air':role==='logistics'?'supplies':role==='rear'?'works':'ground'
-    fieldReport(true)
+    fieldReport(true,role)
   }
-  function staffLocation(h:string){
+  function readStaff(page:keyof Situation["pages"],role:Duty){
+    reportTab=page
+    fieldReport(true,role)
+  }
+  function staffLocation(h:string,other?:Duty){
     // A report may be consulted while a march or target is being prepared.
     // Move the camera without clearing that draft or submitting a map order.
-    if(!availableDesk || !view)return
-    map?.goTo(h)
+    if(!canRead || !view || busy)return
+    try {
+      locating=true
+      if(map?.goTo(h) && (other||duty))marked={position:view,hex:h,duty:other??duty!}
+    } finally {locating=false}
+  }
+  async function jumpDuty(action:DutyAction,role:Duty){
+    const position=view
+    await tick()
+    if(!position || view!==position || !availableDesk || !routes[role]?.includes(action))return
+    if(action.target==='cargo-guide' && shipping && cargoStep){shipping.focusChoice();return}
+    if(action.option && dispatch && position.support?.commands.some(c=>c.id===action.option)){
+      await dispatch.showOption(action.option)
+      return
+    }
+    let node=targetOf(action.target)
+    if(!node || node.closest('[inert],[hidden]')){await reviewDuty(role);return}
+    for(let parent=node.parentElement; parent && parent!==ordersPanel;parent=parent.parentElement)
+      if(parent instanceof HTMLDetailsElement)parent.open=true
+    if(node instanceof HTMLDetailsElement){node.open=true;node=node.querySelector('summary')??node}
+    // A navigation shortcut never clicks the control it locates.
+    if(!node.matches('button,summary,input,select,textarea,a[href]'))node.tabIndex=-1
+    node.focus({preventScroll:true})
+    node.scrollIntoView({block:node.offsetHeight>(ordersPanel?.clientHeight??0)?'start':'center'})
   }
   async function reviewDuty(secondary?:Duty){
     const position=view
@@ -220,15 +331,23 @@
     const entry=commandDialog?.querySelector<HTMLDetailsElement>('[data-testid="role-roster"]')
     if(entry){entry.open=true;entry.scrollIntoView({block:'nearest'});entry.querySelector('input')?.focus()}
   }
-  let report=$state.raw<Situation|null>(null)
-  function fieldReport(fromDesk: boolean|Event=false){
+  function fieldReport(fromDesk: boolean|Event=false,role?:Duty){
+    if(!staffReport||busy)return
+    reportDuty=role
     if(fromDesk!==true)reportTab="ground"
-    if(curtain||planning||!(engine instanceof LocalEngine)||!view?.field||busy)return
-    report=engine.game.situation?.() ?? null
+    readerKey++
+    reading="field"
+  }
+  function fieldLocation(h:string){
+    if(pinned || reportDuty || drafting || planning){staffLocation(h,reportDuty);return}
+    if(view?.support)hex=h;else select(h)
+    map?.goTo(h)
   }
   function commanders(){
     if(curtain||planning)return
     if(chapter>=0)return
+    clearReader()
+    marked=null
     paused=true;editing=true;version++;busy=false;input='';prompt='';problem='';advice=null;
     commandDialog.showModal();
   }
@@ -556,8 +675,19 @@
   const spectator=$derived(seats.axis!=='human' && seats.cw!=='human');
   const gunPlan=$derived(view?.support?.key==='air' && view.support.commands.some(c=>c.id==='aa.done'||c.id==='aa.missions'||c.id.startsWith('aa.site.')))
   const duty=$derived(view?.to_act?dutyFor(view):null)
-  const availableDesk=$derived(!!view?.to_act && seats[view.to_act]==="human" && !online && !curtain &&
-    chapter<0 && !planning && !busy && !editing && !deploying && !view.over && (!automatic||paused))
+  const canReport=$derived(!!view?.to_act && !online && !curtain && chapter<0 &&
+    !editing && !deploying && !view.over && (!automatic||paused))
+  const canRead=$derived(canReport && !!view?.to_act && seats[view.to_act]==="human" && engine instanceof LocalEngine)
+  const availableDesk=$derived(canRead && !planning && !busy)
+  const site=$derived(canRead && marked?.position===view ? marked:null)
+  const staffReport=$derived.by(()=>{
+    if(!canReport || !view?.field || !(engine instanceof LocalEngine))return null
+    const result=engine.game.situation?.()
+    return result?.side===view.to_act?result:null
+  })
+  let preparing = $state(false);
+  const initiativeHere=$derived(availableDesk && !preparing && !view?.support && !view?.pending &&
+    view?.clock.phase==="initiative-declaration")
   const stageGuide=$derived(view ? guide(view) : null);
   // Keep shipping under Under way and the setup trays visible during deployment.
   const fieldOpening=$derived(!online && chapter<0 && !automatic && !!view?.to_act &&
@@ -632,7 +762,6 @@
   const workHexes: HexId[] = $derived(!picked && workItem ? (view?.work_options?.[workItem] ?? []) : []);
   /** Unattached motorisation armed in the set-up panel (61.72): a click places `motorPoints` of them, or as many as the hex may take. */
   let motorArmed = $state(false);
-  let preparing = $state(false);
   let storesPanel: StartingStores | undefined = $state();
   let motorPoints = $state(30);
   const motorQuotas = $derived(view?.pending && "set-up" in view.pending ? (view.motorisation_to_place?.[view.pending["set-up"].side] ?? []) : []);
@@ -680,7 +809,9 @@
   $effect(() => {
     const e = engine;
     passPreview = null;
-    if (!e || !view || !view.to_act || !myTurn || !view.pending || !("forced-retreat" in view.pending)) return;
+    if (!e || !view || !view.to_act || !myTurn) return;
+    const walking = availableDesk && !view.pending && !view.support && view.clock.segment==="movement"
+    if (!walking && !(view.pending && "forced-retreat" in view.pending)) return;
     return answer(e.preview(view.to_act, "pass"), (r) => (passPreview = r));
   });
   /** The hexes the phasing player still has to assault: a click on one resolves it (spec, *Combat*). */
@@ -887,7 +1018,9 @@
       seats[next.to_act] === "human" && !paused && !editing && !privacy &&
       !pendingPlacement(next) && movementOpening(before, next);
     returnToMarch = !!next.paused && before.to_act !== next.to_act;
-    briefing=null
+    if(!pinned || before.to_act!==next.to_act || next.over)clearReader()
+    if(before.to_act!==next.to_act || next.over)initialSite=null
+    marked=null
     if(e instanceof LocalEngine)journal=recordOrder(journal,before,order,origin)
     view = next;
     // Online, the stream logs every order, this seat's own included.
@@ -907,7 +1040,7 @@
       if(!privacy||seats[before.to_act!]=='bot'||seats[before.to_act!]=='model'||(view.to_act&&seats[view.to_act]!=='human'))curtain=null;
       picked = null;
       if (curtain) {
-        report = null;
+        clearReader();
         if (commandDialog.open) commandDialog.close();
       }
       // An armed set-up tool is the last side's, not the next one's.
@@ -953,12 +1086,12 @@
   // Offer only the active local player's current choices. Discard a draft
   // whenever the view, checked units, payer or other path settings change.
   let pickTarget: ((hex: HexId) => boolean) | undefined;
-  let pinned: HexId | null = $state(null);
+  let previewHex: HexId | null = $state(null);
   const previewOrder = $derived(myTurn && !curtain && !view?.support && chapter < 0
     ? engine?.preview.bind(engine) : undefined);
   // Inspect a base while drafting a support order. Keep the selection
   // that opened the map intact so cancellation restores both panels.
-  const panelHex = $derived(view?.support && pinned ? pinned : hex);
+  const panelHex = $derived(view?.support && previewHex ? previewHex : hex);
   let locating = false;
   // Index only the current commander's own on-map shortages. A zero load
   // alone does not imply a shortage. Reuse this projection across clicks.
@@ -988,7 +1121,7 @@
     const stand = due && typeof due === "object" && "losses-due" in due && due["losses-due"].side === actor
       ? due["losses-due"].points : undefined;
     const move = purpose && from && onMap && ticked.length ? {
-      purpose, from, pieces: ticked.map(id => label(v.pieces[id]).short),
+      purpose, from, pieces: ticked.map(id => label(v.pieces[id]).long),
       assault: purpose === "move" && assault, stops: railStops.length,
       fuel: v.combined ? "stack and local stocks" : fuelFrom
         ? sourceLabel(v, fuelFrom, id => label(v.pieces[id]).short)
@@ -1017,13 +1150,18 @@
         if (offset) return () => map?.closeFrame();
       },
       planning(open) { if (current()) planning = open; },
-      pin(h) { if (current()) pinned = h; },
+      pin(h) { if (current()) previewHex = h; },
       async check(id) {
         const target = route(id);
         if (!current() || (!target && !campaign(id))) return "This order is no longer offered.";
-        const result = await e.preview(actor, target ? pathOrder(target.path) : {campaign: id});
-        // Never export the events of a preview or a sealed answer.
-        return "illegal" in result ? phaseReason(result.illegal.reason, v.combined) : null;
+        const order = target ? pathOrder(target.path) : {campaign: id};
+        const result = await e.preview(actor, order);
+        if (!current()) return "This order is no longer offered.";
+        // Only a refusal, an attachment count and a public stacking advisory
+        // may reach the renderer. Never export events or a sealed answer.
+        if ("illegal" in result) return phaseReason(result.illegal.reason, v.combined);
+        return target && !v.pending && !v.support && v.clock.segment==="movement"
+          ? moveNote(()=>e.game.fork(), actor, order, result) : null;
       },
       async issue(id) {
         if (!current()) return false;
@@ -1036,7 +1174,7 @@
       live = false;
       pickTarget = undefined;
       planning = false;
-      pinned = null;
+      previewHex = null;
       publish(null);
     };
   });
@@ -1048,6 +1186,7 @@
   }
 
   async function onhex(h: HexId, shift = false) {
+    marked=null
     if (pickTarget?.(h)) return;
     if(chapter>=0||busy||watching||(automatic&&!paused)||view?.support){hex=h;return}
     if (!view) return;
@@ -1193,11 +1332,21 @@
   }
 
   function onkey(e: KeyboardEvent) {
-    if(editing||document.querySelector('dialog[open]')||curtain||planning||deploying)return;
+    if(editing||document.querySelector('dialog[open]')||curtain||deploying)return;
+    if(pinned && e.target instanceof Element && e.target.closest('.reader')){
+      if(e.key==='Escape' && !(e.target instanceof HTMLInputElement && e.target.value)){
+        e.preventDefault()
+        clearReader()
+      }
+      return
+    }
+    if(planning)return;
     if(e.key==='?'){manual();return}
     if(watching)return
     if(e.key==='Escape'&&preparing){preparing=false;return}
     if ((e.target as HTMLElement | null)?.tagName === "INPUT") return;
+    if (e.key==="Enter" && e.target instanceof Element &&
+        e.target.closest("button,a[href],summary,select,textarea,[contenteditable=true]")) return;
     if (e.key === "Enter" && custom.length > 0) {
       e.preventDefault();
       sendPath(custom);
@@ -1220,8 +1369,8 @@
     if(engine instanceof LocalEngine && e!==engine)engine.game.free()
     version++;busy=false;problem='';message='';advice=null;
     engine = e;
-    briefing=null
-    report=null
+    clearReader()
+    marked=null
     if(chapter>=0||e instanceof NetworkEngine){roster=emptyRoster();journal=[]}
     if(deployed)journal=recordDeployment(journal,first)
     view = first;
@@ -1445,17 +1594,45 @@
     {#if view.over && reportOpen}
       <EndDialog {view} title={LocalEngine.scenarioName(view.scenario)} onclose={() => (reportOpen = false)} />
     {/if}
-    {#if report}
-      <FieldBook {report} initial={reportTab} close={()=>report=null} locate={h=>{if(view?.support)hex=h;else select(h);map?.goTo(h)}}/>
-    {/if}
-    {#if availableDesk && briefing && briefing.position===view && view.to_act && stageGuide}
-      <RoleDesk {view} side={view.to_act} {roster} {journal} situation={briefing.situation}
-        guide={stageGuide} delegated={automatic} choices={briefing.choices}
-        issue={(order,position)=>{if(availableDesk && view===position)void send(order,()=>availableDesk&&view===position)}} close={()=>briefing=null} review={reviewDuty}
-        locate={staffLocation} inspect={inspectDuty} configure={assignRoles}/>
-    {/if}
-    <TopBar {planning} studying={chapter>=0} {view} hex={hover||hex} title={LocalEngine.scenarioName(view.scenario)} oncommand={commanders} />
+    <TopBar {planning} studying={chapter>=0} {view} hex={hover||hex} title={LocalEngine.scenarioName(view.scenario)}
+      oncommand={commanders} reports={canRead?toggleReader:undefined} reading={pinned}/>
     <div class="body">
+      {#if reading && (canRead || (reading==="field" && !pinned && canReport))}
+        <div class="reader" class:pinned data-testid={pinned?'reader':undefined} inert={busy}>
+          {#if pinned}
+            <nav aria-label="Pinned reports">
+              <button aria-pressed={reading==="staff"} onclick={()=>changeReader("staff")}>Staff</button>
+              <button aria-pressed={reading==="field"} disabled={!staffReport} onclick={()=>changeReader("field")}>Field report</button>
+              <button aria-pressed={reading==="forces"} onclick={()=>changeReader("forces")}>Forces</button>
+              {#if reading==="forces"}<button aria-label="Close reports" onclick={clearReader}>×</button>{/if}
+            </nav>
+            {#if site}
+              <div class="bearing" data-testid="reading-location">
+                <button onclick={()=>staffLocation(site!.hex,site!.duty)}>Viewing {site.hex} ↗</button>
+                {#if from}<button title="Return to the selected formation" onclick={()=>{if(from){staffLocation(from);marked=null}}}>Selected at {from} ↗</button>
+                {:else if !drafting && !planning && purpose==='move' && !view.pending && !view.support && !ticked.length && ownStackAt(site.hex)}
+                  <button onclick={()=>{if(availableDesk && site && !drafting)select(site.hex)}}>Select stack</button>
+                {/if}
+                <button aria-label="Dismiss location" onclick={()=>marked=null}>×</button>
+              </div>
+            {/if}
+          {/if}
+          {#key readerKey}
+            {#if reading==="field" && staffReport}
+              <FieldBook report={staffReport} initial={reportTab} close={clearReader} {pinned}
+                pin={canRead?()=>pinned=!pinned:undefined} locate={fieldLocation}/>
+            {:else if reading==="staff" && view.to_act && stageGuide}
+              <RoleDesk {view} side={view.to_act} {roster} {journal} situation={staffReport}
+                guide={stageGuide} delegated={automatic} {choices} {pinned} {planning} pin={()=>pinned=!pinned}
+                issue={(order,position)=>{if(availableDesk && view===position)void send(order,()=>availableDesk&&view===position)}}
+                close={clearReader} review={reviewDuty} initial={initialDuty} hex={initialSite} {routes} jump={jumpDuty}
+                read={readStaff} locate={staffLocation} inspect={inspectDuty} configure={assignRoles}/>
+            {:else if reading==="forces"}
+              <ReserveBrief {view} report={staffReport} {planning} locate={staffLocation} review={()=>reviewDuty()} boxes={showBoxes}/>
+            {/if}
+          {/key}
+        </div>
+      {/if}
       <main class="board" data-watching={watching || undefined}
         data-field-order={fieldOpening || (purpose==="move" && view.clock.phase==="movement-combat" && onMap && ticked.length>0) ||
           view.clock.segment === "close-assault" || view.clock.segment === "reserve-release" ||
@@ -1463,7 +1640,7 @@
         bind:clientWidth={boardWidth} inert={deploying || busy || (automatic&&!paused)}>
         <Map game={view} onfront={()=>{if(view?.support)hex=null}}
           onempty={()=>{if(preparing&&!storesPanel?.selectAt(null))hex=null}}
-          scenario={view.scenario} bind:this={map} {onhex} onhover={(h) => (hover = h)} ongoto={(h) => { if (!locating) hex = h; }}>
+          scenario={view.scenario} bind:this={map} {onhex} onhover={(h) => (hover = h)} ongoto={(h) => { if (!locating){marked=null;hex=h} }}>
           {#snippet overlays(scale)}
             <BuiltHexsides built={view?.built_hexsides} />
             <Works forts={view?.fortifications} mines={view?.minefields} />
@@ -1482,7 +1659,8 @@
               <SupportMarks field={view.field} phase={view.support} {scale} selected={hex}/>
             {/if}
             <Camps view={view!} {scale} />
-            <Reachable {reaches} {from} hovered={pinned ?? hover} {custom} {occupied} part="labels" />
+            {#if site}<DutySite hex={site.hex} duty={site.duty}/>{/if}
+            <Reachable {reaches} {from} hovered={previewHex ?? hover} {custom} {occupied} part="labels" />
           {/snippet}
         </Map>
         {#if !watching && visibleLanes && boardWidth>=820}
@@ -1524,7 +1702,7 @@
           {#if saveWarning}<p role="alert" data-testid="autosave-warning">{saveWarning}</p>
           {:else if savePending}<p role="status" data-testid="autosave-pending">Saving campaign…</p>{/if}
           {#if chapter<0 && !online && view.to_act && stageGuide && !preparing}
-            <section class="sf-guide" class:cw={view.to_act==='cw'}>
+            <section class="sf-guide" class:cw={view.to_act==='cw'} data-command={availableDesk?duty:undefined}>
               <div class="sf-guide-title">
                 <small>{sideName(view.to_act)} · {delegated?'Staff':seats[view.to_act]==='model'?'LLM':seats[view.to_act]==='bot'?'Computer':automatic?'Staff':'Human'}</small>
                 {#if duty && availableDesk}
@@ -1532,7 +1710,7 @@
                      aria-label={"Command staff · "+labels[duty]+(roster[view.to_act][duty]?" · "+roster[view.to_act][duty]:"")}
                      title="Command staff · responsibilities and recent orders" onclick={event=>{event.preventDefault();openDesk()}}>
                     <DutyMark {duty} size={23}/>
-                    <span>{labels[duty]}{roster[view.to_act][duty]?" · "+roster[view.to_act][duty]:""}</span> ▾
+                    <span>{duty==="chief"?"Chief":labels[duty]}{roster[view.to_act][duty]?" · "+roster[view.to_act][duty]:""}</span> ▾
                   </a>
                 {/if}
                 <button onclick={()=>manual(stageGuide![2])}>§ {stageGuide[2]} ↗</button></div>
@@ -1574,6 +1752,9 @@
                 <p>Guns fire automatically. Set priorities for this position before raids are revealed.</p>
               {:else}
                 <h2>{stageGuide[0]}</h2>
+                {#if !view.pending && !view.support && purpose==="move" && passPreview && "illegal" in passPreview && stackingNotice(passPreview.illegal)}
+                  <p class="stack-limit" data-testid="stack-limit">{stackingNotice(passPreview.illegal)}</p>
+                {/if}
                 {#if !view.pending && !view.support && purpose === "move" && from && ticked.length && !custom.length && !assault && !planning}
                   {#if reaches.length}
                     <p>Selected at {from}. Click a highlighted destination to move{window.sandfrontOrders ? " or use Preview move to check the route first" : ""}.</p>
@@ -1599,6 +1780,34 @@
                   <button class="sf-take-seat" data-testid="take-seat" onclick={takeSeat} disabled={busy}>Take command of the {sideName(view.to_act)}</button>
                 {/if}
               {:else}
+              {#if initiativeHere}
+                <div class="sf-manual priority-choice" data-testid="role-initiative">
+          <PhaseControls {view} {ticked} {hex} {flying}
+            preview={engine instanceof LocalEngine && (!automatic || paused) && !deploying && !planning ? previewOrder : undefined}
+            locate={locateFormation} onfly={(p) => (flying = p)} onorder={(o) => send(o)} />
+                </div>
+              {/if}
+              {#if purpose==="move" && view.clock.phase==="movement-combat" && !view.paused && !view.pending && !view.support &&
+                engine instanceof LocalEngine && !automatic && !curtain && !deploying && !busy && !planning && !editing &&
+                !custom.length && !stopping && !march && !tow && !flying && !assault}
+                <NextFormation {view} {engine} selected={ticked} refusal={reach.illegal} routesAvailable={reaches.length>0} locate={locateFormation} onready={showOpening} />
+              {/if}
+              {#if duty && availableDesk}
+                {@const lead=duty}
+                {#key view}
+                  {#if !initiativeHere}
+                    <DutyTools duty={lead} actions={routes[lead]??[]} jump={a=>jumpDuty(a,lead)} open={()=>openDesk(lead)}/>
+                  {/if}
+                  <StaffLinks {view} duty={lead} report={staffReport} {roster} {journal} {hex}
+                    compact consult={openDesk} locate={staffLocation} read={readStaff}/>
+                {/key}
+                {#if site}
+                  <div class="site-note" data-testid="site-note">
+                    <button onclick={()=>staffLocation(site!.hex,site!.duty)}>{labels[site.duty]} · {site.hex} ↗</button>
+                    <button aria-label="Clear map highlight" onclick={()=>marked=null}>×</button>
+                  </div>
+                {/if}
+              {/if}
               <div class="sf-advice-bar">
                 {#if (!automatic||paused)&&!deploying&&!view.support}
                   <button aria-expanded={advice!==null} disabled={busy} data-testid="suggest" onclick={suggest}>{advice?'Hide orders ↑':'Suggest orders ↓'}</button>
@@ -1611,11 +1820,6 @@
                 {/if}
                 <button onclick={()=>manual(plans[view!.scenario][4])} data-testid="objectives">Objectives ↗</button>
               </div>
-              {#if purpose==="move" && view.clock.phase==="movement-combat" && !view.paused && !view.pending && !view.support &&
-                engine instanceof LocalEngine && !automatic && !curtain && !deploying && !busy && !planning && !editing &&
-                !custom.length && !stopping && !march && !tow && !flying && !assault}
-                <NextFormation {view} {engine} selected={ticked} refusal={reach.illegal} routesAvailable={reaches.length>0} locate={locateFormation} onready={showOpening} />
-              {/if}
               {#if view.pending&&!view.support&&!window.sandfrontOrders&&(!automatic||paused)}
                 <button class="sf-ochre" disabled={busy||deploying} data-testid="review-decision" onclick={reviewDecision}>
                   {'set-up' in view.pending ? 'Review deployment' : 'Review choices'} ↓
@@ -1624,7 +1828,20 @@
               {#if advice&&(!automatic||paused)}
                 <div class="sf-advice">
                   {#each advice as option (option.id)}
-                    <button disabled={busy||deploying} data-suggestion={option.id} onclick={()=>send(option.order)}>{option.description} →</button>
+                    {@const brief=assignmentBrief(view,option.order)}
+                    {#if brief}
+                      <div class="commitment" data-testid="assignment-scope">
+                        <strong>{brief.scope}</strong>
+                        <p>{brief.note}</p>
+                        <div class="places">
+                          {#each brief.sites as place}
+                            <button title="Locate without committing" aria-label={'Locate '+place.hex+' · '+place.count+' assigned'}
+                              onclick={()=>staffLocation(place.hex)}>{place.hex} ×{place.count} ↗</button>
+                          {/each}
+                        </div>
+                      </div>
+                    {/if}
+                    <button disabled={busy||deploying} data-suggestion={option.id} onclick={()=>send(option.order)}>{orderCaption(view,option)} →</button>
                   {:else}
                     <p>Use the phase controls below to choose an order.</p>
                   {/each}
@@ -1636,7 +1853,7 @@
                 </button>
               {:else if view.support&&!gunPlan&&(!automatic||paused)&&!hex}
                 {@const best=staffOrder}
-                <button class="sf-ochre" disabled={busy||deploying} data-testid="staff-pick"
+                <button class="sf-ochre" class:staff-secondary={!!duty&&!!routes[duty]?.length} disabled={busy||deploying} data-testid="staff-pick"
                   onclick={()=>issueCampaign(best?.id??'end')}>{best?best.title:'End '+view.support.title.toLowerCase()} →</button>
               {/if}
               {#if deployedFor===view.to_act && !automatic && !privacy && !curtain && !online && !editing}
@@ -1663,7 +1880,7 @@
           {#if view.support}
             <div inert={deploying||busy||(automatic&&!paused)}>
               {#key view.support.phase+view.to_act}
-                <SupportPanel bind:this={dispatch} phase={view.support} hex={panelHex} preview={!!pinned} field={view.field} hungerByHex={view.ruleset?.F122===2}
+                <SupportPanel bind:this={dispatch} phase={view.support} hex={panelHex} preview={!!previewHex} field={view.field} hungerByHex={view.ruleset?.F122===2}
                   warning={item=>view ? window.LandOrders.rebuildWarning(view,item) : ''}
                   execute={issueCampaign} locate={h=>{hex=h;if(h)map?.goTo(h)}}/>
               {/key}
@@ -1725,9 +1942,11 @@
           {/if}
           {#if myTurn}
           <div class="sf-manual" inert={deploying||busy||(automatic&&!paused)}>
+          {#if !initiativeHere}
           <PhaseControls {view} {ticked} {hex} {flying}
             preview={engine instanceof LocalEngine && (!automatic || paused) && !deploying && !planning ? previewOrder : undefined}
             locate={locateFormation} onfly={(p) => (flying = p)} onorder={(o) => send(o)} />
+          {/if}
           <MarchPanel preview={previewOrder}
             {view}
             {march}
@@ -1861,6 +2080,32 @@
 <style>
   .sf-commanders .sf-cap{background:linear-gradient(135deg,#22465a,#112c3d);color:#fff2d5;border-bottom:2px solid #a48147}
   .sf-commanders [data-testid="run"]{position:sticky;bottom:0;z-index:1;box-shadow:0 0 0 6px var(--paper)}
+  :global(#app) .sf-guide[data-command] .priority-choice{margin:9px 0 4px}
+  :global(#app) .priority-choice :global([data-order="declare-initiative"]){
+    min-height:39px;flex:1;font:600 15px var(--body);background:linear-gradient(#ffdb92,#e6b457);color:#172c3a;border:1px solid #f7d187}
+  :global(#app) .priority-choice :global([data-testid="initiative-choice"]){font:15px/1.24 var(--body);padding-bottom:4px}
+  :global(#app) .sf-guide[data-command] :global([data-testid="next-formation"]){
+    background:linear-gradient(#ffd59e,var(--role-ink));color:#132e40;border:1px solid #ffd8a3;font-weight:600;min-height:38px}
+  :global(#app) .sf-guide[data-command] :global([data-testid="next-formation"] span:first-child){color:#122e40}
+  :global(#app) .sf-guide[data-command] :global([data-testid="next-formation"]:hover),
+  :global(#app) .priority-choice :global([data-order="declare-initiative"]:hover){background:#fff0c9}
+  :global(#app) .sf-guide[data-command]:has(:global([data-testid="next-formation"])) :global([data-testid="role-actions"]){display:none}
+  :global(#app) .sf-guide[data-command] button.staff-secondary{
+    color:#f0dfbe;background:#142f43;border:1px solid #b9a67491;padding:7px;margin-top:6px;box-shadow:none}
+  :global(#app) .sf-guide[data-command] button.staff-secondary:hover{color:white;border-color:#ffe0a6}
+  [data-command="chief"]{--role-ink:#edc578}
+  [data-command="logistics"]{--role-ink:#8cd6be}
+  [data-command="rear"]{--role-ink:#d9c58c}
+  [data-command="air"]{--role-ink:#91d1f8}
+  [data-command="front"]{--role-ink:#f6b775}
+  :global(#app) .sf-guide[data-command] .duty-button{color:var(--role-ink);font-weight:650}
+  .site-note{display:flex;align-items:center;justify-content:space-between;
+    font:600 15px var(--body);color:#ffda83;border-bottom:1px solid #ffda8340}
+  .site-note button{padding:4px}
+  .site-note button+button{font-size:20px}
+  .site-note button:hover{text-decoration:underline}
+  :global(#app) .panels :global([data-testid][tabindex="-1"]:focus),
+  :global(#app) .panels :global(summary:focus){outline:2px solid #ffca68;outline-offset:-2px}
   .sf-guide-title:has(.duty-button) small{white-space:nowrap;letter-spacing:.05em!important}
   .sf-guide-title:has(.duty-button) button{white-space:nowrap}
   .duty-button{display:inline-flex;align-items:center;gap:5px;min-width:0;color:#ffda8e;
@@ -1879,6 +2124,28 @@
     min-height: 0;
     display: flex;
   }
+  .reader{display:contents}
+  .reader.pinned{
+    display:flex;flex:0 0 clamp(300px,24vw,390px);min-width:0;min-height:0;flex-direction:column;
+    border-right:2px solid #aa905e;background:#112c3d;color:#fff2d6;box-shadow:3px 0 10px #0a18274a;z-index:2
+  }
+  .reader nav,.bearing{display:flex;align-items:center;gap:5px;padding:5px 7px;background:#0c2332;border-bottom:1px solid #bfa26280}
+  .reader nav button{flex:1 0 auto;padding:8px 5px;border-bottom:2px solid transparent;color:#e1e9eb;font:600 15px var(--body)}
+  .reader nav button[aria-pressed=true]{color:#ffdb8e;border-color:#f2c46a;background:#1e4052}
+  .reader nav button:hover,.bearing button:hover{background:#345361}
+  .bearing{font-size:14px;justify-content:space-between;background:#234758}
+  .bearing button{padding:4px;color:#ffdc91}
+  .commitment{padding:9px;background:#102c40;color:#ffdd99}
+  .commitment p{font-size:14px}
+  .places{display:flex;flex-wrap:wrap;gap:3px;max-height:100px;overflow:auto;overscroll-behavior:contain;margin-top:5px}
+  :global(#app) .sf-advice .places button{padding:5px 7px;font-size:14px;color:#ffdd99}
+  .stack-limit{color:#ffdb97;border-left:3px solid #e19449;padding-left:8px}
+  @media(max-width:1330px){
+    :global(#app) .side .sf-guide .sf-guide-title{gap:5px}
+    :global(#app) .side .sf-guide .sf-guide-title small{letter-spacing:.045em}
+    .duty-button{gap:3px}
+  }
+  .reader :global(button:focus-visible){outline:2px solid #ee9d22;outline-offset:-2px}
   .board {
     flex: 1;
     min-width: 0;

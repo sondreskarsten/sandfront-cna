@@ -38,7 +38,7 @@ export interface MapOrders {
   locate: (hex: HexId, offset?: { x: number; y: number }) => void | (() => void);
   planning: (open: boolean) => void;
   pin: (hex: HexId | null) => void;
-  check: (id: string) => Promise<string | null>;
+  check: (id: string) => Promise<string | {note:string;extra:number} | null>;
   issue: (id: string) => Promise<boolean>;
 }
 import type { LaneDistances, Situation } from "./types";
