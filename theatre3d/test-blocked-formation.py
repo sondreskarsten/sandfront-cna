@@ -58,6 +58,7 @@ with sync_playwright() as pw:
     expect(stack.locator('input.tick:checked')).to_have_count(8 if dry else 23)
     expect(hint).to_contain_text(message)
     expect(test('sf3-plan')).to_have_text('Movement details · '+site)
+    expect(test('sf3-plan')).to_have_accessible_name('Movement details · '+site)
     expect(page.locator('.sf-guide-title').locator('..')).to_contain_text('No route for this selection')
     expect(local).to_have_attribute('data-unit', leader)
     expect(local).to_contain_text(f'Show routes for {label} at {site}')
@@ -98,6 +99,21 @@ with sync_playwright() as pw:
     assert current() == before
     capture('dry-mobile' if dry else 'mobile')
     expect(test('sf3-plan')).to_contain_text('Preview move')
+    expect(test('sf3-plan')).to_have_accessible_name('Preview move · '+site)
+    if dry:
+        icon = page.locator('.sf3-supply [data-status] canvas')
+        expect(icon).to_be_visible()
+        name = icon.get_attribute('aria-label')
+        assert 'Water' in name
+        icon.evaluate("c => { c.width=c.width; c.dispatchEvent(new Event('contextlost')) }")
+        expect(icon).to_be_hidden()
+        expect(page.locator('.sf3-supply button[data-status]')).to_contain_text('Shortage')
+        icon.evaluate("c => c.dispatchEvent(new Event('contextrestored'))")
+        expect(icon).to_be_visible()
+        expect(icon).to_have_attribute('aria-label', name)
+        assert icon.evaluate("c => c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v => v!==0)")
+        assert current() == before
+        capture('water-recovered')
     test('sf3-plan').click()
     test('sf3-choice').select_option(destination)
     expect(test('sf3-confirm')).to_be_enabled()

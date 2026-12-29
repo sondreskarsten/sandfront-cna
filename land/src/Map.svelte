@@ -40,6 +40,7 @@
   let vb: ViewBox = $state({ ...START_BOUNDS });
   let mode = $state<"front"|"theatre"|"free">("front");
   let relief: HTMLCanvasElement;
+  let plainTerrain = $state(false);
   // The optional miniature layer paints upright labels over the tilted map.
   // Undefined means bare ground. Null blocks a covered or stale label.
   type Badge = { hex: string; side: Side };
@@ -77,8 +78,33 @@
     }
   });
   $effect(() => {
-    const draw=mapDetail(relief);
-    $effect(()=>draw(vb,port));
+    const canvas=relief;
+    let draw=$state.raw<ReturnType<typeof mapDetail>>(null);
+    // The inactive relief layer can lose its backing store along with
+    // WebGL. Rebuild both textures and repaint the current camera even
+    // when the player has not moved the map since the loss.
+    function lost() {
+      plainTerrain=true;
+      draw=null;
+    }
+    function restore() {
+      try {
+        draw=mapDetail(canvas);
+        plainTerrain=!draw;
+      } catch {
+        lost();
+      }
+    }
+    canvas.addEventListener("contextlost",lost);
+    canvas.addEventListener("contextrestored",restore);
+    untrack(restore);
+    $effect(()=>{
+      try { draw?.(vb,port); } catch { lost(); }
+    });
+    return ()=>{
+      canvas.removeEventListener("contextlost",lost);
+      canvas.removeEventListener("contextrestored",restore);
+    };
   });
 
   const viewBox = $derived(`${vb.x} ${vb.y} ${vb.width} ${vb.height}`);
@@ -246,7 +272,7 @@
 
 </script>
 
-<div class="board" bind:clientWidth={port.width} bind:clientHeight={port.height}>
+<div class="board" class:plainTerrain bind:clientWidth={port.width} bind:clientHeight={port.height}>
   <canvas class="relief" bind:this={relief} aria-hidden="true"></canvas>
   <!-- One delegated handler reads data-hex; the polygons themselves hold no listeners. -->
   <!-- Keyboard access is not a goal of this mission (spec, Non-goals). -->

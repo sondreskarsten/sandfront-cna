@@ -546,6 +546,8 @@ export function mapOrders(board,svg,refresh){
       start.textContent='Need '+m.fuelShort+' more fuel · '+m.from
       start.title=m.refusal
     }
+    // Keep the accessible name in step with the location and order mode.
+    start.setAttribute('aria-label',start.textContent)
     if(!m&&!rows.length&&!sites?.size)root.hidden=true
   }
   function dismiss(){

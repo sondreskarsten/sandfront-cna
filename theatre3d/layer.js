@@ -268,8 +268,21 @@ function attach(svg){
       show(true)
     }catch(e){console.warn('Sandfront 3D view',e);fail('3D unavailable · using map')}
   }
-  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();fail('3D interrupted · using map')})
-  canvas.addEventListener('webglcontextrestored',()=>{unavailable=false;toggle.disabled=false;schedule()})
+  let resume3d=false
+  canvas.addEventListener('webglcontextlost',event=>{
+    event.preventDefault()
+    if(!svg.isConnected)return
+    resume3d=on
+    fail('3D interrupted · using map')
+  })
+  canvas.addEventListener('webglcontextrestored',()=>{
+    if(!svg.isConnected)return
+    on=resume3d
+    resume3d=false
+    unavailable=false
+    toggle.disabled=false
+    schedule()
+  })
   // Hiding a badge under its model changes that badge's class and nothing
   // the next frame would draw differently.
   // The route line and price anchor live in SVG. Crossing a hex

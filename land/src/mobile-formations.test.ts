@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Piece, Reach, View } from "./types";
-import { fieldLeads, fieldNavigator, movementOpening, interruptedMarch } from "./mobile-formations";
+import { fieldLeads, fieldNavigator, movementOpening, interruptedMarch, returnDestination } from "./mobile-formations";
 
 const unit = (id: string, hex: string, other: Partial<Piece> = {}) =>
   ({id, location: {hex}, side: "axis", kind: "combat", ...other}) as Piece;
@@ -27,6 +27,20 @@ const route = (hex:string) => ({hex,path:[hex]}) as Reach;
 const yes = () => true;
 
 describe("next mobile unit", () => {
+  it("recalls a destination only for its own paused stack and a fresh legal route", () => {
+    const v = {...army(), paused:{pieces:["hq","local"],start:"C2102"}};
+    const goal = {side:"axis" as const,pieces:["hq"],destination:"C2104"};
+    const routes = [route(goal.destination)];
+    expect(returnDestination(v,goal,["hq"],routes)).toBe("C2104");
+    expect(returnDestination(v,{...goal,pieces:["hq","local"]},["hq"],routes)).toBe("C2104");
+    expect(returnDestination(v,goal,["hq"],[])).toBeNull();
+    expect(returnDestination(v,goal,["hq","camp"],routes)).toBeNull();
+    expect(returnDestination(v,{...goal,pieces:["camp"]},["hq"],routes)).toBeNull();
+    expect(returnDestination(v,{...goal,side:"cw"},["hq"],routes)).toBeNull();
+    expect(returnDestination({...v,to_act:"cw"},goal,["hq"],routes)).toBeNull();
+    expect(returnDestination(v,{...goal,destination:"C2103"},["hq"],[route("C2103")])).toBeNull();
+    expect(returnDestination(army(),goal,["hq"],routes)).toBeNull();
+  });
   it("returns only the interrupted formation, without picking up bystanders", () => {
     const v = { ...army(), paused: {pieces:["hq","local"],start:"C2102"} };
     expect(interruptedMarch(v)).toEqual({hex:"C2103",leads:["hq"]});

@@ -130,6 +130,7 @@ def exercise(page, case, errors):
                 edit.click()
                 expect(cancel).to_be_focused()
                 expect(direct).to_be_disabled()
+                expect(menu.locator('[id^="assignment-risk-"]')).to_have_count(0)
                 expect(seal).to_be_in_viewport(ratio=1)
                 expect(panel.locator("[data-role]")).to_have_count(3)
                 expect(points).to_have_value("7")

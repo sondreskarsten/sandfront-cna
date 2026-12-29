@@ -58,8 +58,11 @@ export function drawService(ctx,x,y,width,row){
 }
 export function serviceStrip(canvas,row,width){
  canvas.width=2*width;canvas.height=2*Math.round(width*.29)
- const ctx=canvas.getContext('2d')
- ctx.scale(2,2);drawService(ctx,width/2,canvas.height/4,width,row)
+ const ctx=canvas.getContext('2d',{willReadFrequently:true})
+ canvas.hidden=!ctx||!!ctx.isContextLost?.()
+ if(!canvas.hidden){
+  ctx.scale(2,2);drawService(ctx,width/2,canvas.height/4,width,row)
+ }
  canvas.setAttribute('role','img')
  canvas.title=row.metrics.map(m=>m.title+' '+m.label).join(', ')
  canvas.setAttribute('aria-label',canvas.title)

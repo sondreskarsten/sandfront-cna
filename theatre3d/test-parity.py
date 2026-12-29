@@ -1,6 +1,7 @@
 """Offline differential test. Run python theatre3d/test-parity.py after building both HTML files."""
 from pathlib import Path
 import json
+import sys
 
 from playwright.sync_api import sync_playwright, expect
 from test_september import booking
@@ -74,6 +75,42 @@ def require_3d(pg):
         getComputedStyle(c).pointerEvents === 'none'""")
 
 
+def relief_recovery(pg, capture=None):
+    # The SVG is the hit surface, including during loss of a backing store.
+    # A synthetic loss here cannot reproduce an OS graphics reset. Clear the
+    # actual pixels to ensure the test fails if nothing redraws the relief.
+    before, markers = saved(pg), overlay(pg)
+    relief = pg.locator('canvas.relief')
+    def ink():
+        return relief.evaluate("""c => {
+            const ctx=c.getContext('2d'), d=ctx.getImageData(0,0,c.width,c.height).data
+            let land=0, sea=0
+            for(let i=0;i<d.length;i+=4*73) {
+                if(d[i] > d[i+2]+32 && d[i]>165) land++
+                if(d[i+2] > d[i]+30 && d[i+2]>105) sea++
+            }
+            return [land,sea]
+        }""")
+    assert min(ink())>20
+    relief.evaluate("""c => {c.width=c.width; c.dispatchEvent(new Event('contextlost'))}""")
+    expect(relief).to_be_hidden()
+    assert ink()==[0,0]
+    base = pg.locator('svg.map .base')
+    for selector, colour in (('.terrain-sea','rgb(82, 139, 151)'),('.terrain-desert','rgb(232, 203, 152)')):
+        tile = base.locator('polygon'+selector+':not(:hover)').first
+        expect(tile).to_have_css('fill',colour)
+        expect(tile).to_have_css('fill-opacity','1')
+    assert saved(pg)==before and markers==overlay(pg)
+    if capture:
+        capture('fallback')
+    relief.evaluate("c => c.dispatchEvent(new Event('contextrestored'))")
+    expect(relief).to_be_visible()
+    assert min(ink())>20
+    assert saved(pg)==before and markers==overlay(pg)
+    if capture:
+        capture('restored')
+
+
 def toggle(pg):
     require_3d(pg)
     before, markers = saved(pg), overlay(pg)
@@ -83,6 +120,7 @@ def toggle(pg):
     expect(pg.get_by_test_id('terrain-3d')).to_have_attribute('aria-pressed', 'false')
     pg.locator('.board.sf3-active').wait_for(state='detached')
     assert saved(pg) == before and markers == overlay(pg)
+    relief_recovery(pg)
     flat = pg.screenshot(clip=clip)
     pg.get_by_test_id('terrain-3d').click()
     require_3d(pg)
@@ -243,5 +281,59 @@ def main():
     print('PASS geometry, hit targets, routes, movement, reaction, raw saves, toggle and cross-loading')
 
 
+def check_recovery(out):
+    """Exercise a real WebGL interruption and the separate 2D relief layer."""
+    out.mkdir(exist_ok=True, parents=True)
+    flags = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel='chrome', headless=True, args=flags)
+        errors = []
+        pg = open_game(browser, NEW, errors)
+
+        def capture(label):
+            pg.wait_for_timeout(450)
+            pg.screenshot(path=str(out / (label + '.png')))
+
+        try:
+            pg.get_by_test_id('seed').fill('7')
+            pg.get_by_test_id('deploy').click()
+            require_3d(pg)
+            pg.locator('svg.map g.stack').first.wait_for(state='attached')
+            pg.get_by_test_id('clock').wait_for()
+            button = pg.get_by_test_id('terrain-3d')
+            capture('before')
+            before, markers = saved(pg), overlay(pg)
+            for active in (True, False):
+                if not active:
+                    button.click()
+                    expect(button).to_have_attribute('aria-pressed', 'false')
+                pg.evaluate("""() => {
+                    const gl = document.querySelector('.sf3-surface').getContext('webgl2')
+                    window.probe = gl.getExtension('WEBGL_lose_context')
+                    window.probe.loseContext()
+                }""")
+                expect(button).to_be_disabled(timeout=20000)
+                expect(button).to_have_attribute('aria-pressed', 'false')
+                relief_recovery(pg, capture if active else None)
+                pg.wait_for_timeout(250)
+                pg.evaluate("() => window.probe.restoreContext()")
+                expect(button).to_be_enabled(timeout=30000)
+                expect(button).to_have_attribute('aria-pressed', str(active).lower(), timeout=30000)
+                if active:
+                    require_3d(pg)
+                    capture('back-in-3d')
+                assert before == saved(pg) and markers == overlay(pg)
+                print('PASS', '3D' if active else '2D', 'preserved view, counter positions and exact autosave')
+            assert not errors, errors
+        except Exception:
+            capture('failed')
+            raise
+        finally:
+            browser.close()
+
+
 if __name__ == '__main__':
-    main()
+    if len(sys.argv) == 3 and sys.argv[1] == '--recovery':
+        check_recovery(Path(sys.argv[2]))
+    else:
+        main()

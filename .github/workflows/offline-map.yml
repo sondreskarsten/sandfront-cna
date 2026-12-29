@@ -285,6 +285,7 @@ jobs:
           else
             failed=1
           fi
+          python -X utf8 -u theatre3d/test-parity.py --recovery proof/recovery || failed=1
           python -X utf8 -u theatre3d/test-delivery.py || failed=1
           mkdir -p proof/command
           export SANDFRONT_CAPTURE=1 SANDFRONT_PROOF="$PWD/proof/command"

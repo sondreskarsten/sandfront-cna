@@ -433,6 +433,17 @@
     font: inherit;
     margin: 0 0.3rem 0.3rem 0;
   }
+  .custom .buttons {
+    display:flex; flex-wrap:wrap; gap:5px;
+  }
+  .custom .buttons button {
+    margin:0; padding:5px 8px; border:1px solid #826744; border-radius:3px;
+    color:#193b48; background:#fff6dc; cursor:pointer;
+  }
+  .custom .buttons button:first-child {
+    color:#fffaf0; background:#15534e; border-color:#103a3c; font-weight:700;
+  }
+  .custom .buttons button:hover {box-shadow:inset 0 0 0 2px #dfad61}
   .spot span {
     display: block;
     margin: 0.6rem 0 0.2rem;

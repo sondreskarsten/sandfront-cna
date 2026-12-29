@@ -48,7 +48,7 @@
   import DutySite from "./DutySite.svelte";
   import StaffLinks from "./StaffLinks.svelte";
   import {dutyActions, type DutyAction} from "./duty-actions";
-  import { movementOpening, interruptedMarch, hasMarch } from "./mobile-formations";
+  import { movementOpening, interruptedMarch, hasMarch, returnDestination, type MarchGoal } from "./mobile-formations";
   import { emptyReaction } from "./empty-reaction";
   import { quietAssaultEnd } from "./completed-assault";
   import Lobby from "./Lobby.svelte";
@@ -607,6 +607,8 @@
   const delegated = $derived(!!view?.to_act && seats[view.to_act] !== "bot" && staff[view.to_act] && (!!view.support || maintenance));
   const lossAnswer = $derived(engine instanceof LocalEngine && view?.to_act && chapter < 0 &&
     seats[view.to_act] === "human" && autoLoss[view.to_act] ? suggestedLosses(view) : null);
+  let marchGoal = $state.raw<MarchGoal | null>(null);
+  $effect(() => { if (privacy) marchGoal = null; });
   let interrupted = $state.raw<ReturnType<typeof interruptedMarch>>(null);
   $effect(() => {
     const e = engine, v = view;
@@ -899,6 +901,10 @@
     });
   });
   const reaches = $derived(reach.ok);
+  const lastDestination = $derived(interrupted && view && marchGoal && !privacy && !curtain &&
+    !drafting && !watching && !editing && !planning && !busy && window.sandfrontOrders &&
+    engine instanceof LocalEngine && purpose === "move"
+      ? returnDestination(view,marchGoal,ticked,reaches) : null);
   const retreatDetour = $derived.by(() => {
     if (!view?.pending || !("forced-retreat" in view.pending) || watching || automatic) return;
     const order = view.pending["forced-retreat"];
@@ -1058,6 +1064,16 @@
       seats[next.to_act] === "human" && !paused && !editing && !privacy &&
       !pendingPlacement(next) && movementOpening(before, next);
     returnToMarch = !!next.paused && before.to_act !== next.to_act;
+    // Keep a human destination across the answering player's reaction.
+    // No persistence, prices or orders are carried across the handover.
+    const answering = next.pending && ("declare-zoc" in next.pending || "reaction" in next.pending);
+    if (privacy || !(e instanceof LocalEngine) || next.over || (!next.paused && !answering)) {
+      marchGoal = null;
+    } else if (typeof order === "object" && "move" in order) {
+      const destination = order.move.path.at(-1);
+      marchGoal = destination && before.to_act && origin === "Human" && seats[before.to_act] === "human"
+        ? {side:before.to_act, pieces:[...order.move.pieces], destination} : null;
+    }
     if(!pinned || before.to_act!==next.to_act || next.over)clearReader()
     marked=null
     if(e instanceof LocalEngine)journal=recordOrder(journal,before,order,origin)
@@ -1481,6 +1497,7 @@
     if(engine instanceof LocalEngine && e!==engine)engine.game.free()
     version++;busy=false;problem='';message='';advice=null;arrived=null;
     engine = e;
+    marchGoal = null;
     clearReader()
     marked=null
     if(chapter>=0||e instanceof NetworkEngine){roster=emptyRoster();journal=[]}
@@ -1851,7 +1868,14 @@
                 {@const stop = interrupted}
                 <h2>March interrupted · {stop.hex}</h2>
                 <p>{window.sandfrontOrders?"Click a destination to preview, then confirm.":"Check the remaining route."} A different order ends this march and can trigger breakdowns.</p>
-                <button type="button" class="sf-ochre" data-testid="interrupted-march" disabled={busy||planning}
+                {#if lastDestination}
+                  {@const target = lastDestination}
+                  <button type="button" class="sf-ochre" data-testid="resume-quote"
+                    onclick={()=>{if(lastDestination===target) pickTarget?.(target,true)}}>
+                    Preview again to {target} ↗
+                  </button>
+                {/if}
+                <button type="button" class="sf-ochre" class:staff-secondary={!!lastDestination} data-testid="interrupted-march" disabled={busy||planning}
                   onclick={()=>locateFormation(stop.hex, stop.leads[0], stop.leads)}>Show stopped formation ↗</button>
               {:else if view.paused && !view.pending && !view.support && view.clock.segment === "movement"}
                 <h2>Movement after contact</h2>
@@ -1865,7 +1889,7 @@
                 <h2>Anti-aircraft fire</h2>
                 <p>Guns fire automatically. Set priorities for this position before raids are revealed.</p>
               {:else}
-                <h2>{stageGuide[0]}</h2>
+                {#key stageGuide[0]}<h2>{stageGuide[0]}</h2>{/key}
                 {#if !view.pending && !view.support && purpose==="move" && passPreview && "illegal" in passPreview && stackingNotice(passPreview.illegal)}
                   <p class="stack-limit" data-testid="stack-limit">{stackingNotice(passPreview.illegal)}</p>
                 {/if}
@@ -1918,7 +1942,7 @@
                 {@const lead=duty}
                 {#key view}
                   {#if !initiativeHere}
-                    <DutyTools duty={lead} actions={routes[lead]??[]} jump={a=>jumpDuty(a,lead)} open={()=>openDesk(lead)}/>
+                    <DutyTools duty={lead} actions={(routes[lead]??[]).filter(a=>!interrupted || a.target!=="interrupted-march")} jump={a=>jumpDuty(a,lead)} open={()=>openDesk(lead)}/>
                   {/if}
                   <StaffLinks {view} duty={lead} report={staffReport} {roster} {journal} {hex}
                     compact consult={openDesk} locate={staffLocation} read={readStaff}/>
