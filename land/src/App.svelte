@@ -22,6 +22,7 @@
   import { addStop, stopsOn, type RailStop } from "./rail";
   import OffMap from "./OffMap.svelte";
   import Pending from "./Pending.svelte";
+  import { assignmentRisk } from "./sealed";
   import { retreatException } from "./pending";
   import PhaseControls from "./PhaseControls.svelte";
   import CloseAssault from "./CloseAssault.svelte";
@@ -74,7 +75,7 @@
   import type {Situation} from "./types"
   import { assignmentBrief } from "./assignment-brief"
   import { patrolLabel } from "./patrol-label"
-  import { moveNote, stackingNotice } from "./move-note"
+  import { arrival, moveCaption, moveNote, stackingNotice } from "./move-note"
   import FieldBook from "./FieldBook.svelte"
   import ReserveBrief from "./ReserveBrief.svelte"
   import TopBar from "./TopBar.svelte";
@@ -161,6 +162,8 @@
     }
     return phase.commands.find(c=>(c.priority??0)>0)
   })
+  let pendingPanel:Pending|undefined = $state()
+  let editingAssignments=$state(false)
   let advice=$state.raw<Candidate[]|null>(null)
   function orderCaption(position:View,option:Candidate){
     const {order,description}=option
@@ -171,7 +174,7 @@
         if(ship?.kind==="ship" && ship.side===position.to_act)return description.replace(fleet.ship,label(ship).long)
       }
     }
-    return patrolLabel(position,order,description)
+    return moveCaption(position,order,patrolLabel(position,order,description))
   }
   function suggest(){
     if(advice){advice=null;return}
@@ -188,10 +191,12 @@
   type Reader="staff"|"field"|"forces"
   let reading=$state<Reader|null>(null)
   let pinned=$state(false)
+  let folded=$state(false)
   let readerKey=$state(0)
   function clearReader(){
     reading=null
     pinned=false
+    folded=false
     initialDuty=reportDuty=undefined
     initialSite=null
     reportTab="ground"
@@ -203,6 +208,7 @@
     else reading=next
   }
   function toggleReader(){
+    if(folded){folded=false;return}
     if(pinned){clearReader();return}
     if(!canRead||busy)return
     pinned=true
@@ -258,6 +264,7 @@
   })
   function openDesk(role?:Duty,focus?:string){
     if(!canRead||busy)return
+    folded=false
     initialDuty=role
     initialSite=focus??(site?.duty===role?site?.hex:undefined)??hex
     readerKey++
@@ -347,6 +354,7 @@
   function fieldReport(fromDesk: boolean|Event=false,role?:Duty){
     if(!staffReport||busy)return
     reportDuty=role
+    folded=false
     if(fromDesk!==true)reportTab="ground"
     readerKey++
     reading="field"
@@ -580,11 +588,12 @@
   /** Counts refusals so a repeat of the same text is still a new toast. */
   let refusals = $state(0);
   /** The log panel: event lines under clock headers, refusals in red. */
-  let log: LogEntry[] = $state([]);
+  let log: LogEntry[] = $state.raw([]);
   /** The side the curtain is down for, until they click it away. */
   let curtain: Side | null = $state(null);
   /** The pieces an order moves: the stack panel's ticks (spec, *Moving*). UI-only state. */
   let ticked: PieceId[] = $state([]);
+  let arrived = $state.raw<{group: PieceId[]; to: HexId} | null>(null);
   const emptyAnswer = $derived.by(() => {
     if (!(engine instanceof LocalEngine) || !view?.pending ||
         !view.to_act || seats[view.to_act] !== "human" || chapter >= 0 || view.support ||
@@ -695,8 +704,7 @@
   const site=$derived(canRead && marked?.position===view ? marked:null)
   const staffReport=$derived.by(()=>{
     if(!canReport || !view?.field || !(engine instanceof LocalEngine))return null
-    const result=engine.game.situation?.()
-    return result?.side===view.to_act?result:null
+    return engine.situation(view)
   })
   let preparing = $state(false);
   const initiativeHere=$derived(availableDesk && !preparing && !view?.support && !view?.pending &&
@@ -878,11 +886,17 @@
   const offMap = $derived(view ? allOffMapCapable(view, ticked) : false);
   /** The engine's answer for the ticked stack: the hexes, or why it cannot move. */
   let reach: { ok: Reach[]; illegal: null; fuel_shortfall?: FuelShortfall } | { ok: []; illegal: Illegal } = $state({ ok: [], illegal: null });
+  let lookingForRoutes=$state(false)
   $effect(() => {
     const e = engine, p = purpose, t = ticked;
+    lookingForRoutes=false
     reach = { ok: [], illegal: null };
     if (!e || !view || !view.to_act || !p || !onMap) return;
-    return answer(e.reachable(view.to_act, t, p), (r) => (reach = "ok" in r ? { ok: r.ok, illegal: null, fuel_shortfall: r.fuel_shortfall } : { ok: [], illegal: r.illegal }));
+    lookingForRoutes=true
+    return answer(e.reachable(view.to_act, t, p), (r) => {
+      lookingForRoutes=false
+      reach = "ok" in r ? { ok: r.ok, illegal: null, fuel_shortfall: r.fuel_shortfall } : { ok: [], illegal: r.illegal }
+    });
   });
   const reaches = $derived(reach.ok);
   const retreatDetour = $derived.by(() => {
@@ -962,7 +976,17 @@
     const accepted = await queueOrder(order, () => !watching && (current ? current() : !planning),undefined,origin);
     // Staff and computer orders use the queue directly. Leave the receipt
     // in place until the human has given a successful order.
-    if (accepted && session === engine) deployedFor = null;
+    if (accepted && session === engine) {
+      deployedFor = null;
+      const receipt=arrived;
+      if (receipt) {
+        await tick()
+        if (receipt===arrived && ticked===receipt.group && !curtain && !watching && !editing && from===receipt.to) {
+          if (ordersPanel) ordersPanel.scrollTop=0
+          document.dispatchEvent(new CustomEvent("sf3-locate-member", {detail:{hex:from,id:ticked[0]}}))
+        }
+      }
+    }
     return accepted;
   }
   function queueOrder(order: Order, current: () => boolean, staffNote?: string, origin:Origin="Staff"): Promise<boolean> {
@@ -990,6 +1014,7 @@
       refusals++;
       return false;
     }
+    arrived = null;
     const r = await e.apply(view.to_act, order);
     // Another game was opened while the order was out: it is not this one's.
     if (engine !== e) return false;
@@ -1043,7 +1068,7 @@
       log = withEvents(
         log,
         clockLine(before),
-        [...(staffNote ? [staffNote] : []), ...formatEvents(r.ok, name, before.combined)],
+        [...(staffNote ? [staffNote] : []), ...formatEvents(r.ok, name, before.combined, before, next)],
       );
       curtain = curtainAfter(before.to_act, view.to_act);
     }
@@ -1074,6 +1099,11 @@
         const l = view.pieces[ticked[0]].location;
         if (typeof l === "object" && "hex" in l) hex = l.hex;
       }
+    }
+    if (before.to_act === next.to_act && typeof order === "object" && "move" in order &&
+        ticked.length === order.move.pieces.length && ticked.every(id=>order.move.pieces.includes(id))) {
+      const to = arrival(order, r.ok, next);
+      if (to) arrived = {group:ticked, to};
     }
     return true;
   }
@@ -1400,7 +1430,7 @@
   async function start(e: Engine, curtained = false, deployed=false) {
     const first = await e.view();
     if(engine instanceof LocalEngine && e!==engine)engine.game.free()
-    version++;busy=false;problem='';message='';advice=null;
+    version++;busy=false;problem='';message='';advice=null;arrived=null;
     engine = e;
     clearReader()
     marked=null
@@ -1529,7 +1559,7 @@
           const p = before.pieces[id] ?? next.pieces[id];
           return p ? label(p).long : unknownName(id);
         };
-        log = withEvents(log, clockLine(before), formatEvents(fresh, name, before.combined));
+        log = withEvents(log, clockLine(before), formatEvents(fresh, name, before.combined, before, next));
       }
       view = next;
       turnText = e.turnText;
@@ -1628,12 +1658,14 @@
       <EndDialog {view} title={LocalEngine.scenarioName(view.scenario)} onclose={() => (reportOpen = false)} />
     {/if}
     <TopBar {planning} studying={chapter>=0} {view} hex={hover||hex} title={LocalEngine.scenarioName(view.scenario)}
-      oncommand={commanders} reports={canRead?toggleReader:undefined} reading={pinned}/>
+      oncommand={commanders} reports={canRead?toggleReader:undefined} reading={pinned&&!folded} {folded}/>
     <div class="body">
       {#if reading && (canRead || (reading==="field" && !pinned && canReport))}
-        <div class="reader" class:pinned data-testid={pinned?'reader':undefined} inert={busy}>
+        <div class="reader" class:pinned={pinned&&!folded} class:folded data-testid={pinned?'reader':undefined} inert={busy||folded}>
           {#if pinned}
             <nav aria-label="Pinned reports">
+              <button class="fold" title="Hide report and keep your place" aria-label="Hide report" data-testid="fold-report"
+                onclick={()=>{folded=true;document.querySelector<HTMLButtonElement>('[data-testid=reports]')?.focus()}}>«</button>
               <button aria-pressed={reading==="staff"} onclick={()=>changeReader("staff")}>Staff</button>
               <button aria-pressed={reading==="field"} disabled={!staffReport} onclick={()=>changeReader("field")}>Field report</button>
               <button aria-pressed={reading==="forces"} onclick={()=>changeReader("forces")}>Forces</button>
@@ -1789,11 +1821,19 @@
                   <p class="stack-limit" data-testid="stack-limit">{stackingNotice(passPreview.illegal)}</p>
                 {/if}
                 {#if !view.pending && !view.support && purpose === "move" && from && ticked.length && !custom.length && !assault && !planning}
-                  {#if reaches.length}
-                    <p>Selected at {from}. Click a highlighted destination to move{window.sandfrontOrders ? " or use Preview move to check the route first" : ""}.</p>
-                  {:else}
-                    <p>No route for this selection at {from}. Choose a different unit or formation.</p>
-                  {/if}
+                  {@const moved=arrived?.group===ticked && arrived.to===from}
+                  <p data-testid="movement-status">
+                    {#if moved}<strong data-testid="arrival">Arrived at {from}.</strong>{:else}Selected at {from}.{/if}
+                    {label(view.pieces[ticked[0]]).long}{ticked.length>1?" +"+(ticked.length-1):""} ·
+                    {#if reaches.length}
+                      {reaches.length} {reaches.length===1?"destination":"destinations"}. Click to move{window.sandfrontOrders ? " or preview first" : ""}.
+                    {:else if busy || lookingForRoutes}
+                      Checking destinations…
+                    {:else}
+                      {moved?"No further move for this group.":"No route for this group."}
+                      {fuelGap??(ticked.length>1?"Try a smaller selection.":"Choose another formation.")}
+                    {/if}
+                  </p>
                 {:else}
                   <p>{stageGuide[1]}</p>
                 {/if}
@@ -1863,14 +1903,28 @@
                   {'set-up' in view.pending ? 'Review deployment' : 'Review choices'} ↓
                 </button>
               {/if}
+              {#if editingAssignments}
+                <button class="sf-ochre" data-testid="resume-assignments" onclick={()=>pendingPanel?.focusAssignments()}>Return to your draft ↓</button>
+              {/if}
               {#if advice&&(!automatic||paused)}
                 <div class="sf-advice">
+                  {#if purpose==="move" && !view.pending && !view.support && advice.length}
+                    <p>Suggested orders only. Select a formation to see all its destinations.</p>
+                  {/if}
                   {#each advice as option (option.id)}
                     {@const brief=assignmentBrief(view,option.order)}
+                    {@const risk=assignmentRisk(view,option.order)}
+                    {#if risk}<p class="stack-limit" data-testid="assignment-risk">{risk}</p>{/if}
                     {#if brief}
                       <div class="commitment" data-testid="assignment-scope">
                         <strong>{brief.scope}</strong>
                         <p>{brief.note}</p>
+                        <div class="proposal">
+                          <button disabled={busy||deploying||editingAssignments} data-suggestion={option.id} onclick={()=>send(option.order)}>{orderCaption(view,option)} →</button>
+                          {#if sealed?.ok && 'assign-forces' in sealed.ok}
+                            <button disabled={busy||deploying||editingAssignments} data-edit-assignments={option.id} onclick={()=>pendingPanel?.editAssignments(option.order)}>Edit assignments</button>
+                          {/if}
+                        </div>
                         <div class="places">
                           {#each brief.sites as place}
                             <button title="Locate without committing" aria-label={'Locate '+place.hex+' · '+place.count+' assigned'}
@@ -1878,8 +1932,9 @@
                           {/each}
                         </div>
                       </div>
+                    {:else}
+                      <button disabled={busy||deploying||editingAssignments} data-suggestion={option.id} onclick={()=>send(option.order)}>{orderCaption(view,option)} →</button>
                     {/if}
-                    <button disabled={busy||deploying} data-suggestion={option.id} onclick={()=>send(option.order)}>{orderCaption(view,option)} →</button>
                   {:else}
                     <p>Use the phase controls below to choose an order.</p>
                   {/each}
@@ -2064,7 +2119,7 @@
           />
           {/if}
           {#if view.pending && !preparing}
-            <Pending {view} {ticked} {ontoggle} onorder={(o) => send(o)} {sealed} {reaches} pass={passPreview} />
+            <Pending bind:this={pendingPanel} bind:editingAssignments locate={staffLocation} {view} {ticked} {ontoggle} onorder={(o) => send(o)} {sealed} {reaches} pass={passPreview} />
           {/if}
           </div>
           {/if}
@@ -2173,12 +2228,17 @@
   }
   .reader nav,.bearing{display:flex;align-items:center;gap:5px;padding:5px 7px;background:#0c2332;border-bottom:1px solid #bfa26280}
   .reader nav button{flex:1 0 auto;padding:8px 5px;border-bottom:2px solid transparent;color:#e1e9eb;font:600 15px var(--body)}
+  .reader.folded{display:none}
+  .reader nav button.fold{flex:0 0 24px;padding-inline:2px;color:#ffdb8e}
   .reader nav button[aria-pressed=true]{color:#ffdb8e;border-color:#f2c46a;background:#1e4052}
   .reader nav button:hover,.bearing button:hover{background:#345361}
   .bearing{font-size:14px;justify-content:space-between;background:#234758}
   .bearing button{padding:4px;color:#ffdc91}
   .commitment{padding:9px;background:#102c40;color:#ffdd99}
   .commitment p{font-size:14px}
+  .proposal{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0}
+  .proposal button{flex:auto}
+  :global(#app) .sf-advice .proposal [data-edit-assignments]{border-color:#f3c672;color:#ffdb97}
   .places{display:flex;flex-wrap:wrap;gap:3px;max-height:100px;overflow:auto;overscroll-behavior:contain;margin-top:5px}
   :global(#app) .sf-advice .places button{padding:5px 7px;font-size:14px;color:#ffdd99}
   .stack-limit{color:#ffdb97;border-left:3px solid #e19449;padding-left:8px}

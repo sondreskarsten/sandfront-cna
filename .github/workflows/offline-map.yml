@@ -12,6 +12,7 @@ on:
       - 'theatre3d/test_september.py'
       - 'tests/staff-positions.mjs'
       - 'tests/playtest-positions.mjs'
+      - 'tests/assault-hq.mjs'
       - 'theatre3d/test-*.mjs'
       - 'land-orders.js'
       - 'land.css'
@@ -53,6 +54,7 @@ jobs:
           node --test --test-concurrency=1 tests/september-opening.mjs tests/september-imports.mjs tests/crusader-pass.mjs
           python -X utf8 -u theatre3d/test-completed-assault.py "$RESERVE_SAVES" proof/handovers
           python -B -X utf8 -u theatre3d/test-command-room.py "$RESERVE_SAVES" proof/command-room
+          node tests/assault-hq.mjs
           node tests/staff-positions.mjs "$RUNNER_TEMP/role-positions"
           python -B -X utf8 -u theatre3d/test-staff-orders.py "$RUNNER_TEMP/role-positions" proof/staff-orders
       - name: Select a damaged railway and check neighbouring formations at two zoom levels

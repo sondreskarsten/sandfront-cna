@@ -4,7 +4,7 @@
 import { itemName } from "./construction";
 import { phaseName, SEGMENT_NAMES, sideName } from "./clock";
 import { laneName } from "./supply";
-import type { BarrageResult, Event, Location, PieceId, RaidResult, RetreatReason, Weather } from "./types";
+import type { BarrageResult, Event, HexId, Location, PieceId, RaidResult, RetreatReason, Side, View, Weather } from "./types";
 
 /** How a piece is named in a line; the app passes the view's labels. */
 export type Namer = (id: PieceId) => string;
@@ -14,8 +14,31 @@ const plain: Namer = (id) => id;
 // The engine emits Axis then Commonwealth for each initiative attempt.
 // Only label complete pairs immediately followed by a public result.
 // A partial network update must never guess the side or a hidden modifier.
-export function formatEvents(events: readonly Event[], name: Namer = plain, combined = false): string[] {
-  const lines = events.map(event => formatEvent(event, name, combined));
+export function formatEvents(events: readonly Event[], name: Namer = plain, combined = false, before?: View, next?: View): string[] {
+  // A retreat-ordered event omits the sources. Only the final matching
+  // pending question in this update can supply them. Never use the
+  // acting side, which can be the attacker when the defender is ordered back.
+  const duty = next?.pending && "forced-retreat" in next.pending ? next.pending["forced-retreat"] : null;
+  const lastOrder = duty ? events.findLastIndex(e => typeof e === "object" && "retreat-ordered" in e) : -1;
+  let withdrawing = before?.pending && "forced-retreat" in before.pending ? before.pending["forced-retreat"] : null;
+  const lines = events.map((event, index) => {
+    if (typeof event === "object") {
+      if ("retreat-ordered" in event) {
+        withdrawing = null;
+        const d = event["retreat-ordered"];
+        if (index === lastOrder && duty && duty.reason === d.reason && duty.hexes === d.hexes &&
+            duty.pieces.length === d.pieces.length && duty.pieces.every((id, i) => id === d.pieces[i])) {
+          return `${retreatCaption(duty, next)} ${list(d.pieces, name)}.`;
+        }
+      }
+      if ("phase-started" in event || "assault" in event || "surrendered" in event || "retreat-bought-out" in event) withdrawing = null;
+      const stack = withdrawing;
+      if (stack && "moved" in event && event.moved.pieces.length && event.moved.pieces.every(id => stack.pieces.includes(id))) {
+        return `${sideName(stack.side)} retreat · ${formatEvent(event, name, combined)}`;
+      }
+    }
+    return formatEvent(event, name, combined, before);
+  });
   let rolls: number[] = [];
   for (const [index, event] of events.entries()) {
     if (typeof event === "string") {
@@ -68,11 +91,30 @@ function barrageResult(r: BarrageResult): string {
 }
 
 const REASON: Record<RetreatReason, string> = {
-  "assault-result": "the assault result",
-  withheld: "withheld forces",
-  "must-attack": "must attack or retreat",
-  "rommel-alone": "Rommel's stack destroyed",
+  "assault-result": "defender’s assault result",
+  withheld: "no defending forces committed",
+  "must-attack": "unmet attack duty at combat’s end",
+  "rommel-alone": "Rommel without a combat escort",
 };
+
+function visibleSide(ids: PieceId[], view?: View): Side | undefined {
+  const side = view?.pieces[ids[0]]?.side;
+  return side && ids.every(id => view?.pieces[id]?.side === side && !view.pieces[id].hidden) ? side : undefined;
+}
+
+export type Retreat = { side: Side; hexes: number; from: HexId[]; reason: RetreatReason; pieces?: PieceId[] };
+
+/** The stack's own position and the hostile sources are different hexes. */
+export function retreatCaption(d: Retreat, view?: View): string {
+  const ids = d.pieces ?? [];
+  const positions = ids.map(id => view?.pieces[id]?.location);
+  const own = positions[0];
+  const at = own && typeof own === "object" && "hex" in own && visibleSide(ids, view) === d.side &&
+    positions.every(p => p && typeof p === "object" && "hex" in p && p.hex === own.hex) ? ` at ${own.hex}` : "";
+  const source = d.reason === "must-attack" ? "Enemy control" : "Assault";
+  const from = d.from.length ? ` ${source} from ${[...new Set(d.from)].join(", ")}.` : "";
+  return `${sideName(d.side)}${at} · Retreat order for ${d.hexes} hex${d.hexes === 1 ? "" : "es"} (${REASON[d.reason]}).${from}`;
+}
 
 const RAID: Record<RaidResult, string> = {
   "rommel-removed": "Rommel is removed for good",
@@ -89,7 +131,7 @@ const count = (n: number | undefined, unit: string, withheld: string) => (n === 
 /** Replacement points waiting in a hex: repaired ones by model, captured ones by class (R-152). */
 export const replacementName = (weapon: string) => (weapon.startsWith("captured ") ? weapon : `repaired ${weapon}`);
 
-export function formatEvent(e: Event, name: Namer = plain, combined = false): string {
+export function formatEvent(e: Event, name: Namer = plain, combined = false, before?: View): string {
   if (e === "set-up-complete") return "Set-up complete; play begins.";
   if (e === "rommel-recalled") return "Rommel is recalled to Germany for this Game-Turn.";
   if (e === "bizerta-opened") return "The Axis may now sail convoys to Bizerta (55.17).";
@@ -213,7 +255,10 @@ export function formatEvent(e: Event, name: Namer = plain, combined = false): st
     const d = e.assault;
     const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
     const toe = (r: { toe_lost?: number }) => (r.toe_lost === undefined ? "" : ` (${r.toe_lost} TOE)`);
-    return `${d.probe ? "Probe" : "Assault"} on ${d.target} by ${list(d.attackers, name)}: ${d.attacker_raw ?? "?"} v ${d.defender_raw ?? "?"} raw, differential ${sign(d.basic)}, ${sign(d.shifts)} shifts, column ${d.column}; attacker rolls ${d.attacker.reading} and loses ${d.attacker.pct}%${toe(d.attacker)}, defender rolls ${d.defender.reading} and loses ${d.defender.pct}%${toe(d.defender)}${d.defender.retreat ? `, retreats ${d.defender.retreat}` : ""}${d.defender.engaged ? ", engaged" : ""}${d.defender.captured ? ", captured" : ""}.`;
+    const side = visibleSide(d.attackers, before);
+    const defender = side ? sideName(side === "cw" ? "axis" : "cw") + " defender" : "Defender";
+    const retreat = d.defender.retreat ? ` The roll calls for a ${d.defender.retreat}-hex retreat. Any order for survivors follows separately.` : "";
+    return `${d.probe ? "Probe" : "Assault"} on ${d.target} by ${list(d.attackers, name)} · ${d.attacker_raw ?? "?"} v ${d.defender_raw ?? "?"} raw, differential ${sign(d.basic)}, ${sign(d.shifts)} shifts, column ${d.column}. Attacker rolls ${d.attacker.reading} and loses ${d.attacker.pct}%${toe(d.attacker)}. ${defender} rolls ${d.defender.reading} and loses ${d.defender.pct}%${toe(d.defender)}${d.defender.engaged ? ", engaged" : ""}${d.defender.captured ? ", prisoner result" : ""}.${retreat}`;
   }
   if ("prisoners" in e) return e.prisoners.points === undefined ? `Some of the ${sideName(e.prisoners.side)} losses are prisoners.` : `${e.prisoners.points} points of the ${sideName(e.prisoners.side)} losses are prisoners.`;
   if ("prisoners-taken" in e) return `${sideName(e["prisoners-taken"].side)} takes ${count(e["prisoners-taken"].points, "prisoner points", "prisoners")} in ${e["prisoners-taken"].hex}.`;
@@ -275,11 +320,14 @@ export function formatEvent(e: Event, name: Namer = plain, combined = false): st
   if ("engaged" in e) return `${list(e.engaged.pieces, name)} are engaged.`;
   if ("retreat-ordered" in e) {
     const d = e["retreat-ordered"];
-    return `${list(d.pieces, name)} must retreat ${d.hexes} hex${d.hexes === 1 ? "" : "es"} (${REASON[d.reason]}).`;
+    const side = visibleSide(d.pieces, before);
+    return `${side ? sideName(side) + " · " : ""}Retreat order for ${d.hexes} hex${d.hexes === 1 ? "" : "es"} (${REASON[d.reason]}). ${list(d.pieces, name)}.`;
   }
   if ("retreat-bought-out" in e) {
     const d = e["retreat-bought-out"];
-    return `${list(d.pieces, name)} stand ${d.short} hex${d.short === 1 ? "" : "es"} short of the ordered retreat and pay for it.`;
+    // R-012 can round the extra loss to zero. A separate losses event
+    // records any actual payment only for viewers who may see it.
+    return `${list(d.pieces, name)} · Retreat ended ${d.short} hex${d.short === 1 ? "" : "es"} short of the order.`;
   }
   if ("losses" in e) return `${name(e.losses.piece)} loses ${e.losses.points} points${e.losses.motorisation ? ` and ${e.losses.motorisation} motorisation` : ""}, TOE now ${e.losses.toe}.`;
   if ("fuel-spent" in e) return `${name(e["fuel-spent"].piece)} burns ${e["fuel-spent"].fuel} fuel from ${name(e["fuel-spent"].from)}.`;

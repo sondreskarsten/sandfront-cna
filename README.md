@@ -6,7 +6,7 @@ Click the link above and wait for the title screen. To follow the illustrated op
 
 Click **Play vs computer** to lead the Axis in **Graziani’s Offensive**. Both armies deploy automatically.
 
-Already playing? Click **Continue campaign** if it appears.
+Already playing? Click **Continue campaign** if it appears. Return in the same browser to the same website or offline file. The session log starts fresh when you reopen the game.
 
 ![Sandfront title screen with the side, scenario, rules and Play vs computer controls](docs/play/start.png)
 
@@ -68,9 +68,11 @@ During a local human turn, click the role beside the acting army to open **Comma
 
 **Check a supply route before moving.** When a Logistics card appears under the movement controls, expand it. Choose **Locate** to mark the dump on the map, **Supply report** for the inventory or **Logistics brief** to consult that role. Locating a dump leaves your orders unchanged. Stock at a dump still needs a route to the troops.
 
-**Keep a report open.** Click **Pin to map** in Command staff or Field report. You can also click **Reports** at the top of the screen. Switch between **Staff**, **Field report** and **Forces** on the left while the map and orders stay available. Click **Expand** for the full report. Locating a site changes the view. **Select stack** changes your selection.
+**Keep a report open.** Click **Pin to map** in Command staff or Field report. You can also click **Reports** at the top of the screen. Switch between **Staff**, **Field report** and **Forces** on the left while the map and orders stay available. Click **Expand** for the full report. Click **«** to give the map more room, then **Reopen report** to return to the same search. Locating a site changes the view. **Select stack** changes your selection.
 
 ![The Field report locates a supply dump at Tobruk while movement orders stay open on the right](docs/play/coordination.png)
+
+**Plan the opening campaign.** In the Chief, Front or Supply report, open **Turn 6 · Objectives and supply** to locate each tactical objective. Holding a town and getting supplies there both matter. During combat, **Suggest orders** can group several attacks. Click **Edit assignments** to change the targets or commitments before sending your answer.
 
 **Find reinforcements.** Open **Reports → Forces** for arrivals, replacements, off-map counters, field reserves and depot stock. A convoy still at sea has yet to deliver its load. Supplies in a depot can differ from what a unit can draw for a particular move.
 

@@ -57,6 +57,7 @@ function stacking(hidden){
 
 const empty={'gun-positions':{forward:[]},barrage:{fires:[]},'assign-forces':{assignments:[]}}
 const choice=(g,id)=>LandOrders.candidates(g,view(g)).find(o=>o.id===id).order
+const commit=assignments=>({'assign-forces':{assignments}})
 
 try{
   LandOrders.deploy(game)
@@ -70,11 +71,32 @@ try{
     }
     if(step==='assign-forces' && v.clock.half==='A'){
       if(side==='cw'){
+        // Two targets in one suggestion. Keep only C3419 and reduce the
+        // tank commitment. The browser must produce this exact sealed save.
+        const attack=choice(game,'commit')
+        const tank=points=>({piece:'unit:cw:1-rtr',close_assault:[{target:'C3419',points}]})
+        const rifles={piece:'unit:cw:2-rflbde',close_assault:[{target:'C3419',points:6}]}
+        assert.deepEqual(attack,commit([tank(7),{piece:'unit:cw:11-hus',close_assault:[{target:'C3019',points:6}]},rifles]))
+        save(game,'attack')
+        branch(g=>{
+          issue(g,side,commit([tank(4),rifles]))
+          assert.equal(view(g).to_act,'axis')
+          save(g,'attack-done')
+        })
+        found.push('attack')
         // Same defenders should see the same advice whether CW attacks or withholds.
         branch(g=>{
-          issue(g,'cw',choice(g,'commit'))
-          assert.equal(view(g).to_act,'axis')
+          issue(g,'cw',attack)
+          const reply=view(g)
+          assert.equal(reply.to_act,'axis')
           save(g,'sealed')
+          const rows=choice(g,'commit')[step].assignments.filter(row=>reply.pieces[row.piece].location.hex!=='C4807')
+          assert.equal(rows.length,108)
+          const battalion=rows.find(row=>row.piece==='unit:it:1-saharan-libyan-bn')
+          assert.deepEqual(battalion.close_assault,[{points:5}])
+          battalion.close_assault[0].points=3
+          issue(g,'axis',commit(rows))
+          save(g,'sealed-done')
         })
       }else{
         const defend=choice(game,'commit')
@@ -107,7 +129,7 @@ try{
       :v.clock.segment==='movement'?'end-segment':'pass'
     issue(game,side,order)
   }
-  assert.deepEqual(found,['movement','defend','patrol-cw','patrol-axis'])
+  assert.deepEqual(found,['movement','attack','defend','patrol-cw','patrol-axis'])
   console.log('Created legal positions and reference outcomes for',found.join(', '))
 }finally{
   game.free()

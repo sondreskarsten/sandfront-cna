@@ -2,7 +2,7 @@
   import { clockLine, sideName, toActLine, weatherName } from "./clock";
   import type { View } from "./types";
   import { manual,period,plans } from "./sandfront";
-  let {view,hex,title,oncommand,studying,reports,reading=false,planning=false}:{reports?:()=>void;reading?:boolean;planning?:boolean;studying:boolean;view:View;hex:string|null;title:string;oncommand:()=>void}=$props();
+  let {view,hex,title,oncommand,studying,reports,reading=false,folded=false,planning=false}:{reports?:()=>void;reading?:boolean;folded?:boolean;planning?:boolean;studying:boolean;view:View;hex:string|null;title:string;oncommand:()=>void}=$props();
 </script>
 
 <header class="sf-mast sf-active">
@@ -15,7 +15,7 @@
     <small>{period(view.over ? Math.min(view.clock.game_turn,plans[view.scenario][3]) : view.clock.game_turn)} &nbsp; · &nbsp; {weatherName(view.weather)}</small>
     <strong data-testid="to-act">{toActLine(view)}</strong>
   </div>
-  <nav>{#if reports}<button data-testid="reports" title="View reports beside the map" aria-pressed={reading} onclick={reports}>Reports</button>{/if}{#if !studying}<button disabled={planning} onclick={oncommand} data-testid="commanders">Commanders</button>{:else}<button onclick={()=>location.reload()}>Exit tour</button>{/if}<button onclick={()=>manual()} data-testid="reference">Rulebook</button></nav>
+  <nav>{#if reports}<button data-testid="reports" title={folded?"Reopen the report where you left it":reading?"Close reports":"View reports beside the map"} aria-pressed={reading} onclick={reports}>{folded?"Reopen report":"Reports"}</button>{/if}{#if !studying}<button disabled={planning} onclick={oncommand} data-testid="commanders">Commanders</button>{:else}<button onclick={()=>location.reload()}>Exit tour</button>{/if}<button onclick={()=>manual()} data-testid="reference">Rulebook</button></nav>
   <span data-testid="hex" class="sf-hover">{hex||''}</span>
 </header>
 <style>

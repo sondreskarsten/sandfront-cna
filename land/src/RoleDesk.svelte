@@ -124,6 +124,30 @@
         <StaffLinks {view} {duty} report={situation} {roster} {journal} hex={place}
           consult={select} locate={(h,d)=>route(()=>locate(h,d))} read={(p,d)=>route(()=>read(p,d))}/>
       {/key}
+      {#if view.scenario==="grazianis-offensive" && (duty==="chief" || duty==="logistics" || duty==="front")}
+        <details class="objectives" data-testid="staff-objectives">
+          <summary>Turn 6 · Objectives and supply</summary>
+          <p>At the end of stage 3, combat units must hold the objectives and trace a supply route. Captured stock alone proves neither.</p>
+          {#if side==="axis"}
+            <p><b>Tactical</b> · Hold these four places with a route to Tobruk.</p>
+          {:else}
+            <p><b>Tactical</b> · Hold these three places with a truck route to Alexandria or Cairo.</p>
+          {/if}
+          <div>
+            {#each side==="axis"?[["Sidi Barrani","C4131"],["Sollum","C4021"],["Fort Maddalena","C3019"],["Giarabub","C1014"]]:[["Sollum","C4021"],["Halfaya Pass","C3922"],["Siwa","C0127"]] as [name,h]}
+              <button data-goal={h} title={"Locate "+h} onclick={()=>route(()=>locate(h,duty))}>{name} ↗</button>
+            {/each}
+          </div>
+          {#if side==="axis"}
+            <p><b>Decisive</b> · Mersa Matruh and Siwa from Tobruk.</p>
+            <p><b>Strategic</b> · A hex of Alexandria or Cairo supplied from map D.</p>
+          {:else}
+            <p><b>Decisive</b> · Bardia, Fort Maddalena, Sidi Omar, Sollum and Siwa.</p>
+            <p><b>Strategic</b> · Tobruk. Both levels use the same supply sources.</p>
+          {/if}
+          <p class="muted">§60.81 · Final scoring checks each route.</p>
+        </details>
+      {/if}
       <div class="columns" class:wide={!activity.length}>
         <div>
           <h5>{info.airCounts?"Squadrons":"On the map"}{#if place && info.sites[0]?.hex===place} · {place} first{/if}</h5>
@@ -230,6 +254,12 @@
     background:linear-gradient(123deg,#fff9eb99,transparent 60%),#f5ecd7}
   .identity,.waiting,.site{display:flex;align-items:center;justify-content:space-between;gap:12px}
   .identity b{max-width:40%;color:#6a4a1e}
+  .objectives{margin:12px 0;color:#21384a;border-block:1px solid #b7a071;padding:7px 0}
+  .objectives summary{cursor:pointer;font-weight:600}
+  .objectives p{margin:7px 0;font-size:15px}
+  .objectives div{display:flex;flex-wrap:wrap;gap:4px}
+  .objectives button{padding:5px 8px;background:#1b4359;color:#fff1cc;border-radius:3px;font-size:14px}
+  .objectives button:hover{background:#2e5a76}
   .focus,.muted{color:#5c513e;font-size:15px}
   .metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-block:1px solid #b8a378;
     background:#f0e4c79e;margin:14px 0;padding:9px 0}

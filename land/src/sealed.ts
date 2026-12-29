@@ -2,8 +2,10 @@
 // player has typed against the engine's options, and the order it
 // becomes. Pure functions; the engine alone judges the points.
 import { phaseReason, sideName } from "./clock";
-import { formatEvent, type Namer } from "./format";
-import type { Allocation, Assignment, Committer, Fire, Firer, HexId, Order, PieceId, PreviewResult, RetreatReason } from "./types";
+import { formatEvent, retreatCaption, type Namer, type Retreat } from "./format";
+import { centre, W } from "./geom";
+import type { Allocation, Assignment, Committer, Fire, Firer, HexId, Order, Piece, PieceId, PreviewResult, Side, View } from "./types";
+import weapons from "../../vendor/cna/data/tables/weapon-systems.json";
 
 /** One row of the barrage panel: a firer's points at a target, as typed. */
 export interface FireRow {
@@ -70,13 +72,68 @@ export function committed(rows: RoleRow[], piece: PieceId): number {
   return rows.filter((r) => r.piece === piece).reduce((n, r) => n + r.points, 0);
 }
 
+// §10.32 exempts stacks with only guns or pinned troops. A tank's TOE
+// may consist entirely of listed weapons. Count only a known non-gun
+// point, using the same nation-specific names as combat/strength.rs.
+const tanks = new Set(weapons.rows.filter(row => row.class === "tank").map(row => row.id));
+const tankNames = new Set(weapons.rows.filter(row => row.class === "tank").map(row => row.nation + ":" + row.weapon));
+function hasNonGun(p: Piece): boolean {
+  if (p.kind !== "combat" || !p.toe || p.toe < 1 || !p.unit_type || /Engineer|Construction/.test(p.unit_type)) return false;
+  const models: Record<string, string> = p.nation ? weapons.oa_names[p.nation] : {};
+  let other = p.toe;
+  for (const w of p.weapons ?? []) {
+    if (w.points > 0 && (tanks.has(models[w.weapon]) || tankNames.has(p.nation + ":" + w.weapon))) return true;
+    other -= w.points;
+  }
+  return other > 0 && !/Artillery|Anti-tank|Anti-air/.test(p.unit_type);
+}
+
+function adjacent(a: HexId, b: HexId): boolean {
+  if (!/^[A-EM]\d{4}$/.test(a) || !/^[A-EM]\d{4}$/.test(b) || a.startsWith("M") !== b.startsWith("M")) return false;
+  const [x, y] = centre(a), [u, v] = centre(b);
+  return Math.abs(Math.hypot(x - u, y - v) - W) < 1e-6;
+}
+
+// The combined view reports which friendly hexes are under enemy control.
+// A declaration alone does not show where the zone still reaches. Even
+// with both facts we cannot know the outcome of the barrage or a probe.
+type CombatView = View & { campaign_zoc?: Partial<Record<Side, HexId[]>> };
+export function assignmentRisk(view: CombatView, order: Order): string | null {
+  const side = view.to_act;
+  if (typeof order !== "object" || !("assign-forces" in order) || !side || view.support || view.over ||
+      !view.pending || !("sealed" in view.pending) || view.pending.sealed.step !== "assign-forces" ||
+      view.pending.sealed.waiting[0] !== side || view.clock.segment !== "force-assignment" ||
+      !view.player_a || !view.clock.half || (view.clock.half === "A") !== (side === view.player_a)) return null;
+  const underControl = new Set(view.campaign_zoc?.[side]);
+  if (!underControl.size) return null;
+  const assigned = new Set<HexId>();
+  for (const a of order["assign-forces"].assignments) {
+    const p = view.pieces[a.piece];
+    if (!p || p.hidden || p.side !== side) return null;
+    for (const row of a.close_assault ?? []) if (row.target && row.points > 0) assigned.add(row.target);
+  }
+  const sites = new Set<HexId>(), nearby = new Set<HexId>();
+  for (const p of Object.values(view.pieces)) {
+    if (p.hidden || typeof p.location !== "object" || !("hex" in p.location)) continue;
+    const h = p.location.hex;
+    if (p.side !== side) {
+      if (p.kind === "combat" && view.zoc[h] === true && !assigned.has(h)) nearby.add(h);
+    } else if (underControl.has(h) && !view.combat.pinned?.includes(p.id) && hasNonGun(p)) sites.add(h);
+  }
+  const candidates = [...nearby];
+  const exposed = [...sites].filter(h => candidates.some(e => adjacent(h, e)));
+  if (!exposed.length) return null;
+  const sources = candidates.filter(e => exposed.some(h => adjacent(h, e)));
+  return `${sideName(side)} at ${exposed.sort().join(", ")} faces enemy control. No close assault planned on nearby ${sources.sort().join(", ")}. If control from there persists and the barrage fell short, the whole stack may have to retreat up to 3 hexes when assaults end (§10.3).`;
+}
+
 /**
  * What answering a forced retreat with Pass does, from the engine's
  * preview of it: the shortfall and losses it would take, a surrender,
  * nothing at all, or a refusal. Each as the panel's line and its button.
  */
 export function passConsequence(preview: PreviewResult, name: Namer, stack?: { side: string; pieces: PieceId[] }, combined=false): { text: string; button: string } {
-  if ("hidden" in preview) return { text: "Can't preview Pass: it rolls dice.", button: "Pass" };
+  if ("hidden" in preview) return { text: preview.hidden === "sealed" ? "The result of Pass is sealed." : "Can't preview Pass: it rolls dice.", button: "Pass" };
   if ("illegal" in preview) {
     return { text: `Pass would be refused: ${phaseReason(preview.illegal.reason, combined)} (${preview.illegal.case}).`, button: "Pass" };
   }
@@ -100,6 +157,10 @@ export function passConsequence(preview: PreviewResult, name: Namer, stack?: { s
     const losses = events.flatMap((e) => ("losses" in e ? [e.losses] : []));
     const total = losses.reduce((n, l) => n + l.points, 0);
     const gone = events.flatMap((e) => ("eliminated" in e ? [`; ${name(e.eliminated.piece)} eliminated`] : [])).join("");
+    if (total === 0 && !gone) return {
+      text: `Standing leaves the stack ${short} hex${short === 1 ? "" : "es"} short. The preview shows no additional losses.`,
+      button: "Stand here",
+    };
     const points = `${total} point${total === 1 ? "" : "s"}`;
     // One loser is named outright; several are listed with their shares.
     const loss =
@@ -115,9 +176,15 @@ export function passConsequence(preview: PreviewResult, name: Namer, stack?: { s
   return { text: `Pass stands where it is: ${events.map((e) => formatEvent(e, name, combined)).join(" ")}`, button: "Pass: stand" };
 }
 
-/** The forced retreat's order, in words. */
-export function retreatOrderWords(p: { side: string; hexes: number; from: HexId[]; reason: RetreatReason }): string {
-  const why = { "assault-result": "the assault result", withheld: "committing nothing", "must-attack": "neither assaulting nor holding off the enemy", "rommel-alone": "losing his stack, on until safe or captured" }[p.reason];
-  const from = [...new Set(p.from)].join(", ");
-  return `${sideName(p.side as "axis" | "cw")} must retreat ${p.hexes} hex${p.hexes === 1 ? "" : "es"} from ${from} for ${why}.`;
+/** Only a pending question establishes an actual duty and its sources. */
+export function retreatOrderWords(p: Retreat, view?: View): string {
+  const why = {
+    "assault-result": "Surviving defenders must respond. Check the cost of standing or stopping short (§15.82).",
+    withheld: "The stack also took 3 disorganisation points (§15.29).",
+    "must-attack": p.hexes === 1
+      ? "Terrain blocked the assault. The whole stack must fall back if a route is open (§15.34)."
+      : "This is separate from the defender’s roll. Each enemy position needed a close assault, a probe at −4 or better before shifts, or enough barrage fire. The whole stack must fall back, guns included (§10.3).",
+    "rommel-alone": "Rommel must escape separately. He may cross enemy zones but risks capture if he stops alone in one (§31.0).",
+  }[p.reason];
+  return `${retreatCaption(p, view)} ${why}`;
 }

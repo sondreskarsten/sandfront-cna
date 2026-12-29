@@ -93,6 +93,7 @@
         {#if brief.sailing.length}
           <details open={brief.sailing.length <= 2}>
             <summary>Convoy schedule <b>{brief.sailing.length}</b></summary>
+            <p>Booked cargo is still due. Depot stock only includes deliveries after arrival.</p>
             {#each brief.sailing as lane}
               <div class="entry"><span>Lane {lane.lane} · {lane.port}<br/>{lane.when}</span>
                 {#if lane.hex && isHex(lane.hex)}{@render site(lane.hex)}{/if}

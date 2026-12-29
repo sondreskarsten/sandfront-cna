@@ -1,4 +1,35 @@
-import type { Illegal, Order, PreviewResult, Side } from "./types"
+import type { Event, Illegal, Order, PreviewResult, Side, View } from "./types"
+import { label } from "./counters"
+
+// The destination of a proposal may never have been reached. Rely on the
+// accepted march and its final location, never on the route request alone.
+export function arrival(order: Order, events: readonly Event[], next: View) {
+  if (typeof order !== "object" || !("move" in order) || next.pending || next.paused || next.support || next.over) return null
+  const {pieces,path} = order.move
+  const to = path.at(-1)
+  if (!to || !pieces.length || !pieces.every(id=>{
+    const p=next.pieces[id]
+    return p && p.side===next.to_act && !p.hidden && typeof p.location==="object" && "hex" in p.location && p.location.hex===to
+  })) return null
+  for (const event of events) {
+    if (typeof event !== "object") continue
+    if ("move-interrupted" in event || "reaction-offered" in event) return null
+  }
+  return events.some(e=>typeof e==="object" && "moved" in e && e.moved.to===to && pieces.every(id=>e.moved.pieces.includes(id))) ? to : null
+}
+
+// Replace the acting formation's shorthand, keeping the engine's route and costs.
+export function moveCaption(v:View, order:Order, text:string) {
+  if (typeof order!=="object") return text
+  const step="move" in order ? order.move : "move-off-map" in order ? order["move-off-map"] : null
+  if (!step?.pieces.length || !v.to_act) return text
+  const units=step.pieces.map(id=>v.pieces[id])
+  if (!units.every(p=>p && !p.hidden && p.side===v.to_act)) return text
+  const codes=[...new Set(units.map(p=>p.abbreviation||p.name||p.id))].slice(0,5).join(", ")
+  if (!text.startsWith(codes+" ")) return text
+  const names=units.slice(0,2).map(p=>label(p).long).join(", ")
+  return names+(units.length>2?" +"+(units.length-2):"")+text.slice(codes.length)
+}
 
 type Copy = {
   apply: (side: Side, order: string) => string

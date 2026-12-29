@@ -402,7 +402,7 @@ impl GameState {
             self.release_contact_around(data, &start, side);
             self.pending = None;
             let victors = std::mem::take(&mut self.combat.victors);
-            if !self.friendly_combat_in(&start, side, &[]) {
+            if !self.has_assault_defender(data, &start, side) {
                 self.reward_victors(victors);
             }
             if reason == RetreatReason::MustAttack
@@ -655,12 +655,21 @@ impl GameState {
                 events.push(Event::Engaged { pieces: locked });
             }
         }
-        if !self.friendly_combat_in(&start, side, &[]) {
+        if !self.has_assault_defender(data, &start, side) {
             self.reward_victors(victors);
         }
         // R-140: he goes on until he is safe, or is taken where he stops.
         if reason == RetreatReason::RommelAlone {
             self.capture_lone_rommel(data, &[], &mut events);
+        } else if reason == RetreatReason::AssaultResult
+            && !self.combat.retreating_in_parts
+            && self.rommel_on_map().is_some_and(|r| {
+                r.side == side && r.hex() == Some(&start) && !pieces.contains(&r.id)
+            })
+        {
+            // The surviving HQ has answered, even if it stood. Only a
+            // commander left out of that order still owes his own escape.
+            self.retreat_lone_rommel(&start, hexes, from, &mut events);
         }
         if reason == RetreatReason::MustAttack
             && !self.combat.retreating_in_parts

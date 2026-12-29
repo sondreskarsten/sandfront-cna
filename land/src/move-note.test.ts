@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest"
-import { moveNote, stackingNotice } from "./move-note"
-import type { Order, PreviewResult } from "./types"
+import { arrival, moveCaption, moveNote, stackingNotice } from "./move-note"
+import type { Order, PreviewResult, View } from "./types"
 
 const order: Order = {move:{pieces:["hq"],path:["C3721"],assault:false}}
 const forecast: PreviewResult = {ok:[{moved:{from:"C3821",to:"C3721",pieces:["hq","battery","battery"]}}]}
@@ -38,6 +38,24 @@ it("does not inspect a sealed, hidden, interrupted, unrelated or incomplete move
   }
   expect(moveNote(fork,"cw","pass",forecast)).toBeNull()
   expect(fork).not.toHaveBeenCalled()
+})
+it("only credits an arrival for an accepted movement that actually reached the destination",()=>{
+  const position={to_act:"cw",pieces:{hq:{side:"cw",location:{hex:"C3721"}}}} as unknown as View
+  const moved={moved:{from:"C3821",to:"C3721",pieces:["hq","battery"]}}
+  expect(arrival(order,[moved],position)).toBe("C3721")
+  expect(arrival(order,[],position)).toBeNull()
+  expect(arrival(order,[{moved:{...moved.moved,to:"C3820"}}],position)).toBeNull()
+  expect(arrival(order,[{moved:{...moved.moved,pieces:["battery"]}}],position)).toBeNull()
+  expect(arrival(order,[moved],{...position,to_act:"axis"})).toBeNull()
+  expect(arrival(order,[moved],{...position,over:true} as unknown as View)).toBeNull()
+  expect(arrival(order,[moved],{...position,pending:{}} as unknown as View)).toBeNull()
+})
+it("names the marching unit without losing cost, route or private identity",()=>{
+  const position={to_act:"cw",pieces:{hq:{side:"cw",name:"First HQ",abbreviation:"1"}}} as unknown as View
+  const caption="1 C3821 → C3721 4 CP"
+  expect(moveCaption(position,order,caption)).toBe("First HQ C3821 → C3721 4 CP")
+  expect(moveCaption(position,order,"10 to C3721")).toBe("10 to C3721")
+  expect(moveCaption({...position,to_act:"axis"},order,caption)).toBe(caption)
 })
 it("reports only unmasked stacking restrictions",()=>{
   expect(stackingNotice({...over,case:"9.25"})).toContain("9.25")

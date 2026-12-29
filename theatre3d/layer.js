@@ -168,10 +168,13 @@ function attach(svg){
     if(journeys.list.length>8){const p=document.createElement('p');p.textContent='and '+(journeys.list.length-8)+' more';way.append(p)}
   }
   function report(){
+    if(!layout.classList.contains('sf3-expanded')||app?.inert)return
     const side=layout.querySelector('aside.side')
     const head=side?.querySelector('.sf-guide h2, .panel h2')?.textContent?.trim()||''
     const who=side?.querySelector('.sf-guide-title small')?.textContent?.trim()||''
-    const lines=[...(side?.querySelectorAll('[data-testid=log-entries] li:not(.empty)')||[])].slice(-3).map(li=>li.textContent.trim())
+    // Reading an older page in the sidebar must not rewind this preview.
+    const tail=side?.querySelector('[data-testid=log-entries]')?.dataset
+    const lines=[tail?.thirdLast,tail?.secondLast,tail?.last].filter(Boolean)
     const sky=weatherLine(FS.field.weather)
     if(sky)lines.push(sky)
     const key=who+'|'+head+'|'+lines.join('|')
@@ -240,7 +243,7 @@ function attach(svg){
     routes.setAttribute('aria-pressed',String(showTransit));routes.hidden=!active
     way.hidden=!active||!showTransit||!!service.active||!way.childElementCount
     legend.setAttribute('aria-pressed',String(keyOpen));legend.hidden=!active;key.hidden=!active||!keyOpen
-    brief.hidden=!active||!layout.classList.contains('sf3-expanded')||!brief.textContent
+    brief.hidden=!active||app?.inert||!layout.classList.contains('sf3-expanded')||!brief.textContent
     angle.hidden=style.hidden=camera.hidden=hexes.hidden=lines.hidden=!active;study.hidden=!active||!selected||!inspect
     angle.textContent=pitch+'°'
     style.textContent=figures?'Miniatures':'Counters'

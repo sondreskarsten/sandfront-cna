@@ -71,11 +71,20 @@ def exercise(page, case, errors):
             snap("after")
             return
 
-        if case in ("defend", "sealed"):
+        if case in ("attack", "defend", "sealed"):
             # The action must mount as soon as the sealed options arrive,
             # without an unrelated map selection to refresh the staff links.
             expect(ui("sealed-panel")).to_be_visible()
             expect(ui("role-actions")).to_contain_text("Review force assignments")
+        if case == "attack":
+            ui("reports").click()
+            ui("reader").locator('[data-duty="logistics"]').click()
+            goals = ui("staff-objectives")
+            goals.locator("summary").click()
+            expect(goals).to_contain_text("Alexandria or Cairo")
+            expect(goals.locator("button[data-goal]")).to_have_count(3)
+            ui("reports").click()
+            unchanged()
         ui("suggest").click()
         menu = page.locator(".sf-advice")
         scope = ui("assignment-scope")
@@ -98,11 +107,70 @@ def exercise(page, case, errors):
             confirm(first)
             return
 
+        panel = ui("sealed-panel")
+        editor = ui("assignment-editor")
+        direct = menu.locator('[data-suggestion="commit"]')
+        edit = menu.locator('[data-edit-assignments="commit"]')
+        cancel = editor.get_by_role("button", name="Cancel edits")
+        seal = panel.locator('[data-order="assign-forces"]')
+        places = scope.first.locator(".places")
+        expect(edit).to_have_text("Edit assignments")
+        for action in (direct, edit):
+            bounds = action.bounding_box()
+            assert bounds["y"] + bounds["height"] <= places.bounding_box()["y"], "proposal after locations"
+
+        if case == "attack":
+            expect(scope.first).to_contain_text("3 units across 2 targets")
+            tank = panel.locator('[data-unit="unit:cw:1-rtr"]')
+            points = tank.locator("[data-points]")
+            # A prior manual order survives inspecting and cancelling a proposal.
+            tank.locator('[data-add-role="unit:cw:1-rtr:close-assault"]').click()
+            points.fill("2")
+            for attempt in range(2):
+                edit.click()
+                expect(cancel).to_be_focused()
+                expect(direct).to_be_disabled()
+                expect(seal).to_be_in_viewport(ratio=1)
+                expect(panel.locator("[data-role]")).to_have_count(3)
+                expect(points).to_have_value("7")
+                expect(tank.locator("[data-target]")).to_have_value("C3419")
+                panel.get_by_role("button", name="Locate C3019 · 1 in draft").click()
+                expect(ui("duty-site")).to_have_attribute("data-location", "C3019")
+                unchanged()
+                if attempt == 0:
+                    snap("draft")
+                panel.get_by_role("button", name="Remove C3019").click()
+                expect(editor).to_contain_text("2 units across 1 target")
+                expect(panel.locator("[data-role]")).to_have_count(2)
+                expect(panel.locator('[data-unit="unit:cw:11-hus"] [data-role]')).to_have_count(0)
+                points.fill("4")
+                expect(tank.locator("[data-committed]")).to_contain_text("4 of 7 committed")
+                # The combined quote is for the maximum assault, not the entered four.
+                expect(tank.locator("[data-ammo]")).to_have_text("7 assault points cost 14 ammunition")
+                unchanged()
+                if attempt == 0:
+                    cancel.click()
+                    expect(editor).to_have_count(0)
+                    expect(direct).to_be_enabled()
+                    expect(panel.locator("[data-role]")).to_have_count(1)
+                    expect(points).to_have_value("2")
+                    unchanged()
+            ui("resume-assignments").click()
+            expect(cancel).to_be_focused()
+            expect(points).to_have_value("4")
+            snap("edited")
+            confirm(seal)
+            expect(editor).to_have_count(0)
+            expect(ui("resume-assignments")).to_have_count(0)
+            expect(scope).to_have_count(0)
+            expect(ui("duty-site")).to_have_count(0)
+            return
+
         expect(scope).to_have_count(2)
         expect(scope.first).to_contain_text("122 units across 20 positions")
         expect(scope.first).to_contain_text("Enemy attacks are still sealed")
         expect(scope.last).to_contain_text("7 units across 7 positions")
-        sites = scope.first.get_by_role("button")
+        sites = places.get_by_role("button")
         expect(sites).to_have_count(20)
         labels = [site.get_attribute("aria-label") for site in sites.all()]
         assert len({label.split()[1] for label in labels}) == 20
@@ -114,11 +182,29 @@ def exercise(page, case, errors):
         scope.first.scroll_into_view_if_needed()
         unchanged()
         snap("locations")
+        edit.click()
+        expect(editor).to_contain_text("122 units across 20 positions")
+        expect(panel.locator("[data-target]")).to_have_count(0)
+        expect(direct).to_be_disabled()
+        panel.get_by_role("button", name="Remove C4807").click()
+        expect(editor).to_contain_text("108 units across 19 positions")
+        expect(panel.locator("[data-role]")).to_have_count(108)
+        battalion = panel.locator('[data-unit="unit:it:1-saharan-libyan-bn"] [data-points]')
+        expect(battalion).to_have_value("5")
+        battalion.fill("3")
+        draft = panel.inner_text(), panel.locator("[data-points]").evaluate_all("inputs => inputs.map(i => i.value)")
+        unchanged()
+        snap("reply")
         if case == "defend":
-            confirm(menu.locator('[data-suggestion="commit"]'))
+            cancel.click()
+            expect(panel.locator("[data-role]")).to_have_count(0)
+            confirm(direct)
             expect(scope).to_have_count(0)
             expect(ui("duty-site")).to_have_count(0)
-        return advice
+        else:
+            confirm(seal)
+            expect(editor).to_have_count(0)
+        return advice, draft
     except Exception:
         snap("error")
         print(case, errors, flush=True)
@@ -136,10 +222,10 @@ if __name__ == "__main__":
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(BUILD.as_uri())
         results = {}
-        for case in ("guards", "tank", "defend", "sealed", "patrol-cw", "patrol-axis"):
+        for case in ("guards", "tank", "attack", "defend", "sealed", "patrol-cw", "patrol-axis"):
             results[case] = exercise(page, case, errors)
             print("PASS", case, flush=True)
         assert results["defend"] == results["sealed"], "Defender advice depends on the sealed CW order"
-        print("PASS identical defence advice with and without a sealed attack")
+        print("PASS identical defence advice and drafts with and without a sealed attack")
         page.close()
         browser.close()

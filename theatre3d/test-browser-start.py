@@ -88,6 +88,18 @@ def play(browser, output, label, url):
         capture('movement')
         ui('reports').click()
         reader = ui('reader')
+        reader.locator('[data-duty="chief"]').click()
+        goals = ui('staff-objectives')
+        goals.locator('summary').click()
+        expect(goals).to_contain_text('Tobruk')
+        expect(goals.locator('button[data-goal]')).to_have_count(4)
+        if label == 'file':
+            goals.locator('[data-goal=C4021]').click()
+            expect(ui('reading-location')).to_contain_text('Viewing C4021')
+            expect(ui('reading-location')).to_contain_text('Selected at B5504')
+            capture('goals')
+            ui('reading-location').get_by_role('button',name='Selected at B5504').click()
+        assert page.evaluate(save) == before
         reader.get_by_role('button', name='Forces', exact=True).click()
         expect(ui('reserve-brief')).to_have_attribute('data-side','axis')
         expect(ui('forces-off-map')).to_contain_text('Tripoli')
@@ -115,6 +127,11 @@ def play(browser, output, label, url):
                                arg=order_count)
         expect(guide).to_have_text('Axis · Human')
         expect(ui('next-formation')).to_have_attribute('aria-busy', 'false')
+        expect(ui('arrival')).to_have_text('Arrived at B5404.')
+        expect(ui('movement-status')).to_contain_text('Libyan Parachute')
+        expect(ui('arrival')).to_be_in_viewport()
+        expect(page.locator('.sf3-supply')).to_have_attribute('data-unit','unit:it:libyan-parachute-regt-hq')
+        capture('arrived')
         saved = page.evaluate(save)
         state = json.loads(saved)
         assert state['player_a'] == 'axis'
@@ -134,6 +151,8 @@ def play(browser, output, label, url):
         expect(board).to_be_visible()
         expect(ui('clock')).to_have_text(clock)
         expect(ui('next-formation')).to_have_attribute('aria-busy', 'false')
+        expect(ui('arrival')).to_have_count(0)
+        expect(ui('log')).to_contain_text('Session log')
         capture('resumed')
         assert page.evaluate(save) == saved
         # Check the real off-map order path after a successful re-entry.
