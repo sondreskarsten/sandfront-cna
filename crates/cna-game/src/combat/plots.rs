@@ -187,8 +187,7 @@ impl GameState {
         let mut ships = BTreeSet::new();
         for f in fires {
             let p = self.own_piece(player, &f.piece, "12.2x")?;
-            // R-182: a numbered target is checked by its hex alone, and
-            // every refusal names the number, never the unit behind it.
+            // R-182: every refusal names the number, never the unit behind it.
             let blind = if let Some((h,_))=self.site_target(player,&f.target) {
                 if p.hex().is_none(){return Err(Illegal::new("12.51","firer is off the map"))}
                 self.check_blind_target(data,p,&h,f)?;
@@ -206,9 +205,16 @@ impl GameState {
                     false
                 }
                 Named::Blind {
-                    unit, dummy, hex, ..
+                    unit, dummy, hex, class
                 } => {
-                    if unit.is_none() && !dummy {
+                    // Numbering is stored across a sealed handover. A stale
+                    // entry may no longer refer to an eligible enemy here.
+                    // Keep a genuine dummy indistinguishable from a live unit.
+                    let valid = unit.as_ref().and_then(|id| self.pieces.get(id))
+                        .is_some_and(|t| t.side == player.other() && t.hex() == Some(&hex)
+                            && !t.hidden && self.is_target(data, t)
+                            && self.target_class(data, t).key() == class.as_str());
+                    if !valid && !dummy {
                         return Err(Illegal::new(
                             "12.23",
                             format!("{}: no such numbered target", f.target),

@@ -1737,7 +1737,13 @@ impl<'a> Run<'a> {
     fn passages(&self, s: &Sea, out: &mut Orders) -> Res<()> {
         let now = self.sea_clock();
         let sailed: Vec<&Passage> = s.passages.list().iter().filter(|t| t.stage == now).collect();
-        for p in self.own().filter(|p| p.attached_to.is_none()) {
+        for p in self.own() {
+            // A recorded link can survive separation. Only a colocated
+            // branch boards with its parent. The host prices the local party.
+            if p.attached_to.as_deref().and_then(|id| self.v.pieces.at(id))
+                .is_some_and(|parent| parent.hex() == p.hex()) {
+                continue;
+            }
             let Some(from) = p.hex().and_then(|h| s.port(h)).filter(|x| x.owner == Some(self.side)) else { continue };
             let Some(out_of) = from.troops(false) else { continue };
             for to in s.ports.iter().filter(|q| q.name != from.name && q.owner == Some(self.side)) {

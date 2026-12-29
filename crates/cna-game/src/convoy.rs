@@ -1252,9 +1252,9 @@ mod tests {
             // An isolated HQ cannot enable the strike, even at the right longitude.
             assert_eq!(state.bombing_division(&data), None, "HQs alone, seed {seed}");
             // Bring the attached branches to their own HQs, keeping the
-            // divisions level in column 20 without piling them in one hex.
+            // divisions level in column 10 without piling them in one hex.
             for (index, hq) in hqs.iter().enumerate() {
-                let at = HexId::parse(&format!("A20{:02}", 10 + index)).unwrap();
+                let at = HexId::parse(&format!("A{:02}10", 20 + index)).unwrap();
                 let mut branch = vec![hq.clone()];
                 while let Some(id) = branch.pop() {
                     state.pieces.get_mut(&id).unwrap().location = Location::Hex(at.clone());
@@ -1262,7 +1262,7 @@ mod tests {
                     branch.extend(state.attached_to(&unit).into_iter().map(|p| p.id.clone()));
                 }
             }
-            assert_eq!(state.bombing_division(&data), Some(('A', 20)), "formed, seed {seed}");
+            assert_eq!(state.bombing_division(&data), Some(('A', 10)), "formed, seed {seed}");
             axis_convoy_of(&mut state, 3);
             let count =
                 |s: &GameState, k: PieceKind| s.pieces.values().filter(|p| p.kind == k).count();
