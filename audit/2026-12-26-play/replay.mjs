@@ -75,6 +75,24 @@ const {Game,LandOrders}=await import(pathToFileURL(resolve('land-runtime.mjs')))
 const sha=x=>createHash('sha256').update(x).digest('hex')
 const old=mode==='check'?JSON.parse(readFileSync(file)):null
 const trace={}
+// The September manifest is now visible to its owner before sailing.
+// Verify each new booking, then compare all other bytes (including GT2)
+// with the original recording. The saved plan and events are never edited.
+let bookingViews=0
+function priorBookings(raw,v,slug,i){
+ if(!choices || ![6,7].includes(i) ||
+    !['campaign-game','grazianis-offensive','italian-campaign'].includes(slug))return raw
+ assert.deepEqual([v.clock.game_turn,v.to_act,v.support?.phase],[1,'axis','convoys'])
+ const lanes=JSON.parse(raw).lanes
+ assert.deepEqual(lanes.map(l=>l.lane),[2,3,6])
+ for(const row of lanes){
+  assert.deepEqual(row.planned[0],{turn:1,stage:1})
+  assert.deepEqual(row.sailing,[])
+  row.planned.shift()
+ }
+ bookingViews++
+ return raw.replace('"lanes":'+JSON.stringify(v.lanes),'"lanes":'+JSON.stringify(lanes))
+}
 // F152 B. T4 takes twelve extra breakdown points on the opening
 // escort. Check its new cost and column before comparing the old snapshot.
 // Every other field, including its position, cargo and losses, stays pinned.
@@ -132,7 +150,8 @@ for(const scenario of readdirSync('vendor/cna/data/scenarios').filter(f=>f.endsW
   for(let i=0;i<=Number(limit);i++){
    const save=g.save(),raw=g.view(),v=JSON.parse(raw),before=old?.[slug][i]
    const at=slug+' '+i
-   const view=priorRecipients(choices?priorGunRooms(raw,v,slug,i):raw,v,at)
+   const booked=priorBookings(raw,v,slug,i)
+   const view=priorRecipients(choices?priorGunRooms(booked,v,slug,i):booked,v,at)
    const delta=display[at],prior=priorOffers(view,v,g)
    const row={save:sha(priorTruck(priorReceipts(save,slug,i),slug,i)),view:sha(viewBytes(production?view:prior))}
    // Paired run 52076150830 found a single additional Axis command.
@@ -225,6 +244,7 @@ if(!old)writeFileSync(file,JSON.stringify(trace))
 else assert.deepEqual(Object.keys(old),Object.keys(trace))
 console.log({orders,changed,digest:sha(JSON.stringify(trace))})
 if(choices&&Number(limit)===48){
+ assert.equal(bookingViews,6,'Axis views with an extra GT1 booking on each of three lanes')
  assert.deepEqual([earlyViews,trackChecks,billsChecked],[47,36,1])
  console.log('Verified',earlyViews,'early Axis menus and',trackChecks,'light truck costs against the original replay')
 }

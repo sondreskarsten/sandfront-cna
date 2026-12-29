@@ -164,6 +164,11 @@ jobs:
           fi
           python -X utf8 -u theatre3d/test-solo-launch.py proof/launch || failed=1
           python -X utf8 -u theatre3d/test-field-command.py proof/field || failed=1
+          node --test --test-concurrency=1 tests/convoy-map55.mjs test-lane-rows.mjs theatre3d/test-journeys.mjs theatre3d/test-harbour-flags.mjs || failed=1
+          node audit/2026-12-29-campaign55/results.mjs || failed=1
+          node --test --test-concurrency=1 tests/engagement55.mjs tests/unit-gap55.mjs || failed=1
+          python -B -X utf8 -u theatre3d/test-rejoin.py proof/rejoin || failed=1
+          python -B -X utf8 -u theatre3d/test-convoy-map.py proof/convoy-map || failed=1
           python -X utf8 -u theatre3d/test-staff-choice.py || failed=1
           python -X utf8 -u theatre3d/test-tripoli.py "$RUNNER_TEMP/maint" proof/maint || failed=1
           python -X utf8 -u theatre3d/test-flak-priority.py "$RUNNER_TEMP/fire" proof/fire || failed=1

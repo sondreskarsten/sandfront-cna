@@ -19,7 +19,9 @@ During movement, **Continue to combat** appears when contact requires combat. Wh
 
 In new Land games, moving a real supply unit draws one local fuel point on its first move of the stage. The preview shows the charge. Leave **Paid by** on automatic or choose a source for that move. Dummy supplies travel without fuel. Older saves keep their original costs. For the optional manual opening, see [trucks attached to headquarters](audit/2026-12-28-transport43/attached-ui.md) and [supply movement](audit/2026-12-28-transport43/supply-fuel.md).
 
-**Play both sides** deploys both armies under your control. In this combined opening your first decision is strategic air assignment. **Deploy manually** lets you place both armies yourself.
+**Play both sides** deploys both armies under your control. In this September opening, book the first two Axis convoys before assigning aircraft. **Deploy manually** lets you place both armies yourself.
+
+In the desktop 3D view, use **Split cargo by port** to choose a turn. Click a port name to find it on the map or its capacity to choose that destination. Pick a stage and a load. **Back to shipping** keeps your bookings. The staff handles these steps in solo play unless you take over support.
 
 [Combined operations](COMBINED.md) describes the turn sequence, available actions and known limits. For a shorter first battle, **Walk through a battle** demonstrates the Land Game.
 
