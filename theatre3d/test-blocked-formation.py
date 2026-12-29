@@ -57,6 +57,8 @@ with sync_playwright() as pw:
     page.mouse.click(x, y)
     expect(stack.locator('input.tick:checked')).to_have_count(8 if dry else 23)
     expect(hint).to_contain_text(message)
+    expect(test('sf3-plan')).to_have_text('Movement details · '+site)
+    expect(page.locator('.sf-guide-title').locator('..')).to_contain_text('No route for this selection')
     expect(local).to_have_attribute('data-unit', leader)
     expect(local).to_contain_text(f'Show routes for {label} at {site}')
     expect(page.locator('polygon.reach')).to_have_count(0)
@@ -71,6 +73,7 @@ with sync_playwright() as pw:
     expect(page.locator('.sf3-supply')).to_have_attribute('data-unit', leader)
     assert current() == before
     capture('dry-mobile' if dry else 'mobile')
+    expect(test('sf3-plan')).to_contain_text('Preview move')
     test('sf3-plan').click()
     test('sf3-choice').select_option(destination)
     expect(test('sf3-confirm')).to_be_enabled()

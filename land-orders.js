@@ -596,9 +596,56 @@
       const refuge=[...majorCities.filter(h=>!enemies.includes(h)),
         ...own.filter(q=>at(q) && q.kind==='supply-unit').map(at),
         ...(v.field?.markers||[]).filter(m=>m.dump).map(m=>m.hex)];
-      const paths=reach(p.pieces,'forced-retreat').sort((a,b)=>a.short-b.short || a.dp-b.dp ||
-        nearest(a.hex,refuge)-nearest(b.hex,refuge) || a.cp-b.cp);
+      const byRefuge=(a,b)=>a.short-b.short || a.dp-b.dp ||
+        nearest(a.hex,refuge)-nearest(b.hex,refuge) || a.cp-b.cp;
+      const paths=reach(p.pieces,'forced-retreat').sort(byRefuge);
       meta.retreat={reason:p.reason,from:p.from,hexes:p.hexes};
+
+      // §9.35. An empty neighbouring hex still has a stacking limit.
+      // Test a split only if the entire column has no direct full retreat.
+      // Price the second leg AFTER the first has used its fuel and space.
+      const direct=r=>!r.short && r.path.length>0 && r.path.length<=p.hexes;
+      const safe=r=>direct(r) && !r.dp && !r.ends_in_zoc && !r.may_be_interrupted;
+      if(p.reason==='assault-result' && !p.overrun && p.pieces.length>1 &&
+          !paths.some(direct) && game.fork){
+        const ids=p.pieces.filter(id=>v.pieces[id]?.side===side && at(v.pieces[id]));
+        const here=ids.length && at(v.pieces[ids[0]]);
+        if(ids.length===p.pieces.length && ids.every(id=>at(v.pieces[id])===here && ['combat','hq'].includes(v.pieces[id].kind))){
+          // Keep an HQ with its local children. A split is an option only
+          // when both halves have real, separate destinations.
+          const joined=new Map(ids.map(id=>[id,[id]]));
+          for(const id of ids){
+            const a=joined.get(id), b=joined.get(v.pieces[id].attached_to);
+            if(!b || a===b)continue;
+            for(const item of a){ b.push(item); joined.set(item,b); }
+          }
+          const groups=[...new Set(joined.values())].sort((a,b)=>b.length-a.length);
+          const first=[],rest=[];
+          for(const group of groups)(first.length<=rest.length?first:rest).push(...group);
+          if(rest.length){
+            const exits=reach(first,'forced-retreat').filter(safe).sort(byRefuge);
+            for(const r of exits.slice(0,3)){
+              const whole={retreat:{path:r.path}};
+              if(parse(game.preview(side,encode(whole))).illegal?.case!=='9.35')continue;
+              const order={retreat:{path:r.path,pieces:first}};
+              const trial=game.fork();
+              try{
+                if(!parse(trial.apply(side,encode(order))).ok) continue;
+                const after=parse(trial.view()), still=after.pending?.['forced-retreat'];
+                if(after.to_act!==side || !still || after.support || still.pieces.length!==rest.length ||
+                    !still.pieces.every(id=>rest.includes(id)))continue;
+                const routes=parse(trial.reachable(side,encode(still.pieces),'forced-retreat')).ok;
+                const next=routes?.sort(byRefuge)[0];
+                if(!next || !safe(next) || next.hex===r.hex ||
+                    !parse(trial.preview(side,encode({retreat:{path:next.path}}))).ok)continue;
+                add('retreat-part-'+r.hex,'Split the stack · '+first.length+' to '+r.hex+
+                  ' · '+rest.length+' can follow to '+next.hex,order,4);
+                break;
+              }finally{trial.free()}
+            }
+          }
+        }
+      }
       for(const r of paths.slice(0,4))
         add('retreat-'+r.hex,'Fall back to '+r.hex+(r.short?' ('+r.short+' short)':''),{retreat:{path:r.path}},3);
       check('pass','Stand, accepting losses or surrender','pass');
