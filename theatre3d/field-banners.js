@@ -124,7 +124,7 @@ function enamel(c,path,colors,h,selected){
 
 // A forked fly for the Axis, a pointed fly for the Commonwealth. The
 // left-hand seal carries the branch or the actual HQ designation.
-function pennant(c,u,p,compact){
+function pennant(c,u,p,compact,record){
   const f=Math.max(11,Math.min(16,p.r*.225)),h=f+7
   const axis=u.side==='Axis',font='600 '+f+'px Plex'
   const name=compact?'':u.name.replace(/ HQ$/,'')
@@ -145,6 +145,7 @@ function pennant(c,u,p,compact){
     const seal=new Path2D()
     seal.arc(-a+b,0,b+1,0,Math.PI*2)
     enamel(c,seal,colors,h,u.selected)
+    record(u,ribbon,seal)
     emblem(c,u.hq&&!figure(u)?'hq':u.kind,-a+b,0,h*.86)
     c.font=font;c.fillStyle=ivory
     if(name)c.fillText(name,-a+h+4+nameW/2,.2,nameW)
@@ -164,17 +165,20 @@ function pennant(c,u,p,compact){
 }
 
 // In Panorama represent visible stack size, never inferred combat power.
-function insignia(c,u,p){
+function insignia(c,u,p,record){
   const r=Math.max(8,Math.min(13,p.r*.177)),step=r*.51
   const layers=u.count>=10?3:u.count>=5?2:u.count>=2?1:0
   const colors=u.side==='Axis'?bronze:navy
   return {w:r*2+step*layers+3,h:r*2+4,paint(x,y){
     c.save();c.translate(x-step*layers/2,y)
+    const discs=[]
     for(let i=layers;i>=0;i--){
       const disc=new Path2D()
       disc.arc(i*step,0,r,0,Math.PI*2)
       enamel(c,disc,colors,2*r,u.selected&&i===0)
+      discs.push(disc)
     }
+    record(u,...discs)
     emblem(c,u.hq&&!figure(u)?'flag':u.kind,0,0,r*1.63)
     c.restore()
   }}
@@ -273,7 +277,7 @@ function transportTag(c,site){
   }}
 }
 
-export function fieldBanners(c,units,project,{figures,perspective,width,height,left,top,board,far,serviceBounds=[],selectedPort,transport}){
+export function fieldBanners(c,units,project,{figures,perspective,width,height,left,top,board,far,serviceBounds=[],selectedPort,transport,record}){
   c.save();c.textAlign='center';c.textBaseline='middle';c.lineJoin=c.lineCap='round'
   const panorama=!!board.closest('.sf3-expanded')
   const occupied=[...serviceBounds],garrison=new Set(units.map(u=>u.hex))
@@ -367,7 +371,7 @@ export function fieldBanners(c,units,project,{figures,perspective,width,height,l
     if(!u.selected&&(x<0||x>width||y<0||y>height))continue
     const foot=u.outfitted?p.topRadius*.69:r*(perspective?.22:.34)
     const variants=!panorama&&(r>=37||u.selected)?[false,true]:[true]
-    const badges=variants.map(compact=>withState(c,u,panorama?insignia(c,u,p):pennant(c,u,p,compact)))
+    const badges=variants.map(compact=>withState(c,u,panorama?insignia(c,u,p,record):pennant(c,u,p,compact,record)))
     const labels=badges.map(base=>withKit(c,u,p,base,false))
     const fallback=withKit(c,u,p,badges.at(-1),true)
     if(u.stock&&!labels.includes(fallback))labels.push(fallback)

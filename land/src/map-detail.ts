@@ -12,7 +12,10 @@ function random(seed: number) {
 function paper(water: boolean) {
   const n=640, tile=document.createElement("canvas");
   tile.width=tile.height=n;
-  const c=tile.getContext("2d")!, image=c.createImageData(n,n);
+  // Keep this small, immutable source in CPU memory where supported.
+  const c=tile.getContext("2d",{willReadFrequently:true});
+  if (!c) return null;
+  const image=c.createImageData(n,n);
   const rng=random(water?542:993), field=new Float32Array(n*n);
   for (const [size,amp] of [[128,24],[32,12],[10,9],[4,6],[2,6]]) {
     const m=n/size, a=Float32Array.from({length:m*m},()=>rng()-.5);
@@ -57,10 +60,16 @@ function shores(q:Tile){
 }
 
 export function mapDetail(canvas:HTMLCanvasElement) {
-  const ctx=canvas.getContext("2d",{alpha:false})!;
-  const sand=ctx.createPattern(paper(false),"repeat")!, ocean=ctx.createPattern(paper(true),"repeat")!;
-  const paperScale=new DOMMatrix().scale(.36);
-  sand.setTransform(paperScale);ocean.setTransform(paperScale);
+  const surface=canvas.getContext("2d",{alpha:false});
+  if (!surface || surface.isContextLost?.()) return null;
+  const ctx=surface;
+  function texture(water:boolean) {
+    const source=paper(water);
+    const pattern=source && ctx.createPattern(source,"repeat");
+    pattern?.setTransform(new DOMMatrix().scale(.36));
+    return pattern;
+  }
+  const sand=texture(false), ocean=texture(true);
   const land=cells.filter(q=>q.terrain!=="sea");
   const shore=land.map(q=>({q,sides:shores(q)})).filter(x=>x.sides.length);
   const line=(path:string|Path2D,color:string|undefined,width=.45,fill?:string)=>{
@@ -194,7 +203,10 @@ export function mapDetail(canvas:HTMLCanvasElement) {
     ctx.save();
     const B=THEATRE_BOUNDS;
     ctx.beginPath();ctx.rect(B.x,B.y,B.width,B.height);ctx.clip();
-    ctx.fillStyle=ocean;ctx.fillRect(B.x,B.y,B.width,B.height);
+    // A lost texture source may paint transparent even when the main
+    // canvas is healthy. Keep a solid coastline under both patterns.
+    ctx.fillStyle="#528b97";ctx.fillRect(B.x,B.y,B.width,B.height);
+    if(ocean){ctx.fillStyle=ocean;ctx.fillRect(B.x,B.y,B.width,B.height);}
     line(graticule,"#17394638",.42);line(waves,"#ecf5cf42",.48);
     // Egypt, Libya and the Sahara continue outside the playable rectangle.
     // Neutral trim here avoids inventing coastlines along those three rims.
@@ -229,7 +241,8 @@ export function mapDetail(canvas:HTMLCanvasElement) {
       for(let i=1;i<6;i++)mass.lineTo(...q.outline[i]);
       mass.closePath();
     }
-    ctx.fillStyle=sand;ctx.fill(mass);
+    ctx.fillStyle="#e8cb98";ctx.fill(mass);
+    if(sand){ctx.fillStyle=sand;ctx.fill(mass);}
     line(beach,"#4c4d32c4",.72);
     if(z>.58)for(const q of inView)at(q.x,q.y,()=>detail(q));
     ctx.restore();

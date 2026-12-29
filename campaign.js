@@ -574,7 +574,10 @@ function bind(Native,map){
       add('works',h,project.item?.replaceAll('-',' ')||'Construction',project.stages+' completed stages','Under way')
     for(const [h,type] of Object.entries(v.repair_sites?.[side]||{}))add('works',h,'Repair facility',place.get(h)||h,type==='major'?'Major':'Temporary')
     for(const rows of Object.values(pages))rows.sort((a,b)=>Number(b.alert)-Number(a.alert)||(a.hex||'').localeCompare(b.hex||'')||a.title.localeCompare(b.title))
-    return {side,turn:c.turn,stage:c.stage,stocks,trucks,aircraft,ready,pages}
+    // §20.4. Use the same acting side and support clock as the order panel.
+    // A game without a production ledger has no pool figures to report.
+    const production=s.production?{production:mod('production').summary(c)}:{}
+    return {side,turn:c.turn,stage:c.stage,stocks,trucks,aircraft,ready,pages,...production}
   }
   view(){return json(this.presentation())}
   placements(piece){return this.raw.placements(piece)}

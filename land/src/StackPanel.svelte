@@ -18,12 +18,14 @@
     view,
     hex,
     ticked = [],
+    stackPicker,
     takeBack = [],
     ontoggle,
     onorder,
     preview,
   }: {
     view: View; hex: string | null; ticked?: PieceId[]; takeBack?: PieceId[];
+    stackPicker?: { all: boolean; change: (whole: boolean)=>void };
     ontoggle?: (id: PieceId) => void; onorder?: (o: Order) => void; preview?: PrisonerPreview;
   } = $props();
 
@@ -108,6 +110,13 @@
       <span class="hex">{hex}</span>
       <span class="terrain">{info.place ? `${info.place} · ` : ""}{info.terrain}{info.coastal ? ", coastal" : ""}</span>
     </h2>
+    {#if stackPicker}
+      <div class="stack-picker" data-testid="stack-picker">
+        <span>{ticked.length} selected</span>
+        <button type="button" disabled={!ticked.length} onclick={()=>stackPicker?.change(false)}>Clear ticks</button>
+        <button type="button" disabled={stackPicker.all} onclick={()=>stackPicker?.change(true)}>Restore ticks</button>
+      </div>
+    {/if}
     {#each view.field?.damage?.filter(d=>d.hex===hex) || [] as d}
       <p class="prisoners" data-testid="network-status">{[d.closed && 'Workshop closed',d.rail && 'Rail line cut',d.road && 'Road reduced to track',d.work && 'Engineering in progress'].filter(Boolean).join(' · ')}</p>
     {/each}
@@ -364,6 +373,17 @@
     font-variant-numeric: tabular-nums;
     font-weight: 700;
   }
+  .stack-picker {
+    display:flex; gap:5px; align-items:center; flex-wrap:wrap;
+    margin-bottom:7px; font-size:14px;
+  }
+  .stack-picker span {margin-right:auto}
+  .stack-picker button {
+    padding:5px 8px; border:1px solid #917343; background:#fff9eb;
+    color:#12394e; border-radius:3px; font:inherit; cursor:pointer
+  }
+  .stack-picker button:hover:enabled {background:#f6da9b}
+  .stack-picker button:disabled {opacity:.58;cursor:default}
   .terrain {
     color: #555;
     font-weight: 400;

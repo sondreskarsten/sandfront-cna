@@ -1,5 +1,5 @@
 import type { Engine } from "./engine";
-import type { HexId, Illegal, Piece, PieceId, View } from "./types";
+import type { HexId, Illegal, Piece, PieceId, Reach, View } from "./types";
 
 type Lead = { id: PieceId; hex: HexId };
 type Reader = Pick<Engine, "reachable" | "preview">;
@@ -32,6 +32,18 @@ export function interruptedMarch(v: View) {
     return !parent || !members.has(parent);
   });
   return leads.length ? {hex, leads} : null;
+}
+
+// Only the destination is remembered in the local UI. After contact the
+// engine may offer an entirely different route or no route at all.
+export type MarchGoal = {side: NonNullable<View["to_act"]>; pieces: PieceId[]; destination: HexId};
+export function returnDestination(v: View, goal: MarchGoal, selected: PieceId[], routes: Reach[]) {
+  const stop = interruptedMarch(v);
+  if (!stop || goal.side !== v.to_act || goal.destination === stop.hex ||
+      selected.length !== stop.leads.length ||
+      !stop.leads.every(id => selected.includes(id) && goal.pieces.includes(id)) ||
+      !goal.pieces.every(id => v.paused!.pieces.includes(id))) return null;
+  return routes.some(r => r.hex === goal.destination) ? goal.destination : null;
 }
 
 // Offer field formations only. A detached element at a different hex can

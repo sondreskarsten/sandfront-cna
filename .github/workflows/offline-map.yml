@@ -10,6 +10,9 @@ on:
       - 'theatre3d/*.css'
       - 'theatre3d/test-*.py'
       - 'theatre3d/test_september.py'
+      - 'tests/staff-positions.mjs'
+      - 'tests/playtest-positions.mjs'
+      - 'tests/assault-hq.mjs'
       - 'theatre3d/test-*.mjs'
       - 'land-orders.js'
       - 'land.css'
@@ -28,7 +31,7 @@ concurrency:
 jobs:
   reserves:
     runs-on: ubuntu-24.04
-    timeout-minutes: 24
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -51,6 +54,9 @@ jobs:
           node --test --test-concurrency=1 tests/september-opening.mjs tests/september-imports.mjs tests/crusader-pass.mjs
           python -X utf8 -u theatre3d/test-completed-assault.py "$RESERVE_SAVES" proof/handovers
           python -B -X utf8 -u theatre3d/test-command-room.py "$RESERVE_SAVES" proof/command-room
+          node tests/assault-hq.mjs
+          node tests/staff-positions.mjs "$RUNNER_TEMP/role-positions"
+          python -B -X utf8 -u theatre3d/test-staff-orders.py "$RUNNER_TEMP/role-positions" proof/staff-orders
       - name: Select a damaged railway and check neighbouring formations at two zoom levels
         run: python -X utf8 -u theatre3d/test-works-markers.py proof/handovers/markers
       - name: Stage trucks, assign and return transport, and check automatic command
@@ -120,6 +126,12 @@ jobs:
           node tests/video-tripoli-review.mjs --fixtures "$RUNNER_TEMP/maint"
           node tests/video-flak-review.mjs --fixtures "$RUNNER_TEMP/fire"
           failed=0
+          python -B -X utf8 -u theatre3d/test-browser-start.py proof/beginner || failed=1
+          if node tests/playtest-positions.mjs "$RUNNER_TEMP/player-positions"; then
+            python -B -X utf8 -u theatre3d/test-playtest-notes.py "$RUNNER_TEMP/player-positions" proof/player-choices || failed=1
+          else
+            failed=1
+          fi
           node theatre3d/test-opening-matrix.mjs || failed=1
           python -X utf8 -u theatre3d/test-movement-opening.py proof/opening || failed=1
           node --test tests/video-round33-counter.mjs || failed=1
@@ -198,7 +210,7 @@ jobs:
           retention-days: 2
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -229,9 +241,9 @@ jobs:
           mkdir -p proof
           failed=0
           node theatre3d/test-facts.mjs || failed=1
-          node --test theatre3d/test-scene-still.mjs || failed=1
+          node --test theatre3d/test-scene-still.mjs theatre3d/test-stack-badges.mjs || failed=1
           node --test theatre3d/test-scorpion.mjs || failed=1
-          for test in initiative map-orders field-guide escort mounted scorpion unit-icons unit-controls starting-stores readings deployment-map production-credit; do
+          for test in initiative map-orders stack-badges field-guide escort mounted scorpion unit-icons unit-controls starting-stores readings deployment-map production-credit; do
             mkdir -p "proof/$test"
             python -X utf8 -u "theatre3d/test-$test.py" "proof/$test" || failed=1
           done
@@ -273,6 +285,7 @@ jobs:
           else
             failed=1
           fi
+          python -X utf8 -u theatre3d/test-parity.py --recovery proof/recovery || failed=1
           python -X utf8 -u theatre3d/test-delivery.py || failed=1
           mkdir -p proof/command
           export SANDFRONT_CAPTURE=1 SANDFRONT_PROOF="$PWD/proof/command"

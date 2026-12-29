@@ -12,9 +12,12 @@ function renderIcon(canvas,row,width){
   if(row.metrics)return serviceStrip(canvas,row,width)
   const values=levels(row)
   canvas.width=width*2;canvas.height=Math.round(width*.29)*2
-  const ctx=canvas.getContext('2d')
-  ctx.scale(2,2)
-  drawKit(ctx,width/2,canvas.height/4,width,values)
+  const ctx=canvas.getContext('2d',{willReadFrequently:true})
+  canvas.hidden=!ctx||!!ctx.isContextLost?.()
+  if(!canvas.hidden){
+    ctx.scale(2,2)
+    drawKit(ctx,width/2,canvas.height/4,width,values)
+  }
   const summary=channels.map((k,i)=>titles[i]+' '+row[k].label).join(', ')
   canvas.setAttribute('role','img')
   canvas.setAttribute('aria-label',summary)
@@ -53,6 +56,17 @@ export function supplyDock(board,refresh,inspect,service){
   const list=$('[data-list]'),roster=$('.sf3-roster'),status=$('[data-status]')
   const announcement=$('.sf3-announcement')
   let stack=null,current=null,last='',hex=null,dismissed=null,restoring=false
+  // The textual readings remain available if the graphics device resets.
+  // Rebuild using the current side and selection, never a captured unit.
+  panel.addEventListener('contextlost',event=>{
+    if(event.target instanceof HTMLCanvasElement)event.target.hidden=true
+  },true)
+  panel.addEventListener('contextrestored',event=>{
+    if(event.target instanceof HTMLCanvasElement && current && !panel.hidden){
+      last=''
+      refresh()
+    }
+  },true)
   function layout(){
     if(roster.hidden)return
     const box=board.getBoundingClientRect(),dock=panel.getBoundingClientRect()

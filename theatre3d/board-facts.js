@@ -41,7 +41,14 @@ export function boardFacts(board,svg){
     const r=board.getBoundingClientRect()
     return document.elementsFromPoint(r.left+r.width/2,r.top+r.height/2).find(el=>el.dataset.hex&&svg.contains(el))?.dataset.hex
   }
-  let pointer=null,last='',frame=0
+  let pointer=null,last='',frame=0,highlight=null
+  function highlightStack(hex){
+    if((highlight?.dataset.hex??null)===(hex??null))return
+    highlight?.removeAttribute('data-stack-hover')
+    highlight=hex?svg.querySelector('.base .hex[data-hex="'+hex+'"]'):null
+    highlight?.setAttribute('data-stack-hover','')
+    svg.toggleAttribute('data-over-stack',!!highlight)
+  }
   function hide(){
     panel.hidden=true
     // No previous commander's loadout should remain in a hidden report.
@@ -50,6 +57,8 @@ export function boardFacts(board,svg){
   }
   function show(){
     frame=0
+    const badge=pointer?svg.stackBadgeAt?.(...pointer):undefined
+    highlightStack(badge?.hex)
     const scale=Number(svg.dataset.scale)
     const tier=scale>=6.5?4:scale>=4.5?3:scale>=3.45?2:0
     const transport=visibleTransport(board,field.transport)
@@ -61,7 +70,7 @@ export function boardFacts(board,svg){
     const r=board.getBoundingClientRect()
     const [x,y]=pointer||[r.left+r.width/2,r.top+r.height/2]
     const hit=document.elementsFromPoint(x,y).find(el=>el.dataset.hex&&svg.contains(el))
-    const id=pinned?selected:hit?.dataset.hex
+    const id=pinned?selected:badge===undefined?hit?.dataset.hex:badge?.hex
     const works=id&&overlays.querySelector(`[data-works-at="${id}"]`)?.getAttribute('aria-label')
     const logistics=transportText(transport?.get(id))
     const key=id?String(tier)+id+!!pointer+!!pinned+(works||'')+logistics:''
@@ -92,5 +101,5 @@ export function boardFacts(board,svg){
   svg.addEventListener('pointermove',move)
   svg.addEventListener('click',schedule)
   svg.addEventListener('pointerleave',leave)
-  return {center,schedule,dispose(){marks.remove();cancelAnimationFrame(frame);svg.removeEventListener('click',schedule);svg.removeEventListener('pointermove',move);svg.removeEventListener('pointerleave',leave);panel.remove()}}
+  return {center,schedule,dispose(){highlightStack();marks.remove();cancelAnimationFrame(frame);svg.removeEventListener('click',schedule);svg.removeEventListener('pointermove',move);svg.removeEventListener('pointerleave',leave);panel.remove()}}
 }

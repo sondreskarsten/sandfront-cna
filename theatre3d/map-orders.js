@@ -63,7 +63,7 @@ let offer=null,layer=null
 globalThis.sandfrontOrders=next=>{
   offer=next
   layer?.update()
-  return hex=>layer?.pick(hex)??false
+  return (hex,preview)=>layer?.pick(hex,preview)??false
 }
 
 export function mapOrders(board,svg,refresh){
@@ -338,7 +338,7 @@ export function mapOrders(board,svg,refresh){
     if(row.route){
       const r=row.route
       q('b').textContent=(names.get(offer.move.from)||offer.move.from)+' → '+(names.get(r.hex)||r.hex)+
-        ' · '+facts(r.hex).terrain+' · '+count(r.path.length,'step')
+        ' · '+facts(r.hex).terrain+' terrain · '+count(r.path.length,'step')
       detail.textContent=routeDetail(offer.move,r)
     }else if(row.rail){
       const r=row.rail
@@ -376,8 +376,10 @@ export function mapOrders(board,svg,refresh){
     try{
       const why=await offer.check(row.id)
       if(draft!==ticket)return
-      if(why){warning.textContent=why;confirm.textContent='Unavailable';return}
-      if(row.warning)warning.textContent=row.warning
+      if(typeof why==='string'&&why){warning.textContent=why;confirm.textContent='Unavailable';return}
+      if(why?.extra)detail.textContent='Also moving · '+count(why.extra,'attached unit')+'. '+detail.textContent
+      if(why?.pin)ticket.pin=why.pin
+      warning.textContent=[ticket.pin,why?.note||row.warning].filter(Boolean).join(' ')
       confirm.textContent=row.trip?'Dispatch trucks':offer.move?'Confirm '+verb(offer.move).toLowerCase():
         row.section==='First line'&&/^attach-T\d+/.test(row.id)?'Assign trucks':action||'Confirm order'
       confirm.disabled=false
@@ -453,7 +455,8 @@ export function mapOrders(board,svg,refresh){
     }
     if(!items.length)hint.textContent=m?.refusal||'No destinations available. Check the selected pieces in the orders panel.'
   }
-  function pick(hex){
+  function pick(hex,preview=false){
+    if(!active && preview && offer?.move?.resumed && bySite.has(hex))setOpen(true)
     if(!active)return false
     if(sending)return true
     const here=bySite.get(hex)
@@ -484,7 +487,7 @@ export function mapOrders(board,svg,refresh){
       marks.append(outlines,selection)
       q('small').textContent=offer.side+' · '+(offer.move?offer.move.from:offer.support.title)
       const m=offer.move
-      q('strong').textContent=m?verb(m)+' · '+(m.pieces.length===1?m.pieces[0]:count(m.pieces.length,'piece')):'Preview order'
+      q('strong').textContent=m?verb(m)+' · '+(m.pieces.length===1?'1 selected · '+m.pieces[0]:m.pieces.length+' selected'):'Preview order'
       list(!m&&bySite.has(offer.hex)?offer.hex:null)
       if(railway&&!focusSite&&bySite.size&&!draft)frame(bySite.keys().next().value)
       ;(sites?siteSelect:select.disabled||select.hidden?cancel:select).focus({preventScroll:true})
@@ -534,7 +537,8 @@ export function mapOrders(board,svg,refresh){
       :only?'Order · '+only:n?'Orders · '+n+' here':'Orders · '+rows.length+' total'
     if(sites)start.textContent=sites.has(offer.hex)?'Supply · '+offer.hex:'Supply · '+sites.size+' sites'
     if(railway)start.textContent='Rail · '+count(rows.length,'order')
-    start.title=m?'Preview a route before committing. Direct map clicks still move immediately.':'Find and preview support orders across the theatre'
+    start.title=m?.resumed?'Movement after contact. Click a destination to preview it before confirming.':
+      m?'Preview a route before committing. Direct map clicks still move immediately.':'Find and preview support orders across the theatre'
     if(m?.purpose==='move' && !rows.length && !m.fuelShort){
       start.textContent='Movement details · '+m.from
       start.title='Review this selection. No move is available.'
@@ -543,6 +547,8 @@ export function mapOrders(board,svg,refresh){
       start.textContent='Need '+m.fuelShort+' more fuel · '+m.from
       start.title=m.refusal
     }
+    // Keep the accessible name in step with the location and order mode.
+    start.setAttribute('aria-label',start.textContent)
     if(!m&&!rows.length&&!sites?.size)root.hidden=true
   }
   function dismiss(){
@@ -551,7 +557,7 @@ export function mapOrders(board,svg,refresh){
     start.focus({preventScroll:true})
   }
   function escape(event){
-    if(event.key!=='Escape'||!active||document.querySelector('dialog[open]'))return
+    if(event.key!=='Escape'||!active||event.target?.closest?.('[data-testid="reader"]')||document.querySelector('dialog[open]'))return
     event.preventDefault()
     event.stopPropagation()
     dismiss()
@@ -599,7 +605,9 @@ export function mapOrders(board,svg,refresh){
     }catch{ /* preserve the selection and let the native log explain refusals */ }
     if(ticket!==draft)return
     sending=siteSelect.disabled=cancel.disabled=select.disabled=all.disabled=false
-    warning.textContent='Order declined. Check the log, then choose again or cancel.'
+    warning.textContent=offer.move?.assault
+      ? (ticket.pin||'Assault move declined. Check the log.')+' To try a normal move, cancel and untick Assault.'
+      : 'Order declined. Check the log, then choose again or cancel.'
     confirm.textContent='Declined'
   }
   layer={update,pick}

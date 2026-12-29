@@ -14,7 +14,7 @@ declare global {
   interface Window {
     SandCampaign: {bind:(engine:typeof Game,map:typeof geography)=>CampaignClient}
     sandfrontUnitView?: (view: View, report: () => Situation | null, coastal: () => Coastal | null, journeys?: () => unknown) => void
-    sandfrontOrders?: (options: MapOrders | null) => ((hex: HexId) => boolean) | undefined;
+    sandfrontOrders?: (options: MapOrders | null) => ((hex: HexId, preview?: boolean) => boolean) | undefined;
     sandfrontEvents?: (result: ApplyResult) => void
   }
 }
@@ -29,7 +29,7 @@ export interface MapOrders {
     sites: import("./types").FieldMarker[];
     needs: { hex: HexId; name: string; water: boolean; stores: boolean }[];
   };
-  move: {purpose: Purpose; from: HexId; pieces: string[]; assault: boolean; fuel: string;
+  move: {purpose: Purpose; resumed?: boolean; from: HexId; pieces: string[]; assault: boolean; fuel: string;
     retreat?: { distance: number; stand?: number; note?: string };
     fuelShort?: number;
     autoSupplyFuel?: number;
@@ -38,7 +38,7 @@ export interface MapOrders {
   locate: (hex: HexId, offset?: { x: number; y: number }) => void | (() => void);
   planning: (open: boolean) => void;
   pin: (hex: HexId | null) => void;
-  check: (id: string) => Promise<string | null>;
+  check: (id: string) => Promise<string | {note:string;extra:number;pin?:string} | null>;
   issue: (id: string) => Promise<boolean>;
 }
 import type { LaneDistances, Situation } from "./types";
@@ -87,6 +87,19 @@ export class LocalEngine implements Engine {
   /** The wasm game itself, for test builds' synchronous `window.__cna`. */
   private constructor(readonly game: LocalGame) {}
 
+  // The map and staff reader use the same, sometimes expensive, field report.
+  // A retained map callback cannot retrieve a report after an order or reload.
+  private current?: { position: View; report?: Situation | null };
+  situation(position: View): Situation | null {
+    const frame = this.current;
+    if (!frame || frame.position !== position || !position.to_act || position.over) return null;
+    if (frame.report === undefined) {
+      const report = this.game.situation?.();
+      frame.report = report?.side === position.to_act ? report : null;
+    }
+    return frame.report;
+  }
+
   /** A new game of `scenario` (a slug from `scenarios()`). */
   static newGame(scenario: string, seed: number, combined=false, navalRail=true, readings: CampaignReadings={}, attachedTrucks=false): LocalEngine {
     if (!combined && attachedTrucks) return new LocalEngine(Game.landWithAttachedTrucks(scenario, BigInt(seed)));
@@ -120,9 +133,10 @@ export class LocalEngine implements Engine {
 
   async view(): Promise<View> {
     const view = JSON.parse(this.game.view()) as View;
+    this.current = {position: view};
     const game = this.game;
     if (typeof window !== "undefined") {
-      window.sandfrontUnitView?.(view, () => game.situation?.() ?? null,
+      window.sandfrontUnitView?.(view, () => this.situation(view),
         () => view.to_act === "axis" && view.combined && !view.over ? game.coastal?.() ?? null : null,
         () => view.combined && !view.over ? game.journeys?.() ?? null : null);
     }
@@ -155,6 +169,7 @@ export class LocalEngine implements Engine {
 
   async apply(side: Side, order: Order): Promise<ApplyResult> {
     const result = JSON.parse(this.game.apply(side, JSON.stringify(order))) as ApplyResult;
+    if ("ok" in result) this.current = undefined;
     // The 3D layer draws a still trace of the order from the same events the log prints.
     if (typeof window !== "undefined") window.sandfrontEvents?.(result);
     return result;

@@ -13,6 +13,7 @@ import {gear,loadout} from './unit-gear.js'
 import {serviceModel,serviceModelKey} from './service-models.js'
 import {asUnit} from './services.js'
 import {fieldBanners} from './field-banners.js'
+import {stackBadges} from './stack-badges.js'
 
 // Local coordinates use one map hex radius as the world unit. An orthographic
 // projection compensates for pitch so the board plane always lands on the SVG.
@@ -159,6 +160,7 @@ export function openScene(board,svg,canvas,labels){
   const ink=labels.getContext('2d')
   let all=[]
   function draw(angle,figures,perspective,dock,service,showFront,showTransit){
+    delete svg.stackBadgeAt
     // Camera and the original interactive SVG share the same ground-plane
     // projection. Only the presentation changes. Never derive the next
     // camera from a CSS-transformed bounding box.
@@ -386,6 +388,22 @@ export function openScene(board,svg,canvas,labels){
       return {x:width/2+(X-cx)*r*scale,y:height/2+(Z-cz)*r*scale*(perspective?s:1)}
     }
     const ink2=service.active?null:fieldOverlay(ink,cells,project,point,{showFront,showTransit,width,height})
+    // Project each corner separately so the rim follows the ground at every pitch.
+    const site=cells.get(svg.querySelector('.overlays [data-testid="duty-site"]')?.dataset.location)
+    if(visible(site)){
+      const rim=cells.shape.map(([dx,dz])=>point(site.x+dx,site.z+dz))
+      if(rim.every(Boolean)){
+        ink.save()
+        ink.beginPath()
+        ink.moveTo(rim[0].x,rim[0].y)
+        for(const p of rim.slice(1))ink.lineTo(p.x,p.y)
+        ink.closePath()
+        ink.lineJoin='round'
+        ink.lineWidth=5;ink.strokeStyle='#083f46';ink.stroke()
+        ink.lineWidth=2.5;ink.strokeStyle='#ffdf79';ink.stroke()
+        ink.restore()
+      }
+    }
     canvas.dataset.works=String(works);canvas.dataset.stocks=String(stocks)
     canvas.dataset.front=ink2?ink2.zones+','+ink2.lines:''
     canvas.dataset.trace=ink2?String(ink2.marks):''
@@ -394,14 +412,17 @@ export function openScene(board,svg,canvas,labels){
     canvas.dataset.journeys=ink2?ink2.under.links+','+ink2.under.plates+','+ink2.under.pipes:''
     service.draw(project,width,height)
     const selectedPort=service.active?.kind!=='air'?service.active?.hex:null
+    const badgesOnMap=stackBadges(ink,board,svg)
     fieldBanners(ink,service.active?[]:all,project,{serviceBounds,selectedPort,figures,perspective,width,height,left,top,board,far:svg.classList.contains('far'),
-      transport:!FS.field.decision&&!board.hasAttribute('data-field-order')?transport:null})
+      record:badgesOnMap.record,transport:!FS.field.decision&&!board.hasAttribute('data-field-order')?transport:null})
+    if(figures&&!service.active)svg.stackBadgeAt=badgesOnMap.at
     canvas.dataset.models=String([...field.values()].filter(u=>visible(cells.get(u.hex))).length)
     canvas.dataset.support=String(supportCount)
     canvas.dataset.hexes=String(cells.size)
     return service.active?asUnit(service.active):all.find(u=>u.selected)
   }
   return {draw,dispose(){
+    delete svg.stackBadgeAt
     for(const b of batches.values())b.dispose()
     still.dispose()
     ground.dispose()

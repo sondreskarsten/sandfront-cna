@@ -83,6 +83,33 @@ def exercise(browser, width, height, support):
     plan = test('sf3-plan')
     expect(plan).to_be_visible(timeout=30000)
     snap('support' if support else 'movement')
+    if not support and not phone:
+        panel = page.locator('aside.side .panels')
+        panel.evaluate("el => el.scrollTop = el.scrollHeight")
+        def shift_click(site):
+            page.keyboard.down('Shift')
+            try:
+                hit(site)
+            finally:
+                page.keyboard.up('Shift')
+        shift_click('C4021')
+        trace = test('custom')
+        expect(test('send-path')).to_be_in_viewport(ratio=1)
+        expect(test('undo-path')).to_be_in_viewport(ratio=1)
+        expect(test('trace-cost')).to_contain_text('1 CP · 1 fuel')
+        snap('traced')
+        # Two identical endpoints with different paths must not share a price.
+        shift_click('C4020')
+        shift_click('C4021')
+        expect(trace).to_contain_text('C4021 → C4020 → C4021')
+        expect(test('trace-cost')).to_have_count(0)
+        expect(trace).to_contain_text('No quote')
+        test('undo-path').click()
+        test('undo-path').click()
+        expect(test('trace-cost')).to_contain_text('1 CP · 1 fuel')
+        test('undo-path').click()
+        expect(test('send-path')).to_have_count(0)
+        assert saved() == before
     press('plan')
     draft = page.locator('#sf3-draft')
     target = 'B5331' if support else 'C4021'
@@ -259,6 +286,7 @@ def exercise(browser, width, height, support):
         expect(check).to_be_checked()
         guide = page.locator('.sf-guide')
         expect(guide.locator('h2')).to_have_text('Control at C3922')
+        expect(test('resume-quote')).to_have_count(0)
         expect(guide).to_contain_text('Clear the box to withhold control')
         expect(guide.locator('.sf-guide-title button')).to_contain_text('10.16')
         expect(test('review-decision')).to_have_count(0)
@@ -274,10 +302,31 @@ def exercise(browser, width, height, support):
         expect(guide.locator('h2')).to_have_text('March interrupted · C4020', timeout=30000)
         expect(test('interrupted-march')).to_be_enabled()
         stopped=saved()
+        if not phone:
+            test('interrupted-march').click()
+            expect(test('resume-quote')).to_contain_text('Preview again to C4021')
+            expect(test('role-actions').get_by_role('button', name='Find stopped formation')).to_have_count(0)
+            snap('resume-shortcut')
+            test('resume-quote').click()
+            expect(test('sf3-choice')).to_have_value(target)
+            expect(test('sf3-confirm')).to_be_enabled()
+            assert saved()==stopped, 'Looking up the last destination sent an order'
+            press('cancel')
+            assert saved()==stopped
         page.evaluate('window.scrollTo(0,0)')
         hit('C4020')
         expect(plan).to_be_visible()
         assert saved()==stopped, 'Selecting a halted formation sent an order'
+        if not phone:
+            # After the camera returns from a control decision, a tap on
+            # the ground must not spend the halted group's movement.
+            hit(target)
+            expect(test('sf3-choice')).to_have_value(target)
+            expect(test('sf3-confirm')).to_be_enabled()
+            assert saved()==stopped, 'Destination after contact sent an unconfirmed order'
+            snap('check-resumed-destination')
+            press('cancel')
+            assert saved()==stopped
         press('plan')
         test('sf3-choice').select_option(target)
         expect(test('sf3-compare')).to_be_hidden()
@@ -287,6 +336,7 @@ def exercise(browser, width, height, support):
         after=json.loads(saved())
         assert 'reaction' in after['pending']
         expect(guide.locator('h2')).to_have_text('React to movement')
+        expect(test('resume-quote')).to_have_count(0)
         expect(guide.locator('.sf-guide-title button')).to_contain_text('8.5')
         check_camera(selected_scale)
         expect(test('log')).to_contain_text('fuel')

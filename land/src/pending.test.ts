@@ -51,13 +51,18 @@ describe("pending", () => {
     expect(stopped[1]).toContain("Declare");
   });
 
+  it("still asks for a draft when only the second side is waiting", () => {
+    expect(pendingTitle({ sealed: { step: "assign-forces", waiting: ["cw"] } })).toBe("Draft force assignment · Commonwealth");
+    expect(pendingTitle({ sealed: { step: "gun-positions", waiting: ["axis"] } })).toBe("Draft gun positions · Axis");
+  });
+
   it("names every variant", () => {
     expect(all.map(pendingKind)).toEqual(["set-up", "declare-zoc", "reaction", "sealed", "retreat-before-assault", "forced-retreat", "fleet-strike", "harbour-damage", "losses", "patrol-report", "patrol-loss"]);
     expect(all.map(pendingTitle)).toEqual([
       "Set-up · Axis",
       "ZOC declaration · Commonwealth",
       "Reaction · Commonwealth",
-      "Sealed barrage · Axis",
+      "Draft barrage · Axis",
       "Retreat before assault · Commonwealth",
       "Forced retreat · Commonwealth",
       "Strike on the fleet · Axis",

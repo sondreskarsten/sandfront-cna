@@ -668,6 +668,8 @@ export interface FieldMarker {
 export type SituationRow={hex:string;place?:string;id?:string;title:string;detail:string;label:string;alert:boolean}
 export type Situation={
   side:Side;turn:number;stage:number;trucks:number;aircraft:number;ready:number
+  /** Acting side's replacement summary, only in scenarios with a production ledger. */
+  production?:string[]
   stocks:Record<'stores'|'ammo'|'water'|'fuel',number>
   pages:Record<'ground'|'supplies'|'transport'|'air'|'works',SituationRow[]>
 }

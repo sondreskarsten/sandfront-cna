@@ -85,7 +85,7 @@ export function pendingTitle(p: Pending): string {
   if ("set-up" in p) return `Set-up · ${sideName(p["set-up"].side)}`;
   if ("declare-zoc" in p) return `ZOC declaration · ${sideName(p["declare-zoc"].side)}`;
   if ("reaction" in p) return `Reaction · ${sideName(p.reaction.side)}`;
-  if ("sealed" in p) return `Sealed ${STEP[p.sealed.step]} · ${sideName(p.sealed.waiting[0] ?? null)}`;
+  if ("sealed" in p) return `Draft ${STEP[p.sealed.step]} · ${sideName(p.sealed.waiting[0] ?? null)}`;
   if ("retreat-before-assault" in p) return `Retreat before assault · ${sideName(p["retreat-before-assault"].side)}`;
   if ("forced-retreat" in p) return `Forced retreat · ${sideName(p["forced-retreat"].side)}`;
   if ("fleet-strike" in p) return `Strike on the fleet · ${sideName(p["fleet-strike"].side)}`;

@@ -19,8 +19,11 @@
     ontoggle,
     onorder,
     sealed = null,
+    editingAssignments = $bindable(false),
+    locate,
     reaches = [],
     pass = null,
+    defaultLosses = false,
   }: {
     view: View;
     ticked: PieceId[];
@@ -28,14 +31,20 @@
     onorder: (o: Order) => void;
     /** The engine's options for the pending sealed step, for the side to act. */
     sealed?: { ok: SealedOptions } | { ok: null; illegal: Illegal } | null;
+    editingAssignments?: boolean;
+    locate?: (hex: HexId) => void;
     /** The hexes the ticked stack may retreat to, for the counts. */
     reaches?: Reach[];
     /** The engine's preview of Pass while a forced retreat is pending. */
     pass?: PreviewResult | null;
+    defaultLosses?: boolean;
   } = $props();
 
   const pending = $derived(view.pending!);
   const kind = $derived(pendingKind(pending));
+  let panel: SealedPanel | undefined = $state();
+  export function editAssignments(order: Order) { panel?.editAssignments(order); }
+  export function focusAssignments() { panel?.focusAssignments(); }
 
   /** The ZOC ticks: every hex asked about starts as exerting, the usual answer. */
   let exerting: HexId[] = $state([]);
@@ -135,7 +144,7 @@
     {:else if "sealed" in pending}
       {#if sealed}
         {#key `${view.to_act}:${pending.sealed.step}`}
-          <SealedPanel {view} options={sealed} {onorder} />
+          <SealedPanel bind:this={panel} {view} options={sealed} {onorder} bind:editingAssignments {locate} />
         {/key}
       {/if}
     {:else if "retreat-before-assault" in pending}
@@ -146,7 +155,7 @@
       <p class="buttons"><button type="button" data-order="pass" onclick={() => onorder("pass")}>Pass: no (more) retreat</button></p>
     {:else if "forced-retreat" in pending}
       {@const d = pending["forced-retreat"]}
-      <p data-testid="retreat-order">{retreatOrderWords(d)}</p>
+      <p data-testid="retreat-order">{retreatOrderWords(d, view)}</p>
       <ul class="pieces">
         {#each d.pieces as id (id)}
           <li data-unit={id}>{name(id)}</li>
@@ -163,7 +172,7 @@
         {/if}
       </p>
       {#if pass}
-        {@const c = passConsequence(pass, name, d, view.combined)}
+        {@const c = passConsequence(pass, name, d, view.combined, defaultLosses)}
         <p class="consequence" data-testid="pass-consequence">{c.text}</p>
         <p class="buttons"><button type="button" data-order="pass" disabled={"illegal" in pass} onclick={() => onorder("pass")}>{c.button}</button></p>
       {/if}

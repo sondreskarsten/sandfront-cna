@@ -5,11 +5,15 @@
   import type { HexId, Illegal, PieceId, View } from "./types";
   import { dryMarch, fieldNavigator, formationObstacle, localMarch } from "./mobile-formations";
 
-  let { view, engine, selected, refusal = null, routesAvailable = true, locate, onready }: {
-    view: View; engine: Engine; selected: PieceId[]; refusal?: Illegal | null; routesAvailable?: boolean;
+  let { view, engine, staffSupport, selected, refusal = null, routesAvailable = true, locate, onready }: {
+    view: View; engine: Engine; staffSupport: boolean; selected: PieceId[]; refusal?: Illegal | null; routesAvailable?: boolean;
     locate: (hex: HexId, id: PieceId) => Promise<void>;
     onready: (hex: HexId, id: PieceId) => void;
   } = $props();
+  // A shortage is actionable even if this group can still march on foot.
+  // Only the engine preview below can name a unit that blocks the move.
+  const shortOfWater = $derived(view.combined && selected.some(id =>
+    view.pieces[id]?.side === view.to_act && (view.field?.units[id]?.dry ?? 0) > 0));
   const reason = $derived(formationObstacle(view, selected, refusal));
   type Dry = NonNullable<Awaited<ReturnType<typeof dryMarch>>>;
   type Lead = NonNullable<Awaited<ReturnType<typeof localMarch>>>;
@@ -104,6 +108,17 @@
     {/if}
   </div>
 {/if}
+{#if shortOfWater}
+  <details class="obstacle" data-testid="water-orders">
+    <summary>Water shortage · {staffSupport ? "Staff handles delivery" : "Plan a delivery"}</summary>
+    {#if staffSupport}
+      Staff looks for a delivery in Truck transport after combat. To choose runs yourself, turn off support delegation in Commanders.
+    {:else}
+      In Truck transport after combat, check Logistics for a water run to the selected units.
+    {/if}
+    Units draw available water at the next Supply distribution.
+  </details>
+{/if}
 {#if searching || (next && name)}
   <button bind:this={jump} type="button" class="next" data-testid="next-formation" data-unit={next?.id}
     aria-live="polite" aria-disabled={searching} aria-busy={searching}
@@ -121,6 +136,8 @@
 
 <style>
   .obstacle{margin-top:7px;padding:6px 9px;border-left:3px solid #e4af58;color:#fff3d7;background:#0c232ba8;font:14px/1.35 var(--body)}
+  .obstacle summary{cursor:pointer;color:#ffe1a7;font-weight:700}
+  .obstacle[open] summary{margin-bottom:5px}
   .local{display:block;border:none;background:none;color:#ffdb89;font:600 14px/1.3 var(--body);text-align:left;margin:2px 0 0;padding:4px 0}
   .local:hover,.local:focus-visible{text-decoration:underline;color:#ffefc6}
   .local:focus-visible{outline:2px solid #ffd36d;outline-offset:2px}

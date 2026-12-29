@@ -24,6 +24,20 @@
 .map .hex:hover {fill:#fff5d7;fill-opacity:.3;stroke:#31291db0;stroke-width:.85}
 .map .place-area {fill:#573823;fill-opacity:.11}
 
+/* This relief layer is purely visual. The original SVG paths, pieces and
+   pointer targets stay in place even if both canvas contexts are lost. */
+.plainTerrain > canvas.relief {visibility:hidden}
+.plainTerrain:not(.sf3-active):not(.sf3-wide) > .map {background:#528b97}
+.plainTerrain:not(.sf3-active):not(.sf3-wide) .base .hex:not(:hover) {
+  fill:#e8cb98;fill-opacity:1;
+}
+.plainTerrain:not(.sf3-active):not(.sf3-wide) .base .hex.terrain-sea:not(:hover) {fill:#528b97}
+.plainTerrain:not(.sf3-active):not(.sf3-wide) .base .hex:is(.terrain-rough,.terrain-mountain):not(:hover) {fill:#bc9263}
+.plainTerrain:not(.sf3-active):not(.sf3-wide) .base .hex:is(.terrain-swamp,.terrain-delta,.terrain-heavy-vegetation):not(:hover) {fill:#93a774}
+.plainTerrain:not(.sf3-active):not(.sf3-wide) .base .hex.terrain-salt-marsh:not(:hover) {fill:#c2c39c}
+.plainTerrain:not(.sf3-active):not(.sf3-wide) .base .hex.terrain-gravel:not(:hover) {fill:#cab085}
+.plainTerrain:not(.sf3-active):not(.sf3-wide) .base .hex:hover {fill-opacity:.86}
+
 .map .hexside.escarpment {stroke:#493221;stroke-width:1.5}
 .map .hexside.ridge {stroke:#865127;stroke-width:1.75}
 .map .hexside.slope {stroke:#875331;stroke-width:1.18;stroke-dasharray:3.8 1.25}

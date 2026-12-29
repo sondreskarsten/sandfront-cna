@@ -1,82 +1,135 @@
 # Sandfront · North Africa 1940–43
 
-Open **[Sandfront-3D.html](Sandfront-3D.html)** in a desktop browser. The game, artwork, reference, map and engine work offline. The [standard client](Sandfront.html) uses the same orders and saves. No installation or login is required.
+## [Play Sandfront in your browser](https://sondreskarsten.github.io/sandfront-cna/)
 
-## Start a combined campaign
+Click the link above and wait for the title screen. To follow the illustrated opening, replace the random **Seed** with **7**. Otherwise, keep the default settings.
 
-Press **Play vs computer** to lead the Axis in **Graziani’s Offensive**. The computer takes the Commonwealth and both armies deploy automatically. To change sides, choose **Your side** first. The scenario, mode, seed and rules below the button apply when you press Play.
+Click **Play vs computer** to lead the Axis in **Graziani’s Offensive**. Both armies deploy automatically.
 
-To follow this example, set the seed to **7**. In **Combined operations**, your staff handles the opening air and supply orders before your first field decision. In **Land game**, supply is abstract and the initiative decision comes straight after deployment.
+Already playing? Click **Continue campaign** if it appears. Return in the same browser to the same website or offline file. The session log starts fresh when you reopen the game.
 
-- **Axis** holds initiative in this opening. Choose **Axis moves first** to lead the advance.
-- **Commonwealth** starts at **Organise forces** after the computer chooses the first side. Select a stack to reorganise or choose **Finish organisation**. Check **Objectives** for the scenario goals.
+![Sandfront title screen with the side, scenario, rules and Play vs computer controls](docs/play/start.png)
 
-In both solo modes, your staff assigns default combat losses when possible. In **Combined operations**, it also handles support orders and routine repairs. You choose moves, attacks and retreats. Open **Commanders** to change these settings or adjust the pace. During a computer turn, use **Pause**, then **Step** for one order, **Resume** to continue or **Take command** to play that side yourself.
+*To play all 111 turns, change Scenario to Full campaign below the Play button before starting.*
 
-Your staff can finish a completed assault automatically when it verifies that the same choices remain available in reserve release. It waits for you if an attack, retreat or capture placement still needs a decision. To step through those transitions yourself, clear **Finish assaults when no combat choices remain** in **Commanders**.
+<details>
+<summary><strong>Play offline with Chrome on Windows</strong></summary>
 
-During movement, **Continue to combat** appears when contact requires combat. When the engine allows you to finish immediately, choose **Review reserves** to keep the opportunity to move again or **Finish movement and combat** to move on. Expand **Raids and fuel** for local alternatives. Closing the list keeps your orders available.
+1. Click [the Sandfront-3D.html file page](https://github.com/sondreskarsten/sandfront-cna/blob/main/Sandfront-3D.html).
+2. In the upper right of the file page, click the down arrow labelled **Download raw file**.
+3. When the download finishes, hold **Ctrl** and press **J** to open Chrome’s downloads.
+4. Click **Sandfront-3D.html** to open the game. Keep this one file to play offline.
 
-If a selected group has no route, check the movement panel. **Show routes** selects a nearby formation in the same hex after the engine verifies a move. Fixed guns, attached battalions and vehicles short of water can hold up the whole group. Selecting the suggested formation leaves its position unchanged.
+</details>
 
-When a forced retreat would take the whole stack on a long detour, choose **Suggest orders**. **Split the stack** moves the first group and leaves a separate retreat order for the rest. Both groups have a checked exit when the offer appears. You can still choose a whole-stack route or select your own group.
+## Give your first orders
 
-In new Land games, moving a real supply unit draws one local fuel point on its first move of the stage. The preview shows the charge. Leave **Paid by** on automatic or choose a source for that move. Dummy supplies travel without fuel. Older saves keep their original costs. For the optional manual opening, see [trucks attached to headquarters](audit/2026-12-28-transport43/attached-ui.md) and [supply movement](audit/2026-12-28-transport43/supply-fuel.md).
+Your staff handles support, routine repairs and default combat losses. You choose moves, attacks and retreats. Watch the top bar for whose turn it is. The steps below use seed 7.
 
-**Play both sides** deploys both armies under your control. In this September opening, book the first two Axis convoys before assigning aircraft. **Deploy manually** lets you place both armies yourself.
+1. **Take the initiative.** Choose **Axis moves first**.
+2. **Keep your starting formations.** Choose **Finish organisation**. When reserve designation comes up, choose **Finish reserves** to continue without holding units back.
+3. **Move a formation.** With seed 7 and the default settings, the game selects the Libyan Parachute Regt HQ at Barce (B5504). Choose **Preview move**, pick **B5404** and check the cost of 1 CP and 0 fuel. Click **Confirm move**. To try a different formation, press **N** or click a friendly stack and tick the units to move. For a small group, choose **Clear ticks** and tick just those units. **Restore ticks** returns to the stack’s default selection. Outside preview, a click on a reachable empty hex can move them immediately. After a reaction interrupts a move, check the preview before continuing. **Preview again** can look up the last destination for the stopped formation. Its route and cost may have changed. This shortcut is available within a local session with private handovers off.
+4. **Check the result.** The log records what happened. Enemy control or a reaction can interrupt a march. Answer any pending decision, then look for **Show stopped formation** to resume. After contact the camera may return to a different place. Click a destination to preview the route and confirm it before moving. Open **Objectives** to check what scores.
 
-In the desktop 3D view, use **Split cargo by port** to choose a turn. Click a port name to find it on the map or its capacity to choose that destination. Pick a stage and a load. **Back to shipping** keeps your bookings. The staff handles these steps in solo play unless you take over support.
+If you play the **Commonwealth** in this opening, the computer chooses who moves first. Your first field decision is **Organise forces**. You can select a stack to reorganise it or press **Finish organisation**.
 
-[Combined operations](COMBINED.md) describes the turn sequence, available actions and known limits. For a shorter first battle, **Walk through a battle** demonstrates the Land Game.
+![First movement preview from Barce to B5404 with the cost and confirmation button](docs/play/orders.png)
 
-## Try a campaign finish
+*During a preview, use **Reports** to check your forces. Confirm or cancel the preview before issuing a different order.*
 
-**Save** any live game first. On the start screen, use **Load save** and select [the last order](examples/campaign-game-7-last-order.json). This is a played position from the final stage of turn 111. Issue the suggested order, then review the score and close the report to explore the map. Load [the final position](examples/campaign-game-7.json) to open the report directly. Both examples contain both armies’ orders.
+### Choose the length and workload
 
-## Practise the ground controls
+| To play… | Choose |
+| --- | --- |
+| One turn at El Alamein | **The Last Chance** |
+| The relief of Tobruk | **Operation Crusader** |
+| All 111 turns from the Italian advance | **Full campaign** with **Combined operations** |
+| A ground battle with abstract supply | **Land game** |
+| Both armies with automatic deployment | **Play both sides** |
+| Place the armies yourself | **Deploy manually** |
 
-1. Select **Land game**, **Graziani’s Offensive** and seed **7**. Choose **Play both sides**, then **Axis moves first**. The top bar shows whose orders are due.
-2. Choose **Finish organisation** for the Axis and again for the Commonwealth. At the Axis fleet decision, choose **Keep the strike**. Choose **Pass** at reserve designation.
+In the September opening with **Play both sides**, book the first two Axis convoys before assigning aircraft. In desktop 3D, use **Split cargo by port** to choose a turn. Click a port name to locate it or its capacity to choose that destination. Pick a stage and load. **Back to shipping** keeps your bookings.
+
+## Work with your command staff
+
+During a local human turn, click the role beside the acting army to open **Command staff**. Each army has five roles. **To decide** identifies the lead role. **Options available** marks other work you can do now. **Activity this stage** means the desk recorded activity, including passes. A role can still have decisions left. The desk keeps up to 30 recent entries per army.
+
+| Role | Where to start |
+| --- | --- |
+| Commander-in-chief | Choose who moves first, check headquarters and review raids. |
+| Logistics | Check a dump’s stock, draw water or plan truck and convoy deliveries. |
+| Rear area | Set reserves, organise replacements or assign construction crews. |
+| Air | Check ready aircraft, choose a flight target and review flight legs. |
+| Front line | Move formations, answer reactions and resolve combat. |
+
+![Commonwealth Logistics brief for the Tobruk supply dump at C4807](docs/play/staff.png)
+
+*The Logistics brief helps you check supplies while Front line still owns the movement decision. Use the current decision link to return to that role.*
+
+**Check a supply route before moving.** When a Logistics card appears under the movement controls, expand it. Choose **Locate** to mark the dump on the map, **Supply report** for the inventory or **Logistics brief** to consult that role. Locating a dump leaves your orders unchanged. Stock at a dump still needs a route to the troops. If selected troops are short of water, expand **Water shortage**. In the combined game, Logistics can arrange a truck run after combat. Troops draw available water at the next Supply distribution.
+
+**Keep a report open.** Click **Pin to map** in Command staff or Field report. You can also click **Reports** at the top of the screen. Switch between **Staff**, **Field report** and **Forces** on the left while the map and orders stay available. Click **Expand** for the full report. Click **«** to give the map more room, then **Reopen report** to return to the same search. Locating a site changes the view. **Select stack** changes your selection.
+
+![The Field report locates a supply dump at Tobruk while movement orders stay open on the right](docs/play/coordination.png)
+
+**Plan the opening campaign.** In the Chief, Front or Supply report, open **Turn 6 · Objectives and supply** to locate each tactical objective. Holding a town and getting supplies there both matter. During combat, **Suggest orders** can group several attacks. Click **Edit assignments** to change the targets or commitments before sending your answer.
+
+**Find reinforcements.** Open **Reports → Forces** for arrivals, replacements, off-map counters, field reserves and depot stock. A convoy still at sea has yet to deliver its load. Supplies in a depot can differ from what a unit can draw for a particular move.
+
+![The Forces panel lists arrivals and reserves beside the open map](docs/play/forces.png)
+
+To share a command, open **Commanders → Staff roster** and enter names for either army. One person can cover several roles. Each army still has one controller. Names and recent activity stay with the matching browser autosave and are omitted from exported games.
+
+## Save and resume
+
+The browser keeps one automatic save. Starting or loading another game replaces it. To keep a copy, click **Save** in the game. This downloads a file ending in `.json`.
+
+**Moving between the web game and your downloaded copy?** They keep separate saves. Click **Save** in the game you’re leaving. Open the other copy, click **Load save** on the title screen and select the `.json` file from Downloads. If you’re already on the map, use **Load…** beside **Save**.
+
+**Continue campaign** restores local players, staff settings, pace and handover preferences. The map camera, selected stack and scrolling log reset. The staff's recent activity stays with the browser autosave. Two computer players resume paused. Imported saves and games with external model controllers resume under manual control.
+
+Play with trusted participants. Saves contain both armies’ orders, including sealed decisions. The browser and `land.mjs` can load each other’s Combined and Land saves.
+
+Want to see the finish? Save your current game, download [the last order](examples/campaign-game-7-last-order.json) and use **Load save** on the title screen. Issue the suggested order in the final stage of turn 111 to see the score. [The final position](examples/campaign-game-7.json) opens the score report directly.
+
+## More ways to play
+
+- **Solo and hot seat** — In **Commanders**, assign Human or Computer to each side, change support and loss delegation, or enable the handover screen. During a computer turn, **Pause** lets you **Step** one order, **Resume** or **Take command**. The [computer player](COMPUTER-PLAY.md) can miss a better action or pause for input.
+- **Guided battle** — **Walk through a battle** offers nine checkpoints in a 521-order Land game. Viewing leaves the autosave untouched. **Take command** replaces it with the selected position.
+- **Language models** — Copy a brief and paste a JSON reply under **Commanders → Agent brief & orders**, or see [agent play](AGENT_PLAY.md) for terminal commands and connected models.
+- **Classic 1942** — The smaller game on the title screen has its own [rules and save format](CLASSIC.md) and [agent commands](CLASSIC-AGENTS.md).
+
+<details>
+<summary><strong>Practise movement and enemy reactions at Sollum</strong></summary>
+
+1. Select **Land game**, **Graziani’s Offensive** and seed **7**. Choose **Play both sides**, then **Axis moves first**.
+2. Choose **Finish organisation** for both armies. At the Axis fleet decision, choose **Keep the strike**, then **Finish reserves** at reserve designation.
 3. Select **Fort Capuzzo** at C4020. Leave the 11 units selected. Click the highlighted **Sollum** hex at C4021. In 3D you can instead use **Preview move**, choose C4021 and select **Confirm move**.
 4. The column stops before entering Sollum. As the Commonwealth, leave **C3922 exerts a ZOC** checked and choose **Declare**. This declares a zone of control over the approach.
 5. Back as the Axis, choose **Show stopped formation** and order the move to C4021 again. The column enters Sollum. The log records one fuel point spent by the 1st Libyan Artillery Regiment.
-6. The Commonwealth can now react with 4 RHA or 7 Medium. Choose **Stay in place · End reaction** to return to Axis movement.
+6. The Commonwealth can react with 4 RHA or 7 Medium. Choose **Stay in place · End reaction** to return to Axis movement.
 
-**Suggest orders** offers a short list of actions. Clicking one issues it. To plot your own route, Shift-click individual steps and press Enter. **End segment** advances from movement to combat. **Objectives** shows the victory conditions and **Rulebook** opens the reference.
+</details>
 
-Drag to pan. Zoom with the wheel, pinch or the + and − buttons. **Fit** shows all 7,073 hexes, **Front** returns to the starting sector and **123** toggles coordinates. Enter a location such as C4131 in **go to hex**. The **?** button opens the map key.
+<details>
+<summary><strong>Map controls, movement costs and combat tips</strong></summary>
 
-## Check the front
+- Drag to pan. Zoom with the wheel, pinch or the + and − buttons. **Fit** shows all 7,073 hexes, **Front** returns to the starting sector and **123** toggles coordinates. Enter C4131 in **go to hex**. The **?** button opens the key.
+- **Field report** shows formations, depot stock, transport, aircraft and engineering sites. Search by unit, place or hex. Select a row to centre the map. **Rulebook** opens the reference.
+- **Suggest orders** offers actions that execute when clicked. Shift-click route steps and press Enter to send your own route. If a group has no route, try **Show routes**. Fixed guns, attached battalions and vehicles short of water can hold up a group.
+- In new Land games, moving a real supply unit costs one local fuel point on its first move of the stage. Leave **Paid by** on automatic or choose a source. Dummy supplies travel free. Older saves keep their costs. See [HQ trucks](audit/2026-12-28-transport43/attached-ui.md) and [supply movement](audit/2026-12-28-transport43/supply-fuel.md).
+- **Draw your own route.** Shift-click each hex along the way. Check the price when the whole path matches a quoted route. Use **Undo last** to remove one step or **Clear** to start over. If no quote is available the engine checks the route when you choose **Send**.
+- **Continue to combat** appears when contact requires combat. If you can finish immediately, **Review reserves** keeps the chance to move again. **Finish movement and combat** moves on. Expand **Raids and fuel** for alternatives.
+- To step through completed assaults yourself, clear **Finish assaults when no combat choices remain** in **Commanders**. During a forced retreat, look under **Suggest orders** for **Split the stack**. When available, this moves one group and leaves a separate order for the rest.
 
-**Field report** shows the acting army’s formations, depot stock, transport, aircraft and engineering sites. Search for a unit, a place or a hex number. Select a row to centre the map without issuing orders. In support windows the selected depot shows the stores, ammunition, fuel and water on hand. **Field engineering** lets you build or repair roads, extend railways and assign crews to new facilities. See [engineering](WORKS-GAME.md) and [saving large campaigns](STORAGE.md).
+</details>
 
-## Choose how to play
+## Rules, coverage and source
 
-| Mode | What to do |
-| --- | --- |
-| Solo or hot seat | Use **Commanders** to assign Human or Computer to either side. Enable the handover screen for shared-device play. You can pause, step or take over a computer seat. |
-| Language models | Copy a brief and paste a JSON reply in **Commanders → Agent brief & orders**. For one or two connected models run `node server.mjs` and open [the local game](http://127.0.0.1:8765/). See [agent instructions](AGENT_PLAY.md) for the terminal and model configuration. |
-| Guided play | Step through nine checkpoints in a 521-order game or jump directly to a chapter. **Take command** replaces the live autosave with that position. Merely viewing the walkthrough leaves it untouched. |
-| Classic 1942 | Select **Classic 1942** on the title screen for the earlier, smaller game. [Classic instructions](CLASSIC.md) and [Classic agent commands](CLASSIC-AGENTS.md) cover its independent rules and save format. |
+- For a lighter version, use the [standard 2D game](Sandfront.html). Both versions share the same saves. To run a local server from the repository with Node.js 22.12 or newer, use `node server-3d.mjs` for 3D or `node server.mjs` for 2D. Open [the local game](http://127.0.0.1:8765/) and leave the terminal running.
 
-The built-in player uses heuristics. It can miss a better action or pause for human input. Play with trusted participants. Autosaves and downloads contain both armies and sealed orders. **Save** exports a portable JSON position. Starting or loading a game replaces the browser’s single campaign autosave. Export before changing browsers or moving between local file and server. The browser and `land.mjs` can load each other’s combined and Land Game saves. **Continue campaign** restores the local seats, staff, pace and handover preference for the matching autosave. Two computer seats resume paused. Imported saves and positions with external model controllers start under manual control.
-
-## Share command
-
-During a local human turn, select the role beside the acting army to open **Command staff**. Each army has five roles. The commander-in-chief reviews initiative and raids, logistics tracks supplies and transport, rear area handles reserves and works, air checks squadrons and routes, and front line directs movement and combat. Select a location to centre the map or open the full report for that role.
-
-**To decide** marks the lead role. **Options available** shows other choices in the same window. **Activity this stage** means the role has acted and may still have work to do. The desk keeps up to 30 recent entries per army. It only records accepted actions, including passes.
-
-Use **Commanders → Staff roster** to give each role a name. One person can hold several roles. These are shared local labels. Each army still has one controller. Names and recent activity stay in this browser with the matching autosave and are omitted from exported positions.
-
-## What is simulated
-
-The main game has nine selectable scenarios, from one turn at El Alamein to the 111-turn full campaign. Combined operations links the ground engine to playable air missions, shipping, replacement planning and detailed logistics. Some rules remain simplified or missing. See [combined coverage](COMBINED.md) and the [ground rules and scoring notes](LAND-COVERAGE.md). The optional Land Game uses abstract supply (§32).
-
-The field reference indexes the twenty files in [sandfront-rules](sandfront-rules). The ground rules come from the [CNA engine](https://github.com/basmith7/cna-engine/tree/e6f2de4428b294604a456695cd4c7d6ed56231e1) with local corrections, using its pinned [Living Rules data](https://github.com/basmith7/cna/tree/d4fae30aba400ea3a199aa20569b94c628dbb413/data). The [online tables](https://basmith.net/cna/tables/) may change independently. Air, supply, production and convoy calculations also read the supplied tables and parameters directly. Changing a text description alone does not change an adjudication.
-
-## Source and reproduction
-
-- [Build and verification](BUILD.md) explains the standalone file, web client, test runs and the four engine patches.
-- The adapted Svelte client and Rust engine use the upstream [MIT license](land/LICENSE). The [data license](land/LICENSE-DATA) covers the Living Rules data directory. The compiled game includes [dependency notices](land/THIRD-PARTY.txt) and the [font licenses](fonts).
-- The provided reference files retain their original rights. No separate publication permission for those files is assumed. The package does not include scans of the board, counters or rulebook. The counter illustrations are representative. The opening image is original generated artwork.
+- [Combined operations](COMBINED.md) covers the turn sequence and known limits across nine scenarios. See also [3D controls and examples](theatre3d/README.md), [engineering](WORKS-GAME.md), [ground rules and scoring](LAND-COVERAGE.md), [saving large campaigns](STORAGE.md) and the [coverage review](audit/README.md).
+- The field reference indexes the twenty files in [sandfront-rules](sandfront-rules). Ground rules come from the [CNA engine](https://github.com/basmith7/cna-engine/tree/e6f2de4428b294604a456695cd4c7d6ed56231e1) with local corrections and pinned [Living Rules data](https://github.com/basmith7/cna/tree/d4fae30aba400ea3a199aa20569b94c628dbb413/data). The [online tables](https://basmith.net/cna/tables/) may change independently. Air, supply, production and convoy calculations also use supplied table values. Editing reference prose alone leaves the calculations unchanged.
+- [Build and verification](BUILD.md) covers the standalone game, web client, tests and engine patches. [Rust integration](RUST-INTEGRATION.md) explains the campaign clock and order history.
+- The adapted Svelte client and Rust engine use the upstream [MIT license](land/LICENSE). The [data license](land/LICENSE-DATA) covers Living Rules data. The game includes [dependency notices](land/THIRD-PARTY.txt) and [font licenses](fonts).
+- The provided reference files retain their original rights. No separate publication permission for those files is assumed. The package excludes scans of the board, counters and rulebook. Counter illustrations are representative. The opening image is original generated artwork.

@@ -242,7 +242,26 @@ def inspect(browser, saves):
     expect(test('sf3-retreat-cost')).to_contain_text('10%')
     expect(test('pass-consequence')).to_contain_text('Standing costs 3 damage')
     snap('retreat-detail')
-    pending.locator('[data-order=pass]').click()
+    # Changing the commander's loss preference must change the promise
+    # before standing. Neither inspection nor delegation commits the order.
+    stand = pending.locator('[data-order=pass]')
+    side = json.loads(before)['pending']['forced-retreat']['side']
+    expect(stand).to_have_text('Stand and allocate losses')
+    for delegated in (True, False):
+        test('commanders').click()
+        test('losses-'+side).set_checked(delegated)
+        page.keyboard.press('Escape')
+        jump(pending)
+        if delegated:
+            expect(stand).to_have_text('Stand with default losses')
+            expect(test('pass-consequence')).to_contain_text('Staff will assign default losses if possible')
+            stand.scroll_into_view_if_needed()
+            snap('stand-delegated')
+        else:
+            expect(stand).to_have_text('Stand and allocate losses')
+            expect(test('pass-consequence')).to_contain_text('Choose which units')
+        assert saved() == before
+    stand.click()
     expect(answer).to_contain_text('absorb 3',timeout=30000)
     expect(test('sf3-retreat-cost')).to_have_count(0)
     jump(pending)

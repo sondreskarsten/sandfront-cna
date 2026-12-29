@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { formatEvent } from "./format";
-import type { Clock, Event, RaidResult, VictoryReport } from "./types";
+import { formatEvent, formatEvents } from "./format";
+import type { Clock, Event, RaidResult, VictoryReport, View } from "./types";
 
 const clock: Clock = { game_turn: 2, stage: 3, phase: "movement-combat", half: "A", segment: "movement" };
 const report: VictoryReport = { axis: null, cw: "marginal", checked: [], unchecked: [] };
@@ -74,7 +74,7 @@ const cases: [Event, string][] = [
   [{ "anti-armour": { side: "cw", target: "C4130", points: 4, shift: 0, reading: 2, damage: 1 } }, "Commonwealth anti-armour fire at C4130: 4 points, shift 0, reading 2: 1 point of damage."],
   [
     { assault: { target: "C4130", attackers: ["u:a"], probe: false, attacker_raw: 12, defender_raw: 6, basic: 2, shifts: 1, column: "2:1", attacker: roll, defender: { ...roll, retreat: 2 } } },
-    "Assault on C4130 by A: 12 v 6 raw, differential +2, +1 shifts, column 2:1; attacker rolls 4 and loses 10% (1 TOE), defender rolls 4 and loses 10% (1 TOE), retreats 2.",
+    "Assault on C4130 by A · 12 v 6 raw, differential +2, +1 shifts, column 2:1. Attacker rolls 4 and loses 10% (1 TOE). Defender rolls 4 and loses 10% (1 TOE). The roll calls for a 2-hex retreat. Any order for survivors follows separately.",
   ],
   [{ prisoners: { side: "axis", points: 3 } }, "3 points of the Axis losses are prisoners."],
   [{ "prisoners-taken": { side: "cw", hex: "C3923", points: 5 } }, "Commonwealth takes 5 prisoner points in C3923."],
@@ -109,8 +109,8 @@ const cases: [Event, string][] = [
   [{ "surrender-accepted": { side: "axis", hex: "C4021", to: "C4020", by: "u:b", destroyed: 0 } }, "B in C4020 accepts the surrender of C4021."],
   [{ "surrender-accepted": { side: "axis", hex: "C4021", to: "C4020", by: "u:b", guns: 3, trucks: 5, destroyed: 1 } }, "B in C4020 accepts the surrender of C4021; the dice for guns and vehicles (3) and for trucks (5) destroy 1 gun and vehicle point."],
   [{ engaged: { pieces: ["u:a", "u:b"] } }, "A, B are engaged."],
-  [{ "retreat-ordered": { pieces: ["u:b"], hexes: 1, reason: "must-attack" } }, "B must retreat 1 hex (must attack or retreat)."],
-  [{ "retreat-bought-out": { pieces: ["u:b"], short: 2 } }, "B stand 2 hexes short of the ordered retreat and pay for it."],
+  [{ "retreat-ordered": { pieces: ["u:b"], hexes: 1, reason: "must-attack" } }, "Retreat order for 1 hex (unmet attack duty at combat’s end). B."],
+  [{ "retreat-bought-out": { pieces: ["u:b"], short: 2 } }, "B · Retreat ended 2 hexes short of the order."],
   [{ losses: { piece: "u:b", points: 2, toe: 4 } }, "B loses 2 points, TOE now 4."],
   [{ "fuel-spent": { piece: "u:a", from: "u:s", fuel: 2 } }, "A burns 2 fuel from S."],
   [{ "ammunition-spent": { piece: "u:a", from: "u:s", ammo: 3 } }, "A fires 3 ammunition from S."],
@@ -167,6 +167,42 @@ const cases: [Event, string][] = [
 
 const names: Record<string, string> = { "u:a": "A", "u:b": "B", "u:s": "S" };
 const name = (id: string) => names[id] ?? id;
+
+describe("assault result, order and movement", () => {
+  const before = {
+    to_act: "cw",
+    pieces: {
+      "u:a": { side: "cw", location: { hex: "C3921" } },
+      "u:b": { side: "axis", location: { hex: "C4021" } },
+    },
+  } as unknown as View;
+  const attack: Event = { assault: { target: "C4021", attackers: ["u:a"], probe: false, basic: 2, shifts: 1, column: "+11",
+    attacker: roll, defender: { ...roll, retreat: 1 } } };
+  const order = { pieces: ["u:a"], reason: "must-attack" as const, hexes: 3 };
+  const next: View = { ...before, pending: { "forced-retreat": { ...order, side: "cw", raw: 0, overrun: false, from: ["C4020"] } } };
+  it("keeps a one-hex defender roll separate from the other army’s three-hex duty", () => {
+    const [result, duty] = formatEvents([attack, { "retreat-ordered": order }], name, true, before, next);
+    expect(result).toContain("Axis defender rolls");
+    expect(result).toContain("roll calls for a 1-hex retreat");
+    expect(result).not.toMatch(/retreats|C4020/);
+    expect(duty).toContain("Commonwealth at C3921 · Retreat order for 3 hexes");
+    expect(duty).toContain("Enemy control from C4020.");
+    expect(duty).not.toContain("C4021");
+    const move = { moved: { pieces: order.pieces, from: "C3921", to: "C3821" } };
+    const [went, , ordinary] = formatEvents([move, { "phase-started": { clock } }, move], name, true, next);
+    expect(went).toBe("Commonwealth retreat · A: C3921 → C3821.");
+    expect(ordinary).toBe("A: C3921 → C3821.");
+  });
+  it("does not assign another order’s source or guess the army from the active seat", () => {
+    const [other, partial] = formatEvents([
+      { "retreat-ordered": { pieces: ["u:b"], hexes: 1, reason: "assault-result" } },
+      { "retreat-ordered": { ...order, pieces: ["missing"] } },
+    ], name, true, before, next);
+    expect(other).toContain("Axis · Retreat order for 1 hex");
+    expect(other).not.toContain("C4020");
+    expect(partial).not.toMatch(/Axis|Commonwealth|C4020|C3921/);
+  });
+});
 
 describe("the log line of every event variant", () => {
   it("covers all 120 variants", () => {
@@ -236,6 +272,23 @@ const withheld: Record<string, string[]> = {
   "air-lifted": ["fuel_from"],
   "convoy-bombed": ["units", "sunk"],
 };
+
+describe("public truck reports", () => {
+  it("separates arriving water before any raid from water spent on the trip", () => {
+    const campaign = "C4021 → C3925 · 1 medium truck, 17 water, 8 CP, 2 fuel, 2 water.";
+    expect(formatEvent({campaign})).toBe("C3925 · 17 water on arrival, before any raid. C4021 → C3925 · 1 medium truck · Trip cost 8 CP, 2 fuel, 2 water.");
+    const breakdown = "C4021 → C3925 · 0 medium trucks, 0 water, 8 CP, 2 fuel, 2 water.";
+    expect(formatEvent({campaign:breakdown})).toMatch(/^C3925 · 0 water on arrival/);
+  });
+  it.each([
+    "C4021 → C3925 · 1 medium truck, 17 ammo, 8 CP, 2 fuel, 2 water.",
+    "C4021 → C3925 · 1 medium truck, 8 CP, 2 fuel, 2 water.",
+    "C4021 → C3925 · 1 medium truck, 17 water, 8 CP, 2 fuel, 2 water. Lost cargo.",
+    "Transport complete.",
+  ])("preserves unrelated or partial reports", campaign => {
+    expect(formatEvent({campaign})).toBe(campaign);
+  });
+});
 
 describe("an event with the fields the server withholds", () => {
   const reduced = cases

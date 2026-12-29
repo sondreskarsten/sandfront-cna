@@ -9,7 +9,7 @@
   import { attachmentOrder, cpLabel, OFF_MAP_PLACES } from "./moves";
   import { fuelSummary, sourceLabel, routeFuelText, supplyFuelDue } from "./supply";
   import { aboardAt, toggleAtStop, waitingAt, type RailStop } from "./rail";
-  import type { HexId, Illegal, OffMapPlace, Order, PieceId, Purpose, Reach, View } from "./types";
+  import type { HexId, Illegal, OffMapPlace, Order, PieceId, PreviewResult, Purpose, Reach, Side, View } from "./types";
 
   let {
     view,
@@ -29,7 +29,9 @@
     dumps = [],
     onsend,
     onclear,
+    onundo,
     onoffmap,
+    checkTransfer,
     onorder,
     railStops = $bindable([]),
     stopping = $bindable(false),
@@ -58,7 +60,9 @@
     dumps?: { target: PieceId; hex: HexId }[];
     onsend: () => void;
     onclear: () => void;
+    onundo: () => void;
     onoffmap: (to: OffMapPlace) => void;
+    checkTransfer?: (side: Side, order: Order) => Promise<PreviewResult>;
     /** Attach or detach a ticked unit in a box, which has no stack panel (19.4x). */
     onorder?: (o: Order) => void;
     /** Phase J: the stops the run makes on its way (8.77, R-005). */
@@ -66,6 +70,33 @@
     /** The next click on the line adds a stop. */
     stopping?: boolean;
   } = $props();
+
+  // A visible counter may be attached, already at its destination, or
+  // have spent this stage in transit. Check the exact group and discard
+  // stale answers. Neither the preview events nor concealed rolls are read.
+  let refused = $state.raw<Partial<Record<OffMapPlace,string>> | null>(null);
+  $effect(() => {
+    const side = view.to_act, preview = checkTransfer;
+    refused = null;
+    if (!side || !offMap || purpose !== "move" || !preview) return;
+    const group = [...ticked];
+    let live = true;
+    const results: Partial<Record<OffMapPlace,string>> = {};
+    void Promise.all(OFF_MAP_PLACES.map(async ({place}) => {
+      const result = await preview(side, {"move-off-map": {pieces:group, to:place}});
+      if ("illegal" in result) {
+        const reason = phaseReason(result.illegal.reason, view.combined)
+          .replace(/unit:[\w-]+(?::[\w-]+)*/g, id => view.pieces[id]?.side === side ? label(view.pieces[id]).long : id);
+        results[place] = reason + " (§" + result.illegal.case + ")";
+      }
+    })).then(() => { if (live) refused = results; }, () => {
+      // A failed preview does not establish an illegal order.
+      if (live) refused = {};
+    });
+    return () => { live = false; };
+  });
+  const checking = $derived(!!checkTransfer && !refused);
+  const limits = $derived([...new Set(Object.values(refused ?? {}))]);
 
   const TITLES: Record<Purpose, string> = { move: "Move", react: "Reaction move", "retreat-before-assault": "Retreat before assault", "forced-retreat": "Forced retreat", rail: "Rail" };
   const title = $derived(TITLES[purpose]);
@@ -84,7 +115,24 @@
       fuelSources.length === 0 &&
       Object.values(view.pieces).some((p) => p.load),
   );
-  const under = $derived(hovered ? reaches.find((r) => r.hex === hovered) : undefined);
+  // The cheapest route to a hex is not a quote for a detour. Use the
+  // published route only if every step matches, without probing hidden events.
+  const traced = $derived(custom.length && purpose === "move" && !assault
+    ? reaches.find(r => r.hex === custom.at(-1) && r.path.length === custom.length &&
+        r.path.every((h,i) => h === custom[i])) : undefined);
+  const under = $derived(custom.length ? traced : hovered ? reaches.find(r => r.hex === hovered) : undefined);
+  let traceControls = $state<HTMLDivElement>();
+  $effect(() => {
+    if (!custom.length || !traceControls) return;
+    const panel = traceControls.closest<HTMLElement>(".panels");
+    if (!panel || panel.scrollHeight <= panel.clientHeight) return;
+    // Leave room for the sticky More strip. Centre the last row if the
+    // path itself is taller than the orders panel, without moving the map.
+    const target = traceControls.offsetHeight + 32 > panel.clientHeight
+      ? traceControls.querySelector(".buttons") ?? traceControls : traceControls;
+    const box = target.getBoundingClientRect();
+    panel.scrollTop += box.top - panel.getBoundingClientRect().top + (box.height - panel.clientHeight) / 2;
+  });
   const nameOf = (id: PieceId) => (view.pieces[id] ? label(view.pieces[id]).short : id);
   /** Ticked units told of an enemy raider in the hex they still stand in (27.42): each may try to spot it. */
   const spotters = $derived(
@@ -234,13 +282,24 @@
     </p>
   {/if}
   {#if offMap && purpose === "move"}
-    <div class="offmap" data-testid="off-map-moves">
+    <div class="transfers" data-testid="off-map-moves">
       <p>Off-map, by the whole OpStage (8.8x), towards:</p>
       <p class="buttons">
         {#each OFF_MAP_PLACES as { place, name } (place)}
-          <button type="button" data-to={place} onclick={() => onoffmap(place)}>{name}</button>
+          <button type="button" data-to={place} disabled={checking || !!refused?.[place]}
+            title={refused?.[place]} onclick={() => onoffmap(place)}>{name}</button>
         {/each}
       </p>
+      {#if checking}
+        <p role="status">Checking destinations…</p>
+      {:else if limits.length}
+        <div class="transfer-limits" data-testid="transfer-limits">
+          {#each limits as reason}
+            {@const names = OFF_MAP_PLACES.filter(row=>refused?.[row.place]===reason).map(row=>row.name)}
+            <p>{#if names.length < OFF_MAP_PLACES.length}<strong>{names.join(", ")} · </strong>{/if}{reason}</p>
+          {/each}
+        </div>
+      {/if}
       {#if onorder}
         <p class="buttons">
           {#each ticked as id (id)}
@@ -253,11 +312,20 @@
       {/if}
     </div>
   {/if}
-  <div class="custom" data-testid="custom">
+  <div class="custom" data-testid="custom" bind:this={traceControls}>
     {#if custom.length > 0}
-      <p>Custom path: <span class="hexes">{custom.join(" → ")}</span></p>
+      <p><strong>Custom path · {custom.length} {custom.length===1?"step":"steps"}</strong></p>
+      <p class="hexes">{custom.join(" → ")}</p>
+      {#if traced}
+        <p data-testid="trace-cost">Full route · {cpLabel(traced.cp)} CP · {supplyDue ?? traced.fuel} fuel{#if traced.carrier_fuel} + {traced.carrier_fuel} for carriers{/if}
+          {#if traced.may_be_interrupted} · Contact can interrupt this move.{/if}
+        </p>
+      {:else}
+        <p class="hint">No quote for this path. The engine checks it on Send.</p>
+      {/if}
       <p class="buttons">
         <button type="button" onclick={onsend} data-testid="send-path">Send (Enter)</button>
+        <button type="button" onclick={onundo} data-testid="undo-path">Undo last</button>
         <button type="button" onclick={onclear}>Clear (Esc)</button>
       </p>
     {:else if ticked.length > 0 && onMap && !refusal}
@@ -351,6 +419,12 @@
   .custom {
     margin-top: 0.3rem;
   }
+  .custom:has([data-testid="send-path"]) {
+    border-left:3px solid #6a1b9a;
+    padding:4px 6px 4px 9px;
+    background:#fff9eb;
+  }
+  .custom:has([data-testid="send-path"]) p {margin:4px 0}
   .hexes {
     font-variant-numeric: tabular-nums;
     color: #6a1b9a;
@@ -359,11 +433,33 @@
     font: inherit;
     margin: 0 0.3rem 0.3rem 0;
   }
+  .custom .buttons {
+    display:flex; flex-wrap:wrap; gap:5px;
+  }
+  .custom .buttons button {
+    margin:0; padding:5px 8px; border:1px solid #826744; border-radius:3px;
+    color:#193b48; background:#fff6dc; cursor:pointer;
+  }
+  .custom .buttons button:first-child {
+    color:#fffaf0; background:#15534e; border-color:#103a3c; font-weight:700;
+  }
+  .custom .buttons button:hover {box-shadow:inset 0 0 0 2px #dfad61}
   .spot span {
     display: block;
     margin: 0.6rem 0 0.2rem;
   }
-  .offmap {
+  .transfers {color: #1c3440}
+  .transfers .buttons {display: flex; flex-wrap: wrap; gap: 5px;}
+  .transfers .buttons button {
+    padding: 6px 9px; margin: 0; background: #134361; color: #fff5dd;
+    border: 1px solid #23485a; border-radius: 4px; font-weight: 600;
+  }
+  .transfers .buttons button:enabled:hover { background: #226580; }
+  .transfers .buttons button:disabled {
+    background: #e8dfca; color: #615848; border-color: #baac92; opacity: 1; cursor: default;
+  }
+  .transfer-limits { font-size: 14px; line-height: 1.35; color: #60321f; }
+  .transfers {
     margin-top: 0.3rem;
     padding-top: 0.3rem;
     border-top: 1px solid #8fc9bf;

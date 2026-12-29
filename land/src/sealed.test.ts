@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { assignOrder, barrageOrder, committed, fireRowFor, mostAt, passConsequence, retreatOrderWords, roleRowFor, shipPoints } from "./sealed";
-import type { Committer, Firer, PieceId } from "./types";
+import { withoutSite } from "./assignment-brief";
+import { assignmentRisk, assignOrder, barrageOrder, committed, fireRowFor, mostAt, passConsequence, retreatOrderWords, roleRowFor, shipPoints } from "./sealed";
+import type { Committer, Firer, PieceId, View } from "./types";
 
 const gun: Firer = { piece: "u:gun", points: 6, forward: true, targets: ["u:krrc", "u:cldgds"], ammo: 0, ammo_short: false };
 const bn: Committer = { piece: "u:bn", points: 5, anti_armour: false, anti_armour_targets: [], close_assault_targets: ["C3922"], one_assault: false, ammo: 0, ammo_short: false };
@@ -61,6 +62,16 @@ describe("the assignment panel", () => {
 
 describe("the forced retreat panel", () => {
   const name = (id: PieceId) => ({ "u:krrc": "1st KRRC", "u:gds": "3rd Coldstream Guards" })[id] ?? id;
+  it("warns about default losses only for this side's actual standing cost", () => {
+    const stack = {side:"cw",pieces:["u:gds"]};
+    const due = {ok:[{"losses-due":{side:"cw" as const, points:1}}]};
+    const delegated = passConsequence(due, name, stack, true, true);
+    expect(delegated.text).toContain("Staff will assign default losses if possible");
+    expect(delegated.text).toContain("Commanders");
+    expect(delegated.button).toBe("Stand with default losses");
+    expect(passConsequence(due, name, {...stack,side:"axis"}, true, true).text).not.toContain("Staff");
+    expect(passConsequence({hidden:"dice"}, name, stack, true, true).text).not.toContain("Staff");
+  });
   it("spells out what Pass does from the engine's preview of it", () => {
     expect(passConsequence({ ok: [{ "losses-due": { side: "cw", points: 3 } }] }, name)).toEqual({
       text: "Standing costs 3 damage. Choose which units take the losses next.",
@@ -89,6 +100,9 @@ describe("the forced retreat panel", () => {
       button: "Pass: stand and pay",
     });
     expect(passConsequence({ ok: [] }, name)).toEqual({ text: "Pass stands where it is at no cost: the stack already meets the order.", button: "Pass: stand" });
+    expect(passConsequence({ ok: [{ "retreat-bought-out": { pieces: ["hq"], short: 1 } }] }, name)).toEqual({
+      text: "Standing leaves the stack 1 hex short. The preview shows no additional losses.", button: "Stand here",
+    });
     expect(passConsequence({ ok: [{ losses: { piece: "u:krrc", points: 5, toe: 0 } }, { surrendered: { pieces: ["u:krrc"] } }] }, name)).toEqual({
       text: "Pass surrenders 1st KRRC.",
       button: "Pass: surrender",
@@ -102,9 +116,97 @@ describe("the forced retreat panel", () => {
       button: "Pass",
     });
     expect(passConsequence({ hidden: "dice" }, name)).toEqual({ text: "Can't preview Pass: it rolls dice.", button: "Pass" });
+    expect(passConsequence({ hidden: "sealed" }, name).text).toContain("sealed");
   });
-  it("puts the order in words", () => {
-    expect(retreatOrderWords({ side: "cw", hexes: 2, from: ["C4021", "C4021"], reason: "assault-result" })).toBe("Commonwealth must retreat 2 hexes from C4021 for the assault result.");
-    expect(retreatOrderWords({ side: "axis", hexes: 3, from: ["C3922", "C3923"], reason: "must-attack" })).toBe("Axis must retreat 3 hexes from C3922, C3923 for neither assaulting nor holding off the enemy.");
+  it("distinguishes the stack, the hostile sources and the reason for each order", () => {
+    const position = { pieces: { t: { side: "cw", location: { hex: "C3921" } } } } as unknown as View;
+    const order = { side: "cw" as const, pieces: ["t"], hexes: 3, from: ["C4020", "C4020", "C4021"] };
+    const duty = retreatOrderWords({ ...order, reason: "must-attack" }, position);
+    expect(duty).toContain("Commonwealth at C3921");
+    expect(duty).toContain("Enemy control from C4020, C4021.");
+    expect(duty).toContain("separate from the defender’s roll");
+    expect(duty).toContain("−4 or better");
+    expect(duty).toContain("whole stack");
+    expect(retreatOrderWords({ ...order, reason: "must-attack", hexes: 1 })).toContain("Terrain blocked");
+    expect(retreatOrderWords({ ...order, reason: "assault-result" })).toContain("Assault from C4020, C4021.");
+    expect(retreatOrderWords({ ...order, reason: "withheld" })).toContain("3 disorganisation points");
+    expect(retreatOrderWords({ ...order, side: "axis", reason: "rommel-alone", hexes: 1 })).toContain("risks capture");
+  });
+});
+
+describe("declared enemy zones before sealing assignments", () => {
+  const view = {
+    to_act: "cw", player_a: "cw", clock: { half: "A", segment: "force-assignment" },
+    pending: { sealed: { step: "assign-forces", waiting: ["cw", "axis"] } },
+    combat: {}, zoc: { C4020: true, C4021: false, C3018: true },
+    campaign_zoc: { cw: ["C3921"] },
+    pieces: {
+      t: { id: "t", nation: "cw", side: "cw", kind: "combat", unit_type: "Tank Bn-Eq", toe: 7,
+        weapons: [{ weapon: "A9", points: 7 }], location: { hex: "C3921" } },
+      g: { id: "g", nation: "cw", side: "cw", kind: "combat", unit_type: "Artillery Battalion-Eq", toe: 6,
+        weapons: [{ weapon: "18/25-pounders", points: 6 }], location: { hex: "C3921" } },
+      foe: { side: "axis", kind: "combat", location: { hex: "C4020" } },
+      declined: { side: "axis", kind: "combat", location: { hex: "C4021" } },
+      distant: { side: "axis", kind: "combat", location: { hex: "C3018" } },
+    }
+  } as unknown as Parameters<typeof assignmentRisk>[0];
+  const attack = (target: string, points = 1) => assignOrder([{ piece: "t", role: "close-assault", target, points }], true);
+  const empty = assignOrder([], true);
+  it("keeps the Sollum proposal separate from withholding and its edited draft", () => {
+    const sollum = { ...view, zoc: { C4021: true } };
+    const rows = [{ piece: "t", role: "close-assault" as const, target: "C4021", points: 1 }];
+    const proposal = assignOrder(rows, true);
+    const removed = assignOrder(withoutSite(sollum, rows, "C4021"), true);
+    const warning = assignmentRisk(sollum, empty);
+    expect(warning).toContain("C4021");
+    expect(assignmentRisk(sollum, proposal)).toBeNull();
+    expect(assignmentRisk(sollum, removed)).toBe(warning);
+    expect(assignmentRisk(sollum, assignOrder(rows, true))).toBeNull();
+  });
+  it("flags an omitted source conditionally, including empty plans and anti-armour alone", () => {
+    const risk = assignmentRisk(view, attack("C4021"));
+    expect(risk).toContain("C3921");
+    expect(risk).toContain("C4020");
+    expect(risk).toContain("may have to retreat up to 3 hexes");
+    expect(risk).not.toMatch(/C4021|C3018/);
+    expect(assignmentRisk(view, empty)).toBe(risk);
+    expect(assignmentRisk(view, attack("C4020", 0))).toBe(risk);
+    expect(assignmentRisk(view, assignOrder([{ piece: "t", role: "anti-armour", points: 1, target: "C4020" }], true))).toBe(risk);
+    expect(assignmentRisk(view, attack("C4020"))).toBeNull();
+  });
+  it("requires a current declaration, a known affected site, a visible source and eligible friendly troops", () => {
+    expect(assignmentRisk({ ...view, zoc: { C4020: false } }, empty)).toBeNull();
+    expect(assignmentRisk({ ...view, campaign_zoc: undefined }, empty)).toBeNull();
+    expect(assignmentRisk({ ...view, campaign_zoc: { axis: ["C3921"] } }, empty)).toBeNull();
+    expect(assignmentRisk({ ...view, pieces: { ...view.pieces, foe: { ...view.pieces.foe, hidden: true } } }, empty)).toBeNull();
+    expect(assignmentRisk({ ...view, combat: { pinned: ["t"] } }, empty)).toBeNull();
+    expect(assignmentRisk({ ...view, pieces: { ...view.pieces, t: { ...view.pieces.t, toe: 0 } } }, empty)).toBeNull();
+  });
+  it("lists only the remaining nearby declarations when one of two targets is removed", () => {
+    const both = { ...view, zoc: { C4020: true, C4021: true } };
+    expect(assignmentRisk(both, empty)).toContain("C4020, C4021");
+    const left = assignmentRisk(both, attack("C4021"));
+    expect(left).toContain("C4020");
+    expect(left).not.toContain("C4021");
+  });
+  it("also warns Axis infantry facing a declared Commonwealth zone", () => {
+    const axis = {
+      ...view, to_act: "axis" as const, clock: { ...view.clock, half: "B" as const },
+      pending: { sealed: { step: "assign-forces" as const, waiting: ["axis" as const] } },
+      campaign_zoc: { axis: ["C4020"] }, zoc: { C3921: true },
+      pieces: { ...view.pieces, foe: { ...view.pieces.foe, unit_type: "Infantry Bn-Eq", toe: 1, id: "foe" } }
+    };
+    expect(assignmentRisk(axis, empty)).toContain("Axis at C4020");
+    expect(assignmentRisk(axis, empty)).toContain("C3921");
+  });
+  it("works in either half without reading opposing orders or forecasting the barrage", () => {
+    const second = { ...view, player_a: "axis" as const, clock: { ...view.clock, half: "B" as const } };
+    expect(assignmentRisk(second, empty)).toBeTruthy();
+    expect(assignmentRisk({ ...view, player_a: "axis" }, empty)).toBeNull();
+    expect(assignmentRisk({ ...view, pending: null }, empty)).toBeNull();
+    expect(assignmentRisk(view, "pass")).toBeNull();
+    expect(assignmentRisk(view, assignOrder([{ piece: "foe", role: "close-assault", target: "C4021", points: 2 }], true))).toBeNull();
+    const combat = { get assignments(): never { throw Error("Sealed answer"); }, barraged: { C4020: 1 } };
+    expect(assignmentRisk({ ...view, combat }, empty)).toBe(assignmentRisk(view, empty));
   });
 });
