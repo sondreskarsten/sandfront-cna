@@ -2,7 +2,9 @@
 
 ## [Play Sandfront in your browser](https://sondreskarsten.github.io/sandfront-cna/)
 
-Click the link above and wait for the title screen. For a new game, click **Play vs computer**. Leave the settings as they are. You lead the Axis in **Graziani’s Offensive**. Both armies deploy automatically.
+Click the link above and wait for the title screen. To follow the illustrated opening, replace the random **Seed** with **7**. Otherwise, keep the default settings.
+
+Click **Play vs computer** to lead the Axis in **Graziani’s Offensive**. Both armies deploy automatically.
 
 Already playing? Click **Continue campaign** if it appears.
 
@@ -22,7 +24,7 @@ Already playing? Click **Continue campaign** if it appears.
 
 ## Give your first orders
 
-Your staff handles support, routine repairs and default combat losses. You choose moves, attacks and retreats. Watch the top bar for whose turn it is. To follow this exact opening, enter **7** in **Seed** before starting.
+Your staff handles support, routine repairs and default combat losses. You choose moves, attacks and retreats. Watch the top bar for whose turn it is. The steps below use seed 7.
 
 1. **Take the initiative.** Choose **Axis moves first**.
 2. **Keep your starting formations.** Choose **Finish organisation**. When reserve designation comes up, choose **Finish reserves** to continue without holding units back.

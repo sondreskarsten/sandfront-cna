@@ -94,6 +94,8 @@
 #app .side:has(.sf-dispatch) .offmap,#app .side:has(.sf-dispatch) .offmap h4{color:#f8f1d9}
 #app .side:has(.sf-dispatch) .offmap h3{color:#ebcc8c}
 #app .side:has(.sf-dispatch) .offmap .n{color:#c4d0d4}
+#app .side:has(.sf-dispatch) .offmap .transit-pick{border-color:#a18f71;padding:5px 7px}
+#app .side:has(.sf-dispatch) .offmap .transit-pick.picked{background:#ffda89;color:#172d39}
 #app .side:has(.sf-dispatch) .game .buttons :is(button,.file){background:var(--sf-enamel);color:#fbe3ac;border-color:#90815f}
 #app .side:has(.sf-dispatch) .game .hint{color:#c4d0d4}
 #app .side .sf-guide[data-command],#app .side:has(.sf-dispatch) .sf-guide{
@@ -280,3 +282,8 @@
 /* The compact theatre button and Panorama otherwise use the same corner. */
 #app .reader.pinned ~ .board .sf3-active .inset.compact{top:64px;right:12px}
 #app .reader.pinned ~ .board .sf3-active .inset.compact.expanded{z-index:6}
+/* A supply card changes the unpinned controls on smaller desktop screens.
+   The pinned layout already reserves the top-right corner for Panorama. */
+@media(min-width:1161px) and (max-width:1350px){
+  #app .body:not(.sf3-expanded) .reader.pinned ~ .board:has(.sf3-supply:not([hidden])) .sf3-focus{top:12px}
+}

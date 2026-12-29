@@ -2,7 +2,9 @@
 
 ## [Play Sandfront in your browser](https://sondreskarsten.github.io/sandfront-cna/)
 
-Click the link above and wait for the title screen. For a new game, click **Play vs computer**. Leave the settings as they are. You lead the Axis in **Graziani’s Offensive**. Both armies deploy automatically.
+Click the link above and wait for the title screen. To follow the illustrated opening, replace the random **Seed** with **7**. Otherwise, keep the default settings.
+
+Click **Play vs computer** to lead the Axis in **Graziani’s Offensive**. Both armies deploy automatically.
 
 Already playing? Click **Continue campaign** if it appears.
 

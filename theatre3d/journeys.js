@@ -41,7 +41,7 @@ export function describe(j){
   if(j.kind==='trucks')return 'Trucks '+j.id+(j.count?' ('+j.count+')':'')+' · '+(j.origin||j.from)+' to '+j.to+progress(j)+
     (j.left!==null?' · '+j.left+' left':'')+(j.held?' · held':'')+(j.returning?' · returning':'')
   if(j.kind==='tow')return (j.count?j.count+' ':'')+'broken '+j.id+' trucks towed to '+j.port+(j.left!==null?' · '+j.left+' stages left':'')
-  if(j.kind==='unit')return j.id+' · '+j.origin+' to '+j.port+(j.done!==null?' · '+j.done+' stages along':'')
+  if(j.kind==='unit')return j.id+' · '+j.origin+' to '+j.port+(j.done!==null?' · '+j.done+(j.done===1?' stage covered':' stages covered'):'')
   if(j.kind==='arrival'&&!j.to&&!j.port)return loadName(j)+' due back'+due(j)
   if(j.kind==='prisoners')return (j.count?j.count+' ':'')+'prisoner points off the map'+(j.left!==null?' · leave play in '+j.left+' of your convoy phases':'')
   return loadName(j)+' arriving at '+(j.port||j.to)+(j.origin?' from '+j.origin:'')+due(j)

@@ -136,6 +136,44 @@ def play(browser, output, label, url):
         expect(ui('next-formation')).to_have_attribute('aria-busy', 'false')
         capture('resumed')
         assert page.evaluate(save) == saved
+        # Check the real off-map order path after a successful re-entry.
+        # A known attachment, a valid engineer and its next spent stage
+        # must not offer the same set of destinations.
+        if label == 'file':
+            ui('reports').click()
+            reader.get_by_role('button', name='Forces', exact=True).click()
+            ui('forces-boxes').click()
+            boxes, transfers = ui('off-map'), ui('off-map-moves')
+            attached = boxes.locator('button[data-unit="unit:it:131st-infantry-bn"]')
+            engineer_id = "unit:it:203rd-engineer-bn"
+            engineer = boxes.locator(f'button[data-unit="{engineer_id}"]')
+            attached.click()
+            expect(ui('transfer-limits')).to_contain_text('19.4')
+            expect(transfers.locator('[data-to]:disabled')).to_have_count(5)
+            assert page.evaluate(save) == saved
+            attached.click()
+            engineer.click()
+            expect(transfers.locator('[data-to]:enabled')).to_have_count(4)
+            expect(transfers.locator('[data-to=tripoli]')).to_be_disabled()
+            expect(ui('transfer-limits')).to_contain_text('8.8')
+            assert page.evaluate(save) == saved
+            destination = transfers.locator('[data-to=nofilia]')
+            destination.scroll_into_view_if_needed()
+            capture('transfer')
+            destination.click()
+            underway = boxes.locator(f'.transit [data-unit="{engineer_id}"] button')
+            expect(underway).to_be_visible()
+            transferred = page.evaluate(save)
+            position = json.loads(transferred)
+            assert position["log"][-1]["order"] == {"move-off-map":{"pieces":[engineer_id],"to":"nofilia"}}
+            assert position['pieces'][engineer_id]['location']['transit']['done'] == 1
+            if underway.get_attribute('aria-pressed') != 'true':
+                underway.click()
+            expect(ui('transfer-limits')).to_be_visible()
+            expect(transfers.locator('[data-to]:disabled')).to_have_count(5)
+            assert page.evaluate(save) == transferred
+            ui('transfer-limits').scroll_into_view_if_needed()
+            capture('spent')
         ui('commanders').click()
         expect(ui('seat-axis')).to_have_value('human')
         expect(ui('seat-cw')).to_have_value('bot')

@@ -9,7 +9,7 @@
   import { attachmentOrder, cpLabel, OFF_MAP_PLACES } from "./moves";
   import { fuelSummary, sourceLabel, routeFuelText, supplyFuelDue } from "./supply";
   import { aboardAt, toggleAtStop, waitingAt, type RailStop } from "./rail";
-  import type { HexId, Illegal, OffMapPlace, Order, PieceId, Purpose, Reach, View } from "./types";
+  import type { HexId, Illegal, OffMapPlace, Order, PieceId, PreviewResult, Purpose, Reach, Side, View } from "./types";
 
   let {
     view,
@@ -30,6 +30,7 @@
     onsend,
     onclear,
     onoffmap,
+    checkTransfer,
     onorder,
     railStops = $bindable([]),
     stopping = $bindable(false),
@@ -59,6 +60,7 @@
     onsend: () => void;
     onclear: () => void;
     onoffmap: (to: OffMapPlace) => void;
+    checkTransfer?: (side: Side, order: Order) => Promise<PreviewResult>;
     /** Attach or detach a ticked unit in a box, which has no stack panel (19.4x). */
     onorder?: (o: Order) => void;
     /** Phase J: the stops the run makes on its way (8.77, R-005). */
@@ -66,6 +68,32 @@
     /** The next click on the line adds a stop. */
     stopping?: boolean;
   } = $props();
+
+  // A visible counter may be attached, already at its destination, or
+  // have spent this stage in transit. Check the exact group and discard
+  // stale answers. Neither the preview events nor concealed rolls are read.
+  let refused = $state.raw<Partial<Record<OffMapPlace,string>> | null>(null);
+  $effect(() => {
+    const side = view.to_act, preview = checkTransfer;
+    refused = null;
+    if (!side || !offMap || purpose !== "move" || !preview) return;
+    const group = [...ticked];
+    let live = true;
+    const results: Partial<Record<OffMapPlace,string>> = {};
+    void Promise.all(OFF_MAP_PLACES.map(async ({place}) => {
+      const result = await preview(side, {"move-off-map": {pieces:group, to:place}});
+      if ("illegal" in result) {
+        const reason = phaseReason(result.illegal.reason, view.combined);
+        results[place] = reason + " (§" + result.illegal.case + ")";
+      }
+    })).then(() => { if (live) refused = results; }, () => {
+      // A failed preview does not establish an illegal order.
+      if (live) refused = {};
+    });
+    return () => { live = false; };
+  });
+  const checking = $derived(!!checkTransfer && !refused);
+  const limits = $derived([...new Set(Object.values(refused ?? {}))]);
 
   const TITLES: Record<Purpose, string> = { move: "Move", react: "Reaction move", "retreat-before-assault": "Retreat before assault", "forced-retreat": "Forced retreat", rail: "Rail" };
   const title = $derived(TITLES[purpose]);
@@ -234,13 +262,24 @@
     </p>
   {/if}
   {#if offMap && purpose === "move"}
-    <div class="offmap" data-testid="off-map-moves">
+    <div class="transfers" data-testid="off-map-moves">
       <p>Off-map, by the whole OpStage (8.8x), towards:</p>
       <p class="buttons">
         {#each OFF_MAP_PLACES as { place, name } (place)}
-          <button type="button" data-to={place} onclick={() => onoffmap(place)}>{name}</button>
+          <button type="button" data-to={place} disabled={checking || !!refused?.[place]}
+            title={refused?.[place]} onclick={() => onoffmap(place)}>{name}</button>
         {/each}
       </p>
+      {#if checking}
+        <p role="status">Checking destinations…</p>
+      {:else if limits.length}
+        <div class="transfer-limits" data-testid="transfer-limits">
+          {#each limits as reason}
+            {@const names = OFF_MAP_PLACES.filter(row=>refused?.[row.place]===reason).map(row=>row.name)}
+            <p>{#if names.length < OFF_MAP_PLACES.length}<strong>{names.join(", ")} · </strong>{/if}{reason}</p>
+          {/each}
+        </div>
+      {/if}
       {#if onorder}
         <p class="buttons">
           {#each ticked as id (id)}
@@ -363,7 +402,18 @@
     display: block;
     margin: 0.6rem 0 0.2rem;
   }
-  .offmap {
+  .transfers {color: #1c3440}
+  .transfers .buttons {display: flex; flex-wrap: wrap; gap: 5px;}
+  .transfers .buttons button {
+    padding: 6px 9px; margin: 0; background: #134361; color: #fff5dd;
+    border: 1px solid #23485a; border-radius: 4px; font-weight: 600;
+  }
+  .transfers .buttons button:enabled:hover { background: #226580; }
+  .transfers .buttons button:disabled {
+    background: #e8dfca; color: #615848; border-color: #baac92; opacity: 1; cursor: default;
+  }
+  .transfer-limits { font-size: 14px; line-height: 1.35; color: #60321f; }
+  .transfers {
     margin-top: 0.3rem;
     padding-top: 0.3rem;
     border-top: 1px solid #8fc9bf;

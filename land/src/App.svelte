@@ -231,10 +231,11 @@
   $effect(()=>{
     const position=view, panel=ordersPanel
     if(!position || !panel || !availableDesk || preparing){routes={};return}
-    const selected=hex, pieces=ticked, bookingStep=cargoStep
+    // Sealed choices arrive after the first render, even without a map click.
+    const selected=hex, pieces=ticked, bookingStep=cargoStep, options=sealed
     let live=true
     void tick().then(()=>{
-      if(!live || selected!==hex || pieces!==ticked || position!==view || !availableDesk)return
+      if(!live || selected!==hex || pieces!==ticked || options!==sealed || position!==view || !availableDesk)return
       const result:Partial<Record<Duty,DutyAction[]>>={}
       for(const d of duties){
         const links=dutyActions(position,d).filter(a=>{
@@ -276,7 +277,10 @@
     if(!canRead || !view || busy)return
     try {
       locating=true
-      if(map?.goTo(h) && (other||duty))marked={position:view,hex:h,duty:other??duty!}
+      if(map?.goTo(h) && (other||duty)){
+        marked={position:view,hex:h,duty:other??duty!}
+        if(purpose==="move" && !drafting && !planning)hex=h
+      }
     } finally {locating=false}
   }
   async function jumpDuty(action:DutyAction,role:Duty){
@@ -339,7 +343,7 @@
     reading="field"
   }
   function fieldLocation(h:string){
-    if(pinned || reportDuty || drafting || planning){staffLocation(h,reportDuty);return}
+    if(pinned || reportDuty || drafting || planning || (canRead && ticked.length)){staffLocation(h,reportDuty);return}
     if(view?.support)hex=h;else select(h)
     map?.goTo(h)
   }
@@ -1280,8 +1284,18 @@
     return !!view && defaultTicked(view, h, view.to_act).length > 0;
   }
 
+  // The locator may inspect a different stack while the order stays
+  // with the original group. Only an explicit selection changes that group.
+  function mapLocation(h: HexId) {
+    if (locating) return;
+    marked = canRead && view && duty && purpose === "move" && from && from !== h
+      ? {position:view,hex:h,duty} : null;
+    if (!(marked && (planning || drafting))) hex = h;
+  }
+
   /** Selects a hex: its own pieces start ticked for the side to act. */
   function select(h: HexId) {
+    marked = null;
     hex = h;
     custom = [];
     railStops = [];
@@ -1310,6 +1324,14 @@
   }
 
   function ontoggle(id: PieceId) {
+    const location = view?.pieces[id]?.location;
+    // §8.1x. A normal move starts at a single hex. Ticking a unit
+    // elsewhere replaces the old stack, including a selection in a box.
+    if (purpose === "move" && location && typeof location === "object" && "hex" in location) {
+      if (from !== location.hex) ticked = [];
+      hex = location.hex;
+      marked = null;
+    }
     ticked = toggle(ticked, id);
     custom = [];
     railStops = [];
@@ -1640,7 +1662,7 @@
         bind:clientWidth={boardWidth} inert={deploying || busy || (automatic&&!paused)}>
         <Map game={view} onfront={()=>{if(view?.support)hex=null}}
           onempty={()=>{if(preparing&&!storesPanel?.selectAt(null))hex=null}}
-          scenario={view.scenario} bind:this={map} {onhex} onhover={(h) => (hover = h)} ongoto={(h) => { if (!locating){marked=null;hex=h} }}>
+          scenario={view.scenario} bind:this={map} {onhex} onhover={(h) => (hover = h)} ongoto={mapLocation}>
           {#snippet overlays(scale)}
             <BuiltHexsides built={view?.built_hexsides} />
             <Works forts={view?.fortifications} mines={view?.minefields} />
@@ -1803,7 +1825,12 @@
                 {/key}
                 {#if site}
                   <div class="site-note" data-testid="site-note">
-                    <button onclick={()=>staffLocation(site!.hex,site!.duty)}>{labels[site.duty]} · {site.hex} ↗</button>
+                    {#if from && from!==site.hex && purpose==="move"}
+                      <button onclick={()=>staffLocation(site!.hex,site!.duty)}>Viewing {site.hex} ↗</button>
+                      <button onclick={()=>{if(from){staffLocation(from);marked=null}}}>Return to {from}</button>
+                    {:else}
+                      <button onclick={()=>staffLocation(site!.hex,site!.duty)}>{labels[site.duty]} · {site.hex} ↗</button>
+                    {/if}
                     <button aria-label="Clear map highlight" onclick={()=>marked=null}>×</button>
                   </div>
                 {/if}
@@ -2031,10 +2058,13 @@
           </div>
           {/if}
           {#if purpose}
-            <MovePanel {view} {purpose} {ticked} {reaches} {fuelGap} {fuelSources} bind:fuelPick hovered={hover} refusal={reach.illegal} bind:assault {custom} {onMap} {offMap} {raid} {dumps} onsend={() => sendPath(custom)} onclear={() => (custom = [])} {onoffmap} onorder={(o) => send(o)} bind:railStops bind:stopping />
+            <MovePanel checkTransfer={engine instanceof LocalEngine ? previewOrder : undefined} {view} {purpose} {ticked} {reaches} {fuelGap} {fuelSources} bind:fuelPick hovered={hover} refusal={reach.illegal} bind:assault {custom} {onMap} {offMap} {raid} {dumps} onsend={() => sendPath(custom)} onclear={() => (custom = [])} {onoffmap} onorder={(o) => send(o)} bind:railStops bind:stopping />
           {/if}
           {/if}
           <div inert={chapter>=0||busy||(automatic&&!paused)||!!view.support}>
+          {#if from && hex && from!==hex && purpose==="move" && ownStackAt(hex)}
+            <p class="selection-note">Ticking a unit here replaces your selection at {from}.</p>
+          {/if}
           <StackPanel preview={previewOrder} {view} hex={panelHex} {ticked} {ontoggle} takeBack={view.setup_placed ?? placedNow} onorder={async (o) => {
             if ((await send(o)) && typeof o === "object" && "unplace" in o) {
               placedNow = placedNow.filter((id) => id !== o.unplace.piece);
@@ -2099,10 +2129,11 @@
   [data-command="air"]{--role-ink:#91d1f8}
   [data-command="front"]{--role-ink:#f6b775}
   :global(#app) .sf-guide[data-command] .duty-button{color:var(--role-ink);font-weight:650}
+  .selection-note{padding:7px 10px;background:#fff1c7;color:#382610;border-left:3px solid #ad762a;font:600 14px var(--body)}
   .site-note{display:flex;align-items:center;justify-content:space-between;
     font:600 15px var(--body);color:#ffda83;border-bottom:1px solid #ffda8340}
   .site-note button{padding:4px}
-  .site-note button+button{font-size:20px}
+  .site-note button:last-child{font-size:20px}
   .site-note button:hover{text-decoration:underline}
   :global(#app) .panels :global([data-testid][tabindex="-1"]:focus),
   :global(#app) .panels :global(summary:focus){outline:2px solid #ffca68;outline-offset:-2px}

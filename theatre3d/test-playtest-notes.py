@@ -71,6 +71,11 @@ def exercise(page, case, errors):
             snap("after")
             return
 
+        if case in ("defend", "sealed"):
+            # The action must mount as soon as the sealed options arrive,
+            # without an unrelated map selection to refresh the staff links.
+            expect(ui("sealed-panel")).to_be_visible()
+            expect(ui("role-actions")).to_contain_text("Review force assignments")
         ui("suggest").click()
         menu = page.locator(".sf-advice")
         scope = ui("assignment-scope")

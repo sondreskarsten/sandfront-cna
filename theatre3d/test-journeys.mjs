@@ -20,7 +20,7 @@ const read=readJourneys({side:'axis',pipe:['C4707',7,''],list:[
 ]})
 assert.equal(read.list.length,9)
 assert.equal(describe(read.list[5]),'6 broken medium trucks towed to Tripoli · 4 stages left')
-assert.equal(describe(read.list[6]),'21 Pz · tripoli to tripolitania · 1 stages along')
+assert.equal(describe(read.list[6]),'21 Pz · tripoli to tripolitania · 1 stage covered')
 assert.equal(describe(read.list[7]),'3 escapees due back · game-turn 9 stage 2')
 // The box Bizerta has no hex: the convoy is a line in the list.
 assert.equal(describe(read.list[8]),'Convoy lane 1 · West Sicily to Bizerta · game-turn 60 stage 2')
