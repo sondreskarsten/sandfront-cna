@@ -3,25 +3,35 @@
   import { label } from "./counters";
   import type { Engine } from "./engine";
   import type { HexId, Illegal, PieceId, View } from "./types";
-  import { fieldNavigator, formationObstacle, localMarch } from "./mobile-formations";
+  import { dryMarch, fieldNavigator, formationObstacle, localMarch } from "./mobile-formations";
 
-  let { view, engine, selected, refusal = null, locate, onready }: {
-    view: View; engine: Engine; selected: PieceId[]; refusal?: Illegal | null;
+  let { view, engine, selected, refusal = null, routesAvailable = true, locate, onready }: {
+    view: View; engine: Engine; selected: PieceId[]; refusal?: Illegal | null; routesAvailable?: boolean;
     locate: (hex: HexId, id: PieceId) => Promise<void>;
     onready: (hex: HexId, id: PieceId) => void;
   } = $props();
-  const obstacle = $derived(formationObstacle(view, selected, refusal));
-  let local = $state.raw<Awaited<ReturnType<typeof localMarch>>>(null);
+  const reason = $derived(formationObstacle(view, selected, refusal));
+  type Dry = NonNullable<Awaited<ReturnType<typeof dryMarch>>>;
+  type Lead = NonNullable<Awaited<ReturnType<typeof localMarch>>>;
+  let found = $state.raw<{position: View; ids: PieceId[]; lead: Lead; dry?: Dry} | null>(null);
+  const here = $derived(found?.position === view && found.ids === selected ? found : null);
+  const obstacle = $derived(reason ?? (!routesAvailable && !refusal ? here?.dry : null));
+  const local = $derived(here?.lead);
   let jump: HTMLButtonElement | undefined = $state();
   $effect(() => {
-    local = null;
-    if (!obstacle || !refusal) return;
-    const e = engine, v = view, ids = [...selected], reason = refusal;
+    found = null;
+    const e = engine, position = view, ids = selected, blocked = refusal, routes = routesAvailable;
+    if (blocked ? !reason : routes || !position.combined || ids.length < 2) return;
     let current = true;
     const timer = setTimeout(async () => {
       try {
-        const lead = await localMarch(e, v, ids, reason, () => current);
-        if (current) local = lead;
+        if (blocked) {
+          const lead = await localMarch(e, position, ids, blocked, () => current);
+          if (current && lead) found = {position, ids, lead};
+        } else {
+          const dry = await dryMarch(e, position, ids, routes, () => current);
+          if (current && dry) found = {position, ids, lead:dry.choices[0], dry};
+        }
       } catch {
         // A missing or stale answer leaves the reason and global navigation.
       }
@@ -81,7 +91,9 @@
 {#if obstacle}
   <div class="obstacle" data-testid="movement-obstacle">
     <span role="status">{label(view.pieces[obstacle.id]).long}
-      {#if obstacle.kind === "fixed"}cannot move on its own.{:else}moves with {label(view.pieces[obstacle.parent]).long}.{/if}
+      {#if obstacle.kind === "fixed"}cannot move on its own.
+      {:else if obstacle.kind === "dry"}is short of water and cannot move with this group.
+      {:else}moves with {label(view.pieces[obstacle.parent]).long}.{/if}
     </span>
     {#if local && obstacle.choices.some(p => p.id === local?.id)}
       {@const unit = label(view.pieces[local.id])}

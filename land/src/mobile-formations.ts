@@ -58,20 +58,24 @@ export function fieldLeads(v: View): Lead[] {
 
 // A paused stack can also be pinned by the zone it just entered. Ask
 // about the specific group and accept only a route the engine previews.
-export async function hasMarch(engine: Reader, v: View, group: {hex: HexId; leads: PieceId[]}, current: () => boolean) {
-  if (!v.to_act || !current()) return false;
+async function marchPath(engine: Reader, v: View, group: {hex: HexId; leads: PieceId[]}, current: () => boolean) {
+  if (!v.to_act || !current()) return null;
   const result = await engine.reachable(v.to_act, group.leads, "move");
-  if (!current() || !("ok" in result)) return false;
+  if (!current() || !("ok" in result)) return null;
   let attempts = 0;
   for (const r of result.ok) {
     if (r.hex === group.hex || !r.path.length) continue;
-    if (!current()) return false;
+    if (!current()) return null;
     const preview = await engine.preview(v.to_act, { move: { pieces: group.leads, path: r.path } });
-    if (!current()) return false;
-    if ("ok" in preview) return true;
+    if (!current()) return null;
+    if ("ok" in preview) return r.path;
     if (++attempts % 4 === 0) await new Promise(resolve => setTimeout(resolve, 0));
   }
-  return false;
+  return null;
+}
+
+export async function hasMarch(engine: Reader, v: View, group: {hex: HexId; leads: PieceId[]}, current: () => boolean) {
+  return !!await marchPath(engine, v, group, current);
 }
 
 // This list is navigation only. It never closes a phase or infers that
@@ -143,6 +147,34 @@ export async function localMarch(engine: Reader, v: View, selected: PieceId[], r
     if (!current()) return null;
     if (await hasMarch(engine, v, {hex: lead.hex, leads: [lead.id]}, current))
       return current() ? lead : null;
+  }
+  return null;
+}
+
+// Combined can return an empty destination list without a refusal. A dry
+// marker alone cannot explain it: dry foot units can retain legal moves.
+// Require the same path to work for one local leader and fail under §52.5
+// for a named, dry member when previewed for the whole selection.
+export async function dryMarch(engine: Reader, v: View, selected: PieceId[], routesAvailable: boolean, current: () => boolean) {
+  const field = v.field;
+  if (routesAvailable || !v.combined || !field || !v.to_act || v.pending || v.paused ||
+      v.over || v.support || v.clock.phase !== "movement-combat" || v.clock.segment !== "movement" ||
+      selected.length < 2 || !current()) return null;
+  const hex = at(v.pieces[selected[0]]);
+  if (!hex || selected.some(id => v.pieces[id]?.side !== v.to_act || at(v.pieces[id]) !== hex)) return null;
+  const dry = selected.filter(id => (field.units[id]?.dry ?? 0) > 0 && !field.pins.includes(id));
+  if (!dry.length) return null;
+  const whole = await engine.reachable(v.to_act, selected, "move");
+  if (!current() || !("ok" in whole) || whole.ok.length || whole.fuel_shortfall) return null;
+  for (const lead of fieldLeads(v)) {
+    if (lead.hex !== hex || !selected.includes(lead.id)) continue;
+    const path = await marchPath(engine, v, {hex, leads:[lead.id]}, current);
+    if (!current()) return null;
+    if (!path) continue;
+    const result = await engine.preview(v.to_act, {move:{pieces:selected,path}});
+    if (!current() || !("illegal" in result) || result.illegal.case !== "52.5") return null;
+    const id = dry.find(p => p !== lead.id && result.illegal.reason === p + " cannot move while out of water or pinned.");
+    return id ? {id, hex, kind:"dry", choices:[lead]} as const : null;
   }
   return null;
 }
