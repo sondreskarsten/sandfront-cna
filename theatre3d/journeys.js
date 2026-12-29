@@ -16,7 +16,7 @@ export function readJourneys(raw){
   for(const j of Array.isArray(raw?.list)?raw.list:[]){
     if(!kinds.has(j?.kind)||!text(j.to)&&!listed.has(j.kind))continue
     const product=j.kind==='arrival'&&text(j.product)
-    list.push({kind:j.kind,id:text(j.id)||'',...(product?{product}:{}),from:text(j.from),to:text(j.to),origin:text(j.origin),port:text(j.port),
+    list.push({kind:j.kind,id:text(j.id)||'',...(product?{product}:{}),...(j.kind==='convoy'&&j.planned===true?{planned:true}:{}),from:text(j.from),to:text(j.to),origin:text(j.origin),port:text(j.port),
       done:count(j.done),total:count(j.total),unit:text(j.unit),stage:count(j.stage),turn:count(j.turn),
       left:count(j.left),count:count(j.count),cargo:text(j.cargo),held:j.held===true,returning:j.returning===true})
   }
@@ -37,7 +37,7 @@ const loadName=j=>j.product?(j.count?j.count+' × ':'')+j.product:(j.count?j.cou
 // One line of plain words for a journey, the same on the map and in the list.
 export function describe(j){
   if(j.kind==='ship')return 'Ship '+j.id+(j.cargo?' with '+j.cargo:'')+' · '+(j.origin||j.from)+' to '+(j.port||j.to)+progress(j)
-  if(j.kind==='convoy')return 'Convoy '+j.id+' · '+(j.origin||'off map')+' to '+(j.port||j.to)+due(j)
+  if(j.kind==='convoy')return (j.planned?'Booked convoy ':'Convoy ')+j.id+' · '+(j.origin||'off map')+' to '+(j.port||j.to)+due(j)
   if(j.kind==='trucks')return 'Trucks '+j.id+(j.count?' ('+j.count+')':'')+' · '+(j.origin||j.from)+' to '+j.to+progress(j)+
     (j.left!==null?' · '+j.left+' left':'')+(j.held?' · held':'')+(j.returning?' · returning':'')
   if(j.kind==='tow')return (j.count?j.count+' ':'')+'broken '+j.id+' trucks towed to '+j.port+(j.left!==null?' · '+j.left+' stages left':'')
@@ -49,7 +49,7 @@ export function describe(j){
 // A short form for the plate over the destination.
 export function plate(j){
   if(j.kind==='ship')return 'Ship '+j.id+(j.total?' '+j.done+'/'+j.total+' '+j.unit:'')
-  if(j.kind==='convoy')return 'Convoy'+(j.turn!==null?' GT '+j.turn:'')+(j.stage!==null?' st '+j.stage:'')
+  if(j.kind==='convoy')return (j.planned?'Booked':'Convoy')+(j.turn!==null?' GT '+j.turn:'')+(j.stage!==null?' st '+j.stage:'')
   if(j.kind==='trucks')return 'Trucks '+j.id+(j.total?' '+j.done+'/'+j.total:'')+(j.held?' held':'')
   return loadName(j)+(j.turn!==null?' GT '+j.turn:'')+(j.stage!==null?' st '+j.stage:'')
 }

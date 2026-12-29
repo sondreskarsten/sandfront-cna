@@ -1264,6 +1264,22 @@
         add('rommel-'+hex,'Return Rommel to '+hex+' · '+name(piece),{'rommel-returns-to':{piece}});
       }
     }
+    // 19.41: a detached unit can rejoin its assigned parent. Keep this
+    // optional even when Pass was the only suggestion. A dated transfer or
+    // withdrawal takes precedence over spending CP to restore the old link.
+    if(!pending && phase==='organisation'){
+      for(const p of mine){
+        if(p.attached_to || !p.parent)continue;
+        const parent=v.pieces[p.parent];
+        if(parent?.side!==side || !unit(parent) || at(parent)!==at(p))continue;
+        if(v.withdrawals_due?.[p.id] || v.withdrawals_due?.[parent.id] ||
+           v.parent_shifts?.some(s=>s.piece===p.id))continue;
+        const order={attach:{piece:p.id,to:parent.id}};
+        const reply=parse(game.preview(side,encode(order)));
+        if(reply.ok?.some(e=>e.attached?.piece===p.id && e.attached.to===parent.id))
+          add('rejoin-'+p.id+'-'+parent.id,name(p.id)+' · Rejoin '+name(parent.id)+' at '+at(p)+' · 1 CP each',order);
+      }
+    }
     for(const e of entries) delete e.priority;
     return result;
   }

@@ -54,6 +54,9 @@
   import Ships from "./Ships.svelte";
   import { marchable } from "./prisoners";
   import LaneStrip from "./LaneStrip.svelte";
+  import ConvoyMap from "./ConvoyMap.svelte";
+  import { cargoMenu } from "./convoy-map";
+  import type { TheatreOrder } from "./types";
   import LaneMarks from "./LaneMarks.svelte";
   import LaneReach from "./LaneReach.svelte";
   import StackPanel from "./StackPanel.svelte";
@@ -149,7 +152,10 @@
     if(advice){advice=null;return}
     if(!(engine instanceof LocalEngine)||!view||view.over||busy||deploying)return
     try{
-      advice=window.LandOrders.candidates(engine.game,view).slice(0,12)
+      const options=window.LandOrders.candidates(engine.game,view)
+      // The organisation panel already has a visible Finish button.
+      advice=(view.clock.phase==="organisation" && !view.pending && options.some(c=>c.id.startsWith("rejoin-"))
+        ? options.filter(c=>c.id!=="pass") : options).slice(0,12)
     }catch(e){fail(e)}
   }
   let report=$state.raw<Situation|null>(null)
@@ -449,6 +455,36 @@
     quietAssaultEnd(engine,view,{seats,staff,paused:false,privacy,finishAssaults}));
   const assaultEnd=$derived(!paused && canFinishAssaults);
   const automatic=$derived(!!view?.to_act&&(seats[view.to_act]!=='human'||delegated||!!emptyAnswer||!!lossAnswer||!!reactionAnswer||!!assaultEnd));
+  // The port strip can act only on this exact offer. A location click
+  // changes the camera without filtering the currently available orders.
+  let shipping: ConvoyMap | undefined = $state();
+  const booking = $derived.by(() => {
+    const v = view, session = engine;
+    if (!(session instanceof LocalEngine) || !v?.support || v.to_act !== "axis" ||
+        !visibleLanes || boardWidth < 820 || !window.sandfrontOrders || watching ||
+        planning || curtain || deploying || busy || (automatic&&!paused) || chapter >= 0) return;
+    const menu = cargoMenu(v.support, visibleLanes);
+    if (!menu) return;
+    const current = () => view === v && session === engine && !watching && !curtain &&
+      !planning && !deploying && !busy && (!automatic||paused) && chapter < 0;
+    function locate(h: string) {
+      if (!current()) return;
+      locating = true;
+      try { map?.goTo(h); } finally { locating = false; }
+    }
+    async function execute(order: TheatreOrder) {
+      if (!current() || !v?.support?.commands.includes(order)) return;
+      const returnTo = menu?.kind !== "split" ? menu?.turn : undefined;
+      if (order.id.startsWith("lane-") && order.hex) locate(order.hex);
+      if (!await issueCampaign(order.id, current)) return;
+      await tick();
+      if (engine === session && view?.to_act === v?.to_act && !editing && !curtain) {
+        shipping?.focusChoice(returnTo, order.id.startsWith("load-") ? order.title : undefined);
+      }
+    }
+    return {menu, execute, locate};
+  });
+  const cargoStep = $derived(booking && booking.menu.kind !== "split" ? booking.menu.kind : null);
   // Pausing a computer seat is for watching. A human may still intervene
   // in their own delegated support while paused.
   const watching=$derived(!online && chapter<0 && !view?.over && !!view?.to_act && seats[view.to_act]!=='human');
@@ -1359,7 +1395,13 @@
           {/snippet}
         </Map>
         {#if !watching && visibleLanes && boardWidth>=820}
-          <LaneStrip lanes={visibleLanes} inspected={laneShown?.lane}/>
+          {#if booking}
+            {#key booking}
+              <ConvoyMap bind:this={shipping} lanes={visibleLanes} inspected={laneShown?.lane} {...booking}/>
+            {/key}
+          {:else}
+            <LaneStrip lanes={visibleLanes} inspected={laneShown?.lane}/>
+          {/if}
         {/if}
       </main>
       <aside class="side" inert={planning} class:combined={!!view.combined}>
@@ -1452,7 +1494,7 @@
                 {#if (!automatic||paused)&&!deploying&&!view.support}
                   <button aria-expanded={advice!==null} disabled={busy} data-testid="suggest" onclick={suggest}>{advice?'Hide orders ↑':'Suggest orders ↓'}</button>
                 {/if}
-                {#if view.support&&!gunPlan&&(!automatic||paused)&&(hex||staffOrder)}
+                {#if view.support&&!gunPlan&&(!automatic||paused)&&(hex||staffOrder||cargoStep)}
                   <button disabled={busy||deploying} data-testid="support-end" onclick={()=>send({campaign:'end'})}>Finish phase →</button>
                 {/if}
                 {#if view.field&&(!automatic||paused)}
@@ -1479,7 +1521,11 @@
                   {/each}
                 </div>
               {/if}
-              {#if view.support&&!gunPlan&&(!automatic||paused)&&!hex}
+              {#if cargoStep}
+                <button class="sf-ochre" data-testid="cargo-guide" onclick={()=>shipping?.focusChoice()}>
+                  {cargoStep === "lane" ? "Choose port" : cargoStep === "stage" ? "Choose stage" : "Choose cargo"} on map ←
+                </button>
+              {:else if view.support&&!gunPlan&&(!automatic||paused)&&!hex}
                 {@const best=staffOrder}
                 <button class="sf-ochre" disabled={busy||deploying} data-testid="staff-pick"
                   onclick={()=>issueCampaign(best?.id??'end')}>{best?best.title:'End '+view.support.title.toLowerCase()} →</button>

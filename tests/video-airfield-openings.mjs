@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
+import {priorBookings} from '../audit/2026-12-26-play/prior-bookings.mjs'
 import {priorGunRooms} from '../audit/2026-12-26-play/prior-gun-rooms.mjs'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -76,7 +77,7 @@ for(const [slug,axis,opening,trace,ending] of starts){
         }
         assert.deepEqual(actual,{campaign:id})
       }else assert.deepEqual(actual,order)
-      const save=legacy.save(),raw=priorGunRooms(old,v,slug,i)
+      const save=legacy.save(),raw=priorGunRooms(priorBookings(old,v,slug,i),v,slug,i)
       const events=legacy.apply(side,JSON.stringify(actual))
       assert.ok(JSON.parse(events).ok,slug+' archived decision '+i)
       const live=g.apply(side,JSON.stringify(actual))

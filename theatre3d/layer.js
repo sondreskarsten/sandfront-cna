@@ -159,7 +159,10 @@ function attach(svg){
     way.dataset.rev=String(journeys.rev)
     way.replaceChildren()
     if(!journeys.list.length)return
-    const title=document.createElement('strong');title.textContent='Under way · '+journeys.list.length
+    const title=document.createElement('strong')
+    const reserved=journeys.list.filter(j=>j.planned).length
+    title.textContent=reserved===journeys.list.length?'Booked · '+reserved:
+      'Under way · '+(journeys.list.length-reserved)+(reserved?'  /  Booked · '+reserved:'')
     way.append(title)
     for(const j of journeys.list.slice(0,8)){const p=document.createElement('p');p.textContent=describe(j);way.append(p)}
     if(journeys.list.length>8){const p=document.createElement('p');p.textContent='and '+(journeys.list.length-8)+' more';way.append(p)}

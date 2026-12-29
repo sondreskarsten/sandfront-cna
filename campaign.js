@@ -433,11 +433,13 @@ function bind(Native,map){
         if(l)list.push({kind:'convoy',id:'lane '+x.lane,from:null,to:l.hex,origin:l.origin,port:l.port,stage:x.stage,turn})
       }
       for(const plan of Object.values(scheduled||{})){
-        if(!(plan.turn>turn))continue
+        // The September sailing can be booked for this turn before it
+        // actually sails. Sailing removes that plan from the schedule.
+        if(plan.turn<turn)continue
         const then=lanes(plan.turn)
         for(const x of plan.orders||[]){
           const l=then.get(x.lane)
-          if(l)list.push({kind:'convoy',id:'lane '+x.lane,from:null,to:l.hex,origin:l.origin,port:l.port,stage:x.stage,turn:plan.turn})
+          if(l)list.push({kind:'convoy',planned:true,id:'lane '+x.lane,from:null,to:l.hex,origin:l.origin,port:l.port,stage:x.stage,turn:plan.turn})
         }
       }
     }
@@ -495,7 +497,7 @@ function bind(Native,map){
       const row={lane:l.lane,origin:l.origin,port:l.port,hex:l.hex||null}
       const report=sea.reports?.[l.lane]
       if(axis){
-        row.planned=Object.values(sea.scheduled||{}).filter(p=>p.turn>turn)
+        row.planned=Object.values(sea.scheduled||{}).filter(p=>p.turn>=turn)
           .flatMap(p=>(p.orders||[]).filter(o=>o.lane===l.lane).map(o=>({turn:p.turn,stage:o.stage})))
         row.sailing=(sea.sailing||[]).filter(o=>o.lane===l.lane).map(o=>o.stage)
         row.cover=sum(sea.patrols?.[l.lane])

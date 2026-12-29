@@ -13,6 +13,10 @@ This is the default in [Sandfront](Sandfront.html) and [the terminal](AGENT_PLAY
 
 ## Following a turn
 
+In fresh September 1940 starts, the Axis books its first two sailings before strategic air assignment. The turn 1 booking closes when you finish this opening window. During regular convoy planning you can still fill any unused capacity for turn 2.
+
+When you control Axis support on a wide 3D board, **Split cargo by port** opens the individual sailings. The free tonnage is the remaining ship capacity. Each port also has a separate limit per stage. Select a port's tonnage, choose a stage and compare cargo by weight. **Load** books the selected quantity. The crosshair centres the map without loading anything. Tripoli is off the board. A booking becomes a sailing only once the convoy departs.
+
 | Window | Decisions and effects |
 | --- | --- |
 | Start of turn | Plan available strategic flights. In the three §64 campaigns, allocate production. Send cargo, assign protection, search sea lanes and strike convoys. Check stores and rations. |

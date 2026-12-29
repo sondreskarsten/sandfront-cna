@@ -6,6 +6,7 @@ import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
+import {bookingViews,priorBookings} from './prior-bookings.mjs'
 import {earlyViews,priorGunRooms} from './prior-gun-rooms.mjs'
 import {oldView,mounts} from './previous-view.mjs'
 const [mode,file,limit='48',option]=process.argv.slice(2)
@@ -132,7 +133,8 @@ for(const scenario of readdirSync('vendor/cna/data/scenarios').filter(f=>f.endsW
   for(let i=0;i<=Number(limit);i++){
    const save=g.save(),raw=g.view(),v=JSON.parse(raw),before=old?.[slug][i]
    const at=slug+' '+i
-   const view=priorRecipients(choices?priorGunRooms(raw,v,slug,i):raw,v,at)
+   const booked=choices?priorBookings(raw,v,slug,i):raw
+   const view=priorRecipients(choices?priorGunRooms(booked,v,slug,i):booked,v,at)
    const delta=display[at],prior=priorOffers(view,v,g)
    const row={save:sha(priorTruck(priorReceipts(save,slug,i),slug,i)),view:sha(viewBytes(production?view:prior))}
    // Paired run 52076150830 found a single additional Axis command.
@@ -225,6 +227,7 @@ if(!old)writeFileSync(file,JSON.stringify(trace))
 else assert.deepEqual(Object.keys(old),Object.keys(trace))
 console.log({orders,changed,digest:sha(JSON.stringify(trace))})
 if(choices&&Number(limit)===48){
+ assert.equal(bookingViews,6,'Axis views with an extra GT1 booking on each of three lanes')
  assert.deepEqual([earlyViews,trackChecks,billsChecked],[47,36,1])
  console.log('Verified',earlyViews,'early Axis menus and',trackChecks,'light truck costs against the original replay')
 }
