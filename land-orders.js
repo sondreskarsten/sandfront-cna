@@ -680,6 +680,19 @@
       const leaving=v.withdrawals_due||{};
       const march=purpose==='move' && !excess;
       if(march && v.cycle) return;
+      // Combined §52.5. A dry vehicle holds its whole co-located column.
+      // Preserve all orders during withdrawals, stack repairs and pauses.
+      // Unknown carriers and water-limited foot troops still need a quote.
+      const blocked=new Set();
+      if(march && v.combined && !pending && !v.paused && !reliefPlans && v.field?.units &&
+          !Object.keys(leaving).length && phase==='movement-combat' && seg==='movement'){
+        for(const q of mine){
+          if(!at(q) || !(v.field.units[q.id]?.dry>0)) continue;
+          const vehicle=q.kind==='hq' || q.motorised>0 ||
+            typeof q.unit_type==='string' && q.unit_type.length>0 && !/infantry|engineer|construction/i.test(q.unit_type);
+          if(vehicle) blocked.add(lead(q).id);
+        }
+      }
       // The five leaders can all be distant arrivals from the boxes.
       // At the limit, check only direct fire support for an empty line.
       const full=march && mine.filter(p=>moved.has(p.id)&&!parent(p)).length>=5;
@@ -816,6 +829,13 @@
         if((origins.has(h)&&!excess) || (withdraw && contact(h)>2)) continue;
         origins.add(h);
         if(offered>=2 || (march && checks>=6)) break;
+        // A blocked head would return no routes. Charge its original
+        // slot to preserve rotation, the reserve threshold and order IDs.
+        if(!due && !front && blocked.has(p.id)){
+          origins.delete(h);
+          asked++;
+          continue;
+        }
         const ids=[p.id];
         const reserve=march && asked>=7;
         const options=rail || excess || march || asked<5 ? reach(ids,purpose) : null;
