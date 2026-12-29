@@ -1,10 +1,19 @@
-"""Use a fresh save from test-blocked-formation.mjs, offline in the desktop build."""
+"""Use a fresh save from test-blocked-formation.mjs or test-dry-formation.mjs, offline in the desktop build."""
 from pathlib import Path
+import json
 import sys
 from playwright.sync_api import sync_playwright, expect
 
 root = Path(__file__).resolve().parents[1]
 source = Path(sys.argv[1]).resolve()
+scenario = json.loads(source.read_text(encoding='utf8'))['scenario']
+assert scenario in ('campaign-game', 'operation-crusader')
+dry = scenario == 'operation-crusader'
+site, destination = ('C4707', 'C4607') if dry else ('C4807', 'C4806')
+leader = 'unit:cw:2-13-aus' if dry else 'unit:it:31st-gaf-s-di-c-hq'
+label = '2/13 Aus' if dry else '31 GaF'
+message = ('1st Royal Tank Regt is short of water and cannot move with this group.' if dry
+           else '1st Tobruk CD Arty Group cannot move on its own.')
 out = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else None
 flags = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
 
@@ -40,41 +49,42 @@ with sync_playwright() as pw:
             page.wait_for_timeout(450)
             page.screenshot(path=out / (name + '.png'))
 
-    show('C4807')
+    show(site)
     page.wait_for_timeout(550)
-    box = page.locator('.base .hexes [data-hex="C4807"]').bounding_box()
+    box = page.locator(f'.base .hexes [data-hex="{site}"]').bounding_box()
     x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
-    assert page.evaluate("([x,y])=>document.elementFromPoint(x,y)?.closest('[data-hex]')?.dataset.hex", [x,y]) == 'C4807'
+    assert page.evaluate("([x,y])=>document.elementFromPoint(x,y)?.closest('[data-hex]')?.dataset.hex", [x,y]) == site
     page.mouse.click(x, y)
-    expect(stack.locator('input.tick:checked')).to_have_count(23)
-    expect(hint).to_contain_text('1st Tobruk CD Arty Group cannot move on its own.')
-    expect(local).to_have_attribute('data-unit', 'unit:it:31st-gaf-s-di-c-hq')
-    expect(local).to_contain_text('Show routes for 31 GaF at C4807')
+    expect(stack.locator('input.tick:checked')).to_have_count(8 if dry else 23)
+    expect(hint).to_contain_text(message)
+    expect(local).to_have_attribute('data-unit', leader)
+    expect(local).to_contain_text(f'Show routes for {label} at {site}')
     expect(page.locator('polygon.reach')).to_have_count(0)
-    capture('blocked')
+    capture('dry-blocked' if dry else 'blocked')
     local.focus()
     page.keyboard.press('Enter')
     expect(hint).to_have_count(0)
     expect(test('next-formation')).to_be_focused()
     expect(stack.locator('input.tick:checked')).to_have_count(1)
-    expect(stack.locator('li[data-unit="unit:it:31st-gaf-s-di-c-hq"] input.tick')).to_be_checked()
+    expect(stack.locator(f'li[data-unit="{leader}"] input.tick')).to_be_checked()
     expect(page.locator('polygon.reach').first).to_be_attached()
-    expect(page.locator('.sf3-supply')).to_have_attribute('data-unit', 'unit:it:31st-gaf-s-di-c-hq')
+    expect(page.locator('.sf3-supply')).to_have_attribute('data-unit', leader)
     assert current() == before
-    capture('mobile')
+    capture('dry-mobile' if dry else 'mobile')
     test('sf3-plan').click()
-    test('sf3-choice').select_option('C4806')
+    test('sf3-choice').select_option(destination)
     expect(test('sf3-confirm')).to_be_enabled()
     test('sf3-cancel').click()
-    page.keyboard.press('Escape')
-    show('C0716')
-    stack.locator('li[data-unit="unit:it:1-saharan-libyan-bn"] input.tick').check()
-    expect(hint).to_contain_text('moves with Saharan Detachment HQ')
-    expect(local).to_have_attribute('data-unit', 'unit:it:saharan-detachment-hq')
-    local.click()
-    expect(stack.locator('li[data-unit="unit:it:saharan-detachment-hq"] input.tick')).to_be_checked()
-    expect(hint).to_have_count(0)
+    if not dry:
+        page.keyboard.press('Escape')
+        show('C0716')
+        stack.locator('li[data-unit="unit:it:1-saharan-libyan-bn"] input.tick').check()
+        expect(hint).to_contain_text('moves with Saharan Detachment HQ')
+        expect(local).to_have_attribute('data-unit', 'unit:it:saharan-detachment-hq')
+        local.click()
+        expect(stack.locator('li[data-unit="unit:it:saharan-detachment-hq"] input.tick')).to_be_checked()
+        expect(hint).to_have_count(0)
     assert current() == before
     assert not errors, errors
-    print('PASS desktop battery and attached battalion, legal local leaders, unchanged autosave')
+    print('PASS desktop', scenario, 'legal local leaders, unchanged autosave')
     browser.close()
