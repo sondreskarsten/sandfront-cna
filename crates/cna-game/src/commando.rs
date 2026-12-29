@@ -193,9 +193,14 @@ impl GameState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::combat::RetreatReason;
+    use crate::movement::test_support::{hex, pid};
+    use crate::order::{Allocation, Assignment, Order};
+    use crate::reach::Purpose;
+    use crate::state::Pending;
     use crate::state::test_support::auto_place;
 
-    fn off_shore(turn: u8) -> (Data, GameState, PieceId, HexId) {
+    fn in_alexandria(turn: u8) -> (Data, GameState, PieceId) {
         let data = Data::load("campaign-game").unwrap();
         let mut state = GameState::combined_game(&data, 7).unwrap();
         auto_place(&data, &mut state);
@@ -204,6 +209,11 @@ mod tests {
         state.arrive(&data, &mut Vec::new());
         let id = PieceId::from(LAYFORCE.to_string());
         assert!(state.pieces[&id].hex().is_some_and(|h| ALEXANDRIA.contains(&h.as_str())));
+        (data, state, id)
+    }
+
+    fn off_shore(turn: u8) -> (Data, GameState, PieceId, HexId) {
+        let (data, mut state, id) = in_alexandria(turn);
         let to = data
             .map
             .hexes()
@@ -311,6 +321,132 @@ mod tests {
         assert!(state.resolve_support(&data, &order("intercept", &near)).is_err());
         state.resolve_support(&data, &format!(r#"[{{"kind":"lose-raider","piece":"{id}","amount":2}}]"#)).unwrap();
         assert_eq!(state.pieces[&id].location, Location::Eliminated);
+    }
+
+    /// Use the actual station, embarkation and landing orders. Sollum is
+    /// next to the Libyan infantry at C4020 in the campaign deployment.
+    fn at_sollum() -> (Data, GameState, PieceId, PieceId) {
+        let (data, mut state, unit) = in_alexandria(19);
+        let coast = hex("C4021");
+        state.command.as_mut().unwrap().queue.clear();
+        state.clock.phase = Phase::CwFleet;
+        state.fleet_phase_opens(&data, &mut Vec::new());
+        wait_a_game_turn(&mut state);
+        let ship = state.station_options(&data, Side::Cw).unwrap().ships[0].clone();
+        let station = Order::Station {
+            ship: ship.clone(),
+            hex: coast.clone(),
+        };
+        state.apply(&data, Side::Cw, station).unwrap();
+        let embark = Order::Embark {
+            piece: unit.clone(),
+            ship: ship.clone(),
+        };
+        state.apply(&data, Side::Cw, embark).unwrap();
+        assert!(state.close_fleet_phase(&data, &mut Vec::new()));
+        state.clock.phase = Phase::MovementCombat;
+        state.clock.segment = Some(Segment::Movement);
+        state.player_a = Some(Side::Cw);
+        state.clock.half = Some(crate::clock::Half::A);
+        let landing = format!(
+            r#"[{{"kind":"land-commandos","piece":"{unit}","hex":"{coast}","amount":1}}]"#
+        );
+        state.resolve_support(&data, &landing).unwrap();
+        assert_eq!(state.pieces[&unit].hex(), Some(&coast));
+        assert_eq!(state.pieces[&ship].hex(), Some(&coast));
+        (data, state, unit, ship)
+    }
+
+    #[test]
+    fn layforce_can_board_after_a_rolled_coastal_defeat_27_77() {
+        let (data, mut state, unit, ship) = at_sollum();
+        let target = hex("C4021");
+        state.clock.half = Some(crate::clock::Half::B);
+        state.open_step(&data, Segment::ForceAssignment, &mut Vec::new());
+        let assignments = ["unit:it:viii-libyan-bn", "unit:it:ix-libyan-bn"]
+            .into_iter()
+            .map(|id| Assignment {
+                piece: pid(id),
+                anti_armour: vec![],
+                close_assault: vec![Allocation {
+                    target: Some(target.clone()),
+                    points: 5,
+                }],
+            })
+            .collect();
+        state
+            .apply(&data, Side::Axis, Order::AssignForces { assignments })
+            .unwrap();
+        let defend = Order::AssignForces { assignments: vec![] };
+        state.apply(&data, Side::Cw, defend).unwrap();
+        state.rng = crate::rng::GameRng::new(2);
+        let events = state
+            .apply(&data, Side::Axis, Order::Assault { target })
+            .unwrap();
+        assert!(events.iter().any(|event| matches!(
+            event,
+            Event::Assault { attacker, defender, .. }
+                if (attacker.reading, defender.reading, defender.retreat) == (66, 33, 1)
+        )));
+        let Some(Pending::ForcedRetreat { pieces, reason, .. }) = &state.pending else {
+            panic!("the defeat must order a retreat");
+        };
+        assert_eq!(*reason, RetreatReason::AssaultResult);
+        assert_eq!(pieces, &vec![unit.clone()]);
+        let routes = state
+            .reachable(&data, Side::Cw, pieces, Purpose::ForcedRetreat)
+            .unwrap();
+        let back = routes.iter().find(|r| r.hex == home()).unwrap();
+        assert_eq!((back.cp, back.short), (Cp::ZERO, 0));
+        let order = Order::Retreat {
+            path: back.path.clone(),
+            pieces: vec![],
+        };
+        state.apply(&data, Side::Cw, order).unwrap();
+        assert_eq!(state.pieces[&unit].hex(), Some(&home()));
+        assert_eq!(state.pieces[&ship].location, Location::Port(Port::Alexandria));
+        assert_eq!(state.fleet[&ship].owed, crate::fleet::PORT_PER_SEA);
+        assert!(state.pending.is_none());
+    }
+
+    #[test]
+    fn boarding_in_parts_waits_for_the_land_remainder_9_35_10_36() {
+        let (data, mut state, unit, ship) = at_sollum();
+        let crew = pid("unit:cw:sgsu-1");
+        state.place_ground_support(&crew, Side::Cw, 25, Location::Hex(hex("C4021")));
+        state.zoc.insert(hex("C4020"), true);
+        state.clock.segment = Some(Segment::CloseAssault);
+        let events = state.apply(&data, Side::Cw, Order::Pass).unwrap();
+        assert!(events.contains(&Event::RetreatOrdered {
+            pieces: vec![unit.clone(), crew.clone()],
+            hexes: 3,
+            reason: RetreatReason::MustAttack,
+        }));
+        let order = Order::Retreat {
+            path: vec![home()],
+            pieces: vec![unit.clone()],
+        };
+        let events = state.apply(&data, Side::Cw, order).unwrap();
+        assert!(!events.iter().any(|e| matches!(e, Event::PhaseStarted { .. })));
+        assert_eq!(state.clock.segment, Some(Segment::CloseAssault));
+        assert_eq!(state.pieces[&ship].location, Location::Port(Port::Alexandria));
+        assert_eq!(state.pieces[&unit].hex(), Some(&home()));
+        let Some(Pending::ForcedRetreat { pieces, .. }) = &state.pending else {
+            panic!("the ground crew still owes a retreat");
+        };
+        assert_eq!(pieces, &vec![crew.clone()]);
+        let routes = state
+            .reachable(&data, Side::Cw, pieces, Purpose::ForcedRetreat)
+            .unwrap();
+        let back = routes.iter().find(|r| r.short == 0).unwrap();
+        let order = Order::Retreat {
+            path: back.path.clone(),
+            pieces: vec![],
+        };
+        state.apply(&data, Side::Cw, order).unwrap();
+        assert_eq!(state.pieces[&crew].hex(), Some(&back.hex));
+        assert_eq!(state.clock.segment, Some(Segment::ReserveRelease));
+        assert!(state.pending.is_none());
     }
 
     #[test]

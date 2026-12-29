@@ -405,7 +405,10 @@ impl GameState {
             if !self.friendly_combat_in(&start, side, &[]) {
                 self.reward_victors(victors);
             }
-            if reason == RetreatReason::MustAttack && !self.end_close_assault(data, &mut events) {
+            if reason == RetreatReason::MustAttack
+                && !self.combat.retreating_in_parts
+                && !self.end_close_assault(data, &mut events)
+            {
                 self.open_step(data, Segment::ReserveRelease, &mut events);
             }
             return Ok(events);
