@@ -82,6 +82,39 @@ describe("local field command", () => {
     return data;
   }
 
+  it("keeps shared roles and receipts only for the matching local position", async () => {
+    storage();
+    try {
+      const config = { ...localCommand("axis"), roster: { axis: { chief: "Ada", rear: "Ada" }, cw: { air: "Jo" } },
+        journal: [{ side: "axis", duty: "rear", turn: 1, stage: 1, source: "Staff", label: "Deployment complete", count: 1 } as const] };
+      await rememberCommand("position", config, () => true);
+      expect(await resumeCommand("position")).toStrictEqual(config);
+      expect(await resumeCommand("elsewhere")).toStrictEqual(localCommand());
+      expect(localCommand()).not.toHaveProperty("roster");
+      expect(localCommand()).not.toHaveProperty("journal");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("filters malformed staff records without changing controllers or older saves", async () => {
+    const data = storage();
+    try {
+      const config = localCommand("cw", true);
+      await rememberCommand("position", config, () => true);
+      expect(await resumeCommand("position")).toStrictEqual(config);
+      const [[key, value]] = data;
+      const roster = { axis: { chief: " Ada ", logistics: " ", rear: "x".repeat(33),
+        front: "Hi\nthere", air: 9, other: "extra" }, cw: null, unknown: {} };
+      data.set(key, JSON.stringify({ ...JSON.parse(value), roster, journal: [null, { order: "pass" }] }));
+      expect(await resumeCommand("position")).toStrictEqual({
+        ...config, roster: { axis: { chief: "Ada" }, cw: {} }, journal: [],
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("continues at each saved pace even while paused and keeps imports on manual defaults", async () => {
     storage();
     try {
@@ -139,6 +172,23 @@ describe("local field command", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("retains roster and curtain only on the matching save without reactivating models", async () => {
+    storage();
+    try {
+      const cfg=localCommand("cw",true);
+      cfg.seats.axis="model";
+      cfg.privacy=true;
+      cfg.roster={axis:{},cw:{air:"Casey"}};
+      await rememberCommand("here",cfg,()=>true);
+      const resumed=await resumeCommand("here");
+      expect(resumed.seats).toEqual({axis:"human",cw:"human"});
+      expect(resumed.staff).toEqual({axis:false,cw:false});
+      expect(resumed.privacy).toBe(true);
+      expect(resumed.roster).toEqual(cfg.roster);
+      expect((await resumeCommand("other")).roster).toBeUndefined();
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it("binds controller settings to one exact local position and never restores a model", async () => {

@@ -1,7 +1,33 @@
 import type { Seats } from "./sandfront";
+import { duties, cleanJournal, type Duty, type Receipt } from "./role-journal.ts";
 import type { Side, Order, SealedOptions, SealedStep, View, LossTake } from "./types";
 
+export type Roster = Record<Side, Partial<Record<Duty, string>>>;
+export const nameLimit = 32;
+
+export function emptyRoster(): Roster {
+  return { axis: {}, cw: {} };
+}
+
+function cleanRoster(value: unknown): Roster {
+  const roster = emptyRoster();
+  if (!value || typeof value !== "object" || Array.isArray(value)) return roster;
+  for (const side of ["axis", "cw"] as const) {
+    const team = (value as Record<string, unknown>)[side];
+    if (!team || typeof team !== "object" || Array.isArray(team)) continue;
+    for (const duty of duties) {
+      const name = (team as Record<string, unknown>)[duty];
+      if (typeof name === "string" && name.length <= nameLimit && name.trim() &&
+          !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(name))
+        roster[side][duty] = name.trim();
+    }
+  }
+  return roster;
+}
+
 export type LocalCommand = {
+  roster?: Roster;
+  journal?: Receipt[];
   seats: Seats;
   staff: Record<Side, boolean>;
   autoLoss: Record<Side, boolean>;
@@ -36,7 +62,15 @@ export async function rememberCommand(save: string, config: LocalCommand, curren
   try {
     const id = await identity(save);
     if (!current()) return;
-    if (Object.values(config.seats).includes("model")) localStorage.removeItem(KEY);
+    if (Object.values(config.seats).includes("model")) {
+      // Never reactivate a model on load. Keep the local staff notes with
+      // the exact position, including the curtain protecting a shared game.
+      if (config.roster || config.journal) localStorage.setItem(KEY, JSON.stringify({
+        id, ...localCommand(), privacy:config.privacy,
+        roster:cleanRoster(config.roster), journal:cleanJournal(config.journal)
+      }));
+      else localStorage.removeItem(KEY);
+    }
     else localStorage.setItem(KEY, JSON.stringify({id, ...config}));
   } catch { /* The state itself is still a valid autosave. */ }
 }
@@ -56,6 +90,8 @@ export async function resumeCommand(save: string): Promise<LocalCommand> {
       // An older campaign never silently gives up a casualty decision.
       const autoLoss = { axis: record.autoLoss?.axis === true, cw: record.autoLoss?.cw === true };
       return { seats, staff, pace, findFormation, autoLoss, skipEmptyReactions: record.skipEmptyReactions !== false,
+        ...(record.roster !== undefined && { roster: cleanRoster(record.roster) }),
+        ...(record.journal !== undefined && { journal: cleanJournal(record.journal) }),
         finishAssaults: record.finishAssaults === true,
         privacy: record.privacy === true, paused: paused || (seats.axis === "bot" && seats.cw === "bot") };
     }

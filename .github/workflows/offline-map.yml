@@ -50,6 +50,7 @@ jobs:
           node --test --test-concurrency=2 tests/completed-assault.mjs tests/native-demolition38.mjs tests/convoy-opening38.mjs tests/real-reserve38.mjs
           node --test --test-concurrency=1 tests/september-opening.mjs tests/september-imports.mjs tests/crusader-pass.mjs
           python -X utf8 -u theatre3d/test-completed-assault.py "$RESERVE_SAVES" proof/handovers
+          python -B -X utf8 -u theatre3d/test-command-room.py "$RESERVE_SAVES" proof/command-room
       - name: Select a damaged railway and check neighbouring formations at two zoom levels
         run: python -X utf8 -u theatre3d/test-works-markers.py proof/handovers/markers
       - name: Stage trucks, assign and return transport, and check automatic command
