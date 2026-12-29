@@ -233,6 +233,41 @@ pub fn anti_air(p: &Piece, low: bool) -> f64 {
     p.weapons.iter().fold(own, |n, w| n + arm(&p.nation, &w.weapon).map_or(0., |a| a.anti_air) * w.points)
 }
 
+// §46.0, §50.2. A divided order commits whole strength points.
+// A gun worth two AA cannot use its spare half on another group.
+struct Battery<'a> {
+    id: &'a str,
+    low_only: bool,
+    rating: f64,
+    remaining: f64,
+    heavy: bool,
+}
+
+fn batteries<'a>(units: &[&'a Piece]) -> Vec<Battery<'a>> {
+    let mut list = vec![];
+    for &p in units {
+        let low_only = anti_air(p, false) == 0.;
+        let mut add = |rating: f64, remaining: f64, name: &str| {
+            if rating > 0. && remaining > 0. {
+                let text = format!("{} {name}", p.name).to_lowercase();
+                let heavy = ["heavy", "88mm", "90mm"].iter().any(|key| text.contains(key));
+                list.push(Battery { id: &p.id, low_only, rating, remaining, heavy });
+            }
+        };
+        if let Some(c) = counter_of(p) {
+            add(c.anti_air, p.toe - p.weapon_points(), "");
+        }
+        for w in &p.weapons {
+            if let Some(a) = arm(&p.nation, &w.weapon) {
+                add(a.anti_air, w.points, &a.name);
+            }
+        }
+    }
+    list.sort_by(|a, b| b.low_only.cmp(&a.low_only)
+        .then_with(|| b.rating.total_cmp(&a.rating)).then_with(|| a.id.cmp(b.id)));
+    list
+}
+
 fn counter_of(p: &Piece) -> Option<&'static crate::charts::Counter> {
     charts().counters.get(&format!("{}/{}", nation(&p.nation), p.id_code))
 }
@@ -889,7 +924,8 @@ impl<'a> Run<'a> {
             groups.sort_by_key(|(key, _)| key == "fighter");
         }
         let first_raid = groups.iter().position(|(key, _)| key != "fighter");
-        let mut assigned: f64 = 0.;
+        let mut guns = split.map(|_| batteries(&units)).unwrap_or_default();
+        let mut fixed_used = 0.;
         for (index, (key, group)) in groups.into_iter().enumerate() {
             // Keep the split and the raid slot even when the owner declines
             // this mission. No bill, dice, or extra guns for another class.
@@ -915,50 +951,63 @@ impl<'a> Run<'a> {
             } else if self.v.pieces.values().any(|p| p.kind == "blockship" && p.hex() == Some(h)) {
                 points += SAN_GIORGIO;
             }
-            // When all eligible weapons have been reserved, a raid has no
-            // guns assigned. Do not charge a salvo or draw its dice.
-            if Some(index) == first_raid && fighters && split.is_some_and(|reserved|
-                points + units.iter().map(|p| anti_air(p, low)).sum::<f64>() <= reserved) {
-                continue;
-            }
-            let mut heavy = 0.;
-            for p in &units {
-                let mut n = anti_air(p, low);
-                let mut fires = p.toe;
-                if n != 0. && self.has_logistics() {
-                    // §50.2. A unit short of ammunition fires the points it can pay for.
-                    let rate = charts().flak_ammo;
-                    let ids = [p.id.clone()];
-                    fires = fires.min((self.on(enemy, |r| r.available(h, Kind::Ammo, &ids)) / rate).floor());
-                    if fires <= 0. {
-                        continue;
+            let aa = if let Some(reserve) = split {
+                let fixed = (points - fixed_used).max(0.);
+                let total = fixed + guns.iter().filter(|g| low || !g.low_only)
+                    .map(|g| g.remaining * g.rating).sum::<f64>();
+                let wanted = if key == "fighter" { total.min(reserve) }
+                    else if fighters && !fighter_first { (total - reserve).max(0.) } else { total };
+                let mut firing = fixed.min(wanted);
+                fixed_used += firing;
+                let mut heavy = 0.;
+                for gun in &mut guns {
+                    if firing >= wanted { break; }
+                    if gun.remaining <= 0. || (gun.low_only && !low) { continue; }
+                    let mut count = gun.remaining.min(((wanted - firing) / gun.rating).ceil());
+                    if self.has_logistics() {
+                        let ids = [gun.id.to_owned()];
+                        let rate = charts().flak_ammo;
+                        count = count.min((self.on(enemy, |r| r.available(h, Kind::Ammo, &ids)) / rate).floor());
+                        if count <= 0. { continue; }
+                        self.on(enemy, |r| r.consume(h, Kind::Ammo, count * rate, &ids))?;
                     }
-                    self.on(enemy, |r| r.consume(h, Kind::Ammo, fires * rate, &ids))?;
-                    if fires < p.toe {
-                        n = (n * fires / p.toe).floor();
-                    }
+                    gun.remaining -= count;
+                    let used = (count * gun.rating).min(wanted - firing);
+                    firing += used;
+                    if gun.heavy { heavy += used; }
                 }
-                let big = |name: &str| {
-                    let name = name.to_lowercase();
-                    ["heavy", "88mm", "90mm"].iter().any(|w| name.contains(w))
-                };
-                let guns = p.weapons.iter().fold(0., |n, w| {
-                    n + arm(&p.nation, &w.weapon).filter(|a| big(&a.name)).map_or(0., |a| a.anti_air * w.points)
-                });
-                let top = if big(&p.name) { n } else { n.min(guns) };
-                heavy += top;
-                points += n - top;
-            }
-            let mut aa = heavy + (points - suppress).max(0.);
-            if let Some(reserve) = split {
-                let available = (heavy + points - assigned).max(0.);
-                let take = if key == "fighter" { available.min(reserve) }
-                    // If the fighters fired first, assigned already
-                    // includes the reserve. Subtract it only once.
-                    else if fighters && !fighter_first { (available - reserve).max(0.) } else { available };
-                assigned += take;
-                aa = heavy.min(take).max((take - suppress).max(0.));
-            }
+                heavy + (firing - heavy - suppress).max(0.)
+            } else {
+                let mut heavy = 0.;
+                for p in &units {
+                    let mut n = anti_air(p, low);
+                    let mut fires = p.toe;
+                    if n != 0. && self.has_logistics() {
+                        // §50.2. A unit short of ammunition fires the points it can pay for.
+                        let rate = charts().flak_ammo;
+                        let ids = [p.id.clone()];
+                        fires = fires.min((self.on(enemy, |r| r.available(h, Kind::Ammo, &ids)) / rate).floor());
+                        if fires <= 0. {
+                            continue;
+                        }
+                        self.on(enemy, |r| r.consume(h, Kind::Ammo, fires * rate, &ids))?;
+                        if fires < p.toe {
+                            n = (n * fires / p.toe).floor();
+                        }
+                    }
+                    let big = |name: &str| {
+                        let name = name.to_lowercase();
+                        ["heavy", "88mm", "90mm"].iter().any(|w| name.contains(w))
+                    };
+                    let guns = p.weapons.iter().fold(0., |n, w| {
+                        n + arm(&p.nation, &w.weapon).filter(|a| big(&a.name)).map_or(0., |a| a.anti_air * w.points)
+                    });
+                    let top = if big(&p.name) { n } else { n.min(guns) };
+                    heavy += top;
+                    points += n - top;
+                }
+                heavy + (points - suppress).max(0.)
+            };
             if aa == 0. {
                 continue;
             }

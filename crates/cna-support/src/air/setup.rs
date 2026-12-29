@@ -430,6 +430,10 @@ impl<'a> Run<'a> {
             }
             for (planes, nation) in [(&row.planes, "cw"), (&row.italian, "it"), (&row.german, "de")] {
                 for (name, &n) in planes {
+                    // §34.87, F85. This one blank has an edition default.
+                    let n = if nation == "it" && name == "B.R. 20 Cicogna" && from == 63. && to == 66. && n == 0. {
+                        8.
+                    } else { n };
                     let amount = (n / weeks).floor() + f64::from(u8::from(turn - from < n % weeks));
                     if amount != 0. {
                         a.add_aircraft(group, turn, Delivery { nation, name, total: amount, fit: 0., prefer: None, reinforcement: true })?;

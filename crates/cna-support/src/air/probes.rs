@@ -842,3 +842,49 @@ fn guns_fire_at_the_groups_their_owner_names_46_27() {
     assert_eq!(fired(Some("aa.order.only-bomber")), ["pin"]);
     assert_eq!(fired(Some("aa.order.only-low")), [""; 0]);
 }
+
+#[test]
+fn divided_orders_pay_only_for_guns_that_fire() {
+    for (ammo, first, shots, left) in [
+        (24., false, vec![4, 2], 12.), (12., false, vec![4, 2], 0.),
+        (6., false, vec![3], 0.), (6., true, vec![2, 1], 0.),
+        (1., true, vec![], 1.),
+    ] {
+        let mut s = Scene::new();
+        s.w.side = Some(Side::Cw);
+        s.w.bare = false;
+        s.v = view(json!({"aa": {
+            "id": "aa", "nation": "cw", "side": "cw", "kind": "combat", "unit_type": "Light AA", "toe": 6, "location": {"hex": H},
+            "weapons": [{"weapon": "Light AA (Bofors 40mm)", "points": 6}],
+        }}));
+        let cargo = [("ammo".to_owned(), ammo)].into_iter().collect();
+        s.run(|r| r.deposit(H, &cargo, &Default::default())).unwrap();
+        s.host.rest = Some(1.);
+        for choice in ["aa.split.2", "aa.order.fighter"].into_iter().take(if first { 2 } else { 1 }) {
+            for id in ["aa.plan", "aa.site.C4029", choice] {
+                s.run(|r| r.act_air(id)).unwrap();
+            }
+        }
+        let mut flights = [flight(BF109E, 12., "escort", Side::Axis, &[]), flight(JU88, 12., "pin", Side::Axis, &[])];
+        s.run(|r| r.with_air(|r, air| r.reaction_flak(air, &mut flights, &[0, 1], H, Side::Axis, false))).unwrap();
+        let lines: Vec<_> = s.host.logs.iter().filter(|x| x.contains(" AA vs ")).collect();
+        assert_eq!(lines.len(), shots.len());
+        for (line, n) in lines.iter().zip(shots) { assert!(line.contains(&format!("{n} AA vs Axis"))); }
+        assert_eq!(s.run(|r| r.available(H, Kind::Ammo, &[])), left);
+    }
+}
+
+#[test]
+fn cicogna_deliveries_are_once_per_turn() {
+    let mut s = Scene::new();
+    s.host.rest = Some(1.);
+    let count = |a: &Wing| a.squadrons.iter().filter(|q| q.label() == "B.R. 20 Cicogna").map(|q| q.qty).sum::<f64>();
+    for turn in 63..=66 {
+        s.w.turn = turn as f64;
+        let before = count(&s.air().axis);
+        for _ in 0..2 {
+            s.run(|r| r.with_air(|r, air| r.reinforce(&mut air.axis))).unwrap();
+            assert_eq!(count(&s.air().axis), before + 2.);
+        }
+    }
+}
