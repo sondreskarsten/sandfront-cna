@@ -1282,9 +1282,9 @@ impl GameState {
         let in_hex: Vec<PieceId> = self
             .pieces
             .values()
-            // The San Giorgio stays put whatever the hex does (30.17).
+            // A ship is stationed off the coast, outside the land stack (30.1x).
             .filter(|p| {
-                p.side == other && p.hex() == Some(target) && p.kind != PieceKind::Blockship
+                p.side == other && p.hex() == Some(target) && !p.kind.is_vessel()
             })
             .map(|p| p.id.clone())
             .collect();
@@ -2049,7 +2049,7 @@ impl GameState {
                 .pieces
                 .values()
                 .filter(|p| {
-                    p.side == phasing && p.hex() == Some(&h) && p.kind != PieceKind::Blockship
+                    p.side == phasing && p.hex() == Some(&h) && !p.kind.is_vessel()
                 })
                 .map(|p| p.id.clone())
                 .collect();
