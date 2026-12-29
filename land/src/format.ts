@@ -131,6 +131,15 @@ const count = (n: number | undefined, unit: string, withheld: string) => (n === 
 /** Replacement points waiting in a hex: repaired ones by model, captured ones by class (R-152). */
 export const replacementName = (weapon: string) => (weapon.startsWith("captured ") ? weapon : `repaired ${weapon}`);
 
+// The convoy line reports cargo after breakdowns, before a possible
+// ambush. A separate distribution step issues the surviving water.
+function campaignMessage(line: string): string {
+  const trip = /^([A-Z]\d{4}) → ([A-Z]\d{4}) · (\d+ (?:light|medium|heavy) trucks?), (\d+) water, (\d+(?:\.\d+)? CP, \d+ fuel, \d+ water)\.$/.exec(line);
+  if (!trip) return line;
+  const [, from, to, trucks, water, cost] = trip;
+  return `${to} · ${water} water on arrival, before any raid. ${from} → ${to} · ${trucks} · Trip cost ${cost}.`;
+}
+
 export function formatEvent(e: Event, name: Namer = plain, combined = false, before?: View): string {
   if (e === "set-up-complete") return "Set-up complete; play begins.";
   if (e === "rommel-recalled") return "Rommel is recalled to Germany for this Game-Turn.";
@@ -138,7 +147,7 @@ export function formatEvent(e: Event, name: Namer = plain, combined = false, bef
   // The local field log is shared across hot-seat handovers.
   if ("rommel-return-named" in e) return "The Axis updated Rommel’s return orders.";
   if ("rommel-returned" in e) return `Rommel has returned to ${e["rommel-returned"].hex}.`;
-  if ("campaign" in e) return e.campaign;
+  if ("campaign" in e) return campaignMessage(e.campaign);
   if ("raider-spotted" in e) {
     const d = e["raider-spotted"];
     return `${name(d.piece)} entering ${d.hex} rolls ${d.roll} to stay unseen: ${d.eliminated ? "spotted and eliminated" : "not spotted"}.`;

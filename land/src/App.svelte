@@ -1394,6 +1394,24 @@
       document.dispatchEvent(new CustomEvent("sf3-locate-member", {detail: {hex: h, id}}));
   }
 
+  // Helpers for a large stack. No attachments or unit state are changed.
+  const stackPicker=$derived.by(()=>{
+    if(!view || !hex || !view.to_act || !canRead || busy || planning || drafting || purpose!=="move" ||
+       view.clock.phase!=="movement-combat" || view.pending || view.support || view.paused ||
+       automatic || editing || (ticked.length && from!==hex))return
+    const group=defaultTicked(view,hex,view.to_act)
+    if(group.length<2)return
+    const position=view, origin=hex
+    return {
+      all:group.every(id=>ticked.includes(id)) && ticked.length===group.length,
+      change(whole:boolean){
+        if(position!==view || origin!==hex || planning || drafting || busy || !canRead)return
+        marked=null
+        ticked=whole?group:[]
+        void showSelectedMember()
+      }
+    }
+  })
   function ontoggle(id: PieceId) {
     const location = view?.pieces[id]?.location;
     // §8.1x. A normal move starts at a single hex. Ticking a unit
@@ -1756,7 +1774,7 @@
             {/if}
             <Camps view={view!} {scale} />
             {#if site}<DutySite hex={site.hex} duty={site.duty}/>{/if}
-            <Reachable {reaches} {from} hovered={previewHex ?? hover} {custom} {occupied} part="labels" />
+            <Reachable {reaches} {from} hovered={custom.length ? null : previewHex ?? hover} {custom} {occupied} part="labels" />
           {/snippet}
         </Map>
         {#if !watching && visibleLanes && boardWidth>=820}
@@ -1894,7 +1912,7 @@
               {#if purpose==="move" && view.clock.phase==="movement-combat" && !view.paused && !view.pending && !view.support &&
                 engine instanceof LocalEngine && !automatic && !curtain && !deploying && !busy && !planning && !editing &&
                 !custom.length && !stopping && !march && !tow && !flying && !assault}
-                <NextFormation {view} {engine} selected={ticked} refusal={reach.illegal} routesAvailable={reaches.length>0} locate={locateFormation} onready={showOpening} />
+                <NextFormation {view} {engine} staffSupport={!!view.to_act && staff[view.to_act]} selected={ticked} refusal={reach.illegal} routesAvailable={reaches.length>0} locate={locateFormation} onready={showOpening} />
               {/if}
               {#if duty && availableDesk}
                 {@const lead=duty}
@@ -1944,24 +1962,29 @@
                   {/if}
                   {#each advice as option (option.id)}
                     {@const brief=assignmentBrief(view,option.order)}
-                    {@const risk=assignmentRisk(view,option.order)}
-                    {#if risk}<p class="stack-limit" data-testid="assignment-risk">{risk}</p>{/if}
-                    {#if brief}
-                      <div class="commitment" data-testid="assignment-scope">
-                        <strong>{brief.scope}</strong>
-                        <p>{brief.note}</p>
+                    {@const risk=editingAssignments ? null : assignmentRisk(view,option.order)}
+                    {@const warningId=risk ? "assignment-risk-"+option.id : undefined}
+                    {#if brief || risk}
+                      <div class="commitment" data-testid={brief ? "assignment-scope" : undefined}>
+                        {#if brief}
+                          <strong>{brief.scope}</strong>
+                          <p>{brief.note}</p>
+                        {/if}
                         <div class="proposal">
-                          <button disabled={busy||deploying||editingAssignments} data-suggestion={option.id} onclick={()=>send(option.order)}>{orderCaption(view,option)} →</button>
-                          {#if sealed?.ok && 'assign-forces' in sealed.ok}
+                          <button disabled={busy||deploying||editingAssignments} data-suggestion={option.id} aria-describedby={warningId} onclick={()=>send(option.order)}>{orderCaption(view,option)} →</button>
+                          {#if brief && sealed?.ok && 'assign-forces' in sealed.ok}
                             <button disabled={busy||deploying||editingAssignments} data-edit-assignments={option.id} onclick={()=>pendingPanel?.editAssignments(option.order)}>Edit assignments</button>
                           {/if}
                         </div>
-                        <div class="places">
-                          {#each brief.sites as place}
-                            <button title="Locate without committing" aria-label={'Locate '+place.hex+' · '+place.count+' assigned'}
-                              onclick={()=>staffLocation(place.hex)}>{place.hex} ×{place.count} ↗</button>
-                          {/each}
-                        </div>
+                        {#if risk}<p id={warningId} class="stack-limit" data-testid="assignment-risk">{risk}</p>{/if}
+                        {#if brief}
+                          <div class="places">
+                            {#each brief.sites as place}
+                              <button title="Locate without committing" aria-label={'Locate '+place.hex+' · '+place.count+' assigned'}
+                                onclick={()=>staffLocation(place.hex)}>{place.hex} ×{place.count} ↗</button>
+                            {/each}
+                          </div>
+                        {/if}
                       </div>
                     {:else}
                       <button disabled={busy||deploying||editingAssignments} data-suggestion={option.id} onclick={()=>send(option.order)}>{orderCaption(view,option)} →</button>
@@ -2155,14 +2178,14 @@
           </div>
           {/if}
           {#if purpose}
-            <MovePanel checkTransfer={engine instanceof LocalEngine ? previewOrder : undefined} {view} {purpose} {ticked} {reaches} {fuelGap} {fuelSources} bind:fuelPick hovered={hover} refusal={reach.illegal} bind:assault {custom} {onMap} {offMap} {raid} {dumps} onsend={() => sendPath(custom)} onclear={() => (custom = [])} {onoffmap} onorder={(o) => send(o)} bind:railStops bind:stopping />
+            <MovePanel checkTransfer={engine instanceof LocalEngine ? previewOrder : undefined} {view} {purpose} {ticked} {reaches} {fuelGap} {fuelSources} bind:fuelPick hovered={hover} refusal={reach.illegal} bind:assault {custom} {onMap} {offMap} {raid} {dumps} onsend={() => sendPath(custom)} onundo={() => (custom = custom.slice(0,-1))} onclear={() => (custom = [])} {onoffmap} onorder={(o) => send(o)} bind:railStops bind:stopping />
           {/if}
           {/if}
           <div inert={chapter>=0||busy||(automatic&&!paused)||!!view.support}>
           {#if from && hex && from!==hex && purpose==="move" && ownStackAt(hex)}
             <p class="selection-note">Ticking a unit here replaces your selection at {from}.</p>
           {/if}
-          <StackPanel preview={previewOrder} {view} hex={panelHex} {ticked} {ontoggle} takeBack={view.setup_placed ?? placedNow} onorder={async (o) => {
+          <StackPanel {stackPicker} preview={previewOrder} {view} hex={panelHex} {ticked} {ontoggle} takeBack={view.setup_placed ?? placedNow} onorder={async (o) => {
             if ((await send(o)) && typeof o === "object" && "unplace" in o) {
               placedNow = placedNow.filter((id) => id !== o.unplace.piece);
               picked = o.unplace.piece;

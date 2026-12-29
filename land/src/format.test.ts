@@ -273,6 +273,23 @@ const withheld: Record<string, string[]> = {
   "convoy-bombed": ["units", "sunk"],
 };
 
+describe("public truck reports", () => {
+  it("separates arriving water before any raid from water spent on the trip", () => {
+    const campaign = "C4021 → C3925 · 1 medium truck, 17 water, 8 CP, 2 fuel, 2 water.";
+    expect(formatEvent({campaign})).toBe("C3925 · 17 water on arrival, before any raid. C4021 → C3925 · 1 medium truck · Trip cost 8 CP, 2 fuel, 2 water.");
+    const breakdown = "C4021 → C3925 · 0 medium trucks, 0 water, 8 CP, 2 fuel, 2 water.";
+    expect(formatEvent({campaign:breakdown})).toMatch(/^C3925 · 0 water on arrival/);
+  });
+  it.each([
+    "C4021 → C3925 · 1 medium truck, 17 ammo, 8 CP, 2 fuel, 2 water.",
+    "C4021 → C3925 · 1 medium truck, 8 CP, 2 fuel, 2 water.",
+    "C4021 → C3925 · 1 medium truck, 17 water, 8 CP, 2 fuel, 2 water. Lost cargo.",
+    "Transport complete.",
+  ])("preserves unrelated or partial reports", campaign => {
+    expect(formatEvent({campaign})).toBe(campaign);
+  });
+});
+
 describe("an event with the fields the server withholds", () => {
   const reduced = cases
     .filter(([e]) => Object.keys(e as object)[0] in withheld)

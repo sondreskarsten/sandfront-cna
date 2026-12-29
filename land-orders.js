@@ -551,6 +551,7 @@
         }
       } else {
         const assignments=[], anti=[], phasing=opt.phasing;
+        const unitCount=n=>n+(n===1?' unit':' units');
         let paid=0;
         const counts=new Map();
         for(const u of opt.units) for(const t of u.close_assault_targets)
@@ -579,9 +580,12 @@
           const order=affordable(step,'assignments',assignments,paid,opt.units,repair?anti:null);
           const a=order[step].assignments;
           const hexes=a.map(x=>x.close_assault?.[0]?.target||x.anti_armour?.[0]?.target).filter(Boolean);
-          if(a.length) add('commit',(phasing?'Attack '+list(hexes):'Defend')+' with '+a.length+' units',order,3);
+          if(a.length) add('commit',(phasing?'Attack '+list(hexes):'Defend')+' with '+unitCount(a.length),order,3);
         }
-        if(anti.length) add('armour','Anti-armour fire only, '+anti.length+' units',affordable(step,'assignments',anti,v.combined?anti.length:0,opt.units),1);
+        if(anti.length){
+          const order=affordable(step,'assignments',anti,v.combined?anti.length:0,opt.units);
+          add('armour','Anti-armour fire only, '+unitCount(order[step].assignments.length),order,1);
+        }
         add('withhold','Withhold forces, risking retreat',{[step]:{assignments:[]}});
       }
     }

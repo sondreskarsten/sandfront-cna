@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { withoutSite } from "./assignment-brief";
 import { assignmentRisk, assignOrder, barrageOrder, committed, fireRowFor, mostAt, passConsequence, retreatOrderWords, roleRowFor, shipPoints } from "./sealed";
 import type { Committer, Firer, PieceId, View } from "./types";
 
@@ -141,6 +142,17 @@ describe("declared enemy zones before sealing assignments", () => {
   } as unknown as Parameters<typeof assignmentRisk>[0];
   const attack = (target: string, points = 1) => assignOrder([{ piece: "t", role: "close-assault", target, points }], true);
   const empty = assignOrder([], true);
+  it("keeps the Sollum proposal separate from withholding and its edited draft", () => {
+    const sollum = { ...view, zoc: { C4021: true } };
+    const rows = [{ piece: "t", role: "close-assault" as const, target: "C4021", points: 1 }];
+    const proposal = assignOrder(rows, true);
+    const removed = assignOrder(withoutSite(sollum, rows, "C4021"), true);
+    const warning = assignmentRisk(sollum, empty);
+    expect(warning).toContain("C4021");
+    expect(assignmentRisk(sollum, proposal)).toBeNull();
+    expect(assignmentRisk(sollum, removed)).toBe(warning);
+    expect(assignmentRisk(sollum, assignOrder(rows, true))).toBeNull();
+  });
   it("flags an omitted source conditionally, including empty plans and anti-armour alone", () => {
     const risk = assignmentRisk(view, attack("C4021"));
     expect(risk).toContain("C3921");

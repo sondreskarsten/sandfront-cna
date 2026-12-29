@@ -83,6 +83,33 @@ def exercise(browser, width, height, support):
     plan = test('sf3-plan')
     expect(plan).to_be_visible(timeout=30000)
     snap('support' if support else 'movement')
+    if not support and not phone:
+        panel = page.locator('aside.side .panels')
+        panel.evaluate("el => el.scrollTop = el.scrollHeight")
+        def shift_click(site):
+            page.keyboard.down('Shift')
+            try:
+                hit(site)
+            finally:
+                page.keyboard.up('Shift')
+        shift_click('C4021')
+        trace = test('custom')
+        expect(test('send-path')).to_be_in_viewport(ratio=1)
+        expect(test('undo-path')).to_be_in_viewport(ratio=1)
+        expect(test('trace-cost')).to_contain_text('1 CP · 1 fuel')
+        snap('traced')
+        # Two identical endpoints with different paths must not share a price.
+        shift_click('C4020')
+        shift_click('C4021')
+        expect(trace).to_contain_text('C4021 → C4020 → C4021')
+        expect(test('trace-cost')).to_have_count(0)
+        expect(trace).to_contain_text('No quote')
+        test('undo-path').click()
+        test('undo-path').click()
+        expect(test('trace-cost')).to_contain_text('1 CP · 1 fuel')
+        test('undo-path').click()
+        expect(test('send-path')).to_have_count(0)
+        assert saved() == before
     press('plan')
     draft = page.locator('#sf3-draft')
     target = 'B5331' if support else 'C4021'

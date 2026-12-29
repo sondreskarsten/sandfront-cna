@@ -3,9 +3,9 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import '../land-orders.js'
 
-function quote({side='axis',waiting,short=['p2'],guns=[],reason,code='32.21',phasing=true,abstract=true,foreign}={}){
+function quote({side='axis',waiting,short=['p2'],guns=[],reason,code='32.21',phasing=true,abstract=true,foreign,count=8}={}){
   const foe=side==='axis'?'cw':'axis'
-  const ids=Array.from({length:8},(_,n)=>'p'+n)
+  const ids=Array.from({length:count},(_,n)=>'p'+n)
   const position={to_act:side,scenario:'grazianis-offensive',over:null,
     modules:{abstract_supply:abstract},clock:{phase:'movement-combat',segment:'close-assault'},
     pending:{sealed:{step:'assign-forces',waiting:waiting??[side,foe]}},
@@ -41,8 +41,16 @@ function quote({side='axis',waiting,short=['p2'],guns=[],reason,code='32.21',pha
   assert.equal(freed,calls.length)
   const rows=menu.find(x=>x.id==='commit')?.order['assign-forces'].assignments
   if(!rows)assert.equal(menu[0].id,'withhold')
-  return {calls,rows}
+  return {calls,rows,menu}
 }
+
+test('Assignment captions count the units in the quoted order, including a lone attacker or defender',()=>{
+  const caption=(options,id)=>quote(options).menu.find(x=>x.id===id).description
+  assert.equal(caption({count:1},'commit'),'Attack C3320 with 1 unit')
+  assert.equal(caption({count:1,phasing:false},'commit'),'Defend with 1 unit')
+  assert.equal(caption({count:2,guns:['p0']},'armour'),'Anti-armour fire only, 1 unit')
+  assert.equal(caption({count:3},'commit'),'Attack C3320 with 2 units')
+})
 
 test('Two shared shortages preserve the paid units in order and reuse only quoted gunfire',()=>{
   for(const side of ['axis','cw']){

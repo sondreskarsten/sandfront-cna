@@ -28,7 +28,7 @@ Your staff handles support, routine repairs and default combat losses. You choos
 
 1. **Take the initiative.** Choose **Axis moves first**.
 2. **Keep your starting formations.** Choose **Finish organisation**. When reserve designation comes up, choose **Finish reserves** to continue without holding units back.
-3. **Move a formation.** With seed 7 and the default settings, the game selects the Libyan Parachute Regt HQ at Barce (B5504). Choose **Preview move**, pick **B5404** and check the cost of 1 CP and 0 fuel. Click **Confirm move**. To try a different formation, press **N** or click a friendly stack and tick the units to move. Outside preview, a click on a reachable empty hex can move them immediately.
+3. **Move a formation.** With seed 7 and the default settings, the game selects the Libyan Parachute Regt HQ at Barce (B5504). Choose **Preview move**, pick **B5404** and check the cost of 1 CP and 0 fuel. Click **Confirm move**. To try a different formation, press **N** or click a friendly stack and tick the units to move. For a small group, choose **Clear ticks** and tick just those units. **Restore ticks** returns to the stack’s default selection. Outside preview, a click on a reachable empty hex can move them immediately. After a reaction interrupts a move, check the preview before continuing.
 4. **Check the result.** The log records what happened. Enemy control or a reaction can interrupt a march. Answer any pending decision, then look for **Show stopped formation** to resume. After contact the camera may return to a different place. Click a destination to preview the route and confirm it before moving. Open **Objectives** to check what scores.
 
 If you play the **Commonwealth** in this opening, the computer chooses who moves first. Your first field decision is **Organise forces**. You can select a stack to reorganise it or press **Finish organisation**.
@@ -66,7 +66,7 @@ During a local human turn, click the role beside the acting army to open **Comma
 
 *The Logistics brief helps you check supplies while Front line still owns the movement decision. Use the current decision link to return to that role.*
 
-**Check a supply route before moving.** When a Logistics card appears under the movement controls, expand it. Choose **Locate** to mark the dump on the map, **Supply report** for the inventory or **Logistics brief** to consult that role. Locating a dump leaves your orders unchanged. Stock at a dump still needs a route to the troops.
+**Check a supply route before moving.** When a Logistics card appears under the movement controls, expand it. Choose **Locate** to mark the dump on the map, **Supply report** for the inventory or **Logistics brief** to consult that role. Locating a dump leaves your orders unchanged. Stock at a dump still needs a route to the troops. If selected troops are short of water, expand **Water shortage**. In the combined game, Logistics can arrange a truck run after combat. Troops draw available water at the next Supply distribution.
 
 **Keep a report open.** Click **Pin to map** in Command staff or Field report. You can also click **Reports** at the top of the screen. Switch between **Staff**, **Field report** and **Forces** on the left while the map and orders stay available. Click **Expand** for the full report. Click **«** to give the map more room, then **Reopen report** to return to the same search. Locating a site changes the view. **Select stack** changes your selection.
 
@@ -118,6 +118,7 @@ Want to see the finish? Save your current game, download [the last order](exampl
 - **Field report** shows formations, depot stock, transport, aircraft and engineering sites. Search by unit, place or hex. Select a row to centre the map. **Rulebook** opens the reference.
 - **Suggest orders** offers actions that execute when clicked. Shift-click route steps and press Enter to send your own route. If a group has no route, try **Show routes**. Fixed guns, attached battalions and vehicles short of water can hold up a group.
 - In new Land games, moving a real supply unit costs one local fuel point on its first move of the stage. Leave **Paid by** on automatic or choose a source. Dummy supplies travel free. Older saves keep their costs. See [HQ trucks](audit/2026-12-28-transport43/attached-ui.md) and [supply movement](audit/2026-12-28-transport43/supply-fuel.md).
+- **Draw your own route.** Shift-click each hex along the way. Check the price when the whole path matches a quoted route. Use **Undo last** to remove one step or **Clear** to start over. If no quote is available the engine checks the route when you choose **Send**.
 - **Continue to combat** appears when contact requires combat. If you can finish immediately, **Review reserves** keeps the chance to move again. **Finish movement and combat** moves on. Expand **Raids and fuel** for alternatives.
 - To step through completed assaults yourself, clear **Finish assaults when no combat choices remain** in **Commanders**. During a forced retreat, look under **Suggest orders** for **Split the stack**. When available, this moves one group and leaves a separate order for the rest.
 

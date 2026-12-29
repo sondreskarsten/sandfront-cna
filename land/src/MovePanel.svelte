@@ -29,6 +29,7 @@
     dumps = [],
     onsend,
     onclear,
+    onundo,
     onoffmap,
     checkTransfer,
     onorder,
@@ -59,6 +60,7 @@
     dumps?: { target: PieceId; hex: HexId }[];
     onsend: () => void;
     onclear: () => void;
+    onundo: () => void;
     onoffmap: (to: OffMapPlace) => void;
     checkTransfer?: (side: Side, order: Order) => Promise<PreviewResult>;
     /** Attach or detach a ticked unit in a box, which has no stack panel (19.4x). */
@@ -113,7 +115,24 @@
       fuelSources.length === 0 &&
       Object.values(view.pieces).some((p) => p.load),
   );
-  const under = $derived(hovered ? reaches.find((r) => r.hex === hovered) : undefined);
+  // The cheapest route to a hex is not a quote for a detour. Use the
+  // published route only if every step matches, without probing hidden events.
+  const traced = $derived(custom.length && purpose === "move" && !assault
+    ? reaches.find(r => r.hex === custom.at(-1) && r.path.length === custom.length &&
+        r.path.every((h,i) => h === custom[i])) : undefined);
+  const under = $derived(custom.length ? traced : hovered ? reaches.find(r => r.hex === hovered) : undefined);
+  let traceControls = $state<HTMLDivElement>();
+  $effect(() => {
+    if (!custom.length || !traceControls) return;
+    const panel = traceControls.closest<HTMLElement>(".panels");
+    if (!panel || panel.scrollHeight <= panel.clientHeight) return;
+    // Leave room for the sticky More strip. Centre the last row if the
+    // path itself is taller than the orders panel, without moving the map.
+    const target = traceControls.offsetHeight + 32 > panel.clientHeight
+      ? traceControls.querySelector(".buttons") ?? traceControls : traceControls;
+    const box = target.getBoundingClientRect();
+    panel.scrollTop += box.top - panel.getBoundingClientRect().top + (box.height - panel.clientHeight) / 2;
+  });
   const nameOf = (id: PieceId) => (view.pieces[id] ? label(view.pieces[id]).short : id);
   /** Ticked units told of an enemy raider in the hex they still stand in (27.42): each may try to spot it. */
   const spotters = $derived(
@@ -293,11 +312,20 @@
       {/if}
     </div>
   {/if}
-  <div class="custom" data-testid="custom">
+  <div class="custom" data-testid="custom" bind:this={traceControls}>
     {#if custom.length > 0}
-      <p>Custom path: <span class="hexes">{custom.join(" → ")}</span></p>
+      <p><strong>Custom path · {custom.length} {custom.length===1?"step":"steps"}</strong></p>
+      <p class="hexes">{custom.join(" → ")}</p>
+      {#if traced}
+        <p data-testid="trace-cost">Full route · {cpLabel(traced.cp)} CP · {supplyDue ?? traced.fuel} fuel{#if traced.carrier_fuel} + {traced.carrier_fuel} for carriers{/if}
+          {#if traced.may_be_interrupted} · Contact can interrupt this move.{/if}
+        </p>
+      {:else}
+        <p class="hint">No quote for this path. The engine checks it on Send.</p>
+      {/if}
       <p class="buttons">
         <button type="button" onclick={onsend} data-testid="send-path">Send (Enter)</button>
+        <button type="button" onclick={onundo} data-testid="undo-path">Undo last</button>
         <button type="button" onclick={onclear}>Clear (Esc)</button>
       </p>
     {:else if ticked.length > 0 && onMap && !refusal}
@@ -391,6 +419,12 @@
   .custom {
     margin-top: 0.3rem;
   }
+  .custom:has([data-testid="send-path"]) {
+    border-left:3px solid #6a1b9a;
+    padding:4px 6px 4px 9px;
+    background:#fff9eb;
+  }
+  .custom:has([data-testid="send-path"]) p {margin:4px 0}
   .hexes {
     font-variant-numeric: tabular-nums;
     color: #6a1b9a;

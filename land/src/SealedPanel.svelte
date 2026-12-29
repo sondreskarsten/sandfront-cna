@@ -197,7 +197,7 @@
         </div>
         {#if invalid}<p class="refusal">Use positive whole points or remove the row.</p>{/if}
       </div>
-      {#if risk}<p class="risk" data-testid="assignment-risk">{risk}</p>{/if}
+      {#if risk}<p class="risk" data-testid="assignment-risk"><strong>Edited draft · </strong>{risk}</p>{/if}
       <p>{phasing ? "Remove a target to drop all fire and assaults there." : "Remove a position to withhold every unit there. Enemy attacks are still sealed."} Adjust units below.</p>
       <ul class="targets">
         {#each brief?.sites ?? [] as {hex, count} (hex)}
@@ -265,7 +265,7 @@
       </div>
     {/each}
     {#if !draft}
-      {#if risk}<p class="risk" data-testid="assignment-risk">{risk}</p>{/if}
+      {#if risk}<p class="risk" data-testid="assignment-risk"><strong>Manual order · </strong>{risk}</p>{/if}
       <p class="buttons">
         <button type="button" data-order="assign-forces" onclick={() => onorder(order)}>
           Seal assignment ({count} unit{count === 1 ? "" : "s"})

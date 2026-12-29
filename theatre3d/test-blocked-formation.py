@@ -63,10 +63,34 @@ with sync_playwright() as pw:
     expect(local).to_contain_text(f'Show routes for {label} at {site}')
     expect(page.locator('polygon.reach')).to_have_count(0)
     capture('dry-blocked' if dry else 'blocked')
+    advice = test('water-orders')
+    if dry:
+        advice.locator('summary').click()
+        expect(advice).to_contain_text('Truck transport after combat')
+        expect(advice).to_contain_text('next Supply distribution')
+        for delegated in (True, False):
+            test('commanders').click()
+            test('staff-cw').set_checked(delegated)
+            page.get_by_role('dialog').get_by_role('button', name='Close', exact=True).click()
+            if not advice.evaluate('(element) => element.open'):
+                advice.locator('summary').click()
+            expect(advice).to_contain_text('Staff looks' if delegated else 'check Logistics')
+            expect(advice).not_to_contain_text('check Logistics' if delegated else 'Staff looks')
+            advice.scroll_into_view_if_needed()
+            capture('water-staff' if delegated else 'water-manual')
+            assert current() == before
+        advice.locator('summary').click()
+    else:
+        expect(advice).to_have_count(0)
     local.focus()
     page.keyboard.press('Enter')
     expect(hint).to_have_count(0)
     expect(test('next-formation')).to_be_focused()
+    # 2/13 Aus is short too, but can still march on foot.
+    expect(advice).to_have_count(1 if dry else 0)
+    if dry:
+        expect(advice).to_contain_text('Plan a delivery')
+        expect(test('water-status')).to_contain_text('Water shortage')
     expect(stack.locator('input.tick:checked')).to_have_count(1)
     expect(stack.locator(f'li[data-unit="{leader}"] input.tick')).to_be_checked()
     expect(page.locator('polygon.reach').first).to_be_attached()
