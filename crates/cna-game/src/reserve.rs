@@ -97,6 +97,11 @@ impl GameState {
             if p.side != player {
                 return Err(Illegal::new("18.2x", format!("{id} is not {player}'s")));
             }
+            // A reserve marker can outlive its unit when combat removes it
+            // before this segment. Validate every actor before writing a release.
+            if p.hex().is_none() {
+                return Err(Illegal::new("19.62", format!("{id} is no longer on the map")));
+            }
             let Some(r) = p.reserve else {
                 return Err(Illegal::new("18.2x", format!("{id} is not in reserve")));
             };
@@ -136,7 +141,7 @@ impl GameState {
         let flipped: Vec<PieceId> = self
             .pieces
             .values_mut()
-            .filter(|p| Some(p.side) == phasing && p.reserve == Some(Reserve::I))
+            .filter(|p| Some(p.side) == phasing && p.hex().is_some() && p.reserve == Some(Reserve::I))
             .map(|p| {
                 p.reserve = Some(Reserve::II);
                 p.id.clone()
@@ -323,6 +328,27 @@ mod tests {
             .apply(&data, Side::Cw, release(&["unit:cw:1-krrc"]))
             .unwrap_err();
         assert_eq!(err.case, "18.2x");
+    }
+
+    #[test]
+    fn eliminated_reserves_neither_release_nor_flip_19_62() {
+        let data = graziani();
+        let mut state = in_phase_f(&data);
+        let (gone, live) = ("unit:cw:1-krrc", "unit:cw:7-med");
+        state.apply(&data, Side::Cw, designate(&[gone, live])).unwrap();
+        state.apply(&data, Side::Cw, Order::Pass).unwrap();
+        crate::state::test_support::through_combat(&data, &mut state);
+        state.surrender(&pid(gone), &mut Vec::new());
+        assert!(state.pieces[&pid(gone)].hex().is_none());
+        let before = snapshot(&state);
+        for order in [release(&[gone]), release(&[live, gone])] {
+            assert_eq!(state.apply(&data, Side::Cw, order).unwrap_err().case, "19.62");
+            assert_eq!(snapshot(&state), before);
+        }
+        let mut events = Vec::new();
+        state.close_release_segment(&mut events);
+        assert_eq!(events, [Event::ReserveFlipped { pieces: vec![pid(live)] }]);
+        assert_eq!(state.pieces[&pid(gone)].released, None);
     }
 
     #[test]
