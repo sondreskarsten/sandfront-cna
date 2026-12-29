@@ -85,6 +85,14 @@ test('§9.35 | the second half also prefers a safe adjacent exit to a distant ci
   assert.ok(!ends.has('C4508'))
 })
 
+test('§9.35 | a lone battalion keeps its original refuge preference',t=>{
+  const {g}=situation(t,1,'C4508')
+  const [whole]=LandOrders.candidates(g)
+  assert.equal(whole.id,'retreat-C4807')
+  assert.equal(whole.order.retreat.path.length,4)
+  assert.ok(JSON.parse(g.preview('axis',JSON.stringify(whole.order))).ok)
+})
+
 test('§9.35 | a first exit alone is insufficient when the second group loses its route',t=>{
   const {g}=situation(t)
   const saved=g.save()

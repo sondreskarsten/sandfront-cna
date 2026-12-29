@@ -599,12 +599,13 @@
       const direct=r=>!r.short && r.path.length>0 && r.path.length<=p.hexes;
       const safe=r=>direct(r) && !r.dp && !r.ends_in_zoc && !r.may_be_interrupted;
       const splitAllowed=p.reason==='assault-result' && !p.overrun;
-      // The second group gets a fresh decision. Give the same safe,
-      // direct exits priority there as in the split preview.
-      const byRefuge=(a,b)=>a.short-b.short || a.dp-b.dp ||
-        (splitAllowed ? Number(safe(b))-Number(safe(a)) : 0) ||
+      // A column prefers a direct exit before paying for a detour.
+      // Lone units keep the original refuge priority. Rank the second
+      // group exactly as it will be ranked on its own decision.
+      const byRefuge=ids=>(a,b)=>a.short-b.short || a.dp-b.dp ||
+        (splitAllowed && ids.length>1 ? Number(safe(b))-Number(safe(a)) : 0) ||
         nearest(a.hex,refuge)-nearest(b.hex,refuge) || a.cp-b.cp;
-      const paths=reach(p.pieces,'forced-retreat').sort(byRefuge);
+      const paths=reach(p.pieces,'forced-retreat').sort(byRefuge(p.pieces));
       meta.retreat={reason:p.reason,from:p.from,hexes:p.hexes};
 
       // §9.35. An empty neighbouring hex still has a stacking limit.
@@ -627,7 +628,7 @@
           const first=[],rest=[];
           for(const group of groups)(first.length<=rest.length?first:rest).push(...group);
           if(rest.length){
-            const exits=reach(first,'forced-retreat').filter(safe).sort(byRefuge);
+            const exits=reach(first,'forced-retreat').filter(safe).sort(byRefuge(first));
             for(const r of exits.slice(0,3)){
               const whole={retreat:{path:r.path}};
               if(parse(game.preview(side,encode(whole))).illegal?.case!=='9.35')continue;
@@ -639,7 +640,7 @@
                 if(after.to_act!==side || !still || after.support || still.pieces.length!==rest.length ||
                     !still.pieces.every(id=>rest.includes(id)))continue;
                 const routes=parse(trial.reachable(side,encode(still.pieces),'forced-retreat')).ok;
-                const next=routes?.sort(byRefuge)[0];
+                const next=routes?.sort(byRefuge(still.pieces))[0];
                 if(!next || !safe(next) || next.hex===r.hex ||
                     !parse(trial.preview(side,encode({retreat:{path:next.path}}))).ok)continue;
                 add('retreat-part-'+r.hex,'Split the stack · '+first.length+' to '+r.hex+
