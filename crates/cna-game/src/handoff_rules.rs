@@ -179,6 +179,56 @@ fn two_retreat(data: &Data) -> (GameState, Vec<PieceId>, HexId, HexId) {
 }
 
 #[test]
+fn a_forced_retreat_accepts_only_ordered_units_once_15_82() {
+    use crate::order::Order;
+
+    let data = graziani();
+    let (state, pair, free, _) = two_retreat(&data);
+    let ways = |pieces: &[PieceId]| {
+        state.reachable(&data, Side::Axis, pieces, Purpose::ForcedRetreat)
+    };
+    let apply = |s: &mut GameState, pieces: Vec<PieceId>| {
+        let path = vec![free.clone()];
+        s.apply(&data, Side::Axis, Order::Retreat { path, pieces })
+    };
+
+    let enemy = pid("unit:cw:1-krrc");
+    assert_eq!(state.pieces[&enemy].side, Side::Cw);
+    let bogus = PieceId::from("unit:it:no-such-bn".to_string());
+    assert!(!state.pieces.contains_key(&bogus));
+    let other = pid("unit:it:1st-ccnn-div-hq");
+    assert_eq!(state.pieces[&other].side, Side::Axis);
+    for extra in [enemy, other, bogus, pair[0].clone()] {
+        // Check a real subset and the case where nobody would be left.
+        for count in 1..=pair.len() {
+            let mut pieces = pair[..count].to_vec();
+            pieces.push(extra.clone());
+            assert_eq!(ways(&pieces).unwrap_err().case, "15.82");
+            let mut refused = state.clone();
+            assert_eq!(apply(&mut refused, pieces).unwrap_err().case, "15.82");
+            assert!(refused == state, "a refused retreat changed the game");
+        }
+    }
+
+    // Empty queries are invalid. An empty order sends the whole stack.
+    assert_eq!(ways(&[]).unwrap_err().case, "15.82");
+    let mut whole = state.clone();
+    let events = apply(&mut whole, vec![]).unwrap();
+    for id in &pair {
+        assert_eq!(whole.pieces[id].hex(), Some(&free));
+    }
+    whole.log.pop().unwrap();
+    for pieces in [pair.clone(), pair.iter().rev().cloned().collect()] {
+        assert!(ways(&pieces).unwrap().iter().any(|r| r.hex == free));
+        let mut explicit = state.clone();
+        assert_eq!(apply(&mut explicit, pieces).unwrap(), events);
+        // The logged orders differ. The resulting positions must agree.
+        explicit.log.pop().unwrap();
+        assert!(explicit == whole);
+    }
+}
+
+#[test]
 fn a_forced_retreat_keeps_to_the_stacking_limit_and_a_stack_may_split_9_35() {
     use crate::order::Order;
     let data = graziani();

@@ -19,7 +19,7 @@ use cna_data::scenario::Side;
 use cna_rules::close_assault::may_buy_out;
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
+use std::collections::{BTreeMap, BinaryHeap};
 
 /// The most a stack not next to an enemy combat unit spends retreating
 /// before assault over more than one hex (13.22).
@@ -102,9 +102,23 @@ impl GameState {
         pieces: &[PieceId],
         purpose: Purpose,
     ) -> Result<Vec<Reach>, Illegal> {
+        match self.to_act() {
+            None => return Err(Illegal::new("60.22", "the game is over")),
+            Some(s) if s != side => {
+                return Err(Illegal::new(
+                    "5.2",
+                    format!("{side} may not act: waiting on {s} at {}", self.clock),
+                ));
+            }
+            Some(_) => {}
+        }
+        // Both land routes and Layforce's ship require a valid retreat order.
+        if purpose == Purpose::ForcedRetreat {
+            self.check_retreat_part(pieces)?;
+        }
         let ashore = self.reachable_by_land(data, side, pieces, purpose);
         // 27.77: Layforce may also go aboard the ship that landed it.
-        if purpose != Purpose::ForcedRetreat || self.to_act() != Some(side) || !self.may_go_aboard(pieces) {
+        if purpose != Purpose::ForcedRetreat || !self.may_go_aboard(pieces) {
             return ashore;
         }
         let mut out = ashore.unwrap_or_default();
@@ -129,16 +143,6 @@ impl GameState {
         pieces: &[PieceId],
         purpose: Purpose,
     ) -> Result<Vec<Reach>, Illegal> {
-        match self.to_act() {
-            None => return Err(Illegal::new("60.22", "the game is over")),
-            Some(s) if s != side => {
-                return Err(Illegal::new(
-                    "5.2",
-                    format!("{side} may not act: waiting on {s} at {}", self.clock),
-                ));
-            }
-            Some(_) => {}
-        }
         // What a move takes along (19.4x), once the purpose's own
         // refusals have had their say, as `apply` orders them.
         let mut owned: Vec<PieceId> = pieces.to_vec();
@@ -180,7 +184,6 @@ impl GameState {
             }
             Purpose::ForcedRetreat => {
                 let Some(Pending::ForcedRetreat {
-                    pieces: ordered,
                     hexes,
                     from,
                     reason,
@@ -189,19 +192,6 @@ impl GameState {
                 else {
                     return Err(Illegal::new("15.82", "no retreat is pending"));
                 };
-                let ordered: BTreeSet<&PieceId> = ordered
-                    .iter()
-                    .filter(|id| self.pieces[*id].hex().is_some())
-                    .collect();
-                if pieces.is_empty()
-                    || !pieces.iter().all(|id| ordered.contains(id))
-                    || *reason == RetreatReason::RommelAlone && ordered.len() != pieces.len()
-                {
-                    return Err(Illegal::new(
-                        "15.82",
-                        format!("the stack ordered to retreat is {ordered:?}, not {pieces:?}"),
-                    ));
-                }
                 // A stack that cannot pay its fuel makes no forced
                 // retreat; it stands and pays instead (R-120).
                 if self.unfuelled(data, pieces) || pieces.iter().any(|id| self.support.dry_vehicles.contains(id)) {

@@ -264,6 +264,36 @@ impl GameState {
                 && probe.small_units(data, hex) == self.small_units(data, hex)
     }
 
+    /// Validate each named unit before treating a selection as the whole
+    /// stack (15.82) or dividing the raw points between its parts (9.35).
+    pub(crate) fn check_retreat_part(&self, part: &[PieceId]) -> Result<(), Illegal> {
+        let Some(Pending::ForcedRetreat { pieces, reason, .. }) = &self.pending else {
+            return Err(Illegal::new("15.82", "no retreat is pending"));
+        };
+        if part.is_empty() {
+            return Err(Illegal::new("15.82", "select the units ordered to retreat"));
+        }
+        for (i, id) in part.iter().enumerate() {
+            if !pieces.contains(id) || self.pieces[id].hex().is_none() {
+                return Err(Illegal::new(
+                    "15.82",
+                    format!("{id} is not in the stack ordered to retreat"),
+                ));
+            }
+            if part[..i].contains(id) {
+                return Err(Illegal::new("15.82", format!("{id} is listed twice")));
+            }
+        }
+        if *reason == RetreatReason::RommelAlone
+            && pieces
+                .iter()
+                .any(|id| self.pieces[id].hex().is_some() && !part.contains(id))
+        {
+            return Err(Illegal::new("15.82", "he retreats alone"));
+        }
+        Ok(())
+    }
+
     /// `Order::Retreat`: the whole stack takes `path`, or the part of it in
     /// `part` does, with its share of the raw points, and the rest is asked
     /// after it (9.35).
@@ -274,8 +304,13 @@ impl GameState {
         path: &[HexId],
         part: &[PieceId],
     ) -> Result<Vec<Event>, Illegal> {
+        // Only the order syntax uses an empty list to mean the whole stack.
+        if part.is_empty() {
+            return self.forced_retreat(data, player, Some(path));
+        }
+        self.check_retreat_part(part)?;
         let whole = self.pending.clone();
-        let Some(Pending::ForcedRetreat { pieces, reason, raw, .. }) = &whole else {
+        let Some(Pending::ForcedRetreat { pieces, raw, .. }) = &whole else {
             return Err(Illegal::new("15.82", "no retreat is pending"));
         };
         let rest: Vec<PieceId> = pieces
@@ -283,14 +318,8 @@ impl GameState {
             .filter(|id| self.pieces[*id].hex().is_some() && !part.contains(id))
             .cloned()
             .collect();
-        if part.is_empty() || rest.is_empty() {
+        if rest.is_empty() {
             return self.forced_retreat(data, player, Some(path));
-        }
-        if let Some(id) = part.iter().find(|id| !pieces.contains(id)) {
-            return Err(Illegal::new("15.82", format!("{id} is not in the stack ordered to retreat")));
-        }
-        if *reason == RetreatReason::RommelAlone {
-            return Err(Illegal::new("15.82", "he retreats alone"));
         }
         let defence = |ids: &[PieceId]| -> u32 {
             ids.iter().map(|id| self.raw_of(data, &self.pieces[id], Kind::Defence)).sum()
