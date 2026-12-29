@@ -89,8 +89,33 @@ test('§9.35 and §49.13 | Whole, partial, reversed and successive retreat charg
     assert.equal(JSON.parse(g.preview(side,cmd)).illegal?.case,rule)
     assert.equal(JSON.parse(g.apply(side,cmd)).illegal?.case,side==='cw'?rule:'48.0')
   }
-  assert.equal(options(g,'cw',[...ids,'unit:it:1-saharan-libyan-bn']).illegal?.case,'15.82')
+  // An extra id used to bypass validation when the whole stack was
+  // present. The map, preview and execution must agree, including after
+  // the first part leaves and the last part is the new whole stack.
+  function rejectExtras(game,ordered,hex,extras){
+    const saved=game.save()
+    const route=options(game,'cw',ordered).ok.find(q=>q.hex===hex)
+    assert.ok(route)
+    for(const id of extras){
+      for(const pieces of [[...ordered,id],[id,...ordered.slice().reverse()]]){
+        const cmd=JSON.stringify({retreat:{pieces,path:route.path}})
+        for(const result of [options(game,'cw',pieces),
+          JSON.parse(game.preview('cw',cmd)),JSON.parse(game.apply('cw',cmd))]){
+          assert.equal(result.illegal?.case,'15.82',JSON.stringify({pieces,hex,result}))
+          assert.equal(result.ok,undefined)
+        }
+        assert.ok(game.save()===saved,'rejected selection changed the battle')
+      }
+    }
+  }
+  const invalid=['missing','unit:cw:6-rtr','unit:it:1-saharan-libyan-bn']
+  rejectExtras(g,ids,end,[...invalid,guards])
   assert.ok(before===g.save())
+  take(g,[guards,rha],end,6)
+  assert.deepEqual(waiting(g),[krrc,medium])
+  rejectExtras(g,waiting(g),'C3822',[...invalid,guards,medium])
+  take(g,waiting(g),'C3822',5)
+  assert.equal(waiting(g),undefined)
 })
 
 test('§9.35 | A selected HQ or infantry pays no fuel for anti-aircraft guns left behind',()=>{
