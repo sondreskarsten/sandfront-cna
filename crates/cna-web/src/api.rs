@@ -121,6 +121,17 @@ impl Game {
         Ok(game)
     }
 
+    /// Current Combined start. Only new starts pick up the revised default
+    /// for §51.22. Loading and replay preserve the recorded rounding rule.
+    pub fn combined_campaign(slug: &str, seed: u64, naval: bool, readings: &str) -> Result<Self> {
+        let mut options: std::collections::BTreeMap<String, bool> = serde_json::from_str(readings)?;
+        options.entry("F122".to_owned()).or_insert(true);
+        let mut game = Self::combined_with_opening(slug, seed, naval, &serde_json::to_string(&options)?)?;
+        game.state.modules.catalogue_155 = true;
+        game.state.modules.chariot_deadline = true;
+        Ok(game)
+    }
+
     /// Choose the rail window at creation. It cannot be edited mid-game.
     pub fn combined_with_rail(slug: &str, seed: u64, naval: bool) -> Result<Self> {
         let mut game = Self::combined(slug, seed)?;
@@ -296,6 +307,17 @@ impl Game {
     /// New Land rules, restricted to Graziani deployments with explicit owners.
     pub fn land_with_attached_trucks(slug: &str, seed: u64) -> Result<Game> {
         Self::with_modules(slug, seed, Modules { attached_trucks: true, supply_move_fuel: true, ..Modules::ALL })
+    }
+
+    /// Land with monthly losses on loose and attached transport (32.57).
+    pub fn land_with_monthly_transport(slug: &str, seed: u64, attached_trucks: bool) -> Result<Game> {
+        Self::with_modules(slug, seed, Modules {
+            monthly_transport: true,
+            chariot_deadline: true,
+            attached_trucks,
+            supply_move_fuel: true,
+            ..Modules::ALL
+        })
     }
 
     /// `new` with the rules modules named.
@@ -535,6 +557,31 @@ mod tests {
     fn setup_log() -> Log {
         let path = cna_data::repo_root().join("tests/games/setup.json");
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn the_current_catalogue_and_shortage_rule_survive_reload() {
+        for (options, by_hex, key) in [
+            ("{}", true, "c94c07622cad135e4f30b462903690ed"),
+            (r#"{"F122":false}"#, false, "7fefd93bd5f0125729cb15ea6e88a337"),
+        ] {
+            let game = Game::combined_campaign(SCENARIO, 7, true, options).unwrap();
+            let save = game.save().unwrap();
+            let reopened = Game::load(&save).unwrap();
+            assert_eq!(reopened.save().unwrap(), save);
+            assert!(reopened.state.modules.chariot_deadline);
+            assert_eq!(reopened.state.hunger_by_hex(), by_hex);
+            let profile = reopened.state.to_log().rule_reference.unwrap();
+            assert_eq!(profile["rules_hash"], key);
+            assert_eq!(profile["catalogue_commit"], "b57ee7261769b31a1d77d0549f502fcc23e14b4c");
+        }
+        let earlier = Game::combined_with_opening(SCENARIO, 7, true, "{}").unwrap();
+        let save = earlier.save().unwrap();
+        let old = Game::load(&save).unwrap();
+        assert!(!old.state.hunger_by_hex());
+        assert!(!old.state.modules.catalogue_155);
+        assert_eq!(old.save().unwrap(), save);
+        assert_eq!(old.state.to_log().rule_reference.unwrap()["rules_hash"], "e3db1fdad9de0f68323d506213568030");
     }
 
     #[test]

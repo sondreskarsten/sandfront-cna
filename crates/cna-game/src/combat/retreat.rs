@@ -40,6 +40,13 @@ impl GameState {
                 format!("{before}: an undeclared enemy ZOC on a retreat path is not supported"),
             ));
         }
+        // F113 A may leave the parent behind. Count the branch at its
+        // destination before charging any fuel or break-off cost.
+        if let Some((end, _)) = plan.steps.last()
+            && self.at_retreat_end(pieces, end).over_ceiling_at(data, end).is_some()
+        {
+            return Err(Illegal::new("9.31", format!("the retreat would overfill {end}")));
+        }
         let mut total: Cp = plan.steps.iter().map(|(_, c)| *c).sum();
         self.check_chosen_water(pieces, total)?;
         if plan.break_off {
@@ -252,13 +259,19 @@ impl GameState {
             .unwrap_or(hexes)
     }
 
-    /// Whether the stack fits in `hex` when its forced retreat ends there
-    /// (9.35).
-    pub(crate) fn room_to_retreat(&self, data: &Data, pieces: &[PieceId], hex: &HexId) -> bool {
+    /// Count a separate branch in its new hex with its recorded links intact.
+    fn at_retreat_end(&self, pieces: &[PieceId], hex: &HexId) -> Self {
         let mut probe = self.clone();
         for id in pieces {
             probe.pieces.get_mut(id).expect("checked").location = Location::Hex(hex.clone());
         }
+        probe
+    }
+
+    /// Whether the stack fits in `hex` when its forced retreat ends there
+    /// (9.35).
+    pub(crate) fn room_to_retreat(&self, data: &Data, pieces: &[PieceId], hex: &HexId) -> bool {
+        let probe = self.at_retreat_end(pieces, hex);
         probe.over_ceiling_at(data, hex).is_none()
             || probe.stacked(data, hex) == self.stacked(data, hex)
                 && probe.small_units(data, hex) == self.small_units(data, hex)
@@ -829,6 +842,22 @@ mod tests {
         }
         let away = exits(&state, &free).unwrap().into_iter()
             .find(|r| r.path.len() == 1).expect("one open step");
+        // Even with the link intact this battalion needs its own point.
+        let ceiling = data.terrain.ceiling(data.map.hex(&away.hex).unwrap().terrain.name()).unwrap();
+        let space = ceiling - state.stacked(&data, &away.hex);
+        assert_eq!(state.own_points(&data, &state.pieces[&free]), 1);
+        assert!(space >= 1);
+        state.support.drafts.push((Side::Axis, away.hex.clone(), space * 5));
+        assert!(!exits(&state, &free).unwrap().iter().any(|r| r.hex == away.hex));
+        let full = state.clone();
+        let order = Order::RetreatBeforeAssault { pieces: one.to_vec(), path: away.path.clone() };
+        assert_eq!(state.apply(&data, Side::Axis, order).unwrap_err().case, "9.31");
+        assert_eq!(state, full);
+        state.support.drafts.pop();
+        if space > 1 {
+            state.support.drafts.push((Side::Axis, away.hex.clone(), (space - 1) * 5));
+        }
+        assert!(exits(&state, &free).unwrap().iter().any(|r| r.hex == away.hex));
         let before = state.pieces[&free].cp_spent;
         let home = state.pieces[&regt].location.clone();
         state.apply(&data, Side::Axis, Order::RetreatBeforeAssault {
@@ -843,6 +872,9 @@ mod tests {
         }
         assert_eq!(exits(&state, &free).unwrap_err().case, "13.28");
         let mut later = GameState::from_json(&state.to_json().unwrap(), &data).unwrap();
+        assert_eq!(state.stacked(&data, &away.hex), ceiling);
+        // Drafts are a campaign projection restored separately from the land save.
+        assert_eq!(later.stacked(&data, &away.hex), ceiling - (space - 1));
         let hq = std::slice::from_ref(&lead);
         let party = later.carried(hq).unwrap();
         assert!(party.contains(&held));

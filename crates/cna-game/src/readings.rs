@@ -7,6 +7,10 @@ use serde_json::{Value, json};
 use std::sync::OnceLock;
 
 impl crate::state::GameState {
+    pub(crate) fn rule_reference(&self) -> Option<Value> {
+        reference_for(self.ruleset, self.modules.catalogue_155)
+    }
+
     pub fn hunger_by_hex(&self) -> bool {
         self.ruleset.f122 == F122::ByHex
     }
@@ -14,6 +18,13 @@ impl crate::state::GameState {
 
 /// Generated from the reference checkout by audit/2026-12-28-versions/catalogue.R.
 pub fn reference(rules: Ruleset) -> Option<Value> {
+    reference_for(rules, false)
+}
+
+// Keep the earlier comparison keys for saved positions using the old
+// catalogue. Neither the key nor external metadata is an input to play.
+fn reference_for(rules: Ruleset, latest: bool) -> Option<Value> {
+    static CATALOGUE_155: OnceLock<Value> = OnceLock::new();
     static CATALOGUE: OnceLock<Value> = OnceLock::new();
     static LEGACY: OnceLock<Value> = OnceLock::new();
     let rail = match rules.r072 {
@@ -27,7 +38,9 @@ pub fn reference(rules: Ruleset) -> Option<Value> {
         R015::PhasingOnly => None,
     };
     let current = rules.f75 == F75::SeparateDumps;
-    let (catalogue, source) = if current {
+    let (catalogue, source) = if latest && current {
+        (&CATALOGUE_155, include_str!("reading-profiles-155.json"))
+    } else if current {
         (&CATALOGUE, include_str!("reading-profiles.json"))
     } else {
         (&LEGACY, include_str!("reading-profiles-legacy.json"))

@@ -533,9 +533,9 @@ impl GameState {
                 reaches.retain(|_| room.next() == Some(true));
             }
         }
-        if purpose == Purpose::React {
-            // The ceiling binds where a reaction ends (9.14), never on
-            // the way.
+        if matches!(purpose, Purpose::React | Purpose::RetreatBeforeAssault) {
+            // Count local attachments at the endpoint, not along the path.
+            // Reuse one probe across the entire search.
             let mut probe = self.clone();
             reaches.retain(|r| {
                 for id in pieces {

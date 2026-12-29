@@ -2034,6 +2034,27 @@ mod tests {
         }
 
         #[test]
+        fn bombardment_requires_an_enemy_in_play_12_22_12_31() {
+            let data = graziani();
+            let mut state = at_barrage(&data);
+            let at = target_hex(&state);
+            let ship = put(&mut state, "valiant", &at);
+            for invalid in 0..3 {
+                let mut blocked = state.clone();
+                let target = blocked.pieces.get_mut(&pid(TARGET)).unwrap();
+                match invalid {
+                    0 => target.side = Side::Cw,
+                    1 => target.location = Location::Eliminated,
+                    _ => target.kind = crate::piece::PieceKind::SupplyUnit,
+                }
+                let before = blocked.clone();
+                assert_eq!(blocked.apply(&data, Side::Cw, fire(&ship, 6)).unwrap_err().case, "12.2x");
+                assert_eq!(blocked, before);
+            }
+            assert_eq!(resolve(&data, &mut state, &ship, 6), 6);
+        }
+
+        #[test]
         fn a_ship_bombards_its_coastal_hex_with_its_guns_as_actual_points_30_2x() {
             let data = graziani();
             let mut state = at_barrage(&data);

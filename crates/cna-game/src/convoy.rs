@@ -5,11 +5,34 @@
 
 use crate::data::Data;
 use crate::event::Event;
+use crate::piece::Location;
 use crate::state::GameState;
 use cna_data::calendar::previous_month;
 use cna_data::map::HexId;
 use cna_data::scenario::Side;
 use serde::{Deserialize, Serialize};
+
+/// The four western boxes (8.81). Overseas staging areas do not
+/// contribute to the North African assessment.
+fn western_box(key: &str) -> bool {
+    matches!(key, "tripoli" | "tripolitania" | "gabes" | "tunisia")
+}
+
+/// Only the rear sheet and the Axis western region can pay (32.57).
+fn rear_sheet(side: Side, h: &HexId) -> bool {
+    h.sheet() == if side == Side::Cw { 'E' } else { 'A' }
+}
+
+fn assessable(location: &Location, side: Side, monthly: bool) -> bool {
+    match location {
+        Location::Hex(_) => true,
+        // In-transit boxes are part of the off-map route (8.81, 8.84).
+        Location::Transit { .. } => monthly && side == Side::Axis,
+        Location::Box(_) => monthly && side == Side::Axis
+            && location.key().is_some_and(|k| western_box(&k)),
+        _ => false,
+    }
+}
 
 /// Real supply units planned for `side`, due in Game-Turn `arrives`
 /// (32.4x).
@@ -125,12 +148,17 @@ impl GameState {
 
     /// In a month's first naval convoy stage, each side loses the
     /// previous month's percentage of all its motorisation points, pooled
-    /// and attached, boxes included (32.5x): fractions down, taken from
-    /// the pools on its rear map (the Commonwealth's map E, the Axis's map
-    /// A and the boxes) in key order, and no further than they hold.
+    /// and attached, boxes included (32.57). The print leaves the choice
+    /// of rear stock to the owner. Our automatic allocation uses loose
+    /// western stock first, then rear pools and convoys, then attachments.
+    /// Keep Land's established round-down convention and the old pool
+    /// ordering for saves without the monthly transport module.
     fn motorisation_losses(&mut self, data: &Data, events: &mut Vec<Event>) {
         let turn = u32::from(self.clock.game_turn);
-        if !data.calendar.starts_month(turn) {
+        // With air, 47.51 supersedes this loss. Detailed truck losses
+        // without air (58.42) are separate from Land motorisation.
+        let monthly = self.modules.monthly_transport;
+        if self.combined || !self.modules.abstract_supply || !data.calendar.starts_month(turn) {
             return;
         }
         let Some(week) = data.calendar.week(turn) else {
@@ -147,25 +175,44 @@ impl GameState {
             let attached: u32 = self
                 .pieces
                 .values()
-                .filter(|p| p.side == side && p.hex().is_some())
+                .filter(|p| p.side == side && assessable(&p.location, side, monthly))
                 .map(|p| p.motorised)
                 .sum();
-            let pooled: u32 = self.motorisation.get(&side).map_or(0, |m| m.values().sum());
+            let pooled: u32 = self.motorisation.get(&side).into_iter().flatten()
+                .filter(|(k, _)| !monthly || HexId::parse(k).is_ok()
+                    || (side == Side::Axis && western_box(k)))
+                .map(|(_, n)| *n).sum();
             // §§32.57, 59.63: count only actual motorisation points.
             // The points already handed to supplies are in "attached".
             let convoys: u32 = self.supply_convoys.get(&side).into_iter().flatten()
                 .map(|c| c.motorisation()).sum();
-            let of = attached + pooled + convoys + self.first_line_points(side);
+            let first_line = if monthly {
+                self.attached_trucks.get(&side).into_iter().flatten()
+                    .filter(|(id, _)| self.pieces.get(*id).is_some_and(|p|
+                        p.side == side && assessable(&p.location, side, true)))
+                    .map(|(_, t)| t.medium + t.heavy).sum()
+            } else {
+                self.first_line_points(side)
+            };
+            let of = attached + pooled + convoys + first_line;
             let mut owed = of * percent / 100;
             if owed == 0 {
                 continue;
             }
             let rear = |key: &str| match HexId::parse(key) {
-                Ok(h) => h.sheet() == if side == Side::Cw { 'E' } else { 'A' },
-                Err(_) => side == Side::Axis,
+                Ok(h) => rear_sheet(side, &h),
+                Err(_) => !monthly && side == Side::Axis,
             };
             let mut lost = 0;
             if let Some(pools) = self.motorisation.get_mut(&side) {
+                if monthly && side == Side::Axis {
+                    for (_, points) in pools.iter_mut().filter(|(k, _)| western_box(k)) {
+                        let n = owed.min(*points);
+                        *points -= n;
+                        owed -= n;
+                        lost += n;
+                    }
+                }
                 for (_, points) in pools.iter_mut().filter(|(k, _)| rear(k)) {
                     let n = owed.min(*points);
                     *points -= n;
@@ -181,6 +228,34 @@ impl GameState {
                 let n = convoy.lose_monthly(owed);
                 owed -= n;
                 lost += n;
+            }
+            if monthly && owed > 0 {
+                // First-line stock, then supply assignments, then troop
+                // carriers. Losing lift leaves the counter and its cargo
+                // in place. Existing mobility checks require a top-up.
+                let eligible = |p: &crate::piece::Piece| p.side == side
+                    && assessable(&p.location, side, true)
+                    && p.hex().is_none_or(|h| rear_sheet(side, h));
+                let owners: Vec<_> = self.attached_trucks.get(&side).into_iter().flat_map(|m| m.keys())
+                    .filter(|id| self.pieces.get(*id).is_some_and(eligible)).cloned().collect();
+                for id in owners {
+                    let n = self.destroy_attached(&id, owed);
+                    owed -= n;
+                    lost += n;
+                }
+                for supply in [true, false] {
+                    for p in self.pieces.values_mut()
+                        .filter(|p| p.kind.is_supply() == supply && eligible(p))
+                    {
+                        let n = owed.min(p.motorised);
+                        p.motorised -= n;
+                        owed -= n;
+                        lost += n;
+                        if owed == 0 {
+                            break;
+                        }
+                    }
+                }
             }
             events.push(Event::MotorisationLost {
                 side,
@@ -546,6 +621,159 @@ mod tests {
         crate::state::test_support::auto_place(data, &mut state);
         state.clock = Clock::start(game_turn);
         state
+    }
+
+    #[test]
+    fn two_hundred_axis_points_on_riders_sheet_and_tripoli_32_57() {
+        use crate::piece::PieceId;
+        let data = Data::load("grazianis-offensive").unwrap();
+        let mut s = at_turn(&data, 7);
+        s.modules.monthly_transport = true;
+        let side = Side::Axis;
+        let id = PieceId::from("unit:it:i-libyan-mtr-bn".to_owned());
+        for p in s.pieces.values_mut() {
+            p.motorised = 0;
+        }
+        s.pieces.get_mut(&id).unwrap().location = Location::Hex(HexId::parse("A2002").unwrap());
+        for (sheet, tripoli, expected) in [
+            (20, 20, [160, 20, 16]),
+            (20, 1, [179, 17, 0]),
+            (1, 1, [196, 0, 0]),
+        ] {
+            s.motorisation = BTreeMap::from([(side, BTreeMap::from([
+                ("A2003".to_owned(), sheet), ("tripoli".to_owned(), tripoli),
+            ]))]);
+            s.pieces.get_mut(&id).unwrap().motorised = 200 - sheet - tripoli;
+            let mut events = Vec::new();
+            s.motorisation_losses(&data, &mut events);
+            assert_eq!(events, [Event::MotorisationLost { side, percent: 2, of: 200, points: 4 }]);
+            let pool = &s.motorisation[&side];
+            assert_eq!([s.pieces[&id].motorised, *pool.get("A2003").unwrap_or(&0),
+                *pool.get("tripoli").unwrap_or(&0)], expected);
+        }
+    }
+
+    #[test]
+    fn western_pool_before_sheet_before_convoy_before_hq_before_riders_32_57() {
+        use crate::piece::PieceId;
+        use crate::supply_trucks::SupplyConvoy;
+        use cna_data::scenario::{OffMapBox, Trucks};
+        let data = Data::load("grazianis-offensive").unwrap();
+        let mut s = at_turn(&data, 7);
+        let side = Side::Axis;
+        let bn = PieceId::from("unit:it:i-libyan-mtr-bn".to_owned());
+        let hq = PieceId::from("unit:it:1st-ccnn-div-hq".to_owned());
+        let at = HexId::parse("A0101").unwrap();
+        s.modules.monthly_transport = true;
+        s.modules.attached_trucks = true;
+        for p in s.pieces.values_mut() {
+            p.motorised = 0;
+        }
+        s.pieces.get_mut(&bn).unwrap().location = Location::Box(OffMapBox::Tripoli);
+        s.pieces.get_mut(&bn).unwrap().motorised = 5;
+        s.pieces.get_mut(&hq).unwrap().location = Location::Hex(at.clone());
+        let stock = Trucks { light: 30, medium: 1, heavy: 1 };
+        s.attached_trucks.insert(side, BTreeMap::from([(hq.clone(), stock)]));
+        s.supply_convoys.insert(side, vec![SupplyConvoy {
+            pool: 1, hex: at, trucks: stock, eliminated: false,
+        }]);
+        assert!(crate::organisation::riding(&s.pieces[&bn]).is_some());
+        for loss in 1u32..=8 {
+            let mut game = s.clone();
+            let front = loss * 50 - 11;
+            game.motorisation = BTreeMap::from([(side, BTreeMap::from([
+                ("C4807".to_owned(), front), ("A0101".to_owned(), 1),
+                ("tripoli".to_owned(), 1), ("crete".to_owned(), 500),
+            ]))]);
+            let mut events = Vec::new();
+            game.motorisation_losses(&data, &mut events);
+            assert_eq!(events, [Event::MotorisationLost {
+                side, percent: 2, of: loss * 50, points: loss,
+            }]);
+            let pool = &game.motorisation[&side];
+            assert_eq!(pool["C4807"], front);
+            assert_eq!(pool["crete"], 500);
+            assert!(!pool.contains_key("tripoli"));
+            assert_eq!(pool.contains_key("A0101"), loss < 2);
+            let row = &game.supply_convoys[&side][0];
+            assert_eq!(row.motorisation(), 4u32.saturating_sub(loss.max(2)));
+            assert_eq!(row.trucks.light, 30);
+            assert_eq!(game.attached_points(&hq), 6u32.saturating_sub(loss.max(4)));
+            assert_eq!(game.attached_trucks[&side][&hq].light, 30);
+            assert_eq!(game.pieces[&bn].motorised, 5 - loss.saturating_sub(6));
+            assert_eq!(crate::organisation::riding(&game.pieces[&bn]).is_some(), loss <= 6);
+        }
+    }
+
+    #[test]
+    fn land_supply_loses_lift_only_at_the_rear_32_57() {
+        use crate::piece::PieceId;
+        let data = Data::load("grazianis-offensive").unwrap();
+        let s = at_turn(&data, 7);
+        let side = Side::Cw;
+        let id = PieceId::supply(side, 1);
+        for (monthly, air, abstract_supply, hex, expected) in [
+            (true, false, true, "E1730", 29),
+            (true, false, true, "D3714", 30),
+            (false, false, true, "E1730", 30),
+            (true, true, true, "E1730", 30),
+            (true, false, false, "E1730", 30),
+        ] {
+            let mut game = s.clone();
+            game.modules.monthly_transport = monthly;
+            game.modules.abstract_supply = abstract_supply;
+            game.combined = air;
+            game.motorisation.clear();
+            for p in game.pieces.values_mut() {
+                p.motorised = 0;
+            }
+            let p = game.pieces.get_mut(&id).unwrap();
+            p.location = Location::Hex(HexId::parse(hex).unwrap());
+            p.motorised = 30;
+            let cargo = p.load.clone();
+            let mut events = Vec::new();
+            game.motorisation_losses(&data, &mut events);
+            if abstract_supply && !air {
+                assert_eq!(events, [Event::MotorisationLost {
+                    side, percent: 6, of: 30, points: 30 - expected,
+                }]);
+            } else {
+                assert!(events.is_empty());
+            }
+            assert_eq!(game.pieces[&id].motorised, expected);
+            assert_eq!(game.pieces[&id].load, cargo);
+        }
+    }
+
+    #[test]
+    fn first_convoy_of_month_debits_once_and_replays_with_its_saved_rules() {
+        use crate::state::test_support::{auto_place, pass_stage};
+        let mut data = Data::load("grazianis-offensive").unwrap();
+        // Put the October/November boundary one turn after deployment.
+        for w in &mut data.calendar.rows {
+            if w.game_turn <= 2 {
+                w.month = if w.game_turn == 1 { 10 } else { 11 };
+                w.week = if w.game_turn == 1 { 4 } else { 1 };
+            }
+        }
+        for (monthly_transport, attached_trucks) in [(false, true), (true, false), (true, true)] {
+            let mut s = GameState::with_modules(&data, 53, Modules {
+                monthly_transport, attached_trucks, ..Modules::UNASKED
+            }).unwrap();
+            auto_place(&data, &mut s);
+            let mut events = Vec::new();
+            for _ in 0..4 {
+                events.extend(pass_stage(&data, &mut s));
+            }
+            for side in [Side::Axis, Side::Cw] {
+                assert_eq!(events.iter().filter(|e| matches!(e,
+                    Event::MotorisationLost { side: who, .. } if *who == side)).count(), 1);
+            }
+            let save = s.to_json().unwrap();
+            let loaded = GameState::from_json(&save, &data).unwrap();
+            assert_eq!(loaded.modules.monthly_transport, monthly_transport);
+            assert_eq!(crate::log::replay(&data, &loaded.to_log()).unwrap().to_json().unwrap(), save);
+        }
     }
 
     #[test]

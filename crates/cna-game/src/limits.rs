@@ -444,6 +444,9 @@ impl GameState {
             let attached: Vec<(&Unit, bool)> = self
                 .attached_to(&unit)
                 .into_iter()
+                // F113 A preserves the link when one branch retreats. Only
+                // counters still with the HQ fill its slots (9.21, 9.26).
+                .filter(|q| q.location == p.location)
                 .filter_map(|q| Some((data.oa.unit(&q.id.unit()?)?, is_shell(q))))
                 .collect();
             let whole: Vec<&Unit> = attached
@@ -462,7 +465,7 @@ impl GameState {
             for q in self.assigned_to(&unit) {
                 if pred(q) {
                     total += 1;
-                    if q.attached_to.as_ref() == Some(&unit) {
+                    if q.attached_to.as_ref() == Some(&unit) && q.location == p.location {
                         if is_shell(q) {
                             shells += 1;
                         } else {

@@ -233,6 +233,11 @@ fn a_forced_retreat_keeps_to_the_stacking_limit_and_a_stack_may_split_9_35() {
     use crate::order::Order;
     let data = graziani();
     let (mut state, pair, full, free) = two_retreat(&data);
+    // A garrison is free at home but takes its point on retreat (9.16).
+    let home = state.pieces[&pair[0]].hex().unwrap().clone();
+    let before = state.stacked(&data, &home);
+    state.pieces.get_mut(&pair[0]).unwrap().garrison_of = Some(home.clone());
+    assert_eq!(state.stacked(&data, &home) + 1, before);
     // Fill the first hex to one point under its ceiling.
     let ceiling = data.terrain.ceiling(data.map.hex(&full).unwrap().terrain.name()).unwrap();
     let ones: Vec<PieceId> = state
@@ -254,6 +259,7 @@ fn a_forced_retreat_keeps_to_the_stacking_limit_and_a_stack_may_split_9_35() {
     let part = Order::Retreat { path: vec![full.clone()], pieces: vec![pair[0].clone()] };
     state.apply(&data, Side::Axis, part).unwrap();
     assert_eq!(state.pieces[&pair[0]].hex(), Some(&full));
+    assert_eq!(state.stacked(&data, &full), ceiling);
     assert!(matches!(&state.pending, Some(Pending::ForcedRetreat { pieces, .. }) if *pieces == vec![pair[1].clone()]));
     state.apply(&data, Side::Axis, Order::Retreat { path: vec![free.clone()], pieces: vec![] }).unwrap();
     assert_eq!(state.pieces[&pair[1]].hex(), Some(&free));

@@ -54,8 +54,21 @@ impl GameState {
         if standing == 0 {
             return false;
         }
-        let stack: Vec<&Piece> = pieces.iter().map(|id| &self.pieces[id]).collect();
-        let entering = first.hex().map_or(0, |at| self.points_of(data, at, &stack));
+        // Home exemptions (9.16) do not travel. A retreat or reaction may
+        // also leave its parent behind without severing the recorded link.
+        let mut apart;
+        let leaving = self.parting_from(pieces);
+        let column = if leaving.is_empty() {
+            self
+        } else {
+            apart = self.clone();
+            for (id, _) in leaving {
+                apart.pieces.get_mut(&id).expect("moving").attached_to = None;
+            }
+            &apart
+        };
+        let stack: Vec<&Piece> = pieces.iter().map(|id| &column.pieces[id]).collect();
+        let entering = column.formation_points(data, &stack);
         // What went through as part of the same formation this stage (9.34).
         let whole: Vec<&PieceId> = pieces.iter().map(|id| self.road_whole(id)).collect();
         let parts: Vec<&Piece> = self
@@ -196,6 +209,19 @@ mod tests {
         stand(&mut state, &others, &b);
         assert!(price(&data, &state, &mover, &a, &b) > free);
         state.pieces.get_mut(&others[0]).unwrap().off_road = true;
+        assert_eq!(price(&data, &state, &mover, &a, &b), free);
+    }
+
+    #[test]
+    fn a_garrison_loses_its_home_exemption_on_departure_9_16() {
+        let (data, mut state, mover, others, a, b) = column(false);
+        state.pieces.get_mut(&mover).unwrap().garrison_of = Some(a.clone());
+        assert_eq!(state.stacked(&data, &a), 0);
+        stand(&mut state, &others[..4], &b);
+        let free = price(&data, &state, &mover, &a, &b);
+        stand(&mut state, &others, &b);
+        assert!(price(&data, &state, &mover, &a, &b) > free);
+        state.pieces.get_mut(&others[0]).unwrap().garrison_of = Some(b.clone());
         assert_eq!(price(&data, &state, &mover, &a, &b), free);
     }
 

@@ -139,10 +139,14 @@ impl GameState {
             ensure!(self.attached_trucks.is_empty() && !self.log.iter().any(|e|
                 matches!(e.order, Order::ReleaseAttachedTrucks { .. })),
                 "first-line trucks require the corresponding Land module");
-            return self.check_supply_convoys(data);
+            // The old transfer-only ledger cannot reconstruct monthly
+            // losses taken directly from a supply counter. Replay them.
+            if !self.modules.monthly_transport {
+                return self.check_supply_convoys(data);
+            }
         }
         ensure!(self.modules.abstract_supply && !self.combined,
-            "first-line trucks require abstract Land supply");
+            "first-line and monthly transport require abstract Land supply");
         let paid = crate::log::replay(data, &self.to_log())?;
         ensure!(self.attached_trucks == paid.attached_trucks
             && self.motorisation == paid.motorisation

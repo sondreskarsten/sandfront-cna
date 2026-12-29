@@ -58,6 +58,9 @@ impl GameState {
         if !self.modules.chariot_raid || !self.modules.fleet {
             return bad("this game plays without the chariot raid".into());
         }
+        if self.modules.chariot_deadline && data.scenario.group == 4 {
+            return Some(Illegal::new("63.5", "the 10th Light Flotilla is unavailable in El Alamein"));
+        }
         let crusader = data.scenario.group == 3;
         if !data.is_campaign() && !crusader {
             return bad("the chariot raid is made only in a campaign game or in Crusader (62.37)".into());
@@ -74,7 +77,20 @@ impl GameState {
         if self.chariot_raid.contains_key(&Side::Axis) {
             return bad("the chariot raid is made once a game".into());
         }
-        let raid = (ordinal(self.clock.game_turn, self.clock.stage) + STAGES_TO_RAID - 1) / 3;
+        // Six intervening stages, then the attempt. The scenario's
+        // final stage is playable. A missing week is a deadline failure,
+        // not an attempt before the flotilla became available.
+        let due = ordinal(self.clock.game_turn, self.clock.stage) + STAGES_TO_RAID;
+        let raid = (due - 1) / 3;
+        let end = data.scenario.end;
+        if self.modules.chariot_deadline
+            && (due > ordinal(end.game_turn, end.opstage) || data.calendar.week(raid).is_none())
+        {
+            return Some(Illegal::new("30.42", format!(
+                "the raid would fall on GT {raid}/{} beyond the playable calendar (scenario ends {end})",
+                (due - 1) % 3 + 1
+            )));
+        }
         let first = if crusader { CRUSADER_MONTH } else { FIRST_MONTH };
         if data.calendar.week(raid).is_none_or(|w| (w.year, w.month) < first) {
             return bad(format!("no chariot raid is made before {}/{}", first.1, first.0));
@@ -168,6 +184,7 @@ mod tests {
     /// `abstract_supply` does in a new game).
     fn on() -> Modules {
         Modules {
+            chariot_deadline: true,
             fleet: true,
             chariot_raid: true,
             construction: true,
@@ -396,8 +413,64 @@ mod tests {
         assert_eq!(plan(57, 3), None);
         let data = Data::load("italian-campaign").unwrap();
         assert!(!data.is_campaign(), "a shorter scenario, not a campaign game");
-        let data = Data::load("the-last-chance").unwrap();
-        assert_eq!(crate::raiders::raid_cap(&data), 0);
+        for slug in ["the-last-chance", "the-long-retreat"] {
+            let data = Data::load(slug).unwrap();
+            assert_eq!(crate::raiders::raid_cap(&data), 0);
+            let state = GameState::with_modules(&data, 7, on()).unwrap();
+            assert_eq!(state.chariot_raid_refusal(&data, Side::Axis).unwrap().case, "63.5");
+        }
+    }
+
+    #[test]
+    fn seventh_stage_may_equal_the_last_playable_stage_30_42() {
+        for (slug, turn, stage) in [
+            ("operation-crusader", 62, 3), // GT65/1
+            ("campaign-game", 109, 2),    // GT111/3
+        ] {
+            let data = Data::load(slug).unwrap();
+            let mut state = at_phase_c(&data, on(), Side::Axis);
+            state.clock.game_turn = turn;
+            state.clock.stage = stage;
+            assert!(state.chariot_raid_plannable(&data, Side::Axis), "{slug}");
+            let mut last = state.clone();
+            last.apply(&data, Side::Axis, Order::PlanChariotRaid).unwrap();
+            let end = data.scenario.end;
+            last.clock.game_turn = end.game_turn;
+            last.clock.stage = end.opstage;
+            let mut events = Vec::new();
+            last.make_chariot_raid(&data, &mut events);
+            assert!(raid(&events).is_some(), "{slug}");
+
+            state.clock.game_turn += stage / 3;
+            state.clock.stage = stage % 3 + 1;
+            let before = state.to_json().unwrap();
+            assert!(!state.chariot_raid_plannable(&data, Side::Axis));
+            let err = state.apply(&data, Side::Axis, Order::PlanChariotRaid).unwrap_err();
+            assert_eq!(err.case, "30.42");
+            assert_eq!(state.to_json().unwrap(), before);
+        }
+    }
+
+    #[test]
+    fn deadline_survives_save_and_replay_and_legacy_logs_still_load() {
+        let mut data = campaign(true);
+        data.scenario.end = cna_data::time::GameTime::new(3, 1);
+        for current in [false, true] {
+            let mut state = at_phase_c(&data, Modules {
+                chariot_deadline: current, ..on()
+            }, Side::Axis);
+            let plan = state.apply(&data, Side::Axis, Order::PlanChariotRaid);
+            if current {
+                assert_eq!(plan.unwrap_err().case, "30.42");
+            } else {
+                plan.unwrap();
+            }
+            let json = state.to_json().unwrap();
+            let loaded = GameState::from_json(&json, &data).unwrap();
+            assert_eq!(loaded.modules.chariot_deadline, current);
+            assert_eq!(loaded.chariot_raid.contains_key(&Side::Axis), !current);
+            assert_eq!(crate::log::replay(&data, &loaded.to_log()).unwrap().to_json().unwrap(), json);
+        }
     }
 
     #[test]

@@ -126,6 +126,10 @@ impl Game {
     pub fn combined_with_opening(slug: &str, seed: u64, naval: bool, readings: &str) -> Result<Game, JsError> {
         api::Game::combined_with_opening(slug, seed, naval, readings).map(Game).map_err(js)
     }
+    #[wasm_bindgen(js_name = combinedCampaign)]
+    pub fn combined_campaign(slug: &str, seed: u64, naval: bool, readings: &str) -> Result<Game, JsError> {
+        api::Game::combined_campaign(slug, seed, naval, readings).map(Game).map_err(js)
+    }
     #[wasm_bindgen(js_name = combinedWithRail)]
     pub fn combined_with_rail(slug: &str, seed: u64, naval: bool) -> Result<Game, JsError> {
         api::Game::combined_with_rail(slug, seed, naval).map(Game).map_err(js)
@@ -237,6 +241,14 @@ impl Game {
     #[wasm_bindgen(js_name = landWithAttachedTrucks)]
     pub fn land_with_attached_trucks(scenario: &str, seed: u64) -> Result<Game, JsError> {
         api::Game::land_with_attached_trucks(scenario, seed).map(Game).map_err(js)
+    }
+
+    /// Land with monthly losses on loose and attached transport (32.57).
+    #[wasm_bindgen(js_name = landWithMonthlyTransport)]
+    pub fn land_with_monthly_transport(
+        scenario: &str, seed: u64, attached_trucks: bool,
+    ) -> Result<Game, JsError> {
+        api::Game::land_with_monthly_transport(scenario, seed, attached_trucks).map(Game).map_err(js)
     }
 
     /// The scenarios a new game can start, as `[{slug, name}]` JSON.

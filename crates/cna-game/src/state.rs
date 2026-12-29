@@ -342,6 +342,12 @@ pub struct Modules {
     /// Historical logs and the Combined game retain their own ledgers.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub attached_trucks: bool,
+    /// Fresh Land games pay monthly losses from rear attachments too (32.57).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub monthly_transport: bool,
+    /// A new plan must resolve within the scenario (30.42).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub chariot_deadline: bool,
     /// §32.24 on fresh Land starts. An older log pays by its recorded rules.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub supply_move_fuel: bool,
@@ -349,6 +355,9 @@ pub struct Modules {
     /// Pass as one objective. Old reports used the single §60.81 hex.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub crusader_pass: bool,
+    /// The reference catalogue at launch. Native choices remain authoritative.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub catalogue_155: bool,
 }
 
 impl Modules {
@@ -406,8 +415,11 @@ impl Modules {
         loss_choices: true,
         capture_by_damage: false,
         attached_trucks: false,
+        monthly_transport: false,
+        chariot_deadline: false,
         supply_move_fuel: false,
         crusader_pass: false,
+        catalogue_155: false,
     };
 
     pub(crate) fn is_default(&self) -> bool {

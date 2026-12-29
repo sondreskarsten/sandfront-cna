@@ -35,7 +35,7 @@ impl GameState {
             scenario: self.scenario.clone(),
             rules_commit: self.rules_commit.clone(),
             ruleset: self.ruleset,
-            rule_reference: crate::readings::reference(self.ruleset),
+            rule_reference: self.rule_reference(),
             modules: self.modules,
             seed: self.rng.seed(),
             orders: self.log.clone(),
@@ -52,7 +52,7 @@ impl GameState {
         if let Some(command) = &self.command {
             let mut save = String::from(r#"{"sandfront":"#);
             save.push_str(&command.save(extension)?);
-            if let Some(reference) = crate::readings::reference(self.ruleset) {
+            if let Some(reference) = self.rule_reference() {
                 save.push_str(r#","rule_reference":"#);
                 save.push_str(&serde_json::to_string(&reference)?);
             }

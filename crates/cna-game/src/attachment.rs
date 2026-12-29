@@ -616,6 +616,14 @@ mod tests {
         assert_eq!(state.pieces[&hq].cp_spent, before.1 + Cp::whole(1));
         // Detached, it stacks on its own and may move alone.
         assert_eq!(state.stacked(&data, &hex("C3617")), 6);
+        for gone in [&tanks, &hq] {
+            let mut missing = state.clone();
+            missing.pieces.get_mut(gone).unwrap().location = Location::Eliminated;
+            let before = missing.clone();
+            let order = Order::Attach { piece: tanks.clone(), to: hq.clone() };
+            assert_eq!(missing.apply(&data, Side::Axis, order).unwrap_err().case, "19.4x");
+            assert_eq!(missing, before);
+        }
         state
             .apply(
                 &data,
@@ -969,12 +977,11 @@ mod tests {
             .filter(|q| q.hex() == Some(&hex) && q.id != brigade)
             .map(|q| q.id.clone())
             .collect();
+        // Keep the administrative link. An absent battalion still
+        // belongs to the brigade but cannot fill its slot (9.26).
         for id in ids {
             let to = cna_data::scenario::OffMapBox::Tripoli;
             alone.pieces.get_mut(&id).unwrap().location = Location::Box(to);
-            if alone.pieces[&id].attached_to == unit {
-                alone.pieces.get_mut(&id).unwrap().attached_to = None;
-            }
         }
         // Put one battalion back, attached: one of several is too few.
         let one = state
@@ -987,6 +994,13 @@ mod tests {
         let p = alone.pieces.get_mut(&one).unwrap();
         p.location = Location::Hex(hex.clone());
         p.attached_to = unit.clone();
+        assert!(alone.is_shell(&data, &brigade));
+        assert_eq!(alone.stacked(&data, &hex), 1);
+        for q in alone.pieces.values_mut() {
+            if q.attached_to == unit && q.hex() != Some(&hex) {
+                q.attached_to = None;
+            }
+        }
         assert!(alone.is_shell(&data, &brigade));
         assert_eq!(alone.stacked(&data, &hex), 1);
     }

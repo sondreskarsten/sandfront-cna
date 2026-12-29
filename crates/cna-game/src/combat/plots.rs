@@ -883,6 +883,27 @@ mod tests {
     }
 
     #[test]
+    fn an_eliminated_piece_cannot_fire_be_targeted_or_assault_19_62() {
+        let data = Data::load("grazianis-offensive").unwrap();
+        let mut state = at_sollum(&data);
+        let infantry = pid("unit:cw:1-krrc");
+        let gun = pid("unit:cw:4-rha");
+        let target = pid("unit:it:viii-libyan-bn");
+        state.combat.forward.insert(gun.clone());
+        let fire = [Fire { piece: gun.clone(), points: 4, target: target.clone() }];
+        let attack = [assault_c4020(&infantry)];
+        state.check_assignments(&data, Side::Cw, &attack).unwrap();
+        state.check_barrage(&data, Side::Cw, &fire).unwrap();
+        for id in [gun, target] {
+            let mut gone = state.clone();
+            gone.pieces.get_mut(&id).unwrap().location = crate::piece::Location::Eliminated;
+            assert_eq!(gone.check_barrage(&data, Side::Cw, &fire).unwrap_err().case, "12.2x");
+        }
+        state.pieces.get_mut(&infantry).unwrap().location = crate::piece::Location::Eliminated;
+        assert_eq!(state.check_assignments(&data, Side::Cw, &attack).unwrap_err().case, "14.1x");
+    }
+
+    #[test]
     fn a_unit_in_reserve_neither_barrages_nor_fights_18_0() {
         let data = Data::load("grazianis-offensive").unwrap();
         let mut state = at_sollum(&data);
