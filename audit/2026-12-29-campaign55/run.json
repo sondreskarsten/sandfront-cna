@@ -1,0 +1,37 @@
+{
+  "run": 52378781340,
+  "commit": "dd01d8ad8d6c84125c6d599033adac9f901af159",
+  "node": "v24.22.3",
+  "sources": {
+    "test-computer-play.mjs": "5b44f8b5e6adee1b605dcb786fd78db5783a87a49317f648d9ef0c0e164e6040",
+    "land-orders.js": "9c8c27ac6f9d7eb9294bb011c97564c153bcb047d04717adfd8bfb2831f8e549",
+    "campaign.js": "7e039022d490c215f1ba49ce2c1f6f5f8aa4420a53d512d8198053876a0b5d17",
+    "land/src/pkg/cna_web_bg.wasm": "2cc60aa6b11a3cc26b1a65f182dad6dbe6b1805818ce4a0ebf0cef504dbdc2ea"
+  },
+  "artifacts": {
+    "7": {
+      "id": 18090619276,
+      "bytes": 45517,
+      "digest": "sha256:ad3dcec421b831b302f30783a9ed8902228d1999e3b4a01c01b43aee92a7cb21",
+      "stagesSha256": "dee3ac99e80a98722c542ee6e1f0d25c9ebc1f2c0fdb6d98814be9625b776222"
+    },
+    "19": {
+      "id": 18092622620,
+      "bytes": 46114,
+      "digest": "sha256:bf3a7a3252b104e67756e3980e89031e26d29cf0ab901a5081262a017ca8ecb0",
+      "stagesSha256": "246cbba4432b5b8d57ae4573f51b86d39038ef78a3b6e4ff0ed17d026ac216d3"
+    },
+    "23": {
+      "id": 18089053437,
+      "bytes": 44857,
+      "digest": "sha256:54e1faa5a03bb348135931103e5eb34c1ea4592744710c9a6b6e4477ba47086c",
+      "stagesSha256": "c8f778bcf40cd57833c734ae743924bb331f98458fbb92d7fe116dd4d0a3296c"
+    },
+    "41": {
+      "id": 18091190432,
+      "bytes": 45131,
+      "digest": "sha256:7a0f1881a76eac6d0bde2ad886575ea251062ce15630a6d2d150ccc3a9c916e6",
+      "stagesSha256": "4f4c8da75b2483e37c7258b9714190f8c7696414905c1ea6d43e7db57695ac60"
+    }
+  }
+}
