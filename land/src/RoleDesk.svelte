@@ -27,8 +27,8 @@
   const current=$derived(duty===active)
   let filter=$state<"ready"|"prep"|"legs">("ready")
   const legs=$derived(view.support?.routes??[])
-  let referral=$state<string|null>(null)
-  const place=$derived(referral??hex)
+  // An explicitly consulted desk keeps its site until the map focus changes.
+  let place=$derived(hex)
   const info=$derived(roleIntel(view,duty,situation,filter==="legs"?undefined:filter,place))
   const supporting=$derived.by(()=>{
     const roles=new Set<Duty>()
@@ -43,7 +43,7 @@
   const title:Record<Duty,string>={chief:"Commander-in-Chief",logistics:"Logistics Commander",rear:"Rear Area Commander",air:"Air Commander",front:"Front-Line Commander"}
   const book:Record<Duty,string>={chief:"Ground report",logistics:"Supply report",rear:"Engineering report",air:"Air report",front:"Ground report"}
   let pane:HTMLElement
-  function select(d:Duty,h?:string){chosen=d;referral=h??null;pane.scrollTop=0}
+  function select(d:Duty,h?:string){chosen=d;place=h??hex;pane.scrollTop=0}
   function route(fn:()=>void){if(!pinned)close();fn()}
   function present(dialog:HTMLDialogElement){
     dialog.showModal()

@@ -169,6 +169,12 @@ def trial(browser, role):
             go.press('Enter')
             expect(t('reading-location')).to_contain_text('Viewing C4807')
             expect(t('reading-location')).to_contain_text('Selected at C1014')
+            # The pinned Front report and the compact order guide both track the lookup.
+            for group in ('staff-links','field-links'):
+                signal = t(group).locator('[data-partner=logistics]')
+                expect(signal).to_contain_text('C4807')
+                expect(signal).to_contain_text('3333 stock')
+            snap('linked-staff')
             expect(stack.locator('.hex').first).to_have_text('C4807')
             expect(stack.locator('input.tick:checked')).to_have_count(0)
             reader.get_by_role('button',name='Field report',exact=True).click()
@@ -249,6 +255,9 @@ def trial(browser, role):
             expect(stack.locator('input.tick:checked')).to_have_count(1)
             expect(guide).to_contain_text('C4807')
             expect(guide).not_to_contain_text('Selected at C1014')
+            selected_id = stack.locator('li[data-unit]:has(input.tick:checked)').get_attribute('data-unit')
+            expect(page.locator('.sf3-supply')).to_have_attribute('data-unit',selected_id)
+            snap('new-member')
             expect(page.locator('aside.side')).not_to_contain_text('not with')
             expect(t('reading-location')).to_have_count(0)
             unchanged()

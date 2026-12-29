@@ -29,7 +29,7 @@ Your staff handles support, routine repairs and default combat losses. You choos
 1. **Take the initiative.** Choose **Axis moves first**.
 2. **Keep your starting formations.** Choose **Finish organisation**. When reserve designation comes up, choose **Finish reserves** to continue without holding units back.
 3. **Move a formation.** With seed 7 and the default settings, the game selects the Libyan Parachute Regt HQ at Barce (B5504). Choose **Preview move**, pick **B5404** and check the cost of 1 CP and 0 fuel. Click **Confirm move**. To try a different formation, press **N** or click a friendly stack and tick the units to move. Outside preview, a click on a reachable empty hex can move them immediately.
-4. **Check the result.** The log records what happened. Enemy control or a reaction can interrupt a march. Answer any pending decision, then look for **Show stopped formation** to resume. Open **Objectives** to check what scores.
+4. **Check the result.** The log records what happened. Enemy control or a reaction can interrupt a march. Answer any pending decision, then look for **Show stopped formation** to resume. After contact the camera may return to a different place. Click a destination to preview the route and confirm it before moving. Open **Objectives** to check what scores.
 
 If you play the **Commonwealth** in this opening, the computer chooses who moves first. Your first field decision is **Organise forces**. You can select a stack to reorganise it or press **Finish organisation**.
 

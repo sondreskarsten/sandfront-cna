@@ -241,9 +241,9 @@ jobs:
           mkdir -p proof
           failed=0
           node theatre3d/test-facts.mjs || failed=1
-          node --test theatre3d/test-scene-still.mjs || failed=1
+          node --test theatre3d/test-scene-still.mjs theatre3d/test-stack-badges.mjs || failed=1
           node --test theatre3d/test-scorpion.mjs || failed=1
-          for test in initiative map-orders field-guide escort mounted scorpion unit-icons unit-controls starting-stores readings deployment-map production-credit; do
+          for test in initiative map-orders stack-badges field-guide escort mounted scorpion unit-icons unit-controls starting-stores readings deployment-map production-credit; do
             mkdir -p "proof/$test"
             python -X utf8 -u "theatre3d/test-$test.py" "proof/$test" || failed=1
           done

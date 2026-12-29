@@ -278,6 +278,16 @@ def exercise(browser, width, height, support):
         hit('C4020')
         expect(plan).to_be_visible()
         assert saved()==stopped, 'Selecting a halted formation sent an order'
+        if not phone:
+            # After the camera returns from a control decision, a tap on
+            # the ground must not spend the halted group's movement.
+            hit(target)
+            expect(test('sf3-choice')).to_have_value(target)
+            expect(test('sf3-confirm')).to_be_enabled()
+            assert saved()==stopped, 'Destination after contact sent an unconfirmed order'
+            snap('check-resumed-destination')
+            press('cancel')
+            assert saved()==stopped
         press('plan')
         test('sf3-choice').select_option(target)
         expect(test('sf3-compare')).to_be_hidden()

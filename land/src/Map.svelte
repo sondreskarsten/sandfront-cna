@@ -1,7 +1,7 @@
 <script lang="ts">
   import "./map.css";
   import TheatreInset from "./TheatreInset.svelte";
-  import type { View } from "./types";
+  import type { Side, View } from "./types";
   import { centre } from "./geom";
   import { mapDetail } from "./map-detail";
   import { baseSvg, hexInfo, isHex, START_BOUNDS, THEATRE_BOUNDS } from "./map";
@@ -16,6 +16,7 @@
     onfront,
     onempty,
     onhex,
+    onstack,
     onhover,
     ongoto,
     overlays,
@@ -25,6 +26,7 @@
     onfront?:()=>void;
     onempty?:()=>void;
     onhex?: (hex: string, shift: boolean) => void;
+    onstack?: (hex: string, side: Side) => void;
     onhover?: (hex: string | null) => void;
     ongoto?: (hex: string) => void;
     overlays?: Snippet<[number]>;
@@ -38,7 +40,10 @@
   let vb: ViewBox = $state({ ...START_BOUNDS });
   let mode = $state<"front"|"theatre"|"free">("front");
   let relief: HTMLCanvasElement;
-  let surface: SVGSVGElement;
+  // The optional miniature layer paints upright labels over the tilted map.
+  // Undefined means bare ground. Null blocks a covered or stale label.
+  type Badge = { hex: string; side: Side };
+  let surface: SVGSVGElement & { stackBadgeAt?: (x:number, y:number) => Badge | null | undefined };
   let legend = $state(false);
   let numbers = $state(false);
   let tint = $state(false);
@@ -83,7 +88,8 @@
   // Drag to pan; a click that did not drag selects a hex. The hex is read
   // at pointerdown: the pointer is captured by the svg for the drag, so
   // pointerup's target is the svg, never the polygon.
-  let drag: { x: number; y: number; moved: boolean; hex: string | null; shift: boolean } | null = null;
+  let drag: { x: number; y: number; moved: boolean; hex: string | null; shift: boolean;
+    badge?: Badge | null; position?: View } | null = null;
   let hovered: string | null = null;
   const fingers=new Map<number,[number,number]>();
   let pinch: {x:number;y:number;distance:number}|null=null;
@@ -93,6 +99,8 @@
   };
 
   const hexUnder = (e: PointerEvent) => (e.target as Element).closest("[data-hex]")?.getAttribute("data-hex") ?? null;
+  // Perspective adjusts clientX/Y for panning. Native x/y stay in screen space.
+  const badgeUnder = (e: PointerEvent) => surface.stackBadgeAt?.(e.x, e.y);
 
   function down(e: PointerEvent) {
     if (e.button !== 0) return;
@@ -104,7 +112,9 @@
       leave();
       return;
     }
-    drag = { x: e.clientX, y: e.clientY, moved: false, hex: hexUnder(e), shift: e.shiftKey };
+    const badge = badgeUnder(e);
+    drag = { x: e.clientX, y: e.clientY, moved: false, hex: badge === undefined ? hexUnder(e) : null,
+      shift: e.shiftKey, badge, position:game };
   }
   function move(e: PointerEvent) {
     if(fingers.has(e.pointerId))fingers.set(e.pointerId,[e.clientX,e.clientY]);
@@ -118,7 +128,8 @@
       return;
     }
     if (!drag) {
-      const h = hexUnder(e);
+      const badge = badgeUnder(e);
+      const h = badge === undefined ? hexUnder(e) : badge?.hex ?? null;
       cursor=h;
       if (h !== hovered) {
         hovered = h;
@@ -147,12 +158,19 @@
       return;
     }
     if (!drag) return;
-    const { moved, hex, shift } = drag;
+    const { moved, hex, shift, badge, position } = drag;
     drag = null;
-    if (!moved && hex && e.type==="pointerup") {
+    if (moved || e.type !== "pointerup" || position !== game) return;
+    if (badge !== undefined) {
+      const current = badgeUnder(e);
+      if (badge && current?.hex === badge.hex && current.side === badge.side) {
+        cursor = badge.hex;
+        onstack?.(badge.hex, badge.side);
+      }
+    } else if (hex) {
       cursor=hex;
       onhex?.(hex, shift);
-    } else if (!moved && !hex && e.type==="pointerup") {
+    } else {
       leave();
       onempty?.();
     }

@@ -38,6 +38,9 @@
 .sf3-active .map:not(.tint) polygon.hex:not(:hover){stroke-opacity:.68}
 .sf3-active .map .hexnum{fill:#f9e4ba;stroke:#42351fbd}
 .sf3-active .map .hex:hover{stroke:#ffedb6;stroke-width:.68;fill-opacity:.14}
+/* The floated count can sit completely over another ground polygon. */
+#app .sf3-minis .map[data-over-stack] .hex:hover:not([data-stack-hover]){stroke:none;fill-opacity:0}
+#app .sf3-minis .map[data-over-stack] .hex[data-stack-hover]{fill:#fff5d7;stroke:#fff2b5;fill-opacity:.085;stroke-width:.46}
 /* The board can be narrower than its window when the side panel opens. */
 .sf3-tools:not(.sf3-compact) .sf3-views{display:contents}
 #app .sf3-tools.sf3-compact{padding:3px;flex-wrap:nowrap}

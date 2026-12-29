@@ -14,7 +14,7 @@ declare global {
   interface Window {
     SandCampaign: {bind:(engine:typeof Game,map:typeof geography)=>CampaignClient}
     sandfrontUnitView?: (view: View, report: () => Situation | null, coastal: () => Coastal | null, journeys?: () => unknown) => void
-    sandfrontOrders?: (options: MapOrders | null) => ((hex: HexId) => boolean) | undefined;
+    sandfrontOrders?: (options: MapOrders | null) => ((hex: HexId, preview?: boolean) => boolean) | undefined;
     sandfrontEvents?: (result: ApplyResult) => void
   }
 }
@@ -29,7 +29,7 @@ export interface MapOrders {
     sites: import("./types").FieldMarker[];
     needs: { hex: HexId; name: string; water: boolean; stores: boolean }[];
   };
-  move: {purpose: Purpose; from: HexId; pieces: string[]; assault: boolean; fuel: string;
+  move: {purpose: Purpose; resumed?: boolean; from: HexId; pieces: string[]; assault: boolean; fuel: string;
     retreat?: { distance: number; stand?: number; note?: string };
     fuelShort?: number;
     autoSupplyFuel?: number;

@@ -198,7 +198,6 @@
     pinned=false
     folded=false
     initialDuty=reportDuty=undefined
-    initialSite=null
     reportTab="ground"
   }
   function changeReader(next:Reader){
@@ -227,7 +226,6 @@
   let dispatch=$state<{showOption:(id:string)=>Promise<void>}>()
   let reportTab=$state<keyof Situation["pages"]>("ground")
   let initialDuty=$state<Duty>()
-  let initialSite=$state<string|null>(null)
   let reportDuty=$state<Duty>()
   let marked=$state.raw<{position:View; hex:string; duty:Duty} | null>(null)
   let routes=$state.raw<Partial<Record<Duty,DutyAction[]>>>({})
@@ -266,7 +264,7 @@
     if(!canRead||busy)return
     folded=false
     initialDuty=role
-    initialSite=focus??(site?.duty===role?site?.hex:undefined)??hex
+    staffHex=focus??(site?.duty===role?site?.hex:undefined)??hex
     readerKey++
     reading="staff"
   }
@@ -523,6 +521,8 @@
     view.lanes.some(r=>r.sailing?.length||r.planned?.length||r.searched||r.cover||r.attacked))
     ? view.lanes : undefined);
   let hex: string | null = $state(null);
+  // A cross-role referral can override the location until the next map selection.
+  let staffHex = $derived<HexId | null>(hex);
   /** The convoy lane whose air distances are shown (56.18). */
   let lane: number | null = $state(null);
   const distances = $derived(view?.support?.key === "convoys" && view.to_act && engine instanceof LocalEngine ? engine.game.reaches?.(view.to_act) ?? [] : []);
@@ -1059,10 +1059,14 @@
       !pendingPlacement(next) && movementOpening(before, next);
     returnToMarch = !!next.paused && before.to_act !== next.to_act;
     if(!pinned || before.to_act!==next.to_act || next.over)clearReader()
-    if(before.to_act!==next.to_act || next.over)initialSite=null
     marked=null
     if(e instanceof LocalEngine)journal=recordOrder(journal,before,order,origin)
     view = next;
+    // After contact the player may have been deep in a tray or inspecting
+    // another side. Bring the new decision back into view before another tap.
+    if (next.to_act!==before.to_act || (next.pending && !before.pending) || (next.paused && !before.paused)) {
+      if (ordersPanel) ordersPanel.scrollTop=0;
+    }
     // Online, the stream logs every order, this seat's own included.
     if (!(e instanceof NetworkEngine)) {
       log = withEvents(
@@ -1130,7 +1134,7 @@
 
   // Offer only the active local player's current choices. Discard a draft
   // whenever the view, checked units, payer or other path settings change.
-  let pickTarget: ((hex: HexId) => boolean) | undefined;
+  let pickTarget: ((hex: HexId, preview?: boolean) => boolean) | undefined;
   let previewHex: HexId | null = $state(null);
   const previewOrder = $derived(myTurn && !curtain && !view?.support && chapter < 0
     ? engine?.preview.bind(engine) : undefined);
@@ -1166,7 +1170,7 @@
     const stand = due && typeof due === "object" && "losses-due" in due && due["losses-due"].side === actor
       ? due["losses-due"].points : undefined;
     const move = purpose && from && onMap && ticked.length ? {
-      purpose, from, pieces: ticked.map(id => label(v.pieces[id]).long),
+      purpose, from, resumed: purpose==="move" && !!v.paused, pieces: ticked.map(id => label(v.pieces[id]).long),
       assault: purpose === "move" && assault, stops: railStops.length,
       fuel: v.combined ? "stack and local stocks" : fuelFrom
         ? sourceLabel(v, fuelFrom, id => label(v.pieces[id]).short)
@@ -1228,6 +1232,15 @@
   function nextToPlace(v: View, side: string): PieceId | null {
     const p = Object.values(v.pieces).find((p) => p.side === side && typeof p.location === "object" && "pending" in p.location);
     return p?.id ?? null;
+  }
+
+  // A floating stack is an inspection, even if it covers a legal one-click
+  // destination. Leave armed orders and their chosen pieces intact.
+  function onstack(h: HexId, side: Side) {
+    if (!view || curtain || busy || deploying || planning || drafting || picked || motorArmed) return;
+    if (myTurn && !watching && !automatic && chapter < 0 && !view.over && !view.pending &&
+        !view.support && side === view.to_act && ownStackAt(h)) select(h);
+    else mapLocation(h);
   }
 
   async function onhex(h: HexId, shift = false) {
@@ -1315,6 +1328,12 @@
     // to look at another.
     const r = purpose && custom.length === 0 ? reaches.find((r) => r.hex === h) : undefined;
     if (r && !ownStackAt(h)) {
+      // The camera can have moved while another player answered contact.
+      // Require confirmation of the new destination before spending CP.
+      if (view.paused && purpose === "move" && engine instanceof LocalEngine && window.sandfrontOrders) {
+        if (!pickTarget?.(h,true)) problem="Choose Preview move to review the new route."
+        return;
+      }
       sendPath(r.path);
       return;
     }
@@ -1334,6 +1353,16 @@
     if (!(marked && (planning || drafting))) hex = h;
   }
 
+  // A stack's most depleted counter is not necessarily the one named in
+  // the order. Follow explicit selection once, then leave browsing alone.
+  async function showSelectedMember() {
+    if (purpose!=="move" || !from || !ticked.length || !canRead || planning) return
+    const position=view, group=ticked, origin=from
+    await tick()
+    if (view===position && group===ticked && hex===origin && canRead && !planning)
+      document.dispatchEvent(new CustomEvent("sf3-locate-member", {detail:{hex:origin,id:group[0]}}))
+  }
+
   /** Selects a hex: its own pieces start ticked for the side to act. */
   function select(h: HexId) {
     marked = null;
@@ -1341,6 +1370,7 @@
     custom = [];
     railStops = [];
     ticked = view ? defaultTicked(view, h, view.to_act) : [];
+    void showSelectedMember()
   }
 
   function showOpening(h: HexId, id: PieceId) {
@@ -1374,6 +1404,7 @@
       marked = null;
     }
     ticked = toggle(ticked, id);
+    void showSelectedMember()
     custom = [];
     railStops = [];
   }
@@ -1690,7 +1721,7 @@
               <RoleDesk {view} side={view.to_act} {roster} {journal} situation={staffReport}
                 guide={stageGuide} delegated={automatic} {choices} {pinned} {planning} pin={()=>pinned=!pinned}
                 issue={(order,position)=>{if(availableDesk && view===position)void send(order,()=>availableDesk&&view===position)}}
-                close={clearReader} review={reviewDuty} initial={initialDuty} hex={initialSite} {routes} jump={jumpDuty}
+                close={clearReader} review={reviewDuty} initial={initialDuty} hex={staffHex} {routes} jump={jumpDuty}
                 read={readStaff} locate={staffLocation} inspect={inspectDuty} configure={assignRoles}/>
             {:else if reading==="forces"}
               <ReserveBrief {view} report={staffReport} {planning} locate={staffLocation} review={()=>reviewDuty()} boxes={showBoxes}/>
@@ -1705,7 +1736,7 @@
         bind:clientWidth={boardWidth} inert={deploying || busy || (automatic&&!paused)}>
         <Map game={view} onfront={()=>{if(view?.support)hex=null}}
           onempty={()=>{if(preparing&&!storesPanel?.selectAt(null))hex=null}}
-          scenario={view.scenario} bind:this={map} {onhex} onhover={(h) => (hover = h)} ongoto={mapLocation}>
+          scenario={view.scenario} bind:this={map} {onhex} {onstack} onhover={(h) => (hover = h)} ongoto={mapLocation}>
           {#snippet overlays(scale)}
             <BuiltHexsides built={view?.built_hexsides} />
             <Works forts={view?.fortifications} mines={view?.minefields} />
@@ -1801,7 +1832,7 @@
               {:else if interrupted}
                 {@const stop = interrupted}
                 <h2>March interrupted · {stop.hex}</h2>
-                <p>Check the remaining route. Giving a different order ends this march and can trigger breakdowns.</p>
+                <p>{window.sandfrontOrders?"Click a destination to preview, then confirm.":"Check the remaining route."} A different order ends this march and can trigger breakdowns.</p>
                 <button type="button" class="sf-ochre" data-testid="interrupted-march" disabled={busy||planning}
                   onclick={()=>locateFormation(stop.hex, stop.leads[0], stop.leads)}>Show stopped formation ↗</button>
               {:else if view.paused && !view.pending && !view.support && view.clock.segment === "movement"}
@@ -1830,7 +1861,7 @@
                     {:else if busy || lookingForRoutes}
                       Checking destinations…
                     {:else}
-                      {moved?"No further move for this group.":"No route for this group."}
+                      {moved?"No further move for this group.":"No route for this selection."}
                       {fuelGap??(ticked.length>1?"Try a smaller selection.":"Choose another formation.")}
                     {/if}
                   </p>

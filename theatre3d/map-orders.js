@@ -63,7 +63,7 @@ let offer=null,layer=null
 globalThis.sandfrontOrders=next=>{
   offer=next
   layer?.update()
-  return hex=>layer?.pick(hex)??false
+  return (hex,preview)=>layer?.pick(hex,preview)??false
 }
 
 export function mapOrders(board,svg,refresh){
@@ -454,7 +454,8 @@ export function mapOrders(board,svg,refresh){
     }
     if(!items.length)hint.textContent=m?.refusal||'No destinations available. Check the selected pieces in the orders panel.'
   }
-  function pick(hex){
+  function pick(hex,preview=false){
+    if(!active && preview && offer?.move?.resumed && bySite.has(hex))setOpen(true)
     if(!active)return false
     if(sending)return true
     const here=bySite.get(hex)
@@ -535,7 +536,8 @@ export function mapOrders(board,svg,refresh){
       :only?'Order · '+only:n?'Orders · '+n+' here':'Orders · '+rows.length+' total'
     if(sites)start.textContent=sites.has(offer.hex)?'Supply · '+offer.hex:'Supply · '+sites.size+' sites'
     if(railway)start.textContent='Rail · '+count(rows.length,'order')
-    start.title=m?'Preview a route before committing. Direct map clicks still move immediately.':'Find and preview support orders across the theatre'
+    start.title=m?.resumed?'Movement after contact. Click a destination to preview it before confirming.':
+      m?'Preview a route before committing. Direct map clicks still move immediately.':'Find and preview support orders across the theatre'
     if(m?.purpose==='move' && !rows.length && !m.fuelShort){
       start.textContent='Movement details · '+m.from
       start.title='Review this selection. No move is available.'
