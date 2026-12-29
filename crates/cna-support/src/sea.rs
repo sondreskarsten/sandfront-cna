@@ -1740,7 +1740,7 @@ impl<'a> Run<'a> {
         for p in self.own() {
             // A recorded link can survive separation. Only a colocated
             // branch boards with its parent. The host prices the local party.
-            if p.attached_to.as_deref().and_then(|id| self.v.pieces.at(id))
+            if p.attached_to.as_deref().and_then(|id| self.v.pieces.get(id))
                 .is_some_and(|parent| parent.hex() == p.hex()) {
                 continue;
             }
