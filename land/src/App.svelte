@@ -75,7 +75,7 @@
   import type {Situation} from "./types"
   import { assignmentBrief } from "./assignment-brief"
   import { patrolLabel } from "./patrol-label"
-  import { arrival, moveCaption, moveNote, stackingNotice } from "./move-note"
+  import { arrival, assaultNotice, assaultPin, moveCaption, moveNote, stackingNotice } from "./move-note"
   import FieldBook from "./FieldBook.svelte"
   import ReserveBrief from "./ReserveBrief.svelte"
   import TopBar from "./TopBar.svelte";
@@ -605,8 +605,9 @@
   const maintenance = $derived(view?.clock.phase === "repair" && !view.pending && !view.support &&
     !pendingPlacement(view) && !view.tripoli_tows?.some(t => t.stage === 0) && !squadrons(view).length && !towable(view).length);
   const delegated = $derived(!!view?.to_act && seats[view.to_act] !== "bot" && staff[view.to_act] && (!!view.support || maintenance));
-  const lossAnswer = $derived(engine instanceof LocalEngine && view?.to_act && chapter < 0 &&
-    seats[view.to_act] === "human" && autoLoss[view.to_act] ? suggestedLosses(view) : null);
+  const defaultLosses = $derived(engine instanceof LocalEngine && !!view?.to_act && chapter < 0 &&
+    seats[view.to_act] === "human" && autoLoss[view.to_act]);
+  const lossAnswer = $derived(defaultLosses && view ? suggestedLosses(view) : null);
   let marchGoal = $state.raw<MarchGoal | null>(null);
   $effect(() => { if (privacy) marchGoal = null; });
   let interrupted = $state.raw<ReturnType<typeof interruptedMarch>>(null);
@@ -1030,7 +1031,7 @@
         const pieces = view.pieces;
         illegal = reason.replace(/unit:[\w:-]+/g, id => pieces[id] ? label(pieces[id]).long : id) + " (§62.41)";
       } else {
-        illegal = `Illegal (${r.illegal.case}): ${reason}`;
+        illegal = assaultNotice(order, r.illegal) || `Illegal (${r.illegal.case}): ${reason}`;
       }
       // A refused sealed answer stays out of the log: the engine's reason
       // repeats the answer, and the log is the other side's to read next.
@@ -1222,11 +1223,16 @@
         const order = target ? pathOrder(target.path) : {campaign: id};
         const result = await e.preview(actor, order);
         if (!current()) return "This order is no longer offered.";
-        // Only a refusal, an attachment count and a public stacking advisory
-        // may reach the renderer. Never export events or a sealed answer.
-        if ("illegal" in result) return phaseReason(result.illegal.reason, v.combined);
-        return target && !v.pending && !v.support && v.clock.segment==="movement"
-          ? moveNote(()=>e.game.fork(), actor, order, result) : null;
+        // Expose only refusals, public movement advice and an own-unit pin.
+        // Never export events or a sealed answer.
+        if ("illegal" in result) {
+          const hint = assaultNotice(order, result.illegal);
+          return hint ? hint + " To try a normal move, cancel and untick Assault." : phaseReason(result.illegal.reason, v.combined);
+        }
+        if (!target || v.pending || v.support || v.clock.segment!=="movement") return null;
+        const detail = moveNote(()=>e.game.fork(), actor, order, result);
+        const pin = assaultPin(v, order, result);
+        return pin ? {extra: detail?.extra ?? 0, note: detail?.note ?? "", pin} : detail;
       },
       async issue(id) {
         if (!current()) return false;
@@ -2197,7 +2203,7 @@
           />
           {/if}
           {#if view.pending && !preparing}
-            <Pending bind:this={pendingPanel} bind:editingAssignments locate={staffLocation} {view} {ticked} {ontoggle} onorder={(o) => send(o)} {sealed} {reaches} pass={passPreview} />
+            <Pending bind:this={pendingPanel} bind:editingAssignments {defaultLosses} locate={staffLocation} {view} {ticked} {ontoggle} onorder={(o) => send(o)} {sealed} {reaches} pass={passPreview} />
           {/if}
           </div>
           {/if}

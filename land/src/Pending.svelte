@@ -23,6 +23,7 @@
     locate,
     reaches = [],
     pass = null,
+    defaultLosses = false,
   }: {
     view: View;
     ticked: PieceId[];
@@ -36,6 +37,7 @@
     reaches?: Reach[];
     /** The engine's preview of Pass while a forced retreat is pending. */
     pass?: PreviewResult | null;
+    defaultLosses?: boolean;
   } = $props();
 
   const pending = $derived(view.pending!);
@@ -170,7 +172,7 @@
         {/if}
       </p>
       {#if pass}
-        {@const c = passConsequence(pass, name, d, view.combined)}
+        {@const c = passConsequence(pass, name, d, view.combined, defaultLosses)}
         <p class="consequence" data-testid="pass-consequence">{c.text}</p>
         <p class="buttons"><button type="button" data-order="pass" disabled={"illegal" in pass} onclick={() => onorder("pass")}>{c.button}</button></p>
       {/if}

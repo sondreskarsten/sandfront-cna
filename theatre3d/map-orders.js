@@ -378,7 +378,8 @@ export function mapOrders(board,svg,refresh){
       if(draft!==ticket)return
       if(typeof why==='string'&&why){warning.textContent=why;confirm.textContent='Unavailable';return}
       if(why?.extra)detail.textContent='Also moving · '+count(why.extra,'attached unit')+'. '+detail.textContent
-      if(why?.note||row.warning)warning.textContent=why?.note||row.warning
+      if(why?.pin)ticket.pin=why.pin
+      warning.textContent=[ticket.pin,why?.note||row.warning].filter(Boolean).join(' ')
       confirm.textContent=row.trip?'Dispatch trucks':offer.move?'Confirm '+verb(offer.move).toLowerCase():
         row.section==='First line'&&/^attach-T\d+/.test(row.id)?'Assign trucks':action||'Confirm order'
       confirm.disabled=false
@@ -604,7 +605,9 @@ export function mapOrders(board,svg,refresh){
     }catch{ /* preserve the selection and let the native log explain refusals */ }
     if(ticket!==draft)return
     sending=siteSelect.disabled=cancel.disabled=select.disabled=all.disabled=false
-    warning.textContent='Order declined. Check the log, then choose again or cancel.'
+    warning.textContent=offer.move?.assault
+      ? (ticket.pin||'Assault move declined. Check the log.')+' To try a normal move, cancel and untick Assault.'
+      : 'Order declined. Check the log, then choose again or cancel.'
     confirm.textContent='Declined'
   }
   layer={update,pick}

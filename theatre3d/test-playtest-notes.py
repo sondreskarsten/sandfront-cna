@@ -129,6 +129,8 @@ def exercise(page, case, errors):
             for attempt in range(2):
                 edit.click()
                 expect(cancel).to_be_focused()
+                expect(ui("pending").locator("h2").first).to_have_text("Draft force assignment · Commonwealth")
+                expect(panel.locator(".who")).to_contain_text("Seal to submit")
                 expect(direct).to_be_disabled()
                 expect(menu.locator('[id^="assignment-risk-"]')).to_have_count(0)
                 expect(seal).to_be_in_viewport(ratio=1)

@@ -110,7 +110,7 @@ function orders(view,marks){
   const action=label=>({kind,label})
   switch(kind){
     case 'set-up':return action('Deploy units')
-    case 'sealed':return action('Review sealed orders')
+    case 'sealed':return action('Prepare orders')
     case 'retreat-before-assault':return action('Choose a stack or pass')
     case 'forced-retreat':{
       // "from" lists the hexes that forced the retreat, often repeated

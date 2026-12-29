@@ -273,7 +273,7 @@
       </p>
     {/if}
   {/if}
-  <p class="who">Sealed for {sideName(side)}; revealed when both sides have answered.</p>
+  <p class="who">Seal to submit for {sideName(side)}. Orders are revealed once both sides have answered.</p>
 </div>
 
 <style>

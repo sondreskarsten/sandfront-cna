@@ -37,6 +37,32 @@ type Copy = {
   free: () => void
 }
 
+// The combined engine gives a single refusal for several checks across
+// the moving stack. A selected HQ can have followers. Never diagnose one
+// piece from the amount carried on its card.
+export function assaultNotice(order: Order, refusal: Illegal) {
+  if (typeof order !== "object" || !("move" in order) || !order.move.assault ||
+      "masked" in refusal || "hidden" in refusal ||
+      refusal.reason !== "§41.9 or §50.12 This stack cannot initiate an assault.") return ""
+  return "Assault blocked (§41.9 or §50.12). Check for pinned units or shortages of water, ammo or fuel, including in attached units."
+}
+
+// A public route can include an entire formation behind a single HQ tick.
+// Report a known pin only for our own visible units in that movement event.
+export function assaultPin(view: View, order: Order, forecast: PreviewResult) {
+  if (!view.to_act || !view.field?.pins?.length || typeof order !== "object" || !("move" in order) ||
+      !order.move.assault || !("ok" in forecast) || "hidden" in forecast || "masked" in forecast) return ""
+  for (const event of forecast.ok) {
+    if (typeof event !== "object" || !("moved" in event)) continue
+    for (const id of event.moved.pieces) {
+      const unit = view.pieces[id]
+      if (unit?.side === view.to_act && !unit.hidden && unit.name && unit.name !== id && view.field.pins.includes(id))
+        return `${unit.name} is pinned and cannot initiate an assault (§41.9).`
+    }
+  }
+  return ""
+}
+
 export function stackingNotice(refusal?: Illegal) {
   if (!refusal || !["9.14","9.25"].includes(refusal.case) || !refusal.reason ||
       "hidden" in refusal || "masked" in refusal) return ""

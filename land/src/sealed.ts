@@ -132,7 +132,7 @@ export function assignmentRisk(view: CombatView, order: Order): string | null {
  * preview of it: the shortfall and losses it would take, a surrender,
  * nothing at all, or a refusal. Each as the panel's line and its button.
  */
-export function passConsequence(preview: PreviewResult, name: Namer, stack?: { side: string; pieces: PieceId[] }, combined=false): { text: string; button: string } {
+export function passConsequence(preview: PreviewResult, name: Namer, stack?: { side: string; pieces: PieceId[] }, combined=false, defaultLosses=false): { text: string; button: string } {
   if ("hidden" in preview) return { text: preview.hidden === "sealed" ? "The result of Pass is sealed." : "Can't preview Pass: it rolls dice.", button: "Pass" };
   if ("illegal" in preview) {
     return { text: `Pass would be refused: ${phaseReason(preview.illegal.reason, combined)} (${preview.illegal.case}).`, button: "Pass" };
@@ -145,7 +145,12 @@ export function passConsequence(preview: PreviewResult, name: Namer, stack?: { s
   }
   const due = events.find((e) => "losses-due" in e && (!stack || stack.side === e["losses-due"].side));
   if (due && "losses-due" in due) {
-    return { text: `Standing costs ${due["losses-due"].points} damage. Choose which units take the losses next.`, button: "Stand and allocate losses" };
+    const cost = `Standing costs ${due["losses-due"].points} damage.`;
+    if (defaultLosses) return {
+      text: `${cost} Staff will assign default losses if possible. To choose units yourself, turn off automatic losses in Commanders first.`,
+      button: "Stand with default losses",
+    };
+    return { text: `${cost} Choose which units take the losses next.`, button: "Stand and allocate losses" };
   }
   const surrendered = events.find((e) => "surrendered" in e);
   if (surrendered && "surrendered" in surrendered) {

@@ -1,10 +1,36 @@
 import { expect, it, vi } from "vitest"
-import { arrival, moveCaption, moveNote, stackingNotice } from "./move-note"
+import { arrival, assaultNotice, assaultPin, moveCaption, moveNote, stackingNotice } from "./move-note"
 import type { Order, PreviewResult, View } from "./types"
 
 const order: Order = {move:{pieces:["hq"],path:["C3721"],assault:false}}
 const forecast: PreviewResult = {ok:[{moved:{from:"C3821",to:"C3721",pieces:["hq","battery","battery"]}}]}
 const over = {case:"9.14", reason:"C3721 holds 7 SP, over the clear ceiling of 6"}
+it("suggests checks only for the combined assault refusal without guessing which unit failed", () => {
+  const move: Order = {move:{pieces:["hq"],path:["C3921"],assault:true}}
+  const refusal = {case:"41.9", reason:"§41.9 or §50.12 This stack cannot initiate an assault."}
+  expect(assaultNotice(move, refusal)).toContain("pinned units")
+  expect(assaultNotice(move, refusal)).toContain("attached units")
+  expect(assaultNotice(order, refusal)).toBe("")
+  expect(assaultNotice("pass", refusal)).toBe("")
+  expect(assaultNotice(move, {...refusal, reason:"§41.9 Pinned units cannot initiate combat."})).toBe("")
+  for (const flag of ["hidden", "masked"]) expect(assaultNotice(move, {...refusal, [flag]:true})).toBe("")
+})
+
+it("names a pinned follower only in a disclosed assault forecast for its owner", () => {
+  const move: Order = {move:{pieces:["hq"],path:["C3721"],assault:true}}
+  const position = (side="cw", hidden=false) => ({
+    to_act:"cw",field:{pins:["battery","other"]},pieces:{battery:{side,hidden,name:"Field battery"}}
+  } as unknown as View)
+  expect(assaultPin(position(), move, forecast)).toBe("Field battery is pinned and cannot initiate an assault (§41.9).")
+  expect(assaultPin(position("axis"), move, forecast)).toBe("")
+  expect(assaultPin(position("cw",true), move, forecast)).toBe("")
+  expect(assaultPin(position(), order, forecast)).toBe("")
+  expect(assaultPin(position(), move, {ok:[]})).toBe("")
+  expect(assaultPin(position(), move, {hidden:"dice"})).toBe("")
+  expect(assaultPin(position(), move, {hidden:"sealed"})).toBe("")
+  expect(assaultPin(position(), move, {...forecast,masked:true} as PreviewResult)).toBe("")
+})
+
 function probe(end: unknown) {
   const copy = {
     apply: vi.fn(()=>JSON.stringify({ok:[]})),

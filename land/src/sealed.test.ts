@@ -62,6 +62,16 @@ describe("the assignment panel", () => {
 
 describe("the forced retreat panel", () => {
   const name = (id: PieceId) => ({ "u:krrc": "1st KRRC", "u:gds": "3rd Coldstream Guards" })[id] ?? id;
+  it("warns about default losses only for this side's actual standing cost", () => {
+    const stack = {side:"cw",pieces:["u:gds"]};
+    const due = {ok:[{"losses-due":{side:"cw" as const, points:1}}]};
+    const delegated = passConsequence(due, name, stack, true, true);
+    expect(delegated.text).toContain("Staff will assign default losses if possible");
+    expect(delegated.text).toContain("Commanders");
+    expect(delegated.button).toBe("Stand with default losses");
+    expect(passConsequence(due, name, {...stack,side:"axis"}, true, true).text).not.toContain("Staff");
+    expect(passConsequence({hidden:"dice"}, name, stack, true, true).text).not.toContain("Staff");
+  });
   it("spells out what Pass does from the engine's preview of it", () => {
     expect(passConsequence({ ok: [{ "losses-due": { side: "cw", points: 3 } }] }, name)).toEqual({
       text: "Standing costs 3 damage. Choose which units take the losses next.",
