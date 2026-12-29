@@ -726,7 +726,7 @@
         const reserve=fresh.find(q=>q.p.kind==='hq') || fresh[0];
         if(reserve) available.splice(4,0,...available.splice(available.indexOf(reserve),1));
       }
-      let asked=0, offered=0, checks=0, checkedExtra=false;
+      let asked=0, skipped=0, offered=0, checks=0, checkedExtra=false;
       const origins=new Set();
       let alternative;
       // Garrison guns stack free at home (9.16). Movement and release
@@ -772,13 +772,42 @@
         // Within the existing eleven probes reserve at most the last
         // one for a covered battery. After five moves this is the only probe.
         const support=battery();
+        // Preserve the existing slots, including the garrison battery.
+        // When all eleven would fail §52.5, look only for nearby field
+        // guns that can cover an unarmed stack already in contact.
+        if(!support && skipped===7 && reserves.length>=4 &&
+            reserves.slice(0,4).every(q=>blocked.has(q.p.id))){
+          const shot=globalThis.SimData?.tables_01?.tables?.find(t=>t.id==='50.2')?.logistics_played?.['close assault, gun'];
+          if(!(shot>0)) return;
+          const troops=mine.filter(q=>q.kind==='combat' && q.toe>0 && !q.guard && q.unit_type!=='Infantry guard');
+          const exposed=[...new Set(troops.map(at))].filter(h=>h && contact(h)===1 &&
+            !markers.some(m=>m.hex===h && m.ammo) &&
+            troops.every(p=>at(p)!==h || v.field.units[p.id]?.ammo===0));
+          if(!exposed.length) return;
+          for(const q of reserves){
+            if(offered || asked>=11) break;
+            const {p,h}=q, u=v.field.units[p.id];
+            if(p.kind!=='combat' || !/^(Artillery|Anti-tank) /.test(p.unit_type) || p.motorised ||
+              p.garrison_of || children.has(p.id) || p.engaged || u?.dry!==0 ||
+              !(u.ammo>=shot && u.fuel>0) || contact(h)<=1) continue;
+            const front=exposed.filter(to=>{
+              if(!(parseInt(p.cpa)>0) || distance(h,to)>2*Math.min(5,parseInt(p.cpa))) return false;
+              const enemy=theirs.filter(x=>x.kind==='combat' && distance(at(x),to)===1);
+              const cover=troops.filter(x=>at(x)===to).reduce((n,x)=>n+x.toe,p.toe);
+              return enemy.length && enemy.every(x=>x.toe>0 && at(x)===at(enemy[0])) &&
+                enemy.reduce((n,x)=>n+x.toe,0)<=cover;
+            });
+            if(front.length) yield {...q,front,reclaimed:true};
+          }
+          return;
+        }
         for(const q of reserves){
           if(offered || asked>=(support?10:11)) break;
           yield q;
         }
         if(support && !offered && asked<11) yield support;
       }
-      for(const {p,h,due,hold,short,rearm,sibling,front} of probes()){
+      for(const {p,h,due,hold,short,rearm,sibling,front,reclaimed} of probes()){
         if((origins.has(h)&&!excess) || (withdraw && contact(h)>2)) continue;
         origins.add(h);
         if(offered>=2 || (march && checks>=6)) break;
@@ -786,6 +815,7 @@
         // slot to preserve rotation, the reserve threshold and order IDs.
         if(!due && !front && blocked.has(p.id)){
           origins.delete(h);
+          skipped++;
           asked++;
           continue;
         }
@@ -797,6 +827,7 @@
         if(rail && !options.length){origins.delete(h);continue}
         asked++;
         if(!options.length && (march || withdraw)) {origins.delete(h);continue}
+        const nextFuel=reclaimed?options.reduce((n,r)=>r.fuel>0?Math.min(n,r.fuel):n,Infinity):0;
         const ranked=[], alone=react && p.kind==='ground-support' && !mine.some(x=>x.kind==='combat' && at(x)===h);
         // An exhausted formation away from contact can approach a depot.
         // Require visible stocks for the next issue.
@@ -805,6 +836,8 @@
             (!rearm || m.ammo>=strength.get(p.id)) && contact(m.hex)>1).map(m=>m.hex) : [];
         for(const r of options){
           if(!r.path.length || r.hex===h) continue;
+          if(reclaimed && (r.short || r.ends_in_zoc || r.carrier_fuel || !(r.cp>0 && r.cp<=5) ||
+            !(r.fuel>0 && r.fuel+nextFuel<=v.field.units[p.id].fuel))) continue;
           if(front){
             if(!r.dp && !r.may_be_interrupted && front.includes(r.hex))
               ranked.push({r,rating:1/(1+r.cp)});
