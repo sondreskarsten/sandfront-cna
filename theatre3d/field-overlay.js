@@ -43,7 +43,13 @@ function decisionFlags(c,project){
     if(cell.guards)parts.push(cell.guards+(cell.guards===1?' guard':' guards'))
     const missing=Math.ceil(cell.prisoners/5)-(cell.guards||0)
     if(missing>0)parts.push(missing+' short to march')
-    if(cell.harbour)parts.push('Port '+cell.harbour.level+'/'+cell.harbour.max+(cell.harbour.mined?' mined':'')+(cell.harbour.blocked?' blocked':''))
+    if(cell.harbour){
+      const {level,max,mined,blocked}=cell.harbour
+      // §55.25. A blockage costs efficiency levels. Tobruk still works at 2/5.
+      parts.push('Port '+level+'/'+max)
+      if(mined)parts.push('mined')
+      if(blocked)parts.push(level>0?'partly blocked':'blocked')
+    }
     flags.push({p,label:parts.join(' · '),custody:true})
   }
   anchors.set(c,flags)
