@@ -278,5 +278,5 @@
 }
 #app .board .rail-delta:has(+.rail-delta){color:#b9ffeb;border-color:#8cebdc}
 /* The compact theatre button and Panorama otherwise use the same corner. */
-#app .reader.pinned + .board.sf3-active .inset.compact{top:64px;right:12px}
-#app .reader.pinned + .board.sf3-active .inset.compact.expanded{z-index:6}
+#app .reader.pinned ~ .board .sf3-active .inset.compact{top:64px;right:12px}
+#app .reader.pinned ~ .board .sf3-active .inset.compact.expanded{z-index:6}

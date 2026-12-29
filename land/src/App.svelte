@@ -2142,7 +2142,8 @@
   .stack-limit{color:#ffdb97;border-left:3px solid #e19449;padding-left:8px}
   @media(max-width:1330px){
     :global(#app) .side .sf-guide .sf-guide-title{gap:5px}
-    :global(#app) .side .sf-guide .sf-guide-title small{letter-spacing:.045em}
+    :global(#app) .side .sf-guide .sf-guide-title:has(.duty-button) small{letter-spacing:0!important;gap:4px;font-size:12px}
+    .side .sf-guide-title .duty-button{min-width:76px}
     .duty-button{gap:3px}
   }
   .reader :global(button:focus-visible){outline:2px solid #ee9d22;outline-offset:-2px}
