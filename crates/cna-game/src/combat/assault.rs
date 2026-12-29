@@ -1282,10 +1282,7 @@ impl GameState {
         let in_hex: Vec<PieceId> = self
             .pieces
             .values()
-            // A ship is stationed off the coast, outside the land stack (30.1x).
-            .filter(|p| {
-                p.side == other && p.hex() == Some(target) && !p.kind.is_vessel()
-            })
+            .filter(|p| p.side == other && p.hex() == Some(target) && self.in_assault_stack(p))
             .map(|p| p.id.clone())
             .collect();
         let fighters: Vec<&Piece> = in_hex
@@ -1700,15 +1697,23 @@ impl GameState {
         }
         if !self.has_assault_defender(data, target, other) {
             self.reward_victors(attacker_ids);
-            let from = attackers.iter().map(|c| c.hex.clone()).collect();
             self.retreat_lone_rommel(target, d_roll.retreat, from, &mut events);
             return Ok(events);
         }
-        let survivors: Vec<PieceId> = in_hex
+        let mut survivors: Vec<PieceId> = in_hex
             .iter()
             .filter(|id| self.pieces[*id].hex() == Some(target))
             .cloned()
             .collect();
+        // An HQ can hold the hex but cannot escort Rommel (R-138, R-140).
+        // He escapes separately. If the HQ owes a retreat, forced_retreat
+        // orders his escape as soon as the last part answers.
+        if !survivors.iter().any(|id| self.is_combatant(&self.pieces[id])) {
+            survivors.retain(|id| self.pieces[id].kind != PieceKind::Commander);
+            if d_roll.retreat == 0 {
+                self.retreat_lone_rommel(target, 0, from, &mut events);
+            }
+        }
         if d_roll.retreat > 0 {
             self.order_retreat(
                 other,
@@ -1938,6 +1943,12 @@ impl GameState {
         self.charge_combat_hex(target, defend, events);
     }
 
+    /// Ships are offshore (30.1x). A recalled commander's hex only
+    /// marks where he will return (31.0).
+    fn in_assault_stack(&self, p: &Piece) -> bool {
+        !(p.kind.is_vessel() || (p.kind == PieceKind::Commander && self.rommel_recalled))
+    }
+
     /// A surviving HQ with a defence rating still owes a retreat (15.82)
     /// and prevents a victory (6.24). Its parenthesised rating counts here
     /// even if a combat unit masked it before losses (3.36 erratum, 15.17).
@@ -2060,7 +2071,7 @@ impl GameState {
                 .pieces
                 .values()
                 .filter(|p| {
-                    p.side == phasing && p.hex() == Some(&h) && !p.kind.is_vessel()
+                    p.side == phasing && p.hex() == Some(&h) && self.in_assault_stack(p)
                 })
                 .map(|p| p.id.clone())
                 .collect();
@@ -2883,6 +2894,128 @@ mod tests {
         assert_eq!(state.pieces[&hq].toe, 0);
         assert_eq!(state.pieces[&pid("unit:cw:1-rtr")].cohesion.level, 3);
         assert_eq!(state.pending, None);
+    }
+
+    /// Borrow the actual commander from Crusader for the September fixture.
+    fn rommel_with_the_rearguard(data: &Data, toe: u32, seed: u64) -> GameState {
+        let mut state = libyan_rearguard(data, toe);
+        let crusader = Data::load("operation-crusader").unwrap();
+        let rommel = pid("unit:de:rommel");
+        let mut piece = GameState::new(&crusader, 7).unwrap().pieces.remove(&rommel).unwrap();
+        piece.location = Location::Hex(hex("C4020"));
+        state.pieces.insert(rommel, piece);
+        state.rng = crate::rng::GameRng::new(seed);
+        state
+    }
+
+    #[test]
+    fn rommel_escapes_separately_when_the_defending_hq_stands_or_leaves_r140() {
+        let data = graziani();
+        let mut state = rommel_with_the_rearguard(&data, 1, 13);
+        let hq = pid("unit:it:1st-libyan-infantry-hq");
+        let rommel = pid("unit:de:rommel");
+        let tank = pid("unit:cw:1-rtr");
+        let order = Order::Assault { target: hex("C4020") };
+        let events = state.apply(&data, Side::Cw, order).unwrap();
+        assert!(events.contains(&Event::RetreatOrdered {
+            pieces: vec![hq.clone()],
+            hexes: 1,
+            reason: RetreatReason::AssaultResult,
+        }));
+        let leave = || Order::Retreat { pieces: vec![], path: vec![hex("C4019")] };
+        for (answer, end, rp) in [(Order::Pass, "C4020", 0), (leave(), "C4019", 3)] {
+            let mut branch = state.clone();
+            let events = branch.apply(&data, Side::Axis, answer).unwrap();
+            assert_eq!(branch.pieces[&hq].hex(), Some(&hex(end)));
+            assert_eq!(branch.pieces[&tank].cohesion.level, rp);
+            assert!(events.contains(&Event::RetreatOrdered {
+                pieces: vec![rommel.clone()],
+                hexes: 1,
+                reason: RetreatReason::RommelAlone,
+            }));
+            assert_eq!(branch.to_act(), Some(Side::Axis));
+            branch.apply(&data, Side::Axis, leave()).unwrap();
+            assert_eq!(branch.pieces[&rommel].hex(), Some(&hex("C4019")));
+            assert_eq!(branch.pieces[&tank].cohesion.level, rp);
+            assert_eq!(branch.pending, None);
+        }
+    }
+
+    #[test]
+    fn rommel_waits_for_the_last_part_of_the_defending_hq_retreat_r140() {
+        let data = graziani();
+        let mut state = rommel_with_the_rearguard(&data, 1, 13);
+        // A regimental HQ which has lost its gun (3.34) goes with the
+        // division HQ but neither adds strength nor escorts Rommel.
+        let regt = pid("unit:it:1st-libyan-regt-hq");
+        state.put(&regt, Location::Hex(hex("C4020")));
+        state.take_loss(&regt, 1, &mut Vec::new());
+        let order = Order::Assault { target: hex("C4020") };
+        state.apply(&data, Side::Cw, order).unwrap();
+        let first = Order::Retreat {
+            pieces: vec![pid("unit:it:1st-libyan-infantry-hq")],
+            path: vec![hex("C4019")],
+        };
+        let events = state.apply(&data, Side::Axis, first).unwrap();
+        assert!(!events.iter().any(|e| matches!(e, Event::RetreatOrdered { .. })));
+        let tank = pid("unit:cw:1-rtr");
+        assert_eq!(state.pieces[&tank].cohesion.level, 0);
+        let events = state.apply(&data, Side::Axis, Order::Pass).unwrap();
+        assert_eq!(state.pieces[&tank].cohesion.level, 3);
+        assert!(events.contains(&Event::RetreatOrdered {
+            pieces: vec![pid("unit:de:rommel")],
+            hexes: 1,
+            reason: RetreatReason::RommelAlone,
+        }));
+    }
+
+    #[test]
+    fn rommel_escapes_even_on_a_zero_retreat_with_a_defending_hq_r140() {
+        let data = graziani();
+        let mut state = rommel_with_the_rearguard(&data, 1, 28);
+        let order = Order::Assault { target: hex("C4020") };
+        let events = state.apply(&data, Side::Cw, order).unwrap();
+        assert!(matches!(find_assault(&events), Some(Event::Assault { defender, .. })
+            if (defender.reading, defender.retreat, defender.toe_lost) == (11, 0, 1)));
+        assert_eq!(state.pieces[&pid("unit:cw:1-rtr")].cohesion.level, 0);
+        assert_eq!(state.pieces[&pid("unit:it:1st-libyan-infantry-hq")].hex(), Some(&hex("C4020")));
+        assert_eq!(state.pending, Some(Pending::ForcedRetreat {
+            side: Side::Axis,
+            pieces: vec![pid("unit:de:rommel")],
+            hexes: 1,
+            from: vec![hex("C3921")],
+            reason: RetreatReason::RommelAlone,
+            raw: 0,
+            read: 0,
+            overrun: false,
+        }));
+    }
+
+    #[test]
+    fn rommel_only_joins_a_surviving_combat_escort_when_present_r138() {
+        let data = graziani();
+        let rommel = pid("unit:de:rommel");
+        let base = rommel_with_the_rearguard(&data, 2, 13);
+        for recalled in [false, true] {
+            let mut state = base.clone();
+            state.rommel_recalled = recalled;
+            if recalled {
+                state.rng = crate::rng::GameRng::new(6);
+            }
+            let order = Order::Assault { target: hex("C4020") };
+            state.apply(&data, Side::Cw, order).unwrap();
+            let Some(Pending::ForcedRetreat { pieces, reason, .. }) = &state.pending else {
+                panic!("the survivors owe a retreat");
+            };
+            assert_eq!(*reason, RetreatReason::AssaultResult);
+            assert!(pieces.contains(&pid("unit:it:viii-libyan-bn")));
+            assert_eq!(pieces.contains(&rommel), !recalled);
+            let leave = Order::Retreat { pieces: vec![], path: vec![hex("C4019")] };
+            state.apply(&data, Side::Axis, leave).unwrap();
+            let end = if recalled { "C4020" } else { "C4019" };
+            assert_eq!(state.pieces[&rommel].hex(), Some(&hex(end)));
+            assert_eq!(state.pending, None);
+        }
     }
 
     #[test]
