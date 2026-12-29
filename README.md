@@ -17,6 +17,10 @@ Your staff can finish a completed assault automatically when it verifies that th
 
 During movement, **Continue to combat** appears when contact requires combat. When the engine allows you to finish immediately, choose **Review reserves** to keep the opportunity to move again or **Finish movement and combat** to move on. Expand **Raids and fuel** for local alternatives. Closing the list keeps your orders available.
 
+If a selected group has no route, check the movement panel. **Show routes** selects a nearby formation in the same hex after the engine verifies a move. Fixed guns, attached battalions and vehicles short of water can hold up the whole group. Selecting the suggested formation leaves its position unchanged.
+
+When a forced retreat would take the whole stack on a long detour, choose **Suggest orders**. **Split the stack** moves the first group and leaves a separate retreat order for the rest. Both groups have a checked exit when the offer appears. You can still choose a whole-stack route or select your own group.
+
 In new Land games, moving a real supply unit draws one local fuel point on its first move of the stage. The preview shows the charge. Leave **Paid by** on automatic or choose a source for that move. Dummy supplies travel without fuel. Older saves keep their original costs. For the optional manual opening, see [trucks attached to headquarters](audit/2026-12-28-transport43/attached-ui.md) and [supply movement](audit/2026-12-28-transport43/supply-fuel.md).
 
 **Play both sides** deploys both armies under your control. In this September opening, book the first two Axis convoys before assigning aircraft. **Deploy manually** lets you place both armies yourself.

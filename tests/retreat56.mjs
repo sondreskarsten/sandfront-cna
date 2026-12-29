@@ -7,7 +7,7 @@ import {view,issue,roundTrip} from './video-tools.mjs'
 // Isolate the retreat ruling after an assault on the real map. Only the
 // position and pending result are staged. All subsequent orders, stacking
 // limits, movement costs and checks come from the current game.
-function situation(t,number=8) {
+function situation(t,number=8,origin='C4017') {
   const initial=Game.landWithSupplyFuel('grazianis-offensive',53n)
   let s
   try {
@@ -19,10 +19,10 @@ function situation(t,number=8) {
     .slice(0,number).map(n=>'unit:it:'+n+'-infantry-bn')
   for(const id of pieces) {
     assert.equal(s.pieces[id].equivalent,'battalion')
-    s.pieces[id].location={hex:'C4017'}
+    s.pieces[id].location={hex:origin}
   }
   Object.assign(s.clock,{phase:'movement-combat',half:'A',segment:'close-assault'})
-  s.pending={'forced-retreat':{side:'axis',pieces,hexes:1,from:['C4017'],reason:'assault-result',raw:10,read:0,overrun:false}}
+  s.pending={'forced-retreat':{side:'axis',pieces,hexes:1,from:[origin],reason:'assault-result',raw:10,read:0,overrun:false}}
   const g=Game.load(JSON.stringify(s))
   t.after(()=>g.free())
   return {g,pieces}
@@ -65,6 +65,24 @@ test('§9.35 | eight battalions can take two one-hex retreats instead of a fourt
   const v=view(copy)
   assert.ok(!v.pending?.['forced-retreat'])
   for(const id of pieces)assert.equal(v.pieces[id].location.hex,leaving.includes(id)?'C3917':'C4118')
+})
+
+test('§9.35 | the second half also prefers a safe adjacent exit to a distant city',t=>{
+  const {g,pieces}=situation(t,8,'C4508')
+  const [split,whole]=LandOrders.candidates(g)
+  assert.ok(split.id.startsWith('retreat-part-'))
+  assert.equal(whole.order.retreat.path.length,4)
+  assert.equal(split.order.retreat.path.length,1)
+  issue(g,'axis',split.order)
+  const [second]=LandOrders.candidates(g)
+  assert.equal(second.order.retreat.path.length,1)
+  assert.ok(split.description.endsWith('to '+second.order.retreat.path[0]))
+  issue(g,'axis',second.order)
+  const now=view(g)
+  assert.ok(!now.pending?.['forced-retreat'])
+  const ends=new Set(pieces.map(id=>now.pieces[id].location.hex))
+  assert.equal(ends.size,2)
+  assert.ok(!ends.has('C4508'))
 })
 
 test('§9.35 | a direct whole-stack retreat stays intact',t=>{

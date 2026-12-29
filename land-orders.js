@@ -596,7 +596,13 @@
       const refuge=[...majorCities.filter(h=>!enemies.includes(h)),
         ...own.filter(q=>at(q) && q.kind==='supply-unit').map(at),
         ...(v.field?.markers||[]).filter(m=>m.dump).map(m=>m.hex)];
+      const direct=r=>!r.short && r.path.length>0 && r.path.length<=p.hexes;
+      const safe=r=>direct(r) && !r.dp && !r.ends_in_zoc && !r.may_be_interrupted;
+      const splitAllowed=p.reason==='assault-result' && !p.overrun;
+      // The second group gets a fresh decision. Give the same safe,
+      // direct exits priority there as in the split preview.
       const byRefuge=(a,b)=>a.short-b.short || a.dp-b.dp ||
+        (splitAllowed ? Number(safe(b))-Number(safe(a)) : 0) ||
         nearest(a.hex,refuge)-nearest(b.hex,refuge) || a.cp-b.cp;
       const paths=reach(p.pieces,'forced-retreat').sort(byRefuge);
       meta.retreat={reason:p.reason,from:p.from,hexes:p.hexes};
@@ -604,9 +610,7 @@
       // §9.35. An empty neighbouring hex still has a stacking limit.
       // Test a split only if the entire column has no direct full retreat.
       // Price the second leg AFTER the first has used its fuel and space.
-      const direct=r=>!r.short && r.path.length>0 && r.path.length<=p.hexes;
-      const safe=r=>direct(r) && !r.dp && !r.ends_in_zoc && !r.may_be_interrupted;
-      if(p.reason==='assault-result' && !p.overrun && p.pieces.length>1 &&
+      if(splitAllowed && p.pieces.length>1 &&
           !paths.some(direct) && game.fork){
         const ids=p.pieces.filter(id=>v.pieces[id]?.side===side && at(v.pieces[id]));
         const here=ids.length && at(v.pieces[ids[0]]);
